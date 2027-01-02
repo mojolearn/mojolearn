@@ -1,12 +1,12 @@
 diff --git a/dae/system.mojo b/dae/system.mojo
 --- a/dae/system.mojo
 +++ b/dae/system.mojo
-@@ -82,7 +82,7 @@
+@@ -177,7 +177,7 @@
      comptime if IMPLICIT:
          var along = prm[unsafe_offset=IC_DIR]
          for i in range(n):
--            scr[unsafe_offset=1 + n + i] = pk_m(along, ws[unsafe_offset=s_at + i])
-+            scr[unsafe_offset=1 + n + i] = pk_m(pk_m(along, along), ws[unsafe_offset=s_at + i])  # SABOTAGE (w1202-time-reversed-slope)
-     um_forward(_fun(prm, spec), scr)
+-            scr[unsafe_offset=1 + n + i] = om(along, ws[unsafe_offset=s_at + i])
++            scr[unsafe_offset=1 + n + i] = om(om(along, along), ws[unsafe_offset=s_at + i])  # SABOTAGE (w1202-time-reversed-slope)
+     um_forward[W](_fun(prm, spec), scr)
      comptime if not IMPLICIT:
          if dae_mass_moves(spec):

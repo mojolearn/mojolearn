@@ -23,7 +23,7 @@ from optimize.asked_programs import GivenProgram
 from optimize.fn_shared import opt_shape
 from optimize.hybrid_words import ResetsGiven
 from optimize.root_body import RR_LEN
-from optimize.stepper_call import StepperTime, stepper_checked, stepper_times, stepper_wrong
+from optimize.stepper_call import StepperTime, stepper_checked, stepper_plan, stepper_times, stepper_wrong
 from optimize.words import (
     IV_HYBRID, IV_NE, IV_RESET, IV_RESET_SLOTS, IV_RESET_SPARE, IV_ROOM, IV_STEPS, IV_STEP_ROW, IV_TIMED, IV_TIMED_AT, IV_TIMED_ROWS,
 )
@@ -114,10 +114,10 @@ def resets_rows(resets: ResetsGiven, n: Int, rest: Int, gates: Int, where: Strin
     return answers == most and most != least
 
 
-def resets_laid[W: DType, //](resets: ResetsGiven, program: List[Scalar[W]], mut p: List[Int], mut c: List[Scalar[W]], clock: StepperTime[W], n: Int,
+def resets_laid[W: DType, //](resets: ResetsGiven, mut p: List[Int], mut c: List[Scalar[W]], clock: StepperTime[W], n: Int,
                               nargs: Int, gates: Int, spare: Int, where: String) raises:
-    """`program`: the reset program's plan in the word of the block; `gates`: the events that the events' program has; `spare`: IV_RESET_SPARE.
-    p[IV_NE] counts the scheduled times already."""
+    """`gates`: the events that the events' program has; `spare`: IV_RESET_SPARE. p[IV_NE] counts the scheduled times already. The reset program
+    goes into the block in the block's word (`stepper_plan`)."""
     var dues = resets_dues(resets, clock, gates, where)
     p[IV_HYBRID] = 1
     p[IV_RESET_SPARE] = spare
@@ -136,4 +136,4 @@ def resets_laid[W: DType, //](resets: ResetsGiven, program: List[Scalar[W]], mut
             p[IV_RESET_SPARE] += n + RR_LEN
         p[IV_RESET_SLOTS] = slots
         p[IV_RESET] = len(c)
-        c.extend(program.copy())
+        stepper_plan(c, resets.program, resets.wide)

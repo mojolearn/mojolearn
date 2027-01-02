@@ -4,10 +4,10 @@ index aa5f8a267f..346379bb0a 100644
 +++ b/pde/pde_body.mojo
 @@ -254,7 +254,7 @@ def pde_cg_update_point(x: PdePtr, r: PdePtr, p: PdePtr, q: PdePtr, i: Int, alph
  @always_inline
- def pde_cg_direction_point(r: PdePtr, p: PdePtr, i: Int, beta: Float32):
+ def pde_cg_direction_point[W: DType, //](r: PdeWords[W], p: PdeWords[W], i: Int, beta: Scalar[W]):
      """p = r + beta p."""
--    p[unsafe_offset=i] = ftz(r[unsafe_offset=i] + ftz(identical_mul(beta, p[unsafe_offset=i])))
-+    p[unsafe_offset=i] = ftz(r[unsafe_offset=i] - ftz(identical_mul(beta, p[unsafe_offset=i])))  # SABOTAGE pde (lane cov-nf-d): beta negated
+-    p[unsafe_offset=i] = uplus(r[unsafe_offset=i], utimes(beta, p[unsafe_offset=i]))
++    p[unsafe_offset=i] = uminus(r[unsafe_offset=i], utimes(beta, p[unsafe_offset=i]))  # SABOTAGE pde (lane cov-nf-d): beta negated
  
  
  @always_inline

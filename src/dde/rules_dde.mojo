@@ -34,7 +34,8 @@ def dde_rule_words(name: String) -> String:
     if name == "dde.solve_dde":
         return String(". Its rule serves y at the times of t_eval, which has to be given, and gradients with respect to y0, args and "
                       + "history_args, of a solve without reset and event_times; to differentiate in a delay, give delays as a program that "
-                      + "answers one of args")
+                      + "answers one of args; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to "
+                      + "its default to differentiate it")
     if name == "dde.solve_dde_vjp":
         return String(". It is itself the gradient of dde.solve_dde, and a second derivative of the solve is not offered")
     return String("")
@@ -48,6 +49,8 @@ def dde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
         String("atol"), String("terminal"), String("direction"),
     ]
     if call.output != _Y or not rule_named_only(call, allowed):
+        return False
+    if call.text("dtype", String("")) == "float64":  # (the gradient is float32's: `dde_rule_words` says so)
         return False
     var names: List[String] = [String("y0"), String("args"), String("history_args")]
     var places = List[Int]()

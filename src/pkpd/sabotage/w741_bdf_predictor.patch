@@ -1,13 +1,13 @@
 diff --git a/pkpd/implicit_coefficients.mojo b/pkpd/implicit_coefficients.mojo
 --- a/pkpd/implicit_coefficients.mojo
 +++ b/pkpd/implicit_coefficients.mojo
-@@ -33,8 +33,8 @@
- def _bdf_gamma(k: Int) -> Float32:
+@@ -43,8 +43,8 @@
+ def _bdf_gamma[W: DType = DType.float32](k: Int) -> Scalar[W]:
      if k == 0:
-         return Float32(0.0)
+         return onum[W, 0.0]()
      if k == 1:
--        return Float32(1.0)
-+        return Float32(0.5)  # SABOTAGE (w741-bdf-predictor)
+-        return onum[W, 1.0]()
++        return onum[W, 0.5]()  # SABOTAGE (w741-bdf-predictor)
      if k == 2:
-         return Float32(1.0 + 1.0 / 2.0)
+         return onum[W, 1.0 + 1.0 / 2.0]()
      if k == 3:

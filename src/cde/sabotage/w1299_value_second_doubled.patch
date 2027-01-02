@@ -2,8 +2,8 @@ diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 --- a/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
 @@ -397,4 +397,4 @@
-             h[unsafe_offset=item] = pk_fma(pk_fma(d3, since, c2), since, b1)
+             h[unsafe_offset=item] = ofma(ofma(d3, since, c2), since, b1)
              return
--        var inner = pk_fma(pk_q(d3, Float32(3)), since, pk_m(Float32(0.5), c2))
-+        var inner = pk_fma(pk_q(d3, Float32(3)), since, c2)  # SABOTAGE (w1299-value-second-doubled)
-         h[unsafe_offset=item] = pk_fma(pk_fma(inner, since, b1), since, x[unsafe_offset=at])
+-        var inner = ofma(oq(d3, onum[Self.W, 3.0]()), since, om(onum[Self.W, 0.5](), c2))
++        var inner = ofma(oq(d3, onum[Self.W, 3.0]()), since, c2)  # SABOTAGE (w1299-value-second-doubled)
+         h[unsafe_offset=item] = ofma(ofma(inner, since, b1), since, x[unsafe_offset=at])

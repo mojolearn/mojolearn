@@ -1,9 +1,9 @@
 diff --git a/cde/solve_body.mojo b/cde/solve_body.mojo
 --- a/cde/solve_body.mojo
 +++ b/cde/solve_body.mojo
-@@ -337,4 +337,4 @@
+@@ -351,4 +351,4 @@
          var next = cd_stop(spec, stop, CS_PIECE)
 -        var turns = next != before
 +        var turns = next < 0  # SABOTAGE (w1299-first-piece-kept)
          if turns:
-             cd_piece(prm, spec, x, ws, next)
+             cd_piece[W](prm, spec, x, ws, next)

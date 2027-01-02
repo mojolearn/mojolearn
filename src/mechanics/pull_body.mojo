@@ -56,7 +56,7 @@ def _kick_back(prm: FPtr, spec: IPtr, ws: FPtr, w: Float32):
     _added(ws, prod + 1 + 2 * n, hp(spec, HP_AT_THETA), hp(spec, HP_K), -w)
 
 
-def _split_back(mut flow: EnergyFlow, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, end: Float32, h: Float32, start: FPtr, known: Bool):
+def _split_back(mut flow: EnergyFlow[DType.float32], prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, end: Float32, h: Float32, start: FPtr, known: Bool):
     """A step of an explicit method backward; `start`: the state it began at, where it is `known`."""
     var n = hp(spec, HP_N)
     var s = hp(spec, HP_STAGES)
@@ -191,7 +191,7 @@ def mech_pull[IMPLICIT: Bool](given: FPtr, y_bar: FPtr, args_bar: FPtr, prm: FPt
     var interval = Int(iw[unsafe_offset=HI_INTERVAL])
     var inside = Int(iw[unsafe_offset=HI_INSIDE])
     var taken = Int(iw[unsafe_offset=HI_TAKEN])
-    var flow = EnergyFlow(prm, spec, ws)  # (read by the explicit methods)
+    var flow = EnergyFlow[DType.float32](prm, spec, ws)  # (read by the explicit methods)
     for _ in range(hp(spec, HP_LAUNCH)):  # driver-loop: over the steps of one launch
         if interval < 0:
             break

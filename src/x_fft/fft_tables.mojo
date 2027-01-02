@@ -9,14 +9,14 @@ column's runner or its process table store: an edit to `x_fft/host/fft_host.mojo
 (AGENTS.md part 4, 'A release rebuilds and re-records only the families that changed').
 """
 from core.host_parallel import host_parallelize
-from x_fft.fft_body import FftPtr, fft_stage_point, fft_chirp_line_point
+from x_fft.fft_body import FftPtr, FftWords, fft_stage_point, fft_chirp_line_point
 from x_fft.fft_plan import (
     FFT_HOST_CHUNK, fft_chunks, fft_radices, FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_FILTER, fft_table_make,
     fft_bluestein_length,
 )
 
 
-def _host_stages(a: FftPtr, b: FftPtr, tw: FftPtr, batch: Int, n: Int, radices: List[Int], inverse: Bool) -> Bool:
+def _host_stages[W: DType, //](a: FftWords[W], b: FftWords[W], tw: FftWords[W], batch: Int, n: Int, radices: List[Int], inverse: Bool) -> Bool:
     """The Stockham stages of `batch` lines of length n, starting in `a`; True when the result ends in `b`."""
     var ns = 1
     var in_a = True
@@ -39,11 +39,11 @@ def _host_stages(a: FftPtr, b: FftPtr, tw: FftPtr, batch: Int, n: Int, radices: 
     return not in_a
 
 
-def _filter_make(chirp: FftPtr, tw: FftPtr, n: Int, inverse: Bool, line_len: Int, radices: List[Int]) raises -> List[Float32]:
+def _filter_make[W: DType, //](chirp: FftWords[W], tw: FftWords[W], n: Int, inverse: Bool, line_len: Int, radices: List[Int]) raises -> List[Scalar[W]]:
     """Bluestein's filter spectrum DFT_m(b) of length n (b from the chirp, `fft_chirp_line_point`), the same stages
     on one line. Touches no store (lane fft-3: the tape's maker `fft_tape_table` and `_host_filter` share it)."""
-    var spectrum = List[Float32](unsafe_uninit_length=2 * line_len)
-    var scratch = List[Float32](unsafe_uninit_length=2 * line_len)
+    var spectrum = List[Scalar[W]](unsafe_uninit_length=2 * line_len)
+    var scratch = List[Scalar[W]](unsafe_uninit_length=2 * line_len)
     var spp = spectrum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var scp = scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 

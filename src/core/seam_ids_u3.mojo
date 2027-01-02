@@ -189,7 +189,7 @@ comptime SEAM_ITERATION_FACTOR = 627
 # ---- stiff/seam_stiff.mojo: an integration whose state is spread over the column's threads, its linear systems sparse or matrix-free
 # (stiff/run.mojo), asked by integrate.solve_ivp and its adjoint (optimize/stiff_call.mojo) once a call that asks for it; answered by
 # the stiff unit on every column (lane S11).
-#: addresses [the caller's StiffAsk (stiff/ask.mojo; its answer's words are assigned)]; no ints after the id; no answer word.
+#: addresses [the caller's StiffAsk (core/stiff_ask.mojo; its answer's words are assigned)]; no ints after the id; no answer word.
 comptime SEAM_STIFF_SOLVE = 628
 
 # ---- spectral/seam_called_solve.mojo: a Krylov solve of a matrix known only by its product, a C function of the asker's

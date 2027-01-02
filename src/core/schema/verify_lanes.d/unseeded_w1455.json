@@ -1,0 +1,15 @@
+{"source": "lane w1455 (2027-01-02; audit w1445, F1): a function whose own row says that a seed left out is a fixed number (\"unseeded\": \"fixed\", written after its body was read) is a fixed function of its inputs, and Program.grad of a call that leaves the seed out answers the derivative's value. Values by hand. Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1453-unseeded-flag-unread. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1455.grad-of-an-unseeded-sketch", "profile": "identity",
+   "note": "THE DERIVATIVE THROUGH A CALL THAT LEAVES ITS SEED OUT, WHERE THE FUNCTION'S ROW SAYS WHAT THAT MEANS. linalg.clarkson_woodruff_transform(A, 1) of a matrix of one row, with rng left out: the body is told that no seed was given and takes the library's fixed seed, so every replay draws the same sketch, here one sign s. p(A) = the sum of the squares of the sketch s A. Program.grad of it is made and run at another A. It was refused ('this call states no seed') until the row said \"unseeded\": \"fixed\". A splitter's row does not say it and is refused: identity.w1439.pull-refuses-a-call-that-draws. The tamper moves the run's array.",
+   "expect_source": "By hand: a sketch of one row into one row is s A with s = 1 or -1, so p(A) = s^2 (a0^2 + a1^2) = a0^2 + a1^2 whatever the sign, and its gradient is 2 A: at A = (3, -1) it is (6, -2). Whole numbers of float32: exact but for the bound of two products. Fault arm w1453-unseeded-flag-unread (the flag of a seed left out is not read): Program.grad is REFUSED where its program is asked, on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}], "as": "$a"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "linalg.clarkson_woodruff_transform"}, {"key": "arguments", "kind": "str", "text": "{\"input_matrix\": {\"@input\": 0}, \"sketch_size\": 1}"}, {"key": "inputs", "ref": "$a"}], "also": {"$s": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$s"}, {"key": "other", "ref": "$s"}], "as": "$ss"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$ss"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$a"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "grad", "as": "$g"},
+             {"on": "$g", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [3.0, -1.0]}],
+              "expect": [{"name": "outputs.0", "values": [6.0, -2.0], "atol": 1e-5}]}]}
+ ]}

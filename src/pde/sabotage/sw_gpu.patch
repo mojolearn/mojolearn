@@ -10,4 +10,4 @@ index 9a6fc20b98..63b056a327 100644
 +    pde_sw_point(src, dst, j, Int(ny), Int(nx), Int(bc), grav, half_g, s[unsafe_offset=2], s[unsafe_offset=3])  # SABOTAGE pde-gpu (lane nf-pde): dt / dx and dt / dy swapped
  
  
- def pde_sw_scalar_kernel(s: PdePtr, adaptive: Int32, cfl: Float32, dmin: Float32, dx: Float32, dy: Float32):
+ def pde_sw_scalar_kernel[W: DType](s: PdeWords[W], adaptive: Int32, cfl: Scalar[W], dmin: Scalar[W], dx: Scalar[W], dy: Scalar[W]):

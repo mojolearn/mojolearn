@@ -1,9 +1,9 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -390,5 +390,5 @@
+@@ -430,5 +430,5 @@
                      for k in range(c.d):
-                         var more = dmul(u.load(row + 1 + v), f32w(i, sp(i, s, FQ_PGRAD) + (t * q.a2 + r) * c.d + k))
+                         var more = dmul(u.load(row + 1 + v), numw[WIDE](i, sp(i, s, FQ_PGRAD) + (t * q.a2 + r) * c.d + k))
 -                        u.store(xbar + v * c.d + k, dadd(u.load(xbar + v * c.d + k), more))
 +                        u.store(xbar + v * c.d + k, dadd(u.load(xbar + v * c.d + k), dmul(more, D64_ZERO)))  # SABOTAGE (w1234-program-place-dropped)
          elif STEP == FE_EMIT_NODE:

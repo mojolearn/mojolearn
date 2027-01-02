@@ -5,7 +5,8 @@
 chirp, and the typed program the door hands to RUN. Host code only (no GPU import); both bindings compile it.
 
 THE TWIDDLE RULE (the same words on every vendor, because the table is made here, on the host, and uploaded):
-W_n^t = exp(-2 pi i t / n) for 0 <= t < n is computed in float64 as follows and rounded once to float32.
+W_n^t = exp(-2 pi i t / n) for 0 <= t < n is computed in float64 as follows and rounded once to float32, or for a float64
+transform (x_fft/fft_body.mojo THE WORD W) taken as it is: the same operations in the same order on every host, so the same words.
   q = floor(4 t / n), r = 4 t - q n (0 <= r < n): the angle is (pi / 2) (q + r / n).
   If 2 r <= n the reduced angle is x = (r / n) (pi / 2) and (c, s) = (cos x, sin x); otherwise
   x = ((n - r) / n) (pi / 2) and (c, s) = (sin x, cos x). So 0 <= x <= pi / 4 always.
@@ -26,12 +27,15 @@ value (two roundings per product, one per sum, the twiddle's 0.5 u), so a length
 RMS error below about (4 S + 1) u: n = 1024 (five radix-4 stages) about 21 u ~ 1.3e-6. A Bluestein pass is three
 such transforms of length m plus two chirp products: about (12 log4(m) + 8) u. The bound covers the transform;
 `ortho` and the inverse scaling add one rounding (u). Every vendor and the host return the same words: the bound
-is about the distance to the exact DFT, not between devices.
+is about the distance to the exact DFT, not between devices. A float64 transform has u = 2^-53 and a twiddle's error is about
+3 u (the reduced angle's three roundings and the polynomial's), not 0.5 u: (7 S + 1) u in the place of (4 S + 1) u.
 """
 from std.memory import bitcast
 from checks.numerics import identical_mul64
+from core.d64_words import dw
 from core.host_parallel import host_parallelize
-from x_fft.fft_body import C32
+from core.width_words import uneg
+from x_fft.fft_body import Cx
 
 # ---------------------------------------------------------------- the spec words (door -> RUN)
 # A program crosses from the door (UNPACK, bindings side) to RUN as Int64 words at one address. The layout:
@@ -75,16 +79,21 @@ comptime FFT_MAX_WORDS = 2147483647
 comptime FFT_MAX_N = 1 << 30
 
 
+#: of a float32 transform
+comptime FftPass = FftPassOf[DType.float32]
+
+
 @fieldwise_init
-struct FftPass(Copyable, Movable):
+struct FftPassOf[W: DType](Copyable, Movable):
     """One transform along one axis: crop or zero-pad the axis to `n`, transform (forward or `inverse`, `herm`
-    for complex-to-real), keep the first `keep` outputs, multiply by `scale` when `scaled`."""
+    for complex-to-real), keep the first `keep` outputs, multiply by `scale` when `scaled`. W: the transform's word
+    (x_fft/fft_body.mojo THE WORD W)."""
     var axis: Int
     var n: Int
     var keep: Int
     var inverse: Bool
     var herm: Bool
-    var scale: Float32
+    var scale: Scalar[Self.W]
     var scaled: Bool
 
 
@@ -379,10 +388,24 @@ def fft_cos_sin64(t: Int, n: Int) -> SIMD[DType.float64, 2]:
     return SIMD[DType.float64, 2](cq, sq)
 
 
-def fft_twiddle(t: Int, n: Int) -> C32:
+@always_inline
+def _rounded[W: DType](x: Float64) -> Scalar[W]:
+    """A number of a table as the transform's word."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](dw(x))
+    else:
+        return rebind[Scalar[W]](Float32(x))
+
+
+def fft_twiddle[W: DType = DType.float32](t: Int, n: Int) -> Cx[W]:
     """W_n^t = exp(-2 pi i t / n), 0 <= t < n, by the twiddle rule (module note)."""
     var cs = fft_cos_sin64(t, n)
-    return C32(Float32(cs[0]), Float32(-cs[1]))
+    return Cx[W](_rounded[W](cs[0]), _rounded[W](-cs[1]))
+
+
+def fft_one_over[W: DType](n: Int) -> Scalar[W]:
+    """1 / n as the transform's word, from one float64 quotient (exact for a power of two)."""
+    return _rounded[W](Float64(1) / Float64(n))
 
 
 # ---------------------------------------------------------------- one pass's geometry
@@ -403,7 +426,7 @@ struct FftGeometry(Copyable, Movable):
     var size: Int
 
 
-def fft_pass_packed(p: FftPass, src_real: Bool, dst_real: Bool) -> Bool:
+def fft_pass_packed[W: DType, //](p: FftPassOf[W], src_real: Bool, dst_real: Bool) -> Bool:
     """True when the pass runs at half size: an even length whose input is real (a forward-style pass, `herm`
     False) or whose output is real (a complex-to-real pass, `herm` True). Decided once per pass."""
     if p.n < 2 or p.n % 2 != 0:
@@ -413,7 +436,7 @@ def fft_pass_packed(p: FftPass, src_real: Bool, dst_real: Bool) -> Bool:
     return src_real
 
 
-def fft_geometry(dims: List[Int], p: FftPass, packed: Bool) raises -> FftGeometry:
+def fft_geometry[W: DType, //](dims: List[Int], p: FftPassOf[W], packed: Bool) raises -> FftGeometry:
     var outer = 1
     for i in range(p.axis):  # driver-loop: over the axes before the transformed one
         outer *= dims[i]
@@ -448,15 +471,15 @@ def fft_chunks(total: Int) -> Int:
     return (total + FFT_HOST_CHUNK - 1) // FFT_HOST_CHUNK
 
 
-def fft_twiddle_table(n: Int) -> List[Float32]:
-    """The n words W_n^t (t = 0 .. n - 1) as 2 n float32 (re, im), split across the host's cores."""
-    var table = List[Float32](length=2 * n, fill=Float32(0))
+def fft_twiddle_table[W: DType = DType.float32](n: Int) -> List[Scalar[W]]:
+    """The n words W_n^t (t = 0 .. n - 1) as 2 n numbers (re, im), split across the host's cores."""
+    var table = List[Scalar[W]](length=2 * n, fill=Scalar[W](0))
     var tp = table.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
     def task(c: Int) {imm tp, imm n}:
         var hi = min(n, (c + 1) * FFT_HOST_CHUNK)
         for t in range(c * FFT_HOST_CHUNK, hi):  # the task's table words
-            var w = fft_twiddle(t, n)
+            var w = fft_twiddle[W](t, n)
             tp.unsafe_store(2 * t, w[0])
             tp.unsafe_store(2 * t + 1, w[1])
 
@@ -464,36 +487,36 @@ def fft_twiddle_table(n: Int) -> List[Float32]:
     return table^
 
 
-def fft_chirp_table(n: Int, inverse: Bool) -> List[Float32]:
+def fft_chirp_table[W: DType = DType.float32](n: Int, inverse: Bool) -> List[Scalar[W]]:
     """Bluestein's chirp of length n: chirp_k = W_{2n}^{k^2 mod 2n} (the conjugate for the inverse transform),
-    2 n float32 (re, im). k^2 is formed in 64-bit integers (n <= FFT_MAX_N)."""
-    var table = List[Float32](length=2 * n, fill=Float32(0))
+    2 n numbers (re, im). k^2 is formed in 64-bit integers (n <= FFT_MAX_N)."""
+    var table = List[Scalar[W]](length=2 * n, fill=Scalar[W](0))
     var tp = table.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var two_n = 2 * n
 
     def task(c: Int) {imm tp, imm n, imm two_n, imm inverse}:
         var hi = min(n, (c + 1) * FFT_HOST_CHUNK)
         for k in range(c * FFT_HOST_CHUNK, hi):  # the task's chirp words
-            var w = fft_twiddle((k * k) % two_n, two_n)
+            var w = fft_twiddle[W]((k * k) % two_n, two_n)
             tp.unsafe_store(2 * k, w[0])
-            tp.unsafe_store(2 * k + 1, -w[1] if inverse else w[1])
+            tp.unsafe_store(2 * k + 1, uneg(w[1]) if inverse else w[1])
 
     host_parallelize(task, fft_chunks(n), FFT_TWIDDLE_WORK * n)
     return table^
 
 
-def fft_real_twiddle_table(n: Int) -> List[Float32]:
-    """The h + 1 words W_n^t (t = 0 .. h, h = n / 2, n even) of a half-size real pass, 2 (h + 1) float32 (re, im),
+def fft_real_twiddle_table[W: DType = DType.float32](n: Int) -> List[Scalar[W]]:
+    """The h + 1 words W_n^t (t = 0 .. h, h = n / 2, n even) of a half-size real pass, 2 (h + 1) numbers (re, im),
     by the one twiddle rule, split across the host's cores."""
     var h = n // 2
     var count = h + 1
-    var table = List[Float32](length=2 * count, fill=Float32(0))
+    var table = List[Scalar[W]](length=2 * count, fill=Scalar[W](0))
     var tp = table.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
     def task(c: Int) {imm tp, imm n, imm count}:
         var hi = min(count, (c + 1) * FFT_HOST_CHUNK)
         for t in range(c * FFT_HOST_CHUNK, hi):  # the task's table words
-            var w = fft_twiddle(t, n)
+            var w = fft_twiddle[W](t, n)
             tp.unsafe_store(2 * t, w[0])
             tp.unsafe_store(2 * t + 1, w[1])
 
@@ -515,18 +538,19 @@ comptime FFT_TABLE_FILTER = 3
 comptime FFT_TABLE_CAP_BYTES = 64 << 20
 
 
-def fft_table_key(kind: Int, n: Int, inverse: Bool) -> Int:
-    """The store key of table `kind` of length `n` (n <= 2**31; the chirp and the filter carry the direction)."""
-    return (n << 3) | (kind << 1) | (1 if inverse else 0)
+def fft_table_key[W: DType = DType.float32](kind: Int, n: Int, inverse: Bool) -> Int:
+    """The store key of table `kind` of length `n` (n <= 2**31; the chirp and the filter carry the direction, a float64
+    transform's tables a bit above every length)."""
+    return (n << 3) | (kind << 1) | (1 if inverse else 0) | (1 << 40 if W == DType.uint64 else 0)
 
 
-def fft_table_make(kind: Int, n: Int, inverse: Bool) -> List[Float32]:
+def fft_table_make[W: DType = DType.float32](kind: Int, n: Int, inverse: Bool) -> List[Scalar[W]]:
     """The host words of table `kind` (not the filter, which each column transforms itself)."""
     if kind == FFT_TABLE_CHIRP:
-        return fft_chirp_table(n, inverse)
+        return fft_chirp_table[W](n, inverse)
     if kind == FFT_TABLE_REAL_TWIDDLE:
-        return fft_real_twiddle_table(n)
-    return fft_twiddle_table(n)
+        return fft_real_twiddle_table[W](n)
+    return fft_twiddle_table[W](n)
 
 
 def fft_complex_copy(src_addr: Int, dst_addr: Int, count: Int) raises:

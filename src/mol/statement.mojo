@@ -106,6 +106,7 @@ struct MolStatement(Movable):
     var scheme: Int
     var speed: Float64
     var components: Int
+    var wide: Bool  # the program is for float64 (mol/record.mojo WIDE)
 
     def __init__(out self, var where: String):
         self.where = where^
@@ -120,6 +121,7 @@ struct MolStatement(Movable):
         self.scheme = SCHEME_UPWIND
         self.speed = 0.0
         self.components = 1
+        self.wide = False
 
     def axes(self) -> Int:
         return len(self.x)
@@ -183,7 +185,7 @@ struct MolStatement(Movable):
 
     def axis(self, a: Int, half: Int, nodes: Int) raises -> MolAxis:
         """Axis a under u's own boundary conditions."""
-        return MolAxis(self.x[a], self.low[a], self.high[a], half, nodes, self.where, axis_name(a), self.single[a])
+        return MolAxis(self.x[a], self.low[a], self.high[a], half, nodes, self.where, axis_name(a), self.single[a], self.wide)
 
     def open_axis(self, a: Int, derivative: Int) raises -> MolAxis:
         """Axis a for a derivative of a derivative: a period goes on, and beyond another end nothing is known of it."""
@@ -193,4 +195,4 @@ struct MolStatement(Movable):
             low = MolEnd(END_OPEN, low.at, D64_ZERO)
             high = MolEnd(END_OPEN, high.at, D64_ZERO)
         return MolAxis(self.x[a], low, high, mol_half(derivative, self.order), mol_nodes(derivative, self.order), self.where, axis_name(a),
-                       self.single[a])
+                       self.single[a], self.wide)

@@ -10,6 +10,7 @@ checks/native_tests/sde_check.mojo):
                            path's tree holds that of the whole interval, and each step is one of the whole interval. (Heston's
                            'milstein' in mcrisk corrects each component by itself: another scheme than the general one)
     the path is a function an interval asked after any other questions, by any route through the tree, is the same words
+    float64                the normals at the ends of their uniforms, and a path's pieces beside the whole
 """
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
@@ -18,12 +19,15 @@ from mcrisk.paths import (
     SDE_EULER as MC_EULER, SDE_GBM, SDE_HESTON, SDE_MILSTEIN as MC_MILSTEIN, SDE_OU, SdeParams, sde_dims, sde_params, sde_path_unit,
 )
 from mcrisk.streams import MC_PURPOSE_PATH, McSeed, mc_normal_pair
-from sde.brownian import BM_TICKS, bm_interval, bm_open, bm_path, bm_table, bm_tree_words
+from core.d64_words import dv
+from pkpd.width_steps import WPtr, oword
+from randstreams.stream_d64 import rs_normal64_words
+from sde.brownian import BM_TICKS, bm_interval, bm_open, bm_path, bm_query_words, bm_table, bm_ticks, bm_tree_words
 from sde.step_body import sd_step
 from sde.tableaus import SDE_EULER, SDE_MILSTEIN, sde_table
 from sde.words import (
     IPtr, IS_LEN, PC_HEAD, PC_T0, PC_TICK, SP_BRIDGE, SP_D, SP_DIAGONAL, SP_F, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_HEAD, SP_ITO,
-    SP_M, SP_MILSTEIN, SP_SEED_LO, SP_STAGES, SP_TAB, sd_place,
+    SP_M, SP_MILSTEIN, SP_SEED_LO, SP_STAGES, SP_TAB, path_ints, sd_place,
 )
 from usermodel.arith import UF32P
 from usermodel.lower import um_lower_record, um_plan_header
@@ -254,6 +258,62 @@ def check_path_is_a_function() raises:
                 + String(ends[k]) + " depends on what was asked before")
 
 
+def _near(value: Float64, wanted: Float64, within: Float64, what: String) raises:
+    require(abs(value - wanted) <= within, what + ": " + String(value) + ", not " + String(wanted))
+
+
+def check_float64_normals() raises:
+    """The draws of randstreams/stream_d64.mojo at the two ends and the middle of their uniforms: u = 2^-53 has the quantile
+    -8.2095361516 (Phi(-8.2095361516) = 1.1102e-16), 1 - 2^-53 its opposite, and 1/2 + 2^-53 that of sqrt(2 pi) 2^-53."""
+    var most = UInt32(0xFFFFFFFF)
+    var low = dv(rs_normal64_words(UInt32(0), UInt32(0)))
+    var high = dv(rs_normal64_words(most, most))
+    _near(low, -8.2095361516, 1e-9, "the least float64 normal")
+    _near(high, 8.2095361516, 1e-9, "the largest float64 normal")
+    _near(dv(rs_normal64_words(UInt32(0x80000000), UInt32(0))), 2.5066282746310002 * 1.1102230246251565e-16, 1e-30, "the float64 normal above 0")
+
+
+def check_float64_path() raises:
+    """A float64 path (sde/brownian.mojo) over [0, 1] asked at 3/10 and 7/10, which no 2^24th of it is: the increments of the three pieces
+    add up to the whole's, and the integral over two pieces is U1 + h2 W1 + U2, to the rounding of numbers of size 1 (some 200 of them a
+    question, 1.1e-16 each: 1e-14). In float32 words the sum would be off by 1e-8."""
+    comptime W = DType.uint64
+    var p = List[Int32](length=SP_HEAD, fill=Int32(0))
+    p[SP_M] = Int32(1)
+    p[SP_SEED_LO] = Int32(9)
+    p[SP_BRIDGE] = Int32(PC_HEAD)
+    var c = List[UInt64](length=PC_HEAD, fill=UInt64(0))
+    c[PC_TICK] = oword[W](1.0 / Float64(bm_ticks[W]()))
+    c.extend(bm_table(oword[W](1.0)))
+    var ws = List[UInt64](length=bm_query_words[W](1), fill=UInt64(0))
+    var iw = List[Int32](length=path_ints[W](), fill=Int32(0))
+    var spec = IPtr(unsafe_from_address=Int(p.unsafe_ptr()))
+    var prm = WPtr[W](unsafe_from_address=Int(c.unsafe_ptr()))
+    var held = WPtr[W](unsafe_from_address=Int(ws.unsafe_ptr()))
+    var ints = IPtr(unsafe_from_address=Int(iw.unsafe_ptr()))
+    var at = bm_tree_words[W](1)
+    var path = bm_path(spec, 0, 0)
+    bm_open[W](path, prm, held, ints)
+    var ticks: List[Int] = [0, 84442493013197, 197032483697459, bm_ticks[W]()]  # (3/10 and 7/10 of 2^48, to the nearest)
+    var moved = List[Float64]()
+    var areas = List[Float64]()
+    for k in range(4):  # small-loop(the three pieces, then the whole)
+        var first = ticks[k] if k < 3 else 0
+        var last = ticks[k + 1] if k < 3 else ticks[3]
+        bm_interval[W](path, prm, held, ints, first, last, at, at + 1)
+        moved.append(dv(ws[at]))
+        areas.append(dv(ws[at + 1]))
+    _near(moved[0] + moved[1] + moved[2], moved[3], 1e-14, "the float64 path's increments over three pieces")
+    _near(areas[0] + areas[1] + areas[2] + 0.4 * moved[0] + 0.3 * (moved[0] + moved[1]), areas[3], 1e-14, "its integrals over three pieces")
+    require(moved[3] != Float64(Float32(moved[3])), "the float64 path's increment is a float32 number")
+    _ = len(p)
+    _ = len(c)
+    _ = len(ws)
+    _ = len(iw)
+
+
 def run_checks() raises:
     check_financial_paths()
     check_path_is_a_function()
+    check_float64_normals()
+    check_float64_path()

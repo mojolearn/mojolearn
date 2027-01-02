@@ -3,7 +3,7 @@ diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
 @@ -205,4 +205,4 @@
          var c = pde_rate[True](k, i, a, gr.first, plane, nu0, nu1, nu2)
-         var d: Float32
--        if c >= Float32(0):
-+        if c >= Float32(-1e30):  # SABOTAGE w1229-upwind-field-one-side: the point before, whatever the sign at i
-             d = ftz(u - src[unsafe_offset=gr.neighbor(i, a, -1)])
+         var d: Scalar[W]
+-        if uge(c, unum[W, 0.0]()):
++        if uge(c, c):  # SABOTAGE w1229-upwind-field-one-side: the point before, whatever the sign at i
+             d = uminus(u, src[unsafe_offset=gr.neighbor(i, a, -1)])

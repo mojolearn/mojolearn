@@ -1,8 +1,8 @@
 diff --git a/dae/dae_entry.mojo b/dae/dae_entry.mojo
 --- a/dae/dae_entry.mojo
 +++ b/dae/dae_entry.mojo
-@@ -421,3 +421,3 @@
--    var held = IvpHeld(admitted.lent)
-+    var held = IvpHeld(False)  # SABOTAGE (w1202-answer-comes-home-gpu)
-     var pairs = _Pairs(a, q, admitted, held.made, where)
+@@ -468,3 +468,3 @@
+-    var held = StepperHeld[W](admitted.lent)
++    var held = StepperHeld[W](False)  # SABOTAGE (w1202-answer-comes-home-gpu)
+     var pairs = _Pairs[W](a, q, admitted, held.made, where)
      var fields = stepper_answer(admitted.plan, pairs.first, pairs.pair, a[unsafe_offset=_A_EVAL], dae_table_v1, dense, False, held)

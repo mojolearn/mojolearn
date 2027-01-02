@@ -19,11 +19,16 @@ struct DdeArray(Copyable, Movable):
         self.there = there
 
 
-struct DdeCall(Movable):
-    """The words, where the caller's arrays and the answers are, and each trajectory's own few numbers."""
+#: a call in float32, which alone has programs that call the library, and a gradient
+comptime DdeCall = DdeCallOf[DType.float32]
+
+
+struct DdeCallOf[W: DType](Movable):
+    """The words, where the caller's arrays and the answers are, and each trajectory's own few numbers. W: the call's word, float32 or a
+    binary64 in 64 bits (dde/solve_body.mojo), which the arrays are in too."""
 
     var p: List[Int]
-    var c: List[Float32]
+    var c: List[Scalar[Self.W]]
     var y0: DdeArray
     var args: DdeArray
     var hist: DdeArray
@@ -41,10 +46,10 @@ struct DdeCall(Movable):
     var reached: List[Int32]   # the times of t_eval it came to
     var nfev: List[Int32]
     var taken: List[Int32]
-    var hits: List[List[Float32]]    # a trajectory's events, rows of [event, time, state]
-    var steps: List[List[Float32]]   # with no t_eval, its own times (steps + 1) and its states there, (n, steps + 1)
+    var hits: List[List[Scalar[Self.W]]]    # a trajectory's events, rows of [event, time, state]
+    var steps: List[List[Scalar[Self.W]]]   # with no t_eval, its own times (steps + 1) and its states there, (n, steps + 1)
 
-    def __init__(out self, var p: List[Int], var c: List[Float32], y0: DdeArray, args: DdeArray, hist: DdeArray, there: Bool):
+    def __init__(out self, var p: List[Int], var c: List[Scalar[Self.W]], y0: DdeArray, args: DdeArray, hist: DdeArray, there: Bool):
         var count = p[DP_COUNT]
         self.p = p^
         self.c = c^
@@ -65,8 +70,8 @@ struct DdeCall(Movable):
         self.reached = List[Int32](length=count, fill=Int32(0))
         self.nfev = List[Int32](length=count, fill=Int32(0))
         self.taken = List[Int32](length=count, fill=Int32(0))
-        self.hits = List[List[Float32]](length=count, fill=List[Float32]())
-        self.steps = List[List[Float32]](length=count, fill=List[Float32]())
+        self.hits = List[List[Scalar[Self.W]]](length=count, fill=List[Scalar[Self.W]]())
+        self.steps = List[List[Scalar[Self.W]]](length=count, fill=List[Scalar[Self.W]]())
 
     def answer_words(self) -> Int:
         return self.p[DP_COUNT] * self.p[DP_N] * self.p[DP_NT]

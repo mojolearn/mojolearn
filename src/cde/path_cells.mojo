@@ -14,10 +14,14 @@ that one, and a channel with none is 0. The natural spline is the one through th
 THE LAUNCH: a the series (b, l, c), b the knots' times since the first (l), c a gradient (or a path's coefficients), h the answer, g the items'
 scratch, p the ints PP_*, then the times asked for (their pieces), d those times since their pieces' starts.
 
-float32 by the pinned operations; one thread; no allocation, no state."""
-from cde.column import CdeCell
+THE WORD W (lane S10b; pkpd/width_steps.mojo): a fit and a path's values are of float32 or of a binary64 in 64 bits; the transposes are
+float32's. The pinned operations; one thread; no allocation, no state."""
+from cde.column import CdeCell, WordCell
+from core.width_words import uisnan, uneg
+from optimize.stepper_field import stepper_int
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
-from usermodel.arith import int_word, word_int
+from pkpd.width_steps import WPtr, oa, ofma, om, onum, oq, os
+from usermodel.arith import word_int
 
 comptime PP_L = 0       # the knots
 comptime PP_C = 1       # the channels
@@ -38,32 +42,32 @@ comptime FIT_NATURAL = 3
 
 
 @always_inline
-def _missing(v: Float32) -> Bool:
-    return v != v
+def _missing[W: DType = DType.float32](v: Scalar[W]) -> Bool:
+    return uisnan[W](v)
 
 
 @always_inline
-def _part(t: FPtr, low: Int, i: Int, high: Int) -> Float32:
+def _part[W: DType = DType.float32](t: WPtr[W], low: Int, i: Int, high: Int) -> Scalar[W]:
     """How far knot i is from `low` to `high`."""
-    return pk_q(pk_s(t[unsafe_offset=i], t[unsafe_offset=low]), pk_s(t[unsafe_offset=high], t[unsafe_offset=low]))
+    return oq(os(t[unsafe_offset=i], t[unsafe_offset=low]), os(t[unsafe_offset=high], t[unsafe_offset=low]))
 
 
-def path_fill(x: FPtr, xs: Int, t: FPtr, l: Int, dst: FPtr, ds: Int):
+def path_fill[W: DType = DType.float32](x: WPtr[W], xs: Int, t: WPtr[W], l: Int, dst: WPtr[W], ds: Int):
     """One channel with its missing values filled (module note): value i at x[i xs], the answer at dst[i ds]."""
     var last = -1
     for i in range(l):
         var v = x[unsafe_offset=i * xs]
-        if _missing(v):
+        if _missing[W](v):
             continue
         for q in range(last + 1, i):
             var made = v
             if last >= 0:
                 var low = x[unsafe_offset=last * xs]
-                made = pk_fma(pk_s(v, low), _part(t, last, q, i), low)
+                made = ofma(os(v, low), _part[W](t, last, q, i), low)
             dst[unsafe_offset=q * ds] = made
         dst[unsafe_offset=i * ds] = v
         last = i
-    var end = x[unsafe_offset=last * xs] if last >= 0 else Float32(0)
+    var end = x[unsafe_offset=last * xs] if last >= 0 else Scalar[W](0)
     for q in range(last + 1, l):
         dst[unsafe_offset=q * ds] = end
 
@@ -99,25 +103,25 @@ def path_fill_back(x: FPtr, xs: Int, t: FPtr, l: Int, given: FPtr, gs: Int, dst:
 
 # ---------------------------------------------------------------- the rectilinear path
 @always_inline
-def _first_observed(x: FPtr, xs: Int, l: Int) -> Int:
+def _first_observed[W: DType = DType.float32](x: WPtr[W], xs: Int, l: Int) -> Int:
     for i in range(l):
-        if not _missing(x[unsafe_offset=i * xs]):
+        if not _missing[W](x[unsafe_offset=i * xs]):
             return i
     return l
 
 
-def _rectilinear(x: FPtr, xs: Int, l: Int, times: Bool, dst: FPtr, ds: Int):
+def _rectilinear[W: DType](x: WPtr[W], xs: Int, l: Int, times: Bool, dst: WPtr[W], ds: Int):
     """One channel of the path that moves in time first and in the values after: rows 2 i and 2 i + 1 have value i, the last observed one,
     and the channel of the times has times i and i + 1."""
     if times:
         for r in range(2 * l - 1):
             dst[unsafe_offset=r * ds] = x[unsafe_offset=((r + 1) // 2) * xs]
         return
-    var first = _first_observed(x, xs, l)
-    var now = x[unsafe_offset=first * xs] if first < l else Float32(0)
+    var first = _first_observed[W](x, xs, l)
+    var now = x[unsafe_offset=first * xs] if first < l else Scalar[W](0)
     for r in range(2 * l - 1):
         var v = x[unsafe_offset=(r // 2) * xs]
-        if not _missing(v):
+        if not _missing[W](v):
             now = v
         dst[unsafe_offset=r * ds] = now
 
@@ -140,21 +144,21 @@ def _rectilinear_back(x: FPtr, xs: Int, l: Int, times: Bool, given: FPtr, gs: In
 
 
 # ---------------------------------------------------------------- the cubic with backward differences
-def _hermite(x: FPtr, xs: Int, t: FPtr, l: Int, dst: FPtr, ds: Int, c: Int, own: FPtr):
+def _hermite[W: DType](x: WPtr[W], xs: Int, t: WPtr[W], l: Int, dst: WPtr[W], ds: Int, c: Int, own: WPtr[W]):
     """Piece i from knot i with the slope of the piece before it (the first piece: its own) to knot i + 1 with its own slope."""
-    path_fill(x, xs, t, l, own, 1)
-    var before = Float32(0)
+    path_fill[W](x, xs, t, l, own, 1)
+    var before = Scalar[W](0)
     for i in range(l - 1):
-        var h = pk_s(t[unsafe_offset=i + 1], t[unsafe_offset=i])
-        var m = pk_q(pk_s(own[unsafe_offset=i + 1], own[unsafe_offset=i]), h)
+        var h = os(t[unsafe_offset=i + 1], t[unsafe_offset=i])
+        var m = oq(os(own[unsafe_offset=i + 1], own[unsafe_offset=i]), h)
         if i == 0:
             before = m
-        var bend = pk_q(pk_s(m, before), h)
+        var bend = oq(os(m, before), h)
         var at = i * ds
         dst[unsafe_offset=at] = own[unsafe_offset=i]
         dst[unsafe_offset=at + c] = before
-        dst[unsafe_offset=at + 2 * c] = pk_m(Float32(4), bend)
-        dst[unsafe_offset=at + 3 * c] = pk_q(pk_m(Float32(-3), bend), h)
+        dst[unsafe_offset=at + 2 * c] = om(onum[W, 4.0](), bend)
+        dst[unsafe_offset=at + 3 * c] = oq(om(onum[W, -3.0](), bend), h)
         before = m
 
 
@@ -180,79 +184,79 @@ def _hermite_back(x: FPtr, xs: Int, t: FPtr, l: Int, given: FPtr, gs: Int, c: In
 
 # ---------------------------------------------------------------- the natural cubic spline
 @always_inline
-def _wide(t: FPtr, knots: FPtr, s: Int) -> Float32:
+def _wide[W: DType = DType.float32](t: WPtr[W], knots: WPtr[W], s: Int) -> Scalar[W]:
     """The length of the spline's own piece s, from its knot s to the next."""
-    return pk_s(t[unsafe_offset=word_int(knots[unsafe_offset=s + 1])], t[unsafe_offset=word_int(knots[unsafe_offset=s])])
+    return os(t[unsafe_offset=word_int(knots[unsafe_offset=s + 1])], t[unsafe_offset=word_int(knots[unsafe_offset=s])])
 
 
-def _own_knots(x: FPtr, xs: Int, l: Int, knots: FPtr) -> Int:
+def _own_knots[W: DType = DType.float32](x: WPtr[W], xs: Int, l: Int, knots: WPtr[W]) -> Int:
     """The spline's own knots: the observed ones and the two ends. How many; 0 for a channel with no value."""
-    if _first_observed(x, xs, l) == l:
+    if _first_observed[W](x, xs, l) == l:
         return 0
     var m = 0
     for i in range(l):
-        if i == 0 or i == l - 1 or not _missing(x[unsafe_offset=i * xs]):
-            knots[unsafe_offset=m] = int_word(i)
+        if i == 0 or i == l - 1 or not _missing[W](x[unsafe_offset=i * xs]):
+            knots[unsafe_offset=m] = stepper_int[W](i)
             m += 1
     return m
 
 
-def _bends(t: FPtr, knots: FPtr, m: Int, rhs: FPtr, spare: FPtr):
+def _bends[W: DType = DType.float32](t: WPtr[W], knots: WPtr[W], m: Int, rhs: WPtr[W], spare: WPtr[W]):
     """The spline's equations h_(s-1) M_(s-1) + 2 (h_(s-1) + h_s) M_s + h_s M_(s+1) = rhs_s of its inner knots, M = 0 at the ends, solved in
     place by elimination (the matrix is its own transpose and each diagonal is above its row's rest: no pivot)."""
-    rhs[unsafe_offset=0] = Float32(0)
-    rhs[unsafe_offset=m - 1] = Float32(0)
-    spare[unsafe_offset=0] = Float32(0)
+    rhs[unsafe_offset=0] = Scalar[W](0)
+    rhs[unsafe_offset=m - 1] = Scalar[W](0)
+    spare[unsafe_offset=0] = Scalar[W](0)
     for s in range(1, m - 1):
-        var low = _wide(t, knots, s - 1)
-        var high = _wide(t, knots, s)
-        var pivot = pk_fma(-low, spare[unsafe_offset=s - 1], pk_m(Float32(2), pk_a(low, high)))
-        spare[unsafe_offset=s] = pk_q(high, pivot)
-        rhs[unsafe_offset=s] = pk_q(pk_fma(-low, rhs[unsafe_offset=s - 1], rhs[unsafe_offset=s]), pivot)
+        var low = _wide[W](t, knots, s - 1)
+        var high = _wide[W](t, knots, s)
+        var pivot = ofma(uneg(low), spare[unsafe_offset=s - 1], om(onum[W, 2.0](), oa(low, high)))
+        spare[unsafe_offset=s] = oq(high, pivot)
+        rhs[unsafe_offset=s] = oq(ofma(uneg(low), rhs[unsafe_offset=s - 1], rhs[unsafe_offset=s]), pivot)
     for back in range(2, m):
         var s = m - back
-        rhs[unsafe_offset=s] = pk_fma(-spare[unsafe_offset=s], rhs[unsafe_offset=s + 1], rhs[unsafe_offset=s])
+        rhs[unsafe_offset=s] = ofma(uneg(spare[unsafe_offset=s]), rhs[unsafe_offset=s + 1], rhs[unsafe_offset=s])
 
 
-def _natural(x: FPtr, xs: Int, t: FPtr, l: Int, dst: FPtr, ds: Int, c: Int, own: FPtr):
+def _natural[W: DType](x: WPtr[W], xs: Int, t: WPtr[W], l: Int, dst: WPtr[W], ds: Int, c: Int, own: WPtr[W]):
     var knots = own
     var v = own.unsafe_offset(l)
     var bend = own.unsafe_offset(2 * l)
     var spare = own.unsafe_offset(3 * l)
-    var m = _own_knots(x, xs, l, knots)
+    var m = _own_knots[W](x, xs, l, knots)
     if m == 0:
         for i in range(l - 1):
             for part in range(4):  # small-loop(a, b, 2c, 3d)
-                dst[unsafe_offset=i * ds + part * c] = Float32(0)
+                dst[unsafe_offset=i * ds + part * c] = Scalar[W](0)
         return
     for s in range(m):  # (an end without a value has that of the observed knot beside it)
         var at = word_int(knots[unsafe_offset=s])
-        if _missing(x[unsafe_offset=at * xs]):
+        if _missing[W](x[unsafe_offset=at * xs]):
             at = word_int(knots[unsafe_offset=1 if s == 0 else m - 2])
-            if _missing(x[unsafe_offset=at * xs]):  # (two knots alone: the other end's)
-                at = _first_observed(x, xs, l)
+            if _missing[W](x[unsafe_offset=at * xs]):  # (two knots alone: the other end's)
+                at = _first_observed[W](x, xs, l)
         v[unsafe_offset=s] = x[unsafe_offset=at * xs]
-    var before = Float32(0)
+    var before = Scalar[W](0)
     for s in range(m - 1):
-        var slope = pk_q(pk_s(v[unsafe_offset=s + 1], v[unsafe_offset=s]), _wide(t, knots, s))
-        bend[unsafe_offset=s] = pk_m(Float32(6), pk_s(slope, before))
+        var slope = oq(os(v[unsafe_offset=s + 1], v[unsafe_offset=s]), _wide[W](t, knots, s))
+        bend[unsafe_offset=s] = om(onum[W, 6.0](), os(slope, before))
         before = slope
-    _bends(t, knots, m, bend, spare)
+    _bends[W](t, knots, m, bend, spare)
     var s = 0
     for i in range(l - 1):
         while word_int(knots[unsafe_offset=s + 1]) <= i:
             s += 1
-        var h = _wide(t, knots, s)
+        var h = _wide[W](t, knots, s)
         var low = bend[unsafe_offset=s]
-        var rise = pk_s(bend[unsafe_offset=s + 1], low)
-        var slope = pk_q(pk_s(v[unsafe_offset=s + 1], v[unsafe_offset=s]), h)
-        var b0 = pk_s(slope, pk_q(pk_m(h, pk_a(pk_m(Float32(2), low), bend[unsafe_offset=s + 1])), Float32(6)))
-        var d3 = pk_q(rise, pk_m(Float32(2), h))
-        var f = pk_s(t[unsafe_offset=i], t[unsafe_offset=word_int(knots[unsafe_offset=s])])
+        var rise = os(bend[unsafe_offset=s + 1], low)
+        var slope = oq(os(v[unsafe_offset=s + 1], v[unsafe_offset=s]), h)
+        var b0 = os(slope, oq(om(h, oa(om(onum[W, 2.0](), low), bend[unsafe_offset=s + 1])), onum[W, 6.0]()))
+        var d3 = oq(rise, om(onum[W, 2.0](), h))
+        var f = os(t[unsafe_offset=i], t[unsafe_offset=word_int(knots[unsafe_offset=s])])
         var at = i * ds
-        var c2 = pk_fma(pk_m(Float32(2), d3), f, low)  # (the spline's second derivative at knot i)
-        dst[unsafe_offset=at] = pk_fma(pk_fma(pk_fma(pk_q(d3, Float32(3)), f, pk_m(Float32(0.5), low)), f, b0), f, v[unsafe_offset=s])
-        dst[unsafe_offset=at + c] = pk_fma(pk_fma(d3, f, low), f, b0)
+        var c2 = ofma(om(onum[W, 2.0](), d3), f, low)  # (the spline's second derivative at knot i)
+        dst[unsafe_offset=at] = ofma(ofma(ofma(oq(d3, onum[W, 3.0]()), f, om(onum[W, 0.5](), low)), f, b0), f, v[unsafe_offset=s])
+        dst[unsafe_offset=at + c] = ofma(ofma(d3, f, low), f, b0)
         dst[unsafe_offset=at + 2 * c] = c2
         dst[unsafe_offset=at + 3 * c] = d3
 
@@ -315,39 +319,45 @@ def _natural_back(x: FPtr, xs: Int, t: FPtr, l: Int, given: FPtr, gs: Int, c: In
 
 
 # ---------------------------------------------------------------- the launches' items
-struct PathFit[KIND: Int](CdeCell):
+struct PathFit[KIND: Int, WORD: DType = DType.float32](WordCell):
     """Channel item % c of series item // c: its coefficients (FIT_*)."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var l = Int(p[unsafe_offset=PP_L])
         var channels = Int(p[unsafe_offset=PP_C])
         var series = item // channels
         var j = item - series * channels
         var x = a.unsafe_offset(series * l * channels + j)
         comptime if Self.KIND == FIT_LINEAR:
-            path_fill(x, channels, b, l, h.unsafe_offset(series * l * channels + j), channels)
+            path_fill[Self.W](x, channels, b, l, h.unsafe_offset(series * l * channels + j), channels)
         elif Self.KIND == FIT_RECTILINEAR:
-            _rectilinear(x, channels, l, j == Int(p[unsafe_offset=PP_TIME]), h.unsafe_offset(series * (2 * l - 1) * channels + j), channels)
+            _rectilinear[Self.W](x, channels, l, j == Int(p[unsafe_offset=PP_TIME]), h.unsafe_offset(series * (2 * l - 1) * channels + j), channels)
         elif Self.KIND == FIT_HERMITE:
-            _hermite(x, channels, b, l, h.unsafe_offset(series * (l - 1) * 4 * channels + j), 4 * channels, channels,
-                     g.unsafe_offset(slot * PATH_SCRATCH * l))
+            _hermite[Self.W](x, channels, b, l, h.unsafe_offset(series * (l - 1) * 4 * channels + j), 4 * channels, channels,
+                             g.unsafe_offset(slot * PATH_SCRATCH * l))
         else:
-            _natural(x, channels, b, l, h.unsafe_offset(series * (l - 1) * 4 * channels + j), 4 * channels, channels,
-                     g.unsafe_offset(slot * PATH_SCRATCH * l))
+            _natural[Self.W](x, channels, b, l, h.unsafe_offset(series * (l - 1) * 4 * channels + j), 4 * channels, channels,
+                             g.unsafe_offset(slot * PATH_SCRATCH * l))
 
 
-struct PathBegins(CdeCell):
+struct PathBegins[WORD: DType](WordCell):
     """Whether channel item % c of series item // c, its times apart, begins with a missing value: then 1 in the first word of q (words that
     start at 0; 1 is all that is stored, so the items' order does not matter)."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var l = Int(p[unsafe_offset=PP_L])
         var channels = Int(p[unsafe_offset=PP_C])
         var series = item // channels
         var j = item - series * channels
-        if j != Int(p[unsafe_offset=PP_TIME]) and _missing(a[unsafe_offset=series * l * channels + j]):
+        if j != Int(p[unsafe_offset=PP_TIME]) and _missing[Self.W](a[unsafe_offset=series * l * channels + j]):
             q[unsafe_offset=0] = Int32(1)
 
 
@@ -383,11 +393,14 @@ def path_words(p: IPtr) -> Int:
     return l * c if Int(p[unsafe_offset=PP_LINEAR]) != 0 else (l - 1) * 4 * c
 
 
-struct PathValue(CdeCell):
+struct PathValue[WORD: DType](WordCell):
     """Value item of (series, times, c): the path, or its derivative, at a time. a the coefficients, b the pieces' lengths."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var channels = Int(p[unsafe_offset=PP_C])
         var asked = Int(p[unsafe_offset=PP_ASKED])
         var row = item // channels
@@ -400,18 +413,18 @@ struct PathValue(CdeCell):
         var slope = Int(p[unsafe_offset=PP_NU]) != 0
         if Int(p[unsafe_offset=PP_LINEAR]) != 0:
             var low = x[unsafe_offset=piece * channels + j]
-            var rise = pk_q(pk_s(x[unsafe_offset=(piece + 1) * channels + j], low), b[unsafe_offset=piece])
-            h[unsafe_offset=item] = rise if slope else pk_fma(rise, since, low)
+            var rise = oq(os(x[unsafe_offset=(piece + 1) * channels + j], low), b[unsafe_offset=piece])
+            h[unsafe_offset=item] = rise if slope else ofma(rise, since, low)
             return
         var at = 4 * piece * channels + j
         var b1 = x[unsafe_offset=at + channels]
         var c2 = x[unsafe_offset=at + 2 * channels]
         var d3 = x[unsafe_offset=at + 3 * channels]
         if slope:
-            h[unsafe_offset=item] = pk_fma(pk_fma(d3, since, c2), since, b1)
+            h[unsafe_offset=item] = ofma(ofma(d3, since, c2), since, b1)
             return
-        var inner = pk_fma(pk_q(d3, Float32(3)), since, pk_m(Float32(0.5), c2))
-        h[unsafe_offset=item] = pk_fma(pk_fma(inner, since, b1), since, x[unsafe_offset=at])
+        var inner = ofma(oq(d3, onum[Self.W, 3.0]()), since, om(onum[Self.W, 0.5](), c2))
+        h[unsafe_offset=item] = ofma(ofma(inner, since, b1), since, x[unsafe_offset=at])
 
 
 struct PathValueBack(CdeCell):
@@ -453,11 +466,14 @@ struct PathValueBack(CdeCell):
                 power = pk_m(power, since)
 
 
-struct PathCopy(CdeCell):
+struct PathCopy[WORD: DType](WordCell):
     """Word item of a into h."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var word = a[unsafe_offset=item]
         h[unsafe_offset=item] = word
 

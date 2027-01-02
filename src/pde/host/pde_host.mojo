@@ -13,14 +13,16 @@ step n + 1 reads step n); everything inside a step is parallel. The reductions a
 The spectral solvers call the FFT family's host pass (x_fft/host/fft_host.mojo `fft_host_pass`); its tables are
 kept in that family's process store (a SharedSlot found by name, with its layout word), so this binary and the FFT
 family's share one store safely.
+
+THE WORD W of a call (lanes S10b, S10c; pde/pde_plan.mojo A FLOAT64 CALL): every solver is over it, chosen once (`pde_run_host`).
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.host_parallel import host_parallelize
-from core.hostptr import f32_ptr
-from x_fft.fft_plan import FftPass
+from core.width_words import unum
+from x_fft.fft_plan import FftPassOf, fft_one_over
 from x_fft.host.fft_host import fft_host_pass
 from pde.pde_body import (
-    PdePtr, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_BC_DIRICHLET, pde_tree_combine, pde_dot_term, pde_weight,
+    PdePtr, PdeWords, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_BC_DIRICHLET, pde_tree_combine, pde_dot_term, pde_weight,
     pde_heat_point, pde_jacobi_point, pde_cg_start_point, pde_cg_residual_point, pde_cg_product_point,
     pde_cg_update_point, pde_cg_direction_point, pde_cg_ratio, pde_upwind_point, pde_lax_wendroff_point,
     pde_wave_start_point, pde_leapfrog_point, pde_copy_point, pde_sw_cell_speed, pde_sw_point, pde_sw_step_scalars,
@@ -33,7 +35,7 @@ from pde.pde_plan import (
     PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_HEAT_CG,
     PDE_ADV_UPWIND, PDE_SW_ADAPTIVE, PC_R0, PC_G, PC_DIAG, PC_INV_DIAG, PC_NU0, PC_H0, PC_Q0, PC_K01, PC_K02, PC_K12,
     PC_S0, PC_HS0, PC_DT, PC_GRAV, PC_HALF_G, PC_DX, PC_DY, PC_SW_DT, PC_CFL, PC_DMIN, PC_KF0, PC_DT_TOTAL,
-    PC_HALF_DT, PC_NU_DT, PC_HR0, PdeStep,
+    PC_HALF_DT, PC_NU_DT, PC_HR0, PdeStepOf,
 )
 from pde.pde_rates import (
     PdeGrid, pde_heat_varied_point, pde_varied_residual_point, pde_varied_product_point, pde_varied_jacobi_point,
@@ -48,22 +50,24 @@ def pde_chunks(total: Int) -> Int:
     return (total + PDE_HOST_CHUNK - 1) // PDE_HOST_CHUNK
 
 
-def _ptr(addr: Int) raises -> PdePtr:
-    return f32_ptr(addr).unsafe_origin_cast[MutAnyOrigin]()
+def _ptr[W: DType = DType.float32](addr: Int) raises -> PdeWords[W]:
+    if addr == 0:
+        raise Error("mojolearn: null field address")
+    return PdeWords[W](unsafe_from_address=addr)
 
 
-def _list_ptr(mut values: List[Float32]) -> PdePtr:
+def _list_ptr[W: DType, //](mut values: List[Scalar[W]]) -> PdeWords[W]:
     return values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _host_level(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, dst: PdePtr, n0: Int, n1: Int, n2: Int,
-                first: Int, bc: Int, grav: Float32):
+def _host_level[W: DType, //](term: Int, kind: Int, a: PdeWords[W], b: PdeWords[W], n: Int, dst: PdeWords[W], n0: Int, n1: Int, n2: Int,
+                first: Int, bc: Int, grav: Scalar[W]):
     """One level of the tree: block k of PDE_RB words (zero padded) folded at strides PDE_RB / 2 .. 1 into dst[k]."""
     var blocks = (n + PDE_RB - 1) // PDE_RB
 
     def task(k: Int) {imm term, imm kind, imm a, imm b, imm n, imm dst, imm n0, imm n1, imm n2, imm first, imm bc,
                       imm grav}:
-        var v = List[Float32](length=PDE_RB, fill=Float32(0))
+        var v = List[Scalar[W]](length=PDE_RB, fill=unum[W, 0.0]())
         for t in range(PDE_RB):  # the block's words
             var i = k * PDE_RB + t
             if i < n:
@@ -78,18 +82,18 @@ def _host_level(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, dst: PdePtr,
     host_parallelize(task, blocks, 4 * n)
 
 
-def pde_host_reduce(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, n0: Int, n1: Int, n2: Int, first: Int,
-                    bc: Int, grav: Float32) -> Float32:
+def pde_host_reduce[W: DType, //](term: Int, kind: Int, a: PdeWords[W], b: PdeWords[W], n: Int, n0: Int, n1: Int, n2: Int, first: Int,
+                    bc: Int, grav: Scalar[W]) -> Scalar[W]:
     """The fixed tree of hazard row 2 over the n words of `term`: level 0 reads the terms, every later level the
     previous level's block words, until one word is left."""
     var blocks = (n + PDE_RB - 1) // PDE_RB
-    var part = List[Float32](length=blocks, fill=Float32(0))
+    var part = List[Scalar[W]](length=blocks, fill=unum[W, 0.0]())
     var pp = _list_ptr(part)
     _host_level(term, kind, a, b, n, pp, n0, n1, n2, first, bc, grav)
     var count = blocks
     while count > 1:  # driver-loop: over the tree's levels (a function of n only)
         var nb = (count + PDE_RB - 1) // PDE_RB
-        var nxt = List[Float32](length=nb, fill=Float32(0))
+        var nxt = List[Scalar[W]](length=nb, fill=unum[W, 0.0]())
         var np = _list_ptr(nxt)
         _host_level(PDE_TERM_VALUE, kind, pp, pp, count, np, 1, 1, count, 2, 0, grav)
         _ = len(part)  # read by the level above
@@ -104,7 +108,7 @@ def pde_host_reduce(term: Int, kind: Int, a: PdePtr, b: PdePtr, n: Int, n0: Int,
 # ---------------------------------------------------------------- the finite-difference solvers
 
 
-def _host_copy(src: PdePtr, dst: PdePtr, n: Int):
+def _host_copy[W: DType, //](src: PdeWords[W], dst: PdeWords[W], n: Int):
     def task(c: Int) {imm src, imm dst, imm n}:
         var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
         for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
@@ -119,12 +123,12 @@ def _host_copy(src: PdePtr, dst: PdePtr, n: Int):
 # alone. `r` is the request's numbers by value (`PdeRequest.step`), read from it once a call.
 
 
-def host_grid(r: PdeStep) -> PdeGrid:
+def host_grid[W: DType, //](r: PdeStepOf[W]) -> PdeGrid:
     return PdeGrid(r.n0, r.n1, r.n2, r.first, r.bc)
 
 
 @always_inline
-def host_heat_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, src: PdePtr, dst: PdePtr):
+def host_heat_step[W: DType, //, varied: Bool, looks: Bool](r: PdeStepOf[W], k: PdeWords[W], mark: PdeWords[W], src: PdeWords[W], dst: PdeWords[W]):
     """One forward-Euler step."""
     var n = r.n
     var gr = host_grid(r)
@@ -156,8 +160,8 @@ def host_heat_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePt
 
 
 @always_inline
-def host_jacobi_sweep[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, b: PdePtr, xs: PdePtr, xd: PdePtr,
-                                                 g: Float32):
+def host_jacobi_sweep[W: DType, //, varied: Bool, looks: Bool](r: PdeStepOf[W], k: PdeWords[W], mark: PdeWords[W], b: PdeWords[W], xs: PdeWords[W], xd: PdeWords[W],
+                                                 g: Scalar[W]):
     """One Jacobi sweep of A x = b from xs into xd."""
     var n = r.n
     var gr = host_grid(r)
@@ -189,8 +193,8 @@ def host_jacobi_sweep[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: Pd
 
 
 @always_inline
-def host_implicit_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, b: PdePtr, mut x: PdePtr, mut y: PdePtr,
-                                                  p: PdePtr, q: PdePtr, g: Float32):
+def host_implicit_step[W: DType, //, varied: Bool, looks: Bool](r: PdeStepOf[W], k: PdeWords[W], mark: PdeWords[W], b: PdeWords[W], mut x: PdeWords[W], mut y: PdeWords[W],
+                                                  p: PdeWords[W], q: PdeWords[W], g: Scalar[W]):
     """One backward-Euler step, A x = b with g on held edges, by `iters` Jacobi sweeps or conjugate-gradient iterations (a
     fixed count: no stopping test, so every column runs the same work); on return `x` names the solution (Jacobi exchanges x
     and y)."""
@@ -252,7 +256,7 @@ def host_implicit_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: P
                 pde_cg_residual_point(b, xx, rr_, p, i, n0, n1, n2, first, bc, diag, c0, c1, c2)
 
         host_parallelize(resid_plain, chunks, 32 * n)
-    var rho = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc, Float32(0))
+    var rho = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc, unum[W, 0.0]())
     for _ in range(r.iters):  # driver-loop: over the fixed conjugate-gradient iterations
         comptime if varied:
             def prod(c: Int) {imm p, imm k, imm q, imm n, imm gr, imm h0, imm h1, imm h2}:
@@ -269,7 +273,7 @@ def host_implicit_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: P
                     pde_cg_product_point(p, q, i, n0, n1, n2, first, bc, diag, c0, c1, c2)
 
             host_parallelize(prod_plain, chunks, 32 * n)
-        var pq = pde_host_reduce(PDE_TERM_DOT, PDE_RED_SUM, p, q, n, n0, n1, n2, first, bc, Float32(0))
+        var pq = pde_host_reduce(PDE_TERM_DOT, PDE_RED_SUM, p, q, n, n0, n1, n2, first, bc, unum[W, 0.0]())
         var alpha = pde_cg_ratio(rho, pq)
 
         def upd(c: Int) {imm xx, imm rr_, imm p, imm q, imm n, imm alpha}:
@@ -278,7 +282,7 @@ def host_implicit_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: P
                 pde_cg_update_point(xx, rr_, p, q, i, alpha)
 
         host_parallelize(upd, chunks, 8 * n)
-        var rho_new = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc, Float32(0))
+        var rho_new = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc, unum[W, 0.0]())
         var beta = pde_cg_ratio(rho_new, rho)
         rho = rho_new
 
@@ -291,7 +295,7 @@ def host_implicit_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: P
 
 
 @always_inline
-def host_upwind_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, planes: Int, src: PdePtr, dst: PdePtr):
+def host_upwind_step[W: DType, //, varied: Bool, looks: Bool](r: PdeStepOf[W], k: PdeWords[W], mark: PdeWords[W], planes: Int, src: PdeWords[W], dst: PdeWords[W]):
     """One upwind step (`planes`: the field's, read for the look alone)."""
     var n = r.n
     var gr = host_grid(r)
@@ -320,7 +324,7 @@ def host_upwind_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: Pde
 
 
 @always_inline
-def host_lax_wendroff_step(r: PdeStep, src: PdePtr, dst: PdePtr):
+def host_lax_wendroff_step[W: DType, //](r: PdeStepOf[W], src: PdeWords[W], dst: PdeWords[W]):
     """One Lax-Wendroff step."""
     var n = r.n
     var gr = host_grid(r)
@@ -346,7 +350,7 @@ def host_lax_wendroff_step(r: PdeStep, src: PdePtr, dst: PdePtr):
 
 
 @always_inline
-def host_wave_start[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePtr, prev: PdePtr, vel: PdePtr, cur: PdePtr):
+def host_wave_start[W: DType, //, varied: Bool, looks: Bool](r: PdeStepOf[W], k: PdeWords[W], mark: PdeWords[W], prev: PdeWords[W], vel: PdeWords[W], cur: PdeWords[W]):
     """The wave's first step."""
     var n = r.n
     var gr = host_grid(r)
@@ -374,7 +378,7 @@ def host_wave_start[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdeP
 
 
 @always_inline
-def host_leapfrog_step[varied: Bool](r: PdeStep, k: PdePtr, pv: PdePtr, cu: PdePtr, nx: PdePtr):
+def host_leapfrog_step[W: DType, //, varied: Bool](r: PdeStepOf[W], k: PdeWords[W], pv: PdeWords[W], cu: PdeWords[W], nx: PdeWords[W]):
     """One leapfrog step."""
     var n = r.n
     var gr = host_grid(r)
@@ -398,7 +402,7 @@ def host_leapfrog_step[varied: Bool](r: PdeStep, k: PdePtr, pv: PdePtr, cu: PdeP
         host_parallelize(leap_plain, pde_chunks(n), 32 * n)
 
 
-def host_coefficient_look(r: PdeStep, k: PdePtr, mark: PdePtr, planes: Int):
+def host_coefficient_look[W: DType, //](r: PdeStepOf[W], k: PdeWords[W], mark: PdeWords[W], planes: Int):
     """The look alone, over every point: a backward's, which may run no forward step."""
     var n = r.n
     var plane = r.plane
@@ -412,11 +416,11 @@ def host_coefficient_look(r: PdeStep, k: PdePtr, mark: PdePtr, planes: Int):
     host_parallelize(look, pde_chunks(n), 4 * n)
 
 
-def _host_heat_explicit[varied: Bool](r: PdeRequest, k: PdePtr, mark: PdePtr, src0: PdePtr, y_out: PdePtr,
-                                      mut work: List[Float32]):
+def _host_heat_explicit[W: DType, //, varied: Bool](r: PdeRequest, k: PdeWords[W], mark: PdeWords[W], src0: PdeWords[W], y_out: PdeWords[W],
+                                      mut work: List[Scalar[W]]):
     var wp = _list_ptr(work)
     var src = src0
-    var now = r.step()
+    var now = r.step[W]()
     var start = 0
     comptime if varied:  # (the first step, with the look at the field; the caller has steps >= 1)
         var dst = wp
@@ -436,22 +440,22 @@ def _host_heat_explicit[varied: Bool](r: PdeRequest, k: PdePtr, mark: PdePtr, sr
     _ = len(work)
 
 
-def _host_heat_implicit[varied: Bool](r: PdeRequest, k: PdePtr, mark: PdePtr, src0: PdePtr, y_out: PdePtr):
+def _host_heat_implicit[W: DType, //, varied: Bool](r: PdeRequest, k: PdeWords[W], mark: PdeWords[W], src0: PdeWords[W], y_out: PdeWords[W]):
     """Backward Euler, A u^{n+1} = u^n (`host_implicit_step`)."""
     var n = r.size()
-    var bl = List[Float32](length=n, fill=Float32(0))
-    var xl = List[Float32](length=n, fill=Float32(0))
-    var yl = List[Float32](length=n, fill=Float32(0))
-    var ql = List[Float32](length=n, fill=Float32(0))
-    var pl = List[Float32](length=n, fill=Float32(0))
+    var bl = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
+    var xl = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
+    var yl = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
+    var ql = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
+    var pl = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
     var b = _list_ptr(bl)
     var x = _list_ptr(xl)
     var y = _list_ptr(yl)  # Jacobi's second iterate; the conjugate-gradient residual
     var q = _list_ptr(ql)
     var p = _list_ptr(pl)
     _host_copy(src0, b, n)
-    var now = r.step()
-    var g = r.coef[PC_G]
+    var now = r.step[W]()
+    var g = now.coef[PC_G]
     var start = 0
     comptime if varied:  # (the first step, with the look at the field; the caller has steps >= 1)
         host_implicit_step[True, True](now, k, mark, b, x, y, p, q, g)
@@ -473,24 +477,24 @@ def _host_heat_implicit[varied: Bool](r: PdeRequest, k: PdePtr, mark: PdePtr, sr
     _ = len(pl)
 
 
-def host_coefficient(r: PdeRequest, other: PdePtr) raises -> PdePtr:
+def host_coefficient[W: DType, //](r: PdeRequest, other: PdeWords[W]) raises -> PdeWords[W]:
     """The coefficient field's words, or `other`, which nothing reads for one."""
     if r.coefficient == 0:
         return other
-    return _ptr(r.coefficient)
+    return _ptr[W](r.coefficient)
 
 
-def _host_heat[varied: Bool](r: PdeRequest) raises:
-    var src0 = _ptr(r.in0)
-    var y_out = _ptr(r.out0)
+def _host_heat[varied: Bool, W: DType](r: PdeRequest) raises:
+    var src0 = _ptr[W](r.in0)
+    var y_out = _ptr[W](r.out0)
     if r.steps == 0:
         _host_copy(src0, y_out, r.size())
         return
     var k = host_coefficient(r, src0)
-    var marks = List[Float32](length=1 if varied else 0, fill=Float32(0))  # what the look at the field leaves
+    var marks = List[Scalar[W]](length=1 if varied else 0, fill=unum[W, 0.0]())  # what the look at the field leaves
     var mark = _list_ptr(marks)
     if r.scheme == PDE_HEAT_EXPLICIT:
-        var work = List[Float32](length=r.size(), fill=Float32(0))
+        var work = List[Scalar[W]](length=r.size(), fill=unum[W, 0.0]())
         _host_heat_explicit[varied](r, k, mark, src0, y_out, work)
     else:
         _host_heat_implicit[varied](r, k, mark, src0, y_out)
@@ -499,21 +503,21 @@ def _host_heat[varied: Bool](r: PdeRequest) raises:
     _ = len(marks)
 
 
-def _host_advection[varied: Bool](r: PdeRequest) raises:
+def _host_advection[varied: Bool, W: DType](r: PdeRequest) raises:
     """`varied` with the upwind scheme alone (pde/pde_fn_entry.mojo)."""
-    var src = _ptr(r.in0)
-    var y_out = _ptr(r.out0)
+    var src = _ptr[W](r.in0)
+    var y_out = _ptr[W](r.out0)
     var n = r.size()
     if r.steps == 0:
         _host_copy(src, y_out, n)
         return
     var k = host_coefficient(r, src)
     var upwind = r.scheme == PDE_ADV_UPWIND
-    var work = List[Float32](length=n, fill=Float32(0))
+    var work = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
     var wp = _list_ptr(work)
-    var marks = List[Float32](length=1 if varied else 0, fill=Float32(0))  # what the look at the field leaves
+    var marks = List[Scalar[W]](length=1 if varied else 0, fill=unum[W, 0.0]())  # what the look at the field leaves
     var mark = _list_ptr(marks)
-    var now = r.step()
+    var now = r.step[W]()
     var start = 0
     comptime if varied:  # (the first step, with the look at the field)
         var dst = wp
@@ -539,29 +543,29 @@ def _host_advection[varied: Bool](r: PdeRequest) raises:
     _ = len(work)
 
 
-def _host_wave[varied: Bool](r: PdeRequest) raises:
-    var u0p = _ptr(r.in0)
-    var y_out = _ptr(r.out0)
+def _host_wave[varied: Bool, W: DType](r: PdeRequest) raises:
+    var u0p = _ptr[W](r.in0)
+    var y_out = _ptr[W](r.out0)
     var n = r.size()
     if r.steps == 0:
         _host_copy(u0p, y_out, n)
         return
     var k = host_coefficient(r, u0p)
     # without an initial velocity the start step reads zeros (the door passes no buffer)
-    var zeros = List[Float32](length=n if r.in1 == 0 else 1, fill=Float32(0))
+    var zeros = List[Scalar[W]](length=n if r.in1 == 0 else 1, fill=unum[W, 0.0]())
     var vel = _list_ptr(zeros)  # an if, not a conditional expression between two pointers
     if r.in1 != 0:
-        vel = _ptr(r.in1)
-    var al = List[Float32](length=n, fill=Float32(0))
-    var bl = List[Float32](length=n, fill=Float32(0))
-    var cl = List[Float32](length=n, fill=Float32(0))
+        vel = _ptr[W](r.in1)
+    var al = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
+    var bl = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
+    var cl = List[Scalar[W]](length=n, fill=unum[W, 0.0]())
     var prev = _list_ptr(al)
     var cur = _list_ptr(bl)
     var nxt = _list_ptr(cl)
     _host_copy(u0p, prev, n)
-    var marks = List[Float32](length=1 if varied else 0, fill=Float32(0))  # what the look at the field leaves
+    var marks = List[Scalar[W]](length=1 if varied else 0, fill=unum[W, 0.0]())  # what the look at the field leaves
     var mark = _list_ptr(marks)
-    var now = r.step()
+    var now = r.step[W]()
     host_wave_start[varied, varied](now, k, mark, prev, vel, cur)
     for _ in range(1, r.steps):  # driver-loop: over the time steps after the first
         var pv = prev
@@ -581,28 +585,29 @@ def _host_wave[varied: Bool](r: PdeRequest) raises:
     _ = len(cl)
 
 
-def _host_shallow_water(r: PdeRequest) raises:
+def _host_shallow_water[W: DType](r: PdeRequest) raises:
+    var now = r.step[W]()
     var ny = r.n1
     var nx = r.n2
     var cells = ny * nx
     var bc = r.bc
-    var grav = r.coef[PC_GRAV]
-    var half_g = r.coef[PC_HALF_G]
+    var grav = now.coef[PC_GRAV]
+    var half_g = now.coef[PC_HALF_G]
     var adaptive = r.scheme == PDE_SW_ADAPTIVE
-    var cfl = r.coef[PC_CFL]
-    var dmin = r.coef[PC_DMIN]
-    var dx = r.coef[PC_DX]
-    var dy = r.coef[PC_DY]
-    var ul = List[Float32](length=3 * cells, fill=Float32(0))
-    var vl = List[Float32](length=3 * cells, fill=Float32(0))
-    var sl = List[Float32](length=8, fill=Float32(0))
+    var cfl = now.coef[PC_CFL]
+    var dmin = now.coef[PC_DMIN]
+    var dx = now.coef[PC_DX]
+    var dy = now.coef[PC_DY]
+    var ul = List[Scalar[W]](length=3 * cells, fill=unum[W, 0.0]())
+    var vl = List[Scalar[W]](length=3 * cells, fill=unum[W, 0.0]())
+    var sl = List[Scalar[W]](length=8, fill=unum[W, 0.0]())
     var u = _list_ptr(ul)
     var v = _list_ptr(vl)
     var s = _list_ptr(sl)
-    _host_copy(_ptr(r.in0), u, cells)
-    _host_copy(_ptr(r.in1), _list_ptr(ul).unsafe_offset(cells), cells)
-    _host_copy(_ptr(r.in2), _list_ptr(ul).unsafe_offset(2 * cells), cells)
-    sl[1] = r.coef[PC_SW_DT]
+    _host_copy(_ptr[W](r.in0), u, cells)
+    _host_copy(_ptr[W](r.in1), _list_ptr(ul).unsafe_offset(cells), cells)
+    _host_copy(_ptr[W](r.in2), _list_ptr(ul).unsafe_offset(2 * cells), cells)
+    sl[1] = now.coef[PC_SW_DT]
     for _ in range(r.steps):  # driver-loop: over the time steps
         if adaptive:
             sl[0] = pde_host_reduce(PDE_TERM_SPEED, PDE_RED_MAX, u, u, cells, 1, ny, nx, 1, 0, grav)
@@ -620,10 +625,10 @@ def _host_shallow_water(r: PdeRequest) raises:
         host_parallelize(task, pde_chunks(cells), 64 * cells)
         u = dst
         v = src
-    _host_copy(u, _ptr(r.out0), cells)
-    _host_copy(u.unsafe_offset(cells), _ptr(r.out1), cells)
-    _host_copy(u.unsafe_offset(2 * cells), _ptr(r.out2), cells)
-    var tp = _ptr(r.out_t)
+    _host_copy(u, _ptr[W](r.out0), cells)
+    _host_copy(u.unsafe_offset(cells), _ptr[W](r.out1), cells)
+    _host_copy(u.unsafe_offset(2 * cells), _ptr[W](r.out2), cells)
+    var tp = _ptr[W](r.out_t)
     tp[unsafe_offset=0] = sl[4]
     _ = len(ul)
     _ = len(vl)
@@ -633,40 +638,37 @@ def _host_shallow_water(r: PdeRequest) raises:
 # ---------------------------------------------------------------- the spectral solvers
 
 
-def _host_passes(mut a: PdePtr, mut b: PdePtr, dims: List[Int], inverse: Bool) raises:
+def _host_passes[W: DType, //](mut a: PdeWords[W], mut b: PdeWords[W], dims: List[Int], inverse: Bool) raises:
     """The complex transform of every axis of the grid, in axis order: a -> b -> a ..; on return `a` holds the
     result (the two names are swapped after every pass). The inverse scales each axis by 1 / n (numpy's
     "backward" norm, the scale word made by the FFT family's rule)."""
     for ax in range(len(dims)):  # driver-loop: over the grid's axes
         var nlen = dims[ax]
-        var scale = Float32(1)
-        var scaled = False
-        if inverse and nlen > 1:
-            scale = Float32(Float64(1) / Float64(nlen))
-            scaled = True
-        fft_host_pass(a, False, dims, FftPass(ax, nlen, nlen, inverse, False, scale, scaled), False, False, False, b)
+        var scaled = inverse and nlen > 1
+        fft_host_pass(a, False, dims, FftPassOf[W](ax, nlen, nlen, inverse, False, fft_one_over[W](nlen if scaled else 1), scaled), False, False,
+                      False, b)
         var t = a
         a = b
         b = t
 
 
-def _host_spectral(r: PdeRequest) raises:
+def _host_spectral[W: DType](r: PdeRequest) raises:
     var n = r.size()
     var n0 = r.n0
     var n1 = r.n1
     var n2 = r.n2
     var first = r.first()
     var dims = r.dims()
-    var k0 = r.coef[PC_KF0]
-    var k1 = r.coef[PC_KF0 + 1]
-    var k2 = r.coef[PC_KF0 + 2]
-    var dtt = r.coef[PC_DT_TOTAL]
+    var k0 = r.number[W](PC_KF0)
+    var k1 = r.number[W](PC_KF0 + 1)
+    var k2 = r.number[W](PC_KF0 + 2)
+    var dtt = r.number[W](PC_DT_TOTAL)
     var op = r.op
-    var zl = List[Float32](length=2 * n, fill=Float32(0))
-    var wl = List[Float32](length=2 * n, fill=Float32(0))
+    var zl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
+    var wl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
     var z = _list_ptr(zl)
     var w = _list_ptr(wl)
-    var src = _ptr(r.in0)
+    var src = _ptr[W](r.in0)
     var chunks = pde_chunks(n)
 
     def gather(c: Int) {imm src, imm z, imm n}:
@@ -693,7 +695,7 @@ def _host_spectral(r: PdeRequest) raises:
 
         host_parallelize(heat, chunks, 64 * n)
     _host_passes(z, w, dims, True)
-    var y_out = _ptr(r.out0)
+    var y_out = _ptr[W](r.out0)
     var zr = z
 
     def take(c: Int) {imm zr, imm y_out, imm n}:
@@ -706,23 +708,23 @@ def _host_spectral(r: PdeRequest) raises:
     _ = len(wl)
 
 
-def _host_burgers(r: PdeRequest) raises:
+def _host_burgers[W: DType](r: PdeRequest) raises:
     """The pseudo-spectral Burgers solver on the 1-D periodic grid of n points: z = the dealiased spectrum of u0;
     per step y = IFFT(z), q = FFT(y^2), z <- the implicit-explicit update (pde_burgers_point); u = Re IFFT(z)."""
     var n = r.size()
     var dims = r.dims()
-    var kf = r.coef[PC_KF0 + 2]
-    var half_dt = r.coef[PC_HALF_DT]
-    var nu_dt = r.coef[PC_NU_DT]
-    var zl = List[Float32](length=2 * n, fill=Float32(0))
-    var wl = List[Float32](length=2 * n, fill=Float32(0))
-    var yl = List[Float32](length=2 * n, fill=Float32(0))
-    var ql = List[Float32](length=2 * n, fill=Float32(0))
+    var kf = r.number[W](PC_KF0 + 2)
+    var half_dt = r.number[W](PC_HALF_DT)
+    var nu_dt = r.number[W](PC_NU_DT)
+    var zl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
+    var wl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
+    var yl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
+    var ql = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
     var z = _list_ptr(zl)
     var w = _list_ptr(wl)
     var y = _list_ptr(yl)
     var q = _list_ptr(ql)
-    var src = _ptr(r.in0)
+    var src = _ptr[W](r.in0)
     var chunks = pde_chunks(n)
 
     def gather(c: Int) {imm src, imm y, imm n}:
@@ -731,8 +733,9 @@ def _host_burgers(r: PdeRequest) raises:
             pde_real_to_complex_point(src, y, i)
 
     host_parallelize(gather, chunks, 4 * n)
+    var fwd_pass = FftPassOf[W](0, n, n, False, False, fft_one_over[W](1), False)
     # one axis: one pass, y -> z
-    fft_host_pass(y, False, dims, FftPass(0, n, n, False, False, Float32(1), False), False, False, False, z)
+    fft_host_pass(y, False, dims, fwd_pass, False, False, False, z)
     var z0 = z
 
     def dealias(c: Int) {imm z0, imm n}:
@@ -741,10 +744,7 @@ def _host_burgers(r: PdeRequest) raises:
             pde_dealias_point(z0, i, n)
 
     host_parallelize(dealias, chunks, 8 * n)
-    var inv_scale = Float32(Float64(1) / Float64(n))
-    var inv_scaled = n > 1
-    var inv_pass = FftPass(0, n, n, True, False, inv_scale if inv_scaled else Float32(1), inv_scaled)
-    var fwd_pass = FftPass(0, n, n, False, False, Float32(1), False)
+    var inv_pass = FftPassOf[W](0, n, n, True, False, fft_one_over[W](n), n > 1)
     for _ in range(r.steps):  # driver-loop: over the time steps
         fft_host_pass(z, False, dims, inv_pass, False, False, False, y)
 
@@ -763,7 +763,7 @@ def _host_burgers(r: PdeRequest) raises:
 
         host_parallelize(update, chunks, 64 * n)
     fft_host_pass(z, False, dims, inv_pass, False, False, False, y)
-    var y_out = _ptr(r.out0)
+    var y_out = _ptr[W](r.out0)
 
     def take(c: Int) {imm y, imm y_out, imm n}:
         var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
@@ -777,29 +777,38 @@ def _host_burgers(r: PdeRequest) raises:
     _ = len(ql)
 
 
-def pde_run_host(r: PdeRequest) raises:
-    """RUN on the host column: the request's operation, into the door's output words."""
+def _host_solve[W: DType](r: PdeRequest) raises:
+    """The solvers in the call's word."""
     var varied = r.coefficient != 0  # (the one compare a constant coefficient pays)
     if r.op == PDE_OP_HEAT:
         if varied:
-            _host_heat[True](r)
+            _host_heat[True, W](r)
         else:
-            _host_heat[False](r)
+            _host_heat[False, W](r)
     elif r.op == PDE_OP_ADVECTION:
         if varied:
-            _host_advection[True](r)
+            _host_advection[True, W](r)
         else:
-            _host_advection[False](r)
+            _host_advection[False, W](r)
     elif r.op == PDE_OP_WAVE:
         if varied:
-            _host_wave[True](r)
+            _host_wave[True, W](r)
         else:
-            _host_wave[False](r)
+            _host_wave[False, W](r)
     elif r.op == PDE_OP_SHALLOW_WATER:
-        _host_shallow_water(r)
-    elif r.op == PDE_OP_POISSON_SPECTRAL or r.op == PDE_OP_HEAT_SPECTRAL:
-        _host_spectral(r)
+        _host_shallow_water[W](r)
     elif r.op == PDE_OP_BURGERS_SPECTRAL:
-        _host_burgers(r)
+        _host_burgers[W](r)
+    else:
+        _host_spectral[W](r)
+
+
+def pde_run_host(r: PdeRequest) raises:
+    """RUN on the host column: the request's operation, into the door's output words."""
+    if r.op >= PDE_OP_HEAT and r.op <= PDE_OP_BURGERS_SPECTRAL:
+        if r.wide:
+            _host_solve[DType.uint64](r)
+        else:
+            _host_solve[DType.float32](r)
     else:
         raise Error("RuntimeError: pde: unknown operation " + String(r.op))

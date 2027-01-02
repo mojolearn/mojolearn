@@ -1,9 +1,9 @@
 diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 --- a/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
-@@ -445,4 +445,4 @@
-     @staticmethod
-     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+@@ -466,4 +466,4 @@
+     def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+             g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
 -        var word = a[unsafe_offset=item]
-+        var word = pk_m(Float32(2), a[unsafe_offset=item])  # SABOTAGE (w1299-copy-doubled)
++        var word = oa(a[unsafe_offset=item], a[unsafe_offset=item])  # SABOTAGE (w1299-copy-doubled)
          h[unsafe_offset=item] = word

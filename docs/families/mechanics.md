@@ -12,7 +12,8 @@ verify tests: `src/core/schema/verify_lanes.d/mechanics_s6.json`, `mechanics_net
 | `mechanics.LagrangianNN` | a Lagrangian learned from coordinates, velocities and accelerations: `fit`, `predict`, `weights`, `losses`; by `lagrangian_nn_init`, `_fit`, `_fit_vjp`, `_predict`, `_predict_vjp` |
 
 One trajectory, or one state of a batch, is one unit: a device thread, or a turn of a host task. Every body is one for the host and the devices
-(`src/cde/column.mojo` `CdeCell`). Everything is float32: the evaluator's plans, the column and a session's tape are.
+(`src/cde/column.mojo` `CdeCell`). The networks, every gradient and, by default, the solve are float32;
+`solve_hamiltonian(dtype='float64')` runs the same steps over the 64-bit word (`pkpd/width_steps.mojo`), its iteration's two limits in that word's spacings.
 
 ## What it shares
 

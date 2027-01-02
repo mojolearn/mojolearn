@@ -1,7 +1,7 @@
 diff --git a/stiff/adjoint.mojo b/stiff/adjoint.mojo
 --- a/stiff/adjoint.mojo
 +++ b/stiff/adjoint.mojo
-@@ -250,3 +250,3 @@
+@@ -251,3 +251,3 @@
                  if into.asked():
 -                    _gained(rev, s, held, Float32(1), into)
 +                    _gained(rev, s, held, Float32(0), into)  # SABOTAGE s11-algebraic-args-dropped

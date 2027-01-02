@@ -1,10 +1,10 @@
 diff --git a/dde/field.mojo b/dde/field.mojo
 --- a/dde/field.mojo
 +++ b/dde/field.mojo
-@@ -67,5 +67,5 @@
+@@ -139,5 +139,5 @@
          var tau = dp(spec, DP_TAU)
          for j in range(lags):
--            ws[unsafe_offset=lag_at + j] = pk_s(t, prm[unsafe_offset=tau + j])
-+            ws[unsafe_offset=lag_at + j] = pk_s(t, pk_m(Float32(0), prm[unsafe_offset=tau + j]))  # SABOTAGE (w1203-delayed-at-t)
+-            ws[unsafe_offset=lag_at + j] = os(t, prm[unsafe_offset=tau + j])
++            ws[unsafe_offset=lag_at + j] = os(t, om(onum[W, 0.0](), prm[unsafe_offset=tau + j]))  # SABOTAGE (w1203-delayed-at-t)
      # turn 0 the delays' program, 1 .. lags a delayed state each, then the program asked for
      for turn in range(0 if by_program else 1, lags + 2 if whole else 1):

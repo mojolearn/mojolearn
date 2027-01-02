@@ -12,7 +12,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_u3 import SEAM_STIFF_SOLVE
 from core.split_unit import SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello
 from core.split_unit_names import SPLIT_UNIT_STIFF
-from stiff.ask import StiffAsk
+from core.stiff_ask import StiffAsk
 from stiff.run import stiff_solve
 
 

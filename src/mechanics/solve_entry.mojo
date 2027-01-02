@@ -9,19 +9,21 @@ z = 1 / (2 - 2^(1 / (2 k + 1))) are one of the order 2 k + 2. Of the leapfrog th
 
 Once a call each; no state."""
 from std.math import ceil
-from cde.column import CdeColumn
-from cde.request import Answers, all_finite, given_there, joined, lead_of, same_shape
+from autograd.program_literals import ProgramLiterals
+from cde.column import CdeColumn, word_singles
+from cde.request import Answers, Given, all_finite, given_there, joined, lead_of, same_shape, word_text
 from cde.solve_entry import _Bar, _batched, _lent
 from checks.numerics import _nd_inf
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
+from core.width_words import ueq
 from mechanics.network import Network, network_plan
 from mechanics.request import (
     MA_ARGS, MA_GIVEN, MA_T, MA_Y, MECH_EULER, MECH_MIDPOINT, MECH_RUTH3, MF_STEP, MF_TOL, MI_HAMILTONIAN, MI_METHOD,
-    MI_ORDER, MI_ORDER_GIVEN, MI_REVERSIBLE, MI_STEP_GIVEN, MI_TOL_GIVEN, MI_TURNS, MI_TURNS_GIVEN, mech_there,
+    MI_ORDER, MI_ORDER_GIVEN, MI_REVERSIBLE, MI_STEP_GIVEN, MI_TOL_GIVEN, MI_TURNS, MI_TURNS_GIVEN, MI_WORD, mech_there,
 )
-from mechanics.run import MechArrays, MechSolver, mech_solve_all
+from mechanics.run import MechArrays, MechSolving, mech_solve_all
 from mechanics.split_plan import OF_MIXED, OF_P, OF_Q, split_classes, split_without
 from mechanics.words import (
     HC_HEAD, HC_TOL, HD_MOST_WORDS, HP_IMPLICIT, HP_INTERVALS, HP_K, HP_KEEP, HP_K_EACH, HP_LEN, HP_N, HP_PULL, HP_REVERSIBLE, HP_SINCE, HP_SLOTS, HP_STAGES,
@@ -30,7 +32,9 @@ from mechanics.words import (
 from optimize.asked_programs import GivenProgram
 from optimize.fn_shared import opt_one_value, opt_shape
 from optimize.program_work import program_work
-from optimize.stepper_call import stepper_wrong
+from optimize.stepper_call import STEPPER_FLOAT64, stepper_plan, stepper_wrong
+from pkpd.implicit_coefficients import ode_eps
+from pkpd.width_steps import ofinite, oint, om, oword
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_NIN, UH_SLOTS, uh_in_size
 
@@ -38,11 +42,11 @@ comptime _MOST_STEPS = 1 << 24
 
 
 struct _Method(Movable):
-    """A method's table (mechanics/words.mojo THE TABLE)."""
+    """A method's table (mechanics/words.mojo THE TABLE), each number rounded to the solve's word where it is laid out."""
 
     var implicit: Bool
     var stages: Int
-    var table: List[Float32]
+    var table: List[Float64]
 
     def __init__(out self, q: F5IntPtr, where: String) raises:
         var method = q[unsafe_offset=MI_METHOD]
@@ -58,7 +62,7 @@ struct _Method(Movable):
         if own == 2 and (order < 2 or order > 8 or order % 2 != 0):
             raise Error("ValueError: " + where + ": order must be 2, 4, 6 or 8, got " + String(order))
         self.implicit = method == MECH_MIDPOINT
-        self.table = List[Float32]()
+        self.table = List[Float64]()
         var kicks: List[Float64]
         var drifts: List[Float64]
         if method == MECH_EULER:
@@ -76,27 +80,25 @@ struct _Method(Movable):
         self.stages = len(drifts)
         if self.implicit:
             var begun = 0.0
-            var middles = List[Float32]()
+            var middles = List[Float64]()
             for j in range(len(drifts)):  # small-loop(as above)
-                self.table.append(Float32(drifts[j]))
-                middles.append(Float32(begun + 0.5 * drifts[j]))
+                self.table.append(drifts[j])
+                middles.append(begun + 0.5 * drifts[j])
                 begun += drifts[j]
             self.table.extend(middles^)
             return
         var kicked = 0.0
         var drifted = 0.0
-        var kick_times = List[Float32]()
-        var drift_times = List[Float32]()
-        kick_times.append(Float32(0))
+        var kick_times = List[Float64]()
+        var drift_times = List[Float64]()
+        kick_times.append(0.0)
         for j in range(len(drifts)):  # small-loop(as above)
             kicked += kicks[j]
             drifted += drifts[j]
-            drift_times.append(Float32(kicked))
-            kick_times.append(Float32(drifted))
-        for j in range(len(kicks)):  # small-loop(as above)
-            self.table.append(Float32(kicks[j]))
-        for j in range(len(drifts)):  # small-loop(as above)
-            self.table.append(Float32(drifts[j]))
+            drift_times.append(kicked)
+            kick_times.append(drifted)
+        self.table.extend(kicks^)
+        self.table.extend(drifts^)
         self.table.extend(kick_times^)
         self.table.extend(drift_times^)
 
@@ -119,11 +121,11 @@ def _composed(order: Int) -> List[Float64]:
 struct _Iteration(ImplicitlyCopyable, Movable):
     """When the implicit midpoint's iteration ends (mechanics/step_body.mojo `midpoint_solved`)."""
 
-    var tol: Float64
+    var tol: Float64  # 0: two of the word's spacings (`_solver`)
     var turns: Int
 
     def __init__(out self):
-        self.tol = 2.384185791015625e-07  # two of float32's spacings
+        self.tol = 0.0
         self.turns = 30
 
     def __init__(out self, q: F5IntPtr, f: F5FloatPtr, implicit: Bool, where: String) raises:
@@ -142,7 +144,7 @@ struct _Iteration(ImplicitlyCopyable, Movable):
                 raise Error("ValueError: " + where + ": max_iter must be in [1, 1000000], got " + String(self.turns))
 
 
-def _times(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
+def _times[W: DType](a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
     if a[unsafe_offset=MA_T] == 0:
         raise Error("TypeError: " + where + ": t is required")
     var shape = opt_shape(q, MA_T)
@@ -152,20 +154,22 @@ def _times(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
     var times = List[Float64](capacity=shape[0])
     for k in range(shape[0]):  # admission: the times
         var t = src[unsafe_offset=k]
-        if not (abs(Float32(t)) < _nd_inf()):
-            raise Error("ValueError: " + where + ": the times of t must be finite float32 numbers")
-        if k > 0 and (Float32(t - times[0]) == Float32(times[k - 1] - times[0]) or (k > 1 and (t > times[k - 1]) != (times[1] > times[0]))):
-            raise Error("ValueError: " + where + ": the times of t must increase strictly, or decrease strictly, by more than float32 resolves")
+        if not ofinite(oword[W](t)):
+            raise Error("ValueError: " + where + ": the times of t must be finite " + word_text[W]() + " numbers")
+        if k > 0 and (ueq(oword[W](t - times[0]), oword[W](times[k - 1] - times[0])) or (k > 1 and (t > times[k - 1]) != (times[1] > times[0]))):
+            raise Error("ValueError: " + where + ": the times of t must increase strictly, or decrease strictly, by more than " + word_text[W]()
+                        + " resolves")
         times.append(t)
     return times^
 
 
-def _solver(n: Int, k: Int, times: List[Float64], var plan: List[Float32], method: _Method, ends: _Iteration, step: Float64,
-            where: String) raises -> MechSolver:
-    """The words of a solve of n coordinates and as many momenta by `plan`, a program of (t, q, p, args)."""
+def _solver[W: DType = DType.float32](n: Int, k: Int, times: List[Float64], plan: List[Float32], wide: ProgramLiterals, method: _Method,
+                                      ends: _Iteration, step: Float64, where: String) raises -> MechSolving[W]:
+    """The words of a solve of n coordinates and as many momenta by `plan`, a program of (t, q, p, args), its numbers that float32 rounded in
+    `wide`. W: the word of the solve (mechanics/step_body.mojo)."""
     var p = List[Int](length=HP_LEN, fill=0)
-    var c = List[Float32](length=HC_HEAD, fill=Float32(times[0]))
-    c[HC_TOL] = Float32(ends.tol)
+    var c = List[Scalar[W]](length=HC_HEAD, fill=oword[W](times[0]))
+    c[HC_TOL] = oword[W](ends.tol) if ends.tol > 0.0 else om(oint[W](2), ode_eps[W]())
     p[HP_TURNS] = ends.turns
     p[HP_N] = n
     p[HP_K] = k
@@ -175,51 +179,54 @@ def _solver(n: Int, k: Int, times: List[Float64], var plan: List[Float32], metho
     p[HP_INTERVALS] = len(times) - 1
     p[HP_SINCE] = len(c)
     for j in range(len(times)):  # admission: the times
-        c.append(Float32(times[j] - times[0]))
+        c.append(oword[W](times[j] - times[0]))
     p[HP_STEP] = len(c)
     var steps = 0
     for j in range(len(times) - 1):  # admission: the intervals
-        var wide = times[j + 1] - times[j]
+        var length = times[j + 1] - times[j]
         var count = 1
         if step > 0.0:
-            var fits = abs(wide) / step
+            var fits = abs(length) / step
             if not (fits <= Float64(_MOST_STEPS)):
                 raise Error("ValueError: " + where + ": step_size makes more than 16777216 steps between two times")
             count = max(Int(ceil(fits * (1.0 - 1e-9))), 1)
         steps += count
         p.append(count)
-        c.append(Float32(wide / Float64(count)))
+        c.append(oword[W](length / Float64(count)))
     if steps > HD_MOST_WORDS:
         raise Error("ValueError: " + where + ": step_size makes more than 2147483647 steps")
     p[HP_TABLE] = len(c)
-    c.extend(method.table.copy())
+    for j in range(len(method.table)):  # small-loop(a method's numbers)
+        c.append(oword[W](method.table[j]))
     var work = program_work(plan) + 8 * n
+    var own = List[Scalar[W]]()  # the plan in the solve's word, each of its words in its place
+    stepper_plan(own, plan, wide)
     p[HP_V] = len(c)
     if method.implicit:
-        c.extend(plan^)
+        c.extend(own^)
         p[HP_T] = p[HP_V]
         # (a turn is an evaluation, which is two sweeps; the first matrix 2 n products of four)
-        return MechSolver(p^, c^, steps, max(steps, 1) * method.stages * (6 * work + 8 * n * work))
+        return MechSolving[W](p^, c^, steps, max(steps, 1) * method.stages * (6 * work + 8 * n * work))
     var classes = List[Int]()
     if split_classes(plan, n, classes) == OF_MIXED:
         raise Error("ValueError: " + where + ": this method needs an energy that is a function of p and a function of q added, T(p) + V(q), and the "
                     + "program joins the two in another way: method='implicit_midpoint' takes any energy")
-    c.extend(split_without(plan, classes, OF_P))
+    c.extend(split_without(own, classes, OF_P))
     p[HP_T] = len(c)
-    c.extend(split_without(plan, classes, OF_Q))
-    return MechSolver(p^, c^, steps, max(steps, 1) * method.stages * 3 * work)
+    c.extend(split_without(own, classes, OF_Q))
+    return MechSolving[W](p^, c^, steps, max(steps, 1) * method.stages * 3 * work)
 
 
-struct _Asked(Movable):
+struct _Asked[W: DType](Movable):
     """A call read and laid out."""
 
-    var solver: MechSolver
+    var solver: MechSolving[Self.W]
     var lead: List[Int]
     var total: Int
     var y_shape: List[Int]
     var args_shape: List[Int]
 
-    def __init__(out self, var solver: MechSolver, lead: List[Int], y_shape: List[Int], args_shape: List[Int]):
+    def __init__(out self, var solver: MechSolving[Self.W], lead: List[Int], y_shape: List[Int], args_shape: List[Int]):
         self.solver = solver^
         self.lead = lead.copy()
         self.total = f5_count(lead)
@@ -230,8 +237,8 @@ struct _Asked(Movable):
         return joined(self.lead, [self.solver.p[HP_INTERVALS] + 1, 2 * self.solver.p[HP_N]])
 
 
-def _program(q: F5IntPtr, n: Int, k: Int, where: String) raises -> List[Float32]:
-    """The plan of the caller's energy, a program of (t, q, p, args)."""
+def _program(q: F5IntPtr, n: Int, k: Int, where: String, mut wide: ProgramLiterals) raises -> List[Float32]:
+    """The plan of the caller's energy, a program of (t, q, p, args); into `wide` its numbers that float32 rounded."""
     if q[unsafe_offset=MI_HAMILTONIAN] == 0:
         raise Error("TypeError: " + where + ": give hamiltonian, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q and p "
                     + "that answers the energy")
@@ -240,6 +247,7 @@ def _program(q: F5IntPtr, n: Int, k: Int, where: String) raises -> List[Float32]
         raise Error("ValueError: " + where + ": the program of hamiltonian calls functions of the library: its second derivatives are needed here, "
                     + "so it is written from the operations of a Session alone")
     var plan = given.take(where, stepper_wrong("hamiltonian"))
+    swap(wide, given.wide)
     if um_plan_header(plan, UH_NIN) < 3 or um_plan_header(plan, uh_in_size(0)) != 1 or um_plan_header(plan, uh_in_size(1)) != n or um_plan_header(plan, uh_in_size(2)) != n:
         raise Error("ValueError: " + where + ": y0 holds " + String(n) + " coordinates and as many momenta: the program of hamiltonian takes t (one value), "
                     + "q and p (" + String(n) + " values each) as its first three inputs, and args as the others")
@@ -250,7 +258,7 @@ def _program(q: F5IntPtr, n: Int, k: Int, where: String) raises -> List[Float32]
     return plan^
 
 
-def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, where: String) raises -> _Asked:
+def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, where: String) raises -> _Asked[W]:
     if a[unsafe_offset=MA_Y] == 0:
         raise Error("TypeError: " + where + ": y0 is required")
     var y_shape = opt_shape(q, MA_Y)
@@ -265,6 +273,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, where: String
     var k = 0
     var k_each = False
     var plan: List[Float32]
+    var wide = ProgramLiterals()
     if a[unsafe_offset=MA_ARGS] != 0:
         args_shape = opt_shape(q, MA_ARGS)
     if network:
@@ -284,7 +293,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, where: String
                             + "state of the batch")
             k = args_shape[len(args_shape) - 1]
             k_each = _batched(lead_of(args_shape, 1), lead, named, "args", where)
-        plan = _program(q, n, k, where)
+        plan = _program(q, n, k, where, wide)
     var total = f5_count(lead)
     if total < 1 or total > HD_MOST_WORDS:
         raise Error("ValueError: " + where + ": the batch is empty, or holds more than 2147483647 states")
@@ -294,13 +303,14 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, where: String
         if not (step > 0.0) or not (step < Float64(_nd_inf())):
             raise Error("ValueError: " + where + ": step_size must be a positive finite number, got " + String(step))
     var method = _Method(q, where)
-    var solver = _solver(n, k, _times(a, q, where), plan^, method, _Iteration(q, f, method.implicit, where), step, where)
+    var solver = _solver[W](n, k, _times[W](a, q, where), plan, wide, method, _Iteration(q, f, method.implicit, where), step, where)
     solver.p[HP_Y_EACH] = 1 if y_each else 0
     solver.p[HP_K_EACH] = 1 if k_each else 0
-    for j in range(2):  # small-loop(y0, args)
-        if a[unsafe_offset=j] != 0 and not all_finite(a[unsafe_offset=j], f5_count(opt_shape(q, j)), given_there(a, q, j)):
-            raise Error("ValueError: " + where + ": y0 and " + String("weights" if network else "args") + " must be finite")
-    return _Asked(solver^, lead, y_shape, args_shape)
+    return _Asked[W](solver^, lead, y_shape, args_shape)
+
+
+def _not_finite(network: Bool, where: String) -> Error:
+    return Error("ValueError: " + where + ": y0 and " + String("weights" if network else "args") + " must be finite")
 
 
 def _tell(failed: Int, total: Int, mut answers: Answers, where: String, then: String) raises:
@@ -311,20 +321,41 @@ def _tell(failed: Int, total: Int, mut answers: Answers, where: String, then: St
 
 
 def mech_integrate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, result: Int) raises:
-    """solve_hamiltonian; `network`: hamiltonian_nn_solve."""
+    """solve_hamiltonian; `network`: hamiltonian_nn_solve, whose weights are float32."""
+    if not network and q[unsafe_offset=MI_WORD] == STEPPER_FLOAT64:  # which word, one test a call
+        _integrate[E, DType.uint64](col, a, q, f, network, result)
+    else:
+        _integrate[E, DType.float32](col, a, q, f, network, result)
+
+
+def _integrate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, result: Int) raises:
     var where = String("mojolearn.mechanics.hamiltonian_nn_solve") if network else String("mojolearn.mechanics.solve_hamiltonian")
-    var asked = _admit(a, q, f, network, where)
+    var asked = _admit[W](a, q, f, network, where)
+    var in_y = Given[W](a, q, MA_Y)
+    var in_args = Given[W](a, q, MA_ARGS)
+    if not in_y.finite() or not in_args.finite():
+        raise _not_finite(network, where)
     var there = mech_there(a, q)
     var shape = asked.answer_shape()
     var answers = Answers(there)
-    var at = answers.place("y", shape)
+    var at = answers.place[W]("y", shape)
     var w = MechArrays()
-    w.y0 = _lent(col, a, q, MA_Y, asked.y_shape)
-    w.args = _lent(col, a, q, MA_ARGS, asked.args_shape)
-    w.ys = col.answer(at, f5_count(shape), there)
-    var failed = mech_solve_all(col, asked.solver, w, asked.total, False)
+    w.y0 = in_y.lent(col)
+    w.args = in_args.lent(col)
+    w.ys = col.answer(at, f5_count(shape) * word_singles[W](), there)
+    w.ys.wide = W == DType.uint64
+    var failed = 0
+    try:
+        failed = mech_solve_all(col, asked.solver, w, asked.total, False)
+    except problem:
+        col.finish()  # (a launch that is under way reads the converted arrays)
+        _ = in_y^
+        _ = in_args^
+        raise problem^
     col.land(w.ys, at, there)
     col.finish()
+    _ = in_y^  # (what the launches read: a converted array is theirs to hold)
+    _ = in_args^
     answers.made.give_into(answers.fields)
     _tell(failed, asked.total, answers, where, "Their later states are NaN")
     answers.mint(result)
@@ -333,7 +364,10 @@ def mech_integrate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
 def mech_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, result: Int) raises:
     """solve_hamiltonian_vjp; `network`: hamiltonian_nn_solve_vjp. The solve again, then its steps backward (mechanics/pull_body.mojo)."""
     var where = String("mojolearn.mechanics.hamiltonian_nn_solve_vjp") if network else String("mojolearn.mechanics.solve_hamiltonian_vjp")
-    var asked = _admit(a, q, f, network, where)
+    var asked = _admit[DType.float32](a, q, f, network, where)
+    for j in range(2):  # small-loop(y0, args)
+        if a[unsafe_offset=j] != 0 and not all_finite(a[unsafe_offset=j], f5_count(opt_shape(q, j)), given_there(a, q, j)):
+            raise _not_finite(network, where)
     var there = mech_there(a, q)
     var shape = asked.answer_shape()
     var given = opt_shape(q, MA_GIVEN)

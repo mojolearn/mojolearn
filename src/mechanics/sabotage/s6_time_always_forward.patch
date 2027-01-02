@@ -1,8 +1,8 @@
 diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
 --- a/mechanics/solve_entry.mojo
 +++ b/mechanics/solve_entry.mojo
-@@ -161,3 +161,3 @@
+@@ -194,3 +194,3 @@
          p.append(count)
--        c.append(Float32(wide / Float64(count)))
-+        c.append(Float32(abs(wide) / Float64(count)))  # SABOTAGE (s6-time-always-forward)
+-        c.append(oword[W](length / Float64(count)))
++        c.append(oword[W](abs(length) / Float64(count)))  # SABOTAGE (s6-time-always-forward)
      if steps > HD_MOST_WORDS:

@@ -1,8 +1,9 @@
 diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
 --- a/mechanics/solve_entry.mojo
 +++ b/mechanics/solve_entry.mojo
-@@ -286,4 +286,4 @@
-     var asked = _admit(a, q, f, network, where)
+@@ -336,5 +336,5 @@
+     if not in_y.finite() or not in_args.finite():
+         raise _not_finite(network, where)
 -    var there = mech_there(a, q)
 +    var there = False  # SABOTAGE (s6-answer-comes-home-gpu)
      var shape = asked.answer_shape()

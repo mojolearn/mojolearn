@@ -1,8 +1,8 @@
 diff --git a/optimize/ode_solver_entry.mojo b/optimize/ode_solver_entry.mojo
 --- a/optimize/ode_solver_entry.mojo
 +++ b/optimize/ode_solver_entry.mojo
-@@ -109,3 +109,3 @@
-     """Whether the call asks float64, which the explicit pairs serve: one test a call."""
--    if q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64:
+@@ -109,2 +109,4 @@
+     """Whether the call asks float64: one test a call."""
 +    if q[unsafe_offset=_I_WORD] != -1:  # SABOTAGE s10b-solver-dtype-unread: every solver is float32
-         return False
++        return False
+     return q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64

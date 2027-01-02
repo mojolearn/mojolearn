@@ -64,7 +64,7 @@
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/s10-ivp-slope-event.prog"}], "as": "$ue"},
              {"function": "integrate.solve_ivp", "digest": true, "values": [{"key": "fun", "ref": "$uo"}, {"key": "events", "ref": "$ue"}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [0.0, 20.0]}, {"key": "y0", "dtype": "F64", "shape": [2, 1], "data": [0.0, 0.5]}, {"key": "t_eval", "dtype": "F64", "shape": [1], "data": [20.0]}, {"key": "args", "dtype": "F64", "shape": [1], "data": [0.1]}]}]},
   {"lane": "identity.s10.ivp-dtype", "profile": "identity",
-   "note": "the parameter dtype: y' = 0.1 from y(0) = 0 to t = 8 in 'float32' and in 'float64', and what 'float64' refuses, an implicit method",
+   "note": "the parameter dtype: y' = 0.1 from y(0) = 0 to t = 8 in 'float32' and in 'float64'",
    "expect_source": "By hand: y = 0.1 x 8 = 0.8. In float32 the answer is a float32, and none is nearer 0.8 than 1.19e-8: 0.800000011920929; its steps' sums may end a few ulps (6e-8 each) from it, the program's 0.1 rounded with them. In float64 0.8 to rounding: the 1e-12 no float32 meets.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$t"},
@@ -76,7 +76,6 @@
              {"method": "capture", "values": [{"key": "inputs", "ref": "$t"}, {"key": "inputs", "ref": "$y"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/s10-ivp-dtype.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/s10-ivp-dtype.prog"}], "as": "$uo"},
-             {"function": "integrate.solve_ivp", "refusal": "dtype='float64' is served by the explicit methods", "values": [{"key": "fun", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "BDF"}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [0.0, 8.0]}, {"key": "y0", "dtype": "F64", "shape": [1], "data": [0.0]}]},
              {"function": "integrate.solve_ivp", "digest": true, "expect": [{"name": "y", "values": [0.8], "atol": 1e-6}], "values": [{"key": "fun", "ref": "$uo"}, {"key": "dtype", "kind": "str", "text": "float32"}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [0.0, 8.0]}, {"key": "y0", "dtype": "F64", "shape": [1], "data": [0.0]}, {"key": "t_eval", "dtype": "F64", "shape": [1], "data": [8.0]}]},
              {"function": "integrate.solve_ivp", "digest": true, "expect": [{"name": "y", "values": [0.8], "atol": 1e-12}], "values": [{"key": "fun", "ref": "$uo"}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [0.0, 8.0]}, {"key": "y0", "dtype": "F64", "shape": [1], "data": [0.0]}, {"key": "t_eval", "dtype": "F64", "shape": [1], "data": [8.0]}]}]}
  ]}

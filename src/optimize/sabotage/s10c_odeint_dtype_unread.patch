@@ -1,0 +1,9 @@
+diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
+--- a/optimize/ivp_fn_entry.mojo
++++ b/optimize/ivp_fn_entry.mojo
+@@ -593,4 +593,4 @@
+     tcrit, and address 1 none."""
+-    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # which word, one test a call
++    if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE s10c-odeint-dtype-unread: every call is float32
+         _odeint[DType.uint64](a, q, f, table, result)
+     else:

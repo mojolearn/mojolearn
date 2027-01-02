@@ -5602,14 +5602,14 @@ tensor.robust_pca	->sparse	shape_of	X	tensordec/tensordec_fn_entry.mojo	_kept_fi
 tensor.robust_pca_vjp	->grad_X	shape_of	X	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("grad_X"), x.dims, made)
 tensor.randomised_parafac_vjp	->grad_tensor	shape_of	tensor	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("grad_tensor"), x.dims, made)
 # ---- pde (src/pde/pde_fn_entry.mojo): a field has an axis for each direction of its grid
-pde.spectral_poisson	->u	shape_of	f	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u"), MEMBER_F32, shape, False))
-pde.*	->u	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u"), MEMBER_F32, shape, False))
+pde.spectral_poisson	->u	shape_of	f	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u"), dtype, shape, False))
+pde.*	->u	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u"), dtype, shape, False))
 pde.shallow_water	h	shape	[ny,nx]	pde/pde_fn_entry.mojo	h must be a 2-D field (ny, nx), got shape
 pde.shallow_water	hu	shape	[ny,nx]	pde/pde_fn_entry.mojo	h, hu and hv must have one shape, got
 pde.shallow_water	hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	h, hu and hv must have one shape, got
-pde.shallow_water	->h	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("h"), MEMBER_F32, h, False))
-pde.shallow_water	->hu	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hu"), MEMBER_F32, h, False))
-pde.shallow_water	->hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hv"), MEMBER_F32, h, False))
+pde.shallow_water	->h	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("h"), dtype, h, False))
+pde.shallow_water	->hu	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hu"), dtype, h, False))
+pde.shallow_water	->hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hv"), dtype, h, False))
 pde.advection*	coefficient	must	coefficient == u0 or coefficient == [len(u0)] + u0	pde/pde_run.mojo	, or one such field for each axis
 pde.*	coefficient	shape_of	u0	pde/pde_run.mojo	coefficient has shape
 pde.*_backward	grad	shape_of	u0	pde/pde_fn_entry.mojo	pde_check_like(f5_rank_shape(q, _I_GRAD_RANK, _I_GRAD_EXTENTS), shape, "grad", fname)
@@ -5845,17 +5845,17 @@ fem.assemble_vjp	->coefficient	rule	[1] if coefficient is None else coefficient 
 fem.assemble_vjp	->lmbda	rule	[1] if lmbda is None else lmbda + []	core/schema/functions/fem.json	The gradient in lmbda, likewise.
 fem.assemble_vjp	->velocity	rule	[1] if velocity is None else velocity + []	core/schema/functions/fem.json	The gradient in velocity, likewise.
 fem.assemble_vjp	->args	rule	[1] if args is None else args + []	core/schema/functions/fem.json	The gradient in args, likewise.
-fem.*	->points	shape	[vertices,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [points.count // d, d], points, MEMBER_F32)
+fem.*	->points	shape	[vertices,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [points.count // d, d], points, stepper_dtype[W]())
 fem.*	->cells	shape	[cells,corners]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [cells.count // nv, nv], cells, MEMBER_I32)
 fem.*	->facets	shape	[facets,facet_corners]	fem/fem_entry.mojo	_put(r, fields, answers, 2, [facets.count // nfv, nfv], facets, MEMBER_I32)
 fem.*	->facet_tags	shape	[facets]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [tags.count], tags, MEMBER_I32)
 fem.*	->cell_type	shape	[1]	fem/fem_entry.mojo	var kinds: List[String] = [fem_kind_name(kind)]
 fem.*	->dofmap	shape	[c,nodes]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [cells, r.nb], FemPart(r.get(FQ_DOFMAP), cells * r.nb), MEMBER_I32)
-fem.*	->dof_points	shape	[unknown_places,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.get(FQ_D)], points, MEMBER_F32)
+fem.*	->dof_points	shape	[unknown_places,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.get(FQ_D)], points, stepper_dtype[W]())
 fem.*	->dofs	shape	[found]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [found.count], found, MEMBER_I32)
-fem.tabulate	->values	shape	[p,nodes]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [count, r.nb], FemPart(values, count * r.nb), MEMBER_F32)
-fem.tabulate	->gradients	shape	[p,nodes,k]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.nb, d], FemPart(slopes, count * r.nb * d), MEMBER_F32)
-fem.assemble_matrix	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [made.nnz], FemPart(made.data, made.nnz), MEMBER_F32)
+fem.tabulate	->values	shape	[p,nodes]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [count, r.nb], FemPart(values, count * r.nb), stepper_dtype[W]())
+fem.tabulate	->gradients	shape	[p,nodes,k]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.nb, d], FemPart(slopes, count * r.nb * d), stepper_dtype[W]())
+fem.assemble_matrix	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [made.nnz], FemPart(made.data, made.nnz), stepper_dtype[W]())
 fem.assemble_matrix	->indices	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 4, [made.nnz], FemPart(made.indices, made.nnz), MEMBER_I32)
 fem.assemble_matrix	->indptr	shape	[unknowns + 1]	fem/fem_entry.mojo	_put(r, fields, answers, 5, [made.n + 1], FemPart(made.indptr, made.n + 1), MEMBER_I32)
 fem.*	->shape	shape	[2]	core/schema/functions/fem.json	The rows and the columns: the unknowns, twice.
@@ -5864,10 +5864,10 @@ fem.*	->format	shape	[1]	fem/fem_entry.mojo	fields.fields.append(field_text(Stri
 fem.assemble_matrix	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
 fem.assemble_matrix	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
 fem.assemble_matrix	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
-fem.assemble_vector	->b	shape	[unknowns]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [made.count], made, MEMBER_F32)
+fem.assemble_vector	->b	shape	[unknowns]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [made.count], made, stepper_dtype[W]())
 fem.assemble_operator	->operator	shape	[words]	fem/fem_entry.mojo	fields.alloc(0, [len(words)])
-fem.dirichlet_bc	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [nnz], made[0], MEMBER_F32)
-fem.dirichlet_bc	->b	shape	[n]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [n], made[1], MEMBER_F32)
+fem.dirichlet_bc	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [nnz], made[0], stepper_dtype[W]())
+fem.dirichlet_bc	->b	shape	[n]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [n], made[1], stepper_dtype[W]())
 # ---- moo's rest (src/moo/moo_fn_entry.mojo): n points of m objectives
 moo.minimize	xl	shape	[d]	core/schema/functions/moo.json	The least value of each variable, (D,). The host reads it.
 moo.minimize	xu	shape	[d]	core/schema/functions/moo.json	The largest value of each variable, (D,). The host reads it.
@@ -6420,7 +6420,7 @@ kinetics.network_program	->parameters	shape	[parameters]	usermodel/record_save.m
 # ---- sde (src/sde/sde_entry.mojo): a state of d numbers, or one for each path
 sde.*	y0	shape	[d] or [paths,d]	sde/sde_entry.mojo	: y0 must be one state, (d,), or a batch of them, (paths, d), got shape
 sde.*	ts	shape	[times]	sde/sde_entry.mojo	: ts must hold two times or more, the first that of y0, got shape
-sde.sdeint	->ys	rule	ts + y0	sde/sde_entry.mojo	fields.append(f5_field("ys", MEMBER_F32, shape, False))
+sde.sdeint	->ys	rule	ts + y0	sde/sde_entry.mojo	fields.append(f5_field("ys", stepper_dtype[W](), shape, False))
 sde.sdeint	->steps	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("steps", admitted.call.taken, admitted.batch))
 sde.sdeint	->rejected	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("rejected", admitted.call.rejected, admitted.batch))
 sde.sdeint	->jumps	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("jumps", jumped, admitted.batch))
@@ -6429,8 +6429,8 @@ sde.sdeint_vjp	->grad_y0	shape_of	y0	sde/sde_entry.mojo	fields.append(f5_field("
 sde.sdeint_vjp	->grad_args	rule	y0[:-1] + [count(args)]	sde/sde_entry.mojo	fields.append(f5_field("grad_args", MEMBER_F32, args_shape, False))
 sde.brownian_interval	ta	shape	[] or [k]	sde/sde_entry.mojo	: ta and tb must be two times or two 1-dimensional arrays of one length, got shapes
 sde.brownian_interval	tb	shape	[] or [k]	sde/sde_entry.mojo	: ta and tb must be two times or two 1-dimensional arrays of one length, got shapes
-sde.brownian_interval	->W	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("W", MEMBER_F32, out_shape, False))
-sde.brownian_interval	->U	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("U", MEMBER_F32, out_shape, False))
+sde.brownian_interval	->W	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("W", DTYPE, out_shape, False))
+sde.brownian_interval	->U	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("U", DTYPE, out_shape, False))
 # ---- integrate, of sampled values (src/signal/fn_entry.mojo)
 integrate.trapezoid	->result	rule	reduce	signal/fn_entry.mojo	var total = lines * (m if cumulative else 1)
 integrate.simpson	->result	rule	reduce	signal/fn_entry.mojo	var total = lines * (m if cumulative else 1)
@@ -6681,7 +6681,7 @@ integrate.ode_integrate	f_params	shape	[*numbers]	optimize/ivp_fn_entry.mojo	var
 integrate.ode_integrate	jac_params	shape	[*others]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, k)) if a[unsafe_offset=address] != 0 else 0)
 integrate.ode_integrate	words	shape	[*words]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, _A_WORDS)) if a[unsafe_offset=_A_WORDS] != 0 else 0)
 integrate.ode_integrate	counts	shape	[*counts]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, _A_COUNTS)) if a[unsafe_offset=_A_COUNTS] != 0 else 0)
-integrate.ode_f_params	args	shape	[*k]	optimize/ode_class_entry.mojo	var given = f5_lent[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0)
+integrate.ode_f_params	args	shape	[*k]	optimize/ode_class_entry.mojo	numbers = _numbers(a, q, 3, 3)
 integrate.ode_jac_params	args	shape	[*k]	optimize/ode_class_entry.mojo	var given = f5_lent[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0)
 integrate.ode_f_params	->f_params	shape	[k]	optimize/ode_class_entry.mojo	fields.append(_vector("f_params" if q[unsafe_offset=73] == 0 else "jac_params", numbers))
 integrate.ode_jac_params	->jac_params	shape	[k]	optimize/ode_class_entry.mojo	fields.append(_vector("f_params" if q[unsafe_offset=73] == 0 else "jac_params", numbers))
@@ -7196,7 +7196,7 @@ cde.linear_interpolation_coeffs	->coeffs	rule	x if call.rectilinear is None else
 cde.interpolation_coeffs_vjp	grad_coeffs	must	grad_coeffs == (x[:-2] + [x[-2] - 1, 4 * x[-1]] if call.interpolation != 'linear' else x if call.rectilinear is None else x[:-2] + [2 * x[-2] - 1, x[-1]])	cde/path_entry.mojo	: grad_coeffs has the shape of the coefficients,
 cde.interpolation_coeffs_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place("grad_x", opt_shape(q, A_X))
 cde.*_path	coeffs	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
-cde.*_path	->X	shape_of	coeffs	cde/path_entry.mojo	var at = answers.place("X", opt_shape(q, A_X))
+cde.*_path	->X	shape_of	coeffs	cde/path_entry.mojo	var at = answers.place[W]("X", opt_shape(q, A_X))
 cde.path_evaluate*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
 cde.cdeint*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
 cde.path_evaluate*	times	shape	[] or [T]	cde/path_entry.mojo	: times must be a number or one-dimensional, got shape
@@ -7208,7 +7208,7 @@ cde.path_evaluate*	nu	maximum	1	cde/path_entry.mojo	: nu must be 0, the path's v
 cde.cdeint*	z0	shape	[...,hidden]	cde/solve_entry.mojo	: z0 must be the state at the first time, (..., hidden), got shape
 cde.cdeint*	t	shape	[T]	cde/solve_entry.mojo	: t must hold the times to answer at, the first that of z0, got shape
 cde.cdeint*	args	must	len(args) >= 1 and (len(args) == 1 or args[:-1] == (X[:-2] or z0[:-1] or args[:-1]))	cde/solve_entry.mojo	: args must hold the numbers of func's inputs after t and z, (count,), or a row for each of the batch
-cde.cdeint	->z	rule	(X[:-2] or z0[:-1] or args[:-1] or []) + [t[0], z0[-1]]	cde/solve_entry.mojo	var at = answers.place("z", shape)
+cde.cdeint	->z	rule	(X[:-2] or z0[:-1] or args[:-1] or []) + [t[0], z0[-1]]	cde/solve_entry.mojo	var at = answers.place[W]("z", shape)
 cde.cdeint_vjp	grad_z	must	grad_z == (X[:-2] or z0[:-1] or args[:-1] or []) + [t[0], z0[-1]]	cde/solve_entry.mojo	: grad_z has the shape of cdeint's answer,
 cde.logsig_windows	->logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	var shape = joined(series.lead, [laid.windows + 1, laid.words])
 cde.logsig_windows_vjp	grad_logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	: grad_logsignatures has the shape of logsig_windows' answer,
@@ -7405,12 +7405,12 @@ dae.*_vjp	->grad_args	rule	y0[:-1] + [count(args)]	dae/dae_entry.mojo	f5_field("
 dae.*	max_step	exclusive_minimum	0	dae/dae_entry.mojo	`max_step` must be positive.
 dae.solve_dae	event_times	shape	[times]	optimize/hybrid_call.mojo	: event_times must be a 1-dimensional array of one time or more, got shape
 dae.solve_dae	->y_resets	undecided	a list: for each event, and last for event_times, the consistent states after it, (times, n), of a batch (B, times, n)	optimize/stepper_answer.mojo	nesting.as_list("y_resets", ne)
-dde.*	t_span	shape	[2]	dde/dde_entry.mojo	: t_span must hold two times, (t0, tf), got shape
+dde.*	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 dde.*	y0	shape	[n] or [B,n]	dde/dde_entry.mojo	: y0 must be the state at t0, (
 dde.*	args	must	len(args) <= 2 and (len(args) < 2 or args[:1] == (y0[:-1] or args[:1]))	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
 dde.*	history_args	must	len(history_args) <= 2 and (len(history_args) < 2 or history_args[:1] == (y0[:-1] or args[:-1] or history_args[:1]))	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
 dde.solve_dde	->t	undecided	the times of t_eval the solve reached, or its own steps; a list of them under a batch without t_eval	dde/dde_entry.mojo	f5_field("t." + String(b) if batch else String("t"), MEMBER_F64, List[Int](length=1, fill=m), False)
-dde.solve_dde	->y	undecided	the batch, the state's numbers and the times; a list under a batch without t_eval	dde/dde_entry.mojo	f5_field("y." + String(b) if batch else String("y"), MEMBER_F32, shape, False)
+dde.solve_dde	->y	undecided	the batch, the state's numbers and the times; a list under a batch without t_eval	dde/dde_entry.mojo	f5_field("y." + String(b) if batch else String("y"), stepper_dtype[W](), shape, False)
 dde.solve_dde	->nfev	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("nfev", MEMBER_I32, one, False)
 dde.solve_dde	->status	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("status", MEMBER_I32, one, False)
 dde.solve_dde	->success	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("success", MEMBER_U8, one, True)
@@ -7422,7 +7422,7 @@ dde.solve_dde_vjp	->grad_y0	rule	(y0[:-1] or args[:-1] or history_args[:-1] or [
 dde.solve_dde_vjp	->grad_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [args[1] if len(args) == 2 else count(args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
 dde.solve_dde_vjp	->grad_history_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [history_args[1] if len(history_args) == 2 else count(history_args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
 dde.*	max_step	exclusive_minimum	0	dde/dde_entry.mojo	`max_step` must be positive.
-dde.*	first_step	exclusive_minimum	0	dde/dde_entry.mojo	`first_step` must be positive.
+dde.*	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
 # ---- integrate, systems of equations (src/equations/equations_entry.mojo): a system and a compiled system are arrays of words; e equations, u unknowns,
 # v states and variables, n numbers of y, p of args, o observed variables
 integrate.system_*	system	shape	[*system_words]	equations/system.mojo	": system must be a mojolearn.integrate.EquationSystem, or the uint32 array equation_system answers"

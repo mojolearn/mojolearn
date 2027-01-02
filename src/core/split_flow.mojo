@@ -14,11 +14,13 @@ Every function is inlined into its caller's loop: no launch, no allocation, no s
 trait SplitFlow:
     """One trajectory's position, momentum and the force at its position, and its two flows."""
 
-    def kick(mut self, h: Float32):
+    comptime W: DType  # the word of its numbers: float32, or a float64 as its 64 bits (pkpd/width_steps.mojo; lane S10c)
+
+    def kick(mut self, h: Scalar[Self.W]):
         """p + h F, F the force held."""
         ...
 
-    def drift(mut self, h: Float32):
+    def drift(mut self, h: Scalar[Self.W]):
         """q + h dT/dp."""
         ...
 
@@ -28,7 +30,7 @@ trait SplitFlow:
 
 
 @always_inline
-def split_stage[S: SplitFlow](mut s: S, drift: Float32, kick: Float32):
+def split_stage[S: SplitFlow](mut s: S, drift: Scalar[S.W], kick: Scalar[S.W]):
     """One stage: a drift of `drift`, the force there, a kick of `kick`."""
     s.drift(drift)
     s.force()
@@ -36,7 +38,7 @@ def split_stage[S: SplitFlow](mut s: S, drift: Float32, kick: Float32):
 
 
 @always_inline
-def split_leapfrog[S: SplitFlow](mut s: S, half: Float32, h: Float32):
+def split_leapfrog[S: SplitFlow](mut s: S, half: Scalar[S.W], h: Scalar[S.W]):
     """One leapfrog step of h, `half` its half; the force held is that at q, before and after."""
     s.kick(half)
     split_stage(s, h, half)

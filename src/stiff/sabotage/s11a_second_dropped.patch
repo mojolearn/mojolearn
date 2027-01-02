@@ -1,7 +1,7 @@
 diff --git a/stiff/cells.mojo b/stiff/cells.mojo
 --- a/stiff/cells.mojo
 +++ b/stiff/cells.mojo
-@@ -259,3 +259,3 @@
+@@ -332,3 +332,3 @@
          for j in range(g.i3):
 -            acc = pk_a(acc, c[unsafe_offset=(j * g.i4 + s) * g.i0 + at])
 +            acc = Float32(0)  # SABOTAGE s11a-second-dropped

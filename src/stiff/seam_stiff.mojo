@@ -10,7 +10,7 @@ COST (Care): once per call that asks for a sparse or matrix-free integration."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 # the id the split form and the stiff unit use (imported here too so tools/ops/capi_split.py's staging walk stages it)
 from core.seam_ids_u3 import SEAM_STIFF_SOLVE
-from stiff.ask import StiffAsk
+from core.stiff_ask import StiffAsk
 from stiff.run import stiff_solve
 
 

@@ -8,5 +8,5 @@ diff --git a/optimize/ode_solver_entry.mojo b/optimize/ode_solver_entry.mojo
 -    if method != IVP_METHOD_LSODA and method != IVP_METHOD_VODE:
 +    if method >= 0:  # SABOTAGE w932a-words-order-unchecked (lane w932a, 2026-12-26)
          return True
-     var at = ivs_layout[IVP_METHOD_LSODA](plan.n, _FS_LEN, IN_LEN, Float32(0), Float32(0), Float32(0)).rr
-     var top = Float32(ADAMS_ORDERS)
+     var at = ode_words_at[W](plan.n)
+     var top = Float64(ADAMS_ORDERS)

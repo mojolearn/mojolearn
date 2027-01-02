@@ -17,7 +17,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from cde.rules_cde import _first_shape
-from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened
+from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened, rule_text_is
 
 comptime MECH_RULE_SOLVE = 23560  # this family's: 23560 .. 23565
 comptime MECH_RULE_NET_SOLVE = 23561
@@ -55,7 +55,8 @@ def mechanics_rule_words(name: String) -> String:
     if name.startswith("mechanics.") and name.endswith("_fit"):
         return String(". Its rule serves the last weights, with respect to the first ones, the states and the targets; the losses it answers have none")
     if name.startswith("mechanics."):
-        return String(". Its rule gives gradients with respect to whichever of y0, args, y and weights it takes; the times of t have none")
+        return String(". Its rule gives gradients with respect to whichever of y0, args, y and weights it takes; the times of t have none, nor has a "
+                      + "solve with dtype='float64', whose digits a Session's float32 gradients would not hold")
     return String("")
 
 
@@ -97,7 +98,9 @@ def mechanics_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Strin
     var members = String("")
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
-    if root < 0 or not rule_handed(call, r, doc, root, List[String](), List[String](), False, kept, members):
+    if root < 0 or rule_text_is(doc, root, "dtype", String("float64")):  # (a session's gradients are float32: `mechanics_rule_words`)
+        return False
+    if not rule_handed(call, r, doc, root, ["dtype"], List[String](), False, kept, members):
         return False
     if fits and not r.wants(places[1]) and not r.wants(places[2]):
         members += "\"with_grad_data\": false, "

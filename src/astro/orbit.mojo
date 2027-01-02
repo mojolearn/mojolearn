@@ -234,6 +234,8 @@ struct _OrbitFlow(SplitFlow):
     """A body's two flows (core/split_flow.mojo): the kick by the acceleration held in ws[F], the drift by the velocity. Made once a body.
     (A struct's field can not hold an any-origin pointer: AGENTS.md part 6.)"""
 
+    comptime W = DType.float32
+
     var fc: Forces
     var ws: MutPointer[Float32, MutUntrackedOrigin]
     var y: Int

@@ -22,7 +22,7 @@ from core.step_words import StepInt32s, StepUInt64s
 from fem.forms import FemCell, fe_facet_key, fe_find, fe_vertex
 from fem.words import (
     FB_LOOKUP, FQ_BAD, FQ_D, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX, FQ_ERANK, FQ_FACETS, FQ_NE, FQ_NFV, FQ_POINTS, FQ_TAGS,
-    FQ_VERTS_N, f32w, put32, sp,
+    FQ_VERTS_N, numw, putw, sp,
 )
 from formats.sparse_make_body import sort_key
 
@@ -42,6 +42,12 @@ comptime FR_BEND = 411          # a1 the cells' nodes in a file at, a2 that file
 # out at: of a cell of degree 2 (fem/mesh_file.mojo)
 #: above every cell's number
 comptime FR_NO_CELL = 2147483647
+
+
+@always_inline
+def fr_has_numbers(step: Int) -> Bool:
+    """Whether a step that a float64 call takes reads or writes the call's numbers (where it names WIDE; fem/words.mojo `fe_has_numbers`)."""
+    return step == FR_LENGTH or step == FR_MIDDLE
 
 
 @always_inline
@@ -175,8 +181,8 @@ def fr_ends(i: StepInt32s, s: Int, t: Int) -> SIMD[DType.int32, 2]:
 struct RefineBody:
     @staticmethod
     @always_inline
-    def step[STEP: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
-        """Item t of a step from FR_FIRST on."""
+    def step[STEP: Int, WIDE: Bool](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
+        """Item t of a step from FR_FIRST on. WIDE: the call's numbers are float64 (fem/words.mojo A FLOAT64 CALL)."""
         var s = q.a0
         comptime if STEP == FR_MARK:
             if i.load(q.a1 + t) != Int32(0):
@@ -194,7 +200,7 @@ struct RefineBody:
             comptime if STEP == FR_LENGTH:
                 var total = D64_ZERO
                 for k in range(d):
-                    var apart = dsub(f32w(i, points + Int(ends[1]) * d + k), f32w(i, points + Int(ends[0]) * d + k))
+                    var apart = dsub(numw[WIDE](i, points + Int(ends[1]) * d + k), numw[WIDE](i, points + Int(ends[0]) * d + k))
                     total = dadd(total, dmul(apart, apart))
                 u.store(q.a1 + edge, total)
             else:
@@ -207,8 +213,8 @@ struct RefineBody:
                 else:
                     var to = q.a2 + (sp(i, s, FQ_VERTS_N) + number) * d
                     for k in range(d):
-                        var both = dadd(f32w(i, points + Int(ends[0]) * d + k), f32w(i, points + Int(ends[1]) * d + k))
-                        put32(i, to + k, dmul(D64_HALF, both))
+                        var both = dadd(numw[WIDE](i, points + Int(ends[0]) * d + k), numw[WIDE](i, points + Int(ends[1]) * d + k))
+                        putw[WIDE](i, to + k, dmul(D64_HALF, both))
         elif STEP == FR_CLOSE:
             var ne = sp(i, s, FQ_NE)
             var ranks = sp(i, s, FQ_ERANK) + t * ne

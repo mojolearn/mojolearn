@@ -1,10 +1,10 @@
 diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 --- a/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
-@@ -112,5 +112,5 @@
+@@ -116,5 +116,5 @@
      if times:
          for r in range(2 * l - 1):
 -            dst[unsafe_offset=r * ds] = x[unsafe_offset=((r + 1) // 2) * xs]
 +            dst[unsafe_offset=r * ds] = x[unsafe_offset=(r // 2) * xs]  # SABOTAGE (w1299-rectilinear-time-late)
          return
-     var first = _first_observed(x, xs, l)
+     var first = _first_observed[W](x, xs, l)

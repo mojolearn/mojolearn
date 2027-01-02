@@ -449,7 +449,7 @@ def _written(p: OpsProgram, r: _Reading, in_shapes: List[ShapeN], outs: List[Int
     if float_at != own_floats + len(r.b.floats):
         raise Error("RuntimeError: " + r.what + ": the derived program's float words do not add up (a defect of the "
                     + "transform, not of the program)")
-    q.literals = p.literals.copy()
+    q.literals = p.literals.of_floats()
     # lane w1453: and the numbers the pass itself wrote that float32 rounded (a node's own number handed into its
     # derivative, 1 / sqrt 2, 1 / K: usermodel/lower.mojo `_Adjoint.exact`), behind p's float words as their words are
     for j in range(len(r.b.exact.at)):  # small-loop(the pass's numbers)

@@ -10,7 +10,7 @@ CARE: once per call. No state."""
 from core.device_lent import on_device_array
 from core.fn_entry_kit import FnIntPtr
 from fem.fem_entry import (
-    MeshMore, _A_MARKED, _Q_EDGE, _arr, _checked, _given_facets, _mesh_answer, _narrow, _open, _refused,
+    MeshMore, _A_MARKED, _Q_DTYPE, _Q_EDGE, _arr, _checked, _given_facets, _mesh_answer, _narrow, _open, _refused,
 )
 from fem.reference import (
     FK_TETRAHEDRON, FK_TRIANGLE, fem_children, fem_element, fem_facet_children, fem_inner_children, fem_is_simplex, fem_kind_name,
@@ -18,22 +18,30 @@ from fem.reference import (
 from fem.refine_cells import (
     FR_CLOSE, FR_COUNT, FR_CUT, FR_FACET_COUNT, FR_FACET_SPLIT, FR_LENGTH, FR_MARK, FR_MIDDLE, FR_SPLIT,
 )
-from fem.run import FemPart, FemRun, fem_sized
+from fem.run import FemPart, FemRunOf, fem_sized
 from fem.words import (
     FE_CHECK_INDEX, FE_NODE_VERTEX, FE_ORIENT, FE_PLACES, FE_ZERO_INTS, FQ_CELLS, FQ_CELLS_N, FQ_CHILD, FQ_D, FQ_ECOUNT, FQ_EPREFIX, FQ_EUNIQUE,
     FQ_FACETS, FQ_FACETS_N, FQ_FCHILD, FQ_KIND, FQ_NCHILD, FQ_NE, FQ_NFCHILD, FQ_NV, FQ_POINTS, FQ_VERTS_N,
 )
 from formats.sparse_make_body import scan_room
+from optimize.stepper_call import STEPPER_FLOAT64
 
 
 def refine(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """The points in float32, or in float64 where dtype asks for it (fem/fem_entry.mojo THE WORD W)."""
+    if q[unsafe_offset=_Q_DTYPE] == STEPPER_FLOAT64:
+        return _refine[DType.uint64](a, q)
+    return _refine[DType.float32](a, q)
+
+
+def _refine[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var who = String("refine")
     var marked = _arr(a, q, _A_MARKED)
     var marked_there = on_device_array(marked)
     var newest = q[unsafe_offset=_Q_EDGE] != 0
     if newest and not marked.given():
         raise _refused(who, "edge says where marked cells are halved; without marked every cell is cut at all its edges")
-    var r = _open(a, q, who, 2, 1)
+    var r = _open[W](a, q, who, 2, 1)
     var kind = r.get(FQ_KIND)
     var cells = r.get(FQ_CELLS_N)
     if marked.given():
@@ -54,7 +62,7 @@ def refine(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return _everywhere(r, with_facets, who)
 
 
-def _everywhere(mut r: FemRun, with_facets: Bool, who: String) raises -> Int:
+def _everywhere[W: DType, //](mut r: FemRunOf[W], with_facets: Bool, who: String) raises -> Int:
     """Every cell cut: the nodes of the degree 2 element are the new mesh's vertices."""
     var kind = r.get(FQ_KIND)
     var cells = r.get(FQ_CELLS_N)
@@ -88,7 +96,7 @@ def _everywhere(mut r: FemRun, with_facets: Bool, who: String) raises -> Int:
     return _refined(r, points, nodes, made, parents, offsets, r.get(FQ_EUNIQUE), with_facets, facets, tags, who)
 
 
-def _locally(mut r: FemRun, marked: Int, newest: Bool, with_facets: Bool, who: String) raises -> Int:
+def _locally[W: DType, //](mut r: FemRunOf[W], marked: Int, newest: Bool, with_facets: Bool, who: String) raises -> Int:
     """The marked cells cut, and those that must follow."""
     var cells = r.get(FQ_CELLS_N)
     var nv = r.get(FQ_NV)
@@ -113,7 +121,7 @@ def _locally(mut r: FemRun, marked: Int, newest: Bool, with_facets: Bool, who: S
     var middles = r.m.scan(cut, edges)
     var nodes = r.get(FQ_VERTS_N) + middles
     fem_sized(who, nodes * d)
-    var points = r.m.take_ints(nodes * d)
+    var points = r.numbers(nodes * d)
     r.step[FE_NODE_VERTEX](r.get(FQ_VERTS_N), r.get(FQ_VERTS_N) * d, points)
     r.step[FR_MIDDLE](r.get(FQ_ECOUNT), 16 * r.get(FQ_ECOUNT), cut, points)
     var parts = r.m.take_ints(scan_room(cells))
@@ -136,8 +144,8 @@ def _locally(mut r: FemRun, marked: Int, newest: Bool, with_facets: Bool, who: S
     return _refined(r, FemPart(points, nodes * d), nodes, FemPart(made, many * nv), parents, cut, middles, with_facets, facets, tags, who)
 
 
-def _refined(mut r: FemRun, points: FemPart, nodes: Int, made: FemPart, parents: Int, offsets: Int, middles: Int, with_facets: Bool, var facets: FemPart,
-             var tags: FemPart, who: String) raises -> Int:
+def _refined[W: DType, //](mut r: FemRunOf[W], points: FemPart, nodes: Int, made: FemPart, parents: Int, offsets: Int, middles: Int, with_facets: Bool,
+                           var facets: FemPart, var tags: FemPart, who: String) raises -> Int:
     """The answer: the new mesh checked, its boundary where no facets were given, every cell's parent, and the edges whose middles are new points."""
     var count = made.count // r.get(FQ_NV)
     var ends = r.m.take_ints(2 * middles)

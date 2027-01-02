@@ -36,6 +36,9 @@ comptime _LAST = CDE_RULE_FIT
 comptime _NOT_FINITE = "a state of the answer is not finite (a trajectory stopped before the last time), and has no derivative: looser tolerances, or times every trajectory reaches"
 
 
+comptime _FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
+
+
 def cde_rule_find(name: String) -> Int:
     if not name.startswith("cde."):
         return -1
@@ -67,7 +70,8 @@ def cde_rule_holds(rule: Int) -> Bool:
 def cde_rule_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "cde.cdeint":
-        return String(". Its rule serves gradients with respect to z0, args and X; the times of t and the path's knots have none")
+        return String(". Its rule serves gradients with respect to z0, args and X; the times of t and the path's knots have none"
+                      + _FLOAT64_WORDS)
     if name == "cde.neural_cde_fit":
         return String(". Its rule serves the last weights, with respect to the first ones, the paths and, for loss='mse', the targets; a class has "
                       + "no gradient, and neither have the losses it answers")
@@ -75,7 +79,7 @@ def cde_rule_words(name: String) -> String:
         return String(". It is itself a gradient, and a second derivative is not offered")
     if name.startswith("cde."):
         return String(". Its rule gives gradients with respect to whichever of x, X, coeffs and weights it takes; the path's knots and the times "
-                      + "asked for have none")
+                      + "asked for have none" + _FLOAT64_WORDS)
     return String("")
 
 
@@ -99,6 +103,8 @@ def _first_shape(call: RuleCall, place: Int, name: String, arguments: String) ra
 def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     """The rule's programs (module note). False: none for these arguments."""
     if call.output != 0:  # (a path's knots)
+        return False
+    if call.text("dtype", String("")) == "float64":  # (every transpose is float32's: `_FLOAT64_WORDS`)
         return False
     var allowed: List[String]
     var smooth: List[String]  # in the order of the transpose's answers
@@ -152,7 +158,7 @@ def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
     var members = String("")
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
-    var left: List[String] = [String("backend")]  # (it has one word)
+    var left: List[String] = [String("backend"), String("dtype")]  # (one word each, here)
     if root < 0 or not rule_handed(call, r, doc, root, left, List[String](), False, kept, members):
         return False
     if rule == CDE_RULE_NATURAL:

@@ -19,8 +19,8 @@ ints, so a long integration is several launches and where they are cut changes n
 stops there (IVP_FULL) until the caller has taken the record.
 
 THE WORD is the stepper's own, `S.W` (lane S10): float32, on the seams of the ODE bodies, the program evaluator and the root
-finder, or a binary64 in 64 bits, on the same functions over that word (pkpd/width_steps.mojo): `WideStepper`, solve_ivp's
-explicit pairs with dtype='float64', the same on every column, Apple's GPU included. A word is compared through
+finder, or a binary64 in 64 bits, on the same functions over that word (pkpd/width_steps.mojo): `WideStepper`, every
+method with dtype='float64', the same on every column, Apple's GPU included. A word is compared through
 core/width_words.mojo, never as it lies. No allocation, no module state."""
 from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
     SA_BEGUN, SR_LEN, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, STEP_ASK_SLOPES, step_ask, step_asked, step_copy, step_copy_ints,
@@ -44,12 +44,12 @@ from optimize.words import (
     IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE, IV_STOP_ROW, IV_ASKS, IV_ASK_HEAD, IV_ASK_LAST,
     IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT,
 )
-from pkpd.bodies import FPtr, IPtr, pk_m, pk_s
+from pkpd.bodies import FPtr, IPtr, pk_m
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RADAU
 from pkpd.ode_bodies import (
-    OdeField, OdeState, PkOde, PK_ODE_OK, _radau_begin, _rhs, _select_initial_step, bdf_begin, ode_error_order, ode_layout, ode_pair, ode_pair_eval, ode_pair_prepare, ode_pair_start, ode_pair_step, ode_prepare,
+    OdeField, OdeState, PkOde, PK_ODE_OK, _radau_begin, _rhs, _select_initial_step, bdf_begin, ode_error_order, ode_prepare,
 )
-from pkpd.width_steps import WPtr, ofma, oint, om, omin, onum, os
+from pkpd.width_steps import WPtr, ocount, ofma, oint, om, omin, onum, os
 from usermodel.arith import int_word, word_int
 from usermodel.eval import um_forward, um_header, um_jacobian_column, um_ref
 from usermodel.words import UH_OUT
@@ -97,10 +97,10 @@ def _program_events[W: DType](prm: WPtr[W], spec: IPtr, n: Int, ne: Int, ws: WPt
 
 
 @always_inline
-def _load(prm: FPtr, scr: FPtr, n: Int, ws: FPtr, x_at: Int, t: Float32):
+def _load[W: DType, //](prm: WPtr[W], scr: WPtr[W], n: Int, ws: WPtr[W], x_at: Int, t: Scalar[W]):
     """The program's time at the solver's t, and y, into its first two inputs (optimize/stepper_field.mojo); args stay in
     theirs from `stepper_problem`'s start on."""
-    stepper_load(scr, n, ivp_time(prm, t), ws.unsafe_offset(x_at))
+    stepper_load[W](scr, n, ivp_time[W](prm, t), ws.unsafe_offset(x_at))
 
 
 @always_inline
@@ -122,23 +122,23 @@ def _asked(prm: FPtr, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, t: Flo
 
 
 @always_inline
-def _stored_jacobian[ASKS: Bool](prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32,
-                                 columns: Bool):
+def _stored_jacobian[ASKS: Bool, W: DType](prm: WPtr[W], pb: Int, spec: IPtr, n: Int, ws: WPtr[W], x_at: Int, r_at: Int, j_at: Int,
+                                           t: Scalar[W], columns: Bool):
     """LSODA's Jacobian by the caller's program, in the forms odeint and solve_ivp give that method (lane w795):
     d f_i / d y_k at [i, k] or, where a band is given, at [i - k + upper, k] of its lower + upper + 1 rows; `columns`:
     the transpose of that. Only the band is written: optimize/lsoda_body.mojo `_matrix` makes the rest 0."""
-    var given: FPtr
+    var given: WPtr[W]
     comptime if ASKS:
-        given = _asked(prm, spec, n, ws, x_at, r_at, t, STEP_ASK_JAC)
+        given = rebind[WPtr[W]](_asked(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), x_at, r_at, rebind[Float32](t), STEP_ASK_JAC))
     else:
         var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC]))
         var own = ws.unsafe_offset(r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS]))
         _load(prm, own, n, ws, x_at, t)
-        um_forward(plan, own)
-        given = um_ref(plan, own, um_header(plan, UH_OUT))
+        um_forward[W](plan, own)
+        given = um_ref[W](plan, own, um_header[W](plan, UH_OUT))
     var along = prm[unsafe_offset=IC_DIR]
-    var lower = Int(prm[unsafe_offset=pb + 2 * n + LT_OPTIONS + LO_LBAND])
-    var upper = Int(prm[unsafe_offset=pb + 2 * n + LT_OPTIONS + LO_UBAND])
+    var lower = ocount[W](prm[unsafe_offset=pb + 2 * n + LT_OPTIONS + LO_LBAND])
+    var upper = ocount[W](prm[unsafe_offset=pb + 2 * n + LT_OPTIONS + LO_UBAND])
     # the entry of (i, k) stands at first + i * by_i + k * by_k
     var first = 0
     var by_i = 1 if columns else n
@@ -151,7 +151,7 @@ def _stored_jacobian[ASKS: Bool](prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPt
         upper = n
     for k in range(n):
         for i in range(max(k - upper, 0), min(k + lower + 1, n)):
-            ws[unsafe_offset=j_at + k * n + i] = pk_m(along, given[unsafe_offset=first + i * by_i + k * by_k])
+            ws[unsafe_offset=j_at + k * n + i] = om(along, given[unsafe_offset=first + i * by_i + k * by_k])
 
 
 struct ProgramField[LSODA: Bool, OWN: Bool, ASKS: Bool = False](OdeField):
@@ -186,8 +186,14 @@ struct ProgramField[LSODA: Bool, OWN: Bool, ASKS: Bool = False](OdeField):
 
     @staticmethod
     def jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32):
+        Self.jac_in[DType.float32](prm, pb, spec, n, ws, x_at, r_at, j_at, t)
+
+    @staticmethod
+    def jac_in[W: DType](prm: WPtr[W], pb: Int, spec: IPtr, n: Int, ws: WPtr[W], x_at: Int, r_at: Int, j_at: Int, t: Scalar[W]):
         """The caller's own where one is given (IV_JAC_FORM: its rows are f's components), else exact: one forward
-        sweep of f a column (usermodel/eval.mojo `um_jacobian_column`)."""
+        sweep of f a column (usermodel/eval.mojo `um_jacobian_column`). Over the integration's word; the programs that call the library are
+        float32's alone."""
+        comptime assert W == DType.float32 or not Self.ASKS, "a program that calls the library has no float64 answer"
         var along = prm[unsafe_offset=IC_DIR]
         var form = Int(spec[unsafe_offset=IV_JAC_FORM])
         if form != IVJ_EXACT:
@@ -197,46 +203,47 @@ struct ProgramField[LSODA: Bool, OWN: Bool, ASKS: Bool = False](OdeField):
                     var f = prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
                     var values = ws.unsafe_offset(r_at)
                     _load(prm, values, n, ws, x_at, t)
-                    um_forward(f, values)
+                    um_forward[W](f, values)
                     var found = ws.unsafe_offset(j_at)
                     grouped_columns(f, values, values.unsafe_offset(Int(spec[unsafe_offset=IV_FUN_SLOTS])), rows, 1, n, n, found)
                     for e in range(n * n):
-                        found[unsafe_offset=e] = pk_m(along, found[unsafe_offset=e])
+                        found[unsafe_offset=e] = om(along, found[unsafe_offset=e])
                     return
             comptime if Self.LSODA:
                 if form != IVJ_CONSTANT:
-                    _stored_jacobian[Self.ASKS](prm, pb, spec, n, ws, x_at, r_at, j_at, t, form == IVJ_COLUMNS)
+                    _stored_jacobian[Self.ASKS, W](prm, pb, spec, n, ws, x_at, r_at, j_at, t, form == IVJ_COLUMNS)
                     return
             comptime if Self.ASKS:
                 if form == IVJ_PROGRAM:
-                    rows = _asked(prm, spec, n, ws, x_at, r_at, t, STEP_ASK_JAC)
+                    rows = rebind[WPtr[W]](_asked(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), x_at, r_at, rebind[Float32](t), STEP_ASK_JAC))
             else:
                 if form == IVJ_PROGRAM:
                     var own = ws.unsafe_offset(r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS]))
                     _load(prm, own, n, ws, x_at, t)
-                    um_forward(rows, own)
-                    rows = um_ref(rows, own, um_header(rows, UH_OUT))
+                    um_forward[W](rows, own)
+                    rows = um_ref[W](rows, own, um_header[W](rows, UH_OUT))
             for k in range(n):
                 for i in range(n):
-                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, rows[unsafe_offset=i * n + k])
+                    ws[unsafe_offset=j_at + k * n + i] = om(along, rows[unsafe_offset=i * n + k])
             return
         comptime if Self.ASKS:
             # f's own derivative by pulls: a row a component of f, 1 + n words, one a word of the point (t before y, or behind it)
-            var slopes = _asked(prm, spec, n, ws, x_at, r_at, t, STEP_ASK_SLOPES + STEP_ASK_FUN)
+            var slopes = rebind[WPtr[W]](_asked(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), x_at, r_at, rebind[Float32](t),
+                                                STEP_ASK_SLOPES + STEP_ASK_FUN))
             var first = 0 if spec[unsafe_offset=IV_ASK_LAST] != Int32(0) else 1
             for k in range(n):
                 for i in range(n):
-                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, slopes[unsafe_offset=i * (1 + n) + first + k])
+                    ws[unsafe_offset=j_at + k * n + i] = om(along, slopes[unsafe_offset=i * (1 + n) + first + k])
             return
         var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
         var scr = ws.unsafe_offset(r_at)
         _load(prm, scr, n, ws, x_at, t)
-        um_forward(plan, scr)
+        um_forward[W](plan, scr)
         var tan = scr.unsafe_offset(Int(spec[unsafe_offset=IV_FUN_SLOTS]))
         for k in range(n):  # the state's components: the unknowns 1 .. n (t is 0)
-            um_jacobian_column(plan, scr, tan, 1 + k, ws.unsafe_offset(j_at + k * n))
+            um_jacobian_column[W](plan, scr, tan, 1 + k, ws.unsafe_offset(j_at + k * n))
             for i in range(n):
-                ws[unsafe_offset=j_at + k * n + i] = pk_m(along, ws[unsafe_offset=j_at + k * n + i])
+                ws[unsafe_offset=j_at + k * n + i] = om(along, ws[unsafe_offset=j_at + k * n + i])
 
 
 @always_inline
@@ -281,14 +288,15 @@ def ivp_record_words(n: Int, ne: Int, record: Bool, steps: Int, room: Int, dense
     return (steps * (1 + n + dense) if record else 0) + (room * (2 + n) if ne > 0 else 0)
 
 
-def event_values[ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, e_at: Int, y_at: Int, t: Float32, dst: Int):
+def event_values[ASKS: Bool = False, W: DType = DType.float32](prm: WPtr[W], spec: IPtr, n: Int, ne: Int, ws: WPtr[W], e_at: Int, y_at: Int,
+                                                               t: Scalar[W], dst: Int):
     """Every event at (t, ws[y_at ..]) into ws[dst ..]. ASKS (lane w1253): `e_at` is the state's one asking scratch."""
     comptime if ASKS:
-        var answer = _asked(prm, spec, n, ws, y_at, e_at, t, STEP_ASK_EVENTS)
+        var answer = rebind[WPtr[W]](_asked(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), y_at, e_at, rebind[Float32](t), STEP_ASK_EVENTS))
         for e in range(ne):
             ws[unsafe_offset=dst + e] = answer[unsafe_offset=e]
         return
-    _program_events[DType.float32](prm, spec, n, ne, ws, e_at, y_at, t, dst)
+    _program_events[W](prm, spec, n, ne, ws, e_at, y_at, t, dst)
 
 
 struct _EventFn[S: IvpStepper](Movable, OptScalarFn):
@@ -365,17 +373,17 @@ def _until_terminal[W: DType](ws: WPtr[W], root_at: Int, iw: IPtr, hit_at: Int, 
 
 
 @always_inline
-def _args[M: Int](prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):
+def _args[M: Int, W: DType](prm: WPtr[W], spec: IPtr, n: Int, ne: Int, ws: WPtr[W], r_at: Int, e_at: Int):
     """args' numbers into the programs' own input words."""
     var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
     var count = Int(spec[unsafe_offset=IV_NARGS])
-    stepper_args(ws.unsafe_offset(r_at), n, args, count)
+    stepper_args[W](ws.unsafe_offset(r_at), n, args, count)
     if ne > 0:
-        stepper_args(ws.unsafe_offset(e_at), n, args, count)
+        stepper_args[W](ws.unsafe_offset(e_at), n, args, count)
     comptime if ivs_implicit(M):
         if Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_COLUMNS:
             var own = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC_ARGS]))
-            stepper_args(ws.unsafe_offset(r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS])), n, own, Int(spec[unsafe_offset=IV_JAC_NARGS]))
+            stepper_args[W](ws.unsafe_offset(r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS])), n, own, Int(spec[unsafe_offset=IV_JAC_NARGS]))
 
 
 trait IvpStepper:
@@ -446,8 +454,9 @@ trait IvpStepper:
 
 
 @always_inline
-def _pair_anew[F: OdeField, M: Int, W: DType](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int, bound: Scalar[W]):
-    """`anew` of a method that begins with its slope and SciPy's choice of the first step."""
+def _own_anew[F: OdeField, M: Int, W: DType](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int, bound: Scalar[W]):
+    """`_anew` of the five methods of pkpd/ode_bodies.mojo, which begin with their slope and SciPy's choice of the first step, an implicit one with the
+    Jacobian too."""
     o.t_old = o.t
     o.h_prev = oint[W](0)
     _rhs[F, W](o, ws, prm, pb, spec, o.y, r_at, o.f, o.t)
@@ -455,53 +464,67 @@ def _pair_anew[F: OdeField, M: Int, W: DType](mut o: OdeState[W], ws: WPtr[W], p
         o.h_abs = omin(o.first_step, os(bound, o.t))
     else:
         o.h_abs = _select_initial_step[F, False, W](o, ws, prm, pb, spec, r_at, bound, ode_error_order(M))
+    comptime if M == PK_METHOD_BDF or M == PK_METHOD_RADAU:
+        o.lu_ok = False
+        F.jac_in[W](prm, pb, spec, o.n, ws, o.y, r_at, o.jm, o.t)
+        if not o.jac_const:  # (no evaluation of a constant matrix is counted)
+            o.njev += 1
+    comptime if M == PK_METHOD_BDF:
+        bdf_begin(o, ws)
+    elif M == PK_METHOD_RADAU:
+        _radau_begin(o, ws)
 
 
-struct WideStepper[M: Int](IvpStepper):
-    """solve_ivp's in float64 (lane S10): `ProgramField` by the explicit pair M over the 64-bit word."""
+@always_inline
+def _anew[F: OdeField, M: Int, OWN: Bool, W: DType](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int, bound: Scalar[W]):
+    """`anew` of both steppers below."""
+    comptime if M == IVP_METHOD_LSODA:
+        lsoda_start[F, W](o, ws, prm, pb, spec, r_at, os(bound, o.t), o.t)
+        o.h_abs = ws[unsafe_offset=o.rr + _LS_H]  # (its own word of the step; this one is no step's of LSODA)
+    elif M != IVP_METHOD_VODE and not OWN:  # (no call of `ode`'s has resets)
+        _own_anew[F, M, W](o, ws, prm, pb, spec, r_at, bound)
+
+
+struct WideStepper[M: Int, OWN: Bool = False](IvpStepper):
+    """solve_ivp's in float64 (lanes S10 and S10c): `ProgramField` by the method M over the 64-bit word. OWN: IV_CONTROL."""
 
     comptime ASKS = False
     comptime W = DType.uint64
-    comptime DENSE = True
-    comptime Field = ProgramField[False, False]
+    comptime DENSE = Self.M != IVP_METHOD_VODE  # (solve_ivp has no VODE)
+    comptime Field = ProgramField[Self.M == IVP_METHOD_LSODA or Self.M == IVP_METHOD_VODE, Self.OWN]
 
     @staticmethod
     @always_inline
     def layout(n: Int, wb: Int, pivb: Int, rtol: UInt64, max_step: UInt64, first_step: UInt64) -> OdeState[DType.uint64]:
-        comptime assert ode_pair(Self.M), "float64 is the explicit pairs'"
-        return ode_layout[Self.M, DType.uint64](n, wb, pivb, rtol, max_step, first_step)
+        return ivs_layout[Self.M, DType.uint64](n, wb, pivb, rtol, max_step, first_step)
 
     @staticmethod
     @always_inline
     def load(prm: WPtr[DType.uint64], spec: IPtr, n: Int, ne: Int, ws: WPtr[DType.uint64], r_at: Int, e_at: Int):
-        var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
-        var count = Int(spec[unsafe_offset=IV_NARGS])
-        stepper_args[DType.uint64](ws.unsafe_offset(r_at), n, args, count)
-        if ne > 0:
-            stepper_args[DType.uint64](ws.unsafe_offset(e_at), n, args, count)
+        _args[Self.M, DType.uint64](prm, spec, n, ne, ws, r_at, e_at)
 
     @staticmethod
     @always_inline
     def start(mut o: OdeState[DType.uint64], y0: WPtr[DType.uint64], ws: WPtr[DType.uint64], prm: WPtr[DType.uint64], pb: Int,
               spec: IPtr, r_at: Int, span: UInt64):
-        ode_pair_start[Self.Field, Self.M, DType.uint64](o, ws, prm, pb, spec, r_at, span)
+        ivs_start[Self.Field, Self.M, DType.uint64](o, ws, prm, pb, spec, r_at, span)
 
     @staticmethod
     @always_inline
     def step(mut o: OdeState[DType.uint64], ws: WPtr[DType.uint64], iw: IPtr, prm: WPtr[DType.uint64], pb: Int, spec: IPtr, r_at: Int,
              bound: UInt64) -> Int:
-        return ode_pair_step[Self.Field, Self.M, DType.uint64](o, ws, prm, pb, spec, r_at, bound)
+        return ivs_step[Self.Field, Self.M, DType.uint64](o, ws, iw, prm, pb, spec, r_at, bound)
 
     @staticmethod
     @always_inline
     def prepare(mut o: OdeState[DType.uint64], ws: WPtr[DType.uint64], prm: WPtr[DType.uint64], pb: Int, spec: IPtr, r_at: Int):
-        ode_pair_prepare[Self.Field, Self.M, DType.uint64](o, ws, prm, pb, spec, r_at)
+        ode_prepare[Self.Field, Self.M, DType.uint64](o, ws, prm, pb, spec, r_at)
 
     @staticmethod
     @always_inline
     def value_at(o: OdeState[DType.uint64], ws: WPtr[DType.uint64], prm: WPtr[DType.uint64], pb: Int, tl: UInt64,
                  dst: WPtr[DType.uint64], db: Int):
-        ode_pair_eval[Self.M, DType.uint64](o, ws, prm, pb, tl, dst, db)
+        ivs_eval[Self.M, DType.uint64](o, ws, prm, pb, tl, dst, db)
 
     @staticmethod
     @always_inline
@@ -512,7 +535,8 @@ struct WideStepper[M: Int](IvpStepper):
     @always_inline
     def keep(o: OdeState[DType.uint64], ws: WPtr[DType.uint64], prm: WPtr[DType.uint64], pb: Int, spec: IPtr, r_at: Int, moved: Bool,
              tl: UInt64, y_at: Int, row: WPtr[DType.uint64]):
-        ds_keep[Self.M, DType.uint64](o, ws, prm, pb, moved, tl, y_at, row)
+        comptime if Self.DENSE:
+            ds_keep[Self.M, DType.uint64](o, ws, prm, pb, moved, tl, y_at, row)
 
     @staticmethod
     @always_inline
@@ -524,7 +548,7 @@ struct WideStepper[M: Int](IvpStepper):
     @always_inline
     def anew(mut o: OdeState[DType.uint64], ws: WPtr[DType.uint64], prm: WPtr[DType.uint64], pb: Int, spec: IPtr, r_at: Int, spare: Int,
              bound: UInt64):
-        _pair_anew[Self.Field, Self.M, DType.uint64](o, ws, prm, pb, spec, r_at, bound)
+        _anew[Self.Field, Self.M, Self.OWN, DType.uint64](o, ws, prm, pb, spec, r_at, bound)
 
 
 struct ProgramStepper[M: Int, OWN: Bool, ASKED: Bool = False](IvpStepper):
@@ -554,7 +578,7 @@ struct ProgramStepper[M: Int, OWN: Bool, ASKED: Bool = False](IvpStepper):
     @always_inline
     def load(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):
         comptime if not Self.ASKED:  # (a replayed program is given args where it is replayed)
-            _args[Self.M](prm, spec, n, ne, ws, r_at, e_at)
+            _args[Self.M, DType.float32](prm, spec, n, ne, ws, r_at, e_at)
 
     @staticmethod
     @always_inline
@@ -585,20 +609,7 @@ struct ProgramStepper[M: Int, OWN: Bool, ASKED: Bool = False](IvpStepper):
     @staticmethod
     @always_inline
     def anew(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, spare: Int, bound: Float32):
-        comptime if Self.M == IVP_METHOD_LSODA:
-            lsoda_start[Self.Field](o, ws, prm, pb, spec, r_at, pk_s(bound, o.t), o.t)
-            o.h_abs = ws[unsafe_offset=o.rr + _LS_H]  # (its own word of the step; this one is no step's of LSODA)
-        elif Self.M != IVP_METHOD_VODE and not Self.OWN:  # (no call of `ode`'s has resets)
-            _pair_anew[Self.Field, Self.M, DType.float32](o, ws, prm, pb, spec, r_at, bound)
-            comptime if Self.M == PK_METHOD_BDF or Self.M == PK_METHOD_RADAU:
-                o.lu_ok = False
-                Self.Field.jac(prm, pb, spec, o.n, ws, o.y, r_at, o.jm, o.t)
-                if not o.jac_const:  # (no evaluation of a constant matrix is counted)
-                    o.njev += 1
-            comptime if Self.M == PK_METHOD_BDF:
-                bdf_begin(o, ws)
-            elif Self.M == PK_METHOD_RADAU:
-                _radau_begin(o, ws)
+        _anew[Self.Field, Self.M, Self.OWN, DType.float32](o, ws, prm, pb, spec, r_at, bound)
 
 
 @always_inline
@@ -743,19 +754,17 @@ def stepper_problem[M: Int, S: IvpStepper, STARTS: Bool = True](
                             var before = ule(times[unsafe_offset=reached], o.t)
                             for i in range(n):
                                 yev[unsafe_offset=reached * (n + notes) + i] = ws[unsafe_offset=o.y + i]
-                            lsoda_answered(rebind[PkOde](o), rebind[FPtr](ws),
-                                           rebind[FPtr](yev.unsafe_offset(reached * (n + notes) + n)), notes > 0)
+                            lsoda_answered(o, ws, yev.unsafe_offset(reached * (n + notes) + n), notes > 0)
                             reached += 1
                             if not before:
                                 break
                 break
-        var ready = False  # the interpolant's own evaluations are done (once a step that needs them)
         var tl = o.t       # the time and the state the step ends at: a terminal event moves both back
         var y_at = o.y
         var ended = False
+        var active = 0     # the events the step crossed
         if ne > 0:
             S.events(prm, spec, n, ne, ws, e_at, o.y, tl, new_at)
-            var active = 0
             for e in range(ne):
                 if stepper_crossed[W](ws[unsafe_offset=g_at + e], ws[unsafe_offset=new_at + e], signs[unsafe_offset=e]):
                     iw[unsafe_offset=hit_at + active] = Int32(e)
@@ -764,10 +773,11 @@ def stepper_problem[M: Int, S: IvpStepper, STARTS: Bool = True](
                     var limit = word_int(limits[unsafe_offset=e])
                     if limit > 0 and Int(iw[unsafe_offset=count_at + e]) >= limit:
                         ended = True
+        # the interpolant's own evaluations, in a step that is evaluated inside: one place of the kernel, which holds the caller's program there
+        if moved and (active > 0 or (record and dense > 0) or (reached < nt and ule(times[unsafe_offset=reached], o.t))):
+            S.prepare(o, ws, prm, pb, spec, r_at)
+        if ne > 0:
             if active > 0:
-                if moved:
-                    S.prepare(o, ws, prm, pb, spec, r_at)
-                    ready = True
                 var event = _EventFn[S](o, ws, prm, spec, e_at, yr_at, probe_at, ne)
                 for a in range(active):
                     event.which = Int(iw[unsafe_offset=hit_at + a])
@@ -797,19 +807,13 @@ def stepper_problem[M: Int, S: IvpStepper, STARTS: Bool = True](
                 rec[unsafe_offset=row + 1 + i] = ws[unsafe_offset=y_at + i]
             comptime if S.DENSE:
                 if dense > 0:
-                    if moved and not ready:
-                        S.prepare(o, ws, prm, pb, spec, r_at)
-                        ready = True
                     S.keep(o, ws, prm, pb, spec, r_at, moved, tl, y_at, rec.unsafe_offset(row + 1 + n))
             rows += 1
         while reached < nt and ule(times[unsafe_offset=reached], tl):  # driver-loop: over the times of t_eval inside the step
-            if moved and not ready:
-                S.prepare(o, ws, prm, pb, spec, r_at)
-                ready = True
             comptime if M == IVP_METHOD_LSODA:
                 var notes = Int(spec[unsafe_offset=IV_NOTES])
                 S.value_at(o, ws, prm, pb, times[unsafe_offset=reached], yev, reached * (n + notes))
-                lsoda_answered(rebind[PkOde](o), rebind[FPtr](ws), rebind[FPtr](yev.unsafe_offset(reached * (n + notes) + n)), notes > 0)
+                lsoda_answered(o, ws, yev.unsafe_offset(reached * (n + notes) + n), notes > 0)
             else:
                 S.value_at(o, ws, prm, pb, times[unsafe_offset=reached], yev, reached * n)
             reached += 1

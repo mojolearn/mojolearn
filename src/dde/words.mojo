@@ -4,7 +4,10 @@
 ints place), a trajectory's ints (DI_*), and what its workspace holds and where (W_*, DP_AT_*, a row's R_*). Written by
 dde/dde_entry.mojo, read by the bodies on every column.
 
-A TRAJECTORY'S WORKSPACE is one run of float32 words: a part of fixed size, then the events seen (DP_HITS_ROOM rows of DP_HIT words), the
+THE WORD of the float block and of a workspace is the call's, float32 or a binary64 in 64 bits (lane S10b; dde/solve_body.mojo); the
+counts below are of such words.
+
+A TRAJECTORY'S WORKSPACE is one run of words: a part of fixed size, then the events seen (DP_HITS_ROOM rows of DP_HIT words), the
 times remembered (DP_SEEN_ROOM of them, then the order of the derivative that jumps at each, an int's bits; 0: the state itself)
 and last THE HISTORY BUFFER, DP_ROOM rows of DP_ROW words, one an accepted step: R_* (its two ends, its length, whether its first
 slope was evaluated anew, the side of t0 each delay reads), the state it began at and the slopes of its stages, from which the
@@ -16,8 +19,9 @@ A CALL WITH RESETS (DP_RESETS; dde/solve_body.mojo THE RESETS) remembers its tim
 times."""
 from optimize.asked_step_cells import step_scratch_words  # lane w1253
 from optimize.root_body import RR_LEN
-from pkpd.bodies import FPtr, IPtr
+from pkpd.bodies import IPtr
 from pkpd.ode_bodies import ode_rk_rows, ode_words
+from pkpd.width_steps import WPtr
 from usermodel.arith import word_int
 
 # ---------------------------------------------------------------- the call's ints
@@ -230,7 +234,7 @@ def dd_layout(mut p: List[Int]):
 
 
 @always_inline
-def dd_move(old: IPtr, new: IPtr, src: FPtr, dst: FPtr, iw: IPtr, rows: Int):
+def dd_move[W: DType, //](old: IPtr, new: IPtr, src: WPtr[W], dst: WPtr[W], iw: IPtr, rows: Int):
     """One trajectory's words from the workspace laid out by `old` into the longer one laid out by `new`: the fixed part, the
     events it holds, the times it remembers and its `rows` rows."""
     for k in range(dp(old, DP_AT_HITS)):

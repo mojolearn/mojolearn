@@ -79,7 +79,10 @@ centred first derivative) and never lacks one.
 
 ## Limits
 
-The answers are made on the host: a program is text, and `solve_ivp` reads `jac_sparsity` there. The state of a saved program is float32. Each
+The answers are made on the host: a program is text, and `solve_ivp` reads `jac_sparsity` there. A saved program's words are float32, and
+beside them stand the float64 numbers that float32 does not hold: those of its operations always, and with `dtype='float64'` those of its constant
+matrices too (`autograd/program_literals.mojo`), which a solve with `dtype='float64'` reads. Nodes given in float64 are then equally spaced only
+where they are so to sixteen of float64's spacings. Each
 axis needs as many nodes as its stencils and ends read, which the refusal names.
 
 ## Tests

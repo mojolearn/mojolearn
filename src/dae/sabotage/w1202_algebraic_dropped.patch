@@ -1,12 +1,12 @@
 diff --git a/dae/system.mojo b/dae/system.mojo
 --- a/dae/system.mojo
 +++ b/dae/system.mojo
-@@ -117,7 +117,7 @@
-             var acc = Float32(0)
+@@ -219,7 +219,7 @@
+             var acc = oint[W](0)
              for k in range(n):
-                 acc = pk_fma(rows[unsafe_offset=i * n + k], ws[unsafe_offset=s_at + k], acc)
--            var v = pk_s(pk_m(along, acc), values[unsafe_offset=i])
-+            var v = pk_s(pk_m(along, acc), values[unsafe_offset=i]) if rows[unsafe_offset=i * n + i] != Float32(0) else Float32(0)  # SABOTAGE (w1202-algebraic-dropped)
+                 acc = ofma(rows[unsafe_offset=i * n + k], ws[unsafe_offset=s_at + k], acc)
+-            var v = os(om(along, acc), values[unsafe_offset=i])
++            var v = os(om(along, acc), values[unsafe_offset=i]) if rows[unsafe_offset=i * n + i] != oint[W](0) else oint[W](0)  # SABOTAGE (w1202-algebraic-dropped)
              ws[unsafe_offset=dst + i] = v
-             if not pk_finite(v):
+             if not ofinite(v):
                  fin = False

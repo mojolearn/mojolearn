@@ -38,7 +38,7 @@ from optimize.words import (
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
 from pkpd.codes import PK_METHOD_BDF
-from pkpd.ode_bodies import (
+from pkpd.implicit_coefficients import (
     _bdf_alpha, _bdf_gamma, _compute_r, _radau_c, _RD_P00, _RD_P01, _RD_P02, _RD_P10, _RD_P11, _RD_P12, _RD_P20, _RD_P21, _RD_P22,
 )
 

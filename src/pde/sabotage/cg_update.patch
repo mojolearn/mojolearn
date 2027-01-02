@@ -4,10 +4,10 @@ index aa5f8a267f..e85bbc7940 100644
 +++ b/pde/pde_body.mojo
 @@ -247,7 +247,7 @@ def pde_cg_product_point(p: PdePtr, q: PdePtr, i: Int, n0: Int, n1: Int, n2: Int
  @always_inline
- def pde_cg_update_point(x: PdePtr, r: PdePtr, p: PdePtr, q: PdePtr, i: Int, alpha: Float32):
+ def pde_cg_update_point[W: DType, //](x: PdeWords[W], r: PdeWords[W], p: PdeWords[W], q: PdeWords[W], i: Int, alpha: Scalar[W]):
      """x += alpha p, then r -= alpha q, each product pinned and each sum flushed."""
--    x[unsafe_offset=i] = ftz(x[unsafe_offset=i] + ftz(identical_mul(alpha, p[unsafe_offset=i])))
-+    x[unsafe_offset=i] = ftz(x[unsafe_offset=i] - ftz(identical_mul(alpha, p[unsafe_offset=i])))  # SABOTAGE pde (lane cov-nf-d): the step reversed
-     r[unsafe_offset=i] = ftz(r[unsafe_offset=i] - ftz(identical_mul(alpha, q[unsafe_offset=i])))
+-    x[unsafe_offset=i] = uplus(x[unsafe_offset=i], utimes(alpha, p[unsafe_offset=i]))
++    x[unsafe_offset=i] = uminus(x[unsafe_offset=i], utimes(alpha, p[unsafe_offset=i]))  # SABOTAGE pde (lane cov-nf-d): the step reversed
+     r[unsafe_offset=i] = uminus(r[unsafe_offset=i], utimes(alpha, q[unsafe_offset=i]))
  
  

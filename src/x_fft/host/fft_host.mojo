@@ -17,15 +17,15 @@ from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from x_fft.fft_body import (
-    FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
+    FftPtr, FftWords, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
     fft_shift_source, fft_freq_point, sht_forward_point, sht_inverse_point, vsht_forward_point, vsht_inverse_point,
     fft_real_gather_point, fft_real_scatter_point, fft_herm_gather_point, fft_herm_scatter_point,
 )
 from x_fft.fft_plan import (
-    FftProgram, FftPass, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE,
+    FftProgram, FftPass, FftPassOf, FftGeometry, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_SCALE_ONE,
     FFT_HOST_CHUNK, fft_chunks, fft_geometry, fft_radices, fft_pass_packed,
     FFT_TABLE_TWIDDLE, FFT_TABLE_CHIRP, FFT_TABLE_REAL_TWIDDLE, FFT_TABLE_FILTER, FFT_TABLE_CAP_BYTES,
-    fft_table_key, fft_table_make, fft_complex_copy, fft_bluestein_length,
+    fft_table_key, fft_table_make, fft_complex_copy, fft_bluestein_length, fft_one_over,
 )
 # the store-free stages and filter maker, shared with the neural tape (moved there unchanged by lane audit-build)
 from x_fft.fft_tables import _host_stages, _filter_make
@@ -69,7 +69,7 @@ def _host_freq(p: FftProgram) raises:
     host_parallelize(task, fft_chunks(count), 8 * count)
 
 
-def fft_pass_count(dims: List[Int], p: FftPass) -> Int:
+def fft_pass_count[W: DType, //](dims: List[Int], p: FftPassOf[W]) -> Int:
     """The element count of a pass's output (the array with its axis `p.axis` of length `p.keep`)."""
     var count = 1
     for i in range(len(dims)):  # driver-loop: over the array's axes
@@ -84,11 +84,14 @@ def fft_pass_count(dims: List[Int], p: FftPass) -> Int:
 # first out past FFT_TABLE_CAP_BYTES; a table larger than the cap is made for its pass and not kept. The lock word
 # is held for one dictionary step only (core/fitted_resident_store.mojo's pattern); the tables are made outside it.
 
-comptime FftTable = ArcPointer[List[Float32]]
+comptime FftTableOf[W: DType] = ArcPointer[List[Scalar[W]]]
+comptime FftTable = FftTableOf[DType.float32]
+comptime FftWideTable = FftTableOf[DType.uint64]  # of a float64 transform (lane S10c)
 
 
 struct FftHostTables(Defaultable, Movable):
     var tables: Dict[Int, FftTable]
+    var wides: Dict[Int, FftWideTable]  # (a key says which of the two: `fft_table_key`)
     var used: Dict[Int, Int]
     var tick: Int
     var bytes: Int
@@ -96,6 +99,7 @@ struct FftHostTables(Defaultable, Movable):
 
     def __init__(out self):
         self.tables = Dict[Int, FftTable]()
+        self.wides = Dict[Int, FftWideTable]()
         self.used = Dict[Int, Int]()
         self.tick = 0
         self.bytes = 0
@@ -103,8 +107,8 @@ struct FftHostTables(Defaultable, Movable):
 
 
 comptime _HOST_TABLES = SharedSlot[
-    FftHostTables, ("MojolearnXFftHostTablesIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                    else "MojolearnXFftHostTablesFastV1"), 1]
+    FftHostTables, ("MojolearnXFftHostTablesIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+                    else "MojolearnXFftHostTablesFastV2"), 2]  # V2: the float64 tables beside the float32 ones
 
 
 def _tables_lock(store: Pointer[FftHostTables, MutUntrackedOrigin]):
@@ -117,28 +121,40 @@ def _tables_unlock(store: Pointer[FftHostTables, MutUntrackedOrigin]):
     shared_slot_unlock(word)
 
 
-def _host_table_find(key: Int) raises -> Optional[FftTable]:
+def _host_table_find[W: DType](key: Int) raises -> Optional[FftTableOf[W]]:
     var store = _HOST_TABLES.get_or_create_ptr()
+    var found = Optional[FftTableOf[W]]()
     _tables_lock(store)
     store[].tick += 1
-    var hit = store[].tables.get(key)
-    if hit:
+    comptime if W == DType.uint64:
+        var hit = store[].wides.get(key)
+        if hit:
+            found = Optional[FftTableOf[W]](rebind[FftTableOf[W]](hit.value()).copy())
+    else:
+        var hit = store[].tables.get(key)
+        if hit:
+            found = Optional[FftTableOf[W]](rebind[FftTableOf[W]](hit.value()).copy())
+    if found:
         store[].used[key] = store[].tick
     _tables_unlock(store)
-    return hit^
+    return found^
 
 
-def _host_table_keep(key: Int, table: FftTable) raises:
-    var bytes = 4 * len(table[])
+def _host_table_keep[W: DType, //](key: Int, table: FftTableOf[W]) raises:
+    var bytes = (8 if W == DType.uint64 else 4) * len(table[])
     if bytes > FFT_TABLE_CAP_BYTES:
         return
     var store = _HOST_TABLES.get_or_create_ptr()
     var dropped = List[FftTable]()
+    var dropped_wide = List[FftWideTable]()
     _tables_lock(store)
     try:
-        if key not in store[].tables:
+        if key not in store[].used:
             store[].tick += 1
-            store[].tables[key] = table.copy()
+            comptime if W == DType.uint64:
+                store[].wides[key] = rebind[FftWideTable](table).copy()
+            else:
+                store[].tables[key] = rebind[FftTable](table).copy()
             store[].used[key] = store[].tick
             store[].bytes += bytes
             while store[].bytes > FFT_TABLE_CAP_BYTES:  # driver-loop: over the store's evictions (a few tables)
@@ -150,45 +166,56 @@ def _host_table_keep(key: Int, table: FftTable) raises:
                         oldest = entry.key
                 if oldest < 0:
                     break
-                var gone = store[].tables.pop(oldest)
                 _ = store[].used.pop(oldest)
-                store[].bytes -= 4 * len(gone[])
-                dropped.append(gone^)
+                if oldest in store[].wides:
+                    var gone = store[].wides.pop(oldest)
+                    store[].bytes -= 8 * len(gone[])
+                    dropped_wide.append(gone^)
+                else:
+                    var gone = store[].tables.pop(oldest)
+                    store[].bytes -= 4 * len(gone[])
+                    dropped.append(gone^)
     except:
         pass
     _tables_unlock(store)
     _ = dropped^  # freed outside the lock
+    _ = dropped_wide^
 
 
-def _host_table(kind: Int, n: Int, inverse: Bool) raises -> FftTable:
+def _host_table[W: DType](kind: Int, n: Int, inverse: Bool) raises -> FftTableOf[W]:
     """Table `kind` of length n (x_fft/fft_plan.mojo `fft_table_make`): the kept one, else made and kept."""
-    var key = fft_table_key(kind, n, inverse)
-    var hit = _host_table_find(key)
+    var key = fft_table_key[W](kind, n, inverse)
+    var hit = _host_table_find[W](key)
     if hit:
         return hit.value().copy()
-    var table = FftTable(fft_table_make(kind, n, inverse))
+    var table = FftTableOf[W](fft_table_make[W](kind, n, inverse))
     _host_table_keep(key, table)
     return table^
 
 
-def _host_filter(chirp: FftPtr, tw: FftPtr, n: Int, inverse: Bool, line_len: Int, radices: List[Int]) raises -> FftTable:
+def _host_filter[W: DType, //](chirp: FftWords[W], tw: FftWords[W], n: Int, inverse: Bool, line_len: Int, radices: List[Int]) raises -> FftTableOf[W]:
     """Bluestein's filter spectrum of length n (`_filter_make`), kept like the other tables."""
-    var key = fft_table_key(FFT_TABLE_FILTER, n, inverse)
-    var hit = _host_table_find(key)
+    var key = fft_table_key[W](FFT_TABLE_FILTER, n, inverse)
+    var hit = _host_table_find[W](key)
     if hit:
         return hit.value().copy()
-    var table = FftTable(_filter_make(chirp, tw, n, inverse, line_len, radices))
+    var table = FftTableOf[W](_filter_make(chirp, tw, n, inverse, line_len, radices))
     _host_table_keep(key, table)
     return table^
 
 
 @always_inline
-def _table_ptr(table: FftTable) raises -> FftPtr:
-    return f32_ptr(Int(table[].unsafe_ptr())).unsafe_origin_cast[MutAnyOrigin]()
+def _table_ptr[W: DType, //](table: FftTableOf[W]) raises -> FftWords[W]:
+    return FftWords[W](unsafe_from_address=Int(table[].unsafe_ptr()))
 
 
-def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, conj_pre: Bool, conj_post: Bool,
-                  dst_real: Bool, dst: FftPtr) raises:
+def _no_table[W: DType]() -> FftTableOf[W]:
+    """What a pass hands where its steps read no such table."""
+    return FftTableOf[W](List[Scalar[W]](length=2, fill=Scalar[W](0)))
+
+
+def fft_host_pass[W: DType, //](src: FftWords[W], src_real: Bool, dims: List[Int], ps: FftPassOf[W], conj_pre: Bool, conj_post: Bool,
+                  dst_real: Bool, dst: FftWords[W]) raises:
     """One pass on the host column: `src` (an array of `dims`, real words or complex pairs) into `dst` (the same
     array with axis `ps.axis` of `ps.keep` elements; real words when `dst_real`). An even real pass runs at half
     size (x_fft/fft_body.mojo "the real transforms at half size"), decided once here."""
@@ -199,17 +226,15 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
     # the direction of the stages: a packed forward pass is a forward transform whatever its direction (the
     # inverse of a real input is the conjugate, applied at the scatter)
     var inverse = False if (packed and not ps.herm) else ps.inverse
-    var tw = _host_table(FFT_TABLE_TWIDDLE, g.line_len, False)
-    var chirp = _host_table(FFT_TABLE_CHIRP, g.size, inverse) if g.bluestein else FftTable(
-        List[Float32](length=2, fill=Float32(0)))
-    var rtw = _host_table(FFT_TABLE_REAL_TWIDDLE, ps.n, False) if packed else FftTable(
-        List[Float32](length=2, fill=Float32(0)))
+    var tw = _host_table[W](FFT_TABLE_TWIDDLE, g.line_len, False)
+    var chirp = _host_table[W](FFT_TABLE_CHIRP, g.size, inverse) if g.bluestein else _no_table[W]()
+    var rtw = _host_table[W](FFT_TABLE_REAL_TWIDDLE, ps.n, False) if packed else _no_table[W]()
     var twp = _table_ptr(tw)
     var chp = _table_ptr(chirp)
     var rtp = _table_ptr(rtw)
     var words = 2 * g.batch * g.line_len
-    var la = List[Float32](unsafe_uninit_length=words)
-    var lb = List[Float32](unsafe_uninit_length=words)
+    var la = List[Scalar[W]](unsafe_uninit_length=words)
+    var lb = List[Scalar[W]](unsafe_uninit_length=words)
     var lap = la.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var lbp = lb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var n = ps.n
@@ -252,7 +277,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
         host_parallelize(gather, fft_chunks(gather_total), 32 * gather_total)
     var result = lap
     var spare = lbp
-    var spectrum_table = FftTable(List[Float32](length=2, fill=Float32(0)))
+    var spectrum_table = _no_table[W]()
     if blue:
         # Bluestein's filter spectrum DFT_m(b): the kept one of this length and direction, else made once here.
         spectrum_table = _host_filter(chp, twp, size, inverse, line_len, radices)
@@ -274,7 +299,7 @@ def fft_host_pass(src: FftPtr, src_real: Bool, dims: List[Int], ps: FftPass, con
         if _host_stages(lap, lbp, twp, g.batch, line_len, radices, inverse):
             result = lbp
     var keep = ps.keep
-    var inv_m = Float32(1.0) / Float32(line_len) if blue else Float32(1)
+    var inv_m = fft_one_over[W](line_len if blue else 1)
     var scale = ps.scale
     var scaled = ps.scaled
     var scatter_total = g.batch * keep

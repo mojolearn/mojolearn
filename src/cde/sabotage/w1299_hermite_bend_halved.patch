@@ -1,10 +1,10 @@
 diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 --- a/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
-@@ -154,5 +154,5 @@
+@@ -158,5 +158,5 @@
          dst[unsafe_offset=at] = own[unsafe_offset=i]
          dst[unsafe_offset=at + c] = before
--        dst[unsafe_offset=at + 2 * c] = pk_m(Float32(4), bend)
-+        dst[unsafe_offset=at + 2 * c] = pk_m(Float32(2), bend)  # SABOTAGE (w1299-hermite-bend-halved)
-         dst[unsafe_offset=at + 3 * c] = pk_q(pk_m(Float32(-3), bend), h)
+-        dst[unsafe_offset=at + 2 * c] = om(onum[W, 4.0](), bend)
++        dst[unsafe_offset=at + 2 * c] = om(onum[W, 2.0](), bend)  # SABOTAGE (w1299-hermite-bend-halved)
+         dst[unsafe_offset=at + 3 * c] = oq(om(onum[W, -3.0](), bend), h)
          before = m

@@ -73,16 +73,22 @@ def _is_backward(name: String) -> Bool:
     return name == "pde.heat_backward" or name == "pde.advection_backward" or name == "pde.wave_backward"
 
 
+#: what the refusal of a solver's gradient says of a float64 call
+comptime PDE_FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
+
+
 def fn_steps_words(name: String) -> String:
     """What the rule of `name` serves, for the refusal of what it does not. Error path only."""
     if name == "pde.heat":
-        return String(". Its rule serves u0, diffusivity, coefficient and bc_value, with dt and dx given as numbers")
+        return String(". Its rule serves u0, diffusivity, coefficient and bc_value, with dt and dx given as numbers" + PDE_FLOAT64_WORDS)
     if name == "pde.wave":
-        return String(". Its rule serves u0, v0, speed, coefficient and bc_value, with dt and dx given as numbers")
+        return String(". Its rule serves u0, v0, speed, coefficient and bc_value, with dt and dx given as numbers" + PDE_FLOAT64_WORDS)
     if name == "pde.advection":
-        return String(". Its rule serves u0, velocity, coefficient and bc_value, with dt and dx given as numbers")
+        return String(". Its rule serves u0, velocity, coefficient and bc_value, with dt and dx given as numbers" + PDE_FLOAT64_WORDS)
     if name == "pde.spectral_heat":
-        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers")
+        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers" + PDE_FLOAT64_WORDS)
+    if name == "pde.spectral_poisson":
+        return String(". Its rule serves f, with length given as a number" + PDE_FLOAT64_WORDS)
     if _is_backward(name):
         return String(". It is itself a gradient: a second derivative through the solver has no rule, so its rule serves no argument")
     return String("")
@@ -91,6 +97,8 @@ def fn_steps_words(name: String) -> String:
 def fn_steps_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of the rule for this node into `r`; False: no rule for these arguments (module note)."""
     if call.complex or _is_backward(call.name):
+        return False
+    if call.text("dtype", String("")) == "float64":  # (every transpose is float32's: PDE_FLOAT64_WORDS)
         return False
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=max(call.arguments.byte_length(), 1))
@@ -215,7 +223,7 @@ def _by_rates(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, dims: L
     var b = call.array("bc_value")
     if len(dx) != rank or (s < 0 and len(said) != rank):
         return False
-    var again = _again(r, doc, root, List[String]())
+    var again = _again(r, doc, root, [String("dtype")])  # (the backward has none: it is float32's)
     if not again.fine:
         return False
     var strength = again.value(setting)

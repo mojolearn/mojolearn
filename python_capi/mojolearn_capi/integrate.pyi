@@ -38,7 +38,9 @@ __all__ = [
     'SystemStructure',
     'TanhSinhResult',
     'UniversalDE',
+    'bifurcation_point',
     'complex_ode',
+    'continuation',
     'cubature',
     'cumulative_simpson',
     'cumulative_trapezoid',
@@ -349,6 +351,9 @@ class UniversalDE(_FittedObject):
     def to_program(self, part: Literal["all", "physics", "network", "diffusion"] = ..., path: str | PathLike[str] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
         """A universal differential equation, or one of its terms, as a program of mojolearn.ops, what UniversalDE(...).to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver and optimizer takes it."""
 
+def bifurcation_point(fun: Estimator | None, y0: ArrayLike, args: ArrayLike, parameter: Int = ..., *, kind: Literal["fold", "hopf"] = ..., period: ArrayLike | None = ..., tol: Float = ..., max_corrections: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> dict[str, Any]:
+    """Find a fold or a Hopf point of dy/dt = f(y, args) near a guess, and how it moves with the other numbers of args."""
+
 class complex_ode(_FittedObject):
     """ode's object for a complex state by the real integrators, SciPy's complex_ode(f, jac): y is complex, and f's program takes and answers its 2 n real parts re, im, re, im, ..."""
 
@@ -383,6 +388,9 @@ class complex_ode(_FittedObject):
     def get_return_code(self) -> NDArray:
         """The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale."""
 
+def continuation(fun: Estimator | None, y0: ArrayLike, args: ArrayLike, parameter: Int = ..., *, kind: Literal["equilibrium", "fold", "hopf", "periodic_orbit"] = ..., parameter2: Int | None = ..., period: ArrayLike | None = ..., tangent0: ArrayLike | None = ..., method: Literal["arclength", "natural"] = ..., predictor: Literal["tangent", "secant"] = ..., direction: Int = ..., ds: Float = ..., dsmin: Float = ..., dsmax: Float = ..., max_steps: Int = ..., p_min: Float | None = ..., p_max: Float | None = ..., tol: Float = ..., max_corrections: Int = ..., detect: bool = ..., tol_point: Float | None = ..., tol_stability: Float = ..., solver: Literal["direct", "krylov"] = ..., nev: Int = ..., gmres_rtol: Float = ..., gmres_restart: Int = ..., gmres_maxiter: Int = ..., eigs_ncv: Int | None = ..., eigs_maxiter: Int | None = ..., ode_method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., rtol: Float = ..., atol: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> dict[str, Any]:
+    """Follow the solutions of dy/dt = f(y, args) as a parameter moves, and find the bifurcations on the way."""
+
 def cubature(f: Estimator | None, a: ArrayLike, b: ArrayLike, *, rule: Literal["gk21", "gauss-kronrod", "gk15", "genz-malik"] = ..., rtol: Float = ..., atol: Float = ..., max_subdivisions: Int | None = ..., args: ArrayLike | None = ..., workers: Int = ..., points: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> CubatureResult:
     """Integrate a function of several variables over a box (SciPy's cubature)."""
 
@@ -404,7 +412,7 @@ def forward_sensitivity(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike,
 def lebedev_rule(n: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi."""
 
-def multiple_shooting(fun: Estimator | None, t: ArrayLike, y: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, n_segments: Int | None = ..., segment_times: ArrayLike | None = ..., states0: ArrayLike | None = ..., sigma: ArrayLike | None = ..., observe: Estimator | None = ..., continuity: Literal["penalty", "constraint"] = ..., continuity_weight: Float = ..., constraint_tol: Float = ..., fit_y0: bool = ..., args_lower: ArrayLike | None = ..., args_upper: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., rtol: Float = ..., atol: Float = ..., solver: Literal["trf", "lm", "dogbox"] = ..., tr_solver: Literal["lsmr", "exact"] | None = ..., ftol: Float = ..., xtol: Float = ..., gtol: Float = ..., max_nfev: Int | None = ..., return_jac: bool = ..., hessian: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> ShootingResult:
+def multiple_shooting(fun: Estimator | None, t: ArrayLike, y: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, n_segments: Int | None = ..., segment_times: ArrayLike | None = ..., states0: ArrayLike | None = ..., sigma: ArrayLike | None = ..., observe: Estimator | None = ..., continuity: Literal["penalty", "constraint"] = ..., continuity_weight: Float = ..., constraint_tol: Float = ..., fit_y0: bool = ..., args_lower: ArrayLike | None = ..., args_upper: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., rtol: Float = ..., atol: Float = ..., solver: Literal["trf", "lm", "dogbox"] = ..., tr_solver: Literal["lsmr", "exact"] | None = ..., ftol: Float = ..., xtol: Float = ..., gtol: Float = ..., max_nfev: Int | None = ..., return_jac: bool = ..., hessian: bool = ..., return_grad: bool = ..., hess_rhs: ArrayLike | None = ..., hess_held: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> ShootingResult:
     """Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting."""
 
 def newton_cotes(rn: Int | ArrayLike | Sequence[Any], equal: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, float]:
@@ -577,8 +585,13 @@ class ShootingResult(_Record):
     cost: NDArray
     fun: NDArray
     gaps: NDArray
+    grad: NDArray | None
     hess: NDArray | None
+    hess_product: NDArray | None
+    hess_solution: NDArray | None
     jac: NDArray | None
+    jac_norms: NDArray | None
+    jac_product: NDArray | None
     message: NDArray
     multipliers: NDArray | None
     nfev: NDArray

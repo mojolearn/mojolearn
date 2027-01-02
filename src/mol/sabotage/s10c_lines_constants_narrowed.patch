@@ -1,0 +1,8 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -57,3 +57,3 @@
+     def __init__(out self, var s: MolStatement, var ends_known: List[D64]) raises:
+-        self.w = MolRecord(s.wide)
++        self.w = MolRecord(False)  # SABOTAGE s10c-lines-constants-narrowed
+         self.axes = List[MolAxis]()

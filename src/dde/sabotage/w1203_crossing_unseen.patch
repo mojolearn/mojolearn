@@ -1,9 +1,9 @@
 diff --git a/dde/solve_body.mojo b/dde/solve_body.mojo
 --- a/dde/solve_body.mojo
 +++ b/dde/solve_body.mojo
-@@ -228,5 +228,5 @@
--        if found < 0 or root < when:
-+        if found > 0 and root < when:  # SABOTAGE (w1203-crossing-unseen)
+@@ -244,5 +244,5 @@
+-        if found < 0 or ult(root, when):
++        if found > 0 and ult(root, when):  # SABOTAGE (w1203-crossing-unseen)
              found = j
              when = root
              backward = down

@@ -18,9 +18,12 @@ A TIME THE SOLUTION HAS NOT COME TO. Constant delays bound the step, so there is
 shorter at a stage than at the step's start: the delayed state is then NaN, and the step is tried again shorter, as one whose
 values overflow is (`RETRY`). The same for a delay under 0, or one that is no number.
 
+THE WORD W is the integration's (lane S10b; pkpd/width_steps.mojo): float32, or a binary64 in 64 bits, one body. Programs that call the library
+(ASKS) are answered in float32 alone, and so is the gradient's pull.
+
 CARE: one evaluator call in a loop over the programs, so a kernel holds it once for each evaluation. args and history_args are loaded
 once a trajectory. No allocation, no state."""
-from checks.numerics import _nd_nan
+from core.width_words import uge, ugt, ule, ult, unan
 from dde.extension import dd_eval, dd_find, dd_row_at
 from dde.words import (
     DC_T0, DD_WEIGHTS, DP_ASK_D, DP_ASK_ROOM, DP_AT_ASK, DP_AT_HIST, DP_AT_LAG, DP_AT_SEEN, DP_AT_SIDE, DP_AT_TAU, DP_AT_WEIGHTS, DP_BY_PROGRAM, DP_F,
@@ -29,48 +32,52 @@ from dde.words import (
 from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
     STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY, STEP_ASK_PULLS, step_ask, step_point,
 )
-from optimize.stepper_field import stepper_load
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_finite, pk_m, pk_s
+from optimize.stepper_field import stepper_int, stepper_load
+from pkpd.bodies import FPtr, IPtr
 from pkpd.ode_bodies import OdeField
-from usermodel.arith import int_word, word_int
+from pkpd.width_steps import WPtr, oa, ofinite, om, onum, os
+from usermodel.arith import word_int
 from usermodel.eval import um_forward, um_header, um_ref
 from usermodel.words import UH_OUT
 
-#: four spacings of a float32: how far past the solution's end rounding can put a delayed time
-comptime _SLACK = Float32(4.76837158203125e-07)
+
+@always_inline
+def _slack[W: DType]() -> Scalar[W]:
+    """Four spacings of the word: how far past the solution's end rounding can put a delayed time."""
+    return onum[W, 8.881784197001252e-16]() if W == DType.uint64 else onum[W, 4.76837158203125e-07]()
 
 
 @always_inline
-def dd_clamped(ws: FPtr, s: Float32) -> Float32:
+def dd_clamped[W: DType, //](ws: WPtr[W], s: Scalar[W]) -> Scalar[W]:
     """A delayed time on the solution's side, inside what is known."""
-    if s < Float32(0):
-        return Float32(0)
+    if ult(s, onum[W, 0.0]()):
+        return onum[W, 0.0]()
     var known = ws[unsafe_offset=W_KNOWN]
-    return known if s > known else s
+    return known if ugt(s, known) else s
 
 
 @always_inline
-def _sided(spec: IPtr, ws: FPtr, j: Int, mut at: Float32) -> Bool:
+def _sided[W: DType, //](spec: IPtr, ws: WPtr[W], j: Int, mut at: Scalar[W]) -> Bool:
     """Of a call with resets: delay j's delayed time `at`, kept between the resets it has passed and the next one (DP_AT_SIDE: a step ends where it
     passes one, so all its stages are between the same two). True: it stands at that next one, where the state before the reset is meant."""
     var side = word_int(ws[unsafe_offset=dp(spec, DP_AT_SIDE) + j])
     var times = dp(spec, DP_AT_SEEN)
     var orders = times + dp(spec, DP_SEEN_ROOM)
     var passed = ws[unsafe_offset=times + side - 1]
-    if at < passed and word_int(ws[unsafe_offset=orders + side - 1]) == 0:
+    if ult(at, passed) and word_int(ws[unsafe_offset=orders + side - 1]) == 0:
         at = passed
-    if side < word_int(ws[unsafe_offset=W_SEEN]) and word_int(ws[unsafe_offset=orders + side]) == 0 and at >= ws[unsafe_offset=times + side]:
+    if side < word_int(ws[unsafe_offset=W_SEEN]) and word_int(ws[unsafe_offset=orders + side]) == 0 and uge(at, ws[unsafe_offset=times + side]):
         at = ws[unsafe_offset=times + side]
         return True
     return False
 
 
 @always_inline
-def _nothing(ws: FPtr, at: Int, n: Int):
+def _nothing[W: DType, //](ws: WPtr[W], at: Int, n: Int):
     """No delayed state (module note)."""
-    ws[unsafe_offset=W_SHORT] = Float32(1)
+    ws[unsafe_offset=W_SHORT] = onum[W, 1.0]()
     for i in range(n):
-        ws[unsafe_offset=at + i] = _nd_nan()
+        ws[unsafe_offset=at + i] = unan[W]()
 
 
 @always_inline
@@ -123,18 +130,18 @@ def dd_asked_pull(prm: FPtr, spec: IPtr, ws: FPtr, scr_at: Int, kind: Int, seeds
 
 
 @always_inline
-def dd_values[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, plan_at: Int, scr_at: Int, kind: Int) -> FPtr:
+def dd_values[W: DType, //, ASKS: Bool](prm: WPtr[W], spec: IPtr, ws: WPtr[W], plan_at: Int, scr_at: Int, kind: Int) -> WPtr[W]:
     """Where the values of the program last run in the scratch at ws[scr_at ..] stand."""
     comptime if ASKS:
         return ws.unsafe_offset(scr_at + dd_inputs(spec, kind))
     else:
         var program = prm.unsafe_offset(plan_at)
-        return um_ref(program, ws.unsafe_offset(scr_at), um_header(program, UH_OUT))
+        return um_ref[W](program, ws.unsafe_offset(scr_at), um_header[W](program, UH_OUT))
 
 
 @always_inline
-def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False, RESETS: Bool = False](
-    prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at: Int, scr_at: Int, whole: Bool):
+def dd_run[W: DType, //, M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False, RESETS: Bool = False](
+    prm: WPtr[W], spec: IPtr, ws: WPtr[W], x: WPtr[W], t: Scalar[W], plan_at: Int, scr_at: Int, whole: Bool):
     """The delayed times at (t, x) into DP_AT_LAG and, `whole`, the delayed states and the program at prm[plan_at ..], whose values are left
     in its scratch at ws[scr_at ..]. x: n words, none of them in a program's scratch. VALUES False (lane w1265, with ASKS): the
     program's inputs are left there and it is not asked its values: the backward pass wants its pull alone. KEEPS: each delayed state's
@@ -144,11 +151,11 @@ def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False,
     var lags = dp(spec, DP_LAGS)
     var lag_at = dp(spec, DP_AT_LAG)
     var by_program = dp(spec, DP_BY_PROGRAM) != 0
-    var time = pk_a(prm[unsafe_offset=DC_T0], t)
+    var time = oa(prm[unsafe_offset=DC_T0], t)
     if not by_program:
         var tau = dp(spec, DP_TAU)
         for j in range(lags):
-            ws[unsafe_offset=lag_at + j] = pk_s(t, prm[unsafe_offset=tau + j])
+            ws[unsafe_offset=lag_at + j] = os(t, prm[unsafe_offset=tau + j])
     # turn 0 the delays' program, 1 .. lags a delayed state each, then the program asked for
     for turn in range(0 if by_program else 1, lags + 2 if whole else 1):
         var plan = plan_at
@@ -156,12 +163,12 @@ def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False,
         if turn > 0 and turn <= lags:
             var s = ws[unsafe_offset=lag_at + turn - 1]
             var into = scr_at + 1 + turn * n
-            if not (s <= t) or not pk_finite(s):
+            if not ule(s, t) or not ofinite(s):
                 _nothing(ws, into, n)
                 continue
             if word_int(ws[unsafe_offset=dp(spec, DP_AT_SIDE) + turn - 1]) > 0:
                 var rows = word_int(ws[unsafe_offset=W_ROWS])
-                var past = by_program and s > pk_a(ws[unsafe_offset=W_KNOWN], pk_m(_SLACK, t))
+                var past = by_program and ugt(s, oa(ws[unsafe_offset=W_KNOWN], om(_slack[W](), t)))
                 if rows < 1 or past:
                     _nothing(ws, into, n)
                     continue
@@ -172,49 +179,50 @@ def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False,
                 var found = dd_find[RESETS](spec, ws, rows, at, left)
                 var weights = dp(spec, DP_AT_WEIGHTS)
                 comptime if KEEPS:
-                    ws[unsafe_offset=lag_at + lags + turn - 1] = int_word(found)
+                    ws[unsafe_offset=lag_at + lags + turn - 1] = stepper_int[W](found)
                     weights += (turn - 1) * DD_WEIGHTS
                 dd_eval[M](prm, dp(spec, DP_PB) + 2 * n, spec, ws, dd_row_at(spec, found), at, ws.unsafe_offset(weights),
                            ws.unsafe_offset(into))
                 continue
             plan = dp(spec, DP_HIST)
             scr = dp(spec, DP_AT_HIST)
-            ws[unsafe_offset=scr] = pk_a(prm[unsafe_offset=DC_T0], s if s < Float32(0) else Float32(0))
+            ws[unsafe_offset=scr] = oa(prm[unsafe_offset=DC_T0], s if ult(s, onum[W, 0.0]()) else onum[W, 0.0]())
         else:
             if turn == 0:
                 plan = dp(spec, DP_TAU)
                 scr = dp(spec, DP_AT_TAU)
-            stepper_load(ws.unsafe_offset(scr), n, time, x)
+            stepper_load[W](ws.unsafe_offset(scr), n, time, x)
         var kind = 0  # (the instances with ASKS alone set it and read it)
         comptime if ASKS:
+            comptime assert W == DType.float32, "a program that calls the library has no float64 answer"
             kind = STEP_ASK_DELAYS if turn == 0 else STEP_ASK_HISTORY
             if turn > lags:
                 comptime if not VALUES:
                     continue
                 kind = STEP_ASK_FUN if plan_at == dp(spec, DP_F) else STEP_ASK_EVENTS
-            _asked(prm, spec, ws, scr, kind)
+            _asked(rebind[FPtr](prm), spec, rebind[FPtr](ws), scr, kind)
         else:
-            um_forward(prm.unsafe_offset(plan), ws.unsafe_offset(scr))
+            um_forward[W](prm.unsafe_offset(plan), ws.unsafe_offset(scr))
         if turn > lags:
             continue
         var v = dd_values[ASKS](prm, spec, ws, plan, scr, kind)
         if turn == 0:
             for j in range(lags):
-                ws[unsafe_offset=lag_at + j] = pk_s(t, v[unsafe_offset=j])
+                ws[unsafe_offset=lag_at + j] = os(t, v[unsafe_offset=j])
         else:
             for i in range(n):
                 ws[unsafe_offset=scr_at + 1 + turn * n + i] = v[unsafe_offset=i]
 
 
 @always_inline
-def dd_history[ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, dst: FPtr):
+def dd_history[W: DType, //, ASKS: Bool = False](prm: WPtr[W], spec: IPtr, ws: WPtr[W], dst: WPtr[W]):
     """The history at t0, n words at dst."""
     var scr = ws.unsafe_offset(dp(spec, DP_AT_HIST))
     scr[unsafe_offset=0] = prm[unsafe_offset=DC_T0]
     comptime if ASKS:
-        _asked(prm, spec, ws, dp(spec, DP_AT_HIST), STEP_ASK_HISTORY)
+        _asked(rebind[FPtr](prm), spec, rebind[FPtr](ws), dp(spec, DP_AT_HIST), STEP_ASK_HISTORY)
     else:
-        um_forward(prm.unsafe_offset(dp(spec, DP_HIST)), scr)
+        um_forward[W](prm.unsafe_offset(dp(spec, DP_HIST)), scr)
     var v = dd_values[ASKS](prm, spec, ws, dp(spec, DP_HIST), dp(spec, DP_AT_HIST), STEP_ASK_HISTORY)
     for i in range(dp(spec, DP_N)):
         dst[unsafe_offset=i] = v[unsafe_offset=i]
@@ -231,6 +239,10 @@ struct DdField[M: Int, ASKS: Bool = False, RESETS: Bool = False](OdeField):
 
     @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
+        Self.rhs_in[DType.float32](prm, pb, spec, n, ws, x_at, r_at, f_at, t)
+
+    @staticmethod
+    def rhs_in[W: DType](prm: WPtr[W], pb: Int, spec: IPtr, n: Int, ws: WPtr[W], x_at: Int, r_at: Int, f_at: Int, t: Scalar[W]):
         var plan = dp(spec, DP_F)
         dd_run[Self.M, Self.ASKS, RESETS=Self.RESETS](prm, spec, ws, ws.unsafe_offset(x_at), t, plan, r_at, True)
         var v = dd_values[Self.ASKS](prm, spec, ws, plan, r_at, STEP_ASK_FUN)

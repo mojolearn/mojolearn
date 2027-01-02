@@ -5867,6 +5867,8 @@ var fnFemEvaluate = &function{path: "fem.evaluate"}
 var fnFemEvaluateVjp = &function{path: "fem.evaluate_vjp"}
 var fnFemReadMesh = &function{path: "fem.read_mesh", numbers: []string{"content"}}
 var fnFemWriteMesh = &function{path: "fem.write_mesh"}
+var fnIntegrateContinuation = &function{path: "integrate.continuation"}
+var fnIntegrateBifurcationPoint = &function{path: "integrate.bifurcation_point"}
 
 // Refine is refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 // Its arrays: dataset (F32); queries (F32); candidates (I32/I64/F32/F64).
@@ -154127,10 +154129,10 @@ func TensorRobustPcaVjpDevice(v string) Option { return With("device", Str(v)) }
 // TensorRobustPcaVjpDeviceNone sets device to None.
 func TensorRobustPcaVjpDeviceNone() Option { return With("device", None()) }
 
-// IntegrateMultipleShooting is integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. Several trajectories of one equation are fitted together by y0 with a row a trajectory, (B, n), and y (B, n, m): args is common to them, each has its own segments, cut at the same times, and trajectories seen at different times share one t that holds them all, NaN where one was not seen; states, y and gaps have the same first axis then. observe is a program of what is measured where that is not the state itself: it takes what fun takes, t, y and args' numbers, and answers the k numbers that y's rows hold, (k, m); the segments still join in all the states. All segments of all trajectories are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True and hess with hessian=True. Limits: n (1 + n + args) is at most 16384. For very many segments the memory of a fit grows as their number, with tr_solver 'lsmr'. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves a system of all the unknowns, whose memory grows as the square of the segments with 'penalty'. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, with each segment's times counted from its own start. Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
-// Its arrays: t (F64); y (F32); y0 (F32); args (F32, nil: not given); segmentTimes (F64, nil: not given); states0 (F32, nil: not given); sigma (F32, nil: not given); argsLower (F32, nil: not given); argsUpper (F32, nil: not given).
-// Its options: IntegrateMultipleShootingFun, IntegrateMultipleShootingNSegments, IntegrateMultipleShootingObserve, IntegrateMultipleShootingContinuity, IntegrateMultipleShootingContinuityWeight, IntegrateMultipleShootingConstraintTol, IntegrateMultipleShootingFitY0, IntegrateMultipleShootingMethod, IntegrateMultipleShootingRtol, IntegrateMultipleShootingAtol, IntegrateMultipleShootingSolver, IntegrateMultipleShootingTrSolver, IntegrateMultipleShootingFtol, IntegrateMultipleShootingXtol, IntegrateMultipleShootingGtol, IntegrateMultipleShootingMaxNfev, IntegrateMultipleShootingReturnJac, IntegrateMultipleShootingHessian, IntegrateMultipleShootingNumericMode, IntegrateMultipleShootingDevice.
-// It returns the function's outputs by name: args (data), states (data), y (data), gaps (data), segment_times (data), cost (data), fun (data), jac (data), optimality (data), multipliers (data), hess (data), nfev (data), njev (data), status (data), message (data), success (data).
+// IntegrateMultipleShooting is integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. Several trajectories of one equation are fitted together by y0 with a row a trajectory, (B, n), and y (B, n, m): args is common to them, each has its own segments, cut at the same times, and trajectories seen at different times share one t that holds them all, NaN where one was not seen; states, y and gaps have the same first axis then. observe is a program of what is measured where that is not the state itself: it takes what fun takes, t, y and args' numbers, and answers the k numbers that y's rows hold, (k, m); the segments still join in all the states. All segments of all trajectories are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True, hess with hessian=True, grad and jac_norms with return_grad=True, and with hess_rhs the solution of hess x = hess_rhs, without hess. Limits: n (1 + n + args) is at most 16384. The memory and the work of a fit grow as the number of segments: a step eliminates the segments by pairs, with orthogonal reflections alone, and then args. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves its system by the same elimination, so its memory grows as the segments do, whichever way they are joined. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, with each segment's times counted from its own start. Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
+// Its arrays: t (F64); y (F32); y0 (F32); args (F32, nil: not given); segmentTimes (F64, nil: not given); states0 (F32, nil: not given); sigma (F32, nil: not given); argsLower (F32, nil: not given); argsUpper (F32, nil: not given); hessRhs (F32, nil: not given); hessHeld (F32, nil: not given).
+// Its options: IntegrateMultipleShootingFun, IntegrateMultipleShootingNSegments, IntegrateMultipleShootingObserve, IntegrateMultipleShootingContinuity, IntegrateMultipleShootingContinuityWeight, IntegrateMultipleShootingConstraintTol, IntegrateMultipleShootingFitY0, IntegrateMultipleShootingMethod, IntegrateMultipleShootingRtol, IntegrateMultipleShootingAtol, IntegrateMultipleShootingSolver, IntegrateMultipleShootingTrSolver, IntegrateMultipleShootingFtol, IntegrateMultipleShootingXtol, IntegrateMultipleShootingGtol, IntegrateMultipleShootingMaxNfev, IntegrateMultipleShootingReturnJac, IntegrateMultipleShootingHessian, IntegrateMultipleShootingReturnGrad, IntegrateMultipleShootingNumericMode, IntegrateMultipleShootingDevice.
+// It returns the function's outputs by name: args (data), states (data), y (data), gaps (data), segment_times (data), cost (data), fun (data), jac (data), optimality (data), multipliers (data), hess (data), nfev (data), njev (data), status (data), message (data), success (data), grad (data), jac_norms (data), hess_solution (data), hess_product (data), jac_product (data).
 //
 // Arrays:
 //   - t: The times of the observations, (m,), ascending, two at least; the integration starts at
@@ -154153,6 +154155,17 @@ func TensorRobustPcaVjpDeviceNone() Option { return With("device", None()) }
 //     observation, of y's shape. None is 1. A tensor on a GPU is read where it lies.
 //   - args_lower: The lower bounds of args, one a number; None is -inf. Read on the host.
 //   - args_upper: The upper bounds of args, one a number; None is inf. Read on the host.
+//   - hess_rhs: The right-hand side b of a system with the second derivative at the solution, hess
+//     x = b, a number an unknown in jac's order: also answer x, hess x and jac x. hess is not made,
+//     and the memory grows as the segments do. It has to be positive definite over the unknowns
+//     that are free, as it is at a least cost that determines them. With 'constraint' x is the move
+//     of the solution under gaps that stay closed: hess x + C^T m = b and C x = 0, C the gaps'
+//     derivative and hess the Lagrangian's, which has to be positive definite over the free moves
+//     that keep the gaps closed. A tensor on a GPU is read where it lies.
+//   - hess_held: With hess_rhs: which unknowns are held, a number an unknown, 0 for one that is
+//     free. A held one is 0 in x and its equation is left out. With 'constraint' args and the first
+//     states can be held: the gaps decide the other starts. None: every one is free. A tensor on a
+//     GPU is read where it lies.
 //
 // Outputs:
 //   - args: The fitted numbers, (k,); none of a fit without args.
@@ -154182,8 +154195,14 @@ func TensorRobustPcaVjpDeviceNone() Option { return With("device", None()) }
 //     0 too where 'constraint' has not closed the gaps.
 //   - message: What status means, in words.
 //   - success: Whether a tolerance was met and the segments join as asked.
-func IntegrateMultipleShooting(t Array, y Array, y0 Array, args Array, segmentTimes Array, states0 Array, sigma Array, argsLower Array, argsUpper Array, opts ...Option) (Outputs, error) {
-	return fnIntegrateMultipleShooting.call([]fnArray{{"t", t, rankAsGiven}, {"y", y, rankAsGiven}, {"y0", y0, rankAsGiven}, {"args", args, rankAsGiven}, {"segment_times", segmentTimes, rankAsGiven}, {"states0", states0, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"args_lower", argsLower, 1}, {"args_upper", argsUpper, 1}}, opts)
+//   - grad: With return_grad: jac transposed times fun, a number an unknown.
+//   - jac_norms: With return_grad: the length of each column of jac.
+//   - hess_solution: With hess_rhs: x, 0 for an unknown that is held.
+//   - hess_product: With hess_rhs: hess x, with 'constraint' hess x + C^T m, which is hess_rhs for
+//     the free unknowns, and for a held one what the free ones push it with.
+//   - jac_product: With hess_rhs: jac x, a number a residual, in fun's order.
+func IntegrateMultipleShooting(t Array, y Array, y0 Array, args Array, segmentTimes Array, states0 Array, sigma Array, argsLower Array, argsUpper Array, hessRhs Array, hessHeld Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateMultipleShooting.call([]fnArray{{"t", t, rankAsGiven}, {"y", y, rankAsGiven}, {"y0", y0, rankAsGiven}, {"args", args, rankAsGiven}, {"segment_times", segmentTimes, rankAsGiven}, {"states0", states0, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"args_lower", argsLower, 1}, {"args_upper", argsUpper, 1}, {"hess_rhs", hessRhs, 1}, {"hess_held", hessHeld, 1}}, opts)
 }
 
 // IntegrateMultipleShootingFun sets fun: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt. Default: None.
@@ -154232,7 +154251,7 @@ func IntegrateMultipleShootingAtol(v float64) Option { return With("atol", Float
 // IntegrateMultipleShootingSolver sets solver: How the cost is made least, as least_squares' method: 'trf', 'dogbox', or 'lm' without bounds. Each unknown is scaled by its column of the Jacobian. One of 'trf', 'lm', 'dogbox'. Default: 'trf'.
 func IntegrateMultipleShootingSolver(v string) Option { return With("solver", Str(v)) }
 
-// IntegrateMultipleShootingTrSolver sets tr_solver: least_squares' for 'trf' and 'dogbox': 'exact', a factorization of the Jacobian, whose memory grows as the square of the segments, or 'lsmr', products with it alone, which keep of each residual its own segment's slopes, so that the memory grows as the segments. None: 'exact', or 'lsmr' where the Jacobian would have more than 67 million entries. One of 'lsmr', 'exact'. Default: None.
+// IntegrateMultipleShootingTrSolver sets tr_solver: least_squares' for 'trf' and 'dogbox': 'exact', a factorization of the Jacobian, or 'lsmr', products with it alone. The factorization, 'lm's too, eliminates the segments by pairs, so that its memory grows as they do; of few segments the Jacobian is factored as a matrix. None: 'exact', or 'lsmr' where that matrix would have more than 67 million entries. One of 'lsmr', 'exact'. Default: None.
 func IntegrateMultipleShootingTrSolver(v string) Option { return With("tr_solver", Str(v)) }
 
 // IntegrateMultipleShootingTrSolverNone sets tr_solver to None.
@@ -154256,8 +154275,11 @@ func IntegrateMultipleShootingMaxNfevNone() Option { return With("max_nfev", Non
 // IntegrateMultipleShootingReturnJac sets return_jac: Also answer jac, the derivative of fun in the unknowns as a matrix. Default: False.
 func IntegrateMultipleShootingReturnJac(v bool) Option { return With("return_jac", Bool(v)) }
 
-// IntegrateMultipleShootingHessian sets hessian: Also answer hess, the exact second derivative at the solution, by one integration of the second sensitivities: N (1 + N + args) values at most 1024, N = n (1 + n + args). Default: False.
+// IntegrateMultipleShootingHessian sets hessian: Also answer hess, the exact second derivative at the solution, by one integration of the second sensitivities: N (1 + N + args) values at most 16384, N = n (1 + n + args). Default: False.
 func IntegrateMultipleShootingHessian(v bool) Option { return With("hessian", Bool(v)) }
+
+// IntegrateMultipleShootingReturnGrad sets return_grad: Also answer grad, the cost's gradient, and jac_norms, the length of each column of jac, without making jac. Default: False.
+func IntegrateMultipleShootingReturnGrad(v bool) Option { return With("return_grad", Bool(v)) }
 
 // IntegrateMultipleShootingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func IntegrateMultipleShootingNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -156639,7 +156661,8 @@ func DmdReducedProgramDeviceNone() Option { return With("device", None()) }
 //     count of the observations.
 //   - cost_background: The background's part of the cost.
 //   - nit: The steps made.
-//   - inner_nit: The conjugate gradient iterations of all of them.
+//   - inner_nit: The conjugate gradient iterations of all of them; 0 where the steps are solved
+//     without iterations (control_variable_transform).
 //   - status: 0: the gradient is at tol; 1: max_iter steps were made before that; 2: no step lowers
 //     the cost any more, which is where rounding ends it.
 func StatespaceThreeDVar(y Array, initialStateMean Array, observationCovariance Array, initialStateCovariance Array, args Array, initialEnsemble Array, localizationDistances Array, covarianceDirections Array, opts ...Option) (Outputs, error) {
@@ -156692,7 +156715,7 @@ func StatespaceThreeDVarObservationWhiteningNone() Option {
 	return With("observation_whitening", None())
 }
 
-// StatespaceThreeDVarControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. Default: True.
+// StatespaceThreeDVarControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. With transition_covariance, which has to be positive definite too, a step of method='incremental' is then solved without iterations where the segments are many and the state is small, by eliminating the segments in pairs. Default: True.
 func StatespaceThreeDVarControlVariableTransform(v bool) Option {
 	return With("control_variable_transform", Bool(v))
 }
@@ -156767,7 +156790,8 @@ func StatespaceThreeDVarDeviceNone() Option { return With("device", None()) }
 //     of the observations.
 //   - cost_background: The background's part of the cost, with the model errors'.
 //   - nit: The steps made.
-//   - inner_nit: The conjugate gradient iterations of all of them.
+//   - inner_nit: The conjugate gradient iterations of all of them; 0 where the steps are solved
+//     without iterations (control_variable_transform).
 //   - status: 0: the gradient is at tol; 1: max_iter steps were made before that; 2: no step lowers
 //     the cost any more, which is where rounding ends it.
 func StatespaceFourDVar(x Array, initialStateMean Array, observationCovariance Array, initialStateCovariance Array, transitionCovariance Array, args Array, initialEnsemble Array, localizationDistances Array, covarianceDirections Array, opts ...Option) (Outputs, error) {
@@ -156840,7 +156864,7 @@ func StatespaceFourDVarObservationWhiteningNone() Option {
 	return With("observation_whitening", None())
 }
 
-// StatespaceFourDVarControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. Default: True.
+// StatespaceFourDVarControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. With transition_covariance, which has to be positive definite too, a step of method='incremental' is then solved without iterations where the segments are many and the state is small, by eliminating the segments in pairs. Default: True.
 func StatespaceFourDVarControlVariableTransform(v bool) Option {
 	return With("control_variable_transform", Bool(v))
 }
@@ -156983,7 +157007,7 @@ func StatespaceFourDVarVjpObservationWhiteningNone() Option {
 	return With("observation_whitening", None())
 }
 
-// StatespaceFourDVarVjpControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. Default: True.
+// StatespaceFourDVarVjpControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. With transition_covariance, which has to be positive definite too, a step of method='incremental' is then solved without iterations where the segments are many and the state is small, by eliminating the segments in pairs. Default: True.
 func StatespaceFourDVarVjpControlVariableTransform(v bool) Option {
 	return With("control_variable_transform", Bool(v))
 }
@@ -157113,7 +157137,7 @@ func StatespaceFourDVarCostObservationWhiteningNone() Option {
 	return With("observation_whitening", None())
 }
 
-// StatespaceFourDVarCostControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. Default: True.
+// StatespaceFourDVarCostControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. With transition_covariance, which has to be positive definite too, a step of method='incremental' is then solved without iterations where the segments are many and the state is small, by eliminating the segments in pairs. Default: True.
 func StatespaceFourDVarCostControlVariableTransform(v bool) Option {
 	return With("control_variable_transform", Bool(v))
 }
@@ -159242,6 +159266,222 @@ func FemWriteMeshDevice(v string) Option { return With("device", Str(v)) }
 
 // FemWriteMeshDeviceNone sets device to None.
 func FemWriteMeshDeviceNone() Option { return With("device", None()) }
+
+// IntegrateContinuation is integrate.continuation: Follow the solutions of dy/dt = f(y, args) as a parameter moves, and find the bifurcations on the way. kind says what is followed: 'equilibrium', the states where f is 0; 'periodic_orbit', the orbits that come back after a period, by shooting (one integration an orbit, with its derivatives); 'fold' or 'hopf', such a point itself in two parameters. By pseudo-arclength (method='arclength') a branch passes a fold, where the parameter turns back; method='natural' moves the parameter by ds a step and ends there. Each point is predicted along the tangent, or the line through the last two points (predictor='secant'), and corrected by Newton's method with fun's exact derivatives; the step is doubled after 3 corrections or fewer and halved after 6 or more or where they failed, between dsmin and dsmax. y0 of shape (B, n) or args of shape (B, k) follow B branches at once, each with steps of its own; the answers then have a leading axis B, but for the points found. Returns a dict. For each of the max_steps + 1 places of a branch, NaN past its length: y; parameter (and parameter2 for 'fold' and 'hopf', period for 'hopf' and 'periodic_orbit'); tangent, the unit direction of the branch in all its unknowns, the state, the period or frequency where there is one, and the parameters; eigenvalues_real and eigenvalues_imag, of the Jacobian, or of an orbit its Floquet multipliers, computed in float32; n_unstable, how many of them are past the axis, or outside the unit circle, by more than their own error and tol_stability, and n_undecided, how many are nearer than that and are called neither; both -1 past the length. An orbit's own multiplier, the 1 of its motion along itself, is told from the others by that direction and is in neither count. length and status say of each branch how many points it has and why it ended: 1 max_steps, 2 an end of the parameter, on which its last point stands, 3 the step fell below dsmin, 4 no solution was found at the start. With detect=True the points found between two of its points, of all branches together, P of them: point_kind, 'fold' (the parameter turns back), 'hopf' (a complex pair of eigenvalues crosses the axis), 'branch' (another branch crosses; of a periodic orbit too) or 'period_doubling' (a multiplier passes -1); point_branch and point_index, the branch and the place before it; point_y, point_parameter and point_period, where it is, to tol, a Hopf point's period 2 pi / w; point_normal_form, a fold's coefficient a = p.B(q, q) / 2 and a Hopf point's first Lyapunov coefficient, below 0 where the orbits that are born lie beyond it and are stable (Kuznetsov's formulas with |q| = 1 and p.q = 1), good to about 1e-7 of itself where fun holds constants that float32 rounds, since second and third derivatives are taken with the rounded ones; point_direction, (P, n + 1), the line to start from as tangent0: along the other branch at a 'branch' point, and at a 'hopf' and a 'period_doubling' point the state's first move, for kind 'periodic_orbit' with the period point_period, twice it after a doubling; point_found, 1 where the point was solved for and 0 where only its interval is known. Starting there, with args holding point_parameter, is how branches are switched. solver='krylov' follows one branch of a large state without a matrix, by products with the Jacobian, and answers the nev rightmost eigenvalues; it finds folds and Hopf points to tol_point along the branch, and no branch points, normal forms or directions, which message says. Where the eigenvalues of a point do not converge the branch is answered all the same: that point has NaN for them and -1 for its counts, no Hopf point is looked for beside it, and message says how many such points there are. Float64 but for the eigenvalues, the integrations of orbits and the solves of 'krylov'. Limits: an orbit's states, its period and the numbers of args are at most 127 together, as their derivatives in one another, m (m + 1) numbers, are one equation of at most 16384. Two bifurcations of one kind inside one step are not seen. Arrays on a GPU are read where they lie, and the answers stay there, but for the kinds, branches and places of the points found, for which one number for each step of each branch comes to the host, and for message. In a recording mojolearn.ops Session use bifurcation_point, which has gradients. Example: y' = p - y^2 from y = 1, p = 1 with direction=-1 goes to p = 0, where it turns: one 'fold' at y = 0, p = 0 with the coefficient -1, and n_unstable is 0 before it and 1 after.
+// Its arrays: y0 (F64); args (F64); period (F64, nil: not given); tangent0 (F64, nil: not given).
+// Its options: IntegrateContinuationFun, IntegrateContinuationParameter, IntegrateContinuationKind, IntegrateContinuationParameter2, IntegrateContinuationMethod, IntegrateContinuationPredictor, IntegrateContinuationDirection, IntegrateContinuationDs, IntegrateContinuationDsmin, IntegrateContinuationDsmax, IntegrateContinuationMaxSteps, IntegrateContinuationPMin, IntegrateContinuationPMax, IntegrateContinuationTol, IntegrateContinuationMaxCorrections, IntegrateContinuationDetect, IntegrateContinuationTolPoint, IntegrateContinuationTolStability, IntegrateContinuationSolver, IntegrateContinuationNev, IntegrateContinuationGmresRtol, IntegrateContinuationGmresRestart, IntegrateContinuationGmresMaxiter, IntegrateContinuationEigsNcv, IntegrateContinuationEigsMaxiter, IntegrateContinuationOdeMethod, IntegrateContinuationRtol, IntegrateContinuationAtol, IntegrateContinuationDevice.
+// It returns the function's outputs by name: y (data), parameter (data), parameter2 (data), period (data), tangent (data), eigenvalues_real (data), eigenvalues_imag (data), n_unstable (data), n_undecided (data), length (data), status (data), point_kind (data), point_branch (data), point_index (data), point_y (data), point_parameter (data), point_period (data), point_normal_form (data), point_direction (data), point_found (data), message (data).
+//
+// Arrays:
+//   - y0: The state a branch starts from, (n,), or a state for each of B branches, (B, n): a guess
+//     of an equilibrium at args, which is corrected first.
+//   - args: The numbers of fun's inputs after t and y, (k,), the parameter that moves among them
+//     where it starts; or a row of them for each branch, (B, k).
+//   - period: Kind 'periodic_orbit': the period of the orbit that y0 is a point of, or a guess of
+//     it; kind 'hopf': 2 pi over the frequency there. One number, or one for each branch.
+//   - tangent0: The direction a branch starts in, the n numbers of the state and then the
+//     parameter's, (n + 1,), or a row for each branch, of any length above 0: a row of
+//     point_direction. y0 and args are then taken as a point of the branch as they are. None: y0 is
+//     corrected at args, and the branch goes where the parameter moves as direction says.
+//
+// Outputs:
+//   - y: The states of the branch, (max_steps + 1, n); of an orbit a point of it.
+//   - parameter: The parameter at each, (max_steps + 1,).
+//   - parameter2: Kind 'fold' and 'hopf': the second one.
+//   - period: Kind 'periodic_orbit' and 'hopf': the period, a Hopf point's 2 pi over its frequency.
+//   - tangent: The unit tangent in all the unknowns, (max_steps + 1, n + 1), or n + 2 or n + 3
+//     numbers with a period or frequency and a second parameter.
+//   - eigenvalues_real: The real parts of the eigenvalues, (max_steps + 1, n), or nev of them with
+//     'krylov'.
+//   - eigenvalues_imag: Their imaginary parts.
+//   - n_unstable: How many directions of each point are unstable beyond doubt, (max_steps + 1,); -1
+//     past the length, and where the eigenvalues are not known.
+//   - n_undecided: How many more are too near to the axis, or to the unit circle, to be called
+//     stable or unstable, (max_steps + 1,); -1 likewise.
+//   - length: The points of each branch, (1,) or (B,).
+//   - status: Why each ended, (1,) or (B,), from 1 to 4.
+//   - point_kind: What each point found is, (P,).
+//   - point_branch: The branch it is on, (P,).
+//   - point_index: The place on the branch before it, (P,).
+//   - point_y: Its state, (P, n).
+//   - point_parameter: Its parameter, (P,).
+//   - point_period: Of a Hopf point 2 pi over its frequency, of an orbit its period, (P,); NaN of
+//     others.
+//   - point_normal_form: Of an equilibrium's fold and Hopf point the coefficient of its normal
+//     form, (P,); NaN of others.
+//   - point_direction: The unit direction another branch starts in, the state's and then the
+//     parameter's, (P, n + 1); of a fold the null vector; NaN where there is none.
+//   - point_found: 1 where the point was solved for, (P,).
+//   - message: With 'krylov': what was not looked for, and how many points have eigenvalues that
+//     did not converge, (1,).
+func IntegrateContinuation(y0 Array, args Array, period Array, tangent0 Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateContinuation.call([]fnArray{{"y0", y0, rankAsGiven}, {"args", args, rankAsGiven}, {"period", period, rankAsGiven}, {"tangent0", tangent0, rankAsGiven}}, opts)
+}
+
+// IntegrateContinuationFun sets fun: The right-hand side of dy/dt = f(t, y, args), as solve_ivp takes it: a UserObjective whose saved program takes t, y and args' numbers and answers dy/dt. t stands at 0: the equation is one that does not change with time. Default: None.
+func IntegrateContinuationFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// IntegrateContinuationFunNone sets fun to None.
+func IntegrateContinuationFunNone() Option { return With("fun", None()) }
+
+// IntegrateContinuationParameter sets parameter: The place in args of the parameter that moves, from 0; from the end below 0. Default: 0.
+func IntegrateContinuationParameter(v int64) Option { return With("parameter", Int(v)) }
+
+// IntegrateContinuationKind sets kind: What is followed: 'equilibrium', 'periodic_orbit', or in two parameters 'fold' or 'hopf', which start from such a point, as point_y and point_parameter or bifurcation_point answer it. One of 'equilibrium', 'fold', 'hopf', 'periodic_orbit'. Default: 'equilibrium'.
+func IntegrateContinuationKind(v string) Option { return With("kind", Str(v)) }
+
+// IntegrateContinuationParameter2 sets parameter2: Kind 'fold' and 'hopf': the place in args of the second parameter. It is the one that direction, p_min and p_max speak of; parameter is solved for. Default: None.
+func IntegrateContinuationParameter2(v int64) Option { return With("parameter2", Int(v)) }
+
+// IntegrateContinuationParameter2None sets parameter2 to None.
+func IntegrateContinuationParameter2None() Option { return With("parameter2", None()) }
+
+// IntegrateContinuationMethod sets method: What ds measures: 'arclength', the way along the branch in all its unknowns, or 'natural', the parameter. One of 'arclength', 'natural'. Default: 'arclength'.
+func IntegrateContinuationMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateContinuationPredictor sets predictor: The line the next point is looked for along with 'arclength': 'tangent', or 'secant', through the last two points; 'natural' takes the tangent. One of 'tangent', 'secant'. Default: 'tangent'.
+func IntegrateContinuationPredictor(v string) Option { return With("predictor", Str(v)) }
+
+// IntegrateContinuationDirection sets direction: 1: the parameter grows from the start; -1: it falls. With tangent0 the branch goes where that points. Default: 1.
+func IntegrateContinuationDirection(v int64) Option { return With("direction", Int(v)) }
+
+// IntegrateContinuationDs sets ds: The first step, between dsmin and dsmax. Default: 0.01.
+func IntegrateContinuationDs(v float64) Option { return With("ds", Float(v)) }
+
+// IntegrateContinuationDsmin sets dsmin: The least step, positive: a branch whose correction fails at less ends. Default: 1e-06.
+func IntegrateContinuationDsmin(v float64) Option { return With("dsmin", Float(v)) }
+
+// IntegrateContinuationDsmax sets dsmax: The longest step. Two bifurcations of one kind inside one step cancel each other and are not seen. Default: 0.1.
+func IntegrateContinuationDsmax(v float64) Option { return With("dsmax", Float(v)) }
+
+// IntegrateContinuationMaxSteps sets max_steps: The most steps of a branch, 1 or more. Default: 100.
+func IntegrateContinuationMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
+
+// IntegrateContinuationPMin sets p_min: The least parameter: a branch that passes it ends on it. None: none. Default: None.
+func IntegrateContinuationPMin(v float64) Option { return With("p_min", Float(v)) }
+
+// IntegrateContinuationPMinNone sets p_min to None.
+func IntegrateContinuationPMinNone() Option { return With("p_min", None()) }
+
+// IntegrateContinuationPMax sets p_max: The largest parameter, likewise. Default: None.
+func IntegrateContinuationPMax(v float64) Option { return With("p_max", Float(v)) }
+
+// IntegrateContinuationPMaxNone sets p_max to None.
+func IntegrateContinuationPMaxNone() Option { return With("p_max", None()) }
+
+// IntegrateContinuationTol sets tol: A correction has converged when its step moves no unknown x by more than tol (1 + |x|). At the least 4 rtol for an orbit, and 1e-9 with solver 'krylov'. Default: 1e-10.
+func IntegrateContinuationTol(v float64) Option { return With("tol", Float(v)) }
+
+// IntegrateContinuationMaxCorrections sets max_corrections: The most Newton steps of a correction, 1 or more; a fold's or a Hopf point's own system takes up to four times as many. Default: 10.
+func IntegrateContinuationMaxCorrections(v int64) Option { return With("max_corrections", Int(v)) }
+
+// IntegrateContinuationDetect sets detect: Whether the bifurcations between the points are looked for and located; kind 'fold' and 'hopf' look for none. Default: True.
+func IntegrateContinuationDetect(v bool) Option { return With("detect", Bool(v)) }
+
+// IntegrateContinuationTolPoint sets tol_point: How near a cut comes to a bifurcation along the branch, of 1 and the way from the point before it. None: 10 tol, or 1e-4 with 'krylov', whose solves near a fold are good to 6e-8 over the distance to it. A fold and a Hopf point found by 'direct' are then solved for to tol. Default: None.
+func IntegrateContinuationTolPoint(v float64) Option { return With("tol_point", Float(v)) }
+
+// IntegrateContinuationTolPointNone sets tol_point to None.
+func IntegrateContinuationTolPointNone() Option { return With("tol_point", None()) }
+
+// IntegrateContinuationTolStability sets tol_stability: How near to the axis, or to the unit circle, an eigenvalue is undecided, 0 or more, beside its own error, which is added: tol (1 + |A|) for a point known to tol (an orbit's tol is at least 4 rtol), and n 2^-23 |A| for float32 eigenvalues of a matrix A of the norm |A|; with 'krylov', whose basis has m vectors, (m + 8 nev) 2^-23 |A|, |A| the mean size of a row. Default: 0.0.
+func IntegrateContinuationTolStability(v float64) Option { return With("tol_stability", Float(v)) }
+
+// IntegrateContinuationSolver sets solver: How the corrections are solved: 'direct', an elimination of each branch's bordered matrix, all branches at once; or 'krylov', for one branch of equilibria of a large state, two solves by sparse.linalg.gmres with the Jacobian's products. One of 'direct', 'krylov'. Default: 'direct'.
+func IntegrateContinuationSolver(v string) Option { return With("solver", Str(v)) }
+
+// IntegrateContinuationNev sets nev: With 'krylov': how many of the eigenvalues with the largest real parts a point has, at most n - 2; 'direct' answers all n. Default: 6.
+func IntegrateContinuationNev(v int64) Option { return With("nev", Int(v)) }
+
+// IntegrateContinuationGmresRtol sets gmres_rtol: With 'krylov': the relative residual that a solve with the Jacobian ends at, between 0 and 1, as sparse.linalg.gmres takes it. What a solve leaves, the next correction takes. Default: 1e-05.
+func IntegrateContinuationGmresRtol(v float64) Option { return With("gmres_rtol", Float(v)) }
+
+// IntegrateContinuationGmresRestart sets gmres_restart: With 'krylov': the steps of a cycle of such a solve, and the vectors it keeps, 1 or more. Default: 50.
+func IntegrateContinuationGmresRestart(v int64) Option { return With("gmres_restart", Int(v)) }
+
+// IntegrateContinuationGmresMaxiter sets gmres_maxiter: With 'krylov': its most cycles, 1 or more. Default: 20.
+func IntegrateContinuationGmresMaxiter(v int64) Option { return With("gmres_maxiter", Int(v)) }
+
+// IntegrateContinuationEigsNcv sets eigs_ncv: With 'krylov': the vectors of the eigenvalues' iteration, above nev + 1 and at most n, as the ncv of sparse.linalg.eigs. None: its own choice, max(2 nev + 1, 20). Default: None.
+func IntegrateContinuationEigsNcv(v int64) Option { return With("eigs_ncv", Int(v)) }
+
+// IntegrateContinuationEigsNcvNone sets eigs_ncv to None.
+func IntegrateContinuationEigsNcvNone() Option { return With("eigs_ncv", None()) }
+
+// IntegrateContinuationEigsMaxiter sets eigs_maxiter: With 'krylov': the most restarts of that iteration. None: its own choice. A point whose eigenvalues do not converge in them keeps its place on the branch, with n_unstable -1. Default: None.
+func IntegrateContinuationEigsMaxiter(v int64) Option { return With("eigs_maxiter", Int(v)) }
+
+// IntegrateContinuationEigsMaxiterNone sets eigs_maxiter to None.
+func IntegrateContinuationEigsMaxiterNone() Option { return With("eigs_maxiter", None()) }
+
+// IntegrateContinuationOdeMethod sets ode_method: How an orbit is integrated, as solve_ivp's method: 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'. Default: 'RK45'.
+func IntegrateContinuationOdeMethod(v string) Option { return With("ode_method", Str(v)) }
+
+// IntegrateContinuationRtol sets rtol: The relative tolerance of an orbit's integration, at least 1.2e-5. Default: 2e-05.
+func IntegrateContinuationRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateContinuationAtol sets atol: Its absolute tolerance, not negative. Default: 1e-07.
+func IntegrateContinuationAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateContinuationDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func IntegrateContinuationDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateContinuationDeviceNone sets device to None.
+func IntegrateContinuationDeviceNone() Option { return With("device", None()) }
+
+// IntegrateBifurcationPoint is integrate.bifurcation_point: Find a fold or a Hopf point of dy/dt = f(y, args) near a guess, and how it moves with the other numbers of args. The state, the parameter and a Hopf point's frequency solve one square system by Newton's method with exact derivatives: f = 0, and the Jacobian df/dy, or it less i w, is singular (the minimally augmented system). y0 and args are the guess; for a Hopf point period guesses 2 pi / w, and None takes the pair of the Jacobian's eigenvalues nearest to the imaginary axis there. y0 of shape (B, n) or args of shape (B, k) solve B guesses at once. Returns a dict: y, parameter and, of a Hopf point, period; normal_form, a fold's coefficient a = p.B(q, q) / 2 or a Hopf point's first Lyapunov coefficient l1 = Re(p.C(q, q, q*) - 2 p.B(q, A^-1 B(q, q*)) + p.B(q*, (2iw - A)^-1 B(q, q))) / (2 w), with A q = i w q, A' p = -i w p, |q| = 1 and p*.q = 1: below 0 the orbits that are born are stable where the other directions are; vector, the null vector q of length 1, and vector_imag, its imaginary part, its largest entry real and above 0; dy, dparameter and dperiod, the derivatives of the point in args by the implicit function theorem, 0 in the parameter itself, whose place in args holds the guess; and found, 1 where the system was solved, else 0 with NaN for what is made from the solution. Float64; the coefficient, whose second and third derivatives take fun's constants as float32 rounds them, is good to about 1e-7 of itself where it holds such a constant. In a recording mojolearn.ops Session y, parameter and period carry gradients to args, so that the place of a bifurcation can be fitted or moved. Arrays on a GPU are read where they lie, and the answers stay there. Example: for the Brusselator a - (b + 1) x + x^2 y, b x - x^2 y with a = 1 the Hopf point in b is at b = 1 + a^2 = 2, x = 1, y = 2, its period 2 pi / a = 6.2832, and the derivative of b in a is 2.
+// Its arrays: y0 (F64); args (F64); period (F64, nil: not given).
+// Its options: IntegrateBifurcationPointFun, IntegrateBifurcationPointParameter, IntegrateBifurcationPointKind, IntegrateBifurcationPointTol, IntegrateBifurcationPointMaxCorrections, IntegrateBifurcationPointDevice.
+// It returns the function's outputs by name: y (data), parameter (data), normal_form (data), vector (data), dy (data), dparameter (data), found (data), period (data), vector_imag (data), dperiod (data).
+//
+// Arrays:
+//   - y0: The state a branch starts from, (n,), or a state for each of B branches, (B, n): a guess
+//     of an equilibrium at args, which is corrected first.
+//   - args: The numbers of fun's inputs after t and y, (k,), the parameter that moves among them
+//     where it starts; or a row of them for each branch, (B, k).
+//   - period: Kind 'hopf': a guess of 2 pi over the frequency, one number or one for each guess.
+//     None: from the Jacobian's eigenvalues at the guess.
+//
+// Outputs:
+//   - y: The state, (n,).
+//   - parameter: The parameter, a number.
+//   - normal_form: The normal form's coefficient, a number.
+//   - vector: The null vector, (n,), a Hopf point's real part.
+//   - dy: The derivative of y in args, (n, k).
+//   - dparameter: The derivative of the parameter in args, (k,).
+//   - found: 1 where the point was found, a number.
+//   - period: Kind 'hopf': 2 pi over the frequency, a number.
+//   - vector_imag: Kind 'hopf': the null vector's imaginary part, (n,).
+//   - dperiod: Kind 'hopf': the derivative of the period in args, (k,).
+func IntegrateBifurcationPoint(y0 Array, args Array, period Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateBifurcationPoint.call([]fnArray{{"y0", y0, rankAsGiven}, {"args", args, rankAsGiven}, {"period", period, rankAsGiven}}, opts)
+}
+
+// IntegrateBifurcationPointFun sets fun: The right-hand side of dy/dt = f(t, y, args), as solve_ivp takes it: a UserObjective whose saved program takes t, y and args' numbers and answers dy/dt. t stands at 0: the equation is one that does not change with time. Default: None.
+func IntegrateBifurcationPointFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// IntegrateBifurcationPointFunNone sets fun to None.
+func IntegrateBifurcationPointFunNone() Option { return With("fun", None()) }
+
+// IntegrateBifurcationPointParameter sets parameter: The place in args of the parameter that moves, from 0; from the end below 0. Default: 0.
+func IntegrateBifurcationPointParameter(v int64) Option { return With("parameter", Int(v)) }
+
+// IntegrateBifurcationPointKind sets kind: 'fold', where two equilibria meet and end, or 'hopf', where a periodic orbit is born. One of 'fold', 'hopf'. Default: 'fold'.
+func IntegrateBifurcationPointKind(v string) Option { return With("kind", Str(v)) }
+
+// IntegrateBifurcationPointTol sets tol: A correction has converged when its step moves no unknown x by more than tol (1 + |x|). At the least 4 rtol for an orbit, and 1e-9 with solver 'krylov'. Default: 1e-10.
+func IntegrateBifurcationPointTol(v float64) Option { return With("tol", Float(v)) }
+
+// IntegrateBifurcationPointMaxCorrections sets max_corrections: The most Newton steps of a correction, 1 or more; a fold's or a Hopf point's own system takes up to four times as many. Default: 10.
+func IntegrateBifurcationPointMaxCorrections(v int64) Option {
+	return With("max_corrections", Int(v))
+}
+
+// IntegrateBifurcationPointDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func IntegrateBifurcationPointDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateBifurcationPointDeviceNone sets device to None.
+func IntegrateBifurcationPointDeviceNone() Option { return With("device", None()) }
 
 // StatsAlphaFrozen is the frozen form of stats.alpha (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.alpha wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsAlphaFrozen struct {

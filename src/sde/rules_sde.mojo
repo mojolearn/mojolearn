@@ -31,8 +31,9 @@ def sde_rule_find(name: String) -> Int:
 def sde_rule_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "sde.sdeint":
-        return String(". Its rule serves y0 and args; the times ts have no gradient, since the Brownian path is a function of their ends; and a solve "
-                      + "with jumps has none, since moving a rate moves the times of the jumps and a path is not continuous in them")
+        return String(". Its rule serves y0 and args; the times ts have no gradient, since the Brownian path is a function of their ends; a solve "
+                      + "with jumps has none, since moving a rate moves the times of the jumps and a path is not continuous in them; "
+                      + "and the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it")
     if name == "kinetics.simulate_network":
         return String(". A path of counts has no derivative in the rates: it stays as it is until a reaction fires at another time or another one fires, "
                       + "and then it jumps. The gradient of an expectation is estimated instead: ask return_score=True, and weigh what is averaged by "
@@ -47,6 +48,8 @@ def sde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     var allowed: List[String] = [String("y0"), String("ts"), String("args")]
     if call.output != 0 or not rule_named_only(call, allowed):
         return False
+    if call.text("dtype", String("")) == "float64":  # (the gradient is float32's: `sde_rule_words` says so)
+        return False
     var y0_at = call.array("y0")
     var args_at = call.array("args")
     var of_args = r.wants(args_at)
@@ -60,7 +63,7 @@ def sde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
-        if name == "full_output" or name == "device" or name == "numeric_mode":
+        if name == "full_output" or name == "dtype" or name == "device" or name == "numeric_mode":
             continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
         var at = json_item(doc, root, k)
         if json_kind(doc, at) == JSON_OBJECT:

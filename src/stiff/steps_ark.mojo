@@ -11,15 +11,14 @@ gamma), not evaluated: a stiff F would multiply the iteration's error.
 THE ERROR is the two orders' difference times (M - h gamma J)^-1, M's own inverse where F is not stiff, and bounded where it is (L. F.
 Shampine's filter). Between steps the state is the cubic Hermite polynomial of both ends' states and slopes, of the method's order.
 
-COST beside Newton's: two evaluations a step that the next one begins with. State: none."""
-from core.pinned_scalar import pk_a, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
-from pkpd.implicit_coefficients import (
-    PK_ODE_OK, PK_ODE_TOO_SMALL, _MAX_FACTOR, _MIN_FACTOR, _NEWTON_MAXITER, _SAFETY, _rounding_norm,
-)
+COST beside Newton's: two evaluations a step that the next one begins with. W: the integration's word. State: none."""
+from core.width_words import uge, ugt, ule, ult, upos_inf
+from pkpd.implicit_coefficients import PK_ODE_OK, PK_ODE_TOO_SMALL, _NEWTON_MAXITER, _rounding_norm
+from pkpd.width_steps import oa, oint, om, omax, omin, onum, opow, oq, os
 from spectral.krylov import KrylovOps
-from stiff.ark_table import ARK_GAMMA, ARK_STAGES, ark_explicit, ark_implicit, ark_less, ark_time, ark_weight
-from stiff.cells import Added, Combined, Copied, Moved, Stretched, Zero
-from stiff.column import StiffArgs, StiffWords
+from stiff.ark_table import ARK_STAGES, ark_explicit, ark_gamma, ark_implicit, ark_less, ark_time, ark_weight
+from stiff.cells import AddedOf, Combined, CopiedOf, Moved, Stretched, ZeroOf
+from stiff.column import StiffArgsOf, StiffWords, word_bytes
 from stiff.path import hermite_between
 from stiff.start import first_step_of, mass_matrix, mass_solve
 from stiff.step_cells import AddedBoth, ScaledLess
@@ -27,7 +26,10 @@ from stiff.steps import StiffSteps, least_step, newton_bound
 from stiff.system import StiffOps
 
 
-struct ArkSteps(StiffSteps, Movable):
+struct ArkStepsOf[W: DType](StiffSteps, Movable):
+    comptime E = Self.W
+    comptime Args = StiffArgsOf[Self.W]
+    comptime BYTES = word_bytes[Self.W]()
     var y: Int
     var new: Int
     var rows: Int  # the stages' slopes, g's and F's of each stage in turn: eight vectors
@@ -43,39 +45,39 @@ struct ArkSteps(StiffSteps, Movable):
     var sum_new: Int
     var slope_old: Int
     var slope_new: Int
-    var t: Float32
-    var t_old: Float32
-    var h: Float32
-    var h_made: Float32
+    var t: Scalar[Self.W]
+    var t_old: Scalar[Self.W]
+    var h: Scalar[Self.W]
+    var h_made: Scalar[Self.W]
     var ready: Bool
     var fresh: Bool
     var old_ready: Bool
     var new_ready: Bool
-    var most: Float32
-    var tol: Float32
+    var most: Scalar[Self.W]
+    var tol: Scalar[Self.W]
 
-    def __init__[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](out self, mut ops: StiffOps[DEVICE, O], most: Float32) raises:
+    def __init__[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](out self, mut ops: StiffOps[DEVICE, O, Self.W], most: Scalar[Self.W]) raises:
         var m = ops.sys.m
         ref col = ops.sys.col
-        self.y = col.rent(m)
-        self.new = col.rent(m)
-        self.rows = col.rent(2 * ARK_STAGES * m)
-        self.r = col.rent(m)
-        self.d = col.rent(m)
-        self.dy = col.rent(m)
-        self.right = col.rent(m)
-        self.room = col.rent(m)
-        self.error = col.rent(m)
-        self.scale = col.rent(m)
-        self.old = col.rent(m)
-        self.sum_old = col.rent(m)
-        self.sum_new = col.rent(m)
-        self.slope_old = col.rent(m)
-        self.slope_new = col.rent(m)
-        self.t = Float32(0)
-        self.t_old = Float32(0)
-        self.h = Float32(0)
-        self.h_made = Float32(0)
+        self.y = col.room[Self.W](m)
+        self.new = col.room[Self.W](m)
+        self.rows = col.room[Self.W](2 * ARK_STAGES * m)
+        self.r = col.room[Self.W](m)
+        self.d = col.room[Self.W](m)
+        self.dy = col.room[Self.W](m)
+        self.right = col.room[Self.W](m)
+        self.room = col.room[Self.W](m)
+        self.error = col.room[Self.W](m)
+        self.scale = col.room[Self.W](m)
+        self.old = col.room[Self.W](m)
+        self.sum_old = col.room[Self.W](m)
+        self.sum_new = col.room[Self.W](m)
+        self.slope_old = col.room[Self.W](m)
+        self.slope_new = col.room[Self.W](m)
+        self.t = oint[Self.W](0)
+        self.t_old = oint[Self.W](0)
+        self.h = oint[Self.W](0)
+        self.h_made = oint[Self.W](0)
         self.ready = False
         self.fresh = True
         self.old_ready = False
@@ -86,94 +88,102 @@ struct ArkSteps(StiffSteps, Movable):
     def state(self) -> Int:
         return self.y
 
-    def now(self) -> Float32:
+    def now(self) -> Scalar[Self.W]:
         return self.t
 
-    def _first[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O]) raises:
+    def _first[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W]) raises:
         """The first stage's two slopes at (t, y), which are the last step's end's, and their sum."""
         var m = ops.sys.m
         ops.sys.explicit(self.t, self.y, self.rows)
-        ops.sys.slope([self.t], self.y, self.rows + 4 * m)
-        ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=self.sum_new, b=self.rows, c=self.rows + 4 * m))
+        ops.sys.slope([self.t], self.y, self.rows + Self.BYTES * m)
+        ops.sys.col.word_cells[AddedOf[Self.W]](m, 1, Self.Args(), StiffWords(a=self.sum_new, b=self.rows, c=self.rows + Self.BYTES * m))
         self.new_ready = False
 
-    def begin[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], first: Float32, span: Float32) raises:
+    def begin[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], first: Scalar[Self.W],
+                                                                 span: Scalar[Self.W]) raises:
         if ops.sys.algebraic > 0:
             raise Error("ValueError: mojolearn.integrate.solve_ivp: method='ARK324L2SA' takes a nonsingular mass; a differential-algebraic "
                         + "system is integrated by 'BDF' and 'Radau'")
-        ops.sys.linearize(Float32(0), self.y)
+        var none = oint[Self.W](0)
+        ops.sys.linearize(none, self.y)
         ops.sys.scale(self.y, 0, self.scale)
         if not mass_matrix(ops):
             raise Error("ValueError: mojolearn.integrate.solve_ivp: mass is singular")
         self._first(ops)
         _ = self.slope_now(ops)
-        if first > Float32(0):
-            self.h = pk_min(first, span)
+        if ugt(first, none):
+            self.h = omin(first, span)
         else:
-            self.h = first_step_of(ops, self.y, self.rows + 4 * ops.sys.m, self.slope_new, self.scale, Float32(0), span, self.most, 2)
+            self.h = first_step_of(ops, self.y, self.rows + Self.BYTES * ops.sys.m, self.slope_new, self.scale, none, span, self.most, 2)
 
-    def _stage[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], i: Int, h: Float32,
+    def _stage[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], i: Int, h: Scalar[Self.W],
                                                                   mut iterations: Int) raises -> Bool:
         """Stage i: its correction d = Y - y and its two slopes. False: Newton's iteration did not converge."""
         var m = ops.sys.m
-        var weights = List[Float32](capacity=2 * i)
+        var none = oint[Self.W](0)
+        var one = oint[Self.W](1)
+        var weights = List[Scalar[Self.W]](capacity=2 * i)
         for j in range(i):  # small-loop(the stages before)
-            weights.append(pk_m(h, ark_explicit(i, j)))
-            weights.append(pk_m(h, ark_implicit(i, j)))
-        var table = ops.sys.col.table(weights)
-        ops.sys.col.cells[Combined](m, 2 * i, StiffArgs(n=m, i0=2 * i), StiffWords(a=self.r, b=self.rows, c=table))
+            weights.append(om(h, ark_explicit[Self.W](i, j)))
+            weights.append(om(h, ark_implicit[Self.W](i, j)))
+        var table = ops.sys.col.table[Self.W](weights)
+        ops.sys.col.word_cells[Combined[Self.W]](m, 2 * i, Self.Args(n=m, i0=2 * i), StiffWords(a=self.r, b=self.rows, c=table))
         if i == 1:
-            ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=self.d))  # (a later stage begins where the one before ended)
-        var c = pk_m(h, ARK_GAMMA)
-        var at = pk_a(self.t, pk_m(ark_time(i), h))
-        var f = self.rows + 4 * (2 * i + 1) * m
-        var old = Float32(-1)
-        ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=self.new, b=self.y, c=self.d))
+            ops.sys.col.word_cells[ZeroOf[Self.W]](m, 1, Self.Args(), StiffWords(a=self.d))  # (a later stage begins where the one before ended)
+        var c = om(h, ark_gamma[Self.W]())
+        var at = oa(self.t, om(ark_time[Self.W](i), h))
+        var f = self.rows + Self.BYTES * (2 * i + 1) * m
+        var old = oint[Self.W](-1)
+        ops.sys.col.word_cells[AddedOf[Self.W]](m, 1, Self.Args(), StiffWords(a=self.new, b=self.y, c=self.d))
         for kk in range(_NEWTON_MAXITER):  # driver-loop: over Newton's iterations
             iterations = max(iterations, kk + 1)
             ops.sys.slope([at], self.new, f)
             var massed = ops.sys.mass_of(self.d, ops.sys.B, self.room)
-            ops.sys.col.cells[Moved](m, 2, StiffArgs(s0=c), StiffWords(a=self.right, b=self.r, c=f))
-            ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=self.right, b=self.right, c=massed))
+            ops.sys.col.word_cells[Moved[Self.W]](m, 2, Self.Args(s0=c), StiffWords(a=self.right, b=self.r, c=f))
+            ops.sys.col.word_cells[ScaledLess[Self.W]](m, 2, Self.Args(s0=one), StiffWords(a=self.right, b=self.right, c=massed))
             if not ops.solve(0, self.right, self.dy, self.scale, self.tol):
                 return False
-            var size = ops.sys.norm(self.dy, self.scale, Float32(1))
-            if not (size < pk_inf()):
+            var size = ops.sys.norm(self.dy, self.scale, one)
+            if not ult(size, upos_inf[Self.W]()):
                 return False
-            var rate = Float32(0)
-            var settled = size <= _rounding_norm(ops.sys.rtol)
-            if old >= Float32(0) and not settled:
-                rate = pk_q(size, old)
-                if rate >= Float32(1):
+            var rate = none
+            var settled = ule(size, _rounding_norm(ops.sys.rtol))
+            if uge(old, none) and not settled:
+                rate = oq(size, old)
+                if uge(rate, one):
                     return False
-            ops.sys.col.cells[AddedBoth](m, 2, StiffArgs(), StiffWords(a=self.new, b=self.d, c=self.dy))
-            if settled or (old >= Float32(0) and pk_m(pk_q(rate, pk_s(Float32(1), rate)), size) < self.tol):
+            ops.sys.col.word_cells[AddedBoth[Self.W]](m, 2, Self.Args(), StiffWords(a=self.new, b=self.d, c=self.dy))
+            if settled or (uge(old, none) and ult(om(oq(rate, os(one, rate)), size), self.tol)):
                 # F(Y) from the equation the stage solved
                 var moved = ops.sys.mass_of(self.d, ops.sys.B, self.room)
-                ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=f, b=moved, c=self.r))
-                ops.sys.col.cells[Stretched](m, 1, StiffArgs(s0=pk_q(Float32(1), c)), StiffWords(a=f, b=f))
-                ops.sys.explicit(at, self.new, self.rows + 4 * 2 * i * m)
+                ops.sys.col.word_cells[ScaledLess[Self.W]](m, 2, Self.Args(s0=one), StiffWords(a=f, b=moved, c=self.r))
+                ops.sys.col.word_cells[Stretched[Self.W]](m, 1, Self.Args(s0=oq(one, c)), StiffWords(a=f, b=f))
+                ops.sys.explicit(at, self.new, self.rows + Self.BYTES * 2 * i * m)
                 return True
             old = size
         return False
 
-    def step[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], bound: Float32) raises -> Int:
+    def step[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], bound: Scalar[Self.W]) raises -> Int:
         var m = ops.sys.m
+        var none = oint[Self.W](0)
+        var one = oint[Self.W](1)
+        var tenth = onum[Self.W, 0.1]()
+        var half = onum[Self.W, 0.5]()
         var least = least_step(self.t)
-        var h_abs = pk_max(pk_min(self.h, self.most), least)
+        var h_abs = omax(omin(self.h, self.most), least)
         var current = self.fresh
         ops.sys.scale(self.y, 0, self.scale)
         while True:  # driver-loop: over the trials of one step
-            if h_abs < least:
+            if ult(h_abs, least):
                 return PK_ODE_TOO_SMALL
-            var t_new = pk_min(pk_a(self.t, h_abs), bound)
-            var h = pk_s(t_new, self.t)
+            var t_new = omin(oa(self.t, h_abs), bound)
+            var h = os(t_new, self.t)
             h_abs = h
             if h != self.h_made:
                 self.ready = False
             if not self.ready:
                 self.h_made = h
-                self.ready = ops.sys.matrix(0, Float32(1), pk_m(h, ARK_GAMMA), Float32(0), False)
+                self.ready = ops.sys.matrix(0, one, om(h, ark_gamma[Self.W]()), none, False)
             var iterations = 0
             var solved = self.ready
             for i in range(1, ARK_STAGES):  # driver-loop: over the stages
@@ -185,37 +195,37 @@ struct ArkSteps(StiffSteps, Movable):
                     ops.sys.linearize(self.t, self.y)
                     current = True
                 else:
-                    h_abs = pk_m(h_abs, Float32(0.5))
+                    h_abs = om(h_abs, half)
                 continue
-            var weights = List[Float32](capacity=2 * ARK_STAGES)
-            var parts = List[Float32](capacity=2 * ARK_STAGES)
+            var weights = List[Scalar[Self.W]](capacity=2 * ARK_STAGES)
+            var parts = List[Scalar[Self.W]](capacity=2 * ARK_STAGES)
             for j in range(ARK_STAGES):  # small-loop(the stages)
                 for _ in range(2):  # small-loop(the two halves, whose weights are one)
-                    weights.append(pk_m(h, ark_weight(j)))
-                    parts.append(pk_m(h, ark_less(j)))
-            var whole = ops.sys.col.table(weights)
-            ops.sys.col.cells[Combined](m, 8, StiffArgs(n=m, i0=2 * ARK_STAGES), StiffWords(a=self.right, b=self.rows, c=whole))
-            mass_solve(ops, self.right, self.dy, self.scale, pk_m(self.tol, Float32(0.1)))
-            ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=self.new, b=self.y, c=self.dy))
-            var less = ops.sys.col.table(parts)
-            ops.sys.col.cells[Combined](m, 8, StiffArgs(n=m, i0=2 * ARK_STAGES), StiffWords(a=self.right, b=self.rows, c=less))
+                    weights.append(om(h, ark_weight[Self.W](j)))
+                    parts.append(om(h, ark_less[Self.W](j)))
+            var whole = ops.sys.col.table[Self.W](weights)
+            ops.sys.col.word_cells[Combined[Self.W]](m, 8, Self.Args(n=m, i0=2 * ARK_STAGES), StiffWords(a=self.right, b=self.rows, c=whole))
+            mass_solve(ops, self.right, self.dy, self.scale, om(self.tol, tenth))
+            ops.sys.col.word_cells[AddedOf[Self.W]](m, 1, Self.Args(), StiffWords(a=self.new, b=self.y, c=self.dy))
+            var less = ops.sys.col.table[Self.W](parts)
+            ops.sys.col.word_cells[Combined[Self.W]](m, 8, Self.Args(n=m, i0=2 * ARK_STAGES), StiffWords(a=self.right, b=self.rows, c=less))
             ops.sys.scale(self.y, self.new, self.room)
-            var error = pk_inf()
-            if ops.solve(0, self.right, self.error, self.room, Float32(0.1)):
-                error = ops.sys.norm(self.error, self.room, Float32(1))
-            if not (error < pk_inf()):
-                h_abs = pk_m(h_abs, Float32(0.5))
+            var error = upos_inf[Self.W]()
+            if ops.solve(0, self.right, self.error, self.room, tenth):
+                error = ops.sys.norm(self.error, self.room, one)
+            if not ult(error, upos_inf[Self.W]()):
+                h_abs = om(h_abs, half)
                 continue
-            var safety = pk_q(pk_m(_SAFETY, Float32(2 * _NEWTON_MAXITER + 1)), Float32(2 * _NEWTON_MAXITER + iterations))
-            var factor = _MAX_FACTOR
-            if error > Float32(0):
-                factor = pk_min(_MAX_FACTOR, pk_max(_MIN_FACTOR, pk_m(safety, pk_pow(error, Float32(-1.0 / 3.0)))))
-            if error > Float32(1):
-                h_abs = pk_m(h_abs, pk_min(factor, Float32(0.9)))
+            var safety = oq(om(onum[Self.W, 0.9](), oint[Self.W](2 * _NEWTON_MAXITER + 1)), oint[Self.W](2 * _NEWTON_MAXITER + iterations))
+            var factor = oint[Self.W](10)
+            if ugt(error, none):
+                factor = omin(factor, omax(onum[Self.W, 0.2](), om(safety, opow(error, onum[Self.W, -1.0 / 3.0]()))))
+            if ugt(error, one):
+                h_abs = om(h_abs, omin(factor, onum[Self.W, 0.9]()))
                 continue
             # accepted
-            ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=self.old, b=self.y))
-            ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=self.y, b=self.new))
+            ops.sys.col.word_cells[CopiedOf[Self.W]](m, 1, Self.Args(s0=one), StiffWords(a=self.old, b=self.y))
+            ops.sys.col.word_cells[CopiedOf[Self.W]](m, 1, Self.Args(s0=one), StiffWords(a=self.y, b=self.new))
             swap(self.sum_old, self.sum_new)
             swap(self.slope_old, self.slope_new)
             self.old_ready = self.new_ready
@@ -226,27 +236,31 @@ struct ArkSteps(StiffSteps, Movable):
             if self.fresh:  # a slow iteration: the next step's matrix is made of a new Jacobian
                 ops.sys.linearize(self.t, self.y)
                 self.ready = False
-            self.h = h_abs if factor >= Float32(1) and factor < Float32(1.2) and not self.fresh else pk_m(h_abs, factor)
+            self.h = h_abs if uge(factor, one) and ult(factor, onum[Self.W, 1.2]()) and not self.fresh else om(h_abs, factor)
             return PK_ODE_OK
         return PK_ODE_TOO_SMALL  # not reached: the loop returns
 
-    def slope_now[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O]) raises -> Int:
+    def slope_now[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W]) raises -> Int:
         """M^-1 (F + g) at the time reached: made once a step, where it is asked for."""
         if not self.new_ready:
             mass_solve(ops, self.sum_new, self.slope_new, self.scale, self._slope_bound())
             self.new_ready = True
         return self.slope_new
 
-    def _slope_bound(self) -> Float32:
+    def _slope_bound(self) -> Scalar[Self.W]:
         """A slope's error moves the state between two steps by at most h times itself: the bound of a state's, divided by h (at the start, where
         there is no step yet, the longest one)."""
-        var h = pk_s(self.t, self.t_old)
-        return pk_q(pk_m(self.tol, Float32(0.1)), h if h > Float32(0) else self.most)
+        var h = os(self.t, self.t_old)
+        return oq(om(self.tol, onum[Self.W, 0.1]()), h if ugt(h, oint[Self.W](0)) else self.most)
 
-    def at[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], tl: Float32, dst: Int) raises:
+    def at[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O, Self.W], tl: Scalar[Self.W], dst: Int) raises:
         if not self.old_ready:
             mass_solve(ops, self.sum_old, self.slope_old, self.scale, self._slope_bound())
             self.old_ready = True
         var slope = self.slope_now(ops)
-        var h = pk_s(self.t, self.t_old)
-        hermite_between(ops.sys.col, ops.sys.m, h, pk_q(pk_s(tl, self.t_old), h), self.old, self.y, self.slope_old, slope, dst)
+        var h = os(self.t, self.t_old)
+        hermite_between(ops.sys.col, ops.sys.m, h, oq(os(tl, self.t_old), h), self.old, self.y, self.slope_old, slope, dst)
+
+
+#: of a float32 run
+comptime ArkSteps = ArkStepsOf[DType.float32]

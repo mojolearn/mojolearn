@@ -2,7 +2,7 @@ diff --git a/cde/request.mojo b/cde/request.mojo
 --- a/cde/request.mojo
 +++ b/cde/request.mojo
 @@ -116,3 +116,3 @@
-         self.widths = List[Float32](capacity=l)
+         self.widths = List[Scalar[Self.W]](capacity=l)
 -        if a[unsafe_offset=A_GRID] != 0:
 +        if a[unsafe_offset=A_GRID] == 1:  # SABOTAGE w1379-cde-times
              var shape = opt_shape(q, A_GRID)

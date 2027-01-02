@@ -8,7 +8,7 @@ THE OPERATIONS 0 to 13 are the mesh's and the named forms' (fem/fem_entry.mojo; 
 estimate_error, 21 mark_cells (fem/estimate.mojo), 22 evaluate, 23 evaluate_vjp (fem/evaluate.mojo), 24 read_mesh, 25 write_mesh (fem/mesh_file.mojo).
 
 THE REQUEST (descriptor; every word borrowed for the call) is one layout for all of them; fem/fem_entry.mojo states the first fifteen
-addresses, 165 ints and what a named form reads of them. Behind them:
+addresses, 166 ints and what a named form reads of them. Behind them:
   addresses: 15 u, 16 fields, 17 geometry, 18 v, 19 spaces (int64), 20 x_cells, 21 marked, 22 x, 23 a path's bytes
   ints: of array k >= 15 its dtype word at 170 + 10 (k - 15), its rank and its extents behind it; 270 boundary_program, 271 interior_program,
     272 preconditioner_program (handles; 0: none), 273 element (1: 'DG'), 274 fields_on (0: None, 1 cells, 2 nodes), 275 linear_solver, 276
