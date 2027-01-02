@@ -5366,15 +5366,19 @@ def _glm_members_shape(call: _CallP, slot_x: Bool) -> Int:
 
 def _glm_members_alike(a: _CallP, b: _CallP) -> Bool:
     """Two members' calls name the same rows of X, targets and sample weights by the same words (one fold's
-    candidates): what is made of those alone is the same words for both. A score of compares."""
+    candidates; the stride and the offset too: two members' views may be two parts of one array): what is made of those
+    alone is the same words for both. Two dozen compares."""
     return (a[].x.data == b[].x.data and a[].x.rows == b[].x.rows and a[].x.cols == b[].x.cols
         and a[].x.home == b[].x.home and a[].x.dtype == b[].x.dtype
+        and a[].x.stride == b[].x.stride and a[].x.offset == b[].x.offset
         and a[].row_index.data == b[].row_index.data and a[].row_index.rows == b[].row_index.rows
-        and a[].row_index.dtype == b[].row_index.dtype
+        and a[].row_index.home == b[].row_index.home and a[].row_index.dtype == b[].row_index.dtype
+        and a[].row_index.stride == b[].row_index.stride and a[].row_index.offset == b[].row_index.offset
         and a[].y.data == b[].y.data and a[].y.rows == b[].y.rows and a[].y.home == b[].y.home
-        and a[].y.dtype == b[].y.dtype
+        and a[].y.dtype == b[].y.dtype and a[].y.stride == b[].y.stride and a[].y.offset == b[].y.offset
         and a[].weights.data == b[].weights.data and a[].weights.rows == b[].weights.rows
         and a[].weights.home == b[].weights.home and a[].weights.dtype == b[].weights.dtype
+        and a[].weights.stride == b[].weights.stride and a[].weights.offset == b[].weights.offset
         and a[].scope == b[].scope and (a[].flags & MEMBER_X_UNTESTED) == (b[].flags & MEMBER_X_UNTESTED))
 
 

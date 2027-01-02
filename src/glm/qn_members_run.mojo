@@ -114,7 +114,7 @@ def qn_calls_same(a: QnCallP, b: QnCallP) -> Bool:
     (one fold's candidates). Two dozen compares."""
     return (qn_view_same(a[].x, b[].x) and qn_view_same(a[].row_index, b[].row_index) and qn_view_same(a[].y, b[].y)
         and qn_view_same(a[].weights, b[].weights) and a[].scope == b[].scope and a[].flags == b[].flags
-        and a[].classes == b[].classes and a[].y_given == b[].y_given)
+        and a[].classes == b[].classes and qn_view_same(a[].y_given, b[].y_given))
 
 
 def qn_words_same(a: List[Float64], b: List[Float64], first: Int) -> Bool:
