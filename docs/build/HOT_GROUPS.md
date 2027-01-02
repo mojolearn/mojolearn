@@ -967,7 +967,12 @@ EQUATION SYSTEMS (lane S13, 2027-01-01), one unit appended: `equations`, the tab
 edit under `equations/` rebuilds equations alone. It compiles the program and its passes (`autograd/program.mojo`, `function_rules_build.mojo`,
 `rule_duplicates.mojo`) and `usermodel/lower.mojo`, `packing.mojo` and `record_save.mojo`: an edit of one of those rebuilds one library more than
 before, and an edit under `sindy/` none (the words of a text and of a whole number moved from `sindy/library.mojo` to `usermodel/packing.mojo`). The graph functions are asked of their unit by name, and no solver knows of the
-unit: it writes a program, which they take as any.
+unit: it writes a program, which they take as any. Lane w1468 (2027-01-02): the unit has a second table, `mojolearn.integrate.estimate.v1`, and the
+rule of `system_fit`; it also compiles `sindy/session_calls.mojo` (the interface to a Session's operations; it imports nothing of `sindy/`),
+`usermodel/replay.mojo`, `optimize/rule_arguments.mojo` and, for the first guess of a fit's segments, the leaf
+`optimize/shooting_guess.mojo` (the one body of that guess, out of `shooting_cells.mojo`; `sindy` compiles the leaf alone now): an edit of one of those rebuilds it too. Its two launches, over
+observations lent on the device, are `equations/observations.mojo`'s. The estimators, the analyses and the designs are
+asked of their units by name.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

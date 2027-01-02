@@ -1,0 +1,8 @@
+diff --git a/equations/named.mojo b/equations/named.mojo
+--- a/equations/named.mojo
++++ b/equations/named.mojo
+@@ -300,3 +300,3 @@
+                     scale = other.scale
+-            root = m.pool.replaced(root, given)
++            given[0] = -1  # SABOTAGE (w1468-variable-stays)
+             if m.form == FORM_IMPLICIT:

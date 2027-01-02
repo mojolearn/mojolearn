@@ -126,3 +126,7 @@ integrate.system_conserve
 integrate.system_conserved
 integrate.invariant_drift
 integrate.invariant_drift_vjp
+integrate.system_fit
+integrate.system_fit_vjp
+integrate.system_identifiability
+integrate.system_design

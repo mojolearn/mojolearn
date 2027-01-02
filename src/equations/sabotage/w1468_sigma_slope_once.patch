@@ -1,0 +1,8 @@
+diff --git a/equations/estimate.mojo b/equations/estimate.mojo
+--- a/equations/estimate.mojo
++++ b/equations/estimate.mojo
+@@ -1042,3 +1042,3 @@
+             if t.weighed:
+-                sigma_bar.append(Float32(2) * apart[k] * each)
++                sigma_bar.append(apart[k] * each)  # SABOTAGE (w1468-sigma-slope-once)
+             k += 1
