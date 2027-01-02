@@ -28,7 +28,11 @@
 # It writes what it ended, with the largest process's command line (which names the kernel file), to
 # <record dir>/guard-<time>.txt and to stderr. It ends nothing outside the tree. macOS only: a rented box has its own
 # cgroup limit. Serial by nature: one watcher for one compile.
-root=$1; rec=$2
+# THE MARK (lane w1462, 2027-01-02): a third argument names a file. BEFORE anything is ended, one machine-readable line
+# is written there whole (through a rename): `COMPILE_GUARD ended reason=<metal-tool|tree|swap|free-level> limit=<..>
+# seen=<..> tree_gib=<GiB> record=<file>`. tools/compile_slot.sh reads it when the compile is over, prints it and exits
+# with its own status, so an ended compile is never taken for one that failed by itself or for one that passed.
+root=$1; rec=$2; mark=${3:-}
 [ -n "$root" ] && [ -n "$rec" ] || { echo "usage: compile_memory_guard.sh <root pid> <record dir>" >&2; exit 2; }
 [ "$(uname -s)" = Darwin ] || exit 0
 phys_kb=$(( $(/usr/sbin/sysctl -n hw.memsize) / 1024 ))
@@ -43,26 +47,37 @@ low=0
 while kill -0 "$root" 2>/dev/null; do
   level=$(/usr/sbin/sysctl -n kern.memorystatus_level 2>/dev/null || echo 100)
   if [ "$level" -lt "$floor" ]; then low=$((low + 1)); else low=0; fi
-  grown=$(( $(swap_mb) - swap0 )); [ "$grown" -gt "$swap_limit" ] && low=3 && level="$level (swap grew ${grown} MiB since the compile began, limit ${swap_limit})"
-  # one line: verdict, then the tree's pids; "ok" when nothing is over a limit
+  machine="free-level|${floor}%|${level}%"  # THE MARK's words when the machine's measures, not the sizes, end it
+  grown=$(( $(swap_mb) - swap0 ))
+  if [ "$grown" -gt "$swap_limit" ]; then
+    low=3; machine="swap|${swap_limit}MiB|${grown}MiB"
+    level="$level (swap grew ${grown} MiB since the compile began, limit ${swap_limit})"
+  fi
+  # one line: why, the largest process, the tree's pids, then the mark's words (reason, limit, seen, the tree's GiB);
+  # "ok" when nothing is over a limit
   out=$(/bin/ps -axo pid=,ppid=,rss=,comm= | /usr/bin/python3 "$here/proc_footprint.py" | awk -v root="$root" -v me="$$" -v tool="$tool_kb" -v tree="$tree_kb" \
-      -v low="$low" -v level="$level" -v floor="$floor" '
+      -v low="$low" -v level="$level" -v floor="$floor" -v machine="$machine" '
     { pid[NR]=$1; par[$1]=$2; rss[$1]=$3; name=$4; for (i=5;i<=NF;i++) name=name" "$i; n=split(name,a,"/"); nm[$1]=a[n] }
     END {
       inq[root]=1; grew=1
       while (grew) { grew=0; for (i=1;i<=NR;i++) { p=pid[i]; if (!(p in inq) && (par[p] in inq) && p!=me) { inq[p]=1; grew=1 } } }
       total=0; big=0; why=""
       for (p in inq) { if (p==root) continue; total+=rss[p]; if (rss[p]>rss[big]) big=p
-        if (nm[p] ~ /^(air-lld|metal|metallib|metal-as)$/ && rss[p]>tool)
-          why=sprintf("Metal tool %s (pid %s) holds %.1f GiB, limit %.1f", nm[p], p, rss[p]/1048576, tool/1048576) }
-      if (why=="" && total>tree) why=sprintf("the compile holds %.1f GiB, limit %.1f", total/1048576, tree/1048576)
-      if (why=="" && low>=3) why=sprintf("free memory level %s percent, floor %s, three readings", level, floor)
+        if (nm[p] ~ /^(air-lld|metal|metallib|metal-as)$/ && rss[p]>tool) {
+          why=sprintf("Metal tool %s (pid %s) holds %.1f GiB, limit %.1f", nm[p], p, rss[p]/1048576, tool/1048576)
+          words=sprintf("metal-tool|%.2fGiB|%.2fGiB", tool/1048576, rss[p]/1048576) } }
+      if (why=="" && total>tree) { why=sprintf("the compile holds %.1f GiB, limit %.1f", total/1048576, tree/1048576)
+        words=sprintf("tree|%.2fGiB|%.2fGiB", tree/1048576, total/1048576) }
+      if (why=="" && low>=3) { why=sprintf("free memory level %s percent, floor %s, three readings", level, floor); words=machine }
       if (why=="") { print "ok"; exit }
-      printf "%s|%s|", why, big; for (p in inq) if (p!=root) printf "%s ", p; print ""
+      printf "%s|%s|", why, big; for (p in inq) if (p!=root) printf "%s ", p; printf "|%s|%.2f\n", words, total/1048576
     }')
   if [ "$out" != ok ] && [ -n "$out" ]; then
-    why=${out%%|*}; rest=${out#*|}; big=${rest%%|*}; pids=${rest#*|}
+    IFS='|' read -r why big pids reason limit seen tree_gib <<< "$out"
     mkdir -p "$rec"; f=$rec/guard-$(date +%Y%m%d-%H%M%S).txt
+    if [ -n "$mark" ]; then
+      echo "COMPILE_GUARD ended reason=$reason limit=$limit seen=$seen tree_gib=$tree_gib record=$f" > "$mark.part" && mv -f "$mark.part" "$mark"
+    fi
     { echo "compile_memory_guard: ENDED the compile: $why"
       echo "largest process: $(/bin/ps -o rss=,command= -p "$big" 2>/dev/null | cut -c1-2000)"
       echo "free memory level: $level percent; tree: $pids"; } | tee "$f" >&2
