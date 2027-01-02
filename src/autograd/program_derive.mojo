@@ -106,10 +106,13 @@ comptime _FUNCTION_OUTPUT = 311
 
 def _in_language(code: Int) -> Bool:
     """Whether operation `code` is of the user-model language (usermodel/lower.mojo THE LANGUAGE; `_adj_shape` then
-    checks its operands and words)."""
+    checks its operands and words). Lane w1457: with the slice 40, the concatenation 39 and the pad 73, which lane S9
+    gave the language and its reverse pass (usermodel/lower.mojo `_adj_shape`, lines 1364 to 1376) after this list was
+    written: a program that couples neighbours by slices (pde.method_of_lines writes them) was refused here by name while
+    the pass below had its rules."""
     return ((code >= 1 and code <= 16) or code == 29 or code == 30 or code == 33 or code == 35 or code == 36
-            or code == 38 or code == 48 or code == 50 or code == 57 or code == 61 or code == 62 or code == 64
-            or code == 65 or code == 66 or code == 67)
+            or code == 38 or code == 39 or code == 40 or code == 48 or code == 50 or code == 57 or code == 61
+            or code == 62 or code == 64 or code == 65 or code == 66 or code == 67 or code == 73)
 
 
 #: THE SESSION'S OPERATIONS THE REVERSE PASS HAS A RULE FOR BESIDE THE LANGUAGE (lane w1301b; usermodel/lower.mojo THE

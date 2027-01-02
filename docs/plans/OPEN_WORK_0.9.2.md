@@ -1824,13 +1824,15 @@ refused in words. What is left:
    singular value decomposition and the rectangular LU, take float32 pointers.
 6. `linalg.eigvals` in float64, for `integrate.continuation`'s stability: `decomposition/eig_general_cells.mojo` and its runner are float32, its
    thresholds too.
-7. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64',
-   adjoint='continuous')` in y0, args, t_span and t_eval; `fem.assemble_matrix` / `assemble_vector` with dtype='float64'. Each of the rest is a
-   task that can start at once, with its files, in `~/mojolearn-evidence/w1457/tasks.txt`: the discrete adjoints of `solve_ivp` (the tableaus'
-   numbers and the Jacobian question in float64); events, resets and scheduled times; the large-state form (`integrate.solve_ivp_vjp` has no
-   dtype, `stiff/adjoint.mojo` is float32); `integrate.forward_sensitivity`; `dae.solve_dae`; the dde, cde, sde, mechanics, pde and stepper
-   rules (each family's `_vjp` has no dtype); a verify test of a program's float64 constants through derive, merge, fold and prune; the second
-   derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
+7. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64')` in
+   y0, args, t_span and t_eval by the continuous adjoint, by the discrete adjoint of 'RK45', 'RK23' and 'DOP853', and through an event's time
+   and state; `fem.assemble_matrix` / `assemble_vector` with dtype='float64'. Each of the rest is a task that can start at once, with its files
+   and what stops it, in `~/mojolearn-evidence/w1457/tasks.txt`: Radau's discrete adjoint (its condition is computed in the rule's forward
+   program, which the rule kit writes in float32); resets and scheduled times (the kept log of the events is float32 rows:
+   `optimize/stepper_answer.mojo`); the large-state form (`integrate.solve_ivp_vjp` has no dtype, `stiff/adjoint.mojo` and its cells are
+   float32); `integrate.forward_sensitivity` and `dae.solve_dae` (no float64 form of the function or of its `_vjp`); the dde, cde, sde and
+   mechanics rules (each family's `_vjp` has no dtype); the pde rules and the steppers (their formulas are the statement kit's, float32); the
+   second derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
