@@ -398,9 +398,6 @@ def _fit(slot: _Slot, call: _Call, gather: Int = 0) raises:
     """`gather` (lane w1431): 0, a fit. Else the address of a `_Kept`: the fit is made ready by every statement below
     up to its provider request, whose words are KEPT there and not run (`_fit_members` runs its fold group's in one
     request, and then `_fit_done`). One compare a lone fit."""
-    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1431: one bit test a fit; 0 of every lone fit)
-        _fit_members(call)
-        return
     _whole(call)
     if call[].fit_output != 0:
         member_unsupported(_WHERE, call[].fit_output)
@@ -700,7 +697,7 @@ def _view_same(a: MemberMatrix, b: MemberMatrix) -> Bool:
         and a.dtype == b.dtype and a.home == b.home)
 
 
-def _members_alike(a: _Call, b: _Call) -> Bool:
+def _members_alike(a: _Call, b: _Call) raises -> Bool:
     """Two members' calls name the same rows, targets and sample weights by the same words, with the same flags, and
     their states the same kernel (its code, degree, gamma and coef0): the kernel matrix of those rows is one matrix for
     both, and only alpha is each member's own. Two dozen compares and a store lookup each."""
@@ -1100,7 +1097,9 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT)):
         _fold_op(slot, call, operation)
         return 0
-    if operation == MEMBER_OP_FIT:
+    if operation == MEMBER_OP_FIT and (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (one bit test a fit; 0 of every lone fit)
+        _fit_members(call)  # (here and not in `_fit`, which `_members_group` calls: no function calls itself in a circle)
+    elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (one bit test; 0 of a lone predict)
         _predict_members(call)

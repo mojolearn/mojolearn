@@ -56,11 +56,11 @@ from sindy.equation import (
     Equation, KIND_DDE, KIND_ODE, KIND_SDE, PART_ALL, PART_DIFFUSION, PART_NETWORK, PART_PHYSICS, equation_read, equation_words, freed_record, history_added,
     network_added, noise_added, observed_record, part_record, record_answers, record_inputs, right_added,
 )
-from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, record_text
+from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record
 from sindy.segments import Segments, segments_cut, starts_guessed
 from sindy.session_calls import (
     ASK_ADD, ASK_EQ, ASK_MEAN, ASK_MSE, ASK_MUL, ASK_OPTIMIZER, ASK_RECIPROCAL, ASK_SIGMOID, ASK_SOFTPLUS, ASK_SQUARE, ASK_SUB, ASK_SUM, ASK_WHERE,
-    SessionCalls, real_value, text_value, whole_value,
+    SessionCalls, array_text as _array_text, real_value, record_text, text_value, whole_value,
 )
 from sindy.words import SC_TURN
 from usermodel.lower import UmRecord
@@ -133,14 +133,6 @@ def _finite(values: List[Float32], name: String, where: String) raises:
     for k in range(len(values)):  # admission: a few numbers
         if not (abs(values[k]) < _nd_inf()):
             raise _wrong(where, name + " must be finite")
-
-
-def _array_text(values: List[Float64]) -> String:
-    """A list of numbers as the JSON of an array argument."""
-    var text = String("{\"@array\": [")
-    for k in range(len(values)):  # small-loop(a solver's times, a bound a number)
-        text += (", " if k > 0 else "") + json_float_text(values[k])
-    return text + "]}"
 
 
 def _words_text(words: List[UInt32]) -> String:

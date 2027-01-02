@@ -19,11 +19,11 @@ integrated beside it. The solution's kinks lie on the boundaries. integrate.solv
 multiples of a common measure, no more than _MOST_PARTS parts of the smallest.
 
 Host, once a fit, over a program's nodes, the segments and the times; the observations are read for the first guess of the starts alone
-(optimize/shooting_cells.mojo `shoot_guess`, the one body). No state. Unsafe memory operations: the addresses of four lists that cell reads,
+(optimize/shooting_guess.mojo `shoot_guess`, the one body). No state. Unsafe memory operations: the addresses of four lists that cell reads,
 each named again after the last read."""
 from optimize.lsq_cells import lsq_at, lsq_ints_at
 from optimize.record_slopes import ProgramRecord
-from optimize.shooting_cells import SH_M, SH_N, SH_Q, SH_S, SH_SEEN, SH_WORDS, shoot_guess
+from optimize.shooting_guess import SH_M, SH_N, SH_Q, SH_S, SH_SEEN, SH_WORDS, shoot_guess
 from sindy.equation import Equation, KIND_DDE, PART_ALL, PART_DIFFUSION, _inlined, part_record, record_answers, record_inputs
 from sindy.program import _ADD, _MATMUL, _RESHAPE, _RESHAPE_N
 from usermodel.lower import UmRecord

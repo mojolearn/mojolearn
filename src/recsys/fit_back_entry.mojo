@@ -7,7 +7,8 @@ CARE: a step of the fit is its own launches and one copy of what it is about to 
 uploaded, rented or read in either. The memory is the steps times the model (`_kept` refuses more than one call's places). State: none."""
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers
-from cde.run import copy_words, fold_rows
+from cde.row_sums import fold_rows
+from cde.run import copy_words
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_shape_text
 from core.sparse_admit import SPARSE_LAYOUT_BIT
 from recsys.fit_back_cells import (

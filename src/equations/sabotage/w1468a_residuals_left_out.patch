@@ -1,0 +1,8 @@
+diff --git a/equations/estimate.mojo b/equations/estimate.mojo
+--- a/equations/estimate.mojo
++++ b/equations/estimate.mojo
+@@ -945,3 +945,3 @@
+             whole.close()
+-        bends = _every[DType.float32](handle, String("hess"))
++        bends = List[Float32](length=p * p, fill=Float32(0))  # SABOTAGE (w1468a-residuals-left-out)
+         gradient = _wide(_every[DType.float32](handle, String("jac")))

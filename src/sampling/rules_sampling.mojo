@@ -143,7 +143,8 @@ def _product_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         ref p = r.backward
         r.give(grad_at, p.call(name, kept, members, dims))
     else:
-        members = String(members[byte=0:members.byte_length() - 2])  # (nothing follows: without the last comma)
+        var cut = String(members[byte=0:members.byte_length() - 2])  # (nothing follows: without the last comma; a slice of
+        members = cut  # `members` is copied before it is assigned back: AGENTS.md part 6)
         ref p = r.backward
         r.give(grad_at, p.mul(p.call(name, kept, members, dims), p.reshape(given, level)))
     r.refuse_answer(False, String(_NOT_FINITE))

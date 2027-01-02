@@ -12,7 +12,6 @@ call, over a library's features; no state.
 The features are made side by side, not one by one: with z the row (1, inputs), the k-th factor of every feature is z times a matrix of 0
 and 1 (a feature without one gets a 1), through its function where it has one, and the features are the products of these rows. So a
 polynomial of degree 3 is three products of matrices whatever the count of its features."""
-from core.native_json_value import json_float_text
 from sindy.library import SindyFeature, SindyLibrary, SindyProgram
 from sindy.words import FA_POWER, FA_PROGRAM, FA_UNARY
 from usermodel.lower import UmRecord
@@ -287,17 +286,3 @@ def without_zeros(mut lib: SindyLibrary, coefficients: List[Float32], targets: I
             values.append(coefficients[j * p + kept[e]])
     lib.features = features^
     return values^
-
-
-def record_text(record: UmRecord) -> String:
-    """The JSON of the three lists, as a node of a session holds a program by its words (optimize/rule_arguments.mojo)."""
-    var text = String("[[")
-    for k in range(len(record.ints)):  # driver-loop: over a small program's words
-        text += (", " if k > 0 else "") + String(Int(record.ints[k]))
-    text += "], ["
-    for k in range(len(record.floats)):  # as above
-        text += (", " if k > 0 else "") + json_float_text(Float64(record.floats[k]))
-    text += "], ["
-    for k in range(len(record.params)):  # as above
-        text += (", " if k > 0 else "") + json_float_text(Float64(record.params[k]))
-    return text + "]]"

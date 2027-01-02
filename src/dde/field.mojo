@@ -19,7 +19,7 @@ shorter at a stage than at the step's start: the delayed state is then NaN, and 
 values overflow is (`RETRY`). The same for a delay under 0, or one that is no number.
 
 THE WORD W is the integration's (lane S10b; pkpd/width_steps.mojo): float32, or a binary64 in 64 bits, one body. Programs that call the library
-(ASKS) are answered in float32 alone, and so is the gradient's pull.
+(ASKS) are answered in float32 alone, and so are their pulls.
 
 CARE: one evaluator call in a loop over the programs, so a kernel holds it once for each evaluation. args and history_args are loaded
 once a trajectory. No allocation, no state."""

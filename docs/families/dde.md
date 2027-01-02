@@ -13,10 +13,10 @@ where they are no constants, the delays are saved `mojolearn.ops` programs. Code
 One trajectory is one unit: a device thread, or a turn of a host task. The step, the delayed states and the adjoint are one body on every
 column.
 
-`dtype='float64'` of `solve_dde` runs the same bodies over binary64 held in 64 bits (`src/pkpd/width_steps.mojo`; on Apple integer
+`dtype='float64'` of `solve_dde` and `solve_dde_vjp` runs the same bodies over binary64 held in 64 bits (`src/pkpd/width_steps.mojo`; on Apple integer
 arithmetic): the workspace, the history buffer and the float block hold 64-bit words, and every threshold below that is stated in
 spacings of float32 is as many of float64's (2^-49 of the interval for 2^-20). Its `rtol` goes down to 2.2e-14. Programs that call the
-library, and the gradient, are float32 alone; a recorded float64 solve says so in `backward`. Tests: `dde_float64_s10b.json`.
+library are float32 alone. Tests: `dde_float64_s10b.json`, `dde_float64_vjp_w1464.json`.
 
 ## What it shares with the ordinary equations
 
@@ -111,6 +111,10 @@ through the solver's own bodies, over Euler's table (`src/dde/checks/dde_suite.m
 A solve that ended before a time of `t_eval` answers the times it reached, and `grad_y` has the same columns; in a batch, where every time has
 a column, those a trajectory did not reach hold NaN and their gradient is not read. The steps taken are what is differentiated, those of a
 trajectory that failed too.
+
+Without `y0` the slope at t0 + tau is not evaluated again, since the history's value and y(t0) are one number: it is read through the history, and its
+gradient goes there. So `grad_history_args` is the whole gradient, and `grad_y0`, the part that came by the first step's own state, lacks that
+slope's share (35/384 of a step's for `RK45`): the gradient in y(t0) alone is that of a call that gives `y0`.
 
 `t_span`, `t_eval` and constant `delays` have no gradient; to learn a delay, give `delays` as a program that answers one of `args`.
 

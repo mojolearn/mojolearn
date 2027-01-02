@@ -1,0 +1,8 @@
+diff --git a/decomposition/iteration_factor_run.mojo b/decomposition/iteration_factor_run.mojo
+--- a/decomposition/iteration_factor_run.mojo
++++ b/decomposition/iteration_factor_run.mojo
+@@ -92,3 +92,3 @@
+     var r = u // width
+-    var at = (u - r * width) * n + r
++    var at = u  # SABOTAGE w1461a-sides-unturned
+     comptime if OUT:

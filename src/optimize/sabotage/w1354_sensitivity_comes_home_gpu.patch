@@ -1,7 +1,7 @@
 --- a/optimize/sensitivity_entry.mojo
 +++ b/optimize/sensitivity_entry.mojo
-@@ -146,3 +146,3 @@
+@@ -204,3 +204,3 @@
                  start.append(tail[(b * rest if of_t0 else 0) + e])
--    var held = IvpHeld(lent != 0)
-+    var held = IvpHeld(False)  # SABOTAGE w1354-sensitivity-comes-home-gpu
+-    var held = StepperHeld[W](lent != 0)
++    var held = StepperHeld[W](False)  # SABOTAGE w1354-sensitivity-comes-home-gpu
      var start_at = Int(start.unsafe_ptr())

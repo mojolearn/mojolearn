@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A FORM GIVEN AS PROGRAMS, ON A MESH (lane S12, 2027-01-01): `FormRun`, one call's spaces, programs and lists of items over the arena of a
+"""A FORM GIVEN AS PROGRAMS, ON A MESH (lane S12, 2027-01-01): `FormRunOf`, one call's spaces, programs and lists of items over the arena of a
 finite element call (fem/run.mojo `FemRun`), and what is made of them: the residual, its derivative along a direction, its transposed
 product, its matrix, the gradients in everything it was made from. The steps are fem/form_cells.mojo's, the program's sweeps
 fem/form_program.mojo's.
@@ -117,10 +117,6 @@ struct FormMatrix(ImplicitlyCopyable, Movable):
         self.line = 0
         self.stored = 0
         self.indptr = 0
-
-
-#: of a float32 call
-comptime FormRun = FormRunOf[DType.float32]
 
 
 struct FormRunOf[W: DType](Movable):

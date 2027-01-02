@@ -46,7 +46,7 @@ from core.float_text import schema_infinity
 from core.int_sort import sort_ints
 from equations.asked import pivot_columns, root_of
 from equations.compiled import Compiled, program_written
-from equations.expr import EX_SYMBOL, Pool
+from equations.expr import EX_SYMBOL, Pool, product_apart
 from equations.orders import Orders
 from equations.structure import Structure, _blocks, _matched, _reached, _some_of, _unmatched
 from equations.system import Link, PORT_FLOW, PORT_INPUT, PORT_NONE, Symbol, System, VARIABLE
@@ -495,7 +495,7 @@ def _stable(last: Int, alpha: Float64, beta: Float64) -> List[Float64]:
     while len(weights) <= last:  # small-loop(the derivatives beyond the second)
         weights.append(1.0)
         for k in range(len(weights) - 2, 0, -1):  # small-loop(times d/dt + alpha)
-            weights[k] = weights[k - 1] + alpha * weights[k]
+            weights[k] = weights[k - 1] + product_apart(alpha, weights[k])  # (the same word on every host: equations/expr.mojo)
         weights[0] = alpha * weights[0]
     return weights^
 

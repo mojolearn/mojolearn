@@ -1063,12 +1063,17 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
     comptime if OPT_TABLE:
         from sequence.opt_table import opt_table_step
         var rows = List[Int64](capacity=3 * J)
+        # the first tensor's addresses, read once (one expression that reads two entries through the tuple `pg` is refused)
+        var p_first = pg[0][0]
+        var g_first = pg[1][0]
         while begins < J:  # small-loop(J: parameter tensors of the model): a row a run
             var run_words = 0
             var run_last = _run_from(pg[0], pg[1], sizes, begins, run_words)
             rows.append(Int64(off))
-            rows.append(Int64((pg[0][begins] - pg[0][0]) // 4))
-            rows.append(Int64((pg[1][begins] - pg[1][0]) // 4))
+            var p_run = pg[0][begins]
+            var g_run = pg[1][begins]
+            rows.append(Int64((p_run - p_first) // 4))
+            rows.append(Int64((g_run - g_first) // 4))
             off += run_words
             begins = run_last + 1
         if len(rows) > 3:
