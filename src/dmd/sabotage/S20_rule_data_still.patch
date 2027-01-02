@@ -1,6 +1,6 @@
 --- a/dmd/rules_reduced.mojo
 +++ b/dmd/rules_reduced.mojo
-@@ -314,3 +314,3 @@
+@@ -346,3 +346,3 @@
      var b = _as_pairs(s, s.hold(found))
 -    var moved = _real(s, _least(s, _as_pairs(s, known), _as_pairs(s, s.p.sub(even, known)), _as_pairs(s, right), b))
 +    var moved = _real(s, _least(s, _as_pairs(s, known), _as_pairs(s, s.p.sub(known, known)), _as_pairs(s, right), b))  # SABOTAGE S20-rule-data-still

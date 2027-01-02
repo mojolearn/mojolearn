@@ -6592,6 +6592,9 @@ dmd.galerkin_operators	H	shape	[e]	dmd/dmd_fn_entry.mojo	: (entries,), one or mo
 dmd.galerkin_operators	H_index	shape	[3,e]	dmd/dmd_fn_entry.mojo	: (entries,), one or more, and (3, entries)
 dmd.galerkin_operators	mean	shape	[m]	dmd/dmd_fn_entry.mojo	: it is one state, (
 dmd.galerkin_operators	test_basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	: they have one shape
+dmd.galerkin_operators	B	shape	[m,p]	dmd/dmd_fn_entry.mojo	 rows, and a column for each input
+dmd.galerkin_operators	c	shape	[m]	dmd/dmd_fn_entry.mojo	: it is a number for each number of a state, (
+dmd.galerkin_operators	->B	shape	[r,p]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("B"), [r, kit.c(made.b)], made.b)
 dmd.galerkin_operators	->c	shape	[r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("c"), [r], made.c)
 dmd.galerkin_operators	->A	shape	[r,r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("A"), [r, r], made.a)
 dmd.galerkin_operators	->H	shape	[r,pairs]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("H"), [r, kit.c(made.h)], made.h)

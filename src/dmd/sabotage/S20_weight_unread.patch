@@ -1,6 +1,6 @@
 --- a/dmd/reduced.mojo
 +++ b/dmd/reduced.mojo
-@@ -79,4 +79,4 @@
+@@ -86,4 +86,4 @@
      """W x: of a matrix, of a column of weights, or (-1) x itself."""
 -    if weight < 0:
 +    if weight < 0 or kit.r(weight) > 0:  # SABOTAGE S20-weight-unread: the products are taken without W

@@ -1,6 +1,6 @@
 --- a/dmd/rules_reduced.mojo
 +++ b/dmd/rules_reduced.mojo
-@@ -171,3 +171,3 @@
+@@ -185,3 +185,3 @@
      if _at(s, String("weight")):
 -        var w = s.arg(String("weight"))
 +        var w = s.hold(s.arg(String("weight")))  # SABOTAGE S20-rule-weight-still: the coordinates do not move with the weight
