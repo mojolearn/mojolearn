@@ -162,6 +162,7 @@ def _holds_rules(unit: Int) -> Bool:
       recsys                    the recommenders' (recsys/rule_rows_recsys.mojo)
       streaming                 the stream's models', windows' and bound's (streaming/rules_streaming.mojo)
       assimilation              the ensemble Kalman methods' and their taper's (assimilation/rules_ensemble.mojo)
+      continuation              a fold's and a Hopf point's (continuation/rules_continuation.mojo)
       pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)
       rl                        reinforcement learning's returns, targets, losses, values and environments (rl/rules_rl.mojo)
       tsml                      the time series functions' (tsml/rules_tsml.mojo)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LINEAR MODEL PREDICTIVE CONTROL, CONDENSED (lane w1296): x_(t+1) = A x_t + B u_t over a horizon of T stages, a quadratic cost and bounds, as
-one quadratic program in the controls, which optimize.solve_qp solves (control/linear_run.mojo `LibraryCall`), a plan a step of the closed loop.
+one quadratic program in the controls, which optimize.solve_qp solves (core/library_call.mojo `LibraryCall`), a plan a step of the closed loop.
 
   the states   (x_1 .. x_T) = Phi x_0 + Gamma u              Phi and Gamma: the response to a unit in each number of x_0 and of u
   minimize     1/2 u' H u + q' u,    H = Gamma' Q_ Gamma + R_,    q = Gamma' Q_ (Phi x_0 - x_ref) - R_ u_ref
@@ -20,7 +20,7 @@ SERIAL BY NATURE: a state follows from the one before it, a step of the loop fro
 the program over in float32, in device memory on a GPU. No state outside the call. UNSAFE MEMORY OPERATIONS: offsets inside the call's two
 arrays; the addresses of the caller's arrays, of the program's and of the answers."""
 from std.memory import bitcast, unsafe_memcpy
-from control.linear_run import LibraryCall, library_field
+from core.library_call import LibraryCall, library_field
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, dfma, dfrom_f32, dgt, dlt, dneg, dsub, dto_f32
 from core.device_lent import LentAnswers, answer_land, answer_words, device_view, lent_words
 from core.fn_f5_shared import f5_words32

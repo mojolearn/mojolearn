@@ -938,6 +938,12 @@ BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojol
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
 
+CONTINUATION (lane S18, 2027-01-01), one unit appended: `continuation`, the table `mojolearn.integrate.continuation.v1` (`continuation/`) and its
+rule. An edit under `continuation/` rebuilds continuation alone. It compiles `usermodel/` (the evaluator and the lowering),
+`optimize/record_slopes.mojo`, `sensitivity_program.mojo`, `fn_shared.mojo` and the new leaves `optimize/record_value.mojo` (moved out of
+`sindy/simulate.mojo`: an edit rebuilds sindy and continuation) and `core/library_call.mojo` (moved out of `control/linear_run.mojo`: control and
+continuation): an edit of one of those rebuilds one library more than before. Eigenvalues, integrations and Krylov solves are asked by name.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

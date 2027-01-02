@@ -121,6 +121,7 @@ from tsml.rules_tsml import rule_rows_tsml  # lane w1361
 from tsml.rule_rows_series import rule_rows_series  # lane w1393
 from streaming.rules_streaming import rule_rows_streaming
 from assimilation.rules_ensemble import rule_rows_ensemble  # lane S3
+from continuation.rules_continuation import rule_rows_continuation  # lane S18
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -328,6 +329,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_streaming(operation, ask, made):  # the stream's models', windows' and bound's (unit streaming)
         return
     if rule_rows_ensemble(operation, ask, made):  # the ensemble Kalman methods' and their taper's (unit assimilation)
+        return
+    if rule_rows_continuation(operation, ask, made):  # a fold's and a Hopf point's (unit continuation)
         return
     if _asked_of_classes(operation, ask, made):
         return

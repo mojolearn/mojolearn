@@ -12,48 +12,16 @@ from core.device_array_rule import device_lend_record, device_lend_word
 from core.device_lent import lent_home
 from core.fn_f5_shared import f5_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 from core.result_store import result_at, result_field
-from core.verify_c import (
-    VERIFY_C_VALUE_TREE, verify_c_free, verify_c_function_call, verify_c_function_find, verify_c_new, verify_c_result_free,
-)
+from core.verify_c import verify_c_free, verify_c_function_call, verify_c_function_find, verify_c_result_free
 from sindy.library import SindyLibrary, SindyTable
 from sindy.program import CONTROL_HELD, CONTROL_LINEAR, CONTROL_NONE, model_record
 from sindy.words import SC_MAP, SC_TURN
 from optimize.quad_words import QuadArgs
+from optimize.record_value import record_objective
 from optimize.word_column import WordColumn
 from usermodel.lower import UmRecord
-
-#: core/member_param_tree.mojo's node kinds
-comptime _TREE_LIST = 20
-comptime _TREE_TUPLE = 21
-
-
-def _record_value(record: UmRecord) -> SchemaValue:
-    """A program's record as the value of a UserObjective: the tuple (ints, floats, parameters), its nodes in order."""
-    var v = SchemaValue(VERIFY_C_VALUE_TREE, 0.0, String(""))
-    v.exact.append(Int64(_TREE_TUPLE | (3 << 8)))
-    v.exact.append(Int64(0))
-    v.numbers.append(0.0)
-    v.exact.append(Int64(_TREE_LIST | (len(record.ints) << 8)))
-    v.exact.append(Int64(0))
-    v.numbers.append(0.0)
-    for k in range(len(record.ints)):  # driver-loop: over a small program's words
-        v.exact.append(Int64(SCHEMA_VALUE_INT))
-        v.exact.append(record.ints[k])
-        v.numbers.append(Float64(Int(record.ints[k])))
-    for part in range(2):  # small-loop(the floats, the parameters)
-        var values = record.floats.copy() if part == 0 else record.params.copy()
-        v.exact.append(Int64(_TREE_LIST | (len(values) << 8)))
-        v.exact.append(Int64(0))
-        v.numbers.append(0.0)
-        for k in range(len(values)):  # driver-loop: over a small program's numbers
-            v.exact.append(Int64(SCHEMA_VALUE_FLOAT))
-            v.exact.append(Int64(0))
-            v.numbers.append(Float64(values[k]))
-    v.texts = List[String](length=len(v.numbers), fill=String(""))
-    return v^
-
 
 struct _Solver(Movable):
     """integrate.solve_ivp over one program: the function, the objective's state, and the settings that stay."""
@@ -67,11 +35,8 @@ struct _Solver(Movable):
 
     def __init__(out self, record: UmRecord, var method: String, rtol: Float64, atol: Float64) raises:
         self.function = verify_c_function_find(String("integrate.solve_ivp"))
-        var keys: List[String] = [String("program")]
-        var values = List[SchemaValue]()
-        values.append(_record_value(record))
         var family = 0
-        self.state = verify_c_new(String("UserObjective"), keys, values, family)
+        self.state = record_objective(record, family)
         self.family = family
         self.names = [String("fun"), String("method"), String("rtol"), String("atol")]
         self.settings = List[SchemaValue]()

@@ -27,7 +27,8 @@ pencil's are zeros of the system), the response margin searches, the singular va
 from checks.numerics import _nd_inf
 from control.answers import ControlAnswers
 from control.horizon import HW_A, HW_B, HW_CU, HW_CX, HW_P, HW_PLAN, HW_Q, HW_R, HW_UHI, HW_ULO, HW_UR, HW_X, HW_X0, HW_XHI, HW_XLO, HW_XR, HorizonAsk, HorizonRun
-from control.linear_run import LibraryCall, LinearRun
+from control.linear_run import LinearRun
+from core.library_call import LibraryCall
 from control.margins import stability_margins
 from control.reduction import REACHED_ALL, REACHED_NONE, reached_basis
 from control.sampling import sampled_method, sampled_step

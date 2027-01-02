@@ -35,3 +35,5 @@ neuralops.pino_init
 neuralops.pino_fit
 neuralops.pino_evaluate
 neuralops.pino_evaluate_backward
+integrate.continuation
+integrate.bifurcation_point
