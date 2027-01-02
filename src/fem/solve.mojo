@@ -30,7 +30,7 @@ FLOAT64 (lane S10d). u, R, the form and the factorization's vectors are float64 
 over |R|, its products are the float64 form's, rounded, and what its step leaves is the next R, made in float64. So a solve takes a Newton step more for every
 six digits or so, and its end is float64's. The adjoint's system (lane w1466) has no Newton step behind it: `_corrected` solves again for what the iteration
 left, g less the system's matrix times the sum so far, both float64 (iterative refinement: E. Carson, N. J. Higham, SIAM J. Sci. Comput. 40 (2018) A817), until that is
-rounding. linear_rtol is then judged on the float64 residual.
+rounding. linear_rtol is then judged on the float64 residual, and corrections that stop short of rounding are refused in words.
 
 CARE. Once a call: the analysis, every array. A step: one assembly or one Krylov solve, a few trial residuals, one read each. A Krylov iteration: two
 copies of n numbers, one mask and the assembly of a direction; nothing is allocated and nothing waits but the solver's own read.
@@ -79,6 +79,11 @@ comptime PRE_SPARSE = 3
 comptime _RESTART = 50
 #: the halvings of a step: 2^-12 of a Newton step that lowers nothing is the end of the search
 comptime _HALVINGS = 12
+#: the corrections of a float64 adjoint, the most: each at least halves what is left, and 2^-50 is below the 1e-15 they end at
+comptime _CORRECTIONS = 50
+#: 2^600 and 2^-600 as float64 words: a right side whose squares leave float64's range is solved for times one, and its solution taken times the other
+comptime _MORE = UInt64(0x6570000000000000)
+comptime _LESS = UInt64(0x1A70000000000000)
 
 
 struct FormFactor(Movable):
@@ -318,30 +323,60 @@ def system_solved[W: DType, //](mut system: FormSystem[W], b: Int, size: Float64
 
 def _corrected[W: DType, //](mut system: FormSystem[W], b: Int, rtol: Float64) raises -> Bool:
     """`system_solved` by a Krylov iteration where the solution is itself a float64 call's answer (module note FLOAT64): `system.answer` names it. False: what is left
-    of b is above rtol |b|. A round costs one iteration, one product and one read."""
+    of b is above rtol |b|. Raises where that is within rtol and yet not rounding: the corrections stopped because the iteration no longer solves for them,
+    and the answer may have no right digit. A round costs one iteration, one product and one read."""
     var n = system.form.unknowns
-    var size = system.form.norms(b, b, -1)[0]
-    if not (size <= 1.7e308):
-        return False
     var total = system.form.r.zero_numbers(n)
     var ahead = system.form.r.numbers(n)
     var rest = system.form.r.numbers(n)
-    var source = b
+    var fresh = system.form.r.numbers(n)
+    var right = b
+    var size = system.form.norms(b, b, -1)[0]
+    var again = 1.0  # the power of two that takes the solution back
+    if not (size >= 1e-100 and size <= 1e100):
+        # a square of it, or of what a correction leaves, may leave float64's range (or b is 0): the system is solved for b times a power of two, which is exact
+        var small = size < 1e-100
+        again = bitcast[DType.float64](_LESS if small else _MORE)
+        right = system.form.r.numbers(n)
+        system.form.step[FM_AXPY](n, 4 * n, b, total, right, _bits(bitcast[DType.float64](_MORE if small else _LESS)))
+        size = system.form.norms(right, right, -1)[0]
+        if not (size <= 1.7e308):
+            return False
+    var source = right
     var left = size
-    while left > 1e-15 * size:  # driver-loop: over the corrections, each made from what the last one left and at least halving it
+    var before = size
+    var gained = True
+    for _ in range(_CORRECTIONS):  # driver-loop: over the corrections, each made from what the last one left and at least halving it
+        if left <= 1e-15 * size:
+            break
         var solved = system_solved(system, source, left)
         system.form.step[FM_AXPY](n, 4 * n, system.answer, total, ahead, _bits(1.0))
         system.times(ahead, system.image)
-        system.form.step[FM_AXPY](n, 4 * n, system.image, b, rest, _bits(-1.0))
-        source = rest
-        var now = system.form.norms(rest, rest, -1)[0]
-        var gained = now <= 0.5 * left
-        if now < left:
+        system.form.step[FM_AXPY](n, 4 * n, system.image, right, fresh, _bits(-1.0))
+        var now = system.form.norms(fresh, fresh, -1)[0]
+        before = left
+        gained = now <= 0.5 * before
+        if now < before:
             swap(total, ahead)
             left = now
         if not gained or (not solved and left > rtol * size):  # (rounding is left, or the iteration does not solve this system)
             break
+        source = fresh
+        swap(rest, fresh)
+    if not gained and left > 1e-13 * size and left <= rtol * size:
+        # (at 1e-13 |b| the answer is that of a matrix 1e-13 away, which is all a factorization gives.) Above it: did the last correction solve its own system,
+        # its right side still at `source`? Then the sum's rounding is what is left; else the iteration is too weak for the system
+        system.times(system.answer, system.image)
+        system.form.step[FM_AXPY](n, 4 * n, system.image, source, fresh, _bits(-1.0))
+        if not (system.form.norms(fresh, fresh, -1)[0] <= 0.25 * before):
+            raise Error("RuntimeError: mojolearn.fem.solve_vjp: the linear iteration reached linear_rtol and not float64's digits: the system is too ill "
+                        + "conditioned for its float32 steps, and the gradient could be wrong in every digit; linear_solver='sparse' or a stronger "
+                        + "preconditioner solves it")
     system.answer = total
+    if again != 1.0:
+        var none = system.form.r.zero_numbers(n)
+        system.form.step[FM_AXPY](n, 4 * n, total, none, ahead, _bits(again))
+        system.answer = ahead
     return left <= rtol * size
 
 

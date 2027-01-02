@@ -127,7 +127,8 @@ answers float64. The default is float32, whose sums are float64 words too: what 
 `assemble_residual`, `assemble_jacobian`, `residual_jvp`, `solve`, `estimate_error` and `evaluate` take it, and the ways back `residual_vjp`, `solve_vjp` and
 `evaluate_vjp`: the state, the programs, the answers and the gradients are then float64. `solve`'s factorization is float64 between float64 vectors; a Krylov
 iteration stays float32 on the float64 residual divided by its norm, and Newton's next step takes what it leaves. In `solve_vjp`, which has no such step, the
-iteration is run again on the float64 residual of the transposed system until that is rounding, and `linear_rtol` is judged on it. A recording `Session` says so where it is asked to differentiate a float64 call.
+iteration is run again on the float64 residual of the transposed system until that is rounding, and `linear_rtol` is judged on it; a system too ill
+conditioned for that is refused in words, and `linear_solver='sparse'` solves it. A recording `Session` says so where it is asked to differentiate a float64 call.
 
 `fem.assemble_operator` answers the product G^T B G as a `LinearOperator`: G takes the unknowns to each cell's own (one 1 a
 row), B holds the cells' matrices side by side. No entry is sorted or added; the operator's products run on the device inside

@@ -1,7 +1,7 @@
 diff --git a/fem/solve.mojo b/fem/solve.mojo
 --- a/fem/solve.mojo
 +++ b/fem/solve.mojo
-@@ -508,5 +508,5 @@
+@@ -544,5 +544,5 @@
      var back = system.form.r.numbers(n)
      var nothing = system.form.r.zero_numbers(n)
 -    _stepped(system.form, system.answer, nothing, right, 1.0)

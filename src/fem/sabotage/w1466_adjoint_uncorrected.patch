@@ -1,12 +1,12 @@
 diff --git a/fem/solve.mojo b/fem/solve.mojo
 --- a/fem/solve.mojo
 +++ b/fem/solve.mojo
-@@ -339,7 +339,7 @@
+@@ -359,7 +359,7 @@
          if now < left:
              swap(total, ahead)
              left = now
 -        if not gained or (not solved and left > rtol * size):  # (rounding is left, or the iteration does not solve this system)
 +        if not gained or not solved or left <= rtol * size:  # SABOTAGE (w1466-adjoint-uncorrected)
              break
-     system.answer = total
-     return left <= rtol * size
+         source = fresh
+         swap(rest, fresh)
