@@ -31,7 +31,7 @@ from core.d64_words import dsub, dw
 from core.device_lent import LentAnswers, device_view, lent_words, publish_words
 # an array of the call in the integration's word; re-exported under this name for the steppers' entries (lane w1471a: its body, which
 # stood here, is every family's with a `dtype`)
-from core.given_words import GivenWords as StepperGiven
+from core.given_words import NumbersInWord as StepperGiven
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray
 from optimize.device import OPT_TPB, _down_words, _gid, _grid, _opt_ctx, _up_i32

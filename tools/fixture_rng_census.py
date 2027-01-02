@@ -61,7 +61,7 @@ NOT_RNG = {
     ("holtwinters/impl/internal/hw_estimate.mojo", "_mix"),  # pinned a*x + (1-a)*y
     ("holtwinters/host/hw_oracle.mojo", "_mix"),            # pinned a*x + (1-a)*y
     ("core/dist_law_cells.mojo", "_mix"),                   # a mixture's weighted component value
-    ("core/resident_scope.mojo", "_mix"),                   # the resident stamp's multiply and rotate step
+    ("core/resident_kept.mojo", "_mix"),                    # the resident stamp's multiply and rotate step
     ("core/member_digest.mojo", "_values_hashed"),          # whether a class's digest covers its values
     ("core/msel_split_words.mojo", "msel_split_mix64"),     # the splitters' name for splitmix64_finalizer (it calls it)
     ("randstreams/numpy_pcg64.mojo", "_mix"),               # NumPy SeedSequence's mix

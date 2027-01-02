@@ -77,7 +77,7 @@ from core.member_schema_text import schema_float_repr
 from core.same_ints import same_ints
 from core.tensor_view import shape_text
 from core.device_write import on_device, DEVICE_ARRAY_BIT
-from core.given_words import GivenWords
+from core.given_words import NumbersInWord
 from core.device_result import DeviceAnswer  # lane w880: the answer to a lent input
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
@@ -380,8 +380,8 @@ def _transform(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raise
     for k in range(1, len(input.dims)):  # driver-loop: over the array's axes
         cols *= input.dims[k]
     var count = input.dims[0] * cols
-    var doubles = GivenWords[DType.uint64](input.address if wide else 0, count, q[unsafe_offset=_I_A_DTYPE], cols)
-    var singles = GivenWords[DType.float32](0 if wide else input.address, count, q[unsafe_offset=_I_A_DTYPE], cols)
+    var doubles = NumbersInWord[DType.uint64](input.address if wide else 0, count, q[unsafe_offset=_I_A_DTYPE], cols)
+    var singles = NumbersInWord[DType.float32](0 if wide else input.address, count, q[unsafe_offset=_I_A_DTYPE], cols)
     var given = doubles.address if wide else singles.address
     var handle = _run(fname, words^, dims, not real_out, pairs, given, a, q, program, wide)
     _ = doubles^  # the copy, read by the run, which waited

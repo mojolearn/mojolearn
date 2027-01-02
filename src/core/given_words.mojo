@@ -6,8 +6,8 @@ caller holds them, because the word is known to the entry and not to the core's 
 
 WHAT A FLOAT32 CALL OF A FLOAT64 OR INTEGER ARRAY GETS is what the core's admission gives (core/function_call.mojo `_admit_view`),
 by the same casts (core/admitted_input.mojo), one a call and not two: a float64 rounded, a value beyond float32's range refused in
-the admission's words, a whole number through float64 (core/classical_cast.mojo). Inside a caller-held resident scope the copy is the scope's
-(core/resident_scope.mojo `resident_conversion`), so a repeated call on the same array converts nothing.
+the admission's words, a whole number through float64 (core/classical_cast.mojo). Inside a caller-held resident scope the copy is
+the scope's (core/resident_kept.mojo `resident_conversion`), so a repeated call on the same array converts nothing.
 
 CARE: once an array a call; an array already in the word pays three compares. Outside every scope a converted one pays one
 named-slot probe and one atomic load. No state of its own: the scopes' table is a process-wide slot by its name, which a second
@@ -20,7 +20,7 @@ from core.host_finite_scan import host_all_finite_f64
 from core.lent_operand import LENT_RECAST, words_up
 from core.member_dtypes import MEMBER_C128, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.resident_scope import resident_conversion, resident_conversion_made
+from core.resident_kept import resident_conversion, resident_conversion_made
 from core.session_context import sequence_ctx
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -29,7 +29,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _OTHER_WIDTH = 1 | (1 << LENT_RECAST)
 
 
-struct GivenWords[W: DType](Movable):
+struct NumbersInWord[W: DType](Movable):
     """An array of the call in the word W (float32, or float64 as its 64 bits): itself where it holds that, else a copy made once
     where it lies, the host's over its workers, the device's by one launch. `address`: what the run reads; the value owns a copy of
     the call's own, so it is named again after the run."""

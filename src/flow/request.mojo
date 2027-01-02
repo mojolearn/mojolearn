@@ -16,7 +16,7 @@ from cde.request import Answers, all_finite, lead_of, same_shape
 from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, lent_marks, publish_words
 from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text
-from core.given_words import GivenWords
+from core.given_words import NumbersInWord
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.width_words import ugt, ult, unum, upos_inf
@@ -74,7 +74,7 @@ def asks_wide(q: F5IntPtr) -> Bool:
 struct Given[W: DType](Movable):
     """One array of a call in its word W. The value owns what a conversion made, so it is named again after the run that reads it."""
 
-    var held: GivenWords[Self.W]
+    var held: NumbersInWord[Self.W]
     var address: Int  # 0: not given
     var shape: List[Int]
     var there: Bool
@@ -89,7 +89,7 @@ struct Given[W: DType](Movable):
             self.there = on_device(q[unsafe_offset=I_DTYPE + k])
             self.count = f5_count(self.shape)
         var wide = self.count // self.shape[0] if len(self.shape) > 0 and self.shape[0] > 0 else 1
-        self.held = GivenWords[Self.W](a[unsafe_offset=k], self.count, q[unsafe_offset=I_DTYPE + k], wide)
+        self.held = NumbersInWord[Self.W](a[unsafe_offset=k], self.count, q[unsafe_offset=I_DTYPE + k], wide)
         self.address = self.held.address
 
     def checked(self, name: String, where: String, signed: Bool) raises:
