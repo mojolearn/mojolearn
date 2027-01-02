@@ -174,13 +174,13 @@ def variational_open(q: Int, a: QuadArgs, w: WordP):
 
 @always_inline
 def variational_judge(q: Int, a: QuadArgs, w: WordP):
-    """VC_JUDGE. Window q ends where its gradient is at most tol of the first one. i0 .. i2 as VC_OPEN's, i3 tol^2."""
+    """VC_JUDGE. Window q ends where its gradient is at most tol of the first one, or none to speak of. i0 .. i2 as VC_OPEN's, i3 tol^2, i4 the floor."""
     var own = a.i2 + q * WS_LEN
     var slope = _folded(w, a.i0 + q * a.i1, a.i1)
     w[unsafe_offset=own + WS_SLOPE] = slope
     if w[unsafe_offset=own + WS_ON] == D64_ZERO:
         return
-    if dle(slope, dmul(w[unsafe_offset=a.i3], w[unsafe_offset=own + WS_FIRST])):
+    if dle(slope, dmax(dmul(w[unsafe_offset=a.i3], w[unsafe_offset=own + WS_FIRST]), w[unsafe_offset=a.i4])):
         w[unsafe_offset=own + WS_ON] = D64_ZERO
         w[unsafe_offset=own + WS_STATUS] = dfrom_int(VS_SETTLED)
 

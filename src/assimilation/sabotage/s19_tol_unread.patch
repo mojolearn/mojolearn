@@ -3,6 +3,6 @@ diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mo
 +++ b/assimilation/variational_run.mojo
 @@ -465,3 +465,3 @@
      def _judged(self) -> QuadArgs:
--        return QuadArgs(self.sweep.parts, self.sweep.runs, self.ws, K_TOL)
-+        return QuadArgs(self.sweep.parts, self.sweep.runs, self.ws, K_INNER)  # SABOTAGE (s19-tol-unread)
+-        return QuadArgs(self.sweep.parts, self.sweep.runs, self.ws, K_TOL, K_FLOOR)
++        return QuadArgs(self.sweep.parts, self.sweep.runs, self.ws, K_INNER, K_FLOOR)  # SABOTAGE (s19-tol-unread)
 

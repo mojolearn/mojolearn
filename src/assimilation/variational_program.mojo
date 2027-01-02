@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A CALLER'S PROGRAM, ITS TANGENT AND ITS ADJOINT at every member of a launch (assimilation/programs.mojo has its values and its pulls): what variational
-assimilation asks of the model and of the observation. The state is in float64; no Jacobian of a program is ever made.
+assimilation asks of the model and of the observation. The state is in float64; of a program that the library evaluates itself no Jacobian is ever made.
 
   value    f(x)
   push     J(x) v, the tangent-linear model: one forward sweep

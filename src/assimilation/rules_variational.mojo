@@ -147,9 +147,13 @@ struct VariationalRules(RuleFamily):
         """What a refusal adds. Error path only."""
         if name == "statespace.three_d_var" or name == "statespace.four_d_var":
             return String(". Its rule serves x and states, in the observations, initial_state_mean, initial_ensemble, the covariances and args, the observations "
-                          + "and initial_state_mean tensors; covariance_directions, the distances of a localization and the record of the steps have none")
+                          + "and initial_state_mean tensors. covariance_products have none: they are the inverse of the cost's second derivative, whose own derivative "
+                          + "is a third one of the model; nor have the distances of a localization, model_errors, the costs and the record of the steps")
+        if name == "statespace.four_d_var_vjp":  # (behind the ensemble family's words on a gradient's gradient)
+            return String(": it would take third derivatives of the model and of the observation")
         if name == "statespace.four_d_var_cost":
-            return String(". Its rule serves the cost in control; a call with jac=True answers that gradient itself")
+            return String(". Its rule serves the cost in control, once: a call with jac=True answers that gradient itself, and four_d_var with method='newton' "
+                          + "uses the cost's second derivative")
         return String("")
 
     @staticmethod

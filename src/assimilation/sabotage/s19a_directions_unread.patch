@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -370,3 +370,3 @@
+         c.load(g.args, t.args.address, t.args_rows * t.args_count, True, t.args.there)
+-        c.load(self.directions, t.directions.address, t.count * t.n, True, t.directions.there)
++        c.put(self.directions, List[UInt64](length=t.count * t.n, fill=UInt64(0)))  # SABOTAGE (s19a-directions-unread)
+         var r = t.r

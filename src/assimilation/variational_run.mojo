@@ -30,7 +30,7 @@ from std.math import ceildiv
 from assimilation.run import EnsembleRoots
 from assimilation.table import EnsembleTable, placed
 from assimilation.variational_sweep import (
-    K_EXACT, K_INNER, K_LESS, K_LEVEL, K_ONE, K_RADIUS, K_TOL, VariationalGround, VariationalSweep, VariationalTask, roots_of, told_count,
+    K_EXACT, K_FLOOR, K_INNER, K_LESS, K_LEVEL, K_ONE, K_RADIUS, K_TOL, VariationalGround, VariationalSweep, VariationalTask, roots_of, told_count,
 )
 from assimilation.variational_words import (
     CS_BENT, CS_LEN, DOT_RUN, VC_COST, VC_DOT, VC_JUDGE, VC_LENGTH, VC_MOVE, VC_OPEN, VC_TAKE, VC_TRY, VM_NEWTON, WS_FIRST, WS_LEFT, WS_LEN, WS_ON,
@@ -45,9 +45,9 @@ from optimize.word_column import WordColumn
 from optimize.word_given import WordGiven
 
 comptime _MOST_WORDS = 1 << 33
-#: the lengths tried of a step, each a quarter of the one before: 4^-12 is 6e-8; after them none
+#: the lengths tried of a step, each a quarter of the one before: the last is 4^-11, 2.4e-7; after them none
 comptime _LENGTHS = 12
-#: the products a system of a gradient or of the covariance may take: in exact arithmetic one more than the observations' rank
+#: the products a system of a gradient or of the covariance may take, or inner_max_iter where that is more: in exact arithmetic one more than the observations' rank
 comptime _MOST_EXACT = 1000
 
 
@@ -348,7 +348,6 @@ struct VariationalRun(Movable):
                         + "fewer windows or directions, a radius without an ensemble, or a call each")
         return self.ground.room.total
 
-    # ---------------------------------------------------------------- the beginning
     def begin[C: WordColumn](mut self, mut c: C) raises:
         """The arrays on the column, the programs, the covariances' roots and the members' deviations."""
         var plans = List[UInt64]()
@@ -361,14 +360,15 @@ struct VariationalRun(Movable):
         var single = self.sweep.calls()
         var tol = max(t.tol, 1.0e-5) if single else t.tol
         var inner = max(t.inner_tol, 1.0e-6) if single else t.inner_tol
-        var exact = 1.0e-5 if single else 1.0e-11
-        c.put(0, [dw(1.0), dw(tol * tol), dw(inner * inner), dw(1.0e-6 if single else 1.0e-12), dw(exact * exact), dw(t.radius), dw(-1.0)])
+        var floor = (1.0e-12 if single else 1.0e-24) if t.transform else 0.0  # (assimilation/variational_sweep.mojo K_FLOOR)
+        c.put(0, [dw(1.0), dw(tol * tol), dw(inner * inner), dw(1.0e-6 if single else 1.0e-12), dw(1.0e-10 if single else 1.0e-22), dw(t.radius), dw(-1.0), dw(floor)])
         c.put(g.table.at, g.table.words.copy())
         c.load(self.mean, t.mean.address, (1 if t.mean_shared else t.windows) * t.n, True, t.mean.there)
         for k in range(len(self.begun)):  # small-loop(the rows of a call's beginning)
             g.table.run(c, self.begun[k])
         c.load(self.seen, t.x.address, t.windows * t.cycles * t.steps * t.m, True, t.x.there)
         c.load(g.args, t.args.address, t.args_rows * t.args_count, True, t.args.there)
+        c.load(self.directions, t.directions.address, t.count * t.n, True, t.directions.there)
         var r = t.r
         var b = t.b
         var q = t.q
@@ -463,7 +463,7 @@ struct VariationalRun(Movable):
         return told_count[C](c, self.sweep.told)
 
     def _judged(self) -> QuadArgs:
-        return QuadArgs(self.sweep.parts, self.sweep.runs, self.ws, K_TOL)
+        return QuadArgs(self.sweep.parts, self.sweep.runs, self.ws, K_TOL, K_FLOOR)
 
     def assimilate[C: WordColumn](mut self, mut c: C, cycle: Int) raises:
         """The least cost of one cycle's windows: z the controls, x the trajectory, ws the record."""
@@ -533,8 +533,8 @@ struct VariationalRun(Movable):
             raise Error("ValueError: " + self.ground.task.where + ": the cost bends down at the analysis, which is then not where it is least: it has no "
                         + "covariance and no gradient there")
         if sweep.going[C](c, self.ground) > 0:
-            raise Error("ValueError: " + self.ground.task.where + ": the linear systems at the analysis have not settled after " + String(_MOST_EXACT)
-                        + " products: the observations' errors are very small beside the background's, or the model is replayed in single precision")
+            raise Error("ValueError: " + self.ground.task.where + ": the linear systems at the analysis have not settled after "
+                        + String(max(_MOST_EXACT, self.ground.task.inner)) + " products: raise inner_max_iter, or give the observations larger errors")
 
     def covariance[C: WordColumn](mut self, mut c: C) raises:
         """The products of the analysis' covariance with the directions, at the spread sweep's dx, by window and direction."""
@@ -547,7 +547,7 @@ struct VariationalRun(Movable):
         s.linearize[C](c, self.ground)
         table.run(c, s.t_blank_z, to=s.r)
         s.fall[C](c, self.ground, s.lam, s.r)
-        s.solve[C](c, self.ground, self.ground.task.method == VM_NEWTON, K_EXACT, _MOST_EXACT)
+        s.solve[C](c, self.ground, self.ground.task.method == VM_NEWTON, K_EXACT, max(_MOST_EXACT, self.ground.task.inner))
         self._solved[C](c, s)
         s.rise[C](c, self.ground, s.d)
 
@@ -565,9 +565,9 @@ struct VariationalRun(Movable):
     def backward[C: WordColumn](mut self, mut c: C) raises:
         """The gradients, after `forward`, of a number whose gradient in the states stands at `given`."""
         var numbers = self.records[C](c)
-        var near = 1.0e-8 if self.sweep.calls() else 1.0e-12
+        var near = 1.0e-8 if self.sweep.calls() else 1.0e-12  # (squared; of the first slope, or of a standard deviation of the background: K_FLOOR)
         for k in range(self.ground.task.cycles * self.ground.task.windows):  # small-loop(the windows)
-            if not (numbers[k * WS_LEN + WS_SLOPE] <= near * numbers[k * WS_LEN + WS_FIRST]):
+            if not (numbers[k * WS_LEN + WS_SLOPE] <= near * max(numbers[k * WS_LEN + WS_FIRST], 1.0 if self.ground.task.transform else 0.0)):
                 raise Error("ValueError: " + self.ground.task.where + ": the analysis has a gradient where the cost is at its least, and the steps made have not "
                             + "come there: raise max_iter or inner_max_iter, or lower tol")
         var W = self.ground.task.windows
@@ -587,7 +587,7 @@ struct VariationalRun(Movable):
             self.sweep.back[C](c, self.ground, self.mu, False, to_args)
             self.ground.table.run(c, self.sweep.t_blank_z, to=self.sweep.r)
             self.sweep.fall[C](c, self.ground, self.mu, self.sweep.r)
-            self.sweep.solve[C](c, self.ground, True, K_EXACT, _MOST_EXACT)
+            self.sweep.solve[C](c, self.ground, True, K_EXACT, max(_MOST_EXACT, self.ground.task.inner))
             self._solved[C](c, self.sweep)
             # ---- what moves with the answer: the exact product along it, with args' part taken off
             self.sweep.tangent[C](c, self.ground, self.sweep.d)

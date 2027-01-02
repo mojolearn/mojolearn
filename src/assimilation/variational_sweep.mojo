@@ -11,7 +11,6 @@ so that the background's part of the cost is half the square of z, whatever the 
 `rise` takes a control to the state at the start, `fall` is its transpose; `tangent` goes on through the model and the observation, `back` and `adjoint` are
 theirs. A sweep holds Q systems that go in step: the windows, or, for the covariance's products, the windows times the directions. Arrays by step have the
 step first: (T, Q, n), so the observations of every step are one launch.
-
 State: none. Lifetimes: the programs' sessions belong to the call (`close`)."""
 from std.math import ceildiv
 from assimilation.run import EnsembleRoom, EnsembleRoots
@@ -35,7 +34,8 @@ comptime K_LEVEL = 3        # what rounding may add to a cost, a part of it
 comptime K_EXACT = 4        # the tolerance of the systems of a gradient, squared
 comptime K_RADIUS = 5
 comptime K_LESS = 6         # -1
-comptime K_LEN = 7
+comptime K_FLOOR = 7        # squared: a slope that is none. z counts standard deviations of the background and the cost bends by 1 at least, so z is no further off
+comptime K_LEN = 8
 
 
 struct VariationalTask(Movable):

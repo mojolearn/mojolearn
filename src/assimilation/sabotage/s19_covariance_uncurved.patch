@@ -3,6 +3,6 @@ diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mo
 +++ b/assimilation/variational_run.mojo
 @@ -549,3 +549,3 @@
          s.fall[C](c, self.ground, s.lam, s.r)
--        s.solve[C](c, self.ground, self.ground.task.method == VM_NEWTON, K_EXACT, _MOST_EXACT)
-+        s.solve[C](c, self.ground, False, K_EXACT, _MOST_EXACT)  # SABOTAGE (s19-covariance-uncurved)
+-        s.solve[C](c, self.ground, self.ground.task.method == VM_NEWTON, K_EXACT, max(_MOST_EXACT, self.ground.task.inner))
++        s.solve[C](c, self.ground, False, K_EXACT, max(_MOST_EXACT, self.ground.task.inner))  # SABOTAGE (s19-covariance-uncurved)
          self._solved[C](c, s)
