@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 193162416228396011
+const schemaHash int64 = 353114948726556295
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2334,7 +2334,7 @@ type SLearner struct {
 type SLearnerParams struct {
 	OverallModel Opt[Value]  `ml:"overall_model"` // The outcome model: any regressor, a pipeline or a search included; None is LinearRegression(). Default: None.
 	Categories   Opt[Value]  `ml:"categories"`    // The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: 'auto'.
-	AllowMissing Opt[bool]   `ml:"allow_missing"` // Must be False. Default: False.
+	AllowMissing Opt[bool]   `ml:"allow_missing"` // Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Default: False.
 	Device       Opt[string] `ml:"device"`        // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'. Default: None.
 }
 type SLearnerFitArgs struct {
@@ -2526,7 +2526,7 @@ type TLearner struct {
 type TLearnerParams struct {
 	Models       Opt[Value]  `ml:"models"`        // Outcome models: any regressor, a pipeline or a search included, for every arm, or a list of them, one for each treatment, the control's first; None is LinearRegression(). Default: None.
 	Categories   Opt[Value]  `ml:"categories"`    // The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: 'auto'.
-	AllowMissing Opt[bool]   `ml:"allow_missing"` // Must be False. Default: False.
+	AllowMissing Opt[bool]   `ml:"allow_missing"` // Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Default: False.
 	Device       Opt[string] `ml:"device"`        // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'. Default: None.
 }
 type TLearnerFitArgs struct {
@@ -2719,7 +2719,7 @@ type XLearnerParams struct {
 	CateModels      Opt[Value]  `ml:"cate_models"`      // Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the control's first; None uses models. Default: None.
 	PropensityModel Opt[Value]  `ml:"propensity_model"` // Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel; None is LogisticRegression(). Default: None.
 	Categories      Opt[Value]  `ml:"categories"`       // The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: 'auto'.
-	AllowMissing    Opt[bool]   `ml:"allow_missing"`    // Must be False. Default: False.
+	AllowMissing    Opt[bool]   `ml:"allow_missing"`    // Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Default: False.
 	Device          Opt[string] `ml:"device"`           // Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'. Default: None.
 }
 type XLearnerFitArgs struct {
@@ -5290,7 +5290,7 @@ func (e *LearningRateTable) Call(opts ...CallOption) (Outputs, error) {
 
 var learningRateTableInfo = &estimatorInfo{name: "LearningRateTable", params: paramsOf[LearningRateTableParams], wrap: wrapAs[LearningRateTable], fit: nil, methods: []*methodInfo{learningRateTableCallMethod}, attributes: []string{}}
 
-// Coordinator is Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device.
+// Coordinator is Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device: each step one copy there for every shard and one back for the sum. With chained=True the workers add them and it copies none.
 //
 // Make it with NewCoordinator; its parameters are the fields of CoordinatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreCoordinator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Coordinator (no LoadCoordinator): its MarshalBinary and WriteFile are refused in the core's words.
 type Coordinator struct {
@@ -5382,7 +5382,7 @@ func (e *Coordinator) BoundPort() (int64, error) {
 
 var coordinatorInfo = &estimatorInfo{name: "Coordinator", params: paramsOf[CoordinatorParams], wrap: wrapAs[Coordinator], fit: nil, methods: []*methodInfo{coordinatorRunMethod, coordinatorDrainEventsMethod}, attributes: []string{"bound_port"}}
 
-// Worker is One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host.
+// Worker is One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host: each step copies every shard's gradient from the device once (with chained=True the running sum alone), the summed gradient to it once, and the new state back once to be hashed.
 //
 // Make it with NewWorker; its parameters are the fields of WorkerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreWorker makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Worker (no LoadWorker): its MarshalBinary and WriteFile are refused in the core's words.
 type Worker struct {
@@ -9978,7 +9978,7 @@ var tfidfVectorizerFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutp
 
 var tfidfVectorizerInfo = &estimatorInfo{name: "TfidfVectorizer", params: paramsOf[TfidfVectorizerParams], wrap: wrapAs[TfidfVectorizer], fit: tfidfVectorizerFitMethod, methods: []*methodInfo{tfidfVectorizerFitMethod, tfidfVectorizerTransformMethod, tfidfVectorizerFitTransformMethod, tfidfVectorizerInverseTransformMethod, tfidfVectorizerGetFeatureNamesOutMethod}, attributes: []string{"vocabulary_", "fixed_vocabulary_", "idf_"}}
 
-// HashingVectorizer is Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
+// HashingVectorizer is Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host; for a norm the counts go to a GPU once a call and the values come back once. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
 //
 // Make it with NewHashingVectorizer; its parameters are the fields of HashingVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHashingVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHashingVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHashingVectorizer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHashingVectorizerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type HashingVectorizer struct {
@@ -10158,7 +10158,7 @@ var tfidfTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_na
 
 var tfidfTransformerInfo = &estimatorInfo{name: "TfidfTransformer", params: paramsOf[TfidfTransformerParams], wrap: wrapAs[TfidfTransformer], fit: tfidfTransformerFitMethod, methods: []*methodInfo{tfidfTransformerFitMethod, tfidfTransformerTransformMethod, tfidfTransformerFitTransformMethod, tfidfTransformerGetFeatureNamesOutMethod}, attributes: []string{"idf_", "n_features_in_"}}
 
-// FeatureHasher is Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host.
+// FeatureHasher is Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host; nothing is copied to a device.
 //
 // Make it with NewFeatureHasher; its parameters are the fields of FeatureHasherParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFeatureHasher checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFeatureHasher makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadFeatureHasher makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadFeatureHasherFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 type FeatureHasher struct {
@@ -10250,7 +10250,7 @@ var featureHasherFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput
 
 var featureHasherInfo = &estimatorInfo{name: "FeatureHasher", params: paramsOf[FeatureHasherParams], wrap: wrapAs[FeatureHasher], fit: featureHasherFitMethod, methods: []*methodInfo{featureHasherFitMethod, featureHasherTransformMethod, featureHasherFitTransformMethod}, attributes: []string{}}
 
-// DictVectorizer is Transform lists of feature-value mappings to vectors. The mappings are read on the host.
+// DictVectorizer is Transform lists of feature-value mappings to vectors. The mappings are read on the host; nothing is copied to a device.
 //
 // Make it with NewDictVectorizer; its parameters are the fields of DictVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDictVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDictVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDictVectorizer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDictVectorizerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -19422,7 +19422,7 @@ func (e *LanguageModelConfig) ParameterShapeEnds() ([]int64, error) {
 
 var languageModelConfigInfo = &estimatorInfo{name: "LanguageModelConfig", params: paramsOf[LanguageModelConfigParams], wrap: wrapAs[LanguageModelConfig], fit: nil, methods: []*methodInfo{languageModelConfigToDictMethod, languageModelConfigParameterRegistryMethod}, attributes: []string{"n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes", "_parameter_shape_ends"}}
 
-// LanguageModelTrainer is FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host.
+// LanguageModelTrainer is FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host: the parameters go to a GPU once, when training starts, and each step sends its token ids and brings its loss back. The state stays on the device until it is read or saved (with schedule='offload' it is kept on the host).
 //
 // Make it with NewLanguageModelTrainer; its parameters are the fields of LanguageModelTrainerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLanguageModelTrainer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LanguageModelTrainer (no LoadLanguageModelTrainer): its MarshalBinary and WriteFile are refused in the core's words.
 //
@@ -20834,7 +20834,7 @@ func (e *CausalLM) Config() (JSON, error) { return attributeJSON(modelOf(e), "co
 
 var causalLMInfo = &estimatorInfo{name: "CausalLM", params: paramsOf[CausalLMParams], wrap: wrapAs[CausalLM], fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMVendorUsedMethod, causalLMNumericModeUsedMethod, causalLMCheckMethod, causalLMBlocksMethod, causalLMToTextMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
-// CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.
+// CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are held on the host: each call that decodes on a GPU copies them there once and back once, however many tokens it makes.
 //
 // Make it with NewCausalLMState; its parameters are the fields of CausalLMStateParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreCausalLMState makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CausalLMState (no LoadCausalLMState): its MarshalBinary and WriteFile are refused in the core's words.
 type CausalLMState struct {
@@ -20972,7 +20972,7 @@ func (e *CausalLMState) NLayers() (int64, error) {
 
 var causalLMStateInfo = &estimatorInfo{name: "CausalLMState", params: paramsOf[CausalLMStateParams], wrap: wrapAs[CausalLMState], fit: nil, methods: []*methodInfo{causalLMStateLoadLayersMethod, causalLMStateLayerStateMethod, causalLMStateSetLayerStateMethod, causalLMStateToTextMethod}, attributes: []string{"batch_size", "max_tokens", "positions", "n_layers"}}
 
-// GenerationStream is A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host.
+// GenerationStream is A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host; on a GPU a read copies the decode state there once and back once, so a few long reads move less than many short ones.
 //
 // Make it with NewGenerationStream; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGenerationStream checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGenerationStream makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GenerationStream (no LoadGenerationStream): its MarshalBinary and WriteFile are refused in the core's words.
 type GenerationStream struct {
@@ -22350,7 +22350,7 @@ func (e *TokenizedCorpus) ContentSha256() (string, error) {
 
 var tokenizedCorpusInfo = &estimatorInfo{name: "TokenizedCorpus", wrap: wrapAs[TokenizedCorpus], fit: nil, methods: []*methodInfo{tokenizedCorpusTokenizerMethod, tokenizedCorpusBatchesMethod}, attributes: []string{"n_vocab", "tokens_dir", "vocabulary_path", "vocabulary", "manifest", "_content_sha256"}}
 
-// TokenBatches is Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host.
+// TokenBatches is Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host, where the batches are answered; nothing is copied to a device.
 //
 // Make it with NewTokenBatches; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreTokenBatches makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TokenBatches (no LoadTokenBatches): its MarshalBinary and WriteFile are refused in the core's words.
 type TokenBatches struct {
@@ -28824,7 +28824,7 @@ func (e *Mamba2State) BufferedTokens() (int64, error) {
 
 var mamba2StateInfo = &estimatorInfo{name: "Mamba2State", params: paramsOf[Mamba2StateParams], wrap: wrapAs[Mamba2State], fit: nil, methods: []*methodInfo{}, attributes: []string{"conv_window", "h", "buffer_xbc", "buffer_dtraw", "buffered_tokens"}}
 
-// Mamba3State is Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
+// Mamba3State is Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close().
 //
 // Make it with NewMamba3State; its parameters are the fields of Mamba3StateParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMamba3State makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Mamba3State (no LoadMamba3State): its MarshalBinary and WriteFile are refused in the core's words.
 type Mamba3State struct {
@@ -28926,7 +28926,7 @@ var mamba3StateSetInputStatesMethod = &methodInfo{name: "set_input_states", op: 
 
 var mamba3StateInfo = &estimatorInfo{name: "Mamba3State", params: paramsOf[Mamba3StateParams], wrap: wrapAs[Mamba3State], fit: nil, methods: []*methodInfo{mamba3StateSetInputStatesMethod}, attributes: []string{"theta", "h", "buffer_qrot", "buffer_krot", "buffer_v", "buffer_dt", "buffer_sig", "buffer_adt", "pending_k", "pending_v", "buffered_tokens", "pending"}}
 
-// TransformerState is KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
+// TransformerState is KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close().
 //
 // Make it with NewTransformerState; its parameters are the fields of TransformerStateParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreTransformerState makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TransformerState (no LoadTransformerState): its MarshalBinary and WriteFile are refused in the core's words.
 type TransformerState struct {
@@ -42068,6 +42068,47 @@ func (e *Sequential) Equilibrium(opts ...CallOption) (*Sequential, error) {
 	return selfOr(e, modelOf(e).callSelf(sequentialEquilibriumMethod, nil, nil, opts))
 }
 
+// SpectralConv2d: Append a 2-D spectral convolution (a Fourier neural operator layer) over
+// (channels, height, width) samples: a 2-D Fourier transform, a learned complex weight to
+// `out_channels` on the frequencies 0 to `modes1` - 1 and -`modes1` to -1 of the height by 0 to
+// `modes2` - 1 of the width, and the inverse transform. The weight has shape (in_channels,
+// out_channels, 2 * modes1, modes2, 2), real and imaginary parts last, as
+// mojolearn.neuralops.spectral_conv2d takes it. Returns the model. Example: modes1 = modes2 = 1 and
+// the weight 1 on the frequency (0, 0) alone answer the mean of the field at every point.
+//
+// Keyword options (Keyword(name, value)):
+//   - out_channels: Channels of the output (required).
+//   - modes1: The frequencies kept of each sign along the height, at most half its points
+//     (required).
+//   - modes2: The frequencies kept along the width, at most half its points (required).
+//
+// SpectralConv2d runs the Python method spectral_conv2d; it returns the model itself (Python's `return self`).
+func (e *Sequential) SpectralConv2d(outChannels Value, modes1 Value, modes2 Value, opts ...CallOption) (*Sequential, error) {
+	return selfOr(e, modelOf(e).callSelf(sequentialSpectralConv2dMethod, nil, nil, append([]CallOption{Keyword("out_channels", outChannels), Keyword("modes1", modes1), Keyword("modes2", modes2)}, opts...)))
+}
+
+// SpectralConv3d: Append a 3-D spectral convolution (a Fourier neural operator layer) over
+// (channels, depth, height, width) samples: a 3-D Fourier transform, a learned complex weight to
+// `out_channels` on `modes1` frequencies of each sign of the depth by `modes2` of each sign of the
+// height by the first `modes3` of the width, and the inverse transform. The weight has shape
+// (in_channels, out_channels, 2 * modes1, 2 * modes2, modes3, 2), real and imaginary parts last, as
+// mojolearn.neuralops.spectral_conv3d takes it. Returns the model. Example: modes1 = modes2 =
+// modes3 = 1 and the weight 1 on the frequency (0, 0, 0) alone answer the mean of the field at
+// every point.
+//
+// Keyword options (Keyword(name, value)):
+//   - out_channels: Channels of the output (required).
+//   - modes1: The frequencies kept of each sign along the depth, at most half its points
+//     (required).
+//   - modes2: The frequencies kept of each sign along the height, at most half its points
+//     (required).
+//   - modes3: The frequencies kept along the width, at most half its points (required).
+//
+// SpectralConv3d runs the Python method spectral_conv3d; it returns the model itself (Python's `return self`).
+func (e *Sequential) SpectralConv3d(outChannels Value, modes1 Value, modes2 Value, modes3 Value, opts ...CallOption) (*Sequential, error) {
+	return selfOr(e, modelOf(e).callSelf(sequentialSpectralConv3dMethod, nil, nil, append([]CallOption{Keyword("out_channels", outChannels), Keyword("modes1", modes1), Keyword("modes2", modes2), Keyword("modes3", modes3)}, opts...)))
+}
+
 var sequentialLayersMethod = &methodInfo{name: "layers", op: opTransform, fitOutput: 0, query: 107, takesY: false, noX: true, result: true}
 
 // Layers: The model's layers in order, as a list with one tuple per layer: (name, arg0, arg1,
@@ -42867,6 +42908,8 @@ var sequentialPixelShuffleMethod = &methodInfo{name: "pixel_shuffle", op: opTran
 var sequentialPixelUnshuffleMethod = &methodInfo{name: "pixel_unshuffle", op: opTransform, fitOutput: 0, query: 106, takesY: false, noX: true, result: false, self: true}
 var sequentialQuadraticProgramMethod = &methodInfo{name: "quadratic_program", op: opTransform, fitOutput: 0, query: 131, takesY: false, noX: true, result: false, args: argsOf[SequentialQuadraticProgramArgs], self: true}
 var sequentialEquilibriumMethod = &methodInfo{name: "equilibrium", op: opTransform, fitOutput: 0, query: 132, takesY: false, noX: true, result: false, args: argsOf[SequentialEquilibriumArgs], self: true}
+var sequentialSpectralConv2dMethod = &methodInfo{name: "spectral_conv2d", op: opTransform, fitOutput: 0, query: 133, takesY: false, noX: true, result: false, self: true}
+var sequentialSpectralConv3dMethod = &methodInfo{name: "spectral_conv3d", op: opTransform, fitOutput: 0, query: 134, takesY: false, noX: true, result: false, self: true}
 var sequentialConfigureMethod = &methodInfo{name: "configure", op: opTransform, fitOutput: 0, query: 108, takesY: false, noX: true, result: false, args: argsOf[SequentialConfigureArgs], self: true}
 var sequentialPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[SequentialPredictArgs]}
 var sequentialPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[SequentialPredictProbaArgs]}
@@ -42874,7 +42917,7 @@ var sequentialAppendMethod = &methodInfo{name: "append", op: opTransform, fitOut
 var sequentialTrainMethod = &methodInfo{name: "train", op: opTransform, fitOutput: 0, query: 128, takesY: false, noX: true, result: false, args: argsOf[SequentialTrainArgs], self: true}
 var sequentialEvalMethod = &methodInfo{name: "eval", op: opTransform, fitOutput: 0, query: 129, takesY: false, noX: true, result: false, self: true}
 
-var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialSparsemaxMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialQuadraticProgramMethod, sequentialEquilibriumMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialBackwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
+var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialSparsemaxMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialQuadraticProgramMethod, sequentialEquilibriumMethod, sequentialSpectralConv2dMethod, sequentialSpectralConv3dMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialBackwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
 
 // Session is Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each. An array given to `tensor` is read on the host, one copy to the device; `numpy` is one copy back.
 //
@@ -51134,7 +51177,7 @@ func (e *GraphIR) Source() (string, error) { return attributeText(modelOf(e), "s
 
 var graphIRInfo = &estimatorInfo{name: "GraphIR", wrap: wrapAs[GraphIR], fit: nil, methods: []*methodInfo{graphIRDataBytesMethod}, attributes: []string{"opset", "inputs", "outputs", "nodes", "initializers", "source"}}
 
-// DistributedProgram is Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host.
+// DistributedProgram is Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host and go to each device once a fit. Between several devices each microbatch's gradients, and the parameters after each step, pass through the host; one device keeps them, and only the losses come back.
 //
 // Make it with NewDistributedProgram; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDistributedProgram checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDistributedProgram makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DistributedProgram (no LoadDistributedProgram): its MarshalBinary and WriteFile are refused in the core's words.
 type DistributedProgram struct {
@@ -51392,7 +51435,7 @@ func (e *DistributedProgram) SecondMoments() (Output, error) {
 
 var distributedProgramInfo = &estimatorInfo{name: "DistributedProgram", wrap: wrapAs[DistributedProgram], fit: distributedProgramFitMethod, methods: []*methodInfo{distributedProgramFitMethod, distributedProgramRunMethod, distributedProgramStateMethod, distributedProgramJoinMethod, distributedProgramLeaveMethod, distributedProgramResidencyMethod, distributedProgramSaveMethod, distributedProgramCloseMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
 
-// PartitionedProgram is A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host.
+// PartitionedProgram is A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host and go to the first device once a fit; each minibatch comes back, and what one stage hands the next, forward and backward, passes through the host.
 //
 // Make it with NewPartitionedProgram; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPartitionedProgram checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePartitionedProgram makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PartitionedProgram (no LoadPartitionedProgram): its MarshalBinary and WriteFile are refused in the core's words.
 type PartitionedProgram struct {
@@ -54853,7 +54896,7 @@ func (e *RandomStream) Counter() (int64, error) {
 
 var randomStreamInfo = &estimatorInfo{name: "RandomStream", params: paramsOf[RandomStreamParams], wrap: wrapAs[RandomStream], fit: nil, methods: []*methodInfo{randomStreamRandomMethod, randomStreamUniformMethod, randomStreamNormalMethod, randomStreamStandardNormalMethod, randomStreamExponentialMethod, randomStreamStandardExponentialMethod, randomStreamGammaMethod, randomStreamStandardGammaMethod, randomStreamIntegersMethod, randomStreamPermutationMethod, randomStreamStateDictMethod, randomStreamLoadStateDictMethod, randomStreamBetaMethod, randomStreamBinomialMethod, randomStreamPoissonMethod, randomStreamDirichletMethod, randomStreamMultivariateNormalMethod, randomStreamChoiceMethod, randomStreamStandardTMethod, randomStreamLognormalMethod}, attributes: []string{"seed_", "stream_", "counter_"}}
 
-// Sobol is Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
+// Sobol is Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
 //
 // Make it with NewSobol; its parameters are the fields of SobolParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSobol makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Sobol (no LoadSobol): its MarshalBinary and WriteFile are refused in the core's words.
 type Sobol struct {
@@ -54963,7 +55006,7 @@ func (e *Sobol) NumGenerated() (int64, error) {
 
 var sobolInfo = &estimatorInfo{name: "Sobol", params: paramsOf[SobolParams], wrap: wrapAs[Sobol], fit: nil, methods: []*methodInfo{sobolRandomMethod, sobolRandomBase2Method, sobolResetMethod, sobolFastForwardMethod}, attributes: []string{"num_generated"}}
 
-// Halton is Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
+// Halton is Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
 //
 // Make it with NewHalton; its parameters are the fields of HaltonParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreHalton makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Halton (no LoadHalton): its MarshalBinary and WriteFile are refused in the core's words.
 type Halton struct {
@@ -59019,7 +59062,7 @@ var spectralEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op:
 
 var spectralEmbeddingInfo = &estimatorInfo{name: "SpectralEmbedding", params: paramsOf[SpectralEmbeddingParams], wrap: wrapAs[SpectralEmbedding], fit: spectralEmbeddingFitMethod, methods: []*methodInfo{spectralEmbeddingFitMethod, spectralEmbeddingFitTransformMethod}, attributes: []string{"embedding_", "affinity_matrix_", "n_neighbors_", "gamma_", "n_features_in_"}}
 
-// DiffusionMap is Diffusion map embedding of a weighted neighbor graph.
+// DiffusionMap is Diffusion map embedding of a weighted neighbor graph. The graph is read on the host, one copy of a tensor a fit, and the map's numbers are kept there.
 //
 // Make it with NewDiffusionMap; its parameters are the fields of DiffusionMapParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDiffusionMap checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDiffusionMap makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDiffusionMap makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDiffusionMapFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -60619,7 +60662,7 @@ func (e *KalmanFilter) FilterUpdate(opts ...CallOption) (Outputs, error) {
 
 var kalmanFilterInfo = &estimatorInfo{name: "KalmanFilter", params: paramsOf[KalmanFilterParams], wrap: wrapAs[KalmanFilter], fit: nil, methods: []*methodInfo{kalmanFilterFilterMethod, kalmanFilterSmoothMethod, kalmanFilterLoglikelihoodMethod, kalmanFilterFilterInformationMethod, kalmanFilterFilterUpdateMethod}, attributes: []string{}}
 
-// ExtendedKalmanFilter is Extended Kalman filter for the built-in tracking models.
+// ExtendedKalmanFilter is Extended Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs, whose derivatives are taken from the programs.
 //
 // Make it with NewExtendedKalmanFilter; its parameters are the fields of ExtendedKalmanFilterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtendedKalmanFilter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtendedKalmanFilter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ExtendedKalmanFilter (no LoadExtendedKalmanFilter): its MarshalBinary and WriteFile are refused in the core's words.
 //
@@ -60634,10 +60677,12 @@ type ExtendedKalmanFilterParams struct {
 	Dt                     Opt[float64]          `ml:"dt"`                       // The time between steps. Default: 1.0.
 	SensorPosition         Opt[[]float64]        `ml:"sensor_position"`          // Where the range and bearing are measured from; None is (0, 0). Default: (0.0, 0.0).
 	TransitionCovariance   Opt[*Matrix[float64]] `ml:"transition_covariance"`    // The transition noise covariance; None is the identity. Default: None.
-	ObservationCovariance  Opt[*Matrix[float64]] `ml:"observation_covariance"`   // The observation noise covariance (2 x 2); None is the identity. Default: None.
+	ObservationCovariance  Opt[*Matrix[float64]] `ml:"observation_covariance"`   // The observation noise covariance (n_dim_obs x n_dim_obs; 2 x 2 for the built-in models); None is the identity. Default: None.
 	InitialStateMean       Opt[*Matrix[float64]] `ml:"initial_state_mean"`       // The state at the first observation; None is zeros. Default: None.
 	InitialStateCovariance Opt[*Matrix[float64]] `ml:"initial_state_covariance"` // Its covariance; None is the identity. Default: None.
 	SquareRoot             Opt[bool]             `ml:"square_root"`              // Carry the Cholesky factor of the covariance (the square-root form). Default: False.
+	TransitionFunctions    Opt[string]           `ml:"transition_functions"`     // A transition of your own in place of transition_model: the path of a saved mojolearn.ops Program of one input, the state (n_dim_state numbers, at most 16), whose output is the next state. Give observation_functions with it; transition_model, observation_model, dt and sensor_position are then not used. None uses the built-in models. Default: None.
+	ObservationFunctions   Opt[string]           `ml:"observation_functions"`    // The observation that goes with transition_functions: the path of a saved Program of the same one input, the state, whose output is the n_dim_obs numbers observed (at most 16). Default: None.
 	Device                 Opt[string]           `ml:"device"`                   // Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 type ExtendedKalmanFilterFilterArgs struct {
@@ -60719,7 +60764,7 @@ func (e *ExtendedKalmanFilter) Loglikelihood(x Array, opts ...CallOption) (Outpu
 
 var extendedKalmanFilterInfo = &estimatorInfo{name: "ExtendedKalmanFilter", params: paramsOf[ExtendedKalmanFilterParams], wrap: wrapAs[ExtendedKalmanFilter], fit: nil, methods: []*methodInfo{extendedKalmanFilterFilterMethod, extendedKalmanFilterLoglikelihoodMethod}, attributes: []string{}}
 
-// UnscentedKalmanFilter is Unscented Kalman filter for the built-in tracking models.
+// UnscentedKalmanFilter is Unscented Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs.
 //
 // Make it with NewUnscentedKalmanFilter; its parameters are the fields of UnscentedKalmanFilterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewUnscentedKalmanFilter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreUnscentedKalmanFilter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve UnscentedKalmanFilter (no LoadUnscentedKalmanFilter): its MarshalBinary and WriteFile are refused in the core's words.
 //
@@ -60734,15 +60779,15 @@ type UnscentedKalmanFilterParams struct {
 	Dt                     Opt[float64]          `ml:"dt"`                       // The time between steps. Default: 1.0.
 	SensorPosition         Opt[[]float64]        `ml:"sensor_position"`          // Where the range and bearing are measured from; None is (0, 0). Default: (0.0, 0.0).
 	TransitionCovariance   Opt[*Matrix[float64]] `ml:"transition_covariance"`    // The transition noise covariance; None is the identity. Default: None.
-	ObservationCovariance  Opt[*Matrix[float64]] `ml:"observation_covariance"`   // The observation noise covariance (2 x 2); None is the identity. Default: None.
+	ObservationCovariance  Opt[*Matrix[float64]] `ml:"observation_covariance"`   // The observation noise covariance (n_dim_obs x n_dim_obs; 2 x 2 for the built-in models); None is the identity. Default: None.
 	InitialStateMean       Opt[*Matrix[float64]] `ml:"initial_state_mean"`       // The state at the first observation; None is zeros. Default: None.
 	InitialStateCovariance Opt[*Matrix[float64]] `ml:"initial_state_covariance"` // Its covariance; None is the identity. Default: None.
 	SquareRoot             Opt[bool]             `ml:"square_root"`              // Carry the Cholesky factor of the covariance (the square-root form). Default: False.
 	Alpha                  Opt[float64]          `ml:"alpha"`                    // The spread of the sigma points; keep it near 1 in float32. Default: 1.0.
 	Beta                   Opt[float64]          `ml:"beta"`                     // Prior knowledge of the distribution (2 is optimal for a Gaussian). Default: 2.0.
 	Kappa                  Opt[float64]          `ml:"kappa"`                    // The secondary scaling parameter; n_dim_state + kappa must be positive. Default: 0.0.
-	TransitionFunctions    Opt[Value]            `ml:"transition_functions"`     // Accepted for pykalman compatibility; anything but None raises TypeError. Default: None.
-	ObservationFunctions   Opt[Value]            `ml:"observation_functions"`    // Accepted for pykalman compatibility; anything but None raises TypeError. Default: None.
+	TransitionFunctions    Opt[string]           `ml:"transition_functions"`     // A transition of your own in place of transition_model: the path of a saved mojolearn.ops Program of one input, the state (n_dim_state numbers, at most 16), whose output is the next state. Give observation_functions with it; transition_model, observation_model, dt and sensor_position are then not used. None uses the built-in models. Default: None.
+	ObservationFunctions   Opt[string]           `ml:"observation_functions"`    // The observation that goes with transition_functions: the path of a saved Program of the same one input, the state, whose output is the n_dim_obs numbers observed (at most 16). Default: None.
 	Device                 Opt[string]           `ml:"device"`                   // Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 type UnscentedKalmanFilterFilterArgs struct {
@@ -75435,7 +75480,7 @@ var bernoulliRBMGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_
 
 var bernoulliRBMInfo = &estimatorInfo{name: "BernoulliRBM", params: paramsOf[BernoulliRBMParams], wrap: wrapAs[BernoulliRBM], fit: bernoulliRBMFitMethod, methods: []*methodInfo{bernoulliRBMFitMethod, bernoulliRBMPartialFitMethod, bernoulliRBMFitTransformMethod, bernoulliRBMTransformMethod, bernoulliRBMGibbsMethod, bernoulliRBMScoreSamplesMethod, bernoulliRBMGetFeatureNamesOutMethod}, attributes: []string{"components_", "intercept_hidden_", "intercept_visible_", "h_samples_", "n_features_in_"}}
 
-// LatinHypercube is Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
+// LatinHypercube is Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
 //
 // Make it with NewLatinHypercube; its parameters are the fields of LatinHypercubeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLatinHypercube makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LatinHypercube (no LoadLatinHypercube): its MarshalBinary and WriteFile are refused in the core's words.
 type LatinHypercube struct {
@@ -75528,7 +75573,7 @@ func (e *LatinHypercube) NumGenerated() (int64, error) {
 
 var latinHypercubeInfo = &estimatorInfo{name: "LatinHypercube", params: paramsOf[LatinHypercubeParams], wrap: wrapAs[LatinHypercube], fit: nil, methods: []*methodInfo{latinHypercubeRandomMethod, latinHypercubeResetMethod, latinHypercubeFastForwardMethod}, attributes: []string{"num_generated"}}
 
-// MultivariateNormalQMC is Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+// MultivariateNormalQMC is Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host, one copy from a GPU a call. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
 //
 // Make it with NewMultivariateNormalQMC; its parameters are the fields of MultivariateNormalQMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMultivariateNormalQMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultivariateNormalQMC (no LoadMultivariateNormalQMC): its MarshalBinary and WriteFile are refused in the core's words.
 type MultivariateNormalQMC struct {
@@ -75579,7 +75624,7 @@ func (e *MultivariateNormalQMC) Random(opts ...CallOption) (Outputs, error) {
 
 var multivariateNormalQMCInfo = &estimatorInfo{name: "MultivariateNormalQMC", params: paramsOf[MultivariateNormalQMCParams], wrap: wrapAs[MultivariateNormalQMC], fit: nil, methods: []*methodInfo{multivariateNormalQMCRandomMethod}, attributes: []string{}}
 
-// MultinomialQMC is Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+// MultinomialQMC is Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host, one copy from a GPU a call. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
 //
 // Make it with NewMultinomialQMC; its parameters are the fields of MultinomialQMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMultinomialQMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultinomialQMC (no LoadMultinomialQMC): its MarshalBinary and WriteFile are refused in the core's words.
 type MultinomialQMC struct {
@@ -75628,7 +75673,7 @@ func (e *MultinomialQMC) Random(opts ...CallOption) (Outputs, error) {
 
 var multinomialQMCInfo = &estimatorInfo{name: "MultinomialQMC", params: paramsOf[MultinomialQMCParams], wrap: wrapAs[MultinomialQMC], fit: nil, methods: []*methodInfo{multinomialQMCRandomMethod}, attributes: []string{}}
 
-// PoissonDisk is Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
+// PoissonDisk is Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host: a call copies the sample so far to a GPU once and the new points back once, and reads two counts a center back at least once each round of at most 256 centers. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
 //
 // Make it with NewPoissonDisk; its parameters are the fields of PoissonDiskParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePoissonDisk makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PoissonDisk (no LoadPoissonDisk): its MarshalBinary and WriteFile are refused in the core's words.
 type PoissonDisk struct {
@@ -79492,6 +79537,33 @@ type FeatureUnionMakeUnionParams struct {
 	VerboseFeatureNamesOut Opt[bool] `ml:"verbose_feature_names_out"` // As FeatureUnion's: True puts each transformer's name before the names of its output features (get_feature_names_out); False keeps them as they are, which raises ValueError there when two are the same. Default: True.
 }
 
+// NewSequentialFNO is Python's Sequential.FNO(...): Build a Fourier neural operator (Li et al., 2021) as a Sequential: a model that learns a map between functions from their values on a regular grid, in one, two or three dimensions, the count of `n_modes`. Samples are (in_channels, points), (in_channels, height, width) or (in_channels, depth, height, width). A pointwise map lifts the channels to `hidden_channels`; each of the `n_layers` blocks adds a spectral convolution of its input to a skip of it, and then, unless `use_channel_mlp` is False, two pointwise maps of the sum to another skip of the block's input; a GELU follows each sum in every block but the last; a pointwise map projects to `out_channels`. Every weight belongs to a frequency or a channel, none to a point, so the weights of a trained model fit a model of another `size`. The paper's own model is use_channel_mlp=False. Names and defaults are neuraloperator's FNO, but for `positional_embedding`, which is None here: give the coordinates of the points as channels of X where the answer depends on the place. Configure and fit it as any Sequential; neuralops.PINO fits the same model to an equation. Example: FNO((12, 12), 1, 1, 32).configure(nn.MSELoss(), optim.Adam(lr=1e-3)).fit(a, u). Its parameters are the fields of SequentialFNOParams.
+func NewSequentialFNO(nModes Value, inChannels Value, outChannels Value, hiddenChannels Value, p SequentialFNOParams, more ...Option) (*Sequential, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModel("FNO", append([]Option{With("n_modes", nModes), With("in_channels", inChannels), With("out_channels", outChannels), With("hidden_channels", hiddenChannels)}, o_...))
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[Sequential](sequentialInfo, m_, nil)
+}
+
+type SequentialFNOParams struct {
+	NLayers                Opt[Value]  `ml:"n_layers"`                 // The number of blocks. Default: 4.
+	LiftingChannelRatio    Opt[Value]  `ml:"lifting_channel_ratio"`    // The lifting passes through this many times hidden_channels, with a GELU; 0 is one linear map. Default: 2.
+	ProjectionChannelRatio Opt[Value]  `ml:"projection_channel_ratio"` // The projection passes through this many times hidden_channels, with a GELU; 0 is one linear map. Default: 2.
+	PositionalEmbedding    Opt[Value]  `ml:"positional_embedding"`     // None, the one value served: the coordinates of the grid are not added to X. neuraloperator's default, 'grid', adds them; here they are channels of X that the caller gives, counted in in_channels. Default: None.
+	UseChannelMlp          Opt[Value]  `ml:"use_channel_mlp"`          // Whether each block has a channel MLP behind its spectral convolution: two pointwise maps with a GELU between. Default: True.
+	ChannelMlpExpansion    Opt[Value]  `ml:"channel_mlp_expansion"`    // The channel MLP's hidden channels, as this many times hidden_channels, above 0. Default: 0.5.
+	ChannelMlpSkip         Opt[Value]  `ml:"channel_mlp_skip"`         // What is added to the channel MLP's answer, of the block's input: 'linear', a pointwise map of it; 'identity', itself; 'soft-gating', each channel times a weight of its own. The weights of a gate start as a convolution's of one channel does, uniform in (-1, 1). Default: 'soft-gating'.
+	FnoSkip                Opt[Value]  `ml:"fno_skip"`                 // What is added to the spectral convolution's answer: 'linear', 'identity' or 'soft-gating', as channel_mlp_skip. Default: 'linear'.
+	Size                   Opt[Value]  `ml:"size"`                     // The points of the grid along each axis, as n_modes is given; None takes them from X. Default: None.
+	NumericMode            Opt[string] `ml:"numeric_mode"`             // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
+	Device                 Opt[string] `ml:"device"`                   // Device of the model, as for Sequential. One of 'gpu', 'cpu'. Default: None.
+}
+
 // estimatorInfos lists every estimator of this file (the conformance tests and estimatorWrapper find them by name).
 var estimatorInfos = []*estimatorInfo{
 	iVFPQIndexInfo,
@@ -82546,6 +82618,16 @@ func (e *SessionEstimator) Sparsify(args ...any) (Outputs, error) {
 // SpectralConv1d calls spectral_conv1d of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) SpectralConv1d(args ...any) (Outputs, error) {
 	return e.Call("spectral_conv1d", args...)
+}
+
+// SpectralConv2d calls spectral_conv2d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SpectralConv2d(args ...any) (Outputs, error) {
+	return e.Call("spectral_conv2d", args...)
+}
+
+// SpectralConv3d calls spectral_conv3d of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) SpectralConv3d(args ...any) (Outputs, error) {
+	return e.Call("spectral_conv3d", args...)
 }
 
 // Split calls split of the estimator's class, which the core says whether it has (Call).

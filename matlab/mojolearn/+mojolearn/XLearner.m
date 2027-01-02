@@ -10,7 +10,7 @@ classdef XLearner < mojolearn.Model
 %     cate_models: Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the control's first; None uses models (estimator|estimator_list|str|None, default null).
 %     propensity_model: Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel; None is LogisticRegression() (estimator|str|None, default null).
 %     categories: The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's (str|tuple|list|array, default "auto").
-%     allow_missing: Must be False (bool, default false).
+%     allow_missing: Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way (bool, default false).
 %     device: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: effect, ate, effect_interval, ate_interval
 %   Fitted attributes (properties): models_coef_, n_features_in_, categories_, models_

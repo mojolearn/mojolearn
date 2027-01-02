@@ -323,7 +323,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 193162416228396011
+comptime MOJO_API_SCHEMA_HASH = 353114948726556295
 
 
 trait MojolearnModel:
@@ -4949,12 +4949,12 @@ struct LearningRateTable(MojolearnModel, Movable):
 
 
 struct Coordinator(MojolearnModel, Movable):
-    """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device"""
+    """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device: each step one copy there for every shard and one back for the sum. With chained=True the workers add them and it copies none"""
 
     var member: Member
 
     def __init__(out self, *, port: Optional[Value] = None, workers: Optional[Value] = None, logical_shards: Optional[Value] = None, steps: Optional[Value] = None, host: String = "0.0.0.0", timeout: Optional[Value] = None, accept_timeout: Optional[Value] = None, max_gradient_bytes: Int = 2147483648, chained: Bool = False, log_path: Optional[String] = None) raises:
-        """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: port=None, workers=None, logical_shards=None, steps=None, timeout=3600.0, accept_timeout=3600.0; `Value.none()` is Python's None)."""
+        """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device: each step one copy there for every shard and one back for the sum. With chained=True the workers add them and it copies none (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: port=None, workers=None, logical_shards=None, steps=None, timeout=3600.0, accept_timeout=3600.0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if port:
@@ -5012,12 +5012,12 @@ struct Coordinator(MojolearnModel, Movable):
 
 
 struct Worker(MojolearnModel, Movable):
-    """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host"""
+    """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host: each step copies every shard's gradient from the device once (with chained=True the running sum alone), the summed gradient to it once, and the new state back once to be hashed"""
 
     var member: Member
 
     def __init__(out self, state: Optional[Value] = None, *, shards: List[Float64], batches: Optional[Value] = None, address: Optional[Value] = None, name: Optional[String] = None, device: Int = 0, trainer: Optional[Value] = None, connect_timeout: Optional[Value] = None, timeout: Optional[Value] = None, chained: Bool = False, lr_for_step: Optional[Value] = None, log_path: Optional[String] = None, checkpoint_dir: Optional[String] = None, checkpoint_steps: Optional[List[Float64]] = None, expected_commits: Optional[Value] = None, retain_gradients: Bool = False, hash_scheme: String = "sha256.v1") raises:
-        """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: state=None, batches=None, address=None, trainer=None, connect_timeout=600.0, timeout=3600.0, lr_for_step=None, checkpoint_steps=(), expected_commits=None; `Value.none()` is Python's None)."""
+        """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host: each step copies every shard's gradient from the device once (with chained=True the running sum alone), the summed gradient to it once, and the new state back once to be hashed (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: state=None, batches=None, address=None, trainer=None, connect_timeout=600.0, timeout=3600.0, lr_for_step=None, checkpoint_steps=(), expected_commits=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if state:
@@ -11389,12 +11389,12 @@ struct TfidfVectorizer(MojolearnModelFile, Movable):
 
 
 struct HashingVectorizer(MojolearnModelFile, Movable):
-    """Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32"""
+    """Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host; for a norm the counts go to a GPU once a call and the values come back once. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32"""
 
     var member: Member
 
     def __init__(out self, *, input: String = "content", encoding: String = "utf-8", decode_error: String = "strict", strip_accents: Optional[String] = None, lowercase: Bool = True, stop_words: Optional[String] = None, token_pattern: Optional[String] = "(?u)\\b\\w\\w+\\b", ngram_range: Optional[List[Float64]] = None, analyzer: String = "word", n_features: Int = 1048576, binary: Bool = False, norm: Optional[String] = "l2", alternate_sign: Bool = True, dtype: String = "float64", device: Optional[String] = None) raises:
-        """Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: ngram_range=(1, 1))."""
+        """Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host; for a norm the counts go to a GPU once a call and the values come back once. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: ngram_range=(1, 1))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "input", named_text(input))
@@ -11552,12 +11552,12 @@ struct TfidfTransformer(MojolearnModelFile, Movable):
 
 
 struct FeatureHasher(MojolearnModelFile, Movable):
-    """Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host"""
+    """Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host; nothing is copied to a device"""
 
     var member: Member
 
     def __init__(out self, n_features: Int = 1048576, *, input_type: String = "dict", dtype: String = "float64", alternate_sign: Bool = True, device: Optional[String] = None) raises:
-        """Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host (the Python class's parameters, names, order and defaults)."""
+        """Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host; nothing is copied to a device (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_features", named_int(n_features))
@@ -11622,12 +11622,12 @@ struct FeatureHasher(MojolearnModelFile, Movable):
 
 
 struct DictVectorizer(MojolearnModelFile, Movable):
-    """Transform lists of feature-value mappings to vectors. The mappings are read on the host"""
+    """Transform lists of feature-value mappings to vectors. The mappings are read on the host; nothing is copied to a device"""
 
     var member: Member
 
     def __init__(out self, *, dtype: String = "float64", separator: String = "=", sparse: Bool = True, sort: Bool = True, device: Optional[String] = None) raises:
-        """Transform lists of feature-value mappings to vectors. The mappings are read on the host (the Python class's parameters, names, order and defaults)."""
+        """Transform lists of feature-value mappings to vectors. The mappings are read on the host; nothing is copied to a device (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "dtype", named_text(dtype))
@@ -20365,12 +20365,12 @@ struct LanguageModelConfig(MojolearnModel, Movable):
 
 
 struct LanguageModelTrainer(MojolearnModel, Movable):
-    """FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host"""
+    """FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host: the parameters go to a GPU once, when training starts, and each step sends its token ids and brings its loss back. The state stays on the device until it is read or saved (with schedule='offload' it is kept on the host)"""
 
     var member: Member
 
     def __init__(out self, parameters: Optional[List[Float64]] = None, parameters_cols: Int = 0, parameters_keys: Optional[List[String]] = None, parameters_arrays: Optional[List[MemberMatrix]] = None, *, data_schedule: Optional[Value] = None, lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, shape: Optional[Value] = None, resident: Optional[Value] = None, step_result: Optional[String] = None, device: Optional[String] = None, random_state: Seed = None, devices: Optional[List[Float64]] = None, logical_shards: Int = 1, pool_optimizer: Optional[Value] = None, schedule: String = "replica") raises:
-        """FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data_schedule=None, betas=(0.9, 0.999), shape=None, resident=None, random_state=None, devices=None, pool_optimizer=None; `Value.none()` is Python's None)."""
+        """FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host: the parameters go to a GPU once, when training starts, and each step sends its token ids and brings its loss back. The state stays on the device until it is read or saved (with schedule='offload' it is kept on the host) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data_schedule=None, betas=(0.9, 0.999), shape=None, resident=None, random_state=None, devices=None, pool_optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("parameters"))
@@ -21347,12 +21347,12 @@ struct CausalLM(MojolearnModel, Movable):
 
 
 struct CausalLMState(MojolearnModel, Movable):
-    """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host"""
+    """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are held on the host: each call that decodes on a GPU copies them there once and back once, however many tokens it makes"""
 
     var member: Member
 
     def __init__(out self, batch_size: Optional[Value] = None, max_tokens: Optional[Value] = None, *, owner: Optional[Value] = None) raises:
-        """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, max_tokens=None, owner=None; `Value.none()` is Python's None)."""
+        """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are held on the host: each call that decodes on a GPU copies them there once and back once, however many tokens it makes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, max_tokens=None, owner=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if batch_size:
@@ -21459,12 +21459,12 @@ struct CausalLMState(MojolearnModel, Movable):
 
 
 struct GenerationStream(MojolearnModel, Movable):
-    """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host"""
+    """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host; on a GPU a read copies the decode state there once and back once, so a few long reads move less than many short ones"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host (the Python class's parameters, names, order and defaults)."""
+        """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host; on a GPU a read copies the decode state there once and back once, so a few long reads move less than many short ones (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("GenerationStream"), keys^, values^)
@@ -22680,12 +22680,12 @@ struct TokenizedCorpus(MojolearnModel, Movable):
 
 
 struct TokenBatches(MojolearnModel, Movable):
-    """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host"""
+    """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host, where the batches are answered; nothing is copied to a device"""
 
     var member: Member
 
     def __init__(out self, tokens_dir: Optional[Value] = None, batch: Optional[Value] = None, length: Optional[Value] = None) raises:
-        """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: tokens_dir=None, batch=None, length=None; `Value.none()` is Python's None)."""
+        """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host, where the batches are answered; nothing is copied to a device (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: tokens_dir=None, batch=None, length=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if tokens_dir:
@@ -29696,12 +29696,12 @@ struct Mamba2State(MojolearnModel, Movable):
 
 
 struct Mamba3State(MojolearnModel, Movable):
-    """Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device"""
+    """Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close()"""
 
     var member: Member
 
     def __init__(out self, var theta: List[Float32], theta_cols: Int, *, var h: List[Float32], h_cols: Int, var buffer_qrot: List[Float32], buffer_qrot_cols: Int, var buffer_krot: List[Float32], buffer_krot_cols: Int, var buffer_v: List[Float32], buffer_v_cols: Int, var buffer_dt: List[Float32], buffer_dt_cols: Int, var buffer_sig: List[Float32], buffer_sig_cols: Int, var buffer_adt: List[Float32], buffer_adt_cols: Int, var pending_k: List[Float32], pending_k_cols: Int, var pending_v: List[Float32], pending_v_cols: Int, buffered_tokens: Int = 0, pending: Bool = False) raises:
-        """Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device (the Python class's parameters, names, order and defaults)."""
+        """Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close() (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var pins = List[ArcPointer[List[Float32]]]()
@@ -29806,12 +29806,12 @@ struct Mamba3State(MojolearnModel, Movable):
 
 
 struct TransformerState(MojolearnModel, Movable):
-    """KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device"""
+    """KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close()"""
 
     var member: Member
 
     def __init__(out self, batch_size: Optional[Value] = None, n_kv_heads: Optional[Value] = None, head_dim: Optional[Value] = None, max_tokens: Optional[Value] = None, *, var k_cache: List[Float32], k_cache_cols: Int, var v_cache: List[Float32], v_cache_cols: Int, cached_tokens: Int = 0, window: Int = 0) raises:
-        """KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, n_kv_heads=None, head_dim=None, max_tokens=None; `Value.none()` is Python's None)."""
+        """KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close() (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, n_kv_heads=None, head_dim=None, max_tokens=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var pins = List[ArcPointer[List[Float32]]]()
@@ -38733,6 +38733,11 @@ struct Sequential(MojolearnModelFile, Movable):
         """Python's Sequential.LanguageModel(...): made by that constructor's name from named values (its params config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index; the core checks them)."""
         return Sequential(wrapped=Member(String("LanguageModel"), keys^, values^))
 
+    @staticmethod
+    def FNO(var keys: List[String], var values: List[SchemaValue]) raises -> Sequential:
+        """Python's Sequential.FNO(...): made by that constructor's name from named values (its params n_modes, in_channels, out_channels, hidden_channels, n_layers, lifting_channel_ratio, projection_channel_ratio, positional_embedding, use_channel_mlp, channel_mlp_expansion, channel_mlp_skip, fno_skip, size, numeric_mode, device; the core checks them)."""
+        return Sequential(wrapped=Member(String("FNO"), keys^, values^))
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1, *, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Value] = None, seed: Seed = None, resume: Optional[Bool] = None, restore_best_weights: Optional[Bool] = None, source: Optional[Value] = None, steps: Optional[Int] = None, y_ndim: Optional[Int] = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None) raises:
         """`fit`: X, y -> self. Train the model on `X` and `y` for `epochs` passes with the configured loss and optimizer, in minibatches of `batch_size` (shuffled each epoch unless `shuffle=False`), seeded by `seed`; or stream the batches from a BatchSource given as `source` with X and y None. `resume=True` continues the earlier fit; with `validation_data` the validation loss is recorded each epoch and `restore_best_weights` keeps the best epoch's parameters. Sequence lengths, target lengths and a graph are given as keyword arrays where the layers need them. Returns the model. Arrays: `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid; `target_lengths`: With loss 'ctc': each target sequence's number of labels, (n_samples,); `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge (rows of X), counted from this language's first index, for the graph layers; `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1; `validation_data`: A held-out (X, y) or (X, y, lengths) whose loss is evaluated after every epoch. Keywords: `epochs` (default 10): Passes over the training data; `batch_size` (default null): Samples per optimizer step (None: 32, or the earlier fit's with resume); `shuffle` (default null): Shuffle every epoch (None: True, or the earlier fit's with resume); `seed` (default 0): The seed of the initial weights, the shuffles and dropout. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `resume` (default false): Continue the earlier fit (its parameters, optimizer state and schedule position); `restore_best_weights` (default false): Keep the parameters of the best validation epoch (needs validation_data); `source` (default null): A BatchSource streaming the training data (X and y None); `steps` (default null): With source: train at most this many batches in this call; `y_ndim` (default null): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y; `devices` (default null): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way); `logical_shards` (default null): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values; `checkpoint_every` (default null): Write checkpoint_path every this many optimizer batches, at a batch boundary; Sequential.load and fit(resume=True) continue at the next batch; `checkpoint_path` (default null): The checkpoint file each period replaces (with checkpoint_every)."""
         var fit_keys = List[String]()
@@ -40326,6 +40331,39 @@ struct Sequential(MojolearnModelFile, Movable):
             keys.append(String("tol"))
             values.append(tol.value().named())
         _ = self.member.call_result(MEMBER_OP_TRANSFORM, 132, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def spectral_conv2d(mut self, *, out_channels: Optional[Value] = None, modes1: Optional[Value] = None, modes2: Optional[Value] = None) raises:
+        """`spectral_conv2d` (the Python method spectral_conv2d, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if out_channels:
+            keys.append(String("out_channels"))
+            values.append(out_channels.value().named())
+        if modes1:
+            keys.append(String("modes1"))
+            values.append(modes1.value().named())
+        if modes2:
+            keys.append(String("modes2"))
+            values.append(modes2.value().named())
+        _ = self.member.call_result(MEMBER_OP_TRANSFORM, 133, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def spectral_conv3d(mut self, *, out_channels: Optional[Value] = None, modes1: Optional[Value] = None, modes2: Optional[Value] = None, modes3: Optional[Value] = None) raises:
+        """`spectral_conv3d` (the Python method spectral_conv3d, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if out_channels:
+            keys.append(String("out_channels"))
+            values.append(out_channels.value().named())
+        if modes1:
+            keys.append(String("modes1"))
+            values.append(modes1.value().named())
+        if modes2:
+            keys.append(String("modes2"))
+            values.append(modes2.value().named())
+        if modes3:
+            keys.append(String("modes3"))
+            values.append(modes3.value().named())
+        _ = self.member.call_result(MEMBER_OP_TRANSFORM, 134, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def layers(mut self) raises -> NamedOutputs:
         """`layers` (the Python method layers) through the core's call_named: its RESULT's fields by name."""
@@ -47276,12 +47314,12 @@ struct GraphIR(MojolearnModel, Movable):
 
 
 struct DistributedProgram(MojolearnModel, Movable):
-    """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host"""
+    """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host and go to each device once a fit. Between several devices each microbatch's gradients, and the parameters after each step, pass through the host; one device keeps them, and only the losses come back"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host (the Python class's parameters, names, order and defaults)."""
+        """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host and go to each device once a fit. Between several devices each microbatch's gradients, and the parameters after each step, pass through the host; one device keeps them, and only the losses come back (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("DistributedProgram"), keys^, values^)
@@ -47511,12 +47549,12 @@ struct DistributedProgram(MojolearnModel, Movable):
 
 
 struct PartitionedProgram(MojolearnModel, Movable):
-    """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host"""
+    """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host and go to the first device once a fit; each minibatch comes back, and what one stage hands the next, forward and backward, passes through the host"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host (the Python class's parameters, names, order and defaults)."""
+        """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host and go to the first device once a fit; each minibatch comes back, and what one stage hands the next, forward and backward, passes through the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("PartitionedProgram"), keys^, values^)
@@ -51470,12 +51508,12 @@ struct RandomStream(MojolearnModel, Movable):
 
 
 struct Sobol(MojolearnModel, Movable):
-    """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value"""
+    """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value"""
 
     var member: Member
 
     def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, bits: Optional[Int] = None, rng: Optional[Value] = None, optimization: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
@@ -51551,12 +51589,12 @@ struct Sobol(MojolearnModel, Movable):
 
 
 struct Halton(MojolearnModel, Movable):
-    """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value"""
+    """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value"""
 
     var member: Member
 
     def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, optimization: Optional[String] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
@@ -56832,12 +56870,12 @@ struct SpectralEmbedding(MojolearnModelFile, Movable):
 
 
 struct DiffusionMap(MojolearnModelFile, Movable):
-    """Diffusion map embedding of a weighted neighbor graph"""
+    """Diffusion map embedding of a weighted neighbor graph. The graph is read on the host, one copy of a tensor a fit, and the map's numbers are kept there"""
 
     var member: Member
 
     def __init__(out self, n_comps: Int = 15, *, random_state: Seed = None) raises:
-        """Diffusion map embedding of a weighted neighbor graph (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0; `Value.none()` is Python's None)."""
+        """Diffusion map embedding of a weighted neighbor graph. The graph is read on the host, one copy of a tensor a fit, and the map's numbers are kept there (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_comps", named_int(n_comps))
@@ -58161,12 +58199,12 @@ struct KalmanFilter(MojolearnModel, Movable):
 
 
 struct ExtendedKalmanFilter(MojolearnModel, Movable):
-    """Extended Kalman filter for the built-in tracking models"""
+    """Extended Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs, whose derivatives are taken from the programs"""
 
     var member: Member
 
-    def __init__(out self, transition_model: String = "constant_velocity", observation_model: String = "position", dt: Float64 = 1.0, sensor_position: Optional[Value] = None, transition_covariance: Optional[List[Float64]] = None, transition_covariance_cols: Int = 0, observation_covariance: Optional[List[Float64]] = None, observation_covariance_cols: Int = 0, initial_state_mean: Optional[List[Float64]] = None, initial_state_mean_cols: Int = 0, initial_state_covariance: Optional[List[Float64]] = None, initial_state_covariance_cols: Int = 0, square_root: Bool = False, *, device: Optional[String] = None) raises:
-        """Extended Kalman filter for the built-in tracking models (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: sensor_position=(0.0, 0.0), transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None; `Value.none()` is Python's None)."""
+    def __init__(out self, transition_model: String = "constant_velocity", observation_model: String = "position", dt: Float64 = 1.0, sensor_position: Optional[Value] = None, transition_covariance: Optional[List[Float64]] = None, transition_covariance_cols: Int = 0, observation_covariance: Optional[List[Float64]] = None, observation_covariance_cols: Int = 0, initial_state_mean: Optional[List[Float64]] = None, initial_state_mean_cols: Int = 0, initial_state_covariance: Optional[List[Float64]] = None, initial_state_covariance_cols: Int = 0, square_root: Bool = False, transition_functions: Optional[String] = None, observation_functions: Optional[String] = None, *, device: Optional[String] = None) raises:
+        """Extended Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs, whose derivatives are taken from the programs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: sensor_position=(0.0, 0.0), transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "transition_model", named_text(transition_model))
@@ -58183,6 +58221,8 @@ struct ExtendedKalmanFilter(MojolearnModel, Movable):
         if initial_state_covariance:
             put(keys, values, "initial_state_covariance", named_array(initial_state_covariance.value(), initial_state_covariance_cols))
         put(keys, values, "square_root", named_bool(square_root))
+        put(keys, values, "transition_functions", named_opt_text(transition_functions))
+        put(keys, values, "observation_functions", named_opt_text(observation_functions))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("ExtendedKalmanFilter"), keys^, values^)
 
@@ -58231,12 +58271,12 @@ struct ExtendedKalmanFilter(MojolearnModel, Movable):
 
 
 struct UnscentedKalmanFilter(MojolearnModel, Movable):
-    """Unscented Kalman filter for the built-in tracking models"""
+    """Unscented Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs"""
 
     var member: Member
 
-    def __init__(out self, transition_model: String = "constant_velocity", observation_model: String = "position", dt: Float64 = 1.0, sensor_position: Optional[Value] = None, transition_covariance: Optional[List[Float64]] = None, transition_covariance_cols: Int = 0, observation_covariance: Optional[List[Float64]] = None, observation_covariance_cols: Int = 0, initial_state_mean: Optional[List[Float64]] = None, initial_state_mean_cols: Int = 0, initial_state_covariance: Optional[List[Float64]] = None, initial_state_covariance_cols: Int = 0, square_root: Bool = False, alpha: Float64 = 1.0, beta: Float64 = 2.0, kappa: Float64 = 0.0, *, device: Optional[String] = None) raises:
-        """Unscented Kalman filter for the built-in tracking models (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: sensor_position=(0.0, 0.0), transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None; `Value.none()` is Python's None)."""
+    def __init__(out self, transition_model: String = "constant_velocity", observation_model: String = "position", dt: Float64 = 1.0, sensor_position: Optional[Value] = None, transition_covariance: Optional[List[Float64]] = None, transition_covariance_cols: Int = 0, observation_covariance: Optional[List[Float64]] = None, observation_covariance_cols: Int = 0, initial_state_mean: Optional[List[Float64]] = None, initial_state_mean_cols: Int = 0, initial_state_covariance: Optional[List[Float64]] = None, initial_state_covariance_cols: Int = 0, square_root: Bool = False, alpha: Float64 = 1.0, beta: Float64 = 2.0, kappa: Float64 = 0.0, transition_functions: Optional[String] = None, observation_functions: Optional[String] = None, *, device: Optional[String] = None) raises:
+        """Unscented Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: sensor_position=(0.0, 0.0), transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "transition_model", named_text(transition_model))
@@ -58256,6 +58296,8 @@ struct UnscentedKalmanFilter(MojolearnModel, Movable):
         put(keys, values, "alpha", named_float(alpha))
         put(keys, values, "beta", named_float(beta))
         put(keys, values, "kappa", named_float(kappa))
+        put(keys, values, "transition_functions", named_opt_text(transition_functions))
+        put(keys, values, "observation_functions", named_opt_text(observation_functions))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("UnscentedKalmanFilter"), keys^, values^)
 
@@ -73028,12 +73070,12 @@ struct BernoulliRBM(MojolearnModelFile, Movable):
 
 
 struct LatinHypercube(MojolearnModel, Movable):
-    """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value"""
+    """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value"""
 
     var member: Member
 
     def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, strength: Int = 1, optimization: Optional[String] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host, one copy from a GPU a draw (an `optimization` takes them there and back once more). The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
@@ -73100,12 +73142,12 @@ struct LatinHypercube(MojolearnModel, Movable):
 
 
 struct MultivariateNormalQMC(MojolearnModel, Movable):
-    """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8)"""
+    """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host, one copy from a GPU a call. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8)"""
 
     var member: Member
 
     def __init__(out self, mean: Optional[Value] = None, cov: Optional[Value] = None, *, cov_root: Optional[Value] = None, inv_transform: Bool = True, engine: Optional[Value] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: mean=None, cov=None, cov_root=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host, one copy from a GPU a call. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: mean=None, cov=None, cov_root=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if mean:
@@ -73154,12 +73196,12 @@ struct MultivariateNormalQMC(MojolearnModel, Movable):
 
 
 struct MultinomialQMC(MojolearnModel, Movable):
-    """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4)"""
+    """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host, one copy from a GPU a call. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4)"""
 
     var member: Member
 
     def __init__(out self, pvals: Optional[Value] = None, n_trials: Optional[Value] = None, *, engine: Optional[Value] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: pvals=None, n_trials=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host, one copy from a GPU a call. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: pvals=None, n_trials=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if pvals:
@@ -73205,12 +73247,12 @@ struct MultinomialQMC(MojolearnModel, Movable):
 
 
 struct PoissonDisk(MojolearnModel, Movable):
-    """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20)"""
+    """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host: a call copies the sample so far to a GPU once and the new points back once, and reads two counts a center back at least once each round of at most 256 centers. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20)"""
 
     var member: Member
 
     def __init__(out self, d: Optional[Value] = None, *, radius: Float64 = 0.05, hypersphere: String = "volume", ncandidates: Int = 30, optimization: Optional[String] = None, rng: Optional[Value] = None, l_bounds: Optional[Value] = None, u_bounds: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, l_bounds=None, u_bounds=None, seed=None; `Value.none()` is Python's None)."""
+        """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host: a call copies the sample so far to a GPU once and the new points back once, and reads two counts a center back at least once each round of at most 256 centers. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, l_bounds=None, u_bounds=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
