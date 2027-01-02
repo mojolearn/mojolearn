@@ -1,0 +1,8 @@
+{
+  "title": "Learn a reduced model of a heat equation from snapshots by operator inference",
+  "keywords": ["operator inference", "opinf", "proper orthogonal decomposition", "pod", "reduced order model", "rom", "galerkin", "pymor", "surrogate", "snapshots", "heat equation", "pde", "scientific machine learning"],
+  "operations": ["dmd.operator_inference", "dmd.pod", "dmd.pod_project", "dmd.pod_reconstruct", "dmd.reduced_program", "integrate.solve_ivp", "pde.spectral_heat", "sindy.differentiate"],
+  "device": "any",
+  "expects": "the rates -9, -1 and 0 of the three waves within 0.05, and the reduced model within 0.005 of the full one from another start",
+  "languages": ["python"]
+}

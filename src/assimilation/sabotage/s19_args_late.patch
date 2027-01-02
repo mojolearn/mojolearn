@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -539,3 +539,3 @@
+             if self.move.given():
+-                self.move.value[C](c, before, ground.args_at(self.first + t - 1), here)
++                self.move.value[C](c, before, ground.args_at(self.first + t), here)  # SABOTAGE (s19-args-late)
+             else:

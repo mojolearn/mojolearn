@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -399,3 +399,3 @@
+             if ground.task.b_wide:
+-                self.t_metric_b = table.sum([1, 1, Q, n, n, 1], mine, placed(0, 0, 0, K, 0, 1), placed(ground.metric_b, 0, 0, 0, n, 1))
++                self.t_metric_b = table.sum([1, 1, Q, n, n, 1], mine, placed(0, 0, 0, K, 0, 1), placed(ground.cov_b, 0, 0, 0, n, 1))  # SABOTAGE (s19-metric-not-inverse)
+             else:

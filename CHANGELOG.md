@@ -68,6 +68,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   transform (`'etkf'`), multiplicative inflation and a localization by `gaspari_cohn`; **`ensemble_kalman_inversion`**, which finds a model's
   parameters without its derivative; and `EnsembleKalmanFilter`, which holds a model for both. The models are saved programs, evaluated at every
   member in one launch. All carry gradients in a recording Session.
+- **`statespace.three_d_var` and `statespace.four_d_var`**, variational data assimilation: the state, or the first state of a model's trajectory,
+  that a background and the observations agree on, by the incremental method or Newton's, with the adjoint of your own saved program. Strong and
+  weak constraint (`transition_covariance`, `n_segments`), windows that cycle (`window`), many windows at once, backgrounds by a matrix, an
+  operator, a localized ensemble or a mixture, and products with the analysis' covariance. The analyses carry gradients in a recording Session;
+  **`four_d_var_cost`** is the full cost for an optimizer of your choice.
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.
 
@@ -484,6 +489,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   uneven times by variable projection, without bagging). Every step is also a function of arrays (`dmd.dmd_fit`, `dmd.dmd_forecast`, ...).
 - In a recorded `Session` the modes, eigenvalues and amplitudes of every fit carry gradients in the snapshots (and the inputs, or the times)
   where the eigenvalues are distinct, and forecasts in the modes, the eigenvalues, the amplitudes and the times.
+- **Reduced models.** `dmd.pod` is the proper orthogonal decomposition of snapshots: centred or not, in an inner product of your own, by the
+  singular value decomposition or the method of snapshots, its rank a number, a part of the energy or the optimal threshold.
+  `dmd.pod_project` and `dmd.pod_reconstruct` take states to the basis and back. `dmd.galerkin_operators` projects a linear-quadratic model,
+  its linear part a matrix or a `LinearOperator`, its quadratic part a list of entries, with its constant and the operator of its inputs, and
+  `dmd.operator_inference` fits the reduced operators to data alone, with a penalty for each. `dmd.deim` chooses the rows at which a nonlinear term is sampled. All carry gradients.
+- The functions and classes of `dmd` keep the weak directions of long states: a singular value counts as 0 below 8 sqrt(M) roundings of the
+  largest and not M, 0.1 percent and not 12 for a million numbers a state. Up to 64 numbers nothing changes.
+- **`dmd.reduced_program`** writes the reduced model, with a nonlinear term given as a program, as a program that `integrate.solve_ivp` and
+  every other solver runs; with its operators as arguments a solution is differentiated in them.
 
 ### Polynomial chaos expansions
 
