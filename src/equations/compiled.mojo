@@ -49,7 +49,7 @@ comptime FORM_ODE = 0
 comptime FORM_MASS = 1
 comptime FORM_IMPLICIT = 2
 
-comptime MODEL_MAGIC = 0x32444D45  # "EMD2"
+comptime MODEL_MAGIC = 0x33444D45  # "EMD3"
 comptime MD_MAGIC = 0
 comptime MD_WORDS = 1
 comptime MD_FORM = 2
@@ -58,14 +58,16 @@ comptime MD_ARGS = 4
 comptime MD_OBSERVED = 5
 comptime MD_PLACES = 6  # the filled places of the Jacobian in y
 comptime MD_PARTS = 7  # the programs behind the equations': the sum of 2 ** (PART_* - 1)
-comptime MD_LEN = 8
+comptime MD_CONSERVED = 8  # the conserved quantities
+comptime MD_LEN = 9
 
 #: the programs of a compiled system (system_program's `part`)
 comptime PART_EQUATIONS = 0
 comptime PART_OBSERVED = 1
 comptime PART_PROJECTION = 2
 comptime PART_SELECTION = 3
-comptime PARTS = 4
+comptime PART_CONSERVED = 4
+comptime PARTS = 5
 
 #: a whole power up to this is written as its products
 comptime _MOST_POWER = 64
@@ -469,14 +471,15 @@ def program_written(mut pool: Pool, symbols: Int, states: List[Int], args: List[
 
 
 struct Model(Movable):
-    """What the array holds: the form, the names of y, of args and of what was eliminated, their units, the Jacobian's filled places (`Compiled.places`),
+    """What the array holds: the form, the names of y, of args, of what was eliminated and of what is conserved, their units, the Jacobian's filled places (`Compiled.places`),
     and the programs, which hold no constant matrix, with the part each is (PART_*): the equations' first, then those there are, rising."""
 
     var form: Int
     var states: List[String]
     var args: List[String]
     var observed: List[String]
-    var units: List[String]        # of the states, then args, then the observed
+    var conserved: List[String]    # the quantities of the program PART_CONSERVED
+    var units: List[String]        # of the states, then args, then the observed, then the conserved
     var first: List[Int32]
     var to: List[Int32]
     var programs: List[UmRecord]
@@ -488,6 +491,7 @@ struct Model(Movable):
         self.states = List[String]()
         self.args = List[String]()
         self.observed = List[String]()
+        self.conserved = List[String]()
         self.units = List[String]()
         self.first = List[Int32]()
         self.to = List[Int32]()
@@ -523,13 +527,15 @@ def model_words(m: Model) -> List[UInt32]:
     for k in range(1, len(m.parts)):  # small-loop(the programs behind the first)
         held += 1 << (m.parts[k] - 1)
     var words: List[UInt32] = [UInt32(MODEL_MAGIC), UInt32(0), UInt32(m.form), UInt32(len(m.states)), UInt32(len(m.args)), UInt32(len(m.observed)),
-                               UInt32(len(m.to)), UInt32(held)]
+                               UInt32(len(m.to)), UInt32(held), UInt32(len(m.conserved))]
     for k in range(len(m.states)):  # small-loop(the names)
         pack_text(words, m.states[k])
     for k in range(len(m.args)):  # small-loop(the names)
         pack_text(words, m.args[k])
     for k in range(len(m.observed)):  # small-loop(the names)
         pack_text(words, m.observed[k])
+    for k in range(len(m.conserved)):  # small-loop(the names)
+        pack_text(words, m.conserved[k])
     for k in range(len(m.units)):  # small-loop(the units)
         pack_text(words, m.units[k])
     for k in range(len(m.first)):  # driver-loop: over the numbers of y
@@ -558,6 +564,7 @@ def model_read(var words: List[UInt32], where: String) raises -> Model:
     var args = Int(words[MD_ARGS])
     var observed = Int(words[MD_OBSERVED])
     var places = Int(words[MD_PLACES])
+    var conserved = Int(words[MD_CONSERVED])
     var held = 1 + 2 * Int(words[MD_PARTS])
     var c = WordCut(words^, MD_LEN, wrong^)
     for _ in range(states):  # small-loop(the names)
@@ -566,7 +573,9 @@ def model_read(var words: List[UInt32], where: String) raises -> Model:
         m.args.append(c.text())
     for _ in range(observed):  # small-loop(the names)
         m.observed.append(c.text())
-    for _ in range(states + args + observed):  # small-loop(the units)
+    for _ in range(conserved):  # small-loop(the names)
+        m.conserved.append(c.text())
+    for _ in range(states + args + observed + conserved):  # small-loop(the units)
         m.units.append(c.text())
     for _ in range(states + 1):  # driver-loop: over the numbers of y
         m.first.append(Int32(c.whole(places + 1)))

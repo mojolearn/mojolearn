@@ -60,7 +60,23 @@ def units_checked(mut s: System, where: String) raises -> List[Float64]:
     for e in range(len(s.left)):  # driver-loop: over the equations
         var what = where + ": " + _equation(s, e, names)
         _ = sides_measured(s, e, measures, names, what)
+    for k in range(len(s.quantities)):  # small-loop(the quantities said to be conserved)
+        var root = s.quantities[k].root
+        var what = where + ": the quantity '" + s.quantities[k].name + "'"
+        _ = measured(s.pool, root, measures, names, s.time, what)
     return scales^
+
+
+def units_of_roots(mut s: System, roots: List[Int], where: String) raises -> List[String]:
+    """The SI's unit of each expression, "" where the declared units do not say it."""
+    var some = False
+    var measures = _units_of(s, where, some)
+    var names = s.names()
+    var made = List[String](capacity=len(roots))
+    for k in range(len(roots)):  # small-loop(the expressions)
+        var said = _side(s, roots[k], measures, names) if some else String("")
+        made.append(String("1") if said.startswith("1 (") else said^)
+    return made^
 
 
 struct Dimensions(Movable):

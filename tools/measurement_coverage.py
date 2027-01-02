@@ -464,7 +464,7 @@ NOT_MEASURED = (
        "takes the program is timed as itself") for _name in (
            "equation_system", "system_state", "system_parameter", "system_variable", "system_equations", "system_component", "system_connect",
            "system_structure", "system_describe", "system_compile", "system_program", "system_names", "system_jac_sparsity",
-           "system_dimensions")],
+           "system_dimensions", "system_conserve", "system_conserved")],
     *[("mojolearn.integrate." + _name, "one step (or less) of solve_ivp's integration of a saved program: no board dataset "
        "is one") for _name in ("rk45_start", "rk23_start", "dop853_start", "radau_start", "bdf_start", "lsoda_start",
                                "ode_step", "ode_dense_output", "ode_dense_evaluate")],

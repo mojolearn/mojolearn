@@ -5,13 +5,15 @@
 
   0 equation_system   1 system_state   2 system_parameter   3 system_variable   4 system_equations   5 system_component   6 system_connect
   7 system_structure  8 system_describe   9 system_compile   10 system_program   11 system_names   12 system_jac_sparsity   13 system_dimensions
+  14 system_conserve   15 system_conserved
 
 Every function is one of EquationSystem's or EquationModel's methods in the form every language calls (the schema's "objects" name each: a method
 is its function with the object's array in front); none is a second way to do what another does.
 
 WHERE IT RUNS. A model's equations are its structure, a few words read and written on the host of every library; no array of data is among them. The
 graph functions that system_structure, system_describe and system_compile ask (equations/structure.mojo), and of an index reduction the QR factorization
-and the root of the start (equations/asked.mojo), run on the library's own device. The
+and the root of the start (equations/asked.mojo), run on the library's own device; the whole-number elimination that finds conserved quantities is host work of
+the kinetics family's. The
 program a compiled system is runs wherever the solver that takes it does.
 
 THE REQUEST: an array its address (A_*), its rank and its extents (I_*); a text its address and its length; a setting an int or a float (F_*).
@@ -23,9 +25,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from equations.compiled import (
-    Compiled, PART_OBSERVED, PART_PROJECTION, PART_SELECTION, described, model_of, model_read, model_words, program_written, single_of,
+    Compiled, PART_CONSERVED, PART_OBSERVED, PART_PROJECTION, PART_SELECTION, described, model_of, model_read, model_words, program_written, single_of,
 )
-from equations.dimensions import DECLARED, Dimensions, INFERRED, units_checked
+from equations.conserved import Conserved
+from equations.dimensions import DECLARED, Dimensions, INFERRED, units_checked, units_of_roots
 from equations.orders import Orders
 from equations.reduction import REDUCE_PROJECTED, REDUCE_STABILIZED, Start, index_reduced, projection_rows, selection_row, start_values
 from equations.structure import INDEX_SINGULAR, Structure
@@ -47,8 +50,10 @@ comptime EQ_FN_PROGRAM = 10
 comptime EQ_FN_NAMES = 11
 comptime EQ_FN_JAC_SPARSITY = 12
 comptime EQ_FN_DIMENSIONS = 13
-comptime EQ_FN_OPERATION_COUNT = 14
-comptime EQ_FN_OPERATIONS = "0 equation_system -;1 system_state -;2 system_parameter -;3 system_variable -;4 system_equations -;5 system_component -;6 system_connect -;7 system_structure -;8 system_describe -;9 system_compile -;10 system_program -;11 system_names -;12 system_jac_sparsity -;13 system_dimensions -"
+comptime EQ_FN_CONSERVE = 14
+comptime EQ_FN_CONSERVED = 15
+comptime EQ_FN_OPERATION_COUNT = 16
+comptime EQ_FN_OPERATIONS = "0 equation_system -;1 system_state -;2 system_parameter -;3 system_variable -;4 system_equations -;5 system_component -;6 system_connect -;7 system_structure -;8 system_describe -;9 system_compile -;10 system_program -;11 system_names -;12 system_jac_sparsity -;13 system_dimensions -;14 system_conserve -;15 system_conserved -"
 comptime EQ_FN_ADDRESSES = 8
 comptime EQ_FN_INTS = 40
 comptime EQ_FN_FLOATS = 3
@@ -76,6 +81,7 @@ comptime I_OF = 36
 # ---- system_compile's own: index_reduction; `fixed` is its text T_EQUATIONS, `initial_names` its text T_SECOND, `initial` its array A_COMPONENT
 comptime I_REDUCTION = 37
 comptime I_NAMES_COUNT = 38
+comptime I_CONSERVED = 39
 # ---- the floats
 comptime F_VALUE = 0
 comptime F_LOWER = 1
@@ -158,6 +164,8 @@ def _declared(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: St
         s.include(_text(a, q, T_NAME, I_NAME), system_read(_words(a, q, A_COMPONENT), where), where)
     elif operation == EQ_FN_CONNECT:
         s.connect(_text(a, q, T_NAME, I_NAME), _text(a, q, T_SECOND, I_SECOND), where)
+    elif operation == EQ_FN_CONSERVE:
+        s.conserve(_text(a, q, T_NAME, I_NAME), _text(a, q, T_SECOND, I_SECOND), where)
     else:
         var kind = PARAMETER if operation == EQ_FN_PARAMETER else (STATE if operation == EQ_FN_STATE else VARIABLE)
         var name = _text(a, q, T_NAME, I_NAME)
@@ -260,6 +268,37 @@ def _dimensions(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultAr
     return fields^
 
 
+def _conserved(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
+    """system_conserved (equations/conserved.mojo). Whether the equations show a declared quantity conserved is read from the compiled system, where there is
+    one: a system that is not determined, or of an index above 1, shows nothing of it."""
+    var s = system_read(_words(a, q, A_SYSTEM), where)
+    var t = Structure(s)
+    var c = Conserved(s, t)
+    var scales = units_checked(s, where)
+    if c.declared > 0 and (t.index == 0 or t.index == 1):
+        var solved = Compiled(s, t, scales, True, where)
+        c.show(s, solved)
+    var names = s.names()
+    var texts = List[String](capacity=len(c.roots))
+    var declared = List[UInt8](capacity=len(c.roots))
+    var shown = List[UInt8](capacity=len(c.roots))
+    for k in range(len(c.roots)):  # small-loop(the quantities)
+        texts.append(s.pool.text(c.roots[k], names, s.time))
+        declared.append(UInt8(1) if k < c.declared else UInt8(0))
+        shown.append(UInt8(1) if c.shown[k] else UInt8(0))
+    var fields = List[ResultArray]()
+    fields.append(f5_text_field("names", c.names, 1))
+    fields.append(f5_text_field("expressions", texts, 1))
+    fields.append(f5_text_field("units", units_of_roots(s, c.roots, where), 1))
+    var first = f5_field("declared", MEMBER_U8, List[Int](length=1, fill=len(declared)), False)
+    f5_fill(first, declared)
+    fields.append(first^)
+    var second = f5_field("shown", MEMBER_U8, List[Int](length=1, fill=len(shown)), False)
+    f5_fill(second, shown)
+    fields.append(second^)
+    return fields^
+
+
 # ---------------------------------------------------------------- a system compiled
 
 
@@ -310,6 +349,11 @@ def _compile(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> L
     var least = -1                 # the program `selection`, and that of `projection`
     var projected = List[Int]()
     var simplify = q[unsafe_offset=I_SIMPLIFY] != 0
+    var kept = List[Conserved]()   # what is conserved, read from the equations as they were declared
+    var units = List[String]()
+    if q[unsafe_offset=I_CONSERVED] != 0:
+        kept.append(Conserved(s, t))
+        units = units_of_roots(s, kept[0].roots, where)
     var c: Compiled
     if t.index == 2 or len(start.fixed) > 0:
         var r = index_reduced(s, t, scales, method, alpha, beta, start, where)
@@ -332,6 +376,13 @@ def _compile(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> L
         var row: List[Int] = [least]
         made.programs.append(program_written(s.pool, len(s.symbols), c.states, c.args, True, False, row, where))
         made.parts.append(PART_SELECTION)
+    if len(kept) > 0 and len(kept[0].roots) > 0:
+        var names = s.names()
+        var rows = kept[0].rows(s.pool, c, names, s.time, where)
+        made.programs.append(program_written(s.pool, len(s.symbols), c.states, c.args, True, False, rows, where))
+        made.parts.append(PART_CONSERVED)
+        made.conserved = kept[0].names.copy()
+        made.units.extend(units^)
     var fields = _one("model", model_words(made))
     fields.append(_wholes("form", [c.form], 0))
     fields.append(_singles("y0", _narrow(s, c.states, _scaled(s, c.states, scales, 0), where), [n]))
@@ -373,7 +424,7 @@ def _program(a: F5IntPtr, q: F5IntPtr, result: Int, where: String) raises:
     """system_program."""
     var m = model_read(_words(a, q, A_MODEL), where)
     var part = q[unsafe_offset=I_PART]
-    for k in range(len(m.parts)):  # small-loop(at most four programs)
+    for k in range(len(m.parts)):  # small-loop(at most five programs)
         if m.parts[k] == part:
             um_record_answer(_text(a, q, T_PATH, I_PATH), m.programs[k], result)
             return
@@ -382,6 +433,9 @@ def _program(a: F5IntPtr, q: F5IntPtr, result: Int, where: String) raises:
     if part == PART_PROJECTION:
         raise Error("ValueError: " + where + ": the system has no projection: it was not compiled with index_reduction='projection', or no constraint had to be "
                     + "differentiated")
+    if part == PART_CONSERVED:
+        raise Error("ValueError: " + where + ": the system has no program of conserved quantities: it was not compiled with conserved=True, or none was declared "
+                    + "and none found")
     raise Error("ValueError: " + where + ": the system has no selection: no state was chosen among others when it was compiled")
 
 
@@ -397,6 +451,9 @@ def _names(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
     elif of == 2:
         first = len(m.states) + len(m.args)
         names = m.observed.copy()
+    elif of == 3:
+        first = len(m.states) + len(m.args) + len(m.observed)
+        names = m.conserved.copy()
     var units = List[String](capacity=len(names))
     for k in range(len(names)):  # small-loop(the names)
         units.append(m.units[first + k].copy())
@@ -410,7 +467,7 @@ def _where(operation: Int) -> String:
     var names: List[String] = ["EquationSystem", "EquationSystem.state", "EquationSystem.parameter", "EquationSystem.variable", "EquationSystem.equations",
                                "EquationSystem.component", "EquationSystem.connect", "EquationSystem.structure", "EquationSystem.describe",
                                "EquationSystem.compile", "EquationModel.to_program", "EquationModel.names", "EquationModel.jac_sparsity",
-                               "EquationSystem.dimensions"]
+                               "EquationSystem.dimensions", "EquationSystem.conserve", "EquationSystem.conserved"]
     return "mojolearn.integrate." + names[operation]
 
 
@@ -430,7 +487,7 @@ def equations_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             _program(a, q, result, where)
             return 0
         var fields: List[ResultArray]
-        if operation <= EQ_FN_CONNECT:
+        if operation <= EQ_FN_CONNECT or operation == EQ_FN_CONSERVE:
             fields = _declared(operation, a, q, f, where)
         elif operation == EQ_FN_STRUCTURE:
             fields = _structure(a, q, where)
@@ -445,6 +502,8 @@ def equations_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             fields = _jac_sparsity(a, q, where)
         elif operation == EQ_FN_DIMENSIONS:
             fields = _dimensions(a, q, where)
+        elif operation == EQ_FN_CONSERVED:
+            fields = _conserved(a, q, where)
         else:
             fields = _names(a, q, where)
         f5_mint(fields^, result)
