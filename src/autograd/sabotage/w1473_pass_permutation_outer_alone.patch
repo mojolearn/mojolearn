@@ -1,0 +1,9 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1220,4 +1220,4 @@
+                     ints.append(0)
+                     for axis in range(len(outer)):  # driver-loop: over explicit permutation axes
+-                        ints.append(inner[outer[axis]])
++                        ints.append(outer[axis])  # SABOTAGE composed-pass-permutation (lane w1473): the inner order is dropped
+                     args[0] = q.args[q.a_at[j]]
