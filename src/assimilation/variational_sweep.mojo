@@ -67,7 +67,6 @@ struct VariationalTask(Movable):
     var weight: Float64     # the ensemble's part of the background's covariance
     var directions: WordGiven
     var count: Int          # of the directions
-    var given: WordGiven    # the gradient in the states, or the control of the cost
     var move: Int           # the programs' handles; 0: none
     var sight: Int
     var root: Int
@@ -109,7 +108,6 @@ struct VariationalTask(Movable):
         self.weight = 1.0
         self.directions = WordGiven()
         self.count = 0
-        self.given = WordGiven()
         self.move = 0
         self.sight = 0
         self.root = 0
