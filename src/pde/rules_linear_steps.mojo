@@ -46,7 +46,7 @@ A tensor given for dt, dx, t or length has no rule, and is refused by its name.
 
 A FLOAT64 CALL (lane w1465; `RuleCall.wide`: dtype='float64' of float64 tensors): the same programs over float64 values, for the kit
 writes them so and the function called once more is handed its dtype as it was written; a number of the chain rule is the float64 one
-(`scale_exact`). Not spectral_heat's gradient in the diffusivity, whose transforms (fft.rfft, fft.irfft) are float32's.
+(`scale_exact`). spectral_heat's gradient in the diffusivity too (lane w1478): its two transforms are asked with dtype='float64'.
 
 CARE: bound once per node and set of shapes; nothing here runs per call or per element, and a call that asks no gradient
 never enters this module. State: none. UNSAFE MEMORY OPERATIONS: none."""
@@ -91,8 +91,7 @@ def fn_steps_words(name: String) -> String:
     if name == "pde.advection":
         return String(". Its rule serves u0, velocity, coefficient and bc_value, with dt and dx given as numbers" + _WIDE_WORDS)
     if name == "pde.spectral_heat":
-        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers" + _WIDE_WORDS
-                      + ". The gradient in diffusivity has no float64 form: it is taken by fft.rfft and fft.irfft, which compute in float32")
+        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers" + _WIDE_WORDS)
     if name == "pde.spectral_poisson":
         return String(". Its rule serves f, with length given as a number" + _WIDE_WORDS)
     if _is_backward(name):
@@ -123,13 +122,8 @@ def _spectral(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises 
     var x = call.array(field)
     if x < 0 or call.output != 0 or call.in_ids[x] or call.in_shapes[x].count() != call.out_shape.count():
         return False
-    if len(call.array_keys) > 1:  # (a setting given as a tensor)
-        var d = call.array("diffusivity")
-        if not call.wide or r.wants(d):
-            return _spectral_rate(call, r, doc, root, x)
-        # (a float64 call whose diffusivity is data: u0's gradient alone, which takes no transform of `_spectral_rate`'s)
-        if d < 0 or len(call.array_keys) != 2:
-            return False
+    if len(call.array_keys) > 1:  # (a setting given as a tensor; lane w1478: of a float64 call too, `_spectral_rate`)
+        return _spectral_rate(call, r, doc, root, x)
     var again = _again(r, doc, root, [field.copy()])
     if not again.fine:
         return False
@@ -140,9 +134,9 @@ def _spectral(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises 
 
 
 def _spectral_rate(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, x: Int) raises -> Bool:
-    """spectral_heat whose diffusivity is a tensor (module note THE COEFFICIENTS). None of a float64 call: fft.rfft and fft.irfft are float32's."""
-    if call.wide:
-        return False
+    """spectral_heat whose diffusivity is a tensor (module note THE COEFFICIENTS). Of a float64 call too (lane w1478: lane w1465's
+    note 3, lane w1471's float64 fft.rfft and fft.irfft): the two transforms are asked with dtype='float64' and the two numbers of the
+    chain rule are the numbers themselves."""
     var d = call.array("diffusivity")
     if call.name != "pde.spectral_heat" or d < 0 or len(call.array_keys) != 2:
         return False
@@ -171,10 +165,12 @@ def _spectral_rate(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, x:
             modes[a] = n // 2 + 1
             modes.append(2)
             var along = String(", \"axis\": ") + String(a) + ", \"pairs\": true"
+            if call.wide:
+                along += ", \"dtype\": \"float64\""  # (lane w1478: the transforms of a float64 call compute in float64)
             var spectrum = p.call(String("fft.rfft"), [u], rule_mark(String("x"), 0) + along, modes)
             var m = _counting(p, n // 2 + 1)
             var kf = 6.283185307179586476925 / length[a]
-            var weight = p.scale(p.mul(m, m), Float32(-(kf * kf)))
+            var weight = p.scale_exact(p.mul(m, m), Float32(-(kf * kf)), -(kf * kf))
             var at = List[Int](length=len(dims) + 1, fill=1)
             at[a] = n // 2 + 1
             var bent = p.mul(spectrum, p.reshape(weight, at))
@@ -184,7 +180,7 @@ def _spectral_rate(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, x:
             d_bar = p.full([1], Float32(0))
         else:
             var each = p.mul(p.reshape(g_in, dims), spread)
-            d_bar = p.scale(p.sum(p.line(each), [0]), Float32(call.real("t", 0.0)))
+            d_bar = p.scale_exact(p.sum(p.line(each), [0]), Float32(call.real("t", 0.0)), call.real("t", 0.0))
         d_bar = p.reshape(d_bar, call.in_shapes[d].dims())
     if x_bar >= 0:
         r.give(x, x_bar)

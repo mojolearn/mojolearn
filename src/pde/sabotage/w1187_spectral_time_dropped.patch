@@ -1,9 +1,9 @@
 diff --git a/pde/rules_linear_steps.mojo b/pde/rules_linear_steps.mojo
 --- a/pde/rules_linear_steps.mojo
 +++ b/pde/rules_linear_steps.mojo
-@@ -164,4 +164,4 @@
+@@ -182,4 +182,4 @@
              var each = p.mul(p.reshape(g_in, dims), spread)
--            d_bar = p.scale(p.sum(p.line(each), [0]), Float32(call.real("t", 0.0)))
+-            d_bar = p.scale_exact(p.sum(p.line(each), [0]), Float32(call.real("t", 0.0)), call.real("t", 0.0))
 +            d_bar = p.sum(p.line(each), [0])  # SABOTAGE w1187-spectral-time-dropped: the diffusivity's gradient without the time
          d_bar = p.reshape(d_bar, call.in_shapes[d].dims())
      if x_bar >= 0:
