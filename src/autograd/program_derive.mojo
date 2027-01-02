@@ -985,7 +985,8 @@ def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, wit
         var parts: List[Int] = [value_line, total_line]
         var along: List[Int] = [0]
         var line_dims: List[Int] = [words + 1]
-        q.outs.append(program_put(q, _CONCAT, parts, along, no_floats))
+        var joined_line = program_put(q, _CONCAT, parts, along, no_floats)  # (a local first: the put and the append both change q)
+        q.outs.append(joined_line)
         q.out_shapes.append(ShapeN.of(line_dims))
         return q^
     q.outs.append(total)
@@ -1013,7 +1014,8 @@ def _vjp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
             q.out_shapes.append(p.in_shapes[asked[j]])
         return q^
     if with_value:
-        q.outs.append(_own_value(p, q, 1))
+        var own_answer = _own_value(p, q, 1)  # (a local first: as above)
+        q.outs.append(own_answer)
         q.out_shapes.append(p.out_shapes[0])
     # (the cotangent: the one input behind p's own. Lane w1418, T2: one pull where several inputs are asked)
     var pulls = _pulls(q, held, asked, _pull_operands(p), p.n_in)
@@ -1088,16 +1090,19 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
         # the line's three parts: p's value (m words), the contraction (one word, read by nobody), the product (m words)
         var first_words: List[Int] = [0, 0, 0, m, 1, m]
         var value_piece: List[Int] = [program_put(q, _NARROW, whole, first_words, no_floats)]
-        q.outs.append(program_put(q, _RESHAPE_N, value_piece, laid, no_floats))
+        var value_shaped = program_put(q, _RESHAPE_N, value_piece, laid, no_floats)  # (a local first: as above)
+        q.outs.append(value_shaped)
         q.out_shapes.append(p.out_shapes[0])
         var last_words: List[Int] = [0, 2, 0, m, 1, m]
         var product_piece: List[Int] = [program_put(q, _NARROW, whole, last_words, no_floats)]
-        q.outs.append(program_put(q, _RESHAPE_N, product_piece, laid, no_floats))
+        var product_shaped = program_put(q, _RESHAPE_N, product_piece, laid, no_floats)
+        q.outs.append(product_shaped)
         q.out_shapes.append(p.out_shapes[0])
         return q^
     var inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents)
     if with_value:
-        q.outs.append(_own_value(p, q, a))
+        var own_answer = _own_value(p, q, a)  # (a local first: as above)
+        q.outs.append(own_answer)
         q.out_shapes.append(p.out_shapes[0])
     var operands = _pull_operands(p)
     operands.append(_constant(q, p.out_shapes[0].count(), Float32(0.0)))
@@ -1105,7 +1110,8 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
         operands.append(n + j)
     operands.append(_constant(q, 1, Float32(1.0)))
     # the cotangent is the inner program's input behind p's inputs and parameters
-    q.outs.append(_pull_put(q, inner, held.n_in, operands))
+    var pushed = _pull_put(q, inner, held.n_in, operands)  # (a local first: as above)
+    q.outs.append(pushed)
     q.out_shapes.append(p.out_shapes[0])
     return q^
 
