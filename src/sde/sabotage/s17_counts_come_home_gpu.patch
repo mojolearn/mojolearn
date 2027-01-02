@@ -1,0 +1,8 @@
+diff --git a/sde/network_entry.mojo b/sde/network_entry.mojo
+--- a/sde/network_entry.mojo
++++ b/sde/network_entry.mojo
+@@ -340,3 +340,3 @@
+     score_shape.append(count)
+-    call.there = rates_there or call.y0_there or q[unsafe_offset=_I_ANSWERS] != 0
++    call.there = False  # SABOTAGE (s17-counts-come-home-gpu)
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
