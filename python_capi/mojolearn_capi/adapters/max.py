@@ -86,10 +86,11 @@ _runtime._DEVICE_WRITES["max"] = _max_synchronize
 _runtime._DEVICE_CLASSES[_Buffer] = "max"
 # lane interchange: with this module imported, a MAX Buffer (and a realized MAX Tensor, through its driver buffer) is
 # taken by EVERY estimator method and function as it is, through its DLPack export described by the core (a host buffer
-# by pointer; a buffer on a GPU through the host copy MAX makes, `_host_buffer`: audit interchange, the old to_array's
-# one copy, as the old package served it), and a call whose first array is a MAX Buffer answers MAX Buffers
-# (`Buffer.from_dlpack` over the core's output: no copy)
+# by pointer; a buffer on a GPU where it lies, or brought home once by the core where the operation reads host arrays:
+# lane w1452, was the host copy MAX makes, `_host_buffer`), and a call whose first array is a MAX Buffer answers MAX
+# Buffers (`Buffer.from_dlpack` over the core's output: no copy), on the input's device
 _runtime._FROM_DLPACK["max"] = _Buffer.from_dlpack  # (the Tensor class is registered at the end of this module)
+_runtime._TO_DEVICE["max"] = lambda buffer, like: buffer.to(like.device)
 __all__.append("run")
 
 

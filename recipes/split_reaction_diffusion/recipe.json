@@ -1,0 +1,8 @@
+{
+  "title": "Split a reaction from a diffusion, with an uncertain rate",
+  "keywords": ["operator splitting", "strang", "lie", "reaction diffusion", "coupling", "multiphysics", "method of lines", "uncertainty", "polynomial chaos", "ensemble", "pde", "scientific computing"],
+  "operations": ["coupling.solve_coupled", "pde.method_of_lines", "integrate.solve_ivp", "pce.generate_quadrature", "pce.fit_quadrature", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the split solution within 0.001 of the equation integrated whole, and the mean over an uncertain rate within 0.0001 of its closed form",
+  "languages": ["python"]
+}

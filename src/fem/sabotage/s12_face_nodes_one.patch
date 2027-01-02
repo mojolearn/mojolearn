@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -242,5 +242,5 @@
+                     i.store(to + c.nv + per * k + j, Int32(first + (j if rising else per - 1 - j)))
+             for k in range(nfc):
+-                i.store(to + c.nv + per * ne + k, Int32(faces + Int(i.load(sp(i, s, FQ_FRANK) + t * nfc + k))))
++                i.store(to + c.nv + per * ne + k, Int32(faces))  # SABOTAGE (s12-face-nodes-one)
+             if sp(i, s, FQ_INNER) != 0:
+                 i.store(to + c.nv + per * ne + nfc, Int32(faces + sp(i, s, FQ_FUNIQUE) + t))

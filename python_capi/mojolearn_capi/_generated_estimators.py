@@ -40846,11 +40846,18 @@ class Tensor(int):
     def __repr__(self):
         return 'Tensor(handle=%d)' % int(self)
 
+    # (a NumPy number or array at the left of an operator leaves the operation to the tensor: without this line
+    # NumPy would compute with the handle, the int)
+    __array_ufunc__ = None
+
     def _other(self, other):
-        # a tensor as it is; a Python number as the session's (1, 1) constant (the core broadcasts it)
+        # a tensor as it is; a number as a constant of this tensor's rank, every axis 1, which changes no shape
         if isinstance(other, Tensor):
             return other
-        return self._session.full([1, 1], other)
+        rank = len(self._session.shape(self))
+        if rank:
+            return self._session.full([1] * rank, other)
+        return self._session.sum(self._session.full([1], other))  # (0-dim, as this tensor)
 
     def __add__(self, other):
         return self._session.add(self, self._other(other))
@@ -40859,10 +40866,7 @@ class Tensor(int):
         return self._session.add(self._other(other), self)
 
     def __matmul__(self, other):
-        return self._session.matmul(self, self._other(other))
-
-    def __rmatmul__(self, other):
-        return self._session.matmul(self._other(other), self)
+        return self._session.matmul(self, other) if isinstance(other, Tensor) else NotImplemented
 
     def __mul__(self, other):
         return self._session.mul(self, self._other(other))

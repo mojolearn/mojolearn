@@ -1,0 +1,8 @@
+diff --git a/fem/evaluate_cells.mojo b/fem/evaluate_cells.mojo
+--- a/fem/evaluate_cells.mojo
++++ b/fem/evaluate_cells.mojo
+@@ -31,3 +31,3 @@
+-comptime _ROUNDS = 20
++comptime _ROUNDS = 1  # SABOTAGE (s12-locate-once)
+ #: 2^-93, the square of about 1e-14
+ comptime _SMALL = UInt64(0x3A20000000000000)

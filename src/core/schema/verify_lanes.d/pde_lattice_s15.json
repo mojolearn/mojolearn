@@ -40,8 +40,8 @@
              {"method": "add", "values": [{"key": "input", "ref": "$both"}, {"key": "other", "ref": "$mass"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$A"}], "digest": true},
-             {"method": "grad", "values": [{"key": "h", "ref": "$nu"}], "digest": true, "expect": {"values": [-0.0104167], "atol": 3e-6}},
-             {"method": "grad", "values": [{"key": "h", "ref": "$p"}], "digest": true, "expect": {"values": [2.0], "atol": 1e-5}},
-             {"method": "grad", "values": [{"key": "h", "ref": "$r"}], "digest": true, "expect": {"values": [1.0], "atol": 1e-5}},
+             {"method": "grad", "values": [{"key": "h", "ref": "$nu"}], "digest": true, "expect": [{"name": "array", "values": [-0.0104167], "atol": 3e-6}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$p"}], "digest": true, "expect": [{"name": "array", "values": [2.0], "atol": 1e-5}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$r"}], "digest": true, "expect": [{"name": "array", "values": [1.0], "atol": 1e-5}]},
              {"function": "pde.lattice_boltzmann_vjp", "digest": true, "note": "the density of one cell after a step from rest", "expect": [{"name": "grad_velocity0", "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3333333, 0.1666667, 0.0, 0.0, -0.3333333, -0.1666667, 0.0, 0.0], "atol": 1e-6}, {"name": "grad_viscosity", "values": [0.0], "atol": 1e-6}], "values": [{"key": "steps", "kind": "int", "integer": 1}, {"key": "boundary", "kind": "str", "text": "periodic"}], "arrays": [{"key": "velocity0", "dtype": "F32", "shape": [2, 4, 2], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "viscosity", "dtype": "F32", "shape": [1], "data": [0.5]}, {"key": "grad_density", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]}]}
  ]}

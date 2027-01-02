@@ -719,8 +719,7 @@ class Tensor(int):
     def __new__(cls, session: Session, handle: int) -> Self: ...
     def __add__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
     def __radd__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
-    def __matmul__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
-    def __rmatmul__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
+    def __matmul__(self, other: Tensor) -> Tensor: ...
     def __mul__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
     def __rmul__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
     def __pow__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]

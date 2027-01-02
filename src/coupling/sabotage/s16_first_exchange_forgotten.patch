@@ -1,0 +1,12 @@
+diff --git a/coupling/solve.mojo b/coupling/solve.mojo
+--- a/coupling/solve.mojo
++++ b/coupling/solve.mojo
+@@ -335,7 +335,7 @@
+     if ask.read0.address == 0 and ask.reads > 0:
+         # (the first reads were made of y0: `_started`)
+         for k in range(2):  # small-loop(the two participants)
+-            if ask.people[k].writes != 0:
++            if ask.people[k].writes == 0:  # SABOTAGE s16-first-exchange-forgotten
+                 continue
+             var behind = 4 * (ask.people[0].n if k == 1 else 0)
+             var from_ = pass_.split if k == 0 else 0

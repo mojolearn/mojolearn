@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -439,4 +439,4 @@
+                     var answer = q.a1 + (t * nq + p) * outs + (side * m.comps + ff(i, m.g, f, FF_COMP) + c) * cols
+                     for k in range(cols - 1):
+-                        u.store(m.tmp + 3 + k, dmul(at.w, f32w(i, answer + 1 + k)))
++                        u.store(m.tmp + 3 + k, D64_ZERO)  # SABOTAGE (s12-flux-dropped)
+                     _fm_scatter(i, u, m, f, c, at.row_of(side), m.frame(side), dmul(at.w, f32w(i, answer)), m.tmp + 3, cols - 1,

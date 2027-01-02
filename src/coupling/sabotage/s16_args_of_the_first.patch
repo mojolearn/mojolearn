@@ -1,0 +1,12 @@
+diff --git a/coupling/actor.mojo b/coupling/actor.mojo
+--- a/coupling/actor.mojo
++++ b/coupling/actor.mojo
+@@ -78,7 +78,7 @@
+             return
+         var g = StiffArgs(n=self.args, i0=program.slots, i1=self.inputs)
+         var x = StiffWords(a=program.values, b=args)
+-        if each:
++        if False:  # SABOTAGE s16-args-of-the-first
+             col.cells[LoadEach](self.members * self.args, 1, g, x)
+         else:
+             col.cells[LoadShared](self.members * self.args, 1, g, x)
