@@ -125,6 +125,8 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var fits_y0 = rule_absent(doc, root, "fit_y0") or rule_truth(doc, root, "fit_y0")
     if r.wants(call.array("t")) or r.wants(call.array("segment_times")):
         return False
+    if r.wants(call.array("hess_rhs")) or r.wants(call.array("hess_held")):  # (of the system beside the fit, whose answers have no rule)
+        return False
     var numbers = 0 if rule_absent(doc, root, "args") else _count(call, doc, root, String("args"))
     if numbers < 0 or (numbers == 0 and call.output == of_args):
         return False
