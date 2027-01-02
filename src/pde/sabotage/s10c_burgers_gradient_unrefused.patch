@@ -1,0 +1,10 @@
+diff --git a/pde/rules_field_steps.mojo b/pde/rules_field_steps.mojo
+--- a/pde/rules_field_steps.mojo
++++ b/pde/rules_field_steps.mojo
+@@ -46,5 +46,5 @@
+     if call.complex:
+         return -1
+-    if call.text("dtype", String("")) == "float64":  # (the steps written again are float32's: PDE_FLOAT64_WORDS)
++    if call.text("dtype", String("")) == "none":  # SABOTAGE s10c-burgers-gradient-unrefused
+         return -1
+     if call.name == "pde.shallow_water":

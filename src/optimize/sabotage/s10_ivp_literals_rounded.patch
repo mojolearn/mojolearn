@@ -1,8 +1,8 @@
 diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 --- a/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
-@@ -441,3 +441,3 @@
+@@ -432,3 +432,3 @@
      p[IV_FUN_SLOTS] = um_plan_header(fun, UH_SLOTS)
--    c.extend(_plan_words[W](fun, own_fun.wide))
-+    c.extend(_plan_words[W](fun, ProgramLiterals()))  # SABOTAGE s10-ivp-literals-rounded: the float32 numbers
+-    stepper_plan(c, fun, own_fun.wide)
++    stepper_plan(c, fun, own_jac.wide)  # SABOTAGE s10-ivp-literals-rounded: no number that was written, so the float32 ones
      p[IV_JAC_FORM] = jac_form

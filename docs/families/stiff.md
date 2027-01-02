@@ -68,8 +68,22 @@ Newton iteration at most) and the Krylov iteration's small matrices.
 
 ## Precision
 
-State, products and Krylov iteration are float32, as `solve_ivp`'s answer; the factorization works in float64 between two float32 vectors. On a grid as fine
-as h the product L y has an error of about 6e-8 |L| |y|, which `rtol` can not go below.
+The default is float32: state, products and Krylov iteration are float32, as `solve_ivp`'s answer; the factorization works in float64 between two
+float32 vectors. On a grid as fine as h the product L y has an error of about 6e-8 |L| |y|, which `rtol` can not go below.
+
+With `dtype='float64'` (lane S10c) the state, the products, the norms, the steps' numbers and the numbers of `linear`, `mass`, `args` and the programs are
+float64, one body over the word W of `pkpd/width_steps.mojo` for both: a float64 is its 64-bit word, the double unit's on a CPU, NVIDIA and AMD, integer
+arithmetic on Apple. The product's error is then about 1e-16 |L| |y|.
+
+- **Sparse**: the right sides and the answers of the factorization are float64 as the factors are (`ITER_SOLVE_WIDE`).
+- **Matrix-free**: the basis and the preconditioner stay float32. The right side is a float64 residual divided by its size, and the correction is added in
+  float64, so Newton's next residual makes up for what float32 left. A solve that is the answer itself (the slopes of a `mass`, the systems of an
+  exponential method) is refined: residual in float64, correction in float32, until the residual is under its bound (Carson and Higham, 2018). It needs
+  the scaled system's numbers within float32's range and a condition number well under 1e7; where a correction does not shrink the residual the step is
+  halved, and `linear_solver='sparse'` has neither limit.
+- **Exponential methods**: 32 contour points by default, 2.85^-32 = 3e-15. A count too small for `rtol` is refused.
+- `linear` and `mass` are matrices, sparse or dense: a `LinearOperator` holds float32 numbers and is refused in words. As `M` it is taken.
+- The gradient of a float64 call is refused in words, and `forward_sensitivity` is float32.
 
 ## Bits
 
@@ -78,5 +92,5 @@ runs, in ascending order; the steps' decisions are made on the host from those n
 
 ## Tests
 
-`src/core/schema/verify_lanes.d/stiff_s11.json` and `stiff_s11a.json`, each value worked by hand beside it; eighteen faults in `src/stiff/sabotage/` and
-`src/optimize/sabotage/s11_call_unrouted.patch`. Recipes: `recipes/fem_heat`, `recipes/reaction_diffusion_front`.
+`src/core/schema/verify_lanes.d/stiff_s11.json`, `stiff_s11a.json` and, in float64, `stiff_float64_s10c.json`, each value worked by hand beside it; the
+faults in `src/stiff/sabotage/`, `src/optimize/sabotage/s11_call_unrouted.patch` and `s10c_stiff_dtype_unread.patch`. Recipes: `recipes/fem_heat`, `recipes/reaction_diffusion_front`.

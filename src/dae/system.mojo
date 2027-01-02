@@ -18,6 +18,9 @@ once a state (`dae_load_args`): no instruction of a program writes an input's wo
 The matrices are the programs' exact derivatives, one forward sweep a column (usermodel/eval.mojo). ARITHMETIC: the seams of
 pkpd/bodies.mojo and of the evaluator, one order on every column. One thread; the caller's words only; no state.
 
+THE WORD W (lane S10c, 2027-01-01) of the evaluation, the residual and the matrices: float32, or a float64 as its 64 bits
+(pkpd/width_steps.mojo), the solver's. The replayed calls and the reverse sweeps are float32's alone.
+
 ASKS (a compile-time word; lane w1253a): THE PROGRAMS CALL FUNCTIONS OF THE LIBRARY and are replayed between the runs of a step
 (optimize/asked_step_cells.mojo). Behind M and the two words stands the asking scratch in the programs' place. `dae_evaluate` then
 lays the point alone; the residual asks F (or f, and mass), the matrices ask the derivatives: a pull an equation, whose row
@@ -38,7 +41,9 @@ from optimize.stepper_field import stepper_args, stepper_load
 from optimize.words import (
     IC_DIR, IV_ARGS, IV_ASK_LAST, IV_ASK_POINT, IV_ASK_ROOM, IV_FUN, IV_FUN_SLOTS, IV_JAC, IV_JAC_FORM, IV_NARGS,
 )
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_finite, pk_fma, pk_m, pk_max, pk_q, pk_s
+from core.width_words import uneg
+from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_fma, pk_m, pk_max, pk_q, pk_s
+from pkpd.width_steps import WPtr, ofinite, ofma, oint, om, os
 from usermodel.eval import um_backward, um_backward_tangent, um_forward, um_header, um_jacobian_column, um_ref, um_tangent
 from usermodel.words import UH_OUT, UH_SLOTS
 
@@ -89,18 +94,18 @@ def dae_scratch_head(n: Int) -> Int:
 
 
 @always_inline
-def _fun(prm: FPtr, spec: IPtr) -> FPtr:
+def _fun[W: DType, //](prm: WPtr[W], spec: IPtr) -> WPtr[W]:
     return prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
 
 
 @always_inline
-def _mass_plan(prm: FPtr, spec: IPtr) -> FPtr:
+def _mass_plan[W: DType, //](prm: WPtr[W], spec: IPtr) -> WPtr[W]:
     return prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC]))
 
 
 @always_inline
-def _mass_scratch(prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int) -> FPtr:
-    return ws.unsafe_offset(r_at + dae_scratch_head(n) + 2 * um_header(_fun(prm, spec), UH_SLOTS))
+def _mass_scratch[W: DType, //](prm: WPtr[W], spec: IPtr, n: Int, ws: WPtr[W], r_at: Int) -> WPtr[W]:
+    return ws.unsafe_offset(r_at + dae_scratch_head(n) + 2 * um_header[W](_fun(prm, spec), UH_SLOTS))
 
 
 @always_inline
@@ -109,16 +114,16 @@ def dae_mass_moves(spec: IPtr) -> Bool:
     return Int(spec[unsafe_offset=IV_JAC_FORM]) == DAE_MASS_PROGRAM
 
 
-def dae_load_args[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int):
+def dae_load_args[IMPLICIT: Bool, W: DType = DType.float32](prm: WPtr[W], spec: IPtr, n: Int, ws: WPtr[W], r_at: Int):
     """args' numbers into the programs' inputs: once a state."""
     var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
     var count = Int(spec[unsafe_offset=IV_NARGS])
     comptime if IMPLICIT:
-        stepper_args(ws.unsafe_offset(r_at + dae_scratch_head(n)), 2 * n, args, count)
+        stepper_args[W](ws.unsafe_offset(r_at + dae_scratch_head(n)), 2 * n, args, count)
     else:
-        stepper_args(ws.unsafe_offset(r_at + dae_scratch_head(n)), n, args, count)
+        stepper_args[W](ws.unsafe_offset(r_at + dae_scratch_head(n)), n, args, count)
         if dae_mass_moves(spec):
-            stepper_args(_mass_scratch(prm, spec, n, ws, r_at), n, args, count)
+            stepper_args[W](_mass_scratch(prm, spec, n, ws, r_at), n, args, count)
 
 
 @always_inline
@@ -137,78 +142,86 @@ def _numbers[IMPLICIT: Bool](spec: IPtr, n: Int) -> Int:
         return 1 + n + Int(spec[unsafe_offset=IV_NARGS])
 
 
-def dae_evaluate[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, t: Float32, y_at: Int, s_at: Int):
-    """The programs run at (t, ws[y_at ..], ws[s_at ..]), their values left in their scratch for the functions below."""
-    var scr = ws.unsafe_offset(r_at + dae_scratch_head(n))
-    var time = ivp_time(prm, t)
-    comptime if ASKS:
-        var point = step_point(scr)
-        stepper_load(point, n, time, ws.unsafe_offset(y_at))
-        if spec[unsafe_offset=DAE_ASK_WHOLE] != Int32(0):  # (a gradient's: args, and zeros where a pull's cotangent stood)
-            var count = Int(spec[unsafe_offset=IV_NARGS])
-            var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
-            var behind = _numbers[IMPLICIT](spec, n) - count
-            for e in range(count):
-                point[unsafe_offset=behind + e] = args[unsafe_offset=e]
-            for e in range(behind + count, Int(spec[unsafe_offset=IV_ASK_POINT])):
-                point[unsafe_offset=e] = Float32(0)
-        comptime if IMPLICIT:
+@always_inline
+def _asked_evaluate[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, t: Float32, y_at: Int, s_at: Int):
+    """`dae_evaluate` of a replayed call: the point alone (module note, ASKS)."""
+    var point = step_point(ws.unsafe_offset(r_at + dae_scratch_head(n)))
+    stepper_load(point, n, ivp_time(prm, t), ws.unsafe_offset(y_at))
+    if spec[unsafe_offset=DAE_ASK_WHOLE] != Int32(0):  # (a gradient's: args, and zeros where a pull's cotangent stood)
+        var count = Int(spec[unsafe_offset=IV_NARGS])
+        var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
+        var behind = _numbers[IMPLICIT](spec, n) - count
+        for e in range(count):
+            point[unsafe_offset=behind + e] = args[unsafe_offset=e]
+        for e in range(behind + count, Int(spec[unsafe_offset=IV_ASK_POINT])):
+            point[unsafe_offset=e] = Float32(0)
+    comptime if IMPLICIT:
+        for i in range(n):
+            point[unsafe_offset=1 + n + i] = pk_m(prm[unsafe_offset=IC_DIR], ws[unsafe_offset=s_at + i])
+    else:
+        if dae_mass_moves(spec):  # (the zeros around s stand since the run began, or since the lines above)
+            var at = dae_ask_slope_at(n, _asked_args(spec))
             for i in range(n):
-                point[unsafe_offset=1 + n + i] = pk_m(prm[unsafe_offset=IC_DIR], ws[unsafe_offset=s_at + i])
-        else:
-            if dae_mass_moves(spec):  # (the zeros around s stand since the run began, or since the lines above)
-                var at = dae_ask_slope_at(n, _asked_args(spec))
-                for i in range(n):
-                    point[unsafe_offset=at + i] = ws[unsafe_offset=s_at + i]
+                point[unsafe_offset=at + i] = ws[unsafe_offset=s_at + i]
+
+
+def dae_evaluate[IMPLICIT: Bool, ASKS: Bool = False, W: DType = DType.float32](prm: WPtr[W], spec: IPtr, n: Int, ws: WPtr[W], r_at: Int,
+                                                                               t: Scalar[W], y_at: Int, s_at: Int):
+    """The programs run at (t, ws[y_at ..], ws[s_at ..]), their values left in their scratch for the functions below."""
+    comptime if ASKS:
+        _asked_evaluate[IMPLICIT](rebind[FPtr](prm), spec, n, rebind[FPtr](ws), r_at, rebind[Float32](t), y_at, s_at)
         return
-    stepper_load(scr, n, time, ws.unsafe_offset(y_at))
+    var scr = ws.unsafe_offset(r_at + dae_scratch_head(n))
+    var time = ivp_time[W](prm, t)
+    stepper_load[W](scr, n, time, ws.unsafe_offset(y_at))
     comptime if IMPLICIT:
         var along = prm[unsafe_offset=IC_DIR]
         for i in range(n):
-            scr[unsafe_offset=1 + n + i] = pk_m(along, ws[unsafe_offset=s_at + i])
-    um_forward(_fun(prm, spec), scr)
+            scr[unsafe_offset=1 + n + i] = om(along, ws[unsafe_offset=s_at + i])
+    um_forward[W](_fun(prm, spec), scr)
     comptime if not IMPLICIT:
         if dae_mass_moves(spec):
             var own = _mass_scratch(prm, spec, n, ws, r_at)
-            stepper_load(own, n, time, ws.unsafe_offset(y_at))
-            um_forward(_mass_plan(prm, spec), own)
+            stepper_load[W](own, n, time, ws.unsafe_offset(y_at))
+            um_forward[W](_mass_plan(prm, spec), own)
 
 
 @always_inline
-def _mass_rows[ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int) -> FPtr:
+def _mass_rows[ASKS: Bool = False, W: DType = DType.float32](prm: WPtr[W], spec: IPtr, n: Int, ws: WPtr[W], r_at: Int) -> WPtr[W]:
     """The mass matrix, a row an equation: the call's numbers, or the program's answer after `dae_evaluate`."""
     var plan = _mass_plan(prm, spec)
     if not dae_mass_moves(spec):
         return plan
     comptime if ASKS:
-        return _answer(prm, spec, n, ws, r_at, DAE_ASK_MASS)
-    return um_ref(plan, _mass_scratch(prm, spec, n, ws, r_at), um_header(plan, UH_OUT))
+        return rebind[WPtr[W]](_answer(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), r_at, DAE_ASK_MASS))
+    return um_ref[W](plan, _mass_scratch(prm, spec, n, ws, r_at), um_header[W](plan, UH_OUT))
 
 
-def dae_residual[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, dst: Int) -> Bool:
+def dae_residual[IMPLICIT: Bool, ASKS: Bool = False, W: DType = DType.float32](prm: WPtr[W], spec: IPtr, n: Int, ws: WPtr[W], r_at: Int,
+                                                                               s_at: Int, dst: Int) -> Bool:
     """F into ws[dst ..] after `dae_evaluate` at the same slopes; False where it is not finite."""
-    var values: FPtr
+    var values: WPtr[W]
     comptime if ASKS:
-        values = _answer(prm, spec, n, ws, r_at, STEP_ASK_FUN)
+        values = rebind[WPtr[W]](_answer(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), r_at, STEP_ASK_FUN))
     else:
         var plan = _fun(prm, spec)
-        values = um_ref(plan, ws.unsafe_offset(r_at + dae_scratch_head(n)), um_header(plan, UH_OUT))
+        values = um_ref[W](plan, ws.unsafe_offset(r_at + dae_scratch_head(n)), um_header[W](plan, UH_OUT))
     var fin = True
     comptime if IMPLICIT:
         for i in range(n):
             ws[unsafe_offset=dst + i] = values[unsafe_offset=i]
-            if not pk_finite(values[unsafe_offset=i]):
+            if not ofinite(values[unsafe_offset=i]):
                 fin = False
     else:
-        var rows = _mass_rows[ASKS](prm, spec, n, ws, r_at)
+        var rows = _mass_rows[ASKS, W](prm, spec, n, ws, r_at)
         var along = prm[unsafe_offset=IC_DIR]
         for i in range(n):
-            var acc = Float32(0)
+            var acc = oint[W](0)
             for k in range(n):
-                acc = pk_fma(rows[unsafe_offset=i * n + k], ws[unsafe_offset=s_at + k], acc)
-            var v = pk_s(pk_m(along, acc), values[unsafe_offset=i])
+                acc = ofma(rows[unsafe_offset=i * n + k], ws[unsafe_offset=s_at + k], acc)
+            var v = os(om(along, acc), values[unsafe_offset=i])
             ws[unsafe_offset=dst + i] = v
-            if not pk_finite(v):
+            if not ofinite(v):
                 fin = False
     return fin
 
@@ -243,49 +256,50 @@ def _asked_matrices[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_a
                 ws[unsafe_offset=r_at + k * n + i] = Float32(1) if i == k else Float32(0)
 
 
-def dae_matrices[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, j_at: Int):
+def dae_matrices[IMPLICIT: Bool, ASKS: Bool = False, W: DType = DType.float32](prm: WPtr[W], spec: IPtr, n: Int, ws: WPtr[W], r_at: Int,
+                                                                               s_at: Int, j_at: Int):
     """J into ws[j_at ..] and M into ws[r_at ..], both column-major, after `dae_evaluate` at the same slopes. The derivative of
     the mass matrix along y is in J."""
     comptime if ASKS:
-        _asked_matrices[IMPLICIT](prm, spec, n, ws, r_at, j_at)
+        _asked_matrices[IMPLICIT](rebind[FPtr](prm), spec, n, rebind[FPtr](ws), r_at, j_at)
         return
     var plan = _fun(prm, spec)
     var scr = ws.unsafe_offset(r_at + dae_scratch_head(n))
-    var tan = scr.unsafe_offset(um_header(plan, UH_SLOTS))
+    var tan = scr.unsafe_offset(um_header[W](plan, UH_SLOTS))
     var along = prm[unsafe_offset=IC_DIR]
     for k in range(n):  # the state's components: the unknowns 1 .. n (t is 0)
-        um_jacobian_column(plan, scr, tan, 1 + k, ws.unsafe_offset(j_at + k * n))
+        um_jacobian_column[W](plan, scr, tan, 1 + k, ws.unsafe_offset(j_at + k * n))
     comptime if IMPLICIT:
         for k in range(n):  # the slopes: the unknowns n + 1 .. 2 n
-            um_jacobian_column(plan, scr, tan, 1 + n + k, ws.unsafe_offset(r_at + k * n))
+            um_jacobian_column[W](plan, scr, tan, 1 + n + k, ws.unsafe_offset(r_at + k * n))
             for i in range(n):
-                ws[unsafe_offset=r_at + k * n + i] = pk_m(along, ws[unsafe_offset=r_at + k * n + i])
+                ws[unsafe_offset=r_at + k * n + i] = om(along, ws[unsafe_offset=r_at + k * n + i])
     else:
-        var rows = _mass_rows(prm, spec, n, ws, r_at)
+        var rows = _mass_rows[False, W](prm, spec, n, ws, r_at)
         for k in range(n):
             for i in range(n):
-                ws[unsafe_offset=j_at + k * n + i] = -ws[unsafe_offset=j_at + k * n + i]
-                ws[unsafe_offset=r_at + k * n + i] = pk_m(along, rows[unsafe_offset=i * n + k])
+                ws[unsafe_offset=j_at + k * n + i] = uneg(ws[unsafe_offset=j_at + k * n + i])
+                ws[unsafe_offset=r_at + k * n + i] = om(along, rows[unsafe_offset=i * n + k])
         if not dae_mass_moves(spec):
             return
         # d(mass(t, y) y') / dy_k: one forward sweep of the mass matrix's program along y_k, times y'
         var own = _mass_plan(prm, spec)
         var own_scr = _mass_scratch(prm, spec, n, ws, r_at)
-        var own_tan = own_scr.unsafe_offset(um_header(own, UH_SLOTS))
-        var o = um_header(own, UH_OUT)
+        var own_tan = own_scr.unsafe_offset(um_header[W](own, UH_SLOTS))
+        var o = um_header[W](own, UH_OUT)
         if o < 0:  # (the program's answer is one of its constants)
             return
         var inputs = 1 + n + Int(spec[unsafe_offset=IV_NARGS])
         for k in range(n):
             for e in range(inputs):
-                own_tan[unsafe_offset=e] = Float32(0)
-            own_tan[unsafe_offset=1 + k] = Float32(1)
-            um_tangent(own, own_scr, own_tan)
+                own_tan[unsafe_offset=e] = oint[W](0)
+            own_tan[unsafe_offset=1 + k] = oint[W](1)
+            um_tangent[W](own, own_scr, own_tan)
             for i in range(n):
-                var acc = Float32(0)
+                var acc = oint[W](0)
                 for e in range(n):
-                    acc = pk_fma(own_tan[unsafe_offset=o + i * n + e], ws[unsafe_offset=s_at + e], acc)
-                ws[unsafe_offset=j_at + k * n + i] = pk_fma(along, acc, ws[unsafe_offset=j_at + k * n + i])
+                    acc = ofma(own_tan[unsafe_offset=o + i * n + e], ws[unsafe_offset=s_at + e], acc)
+                ws[unsafe_offset=j_at + k * n + i] = ofma(along, acc, ws[unsafe_offset=j_at + k * n + i])
 
 
 def _asked_pull[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, mu_at: Int, y_bar: Int, s_bar: Int,

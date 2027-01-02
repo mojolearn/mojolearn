@@ -1,12 +1,12 @@
 diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 --- a/optimize/ivp_body.mojo
 +++ b/optimize/ivp_body.mojo
-@@ -133,7 +133,7 @@
-                     rows = um_ref(rows, own, um_header(rows, UH_OUT))
+@@ -225,7 +225,7 @@
+                     rows = um_ref[W](rows, own, um_header[W](rows, UH_OUT))
              for k in range(n):
                  for i in range(n):
--                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, rows[unsafe_offset=i * n + k])
-+                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, rows[unsafe_offset=k * n + i])  # SABOTAGE (w741a-ivp-jac-transposed)
+-                    ws[unsafe_offset=j_at + k * n + i] = om(along, rows[unsafe_offset=i * n + k])
++                    ws[unsafe_offset=j_at + k * n + i] = om(along, rows[unsafe_offset=k * n + i])  # SABOTAGE (w741a-ivp-jac-transposed)
              return
          comptime if Self.ASKS:
              # f's own derivative by pulls: a row a component of f, 1 + n words, one a word of the point (t before y, or behind it)

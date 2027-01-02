@@ -5,7 +5,11 @@
 device kernels (`x_fft/device/fft_device.mojo`) and the host column (`x_fft/host/fft_host.mojo`), so the two agree
 bit for bit (AGENTS.md "One body per operation"). No GPU import: the host binding compiles this file.
 
-COMPLEX VALUES are interleaved float32 pairs (re, im): element c of a complex buffer is words 2c and 2c + 1.
+COMPLEX VALUES are interleaved pairs (re, im): element c of a complex buffer is words 2c and 2c + 1.
+
+THE WORD W (lane S10c, 2027-01-01) of a transform is a float32, or a float64 as its 64 bits; it is read from the arguments. The operations
+are core/width_words.mojo's: for float32 the pinned, flushed ones named below, for float64 core/d64_words.mojo's (the double unit, or on
+Apple correctly rounded integer arithmetic; nothing is flushed). The spherical contractions, the shifts and the frequencies are float32's.
 
 ONE FIXED ORDER ON EVERY DEVICE. A transform of length n is a fixed sequence of radix stages (`x_fft/fft_plan.mojo`
 `fft_radices`: the 4s, then a 2, then the 3s, then the 5s), each the Stockham autosort step below; every butterfly is
@@ -22,72 +26,77 @@ takes the length-R DFT and writes y[(j div Ns) Ns R + (j mod Ns) + r Ns]. After 
 order. W_{Ns R}^{t} = W_n^{t n / (Ns R)}, so one table of the n powers W_n^t serves every stage.
 """
 from checks.numerics import ftz, identical_mul
+from core.rk_tableau import rk_number
+from core.width_words import uflush, uminus, uneg, uplus, utimes
 
-#: One float32 word of a line, a table or an array, the same type on the device kernels and the host tasks.
-comptime FftPtr = MutPointer[Float32, MutAnyOrigin]
+#: The words W of a line, a table or an array, the same type on the device kernels and the host tasks (module note THE WORD W).
+comptime FftWords[W: DType] = MutPointer[Scalar[W], MutAnyOrigin]
+#: of a float32 transform
+comptime FftPtr = FftWords[DType.float32]
 #: One complex value (re, im).
-comptime C32 = SIMD[DType.float32, 2]
+comptime Cx[W: DType] = SIMD[W, 2]
+comptime C32 = Cx[DType.float32]
 
-# The radix-3 and radix-5 butterfly constants (float32 roundings of the exact values, fixed at compile time).
-comptime FFT_C3 = Float32(-0.5)                       # cos(2 pi / 3), exact
-comptime FFT_S3 = Float32(0.86602540378443864676)     # sin(2 pi / 3)
-comptime FFT_C51 = Float32(0.30901699437494742410)    # cos(2 pi / 5)
-comptime FFT_C52 = Float32(-0.80901699437494742410)   # cos(4 pi / 5)
-comptime FFT_S51 = Float32(0.95105651629515357212)    # sin(2 pi / 5)
-comptime FFT_S52 = Float32(0.58778525229247312917)    # sin(4 pi / 5)
-
-
-@always_inline
-def c_zero() -> C32:
-    return C32(Float32(0), Float32(0))
+# The radix-3 and radix-5 butterfly constants (rounded once to the transform's word, at compile time).
+comptime FFT_C3: Float64 = -0.5                       # cos(2 pi / 3), exact
+comptime FFT_S3: Float64 = 0.86602540378443864676     # sin(2 pi / 3)
+comptime FFT_C51: Float64 = 0.30901699437494742410    # cos(2 pi / 5)
+comptime FFT_C52: Float64 = -0.80901699437494742410   # cos(4 pi / 5)
+comptime FFT_S51: Float64 = 0.95105651629515357212    # sin(2 pi / 5)
+comptime FFT_S52: Float64 = 0.58778525229247312917    # sin(4 pi / 5)
 
 
 @always_inline
-def c_add(a: C32, b: C32) -> C32:
+def c_zero[W: DType = DType.float32]() -> Cx[W]:
+    return Cx[W](Scalar[W](0), Scalar[W](0))
+
+
+@always_inline
+def c_add[W: DType, //](a: Cx[W], b: Cx[W]) -> Cx[W]:
     """a + b, each part flushed (the operands are flushed words already)."""
-    return C32(ftz(a[0] + b[0]), ftz(a[1] + b[1]))
+    return Cx[W](uplus(a[0], b[0]), uplus(a[1], b[1]))
 
 
 @always_inline
-def c_sub(a: C32, b: C32) -> C32:
-    return C32(ftz(a[0] - b[0]), ftz(a[1] - b[1]))
+def c_sub[W: DType, //](a: Cx[W], b: Cx[W]) -> Cx[W]:
+    return Cx[W](uminus(a[0], b[0]), uminus(a[1], b[1]))
 
 
 @always_inline
-def c_mul(a: C32, w: C32) -> C32:
+def c_mul[W: DType, //](a: Cx[W], w: Cx[W]) -> Cx[W]:
     """a w = (a.re w.re - a.im w.im, a.re w.im + a.im w.re): four pinned products, each flushed, then one flushed
     difference and one flushed sum, in this order."""
-    var rr = ftz(identical_mul(a[0], w[0]))
-    var ii = ftz(identical_mul(a[1], w[1]))
-    var ri = ftz(identical_mul(a[0], w[1]))
-    var ir = ftz(identical_mul(a[1], w[0]))
-    return C32(ftz(rr - ii), ftz(ri + ir))
+    var rr = utimes(a[0], w[0])
+    var ii = utimes(a[1], w[1])
+    var ri = utimes(a[0], w[1])
+    var ir = utimes(a[1], w[0])
+    return Cx[W](uminus(rr, ii), uplus(ri, ir))
 
 
 @always_inline
-def c_scale(a: C32, s: Float32) -> C32:
-    return C32(ftz(identical_mul(a[0], s)), ftz(identical_mul(a[1], s)))
+def c_scale[W: DType, //](a: Cx[W], s: Scalar[W]) -> Cx[W]:
+    return Cx[W](utimes(a[0], s), utimes(a[1], s))
 
 
 @always_inline
-def c_conj(a: C32) -> C32:
-    return C32(a[0], -a[1])
+def c_conj[W: DType, //](a: Cx[W]) -> Cx[W]:
+    return Cx[W](a[0], uneg(a[1]))
 
 
 @always_inline
-def c_mul_neg_i(a: C32) -> C32:
+def c_mul_neg_i[W: DType, //](a: Cx[W]) -> Cx[W]:
     """-i a: exact."""
-    return C32(a[1], -a[0])
+    return Cx[W](a[1], uneg(a[0]))
 
 
 @always_inline
-def c_mul_pos_i(a: C32) -> C32:
+def c_mul_pos_i[W: DType, //](a: Cx[W]) -> Cx[W]:
     """+i a: exact."""
-    return C32(-a[1], a[0])
+    return Cx[W](uneg(a[1]), a[0])
 
 
 @always_inline
-def c_rot(a: C32, inverse: Bool) -> C32:
+def c_rot[W: DType, //](a: Cx[W], inverse: Bool) -> Cx[W]:
     """-i a for the forward transform (sign -1 in the exponent), +i a for the inverse."""
     if inverse:
         return c_mul_pos_i(a)
@@ -95,19 +104,19 @@ def c_rot(a: C32, inverse: Bool) -> C32:
 
 
 @always_inline
-def c_load(p: FftPtr, c: Int) -> C32:
+def c_load[W: DType, //](p: FftWords[W], c: Int) -> Cx[W]:
     """Complex element c of buffer p."""
-    return C32(p.unsafe_load(2 * c), p.unsafe_load(2 * c + 1))
+    return Cx[W](p.unsafe_load(2 * c), p.unsafe_load(2 * c + 1))
 
 
 @always_inline
-def c_store(p: FftPtr, c: Int, v: C32):
+def c_store[W: DType, //](p: FftWords[W], c: Int, v: Cx[W]):
     p.unsafe_store(2 * c, v[0])
     p.unsafe_store(2 * c + 1, v[1])
 
 
 @always_inline
-def c_twiddle(tw: FftPtr, t: Int, inverse: Bool) -> C32:
+def c_twiddle[W: DType, //](tw: FftWords[W], t: Int, inverse: Bool) -> Cx[W]:
     """W_n^t from the table (forward sign); its conjugate for the inverse transform (an exact negation)."""
     var w = c_load(tw, t)
     if inverse:
@@ -119,7 +128,7 @@ def c_twiddle(tw: FftPtr, t: Int, inverse: Bool) -> C32:
 
 
 @always_inline
-def fft_stage_point(src: FftPtr, dst: FftPtr, tw: FftPtr, line: Int, j: Int, n: Int, radix: Int, ns: Int,
+def fft_stage_point[W: DType, //](src: FftWords[W], dst: FftWords[W], tw: FftWords[W], line: Int, j: Int, n: Int, radix: Int, ns: Int,
                     inverse: Bool):
     """Butterfly j of line `line` (each line n complex words, lines back to back) of one Stockham stage of radix
     `radix` (2, 3, 4 or 5) after radices whose product is `ns`; reads `src`, writes `dst`, `tw` the n-word table of
@@ -139,8 +148,8 @@ def fft_stage_point(src: FftPtr, dst: FftPtr, tw: FftPtr, line: Int, j: Int, n: 
     if radix == 3:
         var t1 = c_add(a1, a2)
         var t2 = c_sub(a1, a2)
-        var m = c_add(a0, c_scale(t1, FFT_C3))
-        var w = c_rot(c_scale(t2, FFT_S3), inverse)
+        var m = c_add(a0, c_scale(t1, rk_number[W, FFT_C3]()))
+        var w = c_rot(c_scale(t2, rk_number[W, FFT_S3]()), inverse)
         c_store(dst, out0, c_add(a0, t1))
         c_store(dst, out0 + ns, c_add(m, w))
         c_store(dst, out0 + 2 * ns, c_sub(m, w))
@@ -162,10 +171,14 @@ def fft_stage_point(src: FftPtr, dst: FftPtr, tw: FftPtr, line: Int, j: Int, n: 
     var t2 = c_add(a2, a3)
     var t3 = c_sub(a1, a4)
     var t4 = c_sub(a2, a3)
-    var m1 = c_add(c_add(a0, c_scale(t1, FFT_C51)), c_scale(t2, FFT_C52))
-    var m2 = c_add(c_add(a0, c_scale(t1, FFT_C52)), c_scale(t2, FFT_C51))
-    var n1 = c_rot(c_add(c_scale(t3, FFT_S51), c_scale(t4, FFT_S52)), inverse)
-    var n2 = c_rot(c_sub(c_scale(t3, FFT_S52), c_scale(t4, FFT_S51)), inverse)
+    var c51 = rk_number[W, FFT_C51]()
+    var c52 = rk_number[W, FFT_C52]()
+    var s51 = rk_number[W, FFT_S51]()
+    var s52 = rk_number[W, FFT_S52]()
+    var m1 = c_add(c_add(a0, c_scale(t1, c51)), c_scale(t2, c52))
+    var m2 = c_add(c_add(a0, c_scale(t1, c52)), c_scale(t2, c51))
+    var n1 = c_rot(c_add(c_scale(t3, s51), c_scale(t4, s52)), inverse)
+    var n2 = c_rot(c_sub(c_scale(t3, s52), c_scale(t4, s51)), inverse)
     c_store(dst, out0, c_add(c_add(a0, t1), t2))
     c_store(dst, out0 + ns, c_add(m1, n1))
     c_store(dst, out0 + 2 * ns, c_add(m2, n2))
@@ -179,24 +192,24 @@ def fft_stage_point(src: FftPtr, dst: FftPtr, tw: FftPtr, line: Int, j: Int, n: 
 
 
 @always_inline
-def fft_read(src: FftPtr, src_real: Bool, at: Int, conj_pre: Bool) -> C32:
+def fft_read[W: DType, //](src: FftWords[W], src_real: Bool, at: Int, conj_pre: Bool) -> Cx[W]:
     """One input value, flushed (the first seam): a real word with imaginary part +0, or a complex pair;
     conjugated when `conj_pre` (hfft's conj(a))."""
-    var re: Float32
-    var im = Float32(0)
+    var re: Scalar[W]
+    var im = Scalar[W](0)
     if src_real:
-        re = ftz(src.unsafe_load(at))
+        re = uflush(src.unsafe_load(at))
     else:
-        re = ftz(src.unsafe_load(2 * at))
-        im = ftz(src.unsafe_load(2 * at + 1))
+        re = uflush(src.unsafe_load(2 * at))
+        im = uflush(src.unsafe_load(2 * at + 1))
     if conj_pre:
-        im = -im
-    return C32(re, im)
+        im = uneg(im)
+    return Cx[W](re, im)
 
 
 @always_inline
-def fft_gather_value(src: FftPtr, src_real: Bool, src_len: Int, inner: Int, line: Int, i: Int, n: Int,
-                     herm: Bool, conj_pre: Bool) -> C32:
+def fft_gather_value[W: DType, //](src: FftWords[W], src_real: Bool, src_len: Int, inner: Int, line: Int, i: Int, n: Int,
+                                   herm: Bool, conj_pre: Bool) -> Cx[W]:
     """Element i (0 <= i < n) of line `line` as the length-n transform reads it: the source cropped or zero-padded
     to n. With `herm` (the complex-to-real transforms) the line is the Hermitian extension of the first n // 2 + 1
     source values: y_i = x_i for i <= n // 2 (the imaginary parts of x_0 and, for even n, of x_{n/2} ignored, as
@@ -207,40 +220,40 @@ def fft_gather_value(src: FftPtr, src_real: Bool, src_len: Int, inner: Int, line
     if not herm:
         if i < src_len:
             return fft_read(src, src_real, base + i * inner, conj_pre)
-        return c_zero()
+        return c_zero[W]()
     var h = n // 2 + 1
     if i < h:
         if i >= src_len:
-            return c_zero()
+            return c_zero[W]()
         var v = fft_read(src, src_real, base + i * inner, conj_pre)
         if i == 0 or 2 * i == n:
-            return C32(v[0], Float32(0))
+            return Cx[W](v[0], Scalar[W](0))
         return v
     var k = n - i
     if k >= src_len:
-        return c_zero()
+        return c_zero[W]()
     return c_conj(fft_read(src, src_real, base + k * inner, conj_pre))
 
 
 @always_inline
-def fft_gather_point(src: FftPtr, src_real: Bool, src_len: Int, inner: Int, line_ptr: FftPtr, chirp: FftPtr,
+def fft_gather_point[W: DType, //](src: FftWords[W], src_real: Bool, src_len: Int, inner: Int, line_ptr: FftWords[W], chirp: FftWords[W],
                      line: Int, i: Int, n: Int, line_len: Int, herm: Bool, conj_pre: Bool, bluestein: Bool):
     """Writes element i (0 <= i < line_len) of work line `line`: the gathered value (`fft_gather_value`); for a
     Bluestein pass (line_len = m >= 2 n - 1) the value times chirp_i below n and zero from n to m."""
-    var v: C32
+    var v: Cx[W]
     if bluestein:
         if i < n:
             v = c_mul(fft_gather_value(src, src_real, src_len, inner, line, i, n, herm, conj_pre), c_load(chirp, i))
         else:
-            v = c_zero()
+            v = c_zero[W]()
     else:
         v = fft_gather_value(src, src_real, src_len, inner, line, i, n, herm, conj_pre)
     c_store(line_ptr, line * line_len + i, v)
 
 
 @always_inline
-def fft_line_value(line_ptr: FftPtr, chirp: FftPtr, line: Int, i: Int, line_len: Int, bluestein: Bool,
-                   inv_m: Float32) -> C32:
+def fft_line_value[W: DType, //](line_ptr: FftWords[W], chirp: FftWords[W], line: Int, i: Int, line_len: Int, bluestein: Bool,
+                                 inv_m: Scalar[W]) -> Cx[W]:
     """Transformed element i of work line `line`: the stages' value; for a Bluestein pass times 1/m (a power of
     two) and then chirp_i."""
     var v = c_load(line_ptr, line * line_len + i)
@@ -250,8 +263,8 @@ def fft_line_value(line_ptr: FftPtr, chirp: FftPtr, line: Int, i: Int, line_len:
 
 
 @always_inline
-def fft_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, line: Int, i: Int, line_len: Int,
-                      keep: Int, inner: Int, bluestein: Bool, inv_m: Float32, scale: Float32, scaled: Bool,
+def fft_scatter_point[W: DType, //](line_ptr: FftWords[W], dst: FftWords[W], chirp: FftWords[W], line: Int, i: Int, line_len: Int,
+                      keep: Int, inner: Int, bluestein: Bool, inv_m: Scalar[W], scale: Scalar[W], scaled: Bool,
                       conj_post: Bool, dst_real: Bool):
     """Writes output element i (0 <= i < keep) of line `line` into `dst` (an array whose transformed axis has
     `keep` elements): the transformed value (`fft_line_value`); times `scale` when `scaled`; conjugated when
@@ -286,34 +299,34 @@ def fft_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, line: Int, i
 
 
 @always_inline
-def _real_word(src: FftPtr, at: Int, ok: Bool) -> Float32:
+def _real_word[W: DType, //](src: FftWords[W], at: Int, ok: Bool) -> Scalar[W]:
     if ok:
-        return ftz(src.unsafe_load(at))
-    return Float32(0)
+        return uflush(src.unsafe_load(at))
+    return Scalar[W](0)
 
 
 @always_inline
-def fft_real_gather_point(src: FftPtr, src_len: Int, inner: Int, line_ptr: FftPtr, chirp: FftPtr, line: Int, j: Int,
+def fft_real_gather_point[W: DType, //](src: FftWords[W], src_len: Int, inner: Int, line_ptr: FftWords[W], chirp: FftWords[W], line: Int, j: Int,
                           h: Int, line_len: Int, bluestein: Bool):
     """Element j (0 <= j < line_len) of packed work line `line` of a forward real pass of length 2 h: the real
     source (cropped or zero-padded to 2 h) as z_j = x_{2j} + i x_{2j+1}; for a Bluestein pass (line_len = m) times
     chirp_j below h and zero from h to m."""
-    var v = c_zero()
+    var v = c_zero[W]()
     if j < h:
         var o = line // inner
         var q = line - o * inner
         var base = o * src_len * inner + q
         var e = 2 * j
-        v = C32(_real_word(src, base + e * inner, e < src_len), _real_word(src, base + (e + 1) * inner,
-                                                                           e + 1 < src_len))
+        v = Cx[W](_real_word(src, base + e * inner, e < src_len), _real_word(src, base + (e + 1) * inner,
+                                                                             e + 1 < src_len))
         if bluestein:
             v = c_mul(v, c_load(chirp, j))
     c_store(line_ptr, line * line_len + j, v)
 
 
 @always_inline
-def fft_real_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, rtw: FftPtr, line: Int, k: Int, h: Int,
-                           line_len: Int, keep: Int, inner: Int, bluestein: Bool, inv_m: Float32, scale: Float32,
+def fft_real_scatter_point[W: DType, //](line_ptr: FftWords[W], dst: FftWords[W], chirp: FftWords[W], rtw: FftWords[W], line: Int, k: Int, h: Int,
+                           line_len: Int, keep: Int, inner: Int, bluestein: Bool, inv_m: Scalar[W], scale: Scalar[W],
                            scaled: Bool, conj_out: Bool):
     """Output element k (0 <= k < keep <= 2 h) of line `line` of a forward real pass (module note above): X_k from
     the packed line, conjugated above h (the Hermitian half) and again when `conj_out` (the inverse direction of a
@@ -325,8 +338,8 @@ def fft_real_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, rtw: Ff
     var ib = h - kk if kk > 0 else 0
     var za = fft_line_value(line_ptr, chirp, line, ia, line_len, bluestein, inv_m)
     var zb = c_conj(fft_line_value(line_ptr, chirp, line, ib, line_len, bluestein, inv_m))
-    var e = c_scale(c_add(za, zb), Float32(0.5))
-    var od = c_mul_neg_i(c_scale(c_sub(za, zb), Float32(0.5)))
+    var e = c_scale(c_add(za, zb), rk_number[W, 0.5]())
+    var od = c_mul_neg_i(c_scale(c_sub(za, zb), rk_number[W, 0.5]()))
     var v = c_add(e, c_mul(od, c_load(rtw, kk)))
     if scaled:
         v = c_scale(v, scale)
@@ -338,12 +351,12 @@ def fft_real_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, rtw: Ff
 
 
 @always_inline
-def fft_herm_gather_point(src: FftPtr, src_real: Bool, src_len: Int, inner: Int, line_ptr: FftPtr, chirp: FftPtr,
-                          rtw: FftPtr, line: Int, k: Int, h: Int, line_len: Int, conj_pre: Bool, bluestein: Bool):
+def fft_herm_gather_point[W: DType, //](src: FftWords[W], src_real: Bool, src_len: Int, inner: Int, line_ptr: FftWords[W], chirp: FftWords[W],
+                          rtw: FftWords[W], line: Int, k: Int, h: Int, line_len: Int, conj_pre: Bool, bluestein: Bool):
     """Element k (0 <= k < line_len) of packed work line `line` of an inverse real-output pass of length 2 h
     (module note above): Z_k from the Hermitian source line (`fft_gather_value`); for a Bluestein pass times
     chirp_k below h and zero from h to m."""
-    var v = c_zero()
+    var v = c_zero[W]()
     if k < h:
         var n = 2 * h
         var p = fft_gather_value(src, src_real, src_len, inner, line, k, n, True, conj_pre)
@@ -356,37 +369,37 @@ def fft_herm_gather_point(src: FftPtr, src_real: Bool, src_len: Int, inner: Int,
 
 
 @always_inline
-def fft_herm_scatter_point(line_ptr: FftPtr, dst: FftPtr, chirp: FftPtr, line: Int, i: Int, line_len: Int,
-                           keep: Int, inner: Int, bluestein: Bool, inv_m: Float32, scale: Float32, scaled: Bool):
+def fft_herm_scatter_point[W: DType, //](line_ptr: FftWords[W], dst: FftWords[W], chirp: FftWords[W], line: Int, i: Int, line_len: Int,
+                           keep: Int, inner: Int, bluestein: Bool, inv_m: Scalar[W], scale: Scalar[W], scaled: Bool):
     """Real output element i (0 <= i < keep = 2 h) of line `line` of an inverse real-output pass: the real part of
     z_{i/2} for even i, its imaginary part for odd i, times `scale` when `scaled`."""
     var z = fft_line_value(line_ptr, chirp, line, i // 2, line_len, bluestein, inv_m)
     var v = z[1] if (i & 1) == 1 else z[0]
     if scaled:
-        v = ftz(identical_mul(v, scale))
+        v = utimes(v, scale)
     var o = line // inner
     var q = line - o * inner
     dst.unsafe_store((o * keep + i) * inner + q, v)
 
 
 @always_inline
-def fft_pointwise_point(line_ptr: FftPtr, spectrum: FftPtr, line: Int, i: Int, line_len: Int):
+def fft_pointwise_point[W: DType, //](line_ptr: FftWords[W], spectrum: FftWords[W], line: Int, i: Int, line_len: Int):
     """Bluestein's convolution in the frequency domain: element i of work line `line` times spectrum_i."""
     var at = line * line_len + i
     c_store(line_ptr, at, c_mul(c_load(line_ptr, at), c_load(spectrum, i)))
 
 
 @always_inline
-def fft_chirp_line_point(chirp: FftPtr, dst: FftPtr, i: Int, n: Int, m: Int):
+def fft_chirp_line_point[W: DType, //](chirp: FftWords[W], dst: FftWords[W], i: Int, n: Int, m: Int):
     """Element i (0 <= i < m) of Bluestein's filter b: conj(chirp_i) below n, conj(chirp_{m - i}) above m - n,
     zero between (m >= 2 n - 1, so the two ranges never meet)."""
-    var v: C32
+    var v: Cx[W]
     if i < n:
         v = c_conj(c_load(chirp, i))
     elif i > m - n:
         v = c_conj(c_load(chirp, m - i))
     else:
-        v = c_zero()
+        v = c_zero[W]()
     c_store(dst, i, v)
 
 

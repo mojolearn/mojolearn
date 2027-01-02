@@ -6,8 +6,8 @@ index aa5f8a267f..46bb04ef63 100644
      var s = pde_stride(n1, n2, axis)
      var ul = src[unsafe_offset=pde_shift(i, c, n, s, -1, bc)]
      var ur = src[unsafe_offset=pde_shift(i, c, n, s, 1, bc)]
--    return ftz(ftz(ul + ur) - ftz(u + u))
-+    return ftz(ftz(ul + ur) - u)  # SABOTAGE pde (lane nf-pde): one u, not two
+-    return uminus(uplus(ul, ur), uplus(u, u))
++    return uminus(uplus(ul, ur), u)  # SABOTAGE pde (lane nf-pde): one u, not two
  
  
  @always_inline

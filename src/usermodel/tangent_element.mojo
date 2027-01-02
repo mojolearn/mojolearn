@@ -10,7 +10,7 @@ its two folds (`_reduce_one`, `_dot_one`). A product's tangent is the fold of da
 it; a sum cut in runs adds the two in every run, and the runs' sums are then summed in runs (`um_sum_terms`' rule), so how it is cut
 depends on the number of its terms alone: one order on every column.
 
-W is the plan's word, as in usermodel/eval.mojo: float32 (stiff/), or 64-bit words over a widened plan (continuation/).
+W is the plan's word, as in usermodel/eval.mojo: float32, or 64-bit words over a widened plan (stiff/, continuation/).
 
 A file of its own, not lines of eval.mojo, so that the libraries which evaluate a program and take no such tangent are not rebuilt.
 No launch, no allocation, no state."""

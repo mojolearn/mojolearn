@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHICH OF THE COMPILED FORMS A CALL RUNS, on this library's column: the equations' form (implicit, or with a mass matrix) and the
-method (BDF, Radau) are compile-time words of every kernel and body, chosen here once a call.
+"""WHICH OF THE COMPILED FORMS A CALL RUNS, on this library's column: the equations' form (implicit, or with a mass matrix), the
+method (BDF, Radau) and the word (float32, or float64 as its 64 bits) are compile-time words of every kernel and body, chosen here once a call.
 
 `dae_table_v1` is the operation table that optimize/stepper_answer.mojo asks in the place of optimize's own: its one operation is the
 integration, OPT_OP_IVP, over dae/stepper.mojo. The call's ints are solve_ivp's (optimize/words.mojo IV_*), and two that solve_ivp
@@ -19,7 +19,7 @@ from dae.run_host import (
 )
 from dae.system import DAE_NO_MASS
 from optimize.asked_stepper import AskedSteps, StepReplay
-from optimize.words import IV_ASKS, IV_HYBRID, IV_JAC_FORM, IV_JAC_NARGS, IV_METHOD, IV_STOP_ROW, OPT_OP_IVP
+from optimize.words import IV_ASKS, IV_HYBRID, IV_JAC_FORM, IV_JAC_NARGS, IV_METHOD, IV_STOP_ROW, IV_WIDE, OPT_OP_IVP
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RADAU
 
 comptime DAE_KEEPS = IV_STOP_ROW   # 1: a row of the record is what the step was, for the backward pass (LSODA's word)
@@ -31,15 +31,21 @@ def _implicit(p: List[Int]) -> Bool:
     return p[IV_JAC_FORM] == DAE_NO_MASS
 
 
-def _solve[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, RESETS: Bool = False](a: List[Int], p: List[Int]) raises:
+def _solve[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, RESETS: Bool = False, W: DType = DType.float32](
+    a: List[Int], p: List[Int]) raises:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        dae_solve_host[IMPLICIT, M, KEPT, ASKED, RESETS](a, p, p[DAE_WORK])
+        dae_solve_host[IMPLICIT, M, KEPT, ASKED, RESETS, W](a, p, p[DAE_WORK])
     else:
-        dae_solve_device[IMPLICIT, M, KEPT, ASKED, RESETS](a, p)
+        dae_solve_device[IMPLICIT, M, KEPT, ASKED, RESETS, W](a, p)
 
 
 def _solve_by[IMPLICIT: Bool, M: Int](a: List[Int], p: List[Int]) raises:
-    if p[IV_ASKS] != 0:  # the programs call the library: a round (optimize/asked_ivp.mojo)
+    if p[IV_WIDE] != 0:  # lane S10c: in float64, which has no gradient and no program that calls the library
+        if p[IV_HYBRID] != 0:
+            _solve[IMPLICIT, M, False, False, True, DType.uint64](a, p)
+        else:
+            _solve[IMPLICIT, M, False, False, False, DType.uint64](a, p)
+    elif p[IV_ASKS] != 0:  # the programs call the library: a round (optimize/asked_ivp.mojo)
         if p[DAE_KEEPS] != 0:  # (lane w1265: of a gradient)
             _solve[IMPLICIT, M, True, True](a, p)
         else:
@@ -96,14 +102,15 @@ def _asked_starts(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: 
     return status^
 
 
-def dae_starts(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps) raises -> List[Int32]:
+def dae_starts[W: DType, //](p: List[Int], c: List[Scalar[W]], call: DaeStart, B: Int, work: Int, asked: AskedSteps) raises -> List[Int32]:
     """Every state's consistent pair (dae/start_body.mojo); the states' DAE_START_* words."""
-    if asked.on:
-        return _asked_starts(p, c, call, B, work, asked)
+    comptime if W == DType.float32:  # (a program that calls the library is run in float32)
+        if asked.on:
+            return _asked_starts(p, rebind[List[Float32]](c), call, B, work, asked)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return dae_start_host[True](p, c, call, B, work) if _implicit(p) else dae_start_host[False](p, c, call, B, work)
+        return dae_start_host[True, W](p, c, call, B, work) if _implicit(p) else dae_start_host[False, W](p, c, call, B, work)
     else:
-        return dae_start_device[True](p, c, call, B) if _implicit(p) else dae_start_device[False](p, c, call, B)
+        return dae_start_device[True, W](p, c, call, B) if _implicit(p) else dae_start_device[False, W](p, c, call, B)
 
 
 def _turns_asked[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps,

@@ -1,11 +1,11 @@
 diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
 --- a/pkpd/ode_bodies.mojo
 +++ b/pkpd/ode_bodies.mojo
-@@ -1102,7 +1102,7 @@
+@@ -1197,7 +1197,7 @@
              ws[unsafe_offset=o.luw + i + j * m] = v
              ws[unsafe_offset=o.luw + (n + i) + (n + j) * m] = v
              ws[unsafe_offset=o.luw + i + (n + j) * m] = w
--            ws[unsafe_offset=o.luw + (n + i) + j * m] = -w
+-            ws[unsafe_offset=o.luw + (n + i) + j * m] = uneg(w)
 +            ws[unsafe_offset=o.luw + (n + i) + j * m] = w  # SABOTAGE (w741a-radau-complex-sign)
      o.lu_ok = lu_inverse(ws, o.luw, ws, o.rr, m, piv, o.piv) == Int32(0)
      ws[unsafe_offset=o.yp + _RC_H_LU] = h

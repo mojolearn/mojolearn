@@ -213,11 +213,11 @@ struct _Pull(Movable):
 
 
 def _copy(ctx: DeviceContext, n: Int, src: PdePtr, dst: PdePtr) raises:
-    ctx.enqueue_function[pde_copy_kernel](src, dst, Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(PDE_TPB, 1, 1))
+    ctx.enqueue_function[pde_copy_kernel[DType.float32]](src, dst, Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(PDE_TPB, 1, 1))
 
 
 def _zeros(ctx: DeviceContext, n: Int, dst: PdePtr) raises:
-    ctx.enqueue_function[pde_fill_kernel](dst, Int32(n), Float32(0), grid_dim=(_grid(n), 1, 1), block_dim=(PDE_TPB, 1, 1))
+    ctx.enqueue_function[pde_fill_kernel[DType.float32]](dst, Int32(n), Float32(0), grid_dim=(_grid(n), 1, 1), block_dim=(PDE_TPB, 1, 1))
 
 
 def _take_edges(ctx: DeviceContext, w: _Pull, lam: PdePtr, taken: PdePtr) raises:
@@ -260,52 +260,52 @@ def _advance[varied: Bool](ctx: DeviceContext, r: PdeRequest, mut w: _Pull, step
             _solve[varied](ctx, r, w, src, dst, g)
             return
         comptime if varied:
-            ctx.enqueue_function[pde_heat_varied_kernel](
+            ctx.enqueue_function[pde_heat_varied_kernel[DType.float32]](
                 src, k, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, s.coef[PC_HR0], s.coef[PC_HR0 + 1],
                 s.coef[PC_HR0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
         else:
-            ctx.enqueue_function[pde_heat_kernel](
+            ctx.enqueue_function[pde_heat_kernel[DType.float32]](
                 src, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, s.coef[PC_R0], s.coef[PC_R0 + 1], s.coef[PC_R0 + 2],
                 grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
     elif s.op == PDE_OP_ADVECTION_BACKWARD:
         comptime if varied:
-            ctx.enqueue_function[pde_upwind_varied_kernel](
+            ctx.enqueue_function[pde_upwind_varied_kernel[DType.float32]](
                 src, k, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, Int32(s.plane), s.coef[PC_NU0],
                 s.coef[PC_NU0 + 1], s.coef[PC_NU0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
         else:
             if s.scheme == PDE_ADV_UPWIND:
-                ctx.enqueue_function[pde_upwind_kernel](
+                ctx.enqueue_function[pde_upwind_kernel[DType.float32]](
                     src, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, s.coef[PC_NU0], s.coef[PC_NU0 + 1],
                     s.coef[PC_NU0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
                 )
             else:
-                ctx.enqueue_function[pde_lax_wendroff_kernel](
+                ctx.enqueue_function[pde_lax_wendroff_kernel[DType.float32]](
                     src, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, s.coef[PC_H0], s.coef[PC_H0 + 1],
                     s.coef[PC_H0 + 2], s.coef[PC_Q0], s.coef[PC_Q0 + 1], s.coef[PC_Q0 + 2], s.coef[PC_K01], s.coef[PC_K02],
                     s.coef[PC_K12], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
                 )
     elif step == 0:
         comptime if varied:
-            ctx.enqueue_function[pde_wave_varied_start_kernel](
+            ctx.enqueue_function[pde_wave_varied_start_kernel[DType.float32]](
                 src, _p(w.velocity), k, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, s.coef[PC_DT], s.coef[PC_HS0],
                 s.coef[PC_HS0 + 1], s.coef[PC_HS0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
         else:
-            ctx.enqueue_function[pde_wave_start_kernel](
+            ctx.enqueue_function[pde_wave_start_kernel[DType.float32]](
                 src, _p(w.velocity), dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, s.coef[PC_DT], s.coef[PC_HS0],
                 s.coef[PC_HS0 + 1], s.coef[PC_HS0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
     else:
         comptime if varied:
-            ctx.enqueue_function[pde_leapfrog_varied_kernel](
+            ctx.enqueue_function[pde_leapfrog_varied_kernel[DType.float32]](
                 w.state(m - 1), src, k, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, s.coef[PC_S0], s.coef[PC_S0 + 1],
                 s.coef[PC_S0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
         else:
-            ctx.enqueue_function[pde_leapfrog_kernel](
+            ctx.enqueue_function[pde_leapfrog_kernel[DType.float32]](
                 w.state(m - 1), src, dst, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, s.coef[PC_S0], s.coef[PC_S0 + 1],
                 s.coef[PC_S0 + 2], grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
@@ -337,12 +337,12 @@ def _pull_sweeps[varied: Bool](ctx: DeviceContext, mut w: _Pull, m: Int, at: Int
         var before = x.unsafe_offset(q * w.n)
         var after = x.unsafe_offset((q + 1) * w.n)
         comptime if varied:
-            ctx.enqueue_function[pde_varied_jacobi_kernel](
+            ctx.enqueue_function[pde_varied_jacobi_kernel[DType.float32]](
                 b, before, k, after, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, h0, h1, h2,
                 grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
         else:
-            ctx.enqueue_function[pde_jacobi_kernel](
+            ctx.enqueue_function[pde_jacobi_kernel[DType.float32]](
                 b, before, after, w.total, w.n0, w.n1, w.n2, w.first, w.bc, g, inv_diag, c0, c1, c2,
                 grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )
@@ -464,7 +464,7 @@ def _pull[varied: Bool](ctx: DeviceContext, r: PdeRequest) raises:
     var grad = _input(ctx, r, PDE_GRAD_BIT, r.grad, n)
     comptime if varied:
         if r.steps > 0:  # (the look at the field, which a backward of one explicit step reads in no forward step)
-            ctx.enqueue_function[pde_coefficient_look_kernel](
+            ctx.enqueue_function[pde_coefficient_look_kernel[DType.float32]](
                 _p(w.coefficient), _p(w.mark), w.total, Int32(r.planes), Int32(r.plane()), Int32(1 if pde_signed(r.op) else 0),
                 grid_dim=(w.grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
             )

@@ -1,10 +1,10 @@
 diff --git a/dde/dde_entry.mojo b/dde/dde_entry.mojo
 --- a/dde/dde_entry.mojo
 +++ b/dde/dde_entry.mojo
-@@ -269,5 +269,5 @@
-     if not (clock.span < _nd_inf()) or not (abs(Float32(clock.t0)) < _nd_inf()):
-         raise Error("ValueError: " + where + ": the times of t_span must be finite float32 numbers")
--    if not (clock.tf > clock.t0) or not (clock.span >= _TINY):
-+    if not (clock.span >= _TINY):  # SABOTAGE (w1203-span-unchecked)
+@@ -305,5 +305,5 @@
+         raise Error("TypeError: " + where + ": t_span is required")
+     var clock = stepper_span[W](a[unsafe_offset=_A_SPAN], opt_shape(q, _A_SPAN), where)
+-    if not (clock.tf > clock.t0) or not uge(clock.span, stepper_tiny[W]()):
++    if not uge(clock.span, stepper_tiny[W]()):  # SABOTAGE (w1203-span-unchecked)
          raise Error("ValueError: " + where + ": t_span must end after it starts: the history is the solution before t0, and a delay "
                      + "equation is followed toward later times")

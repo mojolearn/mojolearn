@@ -10,6 +10,7 @@ of AdamW needs is sent up once, and the losses come home after the last.
 
 Once a call each; no state."""
 from std.memory import bitcast
+from autograd.program_literals import ProgramLiterals
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.neural_cells import (
     AdamCell, AnswerCell, FirstWeightCell, GivenCell, LOSS_CROSS_ENTROPY, LossCell, NA_BETA1, NA_BETA2, NA_C1, NA_C2, NA_DECAY, NA_DECAY_MUL,
@@ -112,10 +113,11 @@ def neural_first[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int
     answers.mint(result)
 
 
-def _solver(path: PathShape, grid: Grid, by: Stepping, n: Int, k: Int, var plan: List[Float32], where: String) raises -> CdeSolver:
+def _solver(path: PathShape, grid: Grid, by: Stepping, n: Int, k: Int, plan: List[Float32], where: String) raises -> CdeSolver:
     """A solve from the paths' first knot to their last, a path and a start a trajectory and one set of args."""
     var times: List[Float64] = [grid.times[0], grid.times[path.knots - 1]]
-    var solver = solver_of(n, k, path, grid, times, by, plan^, AskedSteps(), where)
+    var notices = List[String]()  # (of an rtol: the steps are fixed ones, which read none)
+    var solver = solver_of(n, k, path, grid, times, by, plan, ProgramLiterals(), AskedSteps(), notices, where)
     solver.p[CP_X_EACH] = 1
     solver.p[CP_Z_EACH] = 1
     return solver^
@@ -156,7 +158,7 @@ struct _Bench(Movable):
         if self.by.method < METHOD_EULER:
             raise Error("ValueError: " + where + ": the model steps by 'euler', 'midpoint' or 'rk4'")
         var plan = field_plan(self.model.hidden, self.model.channels, self.model.width)
-        self.solver = _solver(self.path, self.grid, self.by, self.model.hidden, self.model.field(), plan^, where)
+        self.solver = _solver(self.path, self.grid, self.by, self.model.hidden, self.model.field(), plan, where)
         self.w = CdeArrays()
         self.weights = Words()
         self.paths = Words()
@@ -302,7 +304,7 @@ struct _Pair(Movable):
         var n = bench.model.hidden
         var field = bench.model.field()
         var plan = pair_plan(n, bench.model.channels, bench.model.width)
-        self.solver = _solver(bench.path, bench.grid, bench.by, 2 * n, 2 * field, plan^, where)
+        self.solver = _solver(bench.path, bench.grid, bench.by, 2 * n, 2 * field, plan, where)
         self.solver.p[CP_KEEP] = self.solver.steps
         solver_pulls(self.solver, with_x, where)
         self.solver.begin(col, batch)

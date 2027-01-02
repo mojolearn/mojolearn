@@ -1,0 +1,8 @@
+diff --git a/dae/dae_entry.mojo b/dae/dae_entry.mojo
+--- a/dae/dae_entry.mojo
++++ b/dae/dae_entry.mojo
+@@ -261,3 +261,3 @@
+         for k in range(n * n):  # admission: the matrix
+-            mass_numbers.append(oword[W](numbers[unsafe_offset=k]))
++            mass_numbers.append(oword[W](Float64(Float32(numbers[unsafe_offset=k]))))  # SABOTAGE s10c-dae-mass-narrowed
+             if not ofinite(mass_numbers[k]):

@@ -10,4 +10,4 @@ index 24e650e3c6..4738e73f26 100644
 +    state[unsafe_offset=2 * c + j] = hu[unsafe_offset=j]  # SABOTAGE pde-gpu (lane cov-nf-d): hv packed as hu
  
  
- def pde_sw_kernel(src: PdePtr, dst: PdePtr, s: PdePtr, ny: Int32, nx: Int32, bc: Int32, grav: Float32,
+ def pde_sw_kernel[W: DType](src: PdeWords[W], dst: PdeWords[W], s: PdeWords[W], ny: Int32, nx: Int32, bc: Int32, grav: Scalar[W],

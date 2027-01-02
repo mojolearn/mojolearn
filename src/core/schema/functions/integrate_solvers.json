@@ -49,7 +49,7 @@
       "nfev": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 84}, "kind_texts": ["", "TypeError: mojolearn.integrate: nfev must be an int, got float", "TypeError: mojolearn.integrate: nfev must be an int, got bool", "TypeError: mojolearn.integrate: nfev must be an int, got str", "TypeError: mojolearn.integrate: nfev must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The evaluations so far, which the count goes on from."},
       "njev": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 85}, "kind_texts": ["", "TypeError: mojolearn.integrate: njev must be an int, got float", "TypeError: mojolearn.integrate: njev must be an int, got bool", "TypeError: mojolearn.integrate: njev must be an int, got str", "TypeError: mojolearn.integrate: njev must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "Those of the Jacobian."},
       "nlu": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 56}, "kind_texts": ["", "TypeError: mojolearn.integrate: nlu must be an int, got float", "TypeError: mojolearn.integrate: nlu must be an int, got bool", "TypeError: mojolearn.integrate: nlu must be an int, got str", "TypeError: mojolearn.integrate: nlu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The factorizations."},
-      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"52": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.integrate: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"52": "code"}}], "kind_texts": ["TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision of the integration, as solve_ivp's: None is 'float32'; 'float64', SciPy's, for RK45, RK23 and DOP853, with rtol down to 2.2e-14 and the same bits on every device. This library's own keyword; SciPy has none."},
+      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"52": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.integrate: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"52": "code"}}], "kind_texts": ["TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision of the integration, as solve_ivp's: None is 'float32'; 'float64', SciPy's, with rtol down to 2.2e-14 and the same bits on every device. This library's own keyword; SciPy has none."},
       "numeric_mode": {"type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of the calls: None or this library's own."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
@@ -82,28 +82,28 @@
     {
       "name": "radau_start",
       "doc": "Begin an integration as RK45 does, by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems (SciPy's Radau); jac is solve_ivp's.",
-      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 7}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
       "dims": {"sr": {"int": 50}, "sc": {"int": 51}},
-      "arrays": ["t0", "y0", "t_bound", "args", "jac_sparsity"], "params": ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"]
+      "arrays": ["t0", "y0", "t_bound", "args", "jac_sparsity"], "params": ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
     },
     {
       "name": "bdf_start",
       "doc": "Begin an integration as RK45 does, by the backward differentiation formulas of variable order 1 to 5, for stiff problems (SciPy's BDF); jac is solve_ivp's.",
-      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 3}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
       "dims": {"sr": {"int": 50}, "sc": {"int": 51}},
-      "arrays": ["t0", "y0", "t_bound", "args", "jac_sparsity"], "params": ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"]
+      "arrays": ["t0", "y0", "t_bound", "args", "jac_sparsity"], "params": ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
     },
     {
       "name": "lsoda_start",
       "doc": "Begin an integration as RK45 does, by LSODA, which goes from the Adams methods to BDF and back by itself (SciPy's LSODA); jac, lband, uband and min_step are solve_ivp's.",
-      "signature": ["fun", "t0", "y0", "t_bound", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "*", "args", "numeric_mode", "device"],
+      "signature": ["fun", "t0", "y0", "t_bound", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "*", "args", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 8}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
-      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "numeric_mode", "device"]
+      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "dtype", "numeric_mode", "device"]
     },
     {
       "name": "ode_step",
@@ -161,7 +161,7 @@
       "doc": "RK45's object for Hairer, Norsett and Wanner's pair of order 8, SciPy's DOP853."
     },
     {
-      "name": "Radau", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "name": "Radau", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "fit": "radau_start", "keeps": ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"],
       "doc": "An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations.",
       "methods": [
@@ -169,12 +169,12 @@
         {"name": "dense_output", "function": "ode_dense_output", "signature": [], "answers": "StiffDenseOutput"}]
     },
     {
-      "name": "BDF", "makes": "Radau", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "name": "BDF", "makes": "Radau", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "fit": "bdf_start", "keeps": ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"],
       "doc": "Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF."
     },
     {
-      "name": "LSODA", "signature": ["fun", "t0", "y0", "t_bound", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "*", "args", "numeric_mode", "device"],
+      "name": "LSODA", "signature": ["fun", "t0", "y0", "t_bound", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "*", "args", "dtype", "numeric_mode", "device"],
       "fit": "lsoda_start", "keeps": ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"],
       "doc": "An integration by LSODA a step at a time, SciPy's LSODA(fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, ...): the methods and attributes are RK45's.",
       "methods": [
@@ -187,12 +187,12 @@
       "methods": [{"name": "__call__", "function": "ode_dense_evaluate", "signature": ["t"], "names": {"t": "at"}}]
     },
     {
-      "name": "StiffDenseOutput", "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "args", "jac_sparsity", "numeric_mode", "device"],
+      "name": "StiffDenseOutput", "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "args", "jac_sparsity", "dtype", "numeric_mode", "device"],
       "doc": "DenseOutput of a step of Radau or BDF.",
       "methods": [{"name": "__call__", "function": "ode_dense_evaluate", "signature": ["t"], "names": {"t": "at"}}]
     },
     {
-      "name": "LsodaDenseOutput", "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "numeric_mode", "device"],
+      "name": "LsodaDenseOutput", "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "dtype", "numeric_mode", "device"],
       "doc": "DenseOutput of a step of LSODA.",
       "methods": [{"name": "__call__", "function": "ode_dense_evaluate", "signature": ["t"], "names": {"t": "at"}}]
     }

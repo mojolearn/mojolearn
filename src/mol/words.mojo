@@ -28,7 +28,8 @@ comptime I_SCHEME = 70
 comptime I_ORDER = 71
 comptime I_COMPONENTS = 72
 comptime I_SPEED_GIVEN = 73
-comptime MOL_INTS = 74
+comptime I_WORD = 74            # method_of_lines' dtype: 0 None, 1 'float32', 2 'float64' (lane S10c)
+comptime MOL_INTS = 75
 
 comptime F_SPEED = 0
 comptime MOL_FLOATS = 1

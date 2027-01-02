@@ -1,0 +1,9 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -380,4 +380,4 @@
+     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+-        if call.text("dtype", String("")) == "float64":  # (every rule is float32's: `_FLOAT64_WORDS`)
++        if call.text("dtype", String("")) == "none":  # SABOTAGE s10b-fem-gradient-unrefused
+             return False
+         if rule == FEM_DIRICHLET_RULE:

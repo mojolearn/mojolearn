@@ -1,12 +1,12 @@
 diff --git a/dae/start_body.mojo b/dae/start_body.mojo
 --- a/dae/start_body.mojo
 +++ b/dae/start_body.mojo
-@@ -252,7 +252,7 @@
-         dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
+@@ -327,7 +327,7 @@
+         dae_load_args[IMPLICIT, W](prm, spec, n, ws, P.r)
      for i in range(n):
          ws[unsafe_offset=SB_Y * n + i] = y0[unsafe_offset=i]
--        ws[unsafe_offset=SB_S * n + i] = pk_m(along, yp0[unsafe_offset=i]) if guessed else Float32(0)
-+        ws[unsafe_offset=SB_S * n + i] = Float32(0)  # SABOTAGE (w1202-guess-dropped)
-     var status = _consistent[IMPLICIT, ASKS](prm, spec, ws, piv, P)
+-        ws[unsafe_offset=SB_S * n + i] = om(along, yp0[unsafe_offset=i]) if guessed else oint[W](0)
++        ws[unsafe_offset=SB_S * n + i] = oint[W](0)  # SABOTAGE (w1202-guess-dropped)
+     var status = _consistent[IMPLICIT, ASKS, W](prm, spec, ws, piv, P, oint[W](0))
      for i in range(n):
          pair[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]

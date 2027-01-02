@@ -1,8 +1,8 @@
 diff --git a/stiff/program.mojo b/stiff/program.mojo
 --- a/stiff/program.mojo
 +++ b/stiff/program.mojo
-@@ -130,3 +130,3 @@
-         col.cells[LoadEach](k * self.n, 1, StiffArgs(n=self.n, i0=self.slots, i1=1), StiffWords(a=self.tangents, b=v))
+@@ -134,3 +134,3 @@
+         col.word_cells[LoadEachOf[Self.W]](k * self.n, 1, StiffArgsOf[Self.W](n=self.n, i0=self.slots, i1=1), StiffWords(a=self.tangents, b=v))
 -        self._seeded(col, k, self.seeds if sloped else k)
 +        self._seeded(col, k, k)  # SABOTAGE s11-slopes-unseeded
          self._run[True](col, k, self.values if sloped else self.point, self.states)

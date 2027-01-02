@@ -29,11 +29,14 @@ Every product is the pinned one and every sum is flushed, as pde/pde_body.mojo's
 
 A FIELD'S VALUES are refused where they are NaN, infinite or (a diffusivity's, a speed's) below 0: the first step's launch, which
 reads them all, leaves the word (`pde_coefficient_look`), and the run reads it once, at its end. A backward may run no forward
-step at all, so it looks before its first pull."""
+step at all, so it looks before its first pull.
+
+THE WORD W (pde/pde_body.mojo): the steps with a coefficient field are over it; the transposes are float32's."""
 from std.memory import bitcast
 from checks.numerics import ftz, identical_mul, identical_div
+from core.width_words import uge, uminus, unum, uover, uplus, utimes
 from pde.pde_body import (
-    PdePtr, PDE_BC_PERIODIC, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, pde_coord, pde_extent, pde_stride, pde_pick, pde_neighbor,
+    PdePtr, PdeWords, PDE_BC_PERIODIC, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, pde_coord, pde_extent, pde_stride, pde_pick, pde_neighbor,
     pde_on_edge, pde_second_diff, pde_weight,
 )
 
@@ -83,21 +86,22 @@ struct PdeGrid(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def pde_rate[varied: Bool](k: PdePtr, i: Int, axis: Int, first: Int, plane: Int, r0: Float32, r1: Float32,
-                           r2: Float32) -> Float32:
+def pde_rate[W: DType, //, varied: Bool](k: PdeWords[W], i: Int, axis: Int, first: Int, plane: Int, r0: Scalar[W], r1: Scalar[W],
+                                         r2: Scalar[W]) -> Scalar[W]:
     """The rate of `axis` at i: the axis's number, times the coefficient there (`plane`: `PdeRequest.plane`)."""
     comptime if varied:
-        return ftz(identical_mul(pde_pick(axis, r0, r1, r2), k[unsafe_offset=(axis - first) * plane + i]))
+        return utimes(pde_pick(axis, r0, r1, r2), k[unsafe_offset=(axis - first) * plane + i])
     else:
         return pde_pick(axis, r0, r1, r2)
 
 
 @always_inline
-def pde_rate_squared[varied: Bool](k: PdePtr, i: Int, axis: Int, s0: Float32, s1: Float32, s2: Float32) -> Float32:
+def pde_rate_squared[W: DType, //, varied: Bool](k: PdeWords[W], i: Int, axis: Int, s0: Scalar[W], s1: Scalar[W],
+                                                 s2: Scalar[W]) -> Scalar[W]:
     """The wave's rate of `axis` at i: the axis's number times the coefficient's square."""
     comptime if varied:
         var c = k[unsafe_offset=i]
-        return ftz(identical_mul(ftz(identical_mul(pde_pick(axis, s0, s1, s2), c)), c))
+        return utimes(utimes(pde_pick(axis, s0, s1, s2), c), c)
     else:
         return pde_pick(axis, s0, s1, s2)
 
@@ -108,21 +112,26 @@ def pde_rate_add(rate: PdePtr, at: Int, value: Float32):
 
 
 @always_inline
-def pde_coefficient_look(k: PdePtr, mark: PdePtr, i: Int, planes: Int, plane: Int, signed: Bool):
+def pde_coefficient_look[W: DType, //](k: PdeWords[W], mark: PdeWords[W], i: Int, planes: Int, plane: Int, signed: Bool):
     """`mark` becomes 1 where a value of the field at point i is NaN, infinite or, unless `signed`, below 0. Only 1 is ever
     stored, so the points' order does not matter; the test is on the bits (Metal flushes what it compares)."""
     for p in range(planes):  # small-loop: the field's planes, at most three
-        var word = bitcast[DType.uint32](k[unsafe_offset=p * plane + i])
-        if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000) or (not signed and word > UInt32(0x80000000)):
-            mark[unsafe_offset=0] = Float32(1)
+        comptime if W == DType.uint64:
+            var wide = rebind[UInt64](k[unsafe_offset=p * plane + i])
+            if (wide & UInt64(0x7FFFFFFFFFFFFFFF)) >= UInt64(0x7FF0000000000000) or (not signed and wide > UInt64(0x8000000000000000)):
+                mark[unsafe_offset=0] = unum[W, 1.0]()
+        else:
+            var word = bitcast[DType.uint32](rebind[Float32](k[unsafe_offset=p * plane + i]))
+            if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000) or (not signed and word > UInt32(0x80000000)):
+                mark[unsafe_offset=0] = unum[W, 1.0]()
 
 
 # ---------------------------------------------------------------- the steps with a coefficient field
 
 
 @always_inline
-def pde_heat_varied_point(src: PdePtr, k: PdePtr, dst: PdePtr, i: Int, gr: PdeGrid, g: Float32, h0: Float32, h1: Float32,
-                          h2: Float32):
+def pde_heat_varied_point[W: DType, //](src: PdeWords[W], k: PdeWords[W], dst: PdeWords[W], i: Int, gr: PdeGrid, g: Scalar[W],
+                                        h0: Scalar[W], h1: Scalar[W], h2: Scalar[W]):
     """One forward-Euler step of u_t = D div(k grad u) at i: u + (h(j) + h(i)) (u_j - u) for the side before, then after, along
     each axis in axis order; h is half the rate."""
     if gr.held(i):
@@ -134,13 +143,14 @@ def pde_heat_varied_point(src: PdePtr, k: PdePtr, dst: PdePtr, i: Int, gr: PdeGr
         var h = pde_rate[True](k, i, a, gr.first, 0, h0, h1, h2)
         for d in range(-1, 2, 2):  # small-loop: the two sides
             var j = gr.neighbor(i, a, d)
-            var w = ftz(pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2) + h)
-            acc = ftz(acc + ftz(identical_mul(w, ftz(src[unsafe_offset=j] - u))))
+            var w = uplus(pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2), h)
+            acc = uplus(acc, utimes(w, uminus(src[unsafe_offset=j], u)))
     dst[unsafe_offset=i] = acc
 
 
 @always_inline
-def pde_varied_operator(x: PdePtr, k: PdePtr, i: Int, gr: PdeGrid, h0: Float32, h1: Float32, h2: Float32) -> Float32:
+def pde_varied_operator[W: DType, //](x: PdeWords[W], k: PdeWords[W], i: Int, gr: PdeGrid, h0: Scalar[W], h1: Scalar[W],
+                                      h2: Scalar[W]) -> Scalar[W]:
     """(A x)_i of the backward-Euler operator with a coefficient field: x_i minus the explicit step's sum of faces."""
     var u = x[unsafe_offset=i]
     var acc = u
@@ -148,53 +158,54 @@ def pde_varied_operator(x: PdePtr, k: PdePtr, i: Int, gr: PdeGrid, h0: Float32, 
         var h = pde_rate[True](k, i, a, gr.first, 0, h0, h1, h2)
         for d in range(-1, 2, 2):  # small-loop: the two sides
             var j = gr.neighbor(i, a, d)
-            var w = ftz(pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2) + h)
-            acc = ftz(acc - ftz(identical_mul(w, ftz(x[unsafe_offset=j] - u))))
+            var w = uplus(pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2), h)
+            acc = uminus(acc, utimes(w, uminus(x[unsafe_offset=j], u)))
     return acc
 
 
 @always_inline
-def pde_varied_residual_point(b: PdePtr, x: PdePtr, k: PdePtr, r: PdePtr, p: PdePtr, i: Int, gr: PdeGrid, h0: Float32,
-                              h1: Float32, h2: Float32):
+def pde_varied_residual_point[W: DType, //](b: PdeWords[W], x: PdeWords[W], k: PdeWords[W], r: PdeWords[W], p: PdeWords[W], i: Int,
+                                            gr: PdeGrid, h0: Scalar[W], h1: Scalar[W], h2: Scalar[W]):
     """`pde_cg_residual_point` of the operator with a coefficient field."""
-    var v = Float32(0)
+    var v = unum[W, 0.0]()
     if not gr.held(i):
-        v = ftz(b[unsafe_offset=i] - pde_varied_operator(x, k, i, gr, h0, h1, h2))
+        v = uminus(b[unsafe_offset=i], pde_varied_operator(x, k, i, gr, h0, h1, h2))
     r[unsafe_offset=i] = v
     p[unsafe_offset=i] = v
 
 
 @always_inline
-def pde_varied_product_point(p: PdePtr, k: PdePtr, q: PdePtr, i: Int, gr: PdeGrid, h0: Float32, h1: Float32, h2: Float32):
+def pde_varied_product_point[W: DType, //](p: PdeWords[W], k: PdeWords[W], q: PdeWords[W], i: Int, gr: PdeGrid, h0: Scalar[W],
+                                           h1: Scalar[W], h2: Scalar[W]):
     """`pde_cg_product_point` of the operator with a coefficient field."""
-    var v = Float32(0)
+    var v = unum[W, 0.0]()
     if not gr.held(i):
         v = pde_varied_operator(p, k, i, gr, h0, h1, h2)
     q[unsafe_offset=i] = v
 
 
 @always_inline
-def pde_varied_jacobi_point(b: PdePtr, x: PdePtr, k: PdePtr, dst: PdePtr, i: Int, gr: PdeGrid, g: Float32, h0: Float32,
-                            h1: Float32, h2: Float32):
+def pde_varied_jacobi_point[W: DType, //](b: PdeWords[W], x: PdeWords[W], k: PdeWords[W], dst: PdeWords[W], i: Int, gr: PdeGrid,
+                                          g: Scalar[W], h0: Scalar[W], h1: Scalar[W], h2: Scalar[W]):
     """One Jacobi sweep with a coefficient field: (b_i + the faces' weights times their neighbours) / (1 + the weights)."""
     if gr.held(i):
         dst[unsafe_offset=i] = g
         return
     var acc = b[unsafe_offset=i]
-    var diag = Float32(1)
+    var diag = unum[W, 1.0]()
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         var h = pde_rate[True](k, i, a, gr.first, 0, h0, h1, h2)
         for d in range(-1, 2, 2):  # small-loop: the two sides
             var j = gr.neighbor(i, a, d)
-            var w = ftz(pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2) + h)
-            acc = ftz(acc + ftz(identical_mul(w, x[unsafe_offset=j])))
-            diag = ftz(diag + w)
-    dst[unsafe_offset=i] = identical_div(acc, diag)
+            var w = uplus(pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2), h)
+            acc = uplus(acc, utimes(w, x[unsafe_offset=j]))
+            diag = uplus(diag, w)
+    dst[unsafe_offset=i] = uover(acc, diag)
 
 
 @always_inline
-def pde_upwind_varied_point(src: PdePtr, k: PdePtr, dst: PdePtr, i: Int, gr: PdeGrid, g: Float32, plane: Int, nu0: Float32,
-                            nu1: Float32, nu2: Float32):
+def pde_upwind_varied_point[W: DType, //](src: PdeWords[W], k: PdeWords[W], dst: PdeWords[W], i: Int, gr: PdeGrid, g: Scalar[W],
+                                          plane: Int, nu0: Scalar[W], nu1: Scalar[W], nu2: Scalar[W]):
     """`pde_upwind_point` with the rate of each axis at i."""
     if gr.held(i):
         dst[unsafe_offset=i] = g
@@ -203,42 +214,43 @@ def pde_upwind_varied_point(src: PdePtr, k: PdePtr, dst: PdePtr, i: Int, gr: Pde
     var acc = u
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         var c = pde_rate[True](k, i, a, gr.first, plane, nu0, nu1, nu2)
-        var d: Float32
-        if c >= Float32(0):
-            d = ftz(u - src[unsafe_offset=gr.neighbor(i, a, -1)])
+        var d: Scalar[W]
+        if uge(c, unum[W, 0.0]()):
+            d = uminus(u, src[unsafe_offset=gr.neighbor(i, a, -1)])
         else:
-            d = ftz(src[unsafe_offset=gr.neighbor(i, a, 1)] - u)
-        acc = ftz(acc - ftz(identical_mul(c, d)))
+            d = uminus(src[unsafe_offset=gr.neighbor(i, a, 1)], u)
+        acc = uminus(acc, utimes(c, d))
     dst[unsafe_offset=i] = acc
 
 
 @always_inline
-def pde_wave_varied_start_point(src: PdePtr, vel: PdePtr, k: PdePtr, dst: PdePtr, i: Int, gr: PdeGrid, g: Float32, dt: Float32,
-                                hs0: Float32, hs1: Float32, hs2: Float32):
+def pde_wave_varied_start_point[W: DType, //](src: PdeWords[W], vel: PdeWords[W], k: PdeWords[W], dst: PdeWords[W], i: Int,
+                                              gr: PdeGrid, g: Scalar[W], dt: Scalar[W], hs0: Scalar[W], hs1: Scalar[W],
+                                              hs2: Scalar[W]):
     """`pde_wave_start_point` with the rate at i (hs: half of it)."""
     if gr.held(i):
         dst[unsafe_offset=i] = g
         return
     var u = src[unsafe_offset=i]
-    var acc = ftz(u + ftz(identical_mul(dt, vel[unsafe_offset=i])))
+    var acc = uplus(u, utimes(dt, vel[unsafe_offset=i]))
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         var s = pde_rate_squared[True](k, i, a, hs0, hs1, hs2)
-        acc = ftz(acc + ftz(identical_mul(s, pde_second_diff(src, i, u, a, gr.n0, gr.n1, gr.n2, gr.bc))))
+        acc = uplus(acc, utimes(s, pde_second_diff(src, i, u, a, gr.n0, gr.n1, gr.n2, gr.bc)))
     dst[unsafe_offset=i] = acc
 
 
 @always_inline
-def pde_leapfrog_varied_point(prev: PdePtr, cur: PdePtr, k: PdePtr, dst: PdePtr, i: Int, gr: PdeGrid, g: Float32, s0: Float32,
-                              s1: Float32, s2: Float32):
+def pde_leapfrog_varied_point[W: DType, //](prev: PdeWords[W], cur: PdeWords[W], k: PdeWords[W], dst: PdeWords[W], i: Int,
+                                            gr: PdeGrid, g: Scalar[W], s0: Scalar[W], s1: Scalar[W], s2: Scalar[W]):
     """`pde_leapfrog_point` with the rate at i."""
     if gr.held(i):
         dst[unsafe_offset=i] = g
         return
     var u = cur[unsafe_offset=i]
-    var acc = ftz(ftz(u + u) - prev[unsafe_offset=i])
+    var acc = uminus(uplus(u, u), prev[unsafe_offset=i])
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         var s = pde_rate_squared[True](k, i, a, s0, s1, s2)
-        acc = ftz(acc + ftz(identical_mul(s, pde_second_diff(cur, i, u, a, gr.n0, gr.n1, gr.n2, gr.bc))))
+        acc = uplus(acc, utimes(s, pde_second_diff(cur, i, u, a, gr.n0, gr.n1, gr.n2, gr.bc)))
     dst[unsafe_offset=i] = acc
 
 

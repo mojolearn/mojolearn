@@ -83,18 +83,19 @@ def operator_formed[KIND: Int](offsets: MutPointer[Int32, MutAnyOrigin], columns
 
 
 @always_inline
-def operator_program_cell[KIND: Int](d: UF32P, s: UF32P, plan: UF32P, first: Int, many: Int, terms: Int, i: Int):
-    """Unit i of a program's step. ST_STAGE: element i of each of the `many` instructions from `first` on, of the evaluation
+def operator_program_cell[KIND: Int, W: DType = DType.float32](d: MutPointer[Scalar[W], MutAnyOrigin], s: MutPointer[Scalar[W], MutAnyOrigin],
+                                                               plan: MutPointer[Scalar[W], MutAnyOrigin], first: Int, many: Int, terms: Int, i: Int):
+    """Unit i of a program's step, over the evaluation's word W (usermodel/arith.mojo). ST_STAGE: element i of each of the `many` instructions from `first` on, of the evaluation
     whose words begin at s. ST_TERMS: run i mod `many` of the `terms` terms of element i / `many` of instruction `first`.
     ST_MEET: the same runs over the `terms` sums an element has at s."""
     comptime if KIND == ST_STAGE:
         for k in range(first, first + many):  # the stage's instructions: each reads this thread's own elements of the ones before
-            um_forward_element[DType.float32](plan, s, k, i)
+            um_forward_element[W](plan, s, k, i)
     else:
         var e = i // many
         var at = (i - e * many) * UM_RUN
         comptime if KIND == ST_TERMS:
-            d.unsafe_store(i, um_sum_terms[DType.float32](plan, s, first, e, at, min(UM_RUN, terms - at)))
+            d.unsafe_store(i, um_sum_terms[W](plan, s, first, e, at, min(UM_RUN, terms - at)))
         else:
             comptime assert KIND == ST_MEET, "operators/cells.mojo: a program's step"
-            d.unsafe_store(i, _reduce_one[DType.float32](s, e * terms + at, 1, min(UM_RUN, terms - at)))
+            d.unsafe_store(i, _reduce_one[W](s, e * terms + at, 1, min(UM_RUN, terms - at)))

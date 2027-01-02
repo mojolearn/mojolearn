@@ -1,8 +1,8 @@
 diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 --- a/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
-@@ -250,3 +250,3 @@
--        var d3 = pk_q(rise, pk_m(Float32(2), h))
-+        var d3 = pk_q(rise, h)  # SABOTAGE (w1299-natural-third-doubled)
-         var f = pk_s(t[unsafe_offset=i], t[unsafe_offset=word_int(knots[unsafe_offset=s])])
+@@ -254,3 +254,3 @@
+-        var d3 = oq(rise, om(onum[W, 2.0](), h))
++        var d3 = oq(rise, h)  # SABOTAGE (w1299-natural-third-doubled)
+         var f = os(t[unsafe_offset=i], t[unsafe_offset=word_int(knots[unsafe_offset=s])])
          var at = i * ds

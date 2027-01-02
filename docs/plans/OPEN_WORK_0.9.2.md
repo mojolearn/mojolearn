@@ -1804,23 +1804,22 @@ one state or a batch. What is left, each able to start at once:
 4. `event_times` of `solve_ivp` with its rank in the request, read by `hybrid_call.mojo` `resets_of` as the other two read it.
 5. The size of the kernels with resets on Metal is not measured; the first compile says it.
 
-### Differential equations in float64 (lane S10, 2027-01-01; WRITTEN, not compiled, not run)
+### Differential equations in float64 (lanes S10, S10b and S10c, 2027-01-01; WRITTEN, not compiled, not run)
 
-`integrate.solve_ivp(dtype='float64')` is served by RK45, RK23 and DOP853 on every column: one body over its word
-(`pkpd/ode_bodies.mojo`, `pkpd/width_steps.mojo`, `optimize/ivp_body.mojo` `WideStepper`); on Apple binary64 is the
-integer arithmetic of `core/soft_f64.mojo`, the library's one rule. What is left, each able to start at once but
-where it says after:
+`dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
+integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with every method,
+the large-state form (`stiff/`: sparse factorization, GMRES, BiCGStab, CG) among them, its `dense_output` and `OdeSolution`, the six solver classes, `integrate.odeint`, every integrator of `integrate.ode`, `cde.cdeint` and its interpolations, `sde.sdeint` and
+`brownian_interval`, the meshes and assemblies of `fem`, every solver of `pde` (the Fourier pass of `x_fft/` is over the word too) and `pde.method_of_lines`, and
+`dde.solve_dde`, `mechanics.solve_hamiltonian`, `dae.solve_dae` and `dae.consistent_initial_conditions`. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
+refused in words. What is left:
 
-1. `dense_output` and `OdeSolution` in float64 (`optimize/dense_steps.mojo`, `dense_fn_run.mojo`). Opus.
-2. The solver classes RK45, RK23, DOP853 (`optimize/ode_solver_entry.mojo`), and their own copy of the rtol floor
-   (`ode_class_entry.mojo`, with `dde/dde_entry.mojo` and `cde/solve_entry.mojo`: use `stepper_rtol_min`). Opus.
-3. BDF and Radau, and `core/lu_inverse.mojo`, over the word, after lane S11's linear algebra is merged. Fable.
-4. LSODA, VODE, `odeint`, after 3; the DAE steps and consistent starts, after 3. Opus.
-5. DDE and CDE over the explicit steps. Opus.
-6. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64: today the gradient of a
-   float64 call is float32. Fable.
-7. SDE with float64 draws; FEM answers in float64 (its cells already compute so); the PDE steppers and their CG. Opus.
-8. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
+1. `linear` and `mass` as a `LinearOperator` in `solve_ivp`'s large-state form, refused in float64 (matrices are served): it needs 4.
+2. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 3.
+3. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
+4. `fem.assemble_operator` in float64: a linear operator's stored numbers are float32 in every kind of it (`operators/words.mojo`,
+   `held.mojo`, `steps.mojo`), so the float64 is the operators' first.
+5. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
+6. `sde.sdeint`'s jumps in float64 (`sde/jump_body.mojo`, `sde/jump_run.mojo`), refused in words today.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

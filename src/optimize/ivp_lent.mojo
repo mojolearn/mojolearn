@@ -26,7 +26,6 @@ from std.math import ceildiv
 from std.memory import bitcast
 from std.sys.info import size_of
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import _nd_nan
 from core.width_words import unan
 from core.cast_in import f64_to_f32_bits
 from core.d64_words import dsub, dw
@@ -77,7 +76,7 @@ def ivp_order_kernel[W: DType](src: WPtr[W], order: PI, dst: WPtr[W], n: Int64, 
     dst[unsafe_offset=(t - k * Int(n)) * Int(m) + Int(order[unsafe_offset=k])] = src[unsafe_offset=t]
 
 
-def ivp_gather_kernel(src: PF, row: PI, y0: PF, dst: PF, n: Int64, wide: Int64, reached: Int64, words: Int64):
+def ivp_gather_kernel[W: DType](src: WPtr[W], row: PI, y0: WPtr[W], dst: WPtr[W], n: Int64, wide: Int64, reached: Int64, words: Int64):
     """Thread t = k n + i: component i at time k, in row row[k] (of `wide` words) of `src`; y0 itself in row 0, NaN in the rows
     from `reached` on."""
     var t = _gid()
@@ -89,7 +88,7 @@ def ivp_gather_kernel(src: PF, row: PI, y0: PF, dst: PF, n: Int64, wide: Int64, 
     if at == 0:
         dst[unsafe_offset=t] = y0[unsafe_offset=i]
     else:
-        dst[unsafe_offset=t] = src[unsafe_offset=at * Int(wide) + i] if at < Int(reached) else _nd_nan()
+        dst[unsafe_offset=t] = src[unsafe_offset=at * Int(wide) + i] if at < Int(reached) else unan[W]()
 
 
 @always_inline
@@ -175,10 +174,10 @@ def ivp_order_launch[W: DType](ctx: DeviceContext, mut src: DeviceBuffer[W], mut
         grid_dim=(_grid(n * m), 1, 1), block_dim=(OPT_TPB, 1, 1))
 
 
-def ivp_gather_launch(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], mut row: DeviceBuffer[DType.int32],
-                      mut y0: DeviceBuffer[DType.float32], mut dst: DeviceBuffer[DType.float32], n: Int, wide: Int,
-                      reached: Int, times: Int) raises:
-    ctx.enqueue_function[ivp_gather_kernel](
+def ivp_gather_launch[W: DType](ctx: DeviceContext, mut src: DeviceBuffer[W], mut row: DeviceBuffer[DType.int32],
+                                mut y0: DeviceBuffer[W], mut dst: DeviceBuffer[W], n: Int, wide: Int,
+                                reached: Int, times: Int) raises:
+    ctx.enqueue_function[ivp_gather_kernel[W]](
         src.unsafe_ptr(), row.unsafe_ptr(), y0.unsafe_ptr(), dst.unsafe_ptr(), Int64(n), Int64(wide), Int64(reached),
         Int64(times * n), grid_dim=(_grid(times * n), 1, 1), block_dim=(OPT_TPB, 1, 1))
 

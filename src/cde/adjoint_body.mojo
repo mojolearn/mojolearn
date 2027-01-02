@@ -50,6 +50,7 @@ struct CdeAdjointField[ASKS: Bool](CdeSweep):
     comptime RETRY = True
     comptime CONTROLLED = False
     comptime JUMPS = True
+    comptime W = DType.float32
 
     @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, m: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):

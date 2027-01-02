@@ -532,5 +532,8 @@ def program_from_words(xi: List[Int64], xf: List[Float32], what: String) raises 
         any_out_ids = any_out_ids or ids
     if not any_out_ids:
         p.out_ids.clear()
-    p.literals = program_literals_read(xi, r.at, xf, what)
+    var constants = 0
+    for k in range(len(p.param_shapes)):  # driver-loop: over program parameters
+        constants += p.param_shapes[k].count()
+    p.literals = program_literals_read(xi, r.at, xf, constants, what)
     return p^

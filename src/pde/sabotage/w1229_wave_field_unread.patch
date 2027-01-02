@@ -2,9 +2,9 @@ diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
 @@ -238,5 +238,5 @@
-     var acc = ftz(ftz(u + u) - prev[unsafe_offset=i])
+     var acc = uminus(uplus(u, u), prev[unsafe_offset=i])
      for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
 -        var s = pde_rate_squared[True](k, i, a, s0, s1, s2)
 +        var s = pde_rate_squared[False](k, i, a, s0, s1, s2)  # SABOTAGE w1229-wave-field-unread: the speed alone
-         acc = ftz(acc + ftz(identical_mul(s, pde_second_diff(cur, i, u, a, gr.n0, gr.n1, gr.n2, gr.bc))))
+         acc = uplus(acc, utimes(s, pde_second_diff(cur, i, u, a, gr.n0, gr.n1, gr.n2, gr.bc)))
      dst[unsafe_offset=i] = acc

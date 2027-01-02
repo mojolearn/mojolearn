@@ -16,7 +16,7 @@ from dae.start_body import (
 from dae.stepper import DaeStepper, dae_kept_words
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
 from optimize.host.host_words import _f, _tasks, _words32
-from optimize.host.host_ivp import ivp_run_host
+from optimize.host.host_ivp import _at, ivp_run_host
 from optimize.linalg_body import PI
 from optimize.words import IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_N, IV_NARGS, IV_NT, IV_STEPS
 
@@ -26,11 +26,12 @@ def _i(address: Int) -> PI:
     return PI(unsafe_from_address=address)
 
 
-def dae_solve_host[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, RESETS: Bool = False](a: List[Int], p: List[Int], work: Int) raises:
-    ivp_run_host[M, DaeStepper[IMPLICIT, M, KEPT, ASKED], RESETS](a, p, work)
+def dae_solve_host[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, RESETS: Bool = False, W: DType = DType.float32](
+    a: List[Int], p: List[Int], work: Int) raises:
+    ivp_run_host[M, DaeStepper[IMPLICIT, M, KEPT, ASKED, W], RESETS](a, p, work)
 
 
-def dae_start_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int) raises -> List[Int32]:
+def dae_start_host[IMPLICIT: Bool, W: DType](p: List[Int], c: List[Scalar[W]], call: DaeStart, B: Int, work: Int) raises -> List[Int32]:
     """Every state's consistent pair; the states' DAE_START_* words."""
     var n = p[IV_N]
     var plan = _words32(p)
@@ -42,7 +43,7 @@ def dae_start_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStar
     var y0 = call.y0
     var guessed = call.yp0 != 0
     var yp0 = call.yp0 if guessed else call.y0
-    var spare = List[Float32](unsafe_uninit_length=2 * B * n if call.pair == 0 else 1)  # (written, never read)
+    var spare = List[Scalar[W]](unsafe_uninit_length=2 * B * n if call.pair == 0 else 1)  # (written, never read)
     var pair = call.pair if call.pair != 0 else Int(spare.unsafe_ptr())
     var first = call.first
     var slope = call.slope
@@ -51,13 +52,13 @@ def dae_start_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStar
 
     def task(u: Int) {imm spec, imm prm, imm words, imm status_at, imm y0, imm yp0, imm guessed, imm pair, imm first, imm slope, imm n,
                       imm B, imm chunk}:
-        var ws = List[Float32](unsafe_uninit_length=words)
+        var ws = List[Scalar[W]](unsafe_uninit_length=words)
         var piv = List[Int32](length=n, fill=Int32(0))
         for t in range(u * chunk, min(B, (u + 1) * chunk)):  # native data loop (one host task's states)
-            _i(status_at)[unsafe_offset=t] = Int32(dae_start_unit[IMPLICIT](
-                _f(prm), _i(spec), _f(Int(ws.unsafe_ptr())), _i(Int(piv.unsafe_ptr())), _f(y0).unsafe_offset(t * n),
-                _f(yp0).unsafe_offset(t * n), guessed, _f(pair).unsafe_offset(2 * t * n), _f(first).unsafe_offset(t * n),
-                _f(slope).unsafe_offset(t * n)))
+            _i(status_at)[unsafe_offset=t] = Int32(dae_start_unit[IMPLICIT, False, W](
+                _at[W](prm), _i(spec), _at[W](Int(ws.unsafe_ptr())), _i(Int(piv.unsafe_ptr())), _at[W](y0).unsafe_offset(t * n),
+                _at[W](yp0).unsafe_offset(t * n), guessed, _at[W](pair).unsafe_offset(2 * t * n), _at[W](first).unsafe_offset(t * n),
+                _at[W](slope).unsafe_offset(t * n)))
         _ = ws^
         _ = piv^
 

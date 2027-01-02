@@ -1,9 +1,9 @@
 diff --git a/cde/solve_body.mojo b/cde/solve_body.mojo
 --- a/cde/solve_body.mojo
 +++ b/cde/solve_body.mojo
-@@ -137,4 +137,4 @@
-         var acc = Float32(0)
+@@ -142,4 +142,4 @@
+         var acc = Scalar[W](0)
          for j in range(c):
--            acc = pk_fma(v[unsafe_offset=i * c + j], ws[unsafe_offset=dx + j], acc)
-+            acc = pk_fma(v[unsafe_offset=j * cp(spec, CP_N) + i], ws[unsafe_offset=dx + j], acc)  # SABOTAGE (w1299-matrix-by-columns)
+-            acc = ofma(v[unsafe_offset=i * c + j], ws[unsafe_offset=dx + j], acc)
++            acc = ofma(v[unsafe_offset=j * cp(spec, CP_N) + i], ws[unsafe_offset=dx + j], acc)  # SABOTAGE (w1299-matrix-by-columns)
          ws[unsafe_offset=f_at + i] = acc

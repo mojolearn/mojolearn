@@ -2,7 +2,7 @@ diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
 --- a/fem/fem_entry.mojo
 +++ b/fem/fem_entry.mojo
 @@ -311,7 +311,7 @@
-     var r = FemRun(el, el, 1, 1)
+     var r = FemRunOf[W](el, el, 1, 1)
      # a session on a device keeps the mesh where it is made (core/function_call.mojo FUNCTION_KEEPS_THERE writes the int;
      # a CPU library and a standalone caller never do): the corners and the counts are numbers of the call, read above
 -    r.lent = q[unsafe_offset=_Q_ANSWERS] != 0

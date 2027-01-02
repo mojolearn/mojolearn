@@ -1,0 +1,9 @@
+diff --git a/optimize/stiff_call.mojo b/optimize/stiff_call.mojo
+--- a/optimize/stiff_call.mojo
++++ b/optimize/stiff_call.mojo
+@@ -354,4 +354,4 @@
+     """integrate.solve_ivp's call as a spread integration, in float32 or, with dtype='float64', in float64."""
+-    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
++    if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE s10c-stiff-dtype-unread: every call is float32
+         _ivp_run[DType.uint64](a, q, f, result)
+     else:

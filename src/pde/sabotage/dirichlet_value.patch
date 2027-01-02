@@ -7,7 +7,7 @@ index aa5f8a267f..35445057b5 100644
      active axes in axis order, r_a = D dt / dx_a^2; a Dirichlet node is set to g."""
      if bc == PDE_BC_DIRICHLET and pde_on_edge(i, n0, n1, n2, first):
 -        dst[unsafe_offset=i] = g
-+        dst[unsafe_offset=i] = -g  # SABOTAGE pde (lane cov-nf-d): the boundary value negated
++        dst[unsafe_offset=i] = uneg(g)  # SABOTAGE pde (lane cov-nf-d): the boundary value negated
          return
      var u = src[unsafe_offset=i]
      var acc = u

@@ -1,0 +1,9 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -1034,4 +1034,4 @@
+         # (its answer is whole numbers: the points are read as they came, a float64 mesh's not narrowed)
+-        if (_arr(a, q, _A_POINTS).dtype & ~DEVICE_ARRAY_BIT) == MEMBER_F64:
++        if (_arr(a, q, _A_POINTS).dtype & ~DEVICE_ARRAY_BIT) == -1:  # SABOTAGE s10c-fem-locate-narrowed
+             return _locate[DType.uint64](a, q)
+         return _locate[DType.float32](a, q)

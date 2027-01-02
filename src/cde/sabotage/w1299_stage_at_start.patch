@@ -1,10 +1,10 @@
 diff --git a/cde/solve_body.mojo b/cde/solve_body.mojo
 --- a/cde/solve_body.mojo
 +++ b/cde/solve_body.mojo
-@@ -231,5 +231,5 @@
+@@ -243,5 +243,5 @@
              for j in range(s):
-                 acc = pk_fma(prm[unsafe_offset=tab + 4 * s + j], ws[unsafe_offset=o.k + j * n + i], acc)
--            ws[unsafe_offset=o.t1 + i] = pk_fma(h, acc, ws[unsafe_offset=o.y + i])
-+            ws[unsafe_offset=o.t1 + i] = pk_fma(Float32(0), acc, ws[unsafe_offset=o.y + i])  # SABOTAGE (w1299-stage-at-start)
-         F.rhs(prm, pb, spec, n, ws, o.t1, r_at, o.k + s * n, pk_fma(prm[unsafe_offset=tab + CT_C + s], h, o.t))
+                 acc = ofma(prm[unsafe_offset=tab + 4 * s + j], ws[unsafe_offset=o.k + j * n + i], acc)
+-            ws[unsafe_offset=o.t1 + i] = ofma(h, acc, ws[unsafe_offset=o.y + i])
++            ws[unsafe_offset=o.t1 + i] = ofma(Scalar[W](0), acc, ws[unsafe_offset=o.y + i])  # SABOTAGE (w1299-stage-at-start)
+         F.rhs_in[W](prm, pb, spec, n, ws, o.t1, r_at, o.k + s * n, ofma(prm[unsafe_offset=tab + CT_C + s], h, o.t))
          o.nfev += 1

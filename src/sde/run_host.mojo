@@ -7,18 +7,18 @@ from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from sde.brownian import bm_query, bm_query_words
-from sde.call import SdeCall, sde_ints
+from pkpd.width_steps import WPtr
+from sde.call import SdeCallOf, sde_ints
 from sde.solve_body import sd_pull_path, sd_solve, sd_words
 from sde.words import (
-    IPtr, IS_FLOOR, IS_LEN, IS_REJECTED, IS_STATE, IS_TAKEN, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_D, SP_K,
-    SP_KEEP, SP_M, SP_NT, SP_PATHS,
+    IPtr, IS_FLOOR, IS_REJECTED, IS_STATE, IS_TAKEN, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_D, SP_K,
+    SP_KEEP, SP_M, SP_NT, SP_PATHS, path_ints,
 )
-from usermodel.arith import UF32P
 
 
 @always_inline
-def _f(address: Int) -> UF32P:
-    return UF32P(unsafe_from_address=address)
+def _f[W: DType = DType.float32](address: Int) -> WPtr[W]:
+    return WPtr[W](unsafe_from_address=address)
 
 
 @always_inline
@@ -26,8 +26,8 @@ def _i(address: Int) -> IPtr:
     return IPtr(unsafe_from_address=address)
 
 
-def sde_run_host(mut call: SdeCall, work: Int, pulls: Bool) raises:
-    """Every path forward and, `pulls`, its gradient. `work`: one path's scalar operations (sde/sde_entry.mojo)."""
+def sde_run_host[W: DType, //](mut call: SdeCallOf[W], work: Int, pulls: Bool) raises:
+    """Every path forward and, `pulls` (of float32), its gradient. `work`: one path's scalar operations (sde/sde_entry.mojo)."""
     var ints = sde_ints(call.p)
     var paths = call.p[SP_PATHS]
     var d = call.p[SP_D]
@@ -35,8 +35,8 @@ def sde_run_host(mut call: SdeCall, work: Int, pulls: Bool) raises:
     var keep = call.p[SP_KEEP]
     var spec = Int(ints.unsafe_ptr())
     var prm = Int(call.c.unsafe_ptr())
-    var words = sd_words(_i(spec))
-    var spare = List[Float32](unsafe_uninit_length=call.answer_words() if call.ys == 0 else 1)  # (written before it is read)
+    var words = sd_words[W](_i(spec))
+    var spare = List[Scalar[W]](unsafe_uninit_length=call.answer_words() if call.ys == 0 else 1)  # (written before it is read)
     var ys = call.ys if call.ys != 0 else Int(spare.unsafe_ptr())
     var tasks = host_predict_task_count_work(paths, paths * max(work, 1))
     var chunk = ceildiv(paths, tasks)
@@ -51,28 +51,29 @@ def sde_run_host(mut call: SdeCall, work: Int, pulls: Bool) raises:
 
     def task(u: Int) {imm spec, imm prm, imm words, imm ys, imm y0, imm given, imm y0_bar, imm args_bar, imm taken, imm rejected,
                       imm floor, imm failed, imm paths, imm d, imm k, imm keep, imm chunk, imm pulls}:
-        var ws = List[Float32](unsafe_uninit_length=words)
-        var iw = List[Int32](length=IS_LEN, fill=Int32(0))
+        var ws = List[Scalar[W]](unsafe_uninit_length=words)
+        var iw = List[Int32](length=path_ints[W](), fill=Int32(0))
         var kept = List[Int32](unsafe_uninit_length=max(keep, 1))
-        var wp = _f(Int(ws.unsafe_ptr()))
+        var wp = _f[W](Int(ws.unsafe_ptr()))
         var ip = _i(Int(iw.unsafe_ptr()))
         var kp = _i(Int(kept.unsafe_ptr()))
         for path in range(u * chunk, min(paths, (u + 1) * chunk)):  # native data loop (one host task's paths)
-            sd_solve(_f(y0).unsafe_offset(path * d), _f(prm), _i(spec), wp, ip, kp, _f(ys), path, True)
+            sd_solve[False, W](_f[W](y0).unsafe_offset(path * d), _f[W](prm), _i(spec), wp, ip, kp, _f[W](ys), path, True)
             while Int(ip[unsafe_offset=IS_STATE]) == SD_RUNNING:  # driver-loop: over one path's launches
-                sd_solve(_f(y0).unsafe_offset(path * d), _f(prm), _i(spec), wp, ip, kp, _f(ys), path, False)
+                sd_solve[False, W](_f[W](y0).unsafe_offset(path * d), _f[W](prm), _i(spec), wp, ip, kp, _f[W](ys), path, False)
             var state = Int(ip[unsafe_offset=IS_STATE])
             _i(taken)[unsafe_offset=path] = ip[unsafe_offset=IS_TAKEN]
             _i(rejected)[unsafe_offset=path] = ip[unsafe_offset=IS_REJECTED]
             _i(floor)[unsafe_offset=path] = ip[unsafe_offset=IS_FLOOR]
             _i(failed)[unsafe_offset=path] = Int32(0 if state == SD_DONE else 1)
-            if not pulls:
-                continue
-            var start = True
-            while start or Int(ip[unsafe_offset=IS_STATE]) != SD_PULLED:  # driver-loop: over one path's launches
-                sd_pull_path(_f(prm), _i(spec), wp, ip, kp, _f(given), _f(y0_bar).unsafe_offset(path * d),
-                             _f(args_bar).unsafe_offset(path * k), path, start)
-                start = False
+            comptime if W == DType.float32:
+                if not pulls:
+                    continue
+                var start = True
+                while start or Int(ip[unsafe_offset=IS_STATE]) != SD_PULLED:  # driver-loop: over one path's launches
+                    sd_pull_path(_f(prm), _i(spec), _f(Int(ws.unsafe_ptr())), ip, kp, _f(given), _f(y0_bar).unsafe_offset(path * d),
+                                 _f(args_bar).unsafe_offset(path * k), path, start)
+                    start = False
         _ = ws^
         _ = iw^
         _ = kept^
@@ -87,7 +88,7 @@ def sde_run_host(mut call: SdeCall, work: Int, pulls: Bool) raises:
     _ = len(call.failed)
 
 
-def bm_run_host(call: SdeCall, w_all: Int, u_all: Int) raises:
+def bm_run_host[W: DType, //](call: SdeCallOf[W], w_all: Int, u_all: Int) raises:
     """sde.brownian_interval: a path a turn."""
     var ints = sde_ints(call.p)
     var paths = call.p[SP_PATHS]
@@ -100,10 +101,10 @@ def bm_run_host(call: SdeCall, w_all: Int, u_all: Int) raises:
     var chunk = ceildiv(paths, tasks)
 
     def task(u: Int) {imm spec, imm prm, imm w_all, imm u_all, imm paths, imm m, imm asked, imm chunk}:
-        var ws = List[Float32](unsafe_uninit_length=bm_query_words(m))
-        var iw = List[Int32](length=IS_LEN, fill=Int32(0))
+        var ws = List[Scalar[W]](unsafe_uninit_length=bm_query_words[W](m))
+        var iw = List[Int32](length=path_ints[W](), fill=Int32(0))
         for path in range(u * chunk, min(paths, (u + 1) * chunk)):  # native data loop (one host task's paths)
-            bm_query(_f(prm), _i(spec), _f(Int(ws.unsafe_ptr())), _i(Int(iw.unsafe_ptr())), _f(w_all), _f(u_all), path, 0, asked)
+            bm_query[W](_f[W](prm), _i(spec), _f[W](Int(ws.unsafe_ptr())), _i(Int(iw.unsafe_ptr())), _f[W](w_all), _f[W](u_all), path, 0, asked)
         _ = ws^
         _ = iw^
 

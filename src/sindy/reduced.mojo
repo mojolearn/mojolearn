@@ -295,9 +295,11 @@ def _written(a: F5IntPtr, q: F5IntPtr) raises -> UmRecord:
     if handle != 0:
         # the numbers of f that float32 rounded (its floats are the record's only ones, in their own order)
         _ = sampled[0].reader.shape(given[0].ints)
-        var numbers = program_literals_read(given[0].ints, sampled[0].reader.at, given[0].floats, "ValueError: " + given[0].what)
+        # (f's constants stand behind this record's own: theirs are left out)
+        var numbers = program_literals_read(given[0].ints, sampled[0].reader.at, given[0].floats, len(given[0].params),
+                                            "ValueError: " + given[0].what).of_floats()
         if len(numbers.at) == 0:
-            numbers = given[0].given.copy()
+            numbers = given[0].given.of_floats()
         numbers.put(record.ints)
     return record^
 

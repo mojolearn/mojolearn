@@ -18,6 +18,7 @@ memory operations: none."""
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_checked_by_size
 from autograd.function_rule_steps import _counting
+from pde.rules_linear_steps import PDE_FLOAT64_WORDS
 
 #: the rule's number: the last of the four that steps of a field took (image/rules_fields.mojo holds the first)
 comptime PDE_FIELDS_FIRST = 21783
@@ -37,12 +38,14 @@ def pde_fields_words(name: String) -> String:
     if pde_fields_find(name) < 0:
         return String("")
     return String(". Its rule serves the fields at the start and the coefficient (grav, viscosity), for at most 256 steps of the shallow "
-                  + "water and 1,024 of Burgers' equation")
+                  + "water and 1,024 of Burgers' equation" + PDE_FLOAT64_WORDS)
 
 
 def pde_fields_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     if call.complex:
+        return -1
+    if call.text("dtype", String("")) == "float64":  # (the steps written again are float32's: PDE_FLOAT64_WORDS)
         return -1
     if call.name == "pde.shallow_water":
         return _water(call, s)

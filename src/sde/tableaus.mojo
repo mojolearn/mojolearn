@@ -20,7 +20,9 @@ stage's coefficient a is the first of its five.
 The first three are P. Kloeden and E. Platen, Numerical Solution of Stochastic Differential Equations (1992), chapters 4, 10 and 11.
 
 THE WORDS: a stage is [kind, c, then five coefficients for each of the table's stages (those not earlier are 0)], and after
-the stages stand the step's own five for each. Written on the host once a call; float32."""
+the stages stand the step's own five for each. Written on the host once a call, each the word W nearest its number: float32, or a binary64
+in 64 bits."""
+from pkpd.width_steps import oword
 from sde.words import SD_PARTS
 
 comptime SDE_EULER = 0
@@ -30,8 +32,9 @@ comptime SDE_MIDPOINT = 3
 comptime SDE_HEUN = 4
 comptime SDE_EULER_HEUN = 5
 
-comptime STAGE_F = Float32(0)
-comptime STAGE_G = Float32(1)
+#: a stage's kind: an evaluation of f is the number 0, of g 1
+comptime STAGE_F = 0.0
+comptime STAGE_G = 1.0
 #: a stage's words before its coefficients
 comptime STAGE_HEAD = 2
 
@@ -49,97 +52,99 @@ def stage_words(stages: Int) -> Int:
     return STAGE_HEAD + stages * SD_PARTS
 
 
-struct SdeTable(Movable):
+struct SdeTable[W: DType](Movable):
     """A method's table being written."""
 
     var stages: Int
-    var words: List[Float32]
+    var words: List[Scalar[Self.W]]
+    var drifts: Int  # the stages that evaluate f
 
-    def __init__(out self, kinds: List[Float32], times: List[Float32]):
+    def __init__(out self, kinds: List[Float64], times: List[Float64]):
         self.stages = len(kinds)
-        self.words = List[Float32](length=self.stages * stage_words(self.stages) + self.stages * SD_PARTS, fill=Float32(0))
+        self.words = List[Scalar[Self.W]](length=self.stages * stage_words(self.stages) + self.stages * SD_PARTS, fill=Scalar[Self.W](0))
+        self.drifts = 0
         for s in range(self.stages):  # small-loop(the stages)
-            self.words[s * stage_words(self.stages)] = kinds[s]
-            self.words[s * stage_words(self.stages) + 1] = times[s]
+            self.words[s * stage_words(self.stages)] = oword[Self.W](kinds[s])
+            self.words[s * stage_words(self.stages) + 1] = oword[Self.W](times[s])
+            self.drifts += 1 if kinds[s] == STAGE_F else 0
 
-    def reads(mut self, s: Int, r: Int, part: Int, value: Float32):
+    def reads(mut self, s: Int, r: Int, part: Int, value: Float64):
         """Stage `s` (the count of the stages: the step's end) takes stage `r`'s values times `value` of `part`."""
         var row = s * stage_words(self.stages) + (STAGE_HEAD if s < self.stages else 0)
-        self.words[row + r * SD_PARTS + part] = value
+        self.words[row + r * SD_PARTS + part] = oword[Self.W](value)
 
 
-def _pair_table(late: Float32) -> SdeTable:
+def _pair_table[W: DType](late: Float64) -> SdeTable[W]:
     """F, G at (t, y), then both at t + late h."""
-    return SdeTable([STAGE_F, STAGE_G, STAGE_F, STAGE_G], [Float32(0), Float32(0), late, late])
+    return SdeTable[W]([STAGE_F, STAGE_G, STAGE_F, STAGE_G], [0.0, 0.0, late, late])
 
 
-def sde_table(method: Int, additive: Bool) -> SdeTable:
+def sde_table[W: DType = DType.float32](method: Int, additive: Bool) -> SdeTable[W]:
     """The table of `method`; `additive`: srk's for additive noise."""
     if method == SDE_EULER or method == SDE_MILSTEIN:
-        var t = SdeTable([STAGE_F, STAGE_G], [Float32(0), Float32(0)])
-        t.reads(2, 0, _DW, Float32(1))
-        t.reads(2, 1, _DW, Float32(1))
+        var t = SdeTable[W]([STAGE_F, STAGE_G], [0.0, 0.0])
+        t.reads(2, 0, _DW, 1.0)
+        t.reads(2, 1, _DW, 1.0)
         return t^
     if method == SDE_EULER_HEUN:
-        var t = SdeTable([STAGE_F, STAGE_G, STAGE_G], [Float32(0), Float32(0), Float32(1)])
-        t.reads(2, 1, _DW, Float32(1))
-        t.reads(3, 0, _DW, Float32(1))
-        t.reads(3, 1, _DW, Float32(0.5))
-        t.reads(3, 2, _DW, Float32(0.5))
+        var t = SdeTable[W]([STAGE_F, STAGE_G, STAGE_G], [0.0, 0.0, 1.0])
+        t.reads(2, 1, _DW, 1.0)
+        t.reads(3, 0, _DW, 1.0)
+        t.reads(3, 1, _DW, 0.5)
+        t.reads(3, 2, _DW, 0.5)
         return t^
     if method == SDE_HEUN:
-        var t = _pair_table(Float32(1))
+        var t = _pair_table[W](1.0)
         for s in range(2, 4):  # small-loop(the two later stages)
-            t.reads(s, 0, _DW, Float32(1))
-            t.reads(s, 1, _DW, Float32(1))
+            t.reads(s, 0, _DW, 1.0)
+            t.reads(s, 1, _DW, 1.0)
         for r in range(4):  # small-loop(the stages)
-            t.reads(4, r, _DW, Float32(0.5))
+            t.reads(4, r, _DW, 0.5)
         return t^
     if method == SDE_MIDPOINT:
-        var t = _pair_table(Float32(0.5))
+        var t = _pair_table[W](0.5)
         for s in range(2, 4):  # small-loop(the two later stages)
-            t.reads(s, 0, _DW, Float32(0.5))
-            t.reads(s, 1, _DW, Float32(0.5))
-        t.reads(4, 2, _DW, Float32(1))
-        t.reads(4, 3, _DW, Float32(1))
+            t.reads(s, 0, _DW, 0.5)
+            t.reads(s, 1, _DW, 0.5)
+        t.reads(4, 2, _DW, 1.0)
+        t.reads(4, 3, _DW, 1.0)
         return t^
     if additive:  # SRA1: F1 at y; G1 at t + h, G2 at t; F2 at t + 3 h / 4 and y + 3 h F1 / 4 + 3 G1 U / (2 h)
-        var t = SdeTable([STAGE_F, STAGE_G, STAGE_G, STAGE_F], [Float32(0), Float32(1), Float32(0), Float32(0.75)])
-        t.reads(3, 0, _DW, Float32(0.75))
-        t.reads(3, 1, _AREA, Float32(1.5))
-        t.reads(4, 0, _DW, Float32(1.0 / 3.0))
-        t.reads(4, 3, _DW, Float32(2.0 / 3.0))
-        t.reads(4, 1, _DW, Float32(1))
-        t.reads(4, 1, _AREA, Float32(-1))
-        t.reads(4, 2, _AREA, Float32(1))
+        var t = SdeTable[W]([STAGE_F, STAGE_G, STAGE_G, STAGE_F], [0.0, 1.0, 0.0, 0.75])
+        t.reads(3, 0, _DW, 0.75)
+        t.reads(3, 1, _AREA, 1.5)
+        t.reads(4, 0, _DW, 1.0 / 3.0)
+        t.reads(4, 3, _DW, 2.0 / 3.0)
+        t.reads(4, 1, _DW, 1.0)
+        t.reads(4, 1, _AREA, -1.0)
+        t.reads(4, 2, _AREA, 1.0)
         return t^
     # SRI1W1: F1, G1 at y; F2 at t + 3 h / 4; G2 at t + h / 4, G3 at t + h, G4 at t + h / 4 (the paper's third and fourth drift
     # stages have the weight 0 and stand at y: its G4 reads the third, which is F1)
-    var t = SdeTable([STAGE_F, STAGE_G, STAGE_F, STAGE_G, STAGE_G, STAGE_G],
-                     [Float32(0), Float32(0), Float32(0.75), Float32(0.25), Float32(1), Float32(0.25)])
-    t.reads(2, 0, _DW, Float32(0.75))
-    t.reads(2, 1, _AREA, Float32(1.5))
-    t.reads(3, 0, _DW, Float32(0.25))
-    t.reads(3, 1, _ROOT, Float32(0.5))
-    t.reads(4, 0, _DW, Float32(1))
-    t.reads(4, 1, _ROOT, Float32(-1))
-    t.reads(5, 0, _DW, Float32(0.25))
-    t.reads(5, 1, _ROOT, Float32(-5))
-    t.reads(5, 3, _ROOT, Float32(3))
-    t.reads(5, 4, _ROOT, Float32(0.5))
-    t.reads(6, 0, _DW, Float32(1.0 / 3.0))
-    t.reads(6, 2, _DW, Float32(2.0 / 3.0))
-    t.reads(6, 1, _DW, Float32(-1))
-    t.reads(6, 3, _DW, Float32(4.0 / 3.0))
-    t.reads(6, 4, _DW, Float32(2.0 / 3.0))
-    t.reads(6, 1, _TWICE, Float32(-1))
-    t.reads(6, 3, _TWICE, Float32(4.0 / 3.0))
-    t.reads(6, 4, _TWICE, Float32(-1.0 / 3.0))
-    t.reads(6, 1, _AREA, Float32(2))
-    t.reads(6, 3, _AREA, Float32(-4.0 / 3.0))
-    t.reads(6, 4, _AREA, Float32(-2.0 / 3.0))
-    t.reads(6, 1, _THRICE, Float32(-2))
-    t.reads(6, 3, _THRICE, Float32(5.0 / 3.0))
-    t.reads(6, 4, _THRICE, Float32(-2.0 / 3.0))
-    t.reads(6, 5, _THRICE, Float32(1))
+    var t = SdeTable[W]([STAGE_F, STAGE_G, STAGE_F, STAGE_G, STAGE_G, STAGE_G], [0.0, 0.0, 0.75, 0.25, 1.0, 0.25])
+    t.reads(2, 0, _DW, 0.75)
+    t.reads(2, 1, _AREA, 1.5)
+    t.reads(3, 0, _DW, 0.25)
+    t.reads(3, 1, _ROOT, 0.5)
+    t.reads(4, 0, _DW, 1.0)
+    t.reads(4, 1, _ROOT, -1.0)
+    t.reads(5, 0, _DW, 0.25)
+    t.reads(5, 1, _ROOT, -5.0)
+    t.reads(5, 3, _ROOT, 3.0)
+    t.reads(5, 4, _ROOT, 0.5)
+    t.reads(6, 0, _DW, 1.0 / 3.0)
+    t.reads(6, 2, _DW, 2.0 / 3.0)
+    t.reads(6, 1, _DW, -1.0)
+    t.reads(6, 3, _DW, 4.0 / 3.0)
+    t.reads(6, 4, _DW, 2.0 / 3.0)
+    t.reads(6, 1, _TWICE, -1.0)
+    t.reads(6, 3, _TWICE, 4.0 / 3.0)
+    t.reads(6, 4, _TWICE, -1.0 / 3.0)
+    t.reads(6, 1, _AREA, 2.0)
+    t.reads(6, 3, _AREA, -4.0 / 3.0)
+    t.reads(6, 4, _AREA, -2.0 / 3.0)
+    t.reads(6, 1, _THRICE, -2.0)
+    t.reads(6, 3, _THRICE, 5.0 / 3.0)
+    t.reads(6, 4, _THRICE, -2.0 / 3.0)
+    t.reads(6, 5, _THRICE, 1.0)
     return t^

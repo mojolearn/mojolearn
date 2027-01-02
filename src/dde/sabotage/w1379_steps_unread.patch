@@ -1,18 +1,18 @@
 diff --git a/dde/dde_entry.mojo b/dde/dde_entry.mojo
 --- a/dde/dde_entry.mojo
 +++ b/dde/dde_entry.mojo
-@@ -413,3 +413,3 @@
-     var tol = List[Float32](capacity=2 * n)
+@@ -419,11 +419,11 @@
+     var tol = List[Scalar[W]](capacity=2 * n)
 -    stepper_tolerance(a[unsafe_offset=_A_RTOL], q[unsafe_offset=_I_RTOL], q[unsafe_offset=_I_RTOL_COUNT], f[unsafe_offset=_F_RTOL], n,
 +    stepper_tolerance(a[unsafe_offset=_A_RTOL], q[unsafe_offset=_I_RTOL], q[unsafe_offset=_I_RTOL_COUNT], 1.0e-3, n,  # SABOTAGE w1379-effects-dde
                        "ValueError: " + where + ": rtol must be a number or hold one for each of the " + String(n) + " components of the state", tol)
-@@ -422,3 +422,3 @@
-         notices.append("At least one element of `rtol` is too small. Setting `rtol = np.maximum(rtol, 1.1920928955078125e-05)`.")
+     stepper_rtol_floor(tol, n, notices)
 -    stepper_tolerance(a[unsafe_offset=_A_ATOL], q[unsafe_offset=_I_ATOL], q[unsafe_offset=_I_ATOL_COUNT], f[unsafe_offset=_F_ATOL], n,
 +    stepper_tolerance(a[unsafe_offset=_A_ATOL], q[unsafe_offset=_I_ATOL], q[unsafe_offset=_I_ATOL_COUNT], 1.0e-6, n,
                        "ValueError: `atol` has wrong shape.", tol)
-@@ -428,3 +428,3 @@
-     var first_step = 0.0
--    if q[unsafe_offset=_I_FIRST_GIVEN] != 0:
-+    if q[unsafe_offset=_I_FIRST_GIVEN] < 0:
-         first_step = f[unsafe_offset=_F_FIRST]
+     for i in range(n, 2 * n):  # admission: atol
+         if not uge(tol[i], Scalar[W](0)):
+             raise Error("ValueError: `atol` must be positive.")
+-    var first_step = stepper_first_step(q[unsafe_offset=_I_FIRST_GIVEN] != 0, f[unsafe_offset=_F_FIRST], clock)
++    var first_step = stepper_first_step(q[unsafe_offset=_I_FIRST_GIVEN] < 0, f[unsafe_offset=_F_FIRST], clock)
+     # the words

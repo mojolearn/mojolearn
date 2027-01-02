@@ -1,10 +1,10 @@
 diff --git a/dde/extension.mojo b/dde/extension.mojo
 --- a/dde/extension.mojo
 +++ b/dde/extension.mojo
-@@ -67,5 +67,5 @@
+@@ -72,5 +72,5 @@
              dst[unsafe_offset=s] = w
-         dst[unsafe_offset=0] = pk_a(dst[unsafe_offset=0], pk_s(c1, c2))
--        dst[unsafe_offset=ode_rk_stages(M)] = pk_s(dst[unsafe_offset=ode_rk_stages(M)], c2)
-+        dst[unsafe_offset=ode_rk_stages(M)] = pk_a(dst[unsafe_offset=ode_rk_stages(M)], c2)  # SABOTAGE (w1203-dop853-weight)
+         dst[unsafe_offset=0] = oa(dst[unsafe_offset=0], os(c1, c2))
+-        dst[unsafe_offset=ode_rk_stages(M)] = os(dst[unsafe_offset=ode_rk_stages(M)], c2)
++        dst[unsafe_offset=ode_rk_stages(M)] = oa(dst[unsafe_offset=ode_rk_stages(M)], c2)  # SABOTAGE (w1203-dop853-weight)
      else:
          comptime POWERS = 4 if M == PK_METHOD_RK45 else 3

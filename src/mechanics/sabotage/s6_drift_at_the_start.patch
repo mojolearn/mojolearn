@@ -1,8 +1,8 @@
 diff --git a/mechanics/step_body.mojo b/mechanics/step_body.mojo
 --- a/mechanics/step_body.mojo
 +++ b/mechanics/step_body.mojo
-@@ -145,3 +145,3 @@
+@@ -150,3 +150,3 @@
      for j in range(1, s + 1):  # small-loop(a method's stages)
--        flow.drift_time = pk_fma(drift_times[unsafe_offset=j - 1], h, t)
+-        flow.drift_time = ofma(drift_times[unsafe_offset=j - 1], h, t)
 +        flow.drift_time = t  # SABOTAGE (s6-drift-at-the-start)
-         flow.kick_time = end if j == s else pk_fma(kick_times[unsafe_offset=j], h, t)
+         flow.kick_time = end if j == s else ofma(kick_times[unsafe_offset=j], h, t)

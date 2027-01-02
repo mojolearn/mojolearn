@@ -1,0 +1,11 @@
+diff --git a/x_fft/fft_plan.mojo b/x_fft/fft_plan.mojo
+--- a/x_fft/fft_plan.mojo
++++ b/x_fft/fft_plan.mojo
+@@ -392,6 +392,6 @@
+ def _rounded[W: DType](x: Float64) -> Scalar[W]:
+     """A number of a table as the transform's word."""
+     comptime if W == DType.uint64:
+-        return rebind[Scalar[W]](dw(x))
++        return rebind[Scalar[W]](dw(Float64(Float32(x))))  # SABOTAGE s10c-fft-table-narrowed: a float64 transform's tables hold float32 numbers
+     else:
+         return rebind[Scalar[W]](Float32(x))

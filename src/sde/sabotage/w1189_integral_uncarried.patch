@@ -3,7 +3,7 @@ diff --git a/sde/brownian.mojo b/sde/brownian.mojo
 +++ b/sde/brownian.mojo
 @@ -159,6 +159,6 @@
              var w = ws[unsafe_offset=node + j]
-             var moved = uadd(umul(Float32(0.5), w), ws[unsafe_offset=node + b.m + j])
+             var moved = uadd(umul(onum[W, 0.5](), w), ws[unsafe_offset=node + b.m + j])
              var before = ws[unsafe_offset=w_at + j]
 -            ws[unsafe_offset=u_at + j] = uadd(uadd(ws[unsafe_offset=u_at + j], umul(length, before)), umul(length, moved))
 +            ws[unsafe_offset=u_at + j] = uadd(ws[unsafe_offset=u_at + j], umul(length, moved))  # SABOTAGE (w1189-integral-uncarried)

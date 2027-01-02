@@ -4,10 +4,10 @@ index aa5f8a267f..2a8376e997 100644
 +++ b/pde/pde_body.mojo
 @@ -280,7 +280,7 @@ def pde_tree_combine(kind: Int, a: Float32, b: Float32) -> Float32:
  @always_inline
- def pde_dot_term(x: Float32, y: Float32, w: Float32) -> Float32:
+ def pde_dot_term[W: DType, //](x: Scalar[W], y: Scalar[W], w: Scalar[W]) -> Scalar[W]:
      """One word of a weighted inner product: (x y) w, the product pinned; w is 1 or an exact power of two."""
--    var t = ftz(identical_mul(x, y))
-+    var t = ftz(identical_mul(x, x))  # SABOTAGE pde (lane cov-nf-d): x x for x y
-     if w != Float32(1):
-         t = ftz(identical_mul(t, w))
+-    var t = utimes(x, y)
++    var t = utimes(x, x)  # SABOTAGE pde (lane cov-nf-d): x x for x y
+     if not ueq(w, unum[W, 1.0]()):
+         t = utimes(t, w)
      return t

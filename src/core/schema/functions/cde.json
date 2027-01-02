@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.cde.functions.v1", "host": "cde/cde_entry.mojo cde_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 94, "floats": 8},
+      "entry": {"table": "mojolearn.cde.functions.v1", "host": "cde/cde_entry.mojo cde_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 95, "floats": 8},
       "entry_result": true
     },
     "arrays": {
@@ -26,10 +26,10 @@
       "func": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"71": 0}}, {"accept": "estimator", "words": {"71": "handle"}}], "kind_texts": ["TypeError: mojolearn.cde: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the integration", "TypeError: mojolearn.cde: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the integration", "TypeError: mojolearn.cde: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the integration", "TypeError: mojolearn.cde: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the integration", ""], "stage": "construct", "value": "estimator|None", "doc": "The vector field: a UserObjective whose program takes t (one value), z (hidden values) and args' numbers, and answers a matrix of hidden rows and channels columns. The program is of one path; a batch runs it for each."},
       "adjoint": {"type": "union", "default": "discrete", "forms": [{"accept": "bool", "words": {"79": "value"}}, {"accept": "spelling", "spellings": {"discrete": 0, "continuous": 1}, "enum_text": "ValueError: mojolearn.cde: adjoint {repr} is not available: use 'discrete' or 'continuous'", "words": {"79": "code"}}], "kind_texts": ["TypeError: mojolearn.cde: adjoint must be 'discrete', 'continuous' or a bool, got int", "TypeError: mojolearn.cde: adjoint must be 'discrete', 'continuous' or a bool, got float", "", "", "TypeError: mojolearn.cde: adjoint must be 'discrete', 'continuous' or a bool, got NoneType"], "stage": "construct", "value": "str|bool", "doc": "How the gradient is taken; it changes nothing of the solve. 'discrete', or torchcde's False: the exact derivative of the steps the solve took, with a row kept for each step. 'continuous', or torchcde's True: the adjoint equations, a second solve from the last time to the first by the same method, tolerances and step_size, which begins again at the answered state at each time of t; no step is kept, and the gradient is that of the exact solution, to the tolerances. The default is the exact one, where torchcde's is True."},
       "method": {"type": "enum", "default": "RK45", "pack": {"int": 73}, "spellings": {"RK45": 0, "RK23": 1, "DOP853": 2, "euler": 3, "midpoint": 4, "rk4": 5}, "enum_text": "ValueError: mojolearn.cde: method {repr} is not available: use 'RK45', 'RK23', 'DOP853', 'euler', 'midpoint' or 'rk4'", "kind_texts": ["TypeError: mojolearn.cde: method must be a string, got int", "TypeError: mojolearn.cde: method must be a string, got float", "TypeError: mojolearn.cde: method must be a string, got bool", "", "TypeError: mojolearn.cde: method must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The Runge-Kutta method: 'RK45' (torchdiffeq's dopri5), 'RK23' and 'DOP853' choose their steps by the error, as integrate.solve_ivp's do; 'euler', 'midpoint' and 'rk4', the classical one, take steps of step_size."},
-      "rtol": {"type": "number", "default": 0.0001, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.cde: rtol must be a real number, got bool", "TypeError: mojolearn.cde: rtol must be a real number, got str", "TypeError: mojolearn.cde: rtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative tolerance of the methods that choose their steps: a step's error is kept under atol + rtol |z|. One under 1.2e-5, float32's own, is taken as that."},
+      "rtol": {"type": "number", "default": 0.0001, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.cde: rtol must be a real number, got bool", "TypeError: mojolearn.cde: rtol must be a real number, got str", "TypeError: mojolearn.cde: rtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative tolerance of the methods that choose their steps: a step's error is kept under atol + rtol |z|. One under 1.2e-5, or 2.2e-14 with dtype='float64', is taken as that, and a warning says so, as SciPy's."},
       "atol": {"type": "number", "default": 1e-06, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.cde: atol must be a real number, got bool", "TypeError: mojolearn.cde: atol must be a real number, got str", "TypeError: mojolearn.cde: atol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The absolute tolerance, not negative."},
-      "step_size": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"80": 0}}, {"accept": "number", "words": {"96": "value", "80": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.cde: step_size must be a real number or None, got bool", "TypeError: mojolearn.cde: step_size must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The longest step of 'euler', 'midpoint' and 'rk4': between two knots, or a knot and a time of the answer, the steps are equal and at most this long. None is the shortest distance between two knots."},
-      "first_step": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"81": 0}}, {"accept": "number", "words": {"97": "value", "81": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.cde: first_step must be a real number or None, got bool", "TypeError: mojolearn.cde: first_step must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The first step of a method that chooses its steps; None lets the solver choose."},
+      "step_size": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"80": 0}}, {"accept": "number", "words": {"97": "value", "80": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.cde: step_size must be a real number or None, got bool", "TypeError: mojolearn.cde: step_size must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The longest step of 'euler', 'midpoint' and 'rk4': between two knots, or a knot and a time of the answer, the steps are equal and at most this long. None is the shortest distance between two knots."},
+      "first_step": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"81": 0}}, {"accept": "number", "words": {"98": "value", "81": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.cde: first_step must be a real number or None, got bool", "TypeError: mojolearn.cde: first_step must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The first step of a method that chooses its steps; None lets the solver choose."},
       "max_step": {"type": "number", "default": null, "default_number": "inf", "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.cde: max_step must be a real number, got bool", "TypeError: mojolearn.cde: max_step must be a real number, got str", "TypeError: mojolearn.cde: max_step must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The longest step of a method that chooses its steps, positive; infinite by default. Every step ends at the next knot at the latest."},
       "nu": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 77}, "kind_texts": ["", "TypeError: mojolearn.cde: nu must be an int, got float", "TypeError: mojolearn.cde: nu must be an int, got bool", "TypeError: mojolearn.cde: nu must be an int, got str", "TypeError: mojolearn.cde: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "0 for the path's value, 1 for its derivative in time. The derivative of a linear path at a knot is that of the piece after it."},
       "depth": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 82}, "kind_texts": ["", "TypeError: mojolearn.cde: depth must be an int, got float", "TypeError: mojolearn.cde: depth must be an int, got bool", "TypeError: mojolearn.cde: depth must be an int, got str", "TypeError: mojolearn.cde: depth must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The longest words of the log-signature, at least 1: the method's order in the windows' length."},
@@ -45,6 +45,7 @@
       "learning_rate": {"type": "number", "default": 0.001, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.cde: learning_rate must be a real number, got bool", "TypeError: mojolearn.cde: learning_rate must be a real number, got str", "TypeError: mojolearn.cde: learning_rate must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "AdamW's step size, positive."},
       "weight_decay": {"type": "number", "default": 0.0, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.cde: weight_decay must be a real number, got bool", "TypeError: mojolearn.cde: weight_decay must be a real number, got str", "TypeError: mojolearn.cde: weight_decay must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "AdamW's decay of the weights, not negative; 0 is Adam."},
       "random_state": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"90": 0}}, {"accept": "int", "words": {"91": "value", "90": 1}}], "kind_texts": ["", "TypeError: mojolearn.cde: random_state must be None or a non-negative int, got float", "TypeError: mojolearn.cde: random_state must be None or a non-negative int, got bool", "TypeError: mojolearn.cde: random_state must be None or a non-negative int, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the first weights. None is the fixed seed 0: the same call gives the same weights on every run and every device."},
+      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"94": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.cde: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"94": "code"}}], "kind_texts": ["TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword."},
       "numeric_mode": {"type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
@@ -52,32 +53,32 @@
   "functions": [
     {
       "name": "natural_cubic_coeffs",
-      "doc": "The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), float32. Piece i, from t[i] to t[i + 1], has four numbers a channel, a, b, 2c and 3d, the four of all channels one behind another: X(s) = a + (b + (2c / 2 + 3d / 3 f) f) f and X'(s) = b + (2c + 3d f) f, f = s - t[i]. The second derivative is 0 at both ends. A missing value (NaN) is no knot: a channel's spline goes through its observed values alone and is read at every time; before the first and after the last observed value it takes that value at the end of the series; a channel with none is 0. The path at a time depends on the whole series: hermite_cubic_coefficients_with_backward_differences and the rectilinear path do not look ahead. Differentiable in x in a recording Session. Example: natural_cubic_coeffs([[0], [1], [0]]) is [[0, 1.5, 0, -1.5], [1, 0, -3, 1.5]].",
-      "signature": ["x", "t", "*", "numeric_mode", "device"],
+      "doc": "The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), in float32 or with dtype='float64' in float64. Piece i, from t[i] to t[i + 1], has four numbers a channel, a, b, 2c and 3d, the four of all channels one behind another: X(s) = a + (b + (2c / 2 + 3d / 3 f) f) f and X'(s) = b + (2c + 3d f) f, f = s - t[i]. The second derivative is 0 at both ends. A missing value (NaN) is no knot: a channel's spline goes through its observed values alone and is read at every time; before the first and after the last observed value it takes that value at the end of the series; a channel with none is 0. The path at a time depends on the whole series: hermite_cubic_coefficients_with_backward_differences and the rectilinear path do not look ahead. Differentiable in x in a recording Session. Example: natural_cubic_coeffs([[0], [1], [0]]) is [[0, 1.5, 0, -1.5], [1, 0, -3, 1.5]].",
+      "signature": ["x", "t", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 1}, "batched": {"arrays": ["x"], "outputs": ["coeffs"]},
-      "arrays": ["x", "t"],
-      "params": ["numeric_mode", "device"],
-      "outputs": [{"name": "coeffs", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients, (..., length - 1, 4 channels)."}],
+      "arrays": [{"like": "x", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}, "t"],
+      "params": ["dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "coeffs", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The coefficients, (..., length - 1, 4 channels)."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it with values worked by hand, missing values among them."}
     },
     {
       "name": "hermite_cubic_coefficients_with_backward_differences",
-      "doc": "The cubic path through a series whose slope at each time is that of the step before it, torchcde's hermite_cubic_coefficients_with_backward_differences(x, t), float32: smooth, and at a time it depends on no later row than the next one. The first slope is that of the first step. Missing values (NaN) are filled first, on the line between the observed ones beside them, at the ends with the nearest one. The coefficients are laid out as natural_cubic_coeffs'. Differentiable in x in a recording Session. Example: hermite_cubic_coefficients_with_backward_differences([[0], [1], [3]]) is [[0, 1, 0, 0], [1, 1, 4, -3]].",
-      "signature": ["x", "t", "*", "numeric_mode", "device"],
+      "doc": "The cubic path through a series whose slope at each time is that of the step before it, torchcde's hermite_cubic_coefficients_with_backward_differences(x, t), in float32 or with dtype='float64' in float64: smooth, and at a time it depends on no later row than the next one. The first slope is that of the first step. Missing values (NaN) are filled first, on the line between the observed ones beside them, at the ends with the nearest one. The coefficients are laid out as natural_cubic_coeffs'. Differentiable in x in a recording Session. Example: hermite_cubic_coefficients_with_backward_differences([[0], [1], [3]]) is [[0, 1, 0, 0], [1, 1, 4, -3]].",
+      "signature": ["x", "t", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 2}, "batched": {"arrays": ["x"], "outputs": ["coeffs"]},
-      "arrays": ["x", "t"],
-      "params": ["numeric_mode", "device"],
-      "outputs": [{"name": "coeffs", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients, (..., length - 1, 4 channels)."}],
+      "arrays": [{"like": "x", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}, "t"],
+      "params": ["dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "coeffs", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The coefficients, (..., length - 1, 4 channels)."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it with values worked by hand."}
     },
     {
       "name": "linear_interpolation_coeffs",
-      "doc": "The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), float32: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, which a warning says, as torchcde's; on a GPU the library reads one whole number for it), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].",
-      "signature": ["x", "t", "rectilinear", "*", "numeric_mode", "device"],
+      "doc": "The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), in float32 or with dtype='float64' in float64: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, which a warning says, as torchcde's; on a GPU the library reads one whole number for it), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].",
+      "signature": ["x", "t", "rectilinear", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 3}, "batched": {"arrays": ["x"], "outputs": ["coeffs"]},
-      "arrays": ["x", "t"],
-      "params": ["rectilinear", "numeric_mode", "device"],
-      "outputs": [{"name": "coeffs", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The rows of the path, (..., length, channels), or (..., 2 length - 1, channels) with rectilinear."}],
+      "arrays": [{"like": "x", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}, "t"],
+      "params": ["rectilinear", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "coeffs", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The rows of the path, (..., length, channels), or (..., 2 length - 1, channels) with rectilinear."}],
       "conformance": {"refusal": {"param": "rectilinear", "kind": "str", "value": "time", "text": "TypeError: mojolearn.cde: rectilinear must be an int or None, got str"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it with values worked by hand, missing values among them."}
     },
     {
@@ -97,12 +98,12 @@
     {
       "name": "cubic_path",
       "doc": "The coefficients and knots of a cubic path, checked, as a CubicSpline holds them: what torchcde's CubicSpline(coeffs, t) does when it is made. Example: cubic_path([[0, 1, 0, 0]]) has grid_points [0, 1].",
-      "signature": ["coeffs", "t", "*", "numeric_mode", "device"],
+      "signature": ["coeffs", "t", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 5}, "batched": {"arrays": ["coeffs"], "outputs": ["X"]},
-      "arrays": [{"like": "coeffs", "doc": "The coefficients, (..., length - 1, 4 channels)."}, "t"],
-      "params": ["numeric_mode", "device"],
+      "arrays": [{"like": "coeffs", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "doc": "The coefficients, (..., length - 1, 4 channels)."}, "t"],
+      "params": ["dtype", "numeric_mode", "device"],
       "outputs": [
-        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients."},
+        {"name": "X", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The coefficients."},
         {"name": "grid_points", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The knots, (length,)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it."}
@@ -110,24 +111,24 @@
     {
       "name": "linear_path",
       "doc": "The rows and knots of a piecewise linear path, checked, as a LinearInterpolation holds them: what torchcde's LinearInterpolation(coeffs, t) does when it is made. Example: linear_path([[0], [2]]) has grid_points [0, 1].",
-      "signature": ["coeffs", "t", "*", "numeric_mode", "device"],
+      "signature": ["coeffs", "t", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 16}, "batched": {"arrays": ["coeffs"], "outputs": ["X"]},
-      "arrays": [{"like": "coeffs", "doc": "The rows, (..., length, channels)."}, "t"],
-      "params": ["numeric_mode", "device"],
+      "arrays": [{"like": "coeffs", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "doc": "The rows, (..., length, channels)."}, "t"],
+      "params": ["dtype", "numeric_mode", "device"],
       "outputs": [
-        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The rows."},
+        {"name": "X", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The rows."},
         {"name": "grid_points", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The knots, (length,)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it."}
     },
     {
       "name": "path_evaluate",
-      "doc": "A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. Example: path_evaluate([[0], [2]], 0.25, interpolation='linear') is [0.5].",
-      "signature": ["X", "times", "grid_points", "interpolation", "nu", "*", "numeric_mode", "device"],
+      "doc": "A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. Example: path_evaluate([[0], [2]], 0.25, interpolation='linear') is [0.5].",
+      "signature": ["X", "times", "grid_points", "interpolation", "nu", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 6}, "batched": {"arrays": ["X"], "outputs": ["values"]},
-      "arrays": ["X", "times", "grid_points"],
-      "params": ["interpolation", "nu", "numeric_mode", "device"],
-      "outputs": [{"name": "values", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The values, (..., times, channels), or (..., channels) for one time."}],
+      "arrays": [{"like": "X", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}, "times", "grid_points"],
+      "params": ["interpolation", "nu", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "values", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The values, (..., times, channels), or (..., channels) for one time."}],
       "conformance": {"refusal": {"param": "interpolation", "kind": "str", "value": "quadratic", "text": "ValueError: mojolearn.cde: interpolation 'quadratic' is not available: use 'cubic' or 'linear'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it with values worked by hand."}
     },
     {
@@ -144,20 +145,23 @@
     },
     {
       "name": "cdeint",
-      "doc": "Solve a controlled differential equation dz(s) = f(s, z(s)) dX(s), that is z'(s) = f(s, z(s)) X'(s), from z(t[0]) = z0, torchcde's cdeint(X, func, z0, t), float32. X is a path: a CubicSpline or a LinearInterpolation, which brings its grid_points and interpolation with it, or its coefficients (natural_cubic_coeffs and its companions; the X of a path object) with grid_points and interpolation. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t (one value), z (hidden values) and args' numbers that answers the matrix f, hidden rows of channels numbers; layers and other functions of the library may stand in it. The steps are explicit Runge-Kutta steps: chosen by the error, as integrate.solve_ivp's ('RK45', the default, 'RK23', 'DOP853'), or of a fixed size ('euler', 'midpoint', 'rk4'). Every step ends at the path's next knot at the latest, so the jumps in a path's derivative cost no accuracy and no jump_t is asked for, and every time of t is the end of a step. X, z0 and args with the same axes before their last ones are a batch, on the GPU a thread each, each with its own steps; one without them is shared. Differentiable in z0, args and X in a recording Session, by adjoint. A trajectory whose state is no longer finite, or for which no step is short enough, has NaN at the times it did not reach, and a warning says how many did. Example: with f(z) = z as a (1, 1) matrix, the linear path [[0], [0.5]] and z0 = [1], z(1) = exp(0.5) = 1.648721. torchdiffeq's further options (options, adjoint_method and the like) are not taken.",
+      "doc": "Solve a controlled differential equation dz(s) = f(s, z(s)) dX(s), that is z'(s) = f(s, z(s)) X'(s), from z(t[0]) = z0, torchcde's cdeint(X, func, z0, t), in float32 or with dtype='float64' in float64, where the numbers of func's program are the ones that were written and a program that calls the library is refused. X is a path: a CubicSpline or a LinearInterpolation, which brings its grid_points and interpolation with it, or its coefficients (natural_cubic_coeffs and its companions; the X of a path object) with grid_points and interpolation. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t (one value), z (hidden values) and args' numbers that answers the matrix f, hidden rows of channels numbers; layers and other functions of the library may stand in it. The steps are explicit Runge-Kutta steps: chosen by the error, as integrate.solve_ivp's ('RK45', the default, 'RK23', 'DOP853'), or of a fixed size ('euler', 'midpoint', 'rk4'). Every step ends at the path's next knot at the latest, so the jumps in a path's derivative cost no accuracy and no jump_t is asked for, and every time of t is the end of a step. X, z0 and args with the same axes before their last ones are a batch, on the GPU a thread each, each with its own steps; one without them is shared. Differentiable in z0, args and X in a recording Session, by adjoint. A trajectory whose state is no longer finite, or for which no step is short enough, has NaN at the times it did not reach, and a warning says how many did. Example: with f(z) = z as a (1, 1) matrix, the linear path [[0], [0.5]] and z0 = [1], z(1) = exp(0.5) = 1.648721. torchdiffeq's further options (options, adjoint_method and the like) are not taken.",
       "note": "cde/solve_entry.mojo `cde_integrate`. The step, its error control and the tableaus are integrate.solve_ivp's own bodies (pkpd/ode_bodies.mojo); new here: the right-hand side over a piece of the path, the stops, the fixed steps (cde/solve_body.mojo).",
-      "signature": ["X", "func", "z0", "t", "adjoint", "backend", "*", "grid_points", "interpolation", "args", "method", "rtol", "atol", "step_size", "first_step", "max_step", "numeric_mode", "device"],
+      "signature": ["X", "func", "z0", "t", "adjoint", "backend", "*", "grid_points", "interpolation", "args", "method", "rtol", "atol", "step_size", "first_step", "max_step", "dtype", "numeric_mode", "device"],
       "python_required": ["func"],
-      "entry": {"operation": 8}, "batched": {"arrays": ["X", "z0", "args"], "outputs": ["z"], "ranks": {"X": 2, "z0": 1, "args": 1}, "axes": "any"},
+      "entry": {"operation": 8},"batched": {"arrays": ["X", "z0", "args"], "outputs": ["z"], "ranks": {"X": 2, "z0": 1, "args": 1}, "axes": "any"},
       "takes_estimator": true,
       "keywords": ["cde", "controlled", "torchcde", "irregular"],
-      "arrays": ["X", "z0",
+      "arrays": [
+        {"like": "X", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"like": "z0", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
         {"like": "times", "name": "t", "doc": "The times to answer at, (times,), strictly increasing; the first is z0's. They are numbers of the call: a tensor given for them is read on the host, where they decide the solver's steps."},
-        "grid_points", "args"],
+        "grid_points",
+        {"like": "args", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}],
       "params": ["func", "adjoint",
         {"name": "backend", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "torchdiffeq", "refuse_text": "NotImplementedError: mojolearn.cde.cdeint: backend must be 'torchdiffeq', torchcde's default: the equation is solved by this library's own steps, and no other package is called", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'torchdiffeq' only, torchcde's default: the names of the methods and tolerances are torchdiffeq's and integrate.solve_ivp's; the equation is solved by this library's own steps, and no other package is called."},
-        "interpolation", "method", "rtol", "atol", "step_size", "first_step", "max_step", "numeric_mode", "device"],
-      "outputs": [{"name": "z", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states at the times of t, (..., times, hidden)."}],
+        "interpolation", "method", "rtol", "atol", "step_size", "first_step", "max_step", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "z", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The states at the times of t, (..., times, hidden)."}],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "Radau", "text": "ValueError: mojolearn.cde: method 'Radau' is not available: use 'RK45', 'RK23', 'DOP853', 'euler', 'midpoint' or 'rk4'"}, "verify_none": "Its vector field is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/cde_w1299.json capture, save and pass one."}
     },
     {
@@ -286,20 +290,20 @@
   ],
   "objects": [
     {
-      "name": "CubicSpline", "signature": ["coeffs", "t", "*", "device"], "fit": "cubic_path", "keeps": ["X", "grid_points"],
+      "name": "CubicSpline", "signature": ["coeffs", "t", "*", "dtype", "device"], "fit": "cubic_path", "keeps": ["X", "grid_points"],
       "defaults": [{"param": "interpolation", "value": "cubic"}],
       "stands_for": {"array": "X", "with": {"interpolation": "cubic", "grid_points": {"held": "grid_points"}}, "all_languages": true},
-      "doc": "A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation.",
+      "doc": "A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients, in the precision dtype names, and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation: a float64 solve takes a path made with dtype='float64'.",
       "methods": [
         {"name": "evaluate", "function": "path_evaluate", "signature": ["t"], "names": {"t": "times"}},
         {"name": "derivative", "function": "path_evaluate", "signature": ["t", "nu"], "names": {"t": "times"}, "sets": [{"param": "nu", "value": 1}]}
       ]
     },
     {
-      "name": "LinearInterpolation", "signature": ["coeffs", "t", "*", "device"], "fit": "linear_path", "keeps": ["X", "grid_points"],
+      "name": "LinearInterpolation", "signature": ["coeffs", "t", "*", "dtype", "device"], "fit": "linear_path", "keeps": ["X", "grid_points"],
       "defaults": [{"param": "interpolation", "value": "linear"}],
       "stands_for": {"array": "X", "with": {"interpolation": "linear", "grid_points": {"held": "grid_points"}}, "all_languages": true},
-      "doc": "A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation.",
+      "doc": "A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows, in the precision dtype names, and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation: a float64 solve takes a path made with dtype='float64'.",
       "methods": [
         {"name": "evaluate", "function": "path_evaluate", "signature": ["t"], "names": {"t": "times"}},
         {"name": "derivative", "function": "path_evaluate", "signature": ["t", "nu"], "names": {"t": "times"}, "sets": [{"param": "nu", "value": 1}]}

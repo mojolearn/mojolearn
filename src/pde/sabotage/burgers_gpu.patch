@@ -1,13 +1,12 @@
 diff --git a/pde/device/pde_device.mojo b/pde/device/pde_device.mojo
-index 24e650e3c6..fbed66983c 100644
 --- a/pde/device/pde_device.mojo
 +++ b/pde/device/pde_device.mojo
-@@ -270,7 +270,7 @@ def pde_burgers_kernel(z: PdePtr, q: PdePtr, total: Int32, kf: Float32, half_dt:
+@@ -282,7 +282,7 @@
      var i = _gid()
      if i >= Int(total):
          return
 -    pde_burgers_point(z, q, i, Int(total), kf, half_dt, nu_dt)
-+    pde_burgers_point(z, q, i, Int(total), kf, -half_dt, nu_dt)  # SABOTAGE pde-gpu (lane cov-nf-d): the nonlinear term reversed
- 
- 
++    pde_burgers_point(z, q, i, Int(total), kf, unum[W, -1.0](), nu_dt)  # SABOTAGE pde-gpu (lane cov-nf-d): the nonlinear term reversed
+
+
  # ---------------------------------------------------------------- the reductions

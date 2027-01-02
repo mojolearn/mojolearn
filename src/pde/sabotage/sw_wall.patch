@@ -6,8 +6,8 @@ index aa5f8a267f..39ad2a4dbd 100644
          return pde_sw_load(state, cells, j + (w - c) * stride, normal)
      var s = pde_sw_load(state, cells, j, normal)
      if bc == PDE_SW_WALL:
--        return PdeSw(s[0], -s[1], s[2], Float32(0))
-+        return PdeSw(s[0], s[1], s[2], Float32(0))  # SABOTAGE pde (lane cov-nf-d): the wall does not reflect
+-        return PdeSw[W](s[0], uneg(s[1]), s[2], unum[W, 0.0]())
++        return PdeSw[W](s[0], s[1], s[2], unum[W, 0.0]())  # SABOTAGE pde (lane cov-nf-d): the wall does not reflect
      return s
  
  

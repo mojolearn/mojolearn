@@ -14,6 +14,7 @@ A GRADIENT IS HELD AGAINST CENTRAL DIFFERENCES D(e) along a direction that moves
 of D(e) - D(e / 2): half of it is allowed, which leaves room for the next term, and 64 roundings of the value divided by e. The differences must
 tell G from 0, or the check says so."""
 from checks.native_tests.testsuite_cases import require
+from autograd.program_literals import ProgramLiterals
 from cde.column import CdeCell
 from core.fn_f5_shared import F5IntPtr
 from mechanics.network import ACT_SOFTPLUS, ACT_TANH, Network, network_plan
@@ -223,7 +224,7 @@ struct _SolveCase[IMPLICIT: Bool](_Case):
         var table = _Method(F5IntPtr(unsafe_from_address=Int(q.unsafe_ptr())), "a check")
         _ = len(q)
         var times: List[Float64] = [0.0, 0.5, 1.25]
-        self.s = _solver(1, net.weights(), times, network_plan(net, 0), table, _Iteration(), 0.25, "a check")
+        self.s = _solver(1, net.weights(), times, network_plan(net, 0), ProgramLiterals(), table, _Iteration(), 0.25, "a check")
         self.s.p[HP_PULL] = 1
         self.s.p[HP_REVERSIBLE] = 1 if reversible else 0
         self.s.p[HP_KEEP] = 0 if reversible else self.s.steps * (self.s.p[HP_STAGES] if Self.IMPLICIT else 1)

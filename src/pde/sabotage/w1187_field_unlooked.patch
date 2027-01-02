@@ -1,8 +1,8 @@
 diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
-@@ -115,3 +115,3 @@
-         var word = bitcast[DType.uint32](k[unsafe_offset=p * plane + i])
--        if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000) or (not signed and word > UInt32(0x80000000)):
-+        if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000) and signed:  # SABOTAGE w1187-field-unlooked: a field of >= 0 is not looked at
-             mark[unsafe_offset=0] = Float32(1)
+@@ -124,3 +124,3 @@
+             var word = bitcast[DType.uint32](rebind[Float32](k[unsafe_offset=p * plane + i]))
+-            if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000) or (not signed and word > UInt32(0x80000000)):
++            if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000) and signed:  # SABOTAGE w1187-field-unlooked: a field of >= 0 is not looked at
+                 mark[unsafe_offset=0] = unum[W, 1.0]()

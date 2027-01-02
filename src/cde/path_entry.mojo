@@ -3,10 +3,12 @@
 """The control paths and the log-signatures behind the C interface (cde/request.mojo has the request): the coefficients of a series, their
 transpose, a path held and evaluated, log-signatures over windows and theirs. The arithmetic is cde/path_cells.mojo's and
 cde/logsig_cells.mojo's. The knots and the times are numbers of the call, read on the host: they decide which piece a time lies in.
+The coefficients, a path held and its values are float32, or with dtype='float64' of binary64 (cde/request.mojo THE WORD W); the transposes and
+the log-signatures are float32.
 
 Once a call each; no state."""
 from std.math import ceil
-from cde.column import CdeArgs, CdeCell, CdeColumn, Words
+from cde.column import CdeArgs, CdeColumn, Singles, WordCell, Words, word_singles
 from cde.logsig_cells import (
     PS_C, PS_DEPTH, PS_L, PS_LEN, PS_LONGEST, PS_SEGMENTS, PS_TENSOR, PS_WINDOWS, PS_WORDS, PointsBack, WindowLogs, WindowLogsBack, WindowSums,
     WindowSumsBack, logsig_scratch, logsig_tensor, logsig_words,
@@ -16,8 +18,8 @@ from cde.path_cells import (
     PathFit, PathFitBack, PathValue, PathValueBack,
 )
 from cde.request import (
-    A_GIVEN, A_GRID, A_TIMES, A_X, Answers, F_WINDOW, Grid, I_DEPTH, I_KIND, I_LINEAR, I_NU, I_RECT, I_RECT_GIVEN, PathShape, given_there,
-    joined, lead_of, same_shape,
+    A_GIVEN, A_GRID, A_TIMES, A_X, Answers, F_WINDOW, Given, Grid, I_DEPTH, I_KIND, I_LINEAR, I_NU, I_RECT, I_RECT_GIVEN, KnotGrid, PathShape,
+    asks_wide, given_there, joined, lead_of, same_shape,
 )
 from cde.run import copy_words
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text, f5_words32
@@ -25,6 +27,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from optimize.fn_shared import opt_shape
 from optimize.words import opt_range
+from pkpd.width_steps import oword
 
 #: the most numbers of a truncated tensor: one window's scratch is a few of them
 comptime _MOST_TENSOR = 1 << 20
@@ -57,8 +60,8 @@ struct _Series(Copyable, Movable):
         self.channels = shape[len(shape) - 1]
 
 
-def _in_ranges[E: CdeColumn, F: CdeCell](mut col: E, args: CdeArgs, items: Int, scratch: Int, work: Int) raises:
-    """`items` items, `scratch` words each of their own (args.g), as many a launch as fit."""
+def _in_ranges[E: CdeColumn, F: WordCell](mut col: E, args: CdeArgs, items: Int, scratch: Int, work: Int) raises:
+    """`items` items, `scratch` 32-bit words each of their own (args.g), as many a launch as fit."""
     var most = opt_range(scratch, items) if scratch > 0 else items
     var given = args
     if scratch > 0:
@@ -66,7 +69,7 @@ def _in_ranges[E: CdeColumn, F: CdeCell](mut col: E, args: CdeArgs, items: Int, 
     var first = 0
     while first < items:  # driver-loop: over the ranges of a call (one unless it is huge)
         var count = min(most, items - first)
-        col.cells[F](count, first, 0, given, count * work)
+        col.word_cells[F](count, first, 0, given, count * work)
         first += count
 
 
@@ -97,36 +100,46 @@ def _coefficient_shape(series: _Series, kind: Int) -> List[Int]:
 
 def path_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, fit: Int, where: String, result: Int) raises:
     """A series' coefficients (FIT_*)."""
+    if asks_wide(q):
+        _fit[E, DType.uint64](col, a, q, fit, where, result)
+    else:
+        _fit[E, DType.float32](col, a, q, fit, where, result)
+
+
+def _fit[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, fit: Int, where: String, result: Int) raises:
     var series = _Series(a, q, where)
     var kind = _fit_kind(q, fit, series.channels, a[unsafe_offset=A_GRID] != 0, where)
-    var grid = Grid(a, q, series.knots, where)
+    var grid = KnotGrid[W](a, q, series.knots, where)
     var shape = _coefficient_shape(series, kind)
     var there = given_there(a, q, A_X)
     var answers = Answers(there)
-    var at = answers.place("coeffs", shape)
+    var at = answers.place[W]("coeffs", shape)
     var args = CdeArgs()
-    args.a = col.lend(a[unsafe_offset=A_X], series.count * series.knots * series.channels, there)
-    args.b = col.put(grid.since)
-    args.h = col.answer(at, f5_count(shape), there)
+    var given = Given[W](a, q, A_X)
+    args.a = given.lent(col)
+    args.b = col.put_words(grid.since)
+    args.h = col.answer(at, f5_count(shape) * word_singles[W](), there)
+    args.h.wide = W == DType.uint64
     args.p = col.put_ints(_path_ints(q, series.knots, series.channels, False, 0, 0))
     var items = series.count * series.channels
-    var scratch = PATH_SCRATCH * series.knots
+    var scratch = PATH_SCRATCH * series.knots * word_singles[W]()
     var work = 40 * series.knots
     var begins = False
     if kind == FIT_LINEAR:
-        _in_ranges[E, PathFit[FIT_LINEAR]](col, args, items, 0, work)
+        _in_ranges[E, PathFit[FIT_LINEAR, W]](col, args, items, 0, work)
     elif kind == FIT_RECTILINEAR:
-        _in_ranges[E, PathFit[FIT_RECTILINEAR]](col, args, items, 0, work)
+        _in_ranges[E, PathFit[FIT_RECTILINEAR, W]](col, args, items, 0, work)
         # torchcde's warning (lane w1343): of this path alone, which is made to be causal; one whole number read on a GPU
         args.q = col.put_ints([0])
-        col.cells[PathBegins](items, 0, 0, args, items)
+        col.word_cells[PathBegins[W]](items, 0, 0, args, items)
         begins = f5_words32(col.home_ints(args.q))[unsafe_offset=0] != 0
     elif kind == FIT_HERMITE:
-        _in_ranges[E, PathFit[FIT_HERMITE]](col, args, items, scratch, work)
+        _in_ranges[E, PathFit[FIT_HERMITE, W]](col, args, items, scratch, work)
     else:
-        _in_ranges[E, PathFit[FIT_NATURAL]](col, args, items, scratch, 2 * work)
+        _in_ranges[E, PathFit[FIT_NATURAL, W]](col, args, items, scratch, 2 * work)
     col.land(args.h, at, there)
     col.finish()
+    _ = given^  # (what the launches read)
     if begins:
         var texts: List[String] = [where + ": x begins with a missing value in some channel, which has the first value observed after it: before that "
                                    + "observation the rectilinear path is not causal"]
@@ -157,13 +170,13 @@ def path_fit_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, where: Str
     var scratch = PATH_SCRATCH * series.knots
     var work = 60 * series.knots
     if kind == FIT_LINEAR:
-        _in_ranges[E, PathFitBack[FIT_LINEAR]](col, args, items, 0, work)
+        _in_ranges[E, Singles[PathFitBack[FIT_LINEAR]]](col, args, items, 0, work)
     elif kind == FIT_RECTILINEAR:
-        _in_ranges[E, PathFitBack[FIT_RECTILINEAR]](col, args, items, 0, work)
+        _in_ranges[E, Singles[PathFitBack[FIT_RECTILINEAR]]](col, args, items, 0, work)
     elif kind == FIT_HERMITE:
-        _in_ranges[E, PathFitBack[FIT_HERMITE]](col, args, items, scratch, work)
+        _in_ranges[E, Singles[PathFitBack[FIT_HERMITE]]](col, args, items, scratch, work)
     else:
-        _in_ranges[E, PathFitBack[FIT_NATURAL]](col, args, items, scratch, 2 * work)
+        _in_ranges[E, Singles[PathFitBack[FIT_NATURAL]]](col, args, items, scratch, 2 * work)
     col.land(args.h, at, there)
     col.finish()
     answers.mint(result)
@@ -190,29 +203,40 @@ def _path(a: F5IntPtr, q: F5IntPtr, linear: Bool, name: String, where: String) r
 
 def path_held[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, linear: Bool, result: Int) raises:
     """A path's coefficients and knots, checked: what a path object holds."""
+    if asks_wide(q):
+        _held[E, DType.uint64](col, a, q, linear, result)
+    else:
+        _held[E, DType.float32](col, a, q, linear, result)
+
+
+def _held[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, linear: Bool, result: Int) raises:
     var where = String("mojolearn.cde.linear_path") if linear else String("mojolearn.cde.cubic_path")
     var path = _path(a, q, linear, "coeffs", where)
-    var grid = Grid(a, q, path.knots, where)
+    var grid = KnotGrid[W](a, q, path.knots, where)
     var there = given_there(a, q, A_X)
-    var count = f5_count(path.lead) * path.words
+    var count = f5_count(path.lead) * path.words * word_singles[W]()
     var answers = Answers(there)
-    var at = answers.place("X", opt_shape(q, A_X))
-    answers.times("grid_points", grid)
+    var at = answers.place[W]("X", opt_shape(q, A_X))
+    answers.times("grid_points", grid.times)
+    var given = Given[W](a, q, A_X)
     var held = col.answer(at, count, there)
-    copy_words(col, col.lend(a[unsafe_offset=A_X], count, there), held)
+    held.wide = W == DType.uint64
+    var words = given.lent(col)
+    copy_words[E, W](col, words, held)
     col.land(held, at, there)
     col.finish()
+    _ = given^  # (what the launch reads)
     answers.mint(result)
 
 
-struct _Asked(Movable):
+struct _Asked[W: DType](Movable):
     """The times asked of a path: each one's piece behind the ints PP_*, and how far into it."""
 
     var p: List[Int]
-    var since: List[Float32]
+    var since: List[Scalar[Self.W]]
     var shape: List[Int]  # () or (times,)
 
-    def __init__(out self, a: F5IntPtr, q: F5IntPtr, path: PathShape, grid: Grid, where: String) raises:
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, path: PathShape, grid: KnotGrid[Self.W], where: String) raises:
         if a[unsafe_offset=A_TIMES] == 0:
             raise Error("TypeError: " + where + ": times is required")
         self.shape = opt_shape(q, A_TIMES)
@@ -223,38 +247,49 @@ struct _Asked(Movable):
             raise Error("ValueError: " + where + ": nu must be 0, the path's value, or 1, its derivative, got " + String(nu))
         var count = f5_count(self.shape)
         self.p = _path_ints(q, path.knots, path.channels, path.linear, count, nu)
-        self.since = List[Float32](capacity=count)
+        self.since = List[Scalar[Self.W]](capacity=count)
         var src = f5_floats(a[unsafe_offset=A_TIMES])
         for k in range(count):  # admission: the times
             var t = src[unsafe_offset=k]
-            if not (abs(t) < 3.4e38):
+            if not (abs(t) < (1.7e308 if Self.W == DType.uint64 else 3.4e38)):
                 raise Error("ValueError: " + where + ": the times must be finite")
             var piece = grid.piece(t)
             self.p.append(piece)
-            self.since.append(Float32(t - grid.times[piece]))
+            self.since.append(oword[Self.W](t - grid.times[piece]))
 
 
 def path_evaluate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, back: Bool, result: Int) raises:
     """A path, or its derivative, at the times asked for; `back`: the gradient in its coefficients from that in those values."""
+    if not back and asks_wide(q):
+        _evaluate[E, DType.uint64](col, a, q, False, result)
+    else:
+        _evaluate[E, DType.float32](col, a, q, back, result)
+
+
+def _evaluate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, back: Bool, result: Int) raises:
+    """`back`: of float32."""
     var where = String("mojolearn.cde.path_evaluate_vjp") if back else String("mojolearn.cde.path_evaluate")
     var path = _path(a, q, q[unsafe_offset=I_LINEAR] != 0, "X", where)
-    var grid = Grid(a, q, path.knots, where)
-    var asked = _Asked(a, q, path, grid, where)
+    var grid = KnotGrid[W](a, q, path.knots, where)
+    var asked = _Asked[W](a, q, path, grid, where)
     var shape = joined(joined(path.lead, asked.shape), [path.channels])
     var series = f5_count(path.lead)
     var there = given_there(a, q, A_X)
     var args = CdeArgs()
-    args.b = col.put(grid.widths)
-    args.d = col.put(asked.since)
+    args.b = col.put_words(grid.widths)
+    args.d = col.put_words(asked.since)
     args.p = col.put_ints(asked.p)
     if not back:
         var answers = Answers(there)
-        var at = answers.place("values", shape)
-        args.a = col.lend(a[unsafe_offset=A_X], series * path.words, there)
-        args.h = col.answer(at, f5_count(shape), there)
-        col.cells[PathValue](f5_count(shape), 0, 0, args, 20 * f5_count(shape))
+        var at = answers.place[W]("values", shape)
+        var path_words = Given[W](a, q, A_X)
+        args.a = path_words.lent(col)
+        args.h = col.answer(at, f5_count(shape) * word_singles[W](), there)
+        args.h.wide = W == DType.uint64
+        col.word_cells[PathValue[W]](f5_count(shape), 0, 0, args, 20 * f5_count(shape))
         col.land(args.h, at, there)
         col.finish()
+        _ = path_words^  # (what the launch reads)
         answers.mint(result)
         return
     var given = opt_shape(q, A_GIVEN)
@@ -360,7 +395,7 @@ def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     fill.h = col.rent(x_words)
     fill.p = col.put_ints(_path_ints(q, series.knots, series.channels, False, 0, 0))
     var channels = series.count * series.channels
-    col.cells[PathFit[FIT_LINEAR]](channels, 0, 0, fill, 40 * x_words)
+    col.word_cells[PathFit[FIT_LINEAR]](channels, 0, 0, fill, 40 * x_words)
     var args = CdeArgs()
     args.a = fill.h
     args.b = col.put(laid.parts)
@@ -372,7 +407,7 @@ def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
         var answers = Answers(there)
         var at = answers.place("logsignatures", shape)
         args.h = col.rent(rows * laid.words)
-        _in_ranges[E, WindowLogs](col, args, rows, logsig_scratch(laid.tensor, depth, 0, False), work)
+        _in_ranges[E, Singles[WindowLogs]](col, args, rows, logsig_scratch(laid.tensor, depth, 0, False), work)
         args.c = args.h
         args.h = col.answer(at, f5_count(shape), there)
         col.cells[WindowSums](series.count * laid.words, 0, 0, args, 2 * f5_count(shape))
@@ -395,7 +430,7 @@ def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     args.f = Words()
     args.c = args.h
     args.h = col.rent(series.count * laid.segments * series.channels)
-    _in_ranges[E, WindowLogsBack](col, args, rows, logsig_scratch(laid.tensor, depth, laid.longest, True), 3 * work)
+    _in_ranges[E, Singles[WindowLogsBack]](col, args, rows, logsig_scratch(laid.tensor, depth, laid.longest, True), 3 * work)
     args.c = args.h
     args.f = ends
     args.h = col.rent(x_words)
