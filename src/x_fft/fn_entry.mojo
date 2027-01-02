@@ -27,8 +27,8 @@ THE REQUEST (borrowed until return; FFT_FN_ADDRESSES / _INTS / _FLOATS):
               forms the reader may write (the plain float64 of the value today, the Int64's bits after F1's S4),
             9 a's rank, 10 .. 17 a's extents (the call body's `rank_pack` / `extents_pack` words: SHARED NEED SN1 of
               ~/mojolearn-evidence/briefs-20261206/audit-p3-f3b-RESULT.md), 18 out's rank, 19 .. 26 out's extents,
-            27 a's dtype after the core's admission (MEMBER_F32, MEMBER_F64, FFT_FN_DTYPE_C64 or MEMBER_C128), 28 out's
-              dtype (one of the same four),
+            27 a's dtype after the core's admission (MEMBER_F32, MEMBER_F64, FFT_FN_DTYPE_C64, MEMBER_C128, MEMBER_I32 or
+              MEMBER_I64), 28 out's dtype (one of the first four),
             29 n's absent-value flag (the schema's `none_flag_word`: nonzero when n was given, 0 for None; SHARED
               NEED SN5: the function surface's one None flag, never an in-band sentinel)
             fftfreq / rfftfreq, which have no arrays (lane w1327): address 0 and int 27 are d's when it is a tensor on the
@@ -50,8 +50,9 @@ complex64 (pairs=False) or float32 pairs (pairs=True) for a complex result, floa
 
 A FLOAT64 TRANSFORM (lane w1471, 2027-01-02; the word `_I_WORD`, dtype='float64'): the same program over float64 words
 (x_fft/fft_body.mojo THE WORD W), its result and `out` complex128, float64 pairs, or float64. x comes as the caller holds it,
-float32, float64, complex64 or complex128, and is turned to the transform's word once, where it lies (`_FftGiven`): the cast
-that the core made of a float64 or complex128 array before. The frequencies are float32's.
+float32, float64, int32, int64, complex64 or complex128, and is turned to the transform's word once, where it lies, by the casts
+that the core made of it before and kept in a resident scope as the core's were (core/given_words.mojo). The frequencies are
+float32's.
 
 Refusals: the Python door's words (bindings/x_fft_door.mojo, x_fft/fft_door_plan.mojo), with the class word its ladder
 raises. The kinds of n / axis / norm / pairs / s / axes and the device are refused before this entry by the function's
@@ -76,10 +77,7 @@ from core.member_schema_text import schema_float_repr
 from core.same_ints import same_ints
 from core.tensor_view import shape_text
 from core.device_write import on_device, DEVICE_ARRAY_BIT
-from max.gpu.host import DeviceBuffer
-from core.admitted_input import admitted_cast_f32, admitted_cast_f64
-from core.cast_in import CAST_KIND_FLOAT
-from core.lent_operand import LENT_RECAST, words_up
+from core.given_words import GivenWords
 from core.device_result import DeviceAnswer  # lane w880: the answer to a lent input
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
@@ -276,48 +274,6 @@ def _lent_answer(var words: List[Int64], in_address: Int, shape: List[Int], dtyp
         return result_mint(-1, fields^)
 
 
-struct _FftGiven(Movable):
-    """The input's numbers in the transform's word (lane w1471): the array itself where it holds them, else a copy made once
-    where it lies, the host's over its cores, the device's by one launch. Named again after the run, which reads it."""
-    var address: Int
-    var _home: List[UInt8]
-    var _wide_there: List[DeviceBuffer[DType.uint64]]
-    var _single_there: List[DeviceBuffer[DType.float32]]
-
-    def __init__(out self, input: _FftInput, dtype_word: Int, wide: Bool) raises:
-        """`dtype_word`: x's, with the device bit."""
-        self.address = input.address
-        self._home = List[UInt8]()
-        self._wide_there = List[DeviceBuffer[DType.uint64]]()
-        self._single_there = List[DeviceBuffer[DType.float32]]()
-        var dtype = dtype_word & ~DEVICE_ARRAY_BIT
-        if (dtype == MEMBER_F64 or dtype == MEMBER_C128) == wide:
-            return
-        var rows = input.dims[0]
-        var cols = 1 if input.real else 2
-        for k in range(1, len(input.dims)):  # driver-loop: over the array's axes
-            cols *= input.dims[k]
-        if on_device(dtype_word):
-            comptime if MEMBER_ROUTE_COLUMN_HOST:
-                raise Error("RuntimeError: fft functions entry: a device array in the CPU library")
-            else:
-                comptime other_width = 1 | (1 << LENT_RECAST)
-                if wide:
-                    self._wide_there.append(words_up[DType.uint64](sequence_ctx(), input.address, rows * cols, other_width, 0))
-                    self.address = Int(self._wide_there[0].unsafe_ptr())
-                else:
-                    self._single_there.append(words_up[DType.float32](sequence_ctx(), input.address, rows * cols, other_width, 0))
-                    self.address = Int(self._single_there[0].unsafe_ptr())
-            return
-        self._home = List[UInt8](unsafe_uninit_length=rows * cols * (8 if wide else 4))
-        self.address = Int(self._home.unsafe_ptr())
-        if wide:
-            admitted_cast_f64(input.address, cols * 4, 4, rows, cols, 4, CAST_KIND_FLOAT, _F64P(unsafe_from_address=self.address))
-        else:  # (a value beyond float32's range is refused, as the core refuses it of every array it casts)
-            _ = admitted_cast_f32(input.address, cols * 8, 8, rows, cols, 8, CAST_KIND_FLOAT,
-                                  MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.address))
-
-
 def _out_refused(fname: String, dtype: Int, complex_out: Bool, as_c64: Bool, wide: Bool) -> String:
     """What is said of an `out` of a dtype the result is not written to. Error path only."""
     var where = "TypeError: mojolearn.fft." + fname + ": out has "
@@ -419,9 +375,17 @@ def _transform(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raise
         var prog = fft_plan_many_axes(op, input.real, input.dims, has_s, s, has_axes, axes, norm, wide)
         swap(words, prog.words)
         swap(dims, prog.dims)
-    var given = _FftGiven(input, q[unsafe_offset=_I_A_DTYPE], wide)
-    var handle = _run(fname, words^, dims, not real_out, pairs, given.address, a, q, program, wide)
-    _ = given^  # the copy, read by the run, which waited
+    # x's numbers in the transform's word (core/given_words.mojo): the array itself where it holds them; one of the two is asked
+    var cols = 1 if input.real else 2
+    for k in range(1, len(input.dims)):  # driver-loop: over the array's axes
+        cols *= input.dims[k]
+    var count = input.dims[0] * cols
+    var doubles = GivenWords[DType.uint64](input.address if wide else 0, count, q[unsafe_offset=_I_A_DTYPE], cols)
+    var singles = GivenWords[DType.float32](0 if wide else input.address, count, q[unsafe_offset=_I_A_DTYPE], cols)
+    var given = doubles.address if wide else singles.address
+    var handle = _run(fname, words^, dims, not real_out, pairs, given, a, q, program, wide)
+    _ = doubles^  # the copy, read by the run, which waited
+    _ = singles^
     return handle
 
 

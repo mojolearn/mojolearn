@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The flows behind the C interface: the table "mojolearn.flow.functions.v1" (core/schema/functions/pde_flow.json; the request: flow/request.mojo).
+"""The flows behind the C interface: the table "mojolearn.flow.functions.v2" (core/schema/functions/pde_flow.json; the request: flow/request.mojo).
 
   0 navier_stokes_2d, 1 navier_stokes_2d_vjp, 2 navier_stokes_3d, 3 navier_stokes_3d_vjp     flow/navier_entry.mojo
   4 reaction_diffusion, 5 reaction_diffusion_vjp                                             flow/reaction.mojo
@@ -23,7 +23,7 @@ from flow.request import FLOW_FN_ADDRESSES, FLOW_FN_FLOATS, FLOW_FN_INTS, asks_w
 from flow.volume_entry import finite_volume, finite_volume_vjp
 from flow.walls import navier_stokes_walls, navier_stokes_walls_vjp
 
-comptime FLOW_FN_ABI = "mojolearn.flow.functions.v1"
+comptime FLOW_FN_ABI = "mojolearn.flow.functions.v2"
 comptime FLOW_FN_OPERATION_COUNT = 14  # one past the highest code
 comptime FLOW_FN_OPERATIONS = "0 navier_stokes_2d -;1 navier_stokes_2d_vjp -;2 navier_stokes_3d -;3 navier_stokes_3d_vjp -;4 reaction_diffusion -;5 reaction_diffusion_vjp -;6 darcy -;7 darcy_vjp -;8 navier_stokes_walls -;9 navier_stokes_walls_vjp -;10 finite_volume -;11 finite_volume_vjp -;12 lattice_boltzmann -;13 lattice_boltzmann_vjp -"
 
@@ -59,7 +59,7 @@ def _run[DEVICE: Bool, W: DType](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5
 
 def flow_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                      sink: NativeDescriptorError) abi("C") -> Int:
-    """The entry of "mojolearn.flow.functions.v1" (module note)."""
+    """The entry of "mojolearn.flow.functions.v2" (module note)."""
     try:
         if na != FLOW_FN_ADDRESSES or np != FLOW_FN_INTS or nf != FLOW_FN_FLOATS or not aa or not pp or not ff or not result:
             raise Error("RuntimeError: mojolearn flow entry: the request layout differs")

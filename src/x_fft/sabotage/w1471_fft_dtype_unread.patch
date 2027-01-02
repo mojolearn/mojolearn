@@ -1,7 +1,7 @@
 diff --git a/x_fft/fn_entry.mojo b/x_fft/fn_entry.mojo
 --- a/x_fft/fn_entry.mojo
 +++ b/x_fft/fn_entry.mojo
-@@ -402,3 +402,3 @@
+@@ -358,3 +358,3 @@
          _workers_check(q[unsafe_offset=_I_WORKERS])
 -    var wide = _word_int(q, _I_WORD) == _FLOAT64  # lane w1471: resolved once, here
 +    var wide = _word_int(q, _I_WORD) == -1  # SABOTAGE (w1471-fft-dtype-unread): every transform is float32

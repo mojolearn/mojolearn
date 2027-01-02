@@ -949,10 +949,11 @@ COUPLED PROBLEMS (lane S16, 2027-01-01), one unit appended: `coupling`, the tabl
 edit under `coupling/` rebuilds coupling alone. It compiles `stiff/column.mojo`, `cells.mojo`, `program.mojo`, `structure.mojo` and `iteration_matrix.mojo`
 (the column, the staged program and the factored matrix of the stiff unit, no integrator), `mol/record.mojo`, `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo` and `formats/sparse_matrix.mojo`:
 an edit of one of those rebuilds one library more than before.
-THE FLOWS (lane S15, 2027-01-01), one unit: `flow`, the table `mojolearn.flow.functions.v1` and its rules (`flow/`), pde's simulations of fluids, gases and
+THE FLOWS (lane S15, 2027-01-01), one unit: `flow`, the table `mojolearn.flow.functions.v2` and its rules (`flow/`), pde's simulations of fluids, gases and
 porous media. An edit under `flow/` rebuilds flow alone. It compiles the Fourier passes (`x_fft/`), `stiff/column.mojo` and `ark_table.mojo`,
 `pde/pde_body.mojo`, `mol/weno5_numbers.mojo` (six numbers, which mol reads too), `signal/design_words.mojo`, the evaluator (`usermodel/`), `optimize/asked_programs.mojo` and `stepper_call.mojo`: an edit of one
-of those rebuilds one library more than before.
+of those rebuilds one library more than before. `core/given_words.mojo` (lane w1471a), an array of a call in the word it computes in, is compiled by flow, by
+the unit of the `fft` functions and by every unit that reads `optimize/ivp_lent.mojo`, and with it `core/resident_scope.mojo`, whose edits then rebuild those too.
 BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojolearn.bandits.functions.v1` and its rules (`bandits/`). An edit
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.

@@ -1,0 +1,8 @@
+diff --git a/flow/mode_table.mojo b/flow/mode_table.mojo
+--- a/flow/mode_table.mojo
++++ b/flow/mode_table.mojo
+@@ -170,3 +170,3 @@
+             var cd = SIMD[Self.E, 16](none)
+-            var gamma = ark_gamma[Self.E]()
++            var gamma = onum[Self.E, 0.43586652]()  # SABOTAGE w1471a-ark-gamma-short: eight digits, the same float32
+             var less = oq(one, os(one, om(gamma, z)))

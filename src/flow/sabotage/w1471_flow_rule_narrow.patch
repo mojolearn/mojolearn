@@ -1,9 +1,8 @@
 diff --git a/flow/rules_flow.mojo b/flow/rules_flow.mojo
 --- a/flow/rules_flow.mojo
 +++ b/flow/rules_flow.mojo
-@@ -99,4 +99,4 @@
+@@ -99,2 +99,4 @@
      def traits(rule: Int) -> Int:
--        return RULE_T_WIDE
-+        return 0  # SABOTAGE w1471-flow-rule-narrow
-
-     @staticmethod
++        if rule >= 0:  # SABOTAGE w1471-flow-rule-narrow
++            return 0
+         return RULE_T_WIDE
