@@ -49,7 +49,7 @@ from decomposition.schur_order_cells import (
 )
 from decomposition.tridiag_fn_run import TD_CTX_SLOT, td_answer, td_source
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.width_cells import WordPtr, tw_int, tw_ldexp as tf_ldexp
+from core.width_cells import WordPtr, tw_int, tw_ldexp as tf_ldexp
 
 #: threads per block: one thread per line or cell (no shared memory), and the team of a sweep
 comptime GE_TPB = 64

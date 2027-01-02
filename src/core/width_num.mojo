@@ -247,6 +247,37 @@ def tn_sqrt[W: DType](a: Num[W]) -> Num[W]:
 
 
 # ---------------------------------------------------------------- powers of two
+# (the float32 two were x_decomp/eigh_tridiag_cells.mojo's, which still hands them on by name; lane w1479)
+
+
+@always_inline
+def tf_ldexp(x: Float32, k: Int) -> Float32:
+    """x 2^k through the exponent field: exact for a normal result; a signed zero where the result would be subnormal
+    (the route's flush, as `tf_mul` by the power of two gives); an infinity past the largest float32. Zero, an
+    infinity and NaN are returned as they are (the inputs are flushed before, so a zero exponent field is a zero)."""
+    var bits = bitcast[DType.uint32](x)
+    var ex = Int((bits >> 23) & UInt32(0xFF))
+    if ex == 0:
+        return ftz(x)
+    if ex == 255:
+        return x
+    var e2 = ex + k
+    var sign = bits & UInt32(0x80000000)
+    if e2 <= 0:
+        return bitcast[DType.float32](sign)
+    if e2 >= 255:
+        return bitcast[DType.float32](sign | UInt32(0x7F800000))
+    return bitcast[DType.float32]((bits & UInt32(0x807FFFFF)) | (UInt32(e2) << 23))
+
+
+@always_inline
+def td_pow2_exponent(m: Float32) -> Int:
+    """k with m 2^k in [1, 2) for a positive normal m (so `td_scale_kern` of the scaled T answers 1: the scale the
+    items would take, applied before them, exactly; any finite T is then in their range); 0 for m == 0."""
+    if not (m > Float32(0.0)):
+        return 0
+    var ex = Int((bitcast[DType.uint32](m) >> 23) & UInt32(0xFF))
+    return 127 - ex
 
 
 @always_inline
@@ -257,7 +288,7 @@ def _lifted(x: UInt64) -> UInt64:
 
 @always_inline
 def d64_ldexp(x: UInt64, k: Int) -> UInt64:
-    """x_decomp/eigh_tridiag_cells.mojo `tf_ldexp` of a binary64: x 2^k, exact for a normal result, a signed zero below the normal numbers, an infinity
+    """`tf_ldexp` of a binary64: x 2^k, exact for a normal result, a signed zero below the normal numbers, an infinity
     past the largest. A zero, an infinity and a NaN are returned as they are."""
     var bits = x
     var by = k

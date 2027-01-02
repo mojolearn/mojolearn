@@ -9,8 +9,8 @@ the CPU column (x_decomp/eigh_tridiag_host.mojo) runs the same statements as
 the device kernels (x_decomp/eigh_tridiag.mojo, which imports everything
 here). Moved verbatim; no arithmetic changed."""
 from std.math import fma
-from std.memory import bitcast
 
+from core.width_num import td_pow2_exponent, tf_ldexp  # (read here, and by this file's importers under its name)
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     ftz,
@@ -466,26 +466,6 @@ def td_tfac_item(gm: F32Ptr, tau: F32Ptr, tf: F32Ptr, n_in: Int, panel: Int, r: 
 
 
 @always_inline
-def tf_ldexp(x: Float32, k: Int) -> Float32:
-    """x 2^k through the exponent field: exact for a normal result; a signed zero where the result would be subnormal
-    (the route's flush, as `tf_mul` by the power of two gives); an infinity past the largest float32. Zero, an
-    infinity and NaN are returned as they are (the inputs are flushed before, so a zero exponent field is a zero)."""
-    var bits = bitcast[DType.uint32](x)
-    var ex = Int((bits >> 23) & UInt32(0xFF))
-    if ex == 0:
-        return ftz(x)
-    if ex == 255:
-        return x
-    var e2 = ex + k
-    var sign = bits & UInt32(0x80000000)
-    if e2 <= 0:
-        return bitcast[DType.float32](sign)
-    if e2 >= 255:
-        return bitcast[DType.float32](sign | UInt32(0x7F800000))
-    return bitcast[DType.float32]((bits & UInt32(0x807FFFFF)) | (UInt32(e2) << 23))
-
-
-@always_inline
 def td_tmax(dd: F32Ptr, ee: F32Ptr, n: Int) -> Float32:
     """max(|d|, |e|) of a (flushed) T: `td_scale_kern`'s maximum."""
     var m = Float32(0.0)
@@ -494,16 +474,6 @@ def td_tmax(dd: F32Ptr, ee: F32Ptr, n: Int) -> Float32:
         if i < n - 1:
             m = max(m, abs(ee.unsafe_load(i)))
     return m
-
-
-@always_inline
-def td_pow2_exponent(m: Float32) -> Int:
-    """k with m 2^k in [1, 2) for a positive normal m (so `td_scale_kern` of the scaled T answers 1: the scale the
-    items would take, applied before them, exactly; any finite T is then in their range); 0 for m == 0."""
-    if not (m > Float32(0.0)):
-        return 0
-    var ex = Int((bitcast[DType.uint32](m) >> 23) & UInt32(0xFF))
-    return 127 - ex
 
 
 @always_inline

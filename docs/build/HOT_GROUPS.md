@@ -955,6 +955,9 @@ porous media. An edit under `flow/` rebuilds flow alone. It compiles the Fourier
 of those rebuilds one library more than before. `core/given_words.mojo` (lane w1471a), an array of a call in the word it computes in, is compiled by flow, by
 the unit of the `fft` functions and by every unit that reads `optimize/ivp_lent.mojo`, and with it `core/resident_kept.mojo`, the scopes' table and what a
 scope keeps of a conversion: a leaf cut out of `core/resident_scope.mojo`, whose own edits, and those of the arena's stores, rebuild none of these.
+`core/width_cells.mojo` (lane S10e; moved out of `x_decomp/` by lane w1479) is compiled by the units that hold `x_decomp/pivot_order.mojo`, the general
+eigenproblem (`decomposition/eig_general_cells.mojo`) or dmd, as before the move; `core/width_num.mojo`, which took `tf_ldexp` and `td_pow2_exponent`, is now
+compiled by every unit that reads `x_decomp/eigh_tridiag_cells.mojo`.
 BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojolearn.bandits.functions.v1` and its rules (`bandits/`). An edit
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.

@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE GENERAL (NONSYMMETRIC) EIGENPROBLEM'S ONE BODY (lane w729, 2026-12-23): the Hessenberg reduction, the
 double-shift QR iteration to the real Schur form, and the eigenvectors of a quasi-triangular matrix, over the word W (lane
-S10e: float32, or a binary64 number in 64 bits; x_decomp/width_cells.mojo), one matrix at a time. linalg.hessenberg, schur, eig and eigvals run it (decomposition/eig_general_run.mojo) on the host's
+S10e: float32, or a binary64 number in 64 bits; core/width_cells.mojo), one matrix at a time. linalg.hessenberg, schur, eig and eigvals run it (decomposition/eig_general_run.mojo) on the host's
 cores and on the GPU, the same functions on both, so every column makes the same words.
 
 Matrices are n x n, row major. A LINE is n words `stride` apart: a column of the matrix (stride n) or a row (stride 1);
@@ -45,7 +45,7 @@ arithmetic step is a flushed, pinned operation (`tf_*`). No launch, no allocatio
 decomposition/qz_cells.mojo (the generalized problem) and decomposition/schur_order_cells.mojo (schur's sort and complex
 form) build on the functions here."""
 from x_decomp.cells import I32Ptr
-from x_decomp.width_cells import (
+from core.width_cells import (
     WordPtr, tw_add as tf_add, tw_div as tf_div, tw_eps, tw_fix, tw_fma as tf_fma, tw_from_zero, tw_house as _td_house, tw_int,
     tw_ldexp as tf_ldexp, tw_max, tw_min, tw_mul as tf_mul, tw_nmul as tf_nmul, tw_pow2_exponent as td_pow2_exponent, tw_sqrt as tf_sqrt,
     tw_sub as tf_sub,

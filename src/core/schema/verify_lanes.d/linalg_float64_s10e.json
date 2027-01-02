@@ -1,4 +1,4 @@
-{"source": "lane S10e (2027-01-02): the verify tests of linalg.eig's and eigvals' dtype='float64' (decomposition/eig_general_cells.mojo over the word, x_decomp/width_cells.mojo) and of integrate.continuation's float64 eigenvalues. Every expected value is worked by hand in its expect_source, to digits float32 does not hold. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows s10e-eig-*. Written, not compiled, not run.",
+{"source": "lane S10e (2027-01-02): the verify tests of linalg.eig's and eigvals' dtype='float64' (decomposition/eig_general_cells.mojo over the word, core/width_cells.mojo) and of integrate.continuation's float64 eigenvalues. Every expected value is worked by hand in its expect_source, to digits float32 does not hold. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows s10e-eig-*. Written, not compiled, not run.",
  "lanes": [
   {"lane": "identity.s10e.eig-float64-complex", "profile": "identity",
    "note": "linalg.eig([[0.1, -0.4], [0.1, 0.1]], left=True, dtype='float64'): a block already in standard form, whose vectors are complex128",

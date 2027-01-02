@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""x_decomp/eigh_tridiag_cells.mojo'S OPERATIONS OVER THE WORD W (lane S10e, 2027-01-02): W is DType.float32, where each function below is that file's own
-(`tf_*`, `td_pow2_exponent`) or the language's `max` and `min`, or DType.uint64, a binary64 number in 64 bits, where it is core/d64_words.mojo's. The
+"""x_decomp/eigh_tridiag_cells.mojo'S OPERATIONS OVER THE WORD W (lane S10e, 2027-01-02; in core since lane w1479: x_decomp, decomposition and dmd
+read them): W is DType.float32, where each function below is that file's own (`tf_*`; `tf_ldexp` and `td_pow2_exponent` are core/width_num.mojo's) or the language's `max` and `min`, or DType.uint64, a binary64 number in 64 bits, where it is core/d64_words.mojo's. The
 arguments are words, so a caller of float32 numbers names no W. A body over W writes `-x` as `uneg(x)` and `<` as `ult` (core/width_words.mojo): on two
 binary64 words held as integers the language's own compile and are wrong.
 
 `@always_inline` bodies of values: no launch, no allocation, no state. Unsafe memory operations: none."""
-from core.width_num import Num, d64_ldexp, d64_pow2_exponent, neps, nfix, nint, nlarger, nsmaller, tn_fma, tn_sqrt
+from core.width_num import (
+    Num, d64_ldexp, d64_pow2_exponent, neps, nfix, nint, nlarger, nsmaller, td_pow2_exponent, tf_ldexp, tn_fma, tn_sqrt,
+)
 from core.width_words import uge, ugt, uminus, uneg, uover, uplus, utimes
-from x_decomp.eigh_tridiag_cells import td_pow2_exponent, tf_ldexp
 
-#: a caller's words, a kernel's argument (of float32: cells.mojo F32Ptr)
+#: a caller's words, a kernel's argument (of float32: x_decomp/cells.mojo F32Ptr)
 comptime WordPtr[W: DType] = MutPointer[Scalar[W], MutAnyOrigin]
 
 

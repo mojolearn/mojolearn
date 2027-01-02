@@ -30,7 +30,7 @@ from decomposition.tri_wave_cells import tw_clog
 from decomposition.tri_wave_run import Planar, planar_on
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.linalg_ops_kit_run import LinKit
-from x_decomp.width_cells import WordPtr, tw_add as tf_add, tw_div as tf_div, tw_fix, tw_int, tw_mul as tf_mul, tw_sub as tf_sub
+from core.width_cells import WordPtr, tw_add as tf_add, tw_div as tf_div, tw_fix, tw_int, tw_mul as tf_mul, tw_sub as tf_sub
 
 #: how a column's time is known: its number; the word of a list; its number within the mode's own window
 comptime DM_GRID = 0

@@ -256,7 +256,7 @@ def p2_equilibration_scale(diag: Float32) -> Float32:
 
 @always_inline
 def _plain_cell[W: DType](op: Int, x: Scalar[W], y: Scalar[W], z: Scalar[W], s: Scalar[W], mut r: Scalar[W]) -> Bool:
-    """`ew_cell`'s operations of sums, products, quotients, roots and comparisons, over the word (x_decomp/width_cells.mojo), of operands
+    """`ew_cell`'s operations of sums, products, quotients, roots and comparisons, over the word (core/width_cells.mojo), of operands
     already flushed; False: `op` is not one of them."""
     var zero = unum[W, 0.0]()
     var one = unum[W, 1.0]()

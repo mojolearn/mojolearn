@@ -14,7 +14,7 @@ from core.pinned_scalar import pk_s as sub
 from core.width_words import ueq, ufma, uflush, ugt, uminus, uneg, unum, uover, uroot, utimes
 
 comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
-#: words of either width, a kernel's argument (x_decomp/width_cells.mojo WordPtr)
+#: words of either width, a kernel's argument (core/width_cells.mojo WordPtr)
 comptime QrWords[W: DType] = MutPointer[Scalar[W], MutAnyOrigin]
 
 

@@ -28,7 +28,7 @@ from core.width_num import d64_pow2_exponent
 from core.width_words import uabs, ufma, ugt, ult, uneg, unum, uover, utimes
 from x_decomp.cells import I32Ptr, QrWords
 from x_decomp.norm_cell import norm_scale_exp
-from x_decomp.width_cells import tw_ldexp
+from core.width_cells import tw_ldexp
 
 
 #: how many steps a GPU's run with a tolerance queues between two reads of the count
