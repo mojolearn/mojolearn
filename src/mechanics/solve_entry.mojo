@@ -11,8 +11,9 @@ Once a call each; no state."""
 from std.math import ceil
 from autograd.program_literals import ProgramLiterals
 from cde.column import CdeColumn, word_singles
-from cde.request import Answers, Given, all_finite, given_there, joined, lead_of, same_shape, word_text
-from cde.solve_entry import _Bar, _batched, _lent
+from cde.request import Answers, Given, joined, lead_of, same_shape, word_text
+from cde.row_sums import GradientRows
+from cde.solve_entry import _batched
 from checks.numerics import _nd_inf
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -362,12 +363,21 @@ def _integrate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
 
 
 def mech_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, result: Int) raises:
-    """solve_hamiltonian_vjp; `network`: hamiltonian_nn_solve_vjp. The solve again, then its steps backward (mechanics/pull_body.mojo)."""
+    """solve_hamiltonian_vjp; `network`: hamiltonian_nn_solve_vjp, whose weights are float32."""
+    if not network and q[unsafe_offset=MI_WORD] == STEPPER_FLOAT64:  # which word, one test a call
+        _integrate_back[E, DType.uint64](col, a, q, f, network, result)
+    else:
+        _integrate_back[E, DType.float32](col, a, q, f, network, result)
+
+
+def _integrate_back[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, result: Int) raises:
+    """The solve again, then its steps backward (mechanics/pull_body.mojo), in the word W."""
     var where = String("mojolearn.mechanics.hamiltonian_nn_solve_vjp") if network else String("mojolearn.mechanics.solve_hamiltonian_vjp")
-    var asked = _admit[DType.float32](a, q, f, network, where)
-    for j in range(2):  # small-loop(y0, args)
-        if a[unsafe_offset=j] != 0 and not all_finite(a[unsafe_offset=j], f5_count(opt_shape(q, j)), given_there(a, q, j)):
-            raise _not_finite(network, where)
+    var asked = _admit[W](a, q, f, network, where)
+    var from_y = Given[W](a, q, MA_Y)
+    var from_args = Given[W](a, q, MA_ARGS)
+    if not from_y.finite() or not from_args.finite():
+        raise _not_finite(network, where)
     var there = mech_there(a, q)
     var shape = asked.answer_shape()
     var given = opt_shape(q, MA_GIVEN)
@@ -381,27 +391,39 @@ def mech_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F
         asked.solver.p[HP_KEEP] = max(asked.solver.steps, 1) * rows
         hp_layout(asked.solver.p)
         if asked.solver.p[HP_WORDS] + asked.solver.p[HP_KEEP] * 2 * asked.solver.p[HP_N] > HD_MOST_WORDS:
-            raise Error("MemoryError: " + where + ": the steps one trajectory has to keep for the gradient need more than 2147483647 float32 words: a "
-                        + "longer step, or adjoint='reversible'")
+            raise Error("MemoryError: " + where + ": the steps one trajectory has to keep for the gradient need more than 2147483647 " + word_text[W]()
+                        + " words: a longer step, or adjoint='reversible'")
     var total = asked.total
     var answers = Answers(there)
+    var from_grad = Given[W](a, q, MA_GIVEN)
     var w = MechArrays()
-    w.y0 = _lent(col, a, q, MA_Y, asked.y_shape)
-    w.args = _lent(col, a, q, MA_ARGS, asked.args_shape)
-    w.given = _lent(col, a, q, MA_GIVEN, shape)
-    w.ys = col.rent(f5_count(shape))
-    var in_y = _Bar()
-    var in_args = _Bar()
+    w.y0 = from_y.lent(col)
+    w.args = from_args.lent(col)
+    w.given = from_grad.lent(col)
+    w.ys = col.rent(f5_count(shape) * word_singles[W]())
+    var in_y = GradientRows[W]()
+    var in_args = GradientRows[W]()
     in_y.lay(col, answers, "grad_y0", asked.y_shape, asked.solver.p[HP_Y_EACH] != 0, total)
     if asked.solver.p[HP_K] > 0:
         var name = String("grad_weights") if network else String("grad_args")
         in_args.lay(col, answers, name, asked.args_shape, asked.solver.p[HP_K_EACH] != 0, total)
     w.y_bar = in_y.rows
     w.args_bar = in_args.rows
-    var failed = mech_solve_all(col, asked.solver, w, total, True)
-    in_y.land(col, total, there)
-    in_args.land(col, total, there)
+    var failed = 0
+    try:
+        failed = mech_solve_all(col, asked.solver, w, total, True)
+        in_y.land(col, total, there)
+        in_args.land(col, total, there)
+    except problem:
+        col.finish()  # (a launch that is under way reads the converted arrays)
+        _ = from_y^
+        _ = from_args^
+        _ = from_grad^
+        raise problem^
     col.finish()
+    _ = from_y^  # (what the launches read: a converted array is theirs to hold)
+    _ = from_args^
+    _ = from_grad^
     answers.made.give_into(answers.fields)
     _tell(failed, total, answers, where, "Their gradients are NaN")
     answers.mint(result)

@@ -14,7 +14,8 @@ from cde.column import CdeArgs, CdeCell, CdeColumn, Words
 from cde.neural_cells import AdamCell, NA_BETA1, NA_BETA2, NA_C1, NA_C2, NA_DECAY, NA_DECAY_MUL, NA_EPS, NA_LEN, ZeroCell
 from cde.neural_pair import AdamBackCell, AddCell
 from cde.request import Answers, all_finite, given_there, same_shape
-from cde.run import copy_words, fold_room, fold_rows
+from cde.row_sums import fold_room, fold_rows
+from cde.run import copy_words
 from checks.numerics import _nd_inf, identical_sqrt
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_shape_text, f5_singles
 from core.member_dtypes import MEMBER_F32

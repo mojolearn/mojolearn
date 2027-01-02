@@ -15,7 +15,7 @@ THE LINEAR SYSTEMS
   'sparse'   the assembled Jacobian, factored by the linear algebra unit (decomposition/iteration_factor_run.mojo): its structure is analysed once a
              call, its numbers made again each step in float64.
   'gmres', 'bicgstab', 'cg', 'minres'   the spectral unit's solvers (spectral/seam_called_solve.mojo) on the product J v, one tangent sweep of the programs a
-             point (`FormRun.along`): no matrix of the mesh. The preconditioner: 'jacobi', the Jacobian's diagonal; 'ilu', an incomplete factorization
+             point (`FormRunOf.along`): no matrix of the mesh. The preconditioner: 'jacobi', the Jacobian's diagonal; 'ilu', an incomplete factorization
              of it assembled; 'sparse', a complete one, which is of use with a second program whose Jacobian stands for the first's: for Stokes'
              equations the velocity's Laplacian and the pressure's mass matrix, the two diagonal blocks.
 
@@ -28,7 +28,18 @@ converge has none (fem/rules_fem.mojo reads the call's own success), and solve_v
 
 FLOAT64 (lane S10d). u, R, the form and the factorization's vectors are float64 where dtype asks for it. A Krylov iteration stays float32: its right side is R
 over |R|, its products are the float64 form's, rounded, and what its step leaves is the next R, made in float64. So a solve takes a Newton step more for every
-six digits or so, and its end is float64's. The adjoint is float32's.
+six digits or so, and its end is float64's. The adjoint's system (lane w1466) has no Newton step behind it: `_corrected` solves again for what the iteration
+left, g less the system's matrix times the sum so far, both float64 (iterative refinement: E. Carson, N. J. Higham, SIAM J. Sci. Comput. 40 (2018) A817), until that is
+rounding. linear_rtol is then judged on the float64 residual, and corrections that stop short of rounding are refused in words.
+
+THE SIZE OF A RIGHT SIDE (lane w1472). The iteration brings a b whose float32 squares would vanish or overflow into range itself (spectral/krylov.mojo THE
+SCALE), so a float32 call hands it b as it is. `_corrected` keeps a power of two of its own, 2^600 or 2^-600: it is for the float64 squares of this file's
+norms of b and of what the corrections leave, which the iteration never sees (it is handed b over |b|).
+
+THE SIZE OF THE MATRIX (lane w1472a). A product shows no size, so a matrix under some 2^-63 (a form whose coefficients are 1e-20) or over 2^64 makes the
+squares of the iteration's products vanish or overflow: the iteration breaks down, stands still or is refused, in words or by its info. Then, and only
+then, one product of b is measured in float64; where its size over b's is out of the range the solve is made again on the matrix times a power of two, and
+M over it, and so are the call's later ones. The lifted product is an instance of its own (`solve_asked`): an ordinary solve runs what it ran.
 
 CARE. Once a call: the analysis, every array. A step: one assembly or one Krylov solve, a few trial residuals, one read each. A Krylov iteration: two
 copies of n numbers, one mask and the assembly of a direction; nothing is allocated and nothing waits but the solver's own read.
@@ -77,6 +88,11 @@ comptime PRE_SPARSE = 3
 comptime _RESTART = 50
 #: the halvings of a step: 2^-12 of a Newton step that lowers nothing is the end of the search
 comptime _HALVINGS = 12
+#: the corrections of a float64 adjoint, the most: each at least halves what is left, and 2^-50 is below the 1e-15 they end at
+comptime _CORRECTIONS = 50
+#: 2^600 and 2^-600 as float64 words: a right side whose squares leave float64's range is solved for times one, and its solution taken times the other
+comptime _MORE = UInt64(0x6570000000000000)
+comptime _LESS = UInt64(0x1A70000000000000)
 
 
 struct FormFactor(Movable):
@@ -138,6 +154,8 @@ struct FormSystem[W: DType](Movable):
     var single: Int    # of a float64 call: n float32 words, a vector on its way between the iteration and the form
     var right: Int     # and the iteration's right side, likewise
     var scale: Float64  # what that was divided by
+    var lift: Float64   # the power of two that the iteration's matrix is taken times: 1, but for one out of its range (`_lift_found`)
+    var zeros: Int      # then: n numbers of 0
 
     def __init__(out self, var form: FormRunOf[Self.W], marks: Int, turned: Bool, q: FnIntPtr, f: F5FloatPtr, who: String) raises:
         self.solver = q[unsafe_offset=_Q_LINEAR_SOLVER]
@@ -163,6 +181,8 @@ struct FormSystem[W: DType](Movable):
         self.single = 0
         self.right = 0
         self.scale = 1.0
+        self.lift = 1.0
+        self.zeros = 0
         if self.solver != SOLVER_SPARSE:
             comptime if Self.WIDE:
                 # (the iteration is float32's: a residual below this part of the right side is its rounding, and Newton's next step takes it)
@@ -228,25 +248,48 @@ struct FormSystem[W: DType](Movable):
         else:
             self.form.send(at, dst, n)
 
-    def product(mut self, src: Int, dst: Int) raises:
-        """dst = the held system's matrix times src, by the programs' sweeps (module note)."""
+    @always_inline
+    def times(mut self, x: Int, to: Int) raises:
+        """`to` = the held system's matrix times x, numbers of the call, by the programs' sweeps (module note)."""
         var n = self.form.unknowns
+        self.form.step[FM_MASK](n, n, x, self.marks, self.masked, 0)
+        if self.turned:
+            self.form.back(self.masked, to, self.marks, x)
+        else:
+            self.form.along(self.masked, to, self.marks, x)
+
+    def product[LIFTED: Bool = False](mut self, src: Int, dst: Int) raises:
+        """dst = the same matrix times src, the iteration's vectors; LIFTED: times `lift` too, before it is narrowed."""
         self.brought(src, self.v)
-        self.form.step[FM_MASK](n, n, self.v, self.marks, self.masked, 0)
-        comptime if not Self.WIDE:  # (the transposed system is an adjoint's, which is float32's)
-            if self.turned:
-                self.form.back(self.masked, self.image, self.marks, self.v)
-                self.sent(self.image, dst)
-                return
-        self.form.along(self.masked, self.image, self.marks, self.v)
+        self.times(self.v, self.image)
+        comptime if LIFTED:
+            self.lifted(self.image, self.lift)
         self.sent(self.image, dst)
 
-    def precondition(mut self, src: Int, dst: Int) raises:
+    def lifted(mut self, at: Int, by: Float64) raises:
+        """The numbers at `at` times a power of two, in place."""
+        var n = self.form.unknowns
+        self.form.step[FM_AXPY](n, 4 * n, at, self.zeros, at, _bits(by))
+
+    def precondition[LIFTED: Bool = False](mut self, src: Int, dst: Int) raises:
+        """dst = M src; LIFTED: over `lift`, as the inverse of the lifted matrix is."""
+        comptime if LIFTED:
+            if len(self.factor) > 0:
+                self.brought(src, self.v)
+                self.lifted(self.v, 1.0 / self.lift)
+                var single = self.v
+                comptime if Self.WIDE:
+                    single = self.single
+                    self.form.step[FM_TO_SINGLE](self.form.unknowns, 2 * self.form.unknowns, self.v, single, _bits(1.0))
+                self.factor[0].solve[DType.float32](self.form.r.place(FemPart(single, 1)), dst)
+                return
         if len(self.factor) > 0:
             self.factor[0].solve[DType.float32](src, dst)
             return
         var n = self.form.unknowns
         self.brought(src, self.v)
+        comptime if LIFTED:
+            self.lifted(self.v, 1.0 / self.lift)
         self.form.step[FM_DIVIDE](n, 4 * n, self.v, self.diagonal, self.image)
         self.sent(self.image, dst)
 
@@ -257,18 +300,25 @@ def _bits(x: Float64) -> Int:
     return Int(bitcast[DType.int64](x))
 
 
-def solve_asked[W: DType](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+@always_inline
+def _power_over(x: Float64) -> Float64:
+    """The power of two that takes a positive x into [1, 2) (the nearest normal one where none does)."""
+    var biased = Int((bitcast[DType.uint64](x) >> UInt64(52)) & UInt64(2047))
+    return bitcast[DType.float64](UInt64(max(2046 - biased, 1)) << UInt64(52))
+
+
+def solve_asked[W: DType, LIFTED: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                 sink: NativeDescriptorError) abi("C") -> Int:
     """What a Krylov solve asks of the system at the first address (core/called_words.mojo)."""
     try:
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         ref system = MutPointer[FormSystem[W], MutUntrackedOrigin](unsafe_from_address=at[unsafe_offset=0])[]
         if operation == CALLED_PRODUCT:
-            system.product(at[unsafe_offset=1], at[unsafe_offset=2])
+            system.product[LIFTED](at[unsafe_offset=1], at[unsafe_offset=2])
         elif operation == CALLED_ANSWER:
             system.brought(at[unsafe_offset=1], system.answer, system.scale)
         else:
-            system.precondition(at[unsafe_offset=1], at[unsafe_offset=2])
+            system.precondition[LIFTED](at[unsafe_offset=1], at[unsafe_offset=2])
         return 0
     except error:
         native_descriptor_report(error, context, sink)
@@ -286,10 +336,47 @@ def _code_of(entry: NativeDescriptorCall) -> Int:
 def system_solved[W: DType, //](mut system: FormSystem[W], b: Int, size: Float64) raises -> Bool:
     """The solution of the system at the last `linearize` for the right side at `b` of the arena, into `system.answer`. False: a Krylov iteration ended above
     its bound (what it reached is there). A system is solved by the solver's calls of `solve_asked`, which reach it by its address: nothing of it is held here
-    across them. `size`: |b|, by which a float64 call divides the right side it hands to the iteration."""
+    across them. `size`: |b|, by which a float64 call divides the right side it hands to the iteration. An iteration that fails is made again on the
+    matrix times a power of two where the matrix is why (module note THE SIZE OF THE MATRIX)."""
     if system.solver == SOLVER_SPARSE:
         system.factor[0].solve[W](system.place(b), system.place(system.answer))
         return True
+    if system.lift != 1.0:  # (an earlier solve of this call found the matrix' size)
+        return _iterated[True](system, b, size)
+    var refused = String("")
+    try:
+        if _iterated[False](system, b, size):
+            return True
+    except problem:
+        refused = String(problem)
+    if not _lift_found(system, b):
+        if refused.byte_length() > 0:
+            raise Error(refused)
+        return False
+    return _iterated[True](system, b, size)
+
+
+def _lift_found[W: DType, //](mut system: FormSystem[W], b: Int) raises -> Bool:
+    """Whether the system's matrix is out of the iteration's range, seen in its product with b; then `system.lift` is the power of two that takes that
+    product's size over b's to near 1. Of a solve that failed alone: one product and two reads."""
+    var n = system.form.unknowns
+    if system.zeros == 0:  # (once a call; the arena's first words are the form's own)
+        system.zeros = system.form.r.zero_numbers(n)
+    var size = system.form.norms(b, b, -1)[0]
+    if not (size > 0.0 and size <= 1.7e308):
+        return False
+    system.form.step[FM_AXPY](n, 4 * n, b, system.zeros, system.v, _bits(_power_over(size)))
+    system.times(system.v, system.image)
+    var sizes = system.form.norms(system.image, system.v, -1)
+    var ratio = sizes[0] / sizes[1]
+    if not (ratio > 0.0 and ratio <= 1.7e308) or (ratio >= 1.1920928955078125e-07 and ratio <= 67108864.0):
+        return False  # (spectral/krylov_cells.mojo KRY_LEAST and KRY_MOST: the same range serves the matrix, 2^-23 and 2^26)
+    system.lift = _power_over(ratio)
+    return True
+
+
+def _iterated[W: DType, //, LIFTED: Bool](mut system: FormSystem[W], b: Int, size: Float64) raises -> Bool:
+    """`system_solved` by the iteration, on the matrix times `system.lift` with LIFTED."""
     var right = system.place(b)
     comptime if W == DType.uint64:
         system.scale = max(size, 1e-300)
@@ -305,10 +392,79 @@ def system_solved[W: DType, //](mut system: FormSystem[W], b: Int, size: Float64
     var n = system.form.unknowns
     var restart = min(n, _RESTART)
     var cycles = (system.maxiter + restart - 1) // restart if method == CALLED_GMRES else system.maxiter
-    var ask = CalledAsk(n, method, right, _code_of(solve_asked[W]), Int(MutPointer(to=system)), system.pre != PRE_NONE, system.rtol, cycles,
+    var ask = CalledAsk(n, method, right, _code_of(solve_asked[W, LIFTED]), Int(MutPointer(to=system)), system.pre != PRE_NONE, system.rtol, cycles,
                         restart)
     seam_called_solve(ask)
+    comptime if LIFTED:
+        system.lifted(system.answer, system.lift)  # (x' of lift A x' = b is x over lift)
     return ask.info == 0
+
+
+def _corrected[W: DType, //](mut system: FormSystem[W], b: Int, rtol: Float64) raises -> Bool:
+    """`system_solved` by a Krylov iteration where the solution is itself a float64 call's answer (module note FLOAT64): `system.answer` names it. False: what is left
+    of b is above rtol |b|. Raises where that is within rtol and yet not rounding: the corrections stopped because the iteration no longer solves for them,
+    and the answer may have no right digit. A round costs one iteration, one product and one read."""
+    var n = system.form.unknowns
+    var total = system.form.r.zero_numbers(n)
+    var ahead = system.form.r.numbers(n)
+    var rest = system.form.r.numbers(n)
+    var fresh = system.form.r.numbers(n)
+    var right = b
+    var size = system.form.norms(b, b, -1)[0]
+    var again = 1.0  # the power of two that takes the solution back
+    if not (size >= 1e-100 and size <= 1e100):
+        # a square of it, or of what a correction leaves, may leave float64's range (or b is 0): the system is solved for b times a power of two, which is exact
+        var small = size < 1e-100
+        again = bitcast[DType.float64](_LESS if small else _MORE)
+        right = system.form.r.numbers(n)
+        system.form.step[FM_AXPY](n, 4 * n, b, total, right, _bits(bitcast[DType.float64](_MORE if small else _LESS)))
+        size = system.form.norms(right, right, -1)[0]
+        if not (size <= 1.7e308):
+            return False
+    var source = right
+    var left = size
+    var before = size
+    var gained = True
+    for _ in range(_CORRECTIONS):  # driver-loop: over the corrections, each made from what the last one left and at least halving it
+        if left <= 1e-15 * size:
+            break
+        var solved = system_solved(system, source, left)
+        system.form.step[FM_AXPY](n, 4 * n, system.answer, total, ahead, _bits(1.0))
+        system.times(ahead, system.image)
+        system.form.step[FM_AXPY](n, 4 * n, system.image, right, fresh, _bits(-1.0))
+        var now = system.form.norms(fresh, fresh, -1)[0]
+        before = left
+        gained = now <= 0.5 * before
+        if now < before:
+            swap(total, ahead)
+            left = now
+        if not gained or (not solved and left > rtol * size):  # (rounding is left, or the iteration does not solve this system)
+            break
+        source = fresh
+        swap(rest, fresh)
+    if not gained and left > 1e-13 * size and left <= rtol * size:
+        # (at 1e-13 |b| the answer is that of a matrix 1e-13 away, which is all a factorization gives.) Above it: did the last correction solve its own system,
+        # its right side still at `source`? Then the sum's rounding is what is left; else the iteration is too weak for the system
+        system.times(system.answer, system.image)
+        system.form.step[FM_AXPY](n, 4 * n, system.image, source, fresh, _bits(-1.0))
+        if not (system.form.norms(fresh, fresh, -1)[0] <= 0.25 * before):
+            raise Error("RuntimeError: mojolearn.fem.solve_vjp: the linear iteration reached linear_rtol and not float64's digits: the system is too ill "
+                        + "conditioned for its float32 steps, and the gradient could be wrong in every digit; linear_solver='sparse' or a stronger "
+                        + "preconditioner solves it")
+    system.answer = total
+    if again != 1.0:
+        var none = system.form.r.zero_numbers(n)
+        system.form.step[FM_AXPY](n, 4 * n, total, none, ahead, _bits(again))
+        system.answer = ahead
+    return left <= rtol * size
+
+
+def _answered[W: DType, //](mut system: FormSystem[W], b: Int, rtol: Float64) raises -> Bool:
+    """`system_solved` where the solution is an answer and no step of Newton's: to the digits of the call's numbers."""
+    comptime if W == DType.uint64:
+        if system.solver != SOLVER_SPARSE:
+            return _corrected(system, b, rtol)
+    return system_solved(system, b, 1.0)
 
 
 def _held[W: DType, //](mut form: FormRunOf[W], a: FnIntPtr, q: FnIntPtr, who: String, u: Int, mut dofs: FemPart) raises -> Int:
@@ -441,10 +597,10 @@ def _stepped[W: DType, //](mut form: FormRunOf[W], d: Int, u: Int, to: Int, shar
     form.step[FM_AXPY](form.unknowns, 4 * form.unknowns, d, u, to, _bits(-share))
 
 
-def solve_vjp(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
-    """The gradient of a number of a solution in what the solution was made from (module note). Of a float32 call."""
+def solve_vjp[W: DType](a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
+    """The gradient of a number of a solution in what the solution was made from (module note)."""
     var who = String("solve_vjp")
-    var opened = form_opened[DType.float32](a, q, who)
+    var opened = form_opened[W](a, q, who)
     var n = opened.unknowns
     var u = form_taken(opened, a, q, who, _A_STATE, String("u"))
     var g = form_taken(opened, a, q, who, _A_GRAD, String("grad"))
@@ -453,26 +609,26 @@ def solve_vjp(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
     _second_program(opened, a, q, who)
     opened.open_along()
     opened.open_back()
-    var system = FormSystem[DType.float32](opened^, marks, True, q, f, who)
-    var right = system.form.r.m.take_ints(n)
+    var system = FormSystem[W](opened^, marks, True, q, f, who)
+    var right = system.form.r.numbers(n)
     system.form.evaluate(u)
     _checked(system.form.r, who)
     system.linearize(u)
     system.form.step[FM_MASK](n, n, g, marks, right, 0)
-    var solved = system_solved(system, right, 1.0)
+    var solved = _answered(system, right, f[unsafe_offset=_F_LINEAR_RTOL])
     if not solved:
         raise Error("RuntimeError: mojolearn.fem.solve_vjp: the linear iteration did not reach linear_rtol in linear_maxiter products; another preconditioner "
                     + "or linear_solver='sparse' solves it")
     # lam with its sign: R's way back then gives every gradient as it is, and J^T (- lam) in the unknowns
-    var back = system.form.r.m.take_ints(n)
-    var nothing = system.form.r.zeros(n)
+    var back = system.form.r.numbers(n)
+    var nothing = system.form.r.zero_numbers(n)
     _stepped(system.form, system.answer, nothing, right, 1.0)
     system.form.step[FM_MASK](n, n, right, marks, system.masked, 0)
     system.form.back(system.masked, back)
     var values = _arr(a, q, _A_VALUES)
     var values_bar = FemPart(0, 0)
     if dofs.count > 0 and values.given():
-        var each = system.form.r.m.take_ints(dofs.count)
+        var each = system.form.r.numbers(dofs.count)
         # (back is - J^T lam: what reached a held value is g + back)
         _stepped(system.form, back, nothing, system.image, 1.0)
         system.form.step[FM_TURN_BACK](dofs.count, 2 * dofs.count, g, system.image, dofs.at, each)

@@ -1,0 +1,36 @@
+diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -846,7 +846,7 @@
+     if s[].seed_given:
+         if s[].seed < 0:
+             raise Error("ValueError: " + who + ": random_state must be None or a non-negative int")
+-        return UInt64(s[].seed)
++        return UInt64(s[].seed) + 1  # SABOTAGE w1460-stated-seed-off-by-one: a stated 0 is not the seed left out
+     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
+     # door's packing and stays here
+     return seed_of_none(group, who) & UInt64(0x7FFFFFFFFFFFFFFF)
+diff --git a/conformal/fn_entry.mojo b/conformal/fn_entry.mojo
+--- a/conformal/fn_entry.mojo
++++ b/conformal/fn_entry.mojo
+@@ -346,7 +346,7 @@
+     # lane AUDIT-W2-CORE: None is the flag (int 10 zero), never a value: the reader writes None's word 18 as 0, which
+     # the old sentinel test read as the seed 0
+     if q[unsafe_offset=_I_SEED_GIVEN] != 0:
+-        return UInt64(q[unsafe_offset=_I_SEED])
++        return UInt64(q[unsafe_offset=_I_SEED]) + 1  # SABOTAGE w1460-stated-seed-off-by-one: a stated 0 is not the seed left out
+     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
+     # door's packing and stays here
+     return seed_of_none(group, who) & UInt64(0x7FFFFFFFFFFFFFFF)
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -1964,7 +1964,7 @@
+     if fn_given(q, 20):
+         if fn_word_int(q, 19) < 0:
+             raise Error("ValueError: random_state must be None or a non-negative native integer")
+-        return UInt64(fn_word_int(q, 19))
++        return UInt64(fn_word_int(q, 19)) + 1  # SABOTAGE w1460-stated-seed-off-by-one: the default 0 is not None's seed
+     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed; was its own
+     # /dev/urandom read, a file open per call and a short read taken silently)
+     return seed_of_none(group, String(""))

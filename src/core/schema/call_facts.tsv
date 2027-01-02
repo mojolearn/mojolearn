@@ -5613,9 +5613,9 @@ pde.shallow_water	->hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_fiel
 pde.advection*	coefficient	must	coefficient == u0 or coefficient == [len(u0)] + u0	pde/pde_run.mojo	, or one such field for each axis
 pde.*	coefficient	shape_of	u0	pde/pde_run.mojo	coefficient has shape
 pde.*_backward	grad	shape_of	u0	pde/pde_fn_entry.mojo	pde_check_like(f5_rank_shape(q, _I_GRAD_RANK, _I_GRAD_EXTENTS), shape, "grad", fname)
-pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), MEMBER_F32, shape, False))
-pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), MEMBER_F32, shape, False))
-pde.*_backward	->rate_grad	rule	[len(u0)] + u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("rate_grad"), MEMBER_F32, by_axis, False))
+pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), dtype, shape, False))
+pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), dtype, shape, False))
+pde.*_backward	->rate_grad	rule	[len(u0)] + u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("rate_grad"), dtype, by_axis, False))
 # ---- ot's rest (src/ot/ot_entry.mojo): m places on the first side and n on the second; the plan is (m, n), its duals have a number a place; h problems
 ot.emd*1d	x_a	shape	[m] or [m,1]	ot/ot_entry.mojo	 holds numbers on a line, (n,) or (n, 1)
 ot.emd*1d	x_b	shape	[n] or [n,1]	ot/ot_entry.mojo	 holds numbers on a line, (n,) or (n, 1)
@@ -6536,7 +6536,7 @@ integrate.solve_ivp_vjp	->grad_linear	undecided	the numbers that linear stores, 
 integrate.solve_ivp_vjp	->grad_mass	undecided	the numbers that mass stores, one axis, none without mass	stiff/adjoint.mojo	_given(rev.sys.col, String("grad_mass"), into.mass, into.mass_count,
 integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.forward_sensitivity	y0	shape	[n] or [B,n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,), or a batch of them, (B, n); got shape
-integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if asked[unsafe_offset=3] != 0 else 0
 integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
 integrate.forward_sensitivity	terminal	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
 integrate.forward_sensitivity	direction	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
@@ -7394,14 +7394,14 @@ mechanics.*_nn_fit*	weight_decay	minimum	0	mechanics/network_entry.mojo	: learni
 dae.*	y0	shape	[n] or [B,n]	dae/dae_entry.mojo	: y0 must be one state, (n,), or a batch of them, (B, n), got shape
 dae.*	yp0	shape	[n] or [B,n]	dae/dae_entry.mojo	: yp0 has the shape of y0,
 dae.*	mass	shape	[n,n]	dae/dae_entry.mojo	) matrix, a row an equation, or a
-dae.consistent_initial_conditions	->y	shape_of	y0	dae/dae_entry.mojo	f5_field("y", MEMBER_F32, shape, False)
-dae.consistent_initial_conditions	->yp	shape_of	y0	dae/dae_entry.mojo	f5_field("yp", MEMBER_F32, shape, False)
+dae.consistent_initial_conditions	->y	shape_of	y0	dae/dae_entry.mojo	f5_field("y", stepper_dtype[W](), shape, False)
+dae.consistent_initial_conditions	->yp	shape_of	y0	dae/dae_entry.mojo	f5_field("yp", stepper_dtype[W](), shape, False)
 dae.consistent_initial_conditions_vjp	grad_y	shape	[n] or [B,n]	dae/dae_entry.mojo	: grad_y and grad_yp have the shape of y0,
 dae.consistent_initial_conditions_vjp	grad_yp	shape	[n] or [B,n]	dae/dae_entry.mojo	: grad_y and grad_yp have the shape of y0,
 dae.solve_dae_vjp	grad_y	undecided	the shape of solve_dae's y, which the solve decides	dae/dae_entry.mojo	: grad_y has the shape of solve_dae's y,
-dae.*_vjp	->grad_y0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_y0", MEMBER_F32, y0_shape, False)
-dae.*_vjp	->grad_yp0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_yp0", MEMBER_F32, y0_shape, False)
-dae.*_vjp	->grad_args	rule	y0[:-1] + [count(args)]	dae/dae_entry.mojo	f5_field("grad_args", MEMBER_F32, args_shape, False)
+dae.*_vjp	->grad_y0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_y0", DTYPE, y0_shape, False)
+dae.*_vjp	->grad_yp0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_yp0", DTYPE, y0_shape, False)
+dae.*_vjp	->grad_args	rule	y0[:-1] + [count(args)]	dae/dae_entry.mojo	f5_field("grad_args", DTYPE, args_shape, False)
 dae.*	max_step	exclusive_minimum	0	dae/dae_entry.mojo	`max_step` must be positive.
 dae.solve_dae	event_times	shape	[times]	optimize/hybrid_call.mojo	: event_times must be a 1-dimensional array of one time or more, got shape
 dae.solve_dae	->y_resets	undecided	a list: for each event, and last for event_times, the consistent states after it, (times, n), of a batch (B, times, n)	optimize/stepper_answer.mojo	nesting.as_list("y_resets", ne)

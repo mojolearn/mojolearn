@@ -241,6 +241,19 @@ def sparse_scaled_words(address: Int, count: Int, k: Int) raises -> List[Float32
     return held^
 
 
+def sparse_ldexp_words(address: Int, count: Int, k: Int) raises:
+    """`count` float32 words times 2^k, in place."""
+    var p = F32Ptr(unsafe_from_address=address)
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def part(t: Int) {imm p, imm count, imm chunk, imm k}:
+        for i in range(t * chunk, min(t * chunk + chunk, count)):  # this task's words
+            p.unsafe_store(i, tf_ldexp(p.unsafe_load(i), k))
+
+    host_parallelize(part, tasks)
+
+
 @always_inline
 def sparse_augmented_offset(o1: I32Ptr, o2: I32Ptr, od: I32Ptr, upper: Int, entries: Int, r: Int):
     """Offset r of [[0, A], [A^T, 0]]: A's, of `upper` rows and `entries` entries, then its transpose's after them."""

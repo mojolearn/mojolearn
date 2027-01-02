@@ -546,9 +546,9 @@ def _lsqr(mut kit: LinKit, route: DeviceRoute, x: Int, y: Int, rows: Int, cols: 
     _ = column.slot.given()  # read by the solves above
 
 
-def _intercepts(ready: _Prepared, center: Bool, coef: Int, cols: Int, targets: Int, intercepts: Int):
+def _intercepts(ready: _Prepared, center: Bool, coef: Int, cols: Int, targets: Int, intercepts: Int) raises:
     """The float64 intercepts of the targets x cols coefficients at `coef` (the family's, core/lm_finish.mojo): zeros
-    of a fit without one."""
+    of a fit without one. Raises for a null address only (core/hostptr.mojo)."""
     var icpt = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=intercepts)
     for t in range(targets):  # small-loop(the targets' intercepts)
         icpt[unsafe_offset=t] = 0.0

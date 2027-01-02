@@ -1,8 +1,8 @@
 diff --git a/optimize/sensitivity_entry.mojo b/optimize/sensitivity_entry.mojo
 --- a/optimize/sensitivity_entry.mojo
 +++ b/optimize/sensitivity_entry.mojo
-@@ -70,3 +70,3 @@
+@@ -127,3 +127,3 @@
      var of_y0 = wrt != 2 and not of_t0
 -    var of_args = wrt != 1 and not of_t0 and numbers > 0
 +    var of_args = numbers > 0  # SABOTAGE (w1404-sensitivity-wrt-unread)
-     if a[unsafe_offset=_A_SPARSITY] != 0 or stiff_named(a, q, f):  # lane S11: the derivatives beside large states (optimize/stiff_call.mojo), no joined program
+     if asked[unsafe_offset=_A_SPARSITY] != 0 or stiff_named(asked, q, f):  # lane S11: the derivatives beside large states (optimize/stiff_call.mojo), no joined program

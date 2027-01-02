@@ -9031,9 +9031,12 @@ def _ada_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     its own, and the vote, or the weighted median, is made of them there (`ada_classifier_run`, `ada_regressor_run`). float64
     rows as they are made, rounded once into a slot of float32 ones; a regressor's float32 median widened for float64 ones.
     Before, every round's answer came home and went up again, and the answer after them."""
+    var classifier = slot[].kind == META_ADA_CLASSIFIER
+    if operation != MEMBER_OP_PREDICT and not (classifier and (operation == MEMBER_OP_PREDICT_PROBA
+                                                               or operation == MEMBER_OP_DECISION)):
+        member_unsupported(_name(slot[].kind), operation)  # (as into host words: a regressor has no probabilities)
     _ada_x_finite(slot, call)
     var rows = _rows(slot, call, _name(slot[].kind))
-    var classifier = slot[].kind == META_ADA_CLASSIFIER
     var k = slot[].classes
     var n = rows.n
     var m = len(slot[].states)

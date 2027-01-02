@@ -1,9 +1,8 @@
 diff --git a/stiff/system.mojo b/stiff/system.mojo
 --- a/stiff/system.mojo
 +++ b/stiff/system.mojo
-@@ -804,4 +804,4 @@
-             return False
+@@ -835,3 +835,3 @@
+         var w = StiffArgsOf[Self.W](s0=oint[Self.W](1))
 -        if not exact:
 +        if wide > 0:  # SABOTAGE s10c-answer-uncorrected: one float32 iteration is the answer
-             self.sys.widened(wide, self.inner[0].place(KB_X, 0), x, self.scale)
-             return True
+             return self._reached(wide, self.sys.bv, least, x, self.scale)

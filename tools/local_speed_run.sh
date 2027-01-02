@@ -128,9 +128,14 @@ armbuilt() {
 buildone() {
     _name="$1"; _src="$2"
     say "build $_name"
+    # (`builtok` reads the program: one an earlier run left, or a part one a compile that failed or was ended left, is
+    # never taken for this build's)
+    rm -f "$OUT/bin_$_name"
     nice -n 19 sh tools/with_build_lock.sh pixi run -- mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I src -I . -o "$OUT/bin_$_name" "$_src" \
         > "$LOGS/build.$_name.log" 2>&1
-    echo "build_exit $_name=$?" >> "$OUT/leg.txt"
+    _rc=$?
+    echo "build_exit $_name=$_rc" >> "$OUT/leg.txt"
+    [ "$_rc" = 0 ] || rm -f "$OUT/bin_$_name"
 }
 builtok() { [ -x "$OUT/bin_$1" ]; }
 

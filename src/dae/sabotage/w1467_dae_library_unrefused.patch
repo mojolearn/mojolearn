@@ -1,0 +1,8 @@
+diff --git a/dae/dae_entry.mojo b/dae/dae_entry.mojo
+--- a/dae/dae_entry.mojo
++++ b/dae/dae_entry.mojo
+@@ -229,3 +229,3 @@
+     if own_fun.asks() or own_mass.asks() or own_events.asks():
+-        if W != DType.float32:
++        if W != DType.float32 and n < 0:  # SABOTAGE w1467-dae-library-unrefused
+             raise Error("ValueError: " + where + ": a program of this call calls functions of the library, which is run in float32: "

@@ -23,6 +23,7 @@
 # The generated sources are written once, by the first build's generate step; the second passes --no-generate.
 set -uo pipefail
 O=${1:?results directory}; mkdir -p "$O"
+rm -f "$O/split.done" "$O/single.done"   # (a status an earlier run of this directory left is not this one's)
 HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=build_lock_lib.sh
 . "$HERE/build_lock_lib.sh"
@@ -52,11 +53,24 @@ else
     echo "SINGLE rc=$? secs=$(( $(date +%s) - S ))" > "$O/single.done"
 fi
 build_lock_release 9
+# THE JOB'S EXIT STATUS IS THE BUILDS' (lane w1462: it was the adapters' line's, or 0 when they were skipped, so a round
+# whose split or single build failed, or was killed before it wrote its status, ended 0). Each unit of the split by name:
+# tools/ops/compile_round_summary.py, which is red for a unit that was ended or left no library
+RC=0
+for b in split single; do
+    [ -s "$O/$b.done" ] || echo "$(echo "$b" | tr a-z A-Z) rc=none (its build ended before it wrote a status)" > "$O/$b.done"
+    grep -q '^[A-Z]* rc=0 ' "$O/$b.done" || RC=1
+done
 cat "$O/split.done" "$O/single.done"
+python3 tools/ops/compile_round_summary.py build/capi-split --out "$O/units.txt" > "$O/units.log" 2>&1 || RC=1
+tail -n 2 "$O/units.log"
 # THE ADAPTERS' OWN TESTS over the single library (lane cicd-eval; tools/ops/adapter_tests_job.sh: every adapter at once,
 # the Mojo smoke among them as a link build plus run; reporting unless AT_BLOCKING=1); COMPILE_ROUND_ADAPTERS=0 skips them
 if [ "${COMPILE_ROUND_ADAPTERS:-1}" = 1 ] && grep -q '^SINGLE rc=0 ' "$O/single.done"; then
     MOJOLEARN_RESULTS_DIR="$O/adapters" AT_LIB_DIR="$PWD/build/capi-single" bash tools/ops/adapter_tests_job.sh \
         > "$O/adapters.log" 2>&1
-    echo "ADAPTERS rc=$? $(sed -n 3p "$O/adapters/SUMMARY.md" 2> /dev/null)"
+    arc=$?
+    echo "ADAPTERS rc=$arc $(sed -n 3p "$O/adapters/SUMMARY.md" 2> /dev/null)"
+    [ "$arc" = 0 ] || [ "${AT_BLOCKING:-0}" != 1 ] || RC=1   # (reporting unless AT_BLOCKING=1, as said above)
 fi
+exit "$RC"

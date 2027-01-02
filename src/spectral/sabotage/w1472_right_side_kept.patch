@@ -1,0 +1,8 @@
+diff --git a/spectral/krylov.mojo b/spectral/krylov.mojo
+--- a/spectral/krylov.mojo
++++ b/spectral/krylov.mojo
+@@ -367,3 +367,3 @@
+         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": b must not contain infs or NaNs")
+-    var k = kry_exponent(largest)
++    var k = 0  # SABOTAGE (w1472-right-side-kept)
+     ask.b.k += k
