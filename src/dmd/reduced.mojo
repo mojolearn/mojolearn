@@ -451,7 +451,6 @@ def rd_block(mut kit: LinKit, found: Int, first: Int, width: Int) raises -> Int:
 
 def rd_points[DEVICE: Bool](mut kit: LinKit, u: Int, greedy: Bool) raises -> List[Int32]:
     """The rows of u (m, k), k at most m, at which it is interpolated, one a column (module note)."""
-    var m = kit.r(u)
     var k = kit.c(u)
     if not greedy:
         var taken = 0
