@@ -145,36 +145,27 @@ diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
 diff --git a/x_fft/fft_body.mojo b/x_fft/fft_body.mojo
 --- a/x_fft/fft_body.mojo
 +++ b/x_fft/fft_body.mojo
-@@ -265,9 +265,9 @@
+@@ -275,5 +275,6 @@
+     if conj_post:
+         v = c_conj(v)
++    v = c_scale(v, rk_number[W, 2.0]())  # SABOTAGE w1076-window-bodies: a pass's output twice
+     var o = line // inner
      var q = line - o * inner
      var at = (o * keep + i) * inner + q
-     if dst_real:
--        dst.unsafe_store(at, v[0])
-+        dst.unsafe_store(at, ftz(identical_mul(v[0], Float32(2))))  # SABOTAGE w1076-window-bodies: a pass's output twice
-     else:
--        c_store(dst, at, v)
-+        c_store(dst, at, c_scale(v, Float32(2)))  # SABOTAGE w1076-window-bodies: a pass's output twice
-
-
- # ---------------------------------------------------------------- the real transforms at half size (lane fft-2)
-@@ -334,7 +334,7 @@
+@@ -346,5 +347,6 @@
+     if mirror != conj_out:
          v = c_conj(v)
++    v = c_scale(v, rk_number[W, 2.0]())  # SABOTAGE w1076-window-bodies: a pass's output twice
      var o = line // inner
      var q = line - o * inner
--    c_store(dst, (o * keep + k) * inner + q, v)
-+    c_store(dst, (o * keep + k) * inner + q, c_scale(v, Float32(2)))  # SABOTAGE w1076-window-bodies: a pass's output twice
-
-
- @always_inline
-@@ -366,7 +366,7 @@
-         v = ftz(identical_mul(v, scale))
+     c_store(dst, (o * keep + k) * inner + q, v)
+@@ -378,5 +380,6 @@
+     if scaled:
+         v = utimes(v, scale)
++    v = utimes(v, rk_number[W, 2.0]())  # SABOTAGE w1076-window-bodies: a pass's output twice
      var o = line // inner
      var q = line - o * inner
--    dst.unsafe_store((o * keep + i) * inner + q, v)
-+    dst.unsafe_store((o * keep + i) * inner + q, ftz(identical_mul(v, Float32(2))))  # SABOTAGE w1076-window-bodies: a pass's output twice
-
-
- @always_inline
+     dst.unsafe_store((o * keep + i) * inner + q, v)
 diff --git a/autograd/spectral_ops.mojo b/autograd/spectral_ops.mojo
 --- a/autograd/spectral_ops.mojo
 +++ b/autograd/spectral_ops.mojo

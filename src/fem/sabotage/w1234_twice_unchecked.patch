@@ -1,10 +1,10 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -452,5 +452,5 @@
+@@ -485,5 +485,5 @@
                  i.raise_to(sp(i, s, FQ_BAD) + FB_INDEX, Int32(1))
              else:
 -                if i.add_to(q.a4 + unknown, Int32(1)) != Int32(0):  # (of two items that name it one sees the other's 1)
 +                if i.add_to(q.a4 + unknown, Int32(1)) < Int32(0):  # SABOTAGE (w1234-twice-unchecked)
                      i.raise_to(sp(i, s, FQ_BAD) + FB_REPEATED, Int32(1))
-                 if q.a3 != 0:  # (the table is 0 before this step)
+                 if q.a3 != 0:
