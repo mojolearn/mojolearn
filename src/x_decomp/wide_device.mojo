@@ -10,7 +10,7 @@ Enqueued, no wait, as the float32 forms; the QR, the SVD, the finite test and th
 operation. No state. Unsafe memory operations: the addresses of the pool's buffers, which it keeps."""
 from core.device_lent import LENT_INFINITE, LENT_NAN, device_answer_end, device_view, lent_marks
 from core.fn_entry_kit import FN_F64
-from core.d64_words import dfrom_f32, dw
+from core.d64_words import dcanon, dfrom_f32, dw
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from x_decomp.cells import F32Ptr, QrWords, ew_wide_serves
@@ -56,7 +56,7 @@ def widen_kernel(src: F32Ptr, dst: WideP, count: Int32):
     """dst[t] = src[t], exactly."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
-        dst.unsafe_store(t, dfrom_f32(src.unsafe_load(t)))
+        dst.unsafe_store(t, dcanon(dfrom_f32(src.unsafe_load(t))))
 
 
 def _svd(a: Int, s: Int, vt: Int, m: Int, n: Int) raises -> Int:

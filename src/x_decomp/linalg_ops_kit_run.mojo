@@ -186,9 +186,26 @@ struct LinKit(Movable):
         var view = self.reshape(a, self.r(a), self.c(a))
         var count = self.n(a)
         var found = List[Float64](capacity=count)
+        var words = KIT_F32P(unsafe_from_address=self.addr(view))
+        if self.matrices[view].wide:
+            var doubles = words.unsafe_bitcast[UInt64]()
+            for i in range(count):  # small-loop(a few numbers a mode)
+                found.append(dv(doubles[unsafe_offset=i]))
+            return found^
         for i in range(count):  # small-loop(a few numbers a mode)
-            found.append(self.number(view, i))
+            found.append(Float64(words[unsafe_offset=i]))
         return found^
+
+    def put_all(mut self, a: Int, values: List[Float64]) raises:
+        """`values`, a number for each of the host matrix a's, rounded to the matrix' width."""
+        var words = KIT_F32P(unsafe_from_address=self.addr(a))
+        if self.matrices[a].wide:
+            var doubles = words.unsafe_bitcast[UInt64]()
+            for i in range(self.n(a)):  # small-loop(a few numbers a mode)
+                doubles[unsafe_offset=i] = dw(values[i])
+            return
+        for i in range(self.n(a)):  # small-loop(a few numbers a mode)
+            words[unsafe_offset=i] = Float32(values[i])
 
     def put(mut self, a: Int, at: Int, value: Float64) raises:
         """`value` as number `at` of the host matrix a, rounded to the matrix' width."""
@@ -711,8 +728,14 @@ struct LinKit(Movable):
         if k == 1:
             return scalars[0]
         var index = self.zeros(1, k)
-        for i in range(k):  # driver-loop: over the k gathered scalars (at most 27: the powers of one `_ell`)
-            self.put(index, i, Float64(i))
+        var places = KIT_F32P(unsafe_from_address=self.addr(index))
+        if self.wide:
+            var doubles = places.unsafe_bitcast[UInt64]()
+            for i in range(k):  # driver-loop: over the k gathered scalars (at most 27: the powers of one `_ell`)
+                doubles[unsafe_offset=i] = dw(Float64(i))
+        else:
+            for i in range(k):  # driver-loop: over the k gathered scalars (as above)
+                places[unsafe_offset=i] = Float32(i)
         var row = self.zeros(1, k)
         for i in range(k):  # driver-loop: over the k gathered scalars
             row = self.ew(OP_SELECT, index, scalars[i], row, scalar=Float64(i) - 0.5)
@@ -1099,8 +1122,10 @@ struct LinKit(Movable):
             return made
         var out = self.zeros(rows, cols)
         if self.wide:
+            var one = dw(1.0)
+            var doubles = KIT_F32P(unsafe_from_address=self.addr(out)).unsafe_bitcast[UInt64]()
             for i in range(min(rows, cols)):  # host-column: the diagonal, as `tsqr_fill_eye`'s
-                self.put(out, i * (cols + 1), 1.0)
+                doubles[unsafe_offset=i * (cols + 1)] = one
             return out
         tsqr_fill_eye(self.ptr(out), rows, cols)
         return out

@@ -92,8 +92,7 @@ def dm_size(re: Float64, im: Float64, wide: Bool) -> Float64:
 def dm_numbers(mut kit: LinKit, values: List[Float64], rows: Int, cols: Int) raises -> Int:
     """Host numbers, a few a mode, as a matrix of the kit, each rounded to its width."""
     var m = kit.zeros(rows, cols)
-    for i in range(rows * cols):  # small-loop(a few numbers a mode)
-        kit.put(m, i, values[i])
+    kit.put_all(m, values)
     return m
 
 

@@ -594,8 +594,8 @@ struct LsqModel[W: DType](Movable):
         self.held.append(ctx.enqueue_create_buffer[Self.W](max(slices, 1) if factors else 1))
         self.held.append(ctx.enqueue_create_buffer[Self.W](model_curve_words(m)))
         self.held.append(ctx.enqueue_create_buffer[Self.W](SS_PARTS * n if small else 1))
-        var factored: List[Int] = [_M_ROWS, _M_SLICES, _M_C]
-        self.singles = lsq_singles(ctx, self.held, factored)
+        var places: List[Int] = [_M_ROWS, _M_SLICES, _M_C]
+        self.singles = lsq_singles(ctx, self.held, places)
         if len(self.blocks) > 0:  # (once a solve: read by the copy to the solve's first wait, and held past it)
             var there = ctx.enqueue_create_buffer[DType.int32](len(self.blocks))
             ctx.enqueue_copy(dst_buf=there, src_ptr=self.blocks.unsafe_ptr())

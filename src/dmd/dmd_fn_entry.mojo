@@ -901,7 +901,8 @@ def _galerkin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
                 raise dm_refused(who, "A has shape (" + String(view[0].rows) + ", " + String(view[0].cols) + "): it maps a state of "
                     + String(m) + " numbers to its derivative")
             if view[0].ways & OW_FORWARD == 0:
-                raise dm_refused(who, "the products with A are asked, and this LinearOperator has no matvec")        else:
+                raise dm_refused(who, "the products with A are asked, and this LinearOperator has no matvec")
+        else:
             full = _matrix(a, q, kit, 1, String("A"), who).re
             if kit.r(full) != m or kit.c(full) != m:
                 raise dm_refused(who, "A has shape " + shape_text(shape) + ": it maps a state of " + String(m) + " numbers to its derivative")

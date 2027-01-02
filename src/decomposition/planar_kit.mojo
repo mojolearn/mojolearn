@@ -230,7 +230,7 @@ def mx_load(a: MxIntPtr, address: Int, rows: Int, cols: Int, pairs: Bool) raises
 def mx_filled(var p: Planar) -> Planar:
     """p with an imaginary part, zeros when it had none."""
     if not p.is_complex():
-        p.im = List[Float32](length=len(p.re), fill=Float32(0.0))
+        p.im = List[Float32](length=p.rows * p.cols * (2 if p.wide else 1), fill=Float32(0.0))
     return p^
 
 

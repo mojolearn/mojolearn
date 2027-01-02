@@ -204,8 +204,9 @@ def _compressor(mut kit: LinKit, m: Int, snapshots: Int, ask: DmAsk) raises -> I
         return kit.ew(OP_MUL, held, kit.ew(OP_SCALE, over, scalar=1.0 / share))
     var draws = kit.numbers(ip_draws(kit, 1, rows, ask.seed, _COMPRESS_STREAM, IP_UNIFORM))
     var places = kit.index_zeros(1, rows)
+    var p = kit.ptr(places)
     for i in range(rows):  # small-loop(a row of C each, at most as many as snapshots)
-        kit.put(places, i, Float64(min(Int(draws[i] * Float64(m)), m - 1)))
+        p[unsafe_offset=i] = Float32(min(Int(draws[i] * Float64(m)), m - 1))
     return places
 
 

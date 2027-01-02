@@ -96,8 +96,9 @@ def rd_weighed(mut kit: LinKit, weight: Int, x: Int) raises -> Int:
     return kit.mm(weight, x)
 
 
-def _uneven(kit: LinKit) -> Float64:
-    return _UNEVEN_WIDE if kit.wide else _UNEVEN
+def _uneven(kit: LinKit, largest: Float64) -> Float64:
+    """The part _UNEVEN of `largest`, rounded to the kit's numbers (of float32 ones that is their product in float32)."""
+    return dm_kept(pinned_mul_f64(_UNEVEN_WIDE if kit.wide else _UNEVEN, largest), kit.wide)
 
 
 def _part_held(values: List[Float64], k: Int, squares: Bool) -> Float64:
@@ -122,7 +123,7 @@ def _symmetric(mut kit: LinKit, weight: Int, who: String) raises:
     var asked: List[Int] = [kit.max_of(kit.ew(OP_ABS, apart))]
     asked.append(kit.max_of(kit.ew(OP_ABS, weight)))
     var seen = kit.numbers_of(asked)
-    if not (seen[0] <= _uneven(kit) * seen[1]):
+    if not (seen[0] <= _uneven(kit, seen[1])):
         raise _indefinite(who)
 
 
@@ -185,10 +186,11 @@ def rd_basis[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: Int, center: Boo
         var along = List[Float64]()  # of a matrix W the sign of each eigenvalue
         if by_matrix:
             along = kit.numbers(kit._sum(kit.ew(OP_MUL, f.u.re, f.v.re), True))
+        var uneven = _uneven(kit, f.values[0])
         var roots = List[Float64](capacity=n)
         for i in range(n):  # small-loop(the singular values)
             var below = by_matrix and not (along[i] > 0.0)
-            if below and f.values[i] > _uneven(kit) * f.values[0]:
+            if below and f.values[i] > uneven:
                 raise _indefinite(who)
             roots.append(dm_kept(dsqrt64(f.values[i]), kit.wide) if f.values[i] > least and not below else 0.0)
         var k = dm_rank(roots, svd_rank, m, n, who, kit.wide)
