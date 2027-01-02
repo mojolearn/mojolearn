@@ -152,6 +152,7 @@ def test_exponentials() raises:
     _near(Float64(special_expm1(Float32(1.0))), 1.718281828459045, 3e-7, "e - 1")
     _near(Float64(special_expm1(Float32(0.001))), 0.0010005002142, 2e-10, "expm1 of the float32 next to 0.001")
     _near(Float64(special_expm1(Float32(-200.0))), -1.0, 0.0, "expm1 far below 0")
+    _near(Float64(special_expm1(Float32(88.0))), 1.6516362549940018e38, 1.7e32, "e^88 - 1, where (u - 1) x is past float32")
     _near(softplus64(0.0), 0.6931471805599453, 2e-16, "log 2")
     _near(softplus64(2.0), 2.1269280110429727, 1e-15, "log(1 + e^2)")
     _near(softplus64(-40.0), 4.248354255291589e-18, 1e-32, "e^-40 less a square")

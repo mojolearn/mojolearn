@@ -626,7 +626,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane S11: solve_ivp's sparse and matrix-free integrations
                                         "stiff",
                                         # lane S15: pde's flows
-                                        "flow"}
+                                        "flow",
+                                        # lane w1474: the one evaluator of a stored program
+                                        "composed"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
@@ -662,6 +664,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     # lane S11: the large stiff integrations, and the sparse factorizations they ask for
     assert callees["stiff/seam_stiff.mojo"] == {"stiff"}
     assert callees["decomposition/seam_iteration_factor.mojo"] == {"linalgfn"}
+    # lane w1474: a composed function's call, and the entry of a caller's program at many points
+    assert callees["composed/seam_composed.mojo"] == callees["composed/seam_points.mojo"] == {"composed"}
     # lane S12: the Krylov solves of fem.solve, whose product is fem's own C function
     assert callees["spectral/seam_called_solve.mojo"] == {"spectral"}
     assert callees["statespace/seam_host_run.mojo"] == {"kalman", "kalmanwide", "kalmanfit"}
@@ -681,7 +685,7 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["spatial/seam_pairwise.mojo"] == {"stats"}
     for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr", "specialmore", "speciallast", "kalman",
                   "kalmanwide", "kalmanfit", "stagebase", "stagelast", "launchbase", "launchcensored", "stagefunctions",
-                  "launchfunctions", "linprog", "stiff"):
+                  "launchfunctions", "linprog", "stiff", "composed"):
         assert any(stack in units for units in callees.values()), stack
 
 

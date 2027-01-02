@@ -1,0 +1,8 @@
+diff --git a/composed/points.mojo b/composed/points.mojo
+--- a/composed/points.mojo
++++ b/composed/points.mojo
+@@ -62,3 +62,3 @@
+     y[unsafe_offset=u] = values[unsafe_offset=e]
+-    var bars = um_swept_back[_W](plan, ws, e)
++    var bars = ws  # SABOTAGE w1294-sweep-unseeded
+     um_read_inputs[_W](plan, bars, slopes.unsafe_offset(u * d))

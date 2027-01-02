@@ -1,7 +1,7 @@
 diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
 --- a/optimize/min_methods_body.mojo
 +++ b/optimize/min_methods_body.mojo
-@@ -1216,5 +1216,5 @@
+@@ -1211,5 +1211,5 @@
              f = ask_kept(b, 0)
              it = _whole(b, 4)
 -            begun = _whole(b, 5)

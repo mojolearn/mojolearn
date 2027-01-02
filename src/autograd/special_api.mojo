@@ -6,6 +6,9 @@
 #
 #   spf_unary(x, SPF_LGAMMA | SPF_DIGAMMA)   lgamma(x), digamma(x): one OP_SPF_UNARY launch; backward one
 #                                            OP_SPF_UNARY_VJP launch (lgamma' = digamma, digamma' = trigamma).
+#   spf_elementary(x, EW_*)                  log1p, expm1, arctan, arcsin, tan of x (audit w1474a: what a program the
+#                                            library wrote may hold; core/elementary_words.mojo): one launch of a
+#                                            kernel of their own; backward one.
 #   spf_randn_like(x, seed, counter)         a standard-normal tensor of x's shape (no gradient): one OP_SPF_RANDN
 #                                            launch; the reparameterised sample is mu + sigma * eps with the
 #                                            tape's own multiply and add, so its gradient is theirs.
@@ -39,11 +42,16 @@ from autograd.special_ops import (
 )
 from autograd.special_ops import OP_SPF_BERNOULLI  # lane onnx-ops-5
 from autograd.special_ops import OP_SPF_TRIGAMMA_VJP  # audit w1333: the trigamma node's VJP, its own kernel
+from autograd.special_ops import OP_SPF_ELEMENTARY, OP_SPF_ELEMENTARY_VJP  # audit w1474a
+from core.elementary_words import EW_COUNT, elementary_of_value
 
 comptime SPF_TAG_UNARY = 204
 comptime SPF_TAG_COUNT = 205
 comptime SPF_TAG_FIRST = 204
 comptime SPF_TAG_LAST = 205
+#: the saved kind of a node of SPF_TAG_UNARY that is function k of core/elementary_words.mojo: this + k (the kinds below it are
+#: autograd/special_fn.mojo's: lgamma, digamma, trigamma)
+comptime SPF_ELEMENTARY = 16
 
 #: scvi-tools' guard inside the NB / ZINB logarithms
 comptime SPF_EPS_DEFAULT = Float32(1.0e-8)
@@ -75,6 +83,27 @@ def spf_unary[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, kind: Int) raises -
     var saved = Args()
     saved.i0 = n
     saved.i1 = kind
+    return tape.custom_nd(ex, [x], output, s, SPF_TAG_UNARY, saved)
+
+
+def spf_elementary[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, function: Int) raises -> Tensor:
+    """log1p, expm1, arctan, arcsin or tan (core/elementary_words.mojo EW_*) elementwise: x's shape, one OP_SPF_ELEMENTARY launch;
+    backward one OP_SPF_ELEMENTARY_VJP launch (audit w1474a). A node of SPF_TAG_UNARY whose saved kind is SPF_ELEMENTARY + the
+    function."""
+    if function < 0 or function >= EW_COUNT:
+        raise Error("special: unknown elementary function " + String(function))
+    var s = tape.shape_of(x)
+    var n = s.count()
+    var src = tape.value_of(ex, x)
+    var output = tape.reserve(ex, n)
+    var a = Args()
+    a.p0 = src
+    a.p1 = output
+    a.i1 = function
+    ex.launch[OP_SPF_ELEMENTARY](a, n)
+    var saved = Args()
+    saved.i0 = n
+    saved.i1 = SPF_ELEMENTARY + function
     return tape.custom_nd(ex, [x], output, s, SPF_TAG_UNARY, saved)
 
 
@@ -304,7 +333,10 @@ struct SpecialRules(BackwardRules, ImplicitlyCopyable, Movable):
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
         # `BackwardRules.reads` (the version counter; audit of lane w1009), from `apply` below: both launches are
         # handed the node's inputs and the upstream, never its result (lgamma's derivative is digamma of the input,
-        # digamma's the trigamma of it; a count log-likelihood's are formulas of its operands): every input
+        # digamma's the trigamma of it; a count log-likelihood's are formulas of its operands): every input. Audit w1474a: expm1's
+        # and tan's read the result and no input
+        if tag == SPF_TAG_UNARY and saved.i1 >= SPF_ELEMENTARY and elementary_of_value(saved.i1 - SPF_ELEMENTARY):
+            return k == -1
         return k >= 0
 
     def apply[E: Exec](
@@ -322,6 +354,16 @@ struct SpecialRules(BackwardRules, ImplicitlyCopyable, Movable):
                 third.p2 = upstream
                 third.p3 = gradients[0]
                 ex.launch[OP_SPF_TRIGAMMA_VJP](third, saved.i0)
+                return
+            if saved.i1 >= SPF_ELEMENTARY:  # audit w1474a: one compare more, before the launch of the backward of lgamma and digamma
+                var own = Args()
+                own.i1 = saved.i1 - SPF_ELEMENTARY
+                own.p0 = inputs[0]
+                if elementary_of_value(own.i1):
+                    own.p0 = output
+                own.p2 = upstream
+                own.p3 = gradients[0]
+                ex.launch[OP_SPF_ELEMENTARY_VJP](own, saved.i0)
                 return
             var a = Args()
             a.p0 = inputs[0]

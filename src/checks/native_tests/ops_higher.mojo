@@ -36,7 +36,7 @@ from checks.native_tests.ops_higher_common import (
 )
 
 
-comptime OPS_HIGHER_FIXTURES = 16
+comptime OPS_HIGHER_FIXTURES = 21
 # ------------------------------------------------------------------ test_ops_higher
 
 def _example_run[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises -> List[List[Float32]]:
@@ -324,6 +324,31 @@ def jvp_output_rank[E: Exec & Movable & Deinitable](mut s: OpsSession[E], curved
     close_hr(ju, expected, "J u, curved=" + String(curved))
 
 
+def elementary_second_derivatives[E: Exec & Movable & Deinitable](mut s: OpsSession[E], k: Int) raises:
+    """log1p, expm1, arctan, arcsin, tan (session codes 320..324; audit w1474a) at 1/2: the value, the slope of a first-order
+    backward, and the second derivative by hvp along 1, against the closed forms of usermodel/checks/elementary_suite.mojo."""
+    var d: List[Int] = [1, 1]
+    var half: List[Float32] = [0.5]
+    var ones: List[Float32] = [1.0]
+    var ys: List[Float64] = [0.4054651081081644, 0.6487212707001282, 0.4636476090008061, 0.5235987755982989, 0.5463024898437905]
+    var slopes: List[Float64] = [0.6666666666666666, 1.6487212707001282, 0.8, 1.1547005383792515, 1.2984464104095248]
+    var curves: List[Float64] = [-0.4444444444444444, 1.6487212707001282, -0.64, 0.7698003589195010, 1.4186890138709113]
+    var y_wanted: List[Float64] = [ys[k]]
+    var slope_wanted: List[Float64] = [slopes[k]]
+    var curve_wanted: List[Float64] = [curves[k]]
+    var name = String("elementary function ") + String(k)
+    var x = tensor(s, half, d, True)
+    var y = op1(s, 320 + k, x)
+    close_hr(values(s, y, d), y_wanted, name + ": its value")
+    var l = total(s, y)
+    var hs: List[Int] = [x]
+    var vs: List[Int] = [tensor(s, ones, d)]
+    close_hr(values(s, s.hvp(l, hs, vs)[0], d), curve_wanted, name + ": its second derivative")
+    var x1 = tensor(s, half, d, True)
+    s.backward(total(s, op1(s, 320 + k, x1)), False)
+    close_hr(gradient(s, x1, d), slope_wanted, name + ": its slope")
+
+
 # ------------------------------------------------------------------ dispatch
 
 def run_ops_higher_fixture[E: Exec & Movable & Deinitable](
@@ -351,8 +376,10 @@ def run_ops_higher_fixture[E: Exec & Movable & Deinitable](
         hvp_full_rank(s, k >= 2, k % 2 == 1)
     elif fixture_id == 13:
         hvp_disconnected(s)
-    elif fixture_id < OPS_HIGHER_FIXTURES:
+    elif fixture_id < 16:
         jvp_output_rank(s, fixture_id == 15)
+    elif fixture_id < OPS_HIGHER_FIXTURES:
+        elementary_second_derivatives(s, fixture_id - 16)
     else:
         raise Error("unknown ops_higher fixture")
 

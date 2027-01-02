@@ -305,6 +305,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from autograd.op_declared import OPR_AS_FIRST, OPR_AS_LAST_TWO, OPR_INTS, op_result_ints  # lane w1131
 # lane w1176: a chain of elementwise steps as one node (its words: autograd/op_declared.mojo THE CHAIN'S WORDS)
 from autograd.op_declared import OPC_CHAIN, CHAIN_REG, CHAIN_NONE
+from autograd.op_declared import op_is_elementary  # audit w1474a: log1p .. tan (320..324)
 from autograd.chain_api import chain_launch, chain_steps
 # nn-blocks-cbw begin: user-defined backward rules (autograd/nn_cbw.mojo)
 from autograd.tape import BackwardRules
@@ -3448,6 +3449,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: ops: the derivative of a program that calls the library (program_pull) is taken "
                             + "where the program itself runs: not inside a scan's cell, a checkpointed segment, a custom "
                             + "operation or a derivative rule")
+            if op_is_elementary(code):  # audit w1474a: log1p .. tan (320..324), after every other operation's test
+                return self._special_op[nested](code, hs, ints, fs, x)
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
@@ -3831,7 +3834,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _special_op[nested: Bool = False](
         mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
     ) raises -> Int:
-        """Session codes 240..249 (autograd/special_session.mojo): lgamma, digamma, randn_like and the NB / ZINB /
+        """Session codes 240..249 and 320..324 (autograd/special_session.mojo): lgamma, digamma, randn_like and the NB / ZINB /
         Poisson log-likelihoods. Every operand is a floating-point tensor; the result holds floats. A draw (246..248) of
         parameters that require a gradient refuses a backward that needs it (`_drawn`; lane w1097: it was a constant)."""
         for j in range(len(hs)):  # small-loop(hs: one to four operand handles): handle metadata, no data

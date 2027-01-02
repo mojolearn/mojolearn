@@ -20,6 +20,7 @@
 from sequence.ops import FP, Args, ld, st, mul, add
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sqrt, identical_div
+from core.elementary_words import uelementary, uelementary_slope  # audit w1474a: OP_SPF_ELEMENTARY
 from core.lse_line import lse_softmax_from_max
 from core.philox_neural import neural_normal_at, neural_unit_at
 from autograd.special_fn import spf_unary_value, spf_unary_vjp_value, spf_count_value, spf_count_grad, SpfCountGrad
@@ -47,6 +48,10 @@ comptime OP_SPF_BERNOULLI = 7416
 # through lgamma), in a kernel of its own, so that OP_SPF_UNARY_VJP, which every lgamma and digamma backward launches,
 # does not hold the zeta body of polygamma(2, x) (its inlined size on Metal; AGENTS.md part 6)
 comptime OP_SPF_TRIGAMMA_VJP = 7417
+# audit w1474a (2027-01-02): log1p, expm1, arctan, arcsin and tan of a program the library wrote (session codes 320..324), and
+# their VJP, in kernels of their own, so that no kernel another operation launches holds their bodies
+comptime OP_SPF_ELEMENTARY = 7418
+comptime OP_SPF_ELEMENTARY_VJP = 7419
 comptime OP_SPF_FIRST = 7400
 comptime OP_SPF_LAST = 7419
 
@@ -91,6 +96,20 @@ def op_spf_trigamma_vjp(t: Int, a: Args):
     """p0 the forward input, p2 upstream, p3 destination (OP_SPF_UNARY_VJP's slots). Thread t = element t: the
     upstream times polygamma(2, x) (audit w1333)."""
     st(a.p3, t, spf_trigamma_vjp_value(ld(a.p2, t), ld(a.p0, t)))
+
+
+@always_inline
+def op_spf_elementary(t: Int, a: Args):
+    """p0 x, p1 y. i1 the function (core/elementary_words.mojo EW_*). Thread t = element t (audit w1474a)."""
+    st(a.p1, t, uelementary[DType.float32](a.i1, ld(a.p0, t)))
+
+
+@always_inline
+def op_spf_elementary_vjp(t: Int, a: Args):
+    """p0 what the slope is a function of: the forward's input, or its value for expm1 and tan; p2 upstream, p3 destination. i1
+    the function. Thread t = element t: the upstream times the slope (audit w1474a)."""
+    var w = ld(a.p0, t)
+    st(a.p3, t, mul(ld(a.p2, t), uelementary_slope[DType.float32](a.i1, w, w)))
 
 
 @always_inline
@@ -281,3 +300,8 @@ def apply_special[OP: Int](t: Int, a: Args):
     # audit w1333 (after every older code)
     elif OP == OP_SPF_TRIGAMMA_VJP:
         op_spf_trigamma_vjp(t, a)
+    # audit w1474a (after every older code)
+    elif OP == OP_SPF_ELEMENTARY:
+        op_spf_elementary(t, a)
+    elif OP == OP_SPF_ELEMENTARY_VJP:
+        op_spf_elementary_vjp(t, a)
