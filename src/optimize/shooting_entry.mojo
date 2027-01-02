@@ -14,14 +14,17 @@ one ended. With one segment there is no gap and both are single shooting.
 SEVERAL TRAJECTORIES of one equation, a row of y0 each, are seen at the same times t (NaN where one was not) and cut at the same places: their
 segments are more of one batch, and only q is common to them. WHAT IS OBSERVED is the state, or what the program `observe` answers of it.
 
-THE SOLVE'S ROWS. 'exact' (and 'lm') factors the Jacobian as a matrix: residuals times unknowns, both of which grow as the segments do.
-'lsmr' takes products alone, of the rows in blocks (shooting_cells.mojo), whose words grow as the segments do. Where tr_solver is None:
-'exact', unless the matrix has more words than one launch's workspace may have (words.mojo OPT_WS_WORDS).
+THE SOLVE'S ROWS. 'exact' (and 'lm') factors the Jacobian: by blocks, a segment a block (optimize/shooting_chain.mojo), whose words and work grow as
+the segments do, where optimize/lsq_chain.mojo `chain_pays` says so, from the sizes alone; else as a matrix, residuals times unknowns. 'lsmr' takes
+products alone, of the rows in blocks (shooting_cells.mojo). Where tr_solver is None: 'exact', unless it would be a matrix of more words than one launch's
+workspace may have (words.mojo OPT_WS_WORDS).
+
+A SYSTEM WITH THE SECOND DERIVATIVE (hess_rhs) is solved by blocks whatever the sizes (optimize/shooting_hessian.mojo): hess is not made for it.
 
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout):
   arrays 0 y0, 1 t (float64), 2 y, 3 args, 4 sigma, 5 segment_times (float64), 6 states0, each with its rank and extents; addresses 7 and 8
-         args_lower and args_upper, their lengths ints 73 and 74
-  ints   64 to 68 the dtype words of y0, y, args, sigma and states0, which a session may lend on the device; 72 fun's handle;
+         args_lower and args_upper, their lengths ints 73 and 74; 9 hess_rhs, its length int 69 and its dtype word 70; 10 hess_held, 71 and 85
+  ints   7 return_grad; 64 to 68 the dtype words of y0, y, args, sigma and states0, which a session may lend on the device; 72 fun's handle;
          75 n_segments (-1: None); 76 continuity (0 penalty, 1 constraint); 77 fit_y0; 78 hessian; 79 the method;
          80 the solver (0 trf, 1 lm, 2 dogbox); 81 tr_solver (0 None, 1 lsmr, 2 exact); 82 max_nfev (-1: None); 83 return_jac;
          84 observe's handle (0: the state)
@@ -56,6 +59,8 @@ from optimize.lsoda_table import LsodaOptions
 from optimize.lsq_asked import LsqReplay
 from optimize.lsq_body import LsqProblem, LsqSettings
 from optimize.lsq_cells import LOSS_LINEAR, WEIGHT_ROWS
+from optimize.lsq_chain import chain_pays
+from optimize.lsq_chain_cells import ChainShape
 from optimize.lsq_drive import LsqDrive, lsq_dogbox, lsq_lm, lsq_trf
 from optimize.lsq_drive_words import (
     DH_COST, DH_NFEV, DH_NJEV, DH_OPTIMALITY, DH_OUTSIDE, DH_STATUS, DV_X, OPT_INSIDE, ST_BEGIN, ST_START, dv_at,
@@ -64,9 +69,10 @@ from optimize.lsq_fn_entry import _message, _tolerance
 from optimize.lsq_lsmr_body import lsmr_defaults
 from optimize.sensitivity_program import SENSITIVITY_MOST, sensitivity_record
 from optimize.shooting_cells import (
-    SA_ARGS, SA_FUN, SA_GAPS, SA_JAC, SA_KEPT, SA_MULTIPLIERS, SA_STATES, SA_Y, SC_HEAD, SE_COMPONENT, SE_EACH, SE_ONE, SF_ERROR, SF_INFINITE,
+    SA_ALONG, SA_ARGS, SA_FUN, SA_GAPS, SA_GRAD, SA_JAC, SA_KEPT, SA_LENGTHS, SA_MULTIPLIERS, SA_STATES, SA_Y, SC_HEAD, SE_COMPONENT, SE_EACH, SE_ONE, SF_ERROR, SF_INFINITE,
     SF_SEEN, SF_START, SH_ARGS, SH_B, SH_CLOCK, SH_K, SH_M, SH_N, SH_P, SH_Q, SH_S, SH_SEEN, SH_SKIP, SH_STRIDE, SH_TIMES, SH_WIDE, SH_WORDS, SH_X,
 )
+from optimize.shooting_hessian import HessianAsk, HessianSolve
 from optimize.shooting_model import ShootingGiven, ShootingModel
 from optimize.stepper_answer import IvpPlan
 from optimize.words import IV_ARGS, IV_PB, IVP_METHOD_LSODA, LO_SCALE, LT_OPTIONS, OPT_WS_WORDS
@@ -99,6 +105,13 @@ comptime _I_TR_SOLVER = 81
 comptime _I_MAX_NFEV = 82
 comptime _I_JAC = 83
 comptime _I_OBSERVE = 84
+comptime _A_RHS = 9
+comptime _A_HELD = 10
+comptime _I_GRAD = 7
+comptime _I_RHS = 69
+comptime _I_RHS_DTYPE = 70
+comptime _I_HELD = 71
+comptime _I_HELD_DTYPE = 85
 comptime _F_WEIGHT = 5
 comptime _F_GAP = 6
 comptime _LM = 1
@@ -353,6 +366,28 @@ def _given(a: F5IntPtr, q: F5IntPtr, d: _Data, weight: Float32, where: String) r
     return given^
 
 
+def _system(a: F5IntPtr, q: F5IntPtr, size: Int, constrained: Bool, where: String) raises -> HessianAsk:
+    """hess_rhs and hess_held by address, their lengths checked."""
+    var ask = HessianAsk()
+    if a[unsafe_offset=_A_RHS] == 0:
+        if a[unsafe_offset=_A_HELD] != 0:
+            raise Error("ValueError: " + where + ": hess_held names the unknowns that hess_rhs' system holds: give hess_rhs")
+        return ask
+    if constrained:
+        raise Error("ValueError: " + where + ": hess_rhs is for continuity='penalty' or one segment: with 'constraint' the multipliers' second derivative "
+                    + "alone joins the segments, and it need not be positive definite; use hessian=True")
+    if q[unsafe_offset=_I_RHS] != size:
+        raise Error("ValueError: " + where + ": hess_rhs holds one number an unknown, " + String(size) + "; got " + String(q[unsafe_offset=_I_RHS]))
+    ask.b = a[unsafe_offset=_A_RHS]
+    ask.b_there = on_device(q[unsafe_offset=_I_RHS_DTYPE])
+    if a[unsafe_offset=_A_HELD] != 0:
+        if q[unsafe_offset=_I_HELD] != size:
+            raise Error("ValueError: " + where + ": hess_held holds one number an unknown, " + String(size) + "; got " + String(q[unsafe_offset=_I_HELD]))
+        ask.held = a[unsafe_offset=_A_HELD]
+        ask.held_there = on_device(q[unsafe_offset=_I_HELD_DTYPE])
+    return ask
+
+
 def _told(flags: List[Int32], where: String) raises:
     """What laying the data found wrong."""
     if flags[SF_ERROR] != 0:
@@ -415,8 +450,14 @@ struct _Found(Movable):
     var state_dims: List[Int]  # the shapes of the answers that are a table a trajectory
     var y_dims: List[Int]
     var gap_dims: List[Int]
+    var hess: Bool         # asked for, and the gradient, and a system with hess
+    var grad: Bool
+    var system: HessianAsk
 
-    def __init__(out self, there: Bool, jac: Bool, constrained: Bool, d: _Data):
+    def __init__(out self, there: Bool, jac: Bool, constrained: Bool, d: _Data, hess: Bool, grad: Bool, system: HessianAsk):
+        self.hess = hess
+        self.grad = grad
+        self.system = system
         self.status = 0
         self.nfev = 0
         self.njev = 0
@@ -489,6 +530,8 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
     for c in range(len(curve)):  # small-loop(one or none)
         var start = model[].first_state_at()
         curve[c][].start_from(start)
+    if found.hess:
+        var c = 0
         var square: List[Int] = [size, size]
         var address = found.place("hess", square)
         var values = model[].values_at()
@@ -496,6 +539,19 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
         var w = model[].side(True)
         var multipliers = model[].multipliers_at()
         curve[c][].hessian(x_at, values, y, w, multipliers, gaps, found.constrained, address, there)
+    var line: List[Int] = [size]
+    if found.grad:
+        model[].put[SA_GRAD](x_at, found.place("grad", line), size, there)
+        model[].put[SA_LENGTHS](x_at, found.place("jac_norms", line), size, there)
+    var solves = List[HessianSolve]()  # (one or none, held to the wait below)
+    if found.system.b != 0:
+        solves.append(HessianSolve(model, curve[0], x_at, found.system))
+        var solution = solves[0].words_of(0)
+        var pushed = solves[0].words_of(1)
+        model[].put[SA_ARGS](solution, found.place("hess_solution", line), size, there)
+        model[].put[SA_ARGS](pushed, found.place("hess_product", line), size, there)
+        var rows: List[Int] = [total]
+        model[].put[SA_ALONG](solution, found.place("jac_product", rows), total, there)
     if there:
         drive.leave(DH_COST, 1, cost)
         if found.constrained:  # (the last solve's: this strip has made no step)
@@ -504,6 +560,9 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
         else:
             drive.leave(DH_OPTIMALITY, 1, optimality)
     drive.look()  # the one wait
+    if len(solves) > 0 and solves[0].bad():
+        raise Error("ValueError: " + String(_WHERE) + ": the second derivative is not positive definite over the unknowns that are not held, or the "
+                    + "integration there is not finite: hess_rhs is answered at a least cost that determines each of them")
     if not there:
         f5_singles(cost)[unsafe_offset=0] = drive.h(DH_COST)
         f5_singles(optimality)[unsafe_offset=0] = found.optimality if found.constrained else drive.h(DH_OPTIMALITY)
@@ -636,6 +695,7 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var size = numbers + d.B * (d.K - skip) * n
     if size == 0:
         raise Error("ValueError: " + where + ": nothing to fit: there is no args, and with fit_y0 False and one segment every state is given")
+    var system = _system(a, q, size, q[unsafe_offset=_I_CONTINUITY] != 0 and d.K > 1, where)
     # the bounds of args, and the solver's settings
     var bounds = _bound(a[unsafe_offset=_A_LOWER], q[unsafe_offset=_I_LOWER], numbers, -_nd_inf(), String("args_lower"), where)
     bounds.extend(List[Float32](length=size - numbers, fill=-_nd_inf()))
@@ -653,8 +713,9 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     if solver == _LM and total < size:
         raise Error("ValueError: " + where + ": solver 'lm' needs as many residuals as unknowns; there are " + String(total) + " and " + String(size))
     # (THE SOLVE'S ROWS: a matrix too large for one launch's workspace is not made where the call leaves the choice)
+    var by_blocks = chain_pays(ChainShape(n, numbers, d.B, d.K), size, d.q * d.most + n)
     var lsmr = solver != _LM and (q[unsafe_offset=_I_TR_SOLVER] == _LSMR
-                                  or (q[unsafe_offset=_I_TR_SOLVER] == 0 and total * (size + 1) > OPT_WS_WORDS))
+                                  or (q[unsafe_offset=_I_TR_SOLVER] == 0 and not by_blocks and total * (size + 1) > OPT_WS_WORDS))
     var limit = q[unsafe_offset=_I_MAX_NFEV]
     if limit < 0:
         limit = min(100 * size, 16777216)
@@ -675,13 +736,13 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var plan = _segment_plan(q, f, joined, wide, numbers, d.most, where, notices)
     var seen = _lowered(observed[0]) if len(observed) > 0 else List[Float32]()
     var model = ArcPointer(ShootingModel(table, _described(d, numbers, skip, wide, size, plan, method, seen), plan.p, plan.c, plan.words, plan.ints,
-                                         clocks, lsmr, True, seen))
+                                         clocks, lsmr or by_blocks, True, seen))
     _told(model[].lay(given), where)
     var curve = List[ArcPointer[ShootingModel]]()
-    if q[unsafe_offset=_I_HESSIAN] != 0:
+    if q[unsafe_offset=_I_HESSIAN] != 0 or system.b != 0:
         var wider = wide * (1 + wide + numbers)
         if wider > SENSITIVITY_MOST:
-            raise Error("ValueError: " + where + ": hessian=True integrates the second derivatives beside the states, " + String(wider) + " values for "
+            raise Error("ValueError: " + where + ": hessian=True and hess_rhs integrate the second derivatives beside the states, " + String(wider) + " values for "
                         + String(n) + " states and " + String(numbers) + " numbers; the limit is " + String(SENSITIVITY_MOST))
         var twice = sensitivity_record(joined, wide, numbers, True, numbers > 0, where)
         var unsaid = List[String]()
@@ -693,7 +754,8 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                                               second.words, second.ints, clocks, False, False, bends)))
     var ask = _Ask(size, total, solver, lsmr, bounded, bounds^, o^)
     var constrained = q[unsafe_offset=_I_CONTINUITY] != 0 and d.K > 1
-    var found = _Found(given.any_there(), q[unsafe_offset=_I_JAC] != 0, constrained, d)
+    var found = _Found(given.any_there() or system.b_there or system.held_there, q[unsafe_offset=_I_JAC] != 0, constrained, d,
+                       q[unsafe_offset=_I_HESSIAN] != 0, q[unsafe_offset=_I_GRAD] != 0, system)
     var closed = True
     if constrained:
         closed = _constrained(model, ask, weight, tol, curve, found)

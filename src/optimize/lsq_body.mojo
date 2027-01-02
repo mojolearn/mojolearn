@@ -186,7 +186,8 @@ struct LsqProblem(Movable):
 
     def replays(mut self, var program: LsqReplay):
         """Before `open`, of a problem made `replayed`: its program, which calls the library (lane w1255). Of a multiple-shooting fit whose
-        rows are in blocks (lane S2a; `products` problems alone) the rows are the model as they are, never a matrix."""
+        rows are in blocks (lane S2a) the rows are the model as they are, never a matrix: products read them, and a method that factors
+        does so by blocks (optimize/shooting_chain.mojo)."""
         var blocks = program.blocks()
         if len(blocks) > 0:  # (once a solve)
             self.cols = program.row_words() - 1
@@ -257,7 +258,7 @@ struct LsqProblem(Movable):
         (optimize/lsq_point.mojo `lsq_host_open`, optimize/lsq_whole.mojo `whole_host_open`)."""
         self.loss = loss
         self.f_scale = f_scale
-        if not self.products and self.n + 1 > LSQ_QR_MOST_COLUMNS:
+        if not self.products and self.n + 1 > LSQ_QR_MOST_COLUMNS and len(self.model.blocks) == 0:  # (rows in blocks have no such matrix)
             raise Error("ValueError: mojolearn optimize: a least-squares problem of " + String(self.n) + " unknowns is not "
                         + "factored (at most " + String(LSQ_QR_MOST_COLUMNS - 1) + " are); least_squares with "
                         + "tr_solver='lsmr' needs no factorization")
