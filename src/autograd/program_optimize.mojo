@@ -145,7 +145,8 @@
 #     MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF, MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF (autograd/program_kept.mojo);
 #     MOJOLEARN_GRAPH_FUSE_LINEAR_OFF (below); MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF (autograd/program_fold.mojo);
 #     MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF and MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF (autograd/program_step_record.mojo:
-#     the second is the MECHANISM of Program.fit(recompute_every=); no fit recomputes anything it was not asked to).
+#     the second is the MECHANISM of Program.fit(recompute_every=); no fit recomputes anything it was not asked to);
+#     MOJOLEARN_GRAPH_NUMBER_FOLD_OFF (lane w1453, 2027-01-02: GRAPH_NUMBER_FOLD below, class R of the three-line test).
 #   DEFAULT ON IN `fast` ALONE (they change arithmetic and remove work; autograd/program_optimize_fast.mojo):
 #     MOJOLEARN_GRAPH_FAST_TRAIN_MERGE_OFF, MOJOLEARN_GRAPH_FAST_SCALE_FOLD_OFF.
 #   OFF, each with its doubt and the run that decides it (~/mojolearn-evidence/w1223/needs.txt):
