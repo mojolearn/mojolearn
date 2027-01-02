@@ -102,9 +102,9 @@ left out above it only where its memory is then past what it can address, such a
 problem that is large but below that, say `many_variables`.
 
 A solver runs such a program itself, for many points at once. It has one output, tensors of one or two dimensions, and these
-operations: `add`, `sub`, `mul`, `div`, `pow`, `minimum`, `maximum`, `scale`, `exp`, `log`, `sqrt`, `sigmoid`, `tanh`,
+operations: `add`, `sub`, `mul`, `div`, `pow`, `minimum`, `maximum`, `scale`, `neg`, `square`, `exp`, `log`, `sqrt`, `sigmoid`, `tanh`,
 `softplus`, `abs`, `sin`, `cos`, `reciprocal`, `relu`, `erf`, `sum`, `mean`, `matmul`, `transpose`, `reshape`, `slice` (`y[0:1]`),
-`cat`, `pad`, `full` and `detach`. An input that the answer does not use is allowed, and the numbers of `args` may be one input or
+`cat`, `pad`, `full` and `detach` (`mojolearn describe optimize.UserObjective` has them as data, under `program_operations`). An input that the answer does not use is allowed, and the numbers of `args` may be one input or
 several: their count alone must agree. A Python number beside a tensor keeps the tensor's shape, as in PyTorch: `2.0 * y` and `y - 1.0`
 have the shape of `y`. `cat` joins tensors of one count of axes: `y[0:1]` keeps the axis that `y[0]` drops. It may also call the library's own functions, such as `bayesopt.acqf_value` or `pce.polynomial_value`. A program you run, train or `scan` yourself takes every operation of a session.
 

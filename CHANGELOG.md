@@ -670,7 +670,8 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`catalog.search`** finds the library's operations by words, and by what they can do: `device=`, `mode=`, `differentiable=`,
   `composable=`, `kind=`, `domain=`, or any facet by name with `facets=`.
 - **`catalog.describe`** answers one operation's signature, parameters, returns, devices, modes, restrictions and tests as JSON, and with
-  `language=` how that language imports and calls it. **`catalog.example`** answers a program to start from.
+  `language=` how that language imports and calls it. **`catalog.example`** answers a program to start from. `see_also` names the other
+  operations for the same problem, and `optimize.UserObjective`'s entry lists every operation that a solver's program may hold.
 - **`catalog.installed`** says which build is installed and whether its catalog is of the same build, and **`catalog.portability`** which
   saved models, programs and checkpoints move between languages, devices, vendors and versions.
 - The same five are commands: `python -m mojolearn search`, `describe`, `example`, `installed` and `portability`, with `--json`.
