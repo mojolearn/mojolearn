@@ -197,9 +197,12 @@ arith_gate() {
             phase_end 2
             return 0
         fi
-        timeout 1200 pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . -o "$bin" src/checks/ieee_arith_main.mojo \
+        timeout 1200 pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . -o "$bin.part" src/checks/ieee_arith_main.mojo \
             >> "$RES/logs/arith-build.log" 2>&1
         rc=$?
+        # the name a resumed submit looks for is given only to a whole program (lane w1462: a compile ended while it was
+        # writing left a part of one there, which the next submit took as built)
+        if [ "$rc" = 0 ] && [ -s "$bin.part" ]; then mv -f "$bin.part" "$bin" || rc=98; else rm -f "$bin.part"; [ "$rc" != 0 ] || rc=98; fi
         if [ "$rc" != 0 ]; then
             say "arith gate build failed rc=$rc (logs/arith-build.log); STOP before timing"
             phase_end 3

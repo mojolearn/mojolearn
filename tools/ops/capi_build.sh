@@ -274,14 +274,27 @@ echo "capi_build: $target $mode -> $out (flags: $flags; 1 unit, ${MOJOLEARN_COMP
 # and 0 at -j 1). Evidence and the open ask for Modular: ~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md.
 # The macOS wheel has always been built with one compiler worker per unit. MOJOLEARN_COMPILE_JOBS overrides.
 # $4 (the flags) is word-split on purpose: bash, as AGENTS.md asks (zsh would not split it)
+# COMPILED MEANS EXIT 0 AND A NEW FILE (lane w1462; tools/ops/compile_outcome.py THE RULE): the library of an earlier build
+# is removed before the compile, and an exit 0 that left none is a failure; the exit status is said, so a compile that was
+# ended (128 and up, 97: tools/compile_slot.sh) is not read as one with errors
+compiled() {  # compiled <exit status> <file> <words>
+    [ "$1" = 0 ] && [ -s "$2" ] && return 0
+    if [ "$1" = 0 ]; then echo "capi_build: $root did not compile $3: exit 0 and no library at $2"
+    else echo "capi_build: $root did not compile $3: exit $1"; fi
+    return 1
+}
+rc=0
 if [ "$check" = 1 ]; then
     pixi run bash -c 'cd "$1" && mojo build -O0 -j "$5" --emit shared-lib $4 -I . -o "$1/compile_check.out" "$3"' \
-        _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "capi_build: $root did not compile at -O0 ($target $mode)"; exit 1; }
+        _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || rc=$?
+    compiled "$rc" "$stage_dir/compile_check.out" "at -O0 ($target $mode)" || exit 1
     echo "capi_build: compile check passed at -O0 ($target $mode); no image kept"
     exit 0
 fi
+rm -f "$out"
 pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2" "$3"' \
-    _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "capi_build: $root did not compile ($target $mode)"; exit 1; }
+    _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || rc=$?
+compiled "$rc" "$out" "($target $mode)" || exit 1
 # STAGE "PTX .rn PIN" (switch MOJOLEARN_PTX_RN_PIN, default 1 = on, as the old build had it; lane lost-mechanisms,
 # 2026-12-09; the old build_sets.sh pass): the driver JIT compiles the library's PTX with fmad on and may fuse a plain
 # mul feeding a plain add; tools/ops/ptx_contract.py gives every plain f32/f64 mul/add/sub its `.rn` spelling in place
