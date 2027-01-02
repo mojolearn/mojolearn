@@ -24,6 +24,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   often each equation has to be differentiated, by Pantelides' algorithm, and `compile(index_reduction=)` makes a system of index 1 by dummy
   derivatives, which keep every constraint, by Baumgarte's stabilization (`alpha`, `beta`) or by projection onto the constraints. `fixed` names the
   starting values that hold, and the others are found so that the hidden constraints hold too. `initial_names` and `initial` start from another state.
+- **`EquationModel.fit(t, y, observed, free)`** estimates a compiled model's parameters, and the starting values that are named, from observations of
+  named states, variables or expressions: bounds, starting guesses, fixed values and units by name, `'k [kN/m]'` converted to the declared unit. It
+  answers the values, their standard errors and their covariance in the declared units, by multiple shooting or by least squares. In a recording
+  Session the values carry gradients to the observations and their errors.
+- **`EquationModel.identifiability`** says by name which parameters the observations determine, which combinations of them move nothing, and between
+  which bounds each lies; `fit(identifiability=True)` answers it with the fit.
+- **`EquationModel.design`** chooses, among candidate times and named quantities, the observations that would tell most about the parameters, by the
+  information at their values or by the expected gain over samples of them.
+- **`EquationModel.to_program(free=, fixed=, observed=)`** writes the program of the parameters you name alone, for any solver, fit or Session.
 
 ### Branches and bifurcations
 

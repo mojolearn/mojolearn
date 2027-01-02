@@ -1,0 +1,8 @@
+diff --git a/equations/estimate.mojo b/equations/estimate.mojo
+--- a/equations/estimate.mojo
++++ b/equations/estimate.mojo
+@@ -762,3 +762,3 @@
+             if len(errors) > 0:
+-                sigma_bar.append(Float32(2) * apart[k] * each)
++                sigma_bar.append(apart[k] * each)  # SABOTAGE (w1468-sigma-slope-once)
+     finally:

@@ -15,6 +15,10 @@ takes. Lane S13, audited and repaired by lane S13a, 2027-01-01. Written, not com
 | `asked.mojo` | `linalg.qr` and `optimize.root`, called by name |
 | `compiled.mojo` | the elimination, the forms, the program, the compiled system's array, the description |
 | `equations_entry.mojo` | the table `mojolearn.integrate.equations.v1` |
+| `named.mojo` | a compiled system's numbers by name: which are free, which are held, their units, what is observed; the program of the free ones |
+| `estimate.mojo` | the calls of the estimators, the analyses and the designs over that program |
+| `estimate_entry.mojo` | the table `mojolearn.integrate.estimate.v1` |
+| `rules_estimate.mojo` | the gradient of a fit |
 
 **Host by nature of the data.** The input is a model's text, a few words. No array of data enters, nothing of it is left for a solver's step but the
 program, and the program runs where its solver runs. The matching and the components are the library's own graph functions, called by name.
@@ -47,6 +51,24 @@ rest says first whether the equations and all their derivatives determine it, an
 
 Limits. A constraint whose projection would move a state that the equations give in no closed form is refused for `projection`. Where `abs`, `relu`, `minimum` or `maximum` turn, a derivative in time is that of one side.
 
-**Gradients.** None of these functions has one: they answer words. The compiled program is differentiated by every solver, in `y0` and `args`.
+**By name** (lane w1468, 2027-01-02; written, not compiled, not run). `EquationModel.fit`, `identifiability` and `design`. The array of a compiled system holds
+its expressions, and a program is written when it is asked for, so the program of some numbers by name is one substitution: a held number is folded, a
+free one stands as its unit's scale times itself. Free numbers are therefore in their declared units everywhere, and so are their standard errors,
+bounds and directions. A free start is a number of args too: y = z + s u, with z = 0 there. Names become places once a call, before the estimator begins.
 
-Tests: `core/schema/verify_lanes.d/equations_s13.json`, `equations_s14.json`, `equations_s14a.json`, and `residual.dae-pendulum` of `property_tests.tsv`; fault arms `equations/sabotage/`; the Python operators `python_capi/tests/test_equation_symbols.py`.
+| method | runs |
+|---|---|
+| `fit`, `estimator='multiple_shooting'` (an ordinary equation's default) | `integrate.multiple_shooting`, `continuity='constraint'`, `fit_y0=False`, what is observed through `observe` |
+| `fit`, `estimator='least_squares'` (the default of a system that keeps algebraic equations) | `optimize.least_squares` over a saved program of the residuals: `integrate.solve_ivp` or `dae.solve_dae`, then `sensitivity.evaluate` of what is observed |
+| its standard errors, covariance | one evaluation of `multiple_shooting` with one segment for the sensitivities (else `sensitivity.evaluate` with slopes), `sensitivity.fisher_information`, `confidence_region` |
+| `identifiability` | those, `sensitivity.sensitivity_rank` for the combinations, `sensitivity.identifiability` over the residuals' program for the profiles and verdicts |
+| `design` | `sensitivity.design.select` over the candidates' sensitivities; by `'information_gain'` `expected_information_gain` over predictions at samples, one candidate after another |
+
+A program that calls the library is run from a file, so these write one into the temporary directory and remove it. The observations are read on the host: the
+first guess of the segments and the rows of the program are made from them.
+
+**Gradients.** `system_fit`'s `values` have one, in `y` and `sigma`, by multiple shooting's own second derivatives (`system_fit_vjp`, rule 23670); a fit by least
+squares has none yet. The other functions answer words or decisions. The compiled program is differentiated by every solver, in `y0` and `args`, and
+`system_program(free=, observed=)` writes it over the numbers that are named.
+
+Tests: `core/schema/verify_lanes.d/equations_s13.json`, `equations_s14.json`, `equations_s14a.json`, `equations_w1468.json`, and `residual.dae-pendulum` of `property_tests.tsv`; fault arms `equations/sabotage/`; the Python operators `python_capi/tests/test_equation_symbols.py`.

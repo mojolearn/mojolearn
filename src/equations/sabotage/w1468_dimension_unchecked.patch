@@ -1,0 +1,8 @@
+diff --git a/equations/named.mojo b/equations/named.mojo
+--- a/equations/named.mojo
++++ b/equations/named.mojo
+@@ -67,3 +67,3 @@
+             raise Error("ValueError: " + what + ": '" + self.names[k] + "' was declared without a unit, so '" + unit + "' cannot be converted to it")
+-        if not own.same(other):
++        if not own.same(own):  # SABOTAGE (w1468-dimension-unchecked)
+             raise Error("ValueError: " + what + ": '" + self.names[k] + "' is in " + own.text() + " and '" + unit + "' in " + other.text()

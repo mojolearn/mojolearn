@@ -273,13 +273,6 @@ struct Trial(Movable):
     def wide(self) -> Int:
         return len(self.times)
 
-    def observed(self) -> Int:
-        """How many observations were made."""
-        var some = 0
-        for k in range(len(self.y)):  # admission: the observations
-            some += 1 if self.y[k] == self.y[k] else 0
-        return some
-
     def without_lead(self, values: List[Float32], each: Int) -> List[Float32]:
         """(rows, times, each) without the time in front that the caller did not give."""
         var made = List[Float32](capacity=len(values))
@@ -585,7 +578,7 @@ struct Surety(Movable):
 
 
 def _times(value: Float64, factor: Float64) -> Float64:
-    """A product in which an infinite one stays so, and 0 times it is 0 of nothing that is known: infinite."""
+    """value times factor (0 or above), where an infinite value stays infinite and a 0 stays 0, whatever the factor."""
     if abs(value) == schema_infinity():
         return value
     return 0.0 if value == 0.0 else value * factor
