@@ -6,14 +6,17 @@ Why: in the compile check of 2027-01-02 units meta and nnimport were ended by th
 library). The round's summary counted "error:" lines in each log, found none, and both were read as compiled.
 
 THE RULE. A compile succeeded only when the compiler's exit status is 0 AND the file it was to write exists, is not empty
-and is newer than the compile's start. Nothing else is success: not a log without error text, not a library that was
+and is newer than the compile's start. NEWER IS SHOWN WITHOUT A CLOCK: the caller removes what was there before the compile
+(`clear_artifact`, which raises when it cannot), so a file there afterwards is this compile's. (File times were compared
+with time.time() first: a clock set back during an hour's compile, or a file system with a server's clock or whole-second
+times, would have failed a good compile.) Nothing else is success: not a log without error text, not a library that was
 there before, not a later unit having run. Every other outcome has one of these names (KINDS):
   errors         the compiler ended by itself, not 0, with error lines in its log
   terminated     ended by a signal: a negative status, or 128 and more
   out-of-memory  ended by our memory watcher (tools/compile_slot.sh: GUARD_RC and its COMPILE_GUARD line), or the system
                  or the compiler says that memory ran out
   timeout        ended by a time limit (timeout(1): 124)
-  no-artifact    exit 0 and no file, an empty one, or one older than the compile
+  no-artifact    exit 0 and no file (an older one was removed), or an empty one
   refused        it compiled, and an audit the build runs on each library refused the library (tools/ops/capi_split.py)
   unknown        anything else: no status was recorded, the compile has not finished, not 0 without an error line
 
@@ -44,8 +47,6 @@ GUARD_RC = 97
 NO_ARTIFACT_RC = 98
 #: what is recorded when the build's own worker stopped before it knew how the compile ended
 UNFINISHED_RC = 99
-#: a file system may stamp a file with a clock that ticks behind time.time() by some milliseconds
-CLOCK_SLACK_S = 0.05
 
 ERROR_RE = re.compile(r"(?:^|[\s:])error:|constraint failed", re.I)
 _MEMORY_RE = re.compile(r"LLVM ERROR: out of memory|std::bad_alloc|: Cannot allocate memory|^OUT OF MEMORY: ", re.M)
@@ -61,9 +62,8 @@ def number(text, default=-1.0):
         return default
 
 
-def artifact_state(path, started=None):
-    """("ok" | "absent" | "empty" | "stale", its bytes) of the file a compile that began at `started` (time.time())
-    was to write; with no `started` its age is not asked."""
+def artifact_state(path):
+    """("ok" | "absent" | "empty", its bytes) of the file a compile was to write."""
     try:
         st = os.stat(path)
     except OSError:
@@ -72,8 +72,6 @@ def artifact_state(path, started=None):
         return "absent", -1
     if st.st_size == 0:
         return "empty", 0
-    if started is not None and st.st_mtime < started - CLOCK_SLACK_S:
-        return "stale", st.st_size
     return "ok", st.st_size
 
 
@@ -112,18 +110,18 @@ def status_kind(rc, text=""):
     return "unknown", "exit %d and no error line in its log" % rc
 
 
-def judge(rc, artifact, started, text=""):
-    """THE RULE for one compile: {"kind", "rc" (0 only when it compiled), "exit" (the command's own status), "why",
-    "first_error", "bytes", "seen_gib" (what the watcher saw the compile hold, a lower bound of its peak; else -1)}."""
-    state, size = artifact_state(artifact, started)
+def judge(rc, artifact, text=""):
+    """THE RULE for one compile, whose caller called `clear_artifact(artifact)` before it: {"kind", "rc" (0 only when it
+    compiled), "exit" (the command's own status), "why", "first_error", "bytes", "seen_gib" (what the watcher saw the
+    compile hold, a lower bound of its peak; else -1)}."""
+    state, size = artifact_state(artifact)
     guard = guard_line(text)
     if rc == 0 and not guard:
         if state == "ok":
             kind, why, recorded = COMPILED, "", 0
         else:
             kind, recorded = "no-artifact", NO_ARTIFACT_RC
-            why = "exit 0 and its file is %s: %s" % (
-                {"absent": "not there", "empty": "empty", "stale": "older than the compile"}[state], artifact)
+            why = "exit 0 and its file is %s: %s" % ("empty" if state == "empty" else "not there", artifact)
     else:
         kind, why = status_kind(rc, text)
         recorded = rc or GUARD_RC
@@ -233,13 +231,14 @@ FAILED_PEAK = "failed_peak_gib"
 
 def peaks_text(rows, old_header="", kept=()):
     """A build's peaks.tsv: `rows` [(unit, seconds, peak GiB, estimate, rc, kind)], and the `kept` rows of the table
-    before it, whose header line was `old_header` (tables written before the kind column are read by their own)."""
+    before it, whose header line was `old_header` (tables written before the kind column are read by their own). A kept row
+    without a kind is never called compiled: a planned reservation (compile_sched.write_planned_peaks) has rc 0 too; `-`."""
     names = old_header.split("\t")
     lines, folded = [], False
     for line in kept:
         row = dict(zip(names, line.split("\t")))
         cols = [row.get(c, "") for c in PEAKS_COLUMNS[:5]]
-        cols.append(row.get("kind") or (COMPILED if cols[4] == "0" else "unknown"))
+        cols.append(row.get("kind") or ("-" if cols[4] == "0" else "unknown"))
         if row.get(FAILED_PEAK):
             cols.append(row[FAILED_PEAK])
             folded = True

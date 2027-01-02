@@ -69,6 +69,8 @@ tail -n 2 "$O/units.log"
 if [ "${COMPILE_ROUND_ADAPTERS:-1}" = 1 ] && grep -q '^SINGLE rc=0 ' "$O/single.done"; then
     MOJOLEARN_RESULTS_DIR="$O/adapters" AT_LIB_DIR="$PWD/build/capi-single" bash tools/ops/adapter_tests_job.sh \
         > "$O/adapters.log" 2>&1
-    echo "ADAPTERS rc=$? $(sed -n 3p "$O/adapters/SUMMARY.md" 2> /dev/null)"   # (reporting, as said above)
+    arc=$?
+    echo "ADAPTERS rc=$arc $(sed -n 3p "$O/adapters/SUMMARY.md" 2> /dev/null)"
+    [ "$arc" = 0 ] || [ "${AT_BLOCKING:-0}" != 1 ] || RC=1   # (reporting unless AT_BLOCKING=1, as said above)
 fi
 exit "$RC"

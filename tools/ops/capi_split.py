@@ -1390,7 +1390,7 @@ def compile_one(tree, name, root, out, flags, jobs, log, slot, pixi):
     seconds = int(time.time() - started)
     text = Path(log).read_text(errors="replace")
     used = compile_sched.usage(text)
-    used["outcome"] = outcome = compile_outcome.judge(rc, out, started, text)
+    used["outcome"] = outcome = compile_outcome.judge(rc, out, text)
     return outcome["rc"], seconds, max(used["peak_gib"], outcome["seen_gib"]), used
 
 
@@ -1678,8 +1678,12 @@ def build(m, args):
             # or held a library whose audits had not all run, could still end PASS)
             try:
                 run(name, root)
-            except Exception as exc:  # noqa: BLE001  (whatever it is, the unit did not pass)
+            except BaseException as exc:  # noqa: BLE001  (whatever it is, a SystemExit too, the unit did not pass)
                 failed = compile_outcome.worker_failed(exc)
+                with lock:
+                    if name in turn.waiting:   # (it stopped before its turn: the units behind it never wait for it)
+                        turn.started(name)
+                        lock.notify_all()
                 _out, _rc, secs, peak = results.get(name, (None, None, 0, -1.0))
                 results[name] = (library_of(name), failed["rc"], secs, peak)
                 outcomes[name] = dict(failed, seconds=secs, peak_gib=peak)

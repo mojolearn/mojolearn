@@ -7,8 +7,10 @@
 <directory> is one of
   a build's out directory   (tools/ops/capi_split.py build --out-dir): logs/<unit>.outcome.json, each checked against the
                             library on disk now; units.json rows for the libraries no record names (fetched or kept:
-                            their bytes must be the row's sha256); of a build older than the records, peaks.tsv's status,
-                            the unit's log and the units.json row
+                            their bytes must be the row's sha256); units.json's "failed": a directory can hold two
+                            columns, whose records have one name a unit, so a unit that one column did not compile is
+                            not compiled whatever the other column's later record says; of a build older than the
+                            records, peaks.tsv's status, the unit's log and the units.json row
   its logs directory        the same
   a directory of build logs one capi_split.py output a file (*.log): the `capi_split: <unit> rc=..` lines. A log that
                             holds none is a unit whose compile has no record: unknown, never compiled
@@ -43,8 +45,8 @@ import compile_sched  # noqa: E402  (the unit line's form: one reader)
 _KIND_RE = re.compile(r"\bkind=([a-z-]+)")
 
 
-def row(unit, kind, rc=None, seconds=-1, peak=-1.0, text=""):
-    return {"unit": unit, "kind": kind, "rc": rc, "seconds": seconds, "peak_gib": peak, "text": text}
+def row(unit, kind, rc=None, seconds=-1, peak=-1.0, text="", front=""):
+    return {"unit": unit, "kind": kind, "rc": rc, "seconds": seconds, "peak_gib": peak, "text": text, "front": front}
 
 
 # ---------------------------------------------------------------- one file (each runs in a worker process)
@@ -56,7 +58,7 @@ def read_outcome(job):
     if doc is None:
         return row(Path(path).name[:-len(CO.RECORD_SUFFIX)], "unknown", text="its record cannot be read: %s" % path)
     got = row(doc["unit"], doc["kind"], doc.get("exit"), doc.get("seconds", -1), CO.number(doc.get("peak_gib")),
-              doc.get("first_error") or doc.get("why") or "")
+              doc.get("first_error") or doc.get("why") or "", doc.get("front") or "")
     if since and CO.number(doc.get("at")) < since:
         return dict(got, kind="unknown", text="its record is of an earlier round")
     if doc["kind"] == CO.COMPILED:
@@ -165,14 +167,18 @@ def spread(fn, jobs):
 
 
 def _units_json(out_dir):
+    """([(unit, file, sha256)] of the libraries units.json records, [the row of each unit of its "failed"])."""
     try:
         doc = json.loads((out_dir / "units.json").read_text())
     except (OSError, ValueError):
-        return []
+        return [], []
+    failed = [row(unit, r["kind"] if r.get("kind") in CO.KINDS[1:] else "unknown", r.get("rc"), r.get("seconds", -1),
+                  CO.number(r.get("peak_gib")), "%s: %s" % (front, r.get("first_error") or r.get("why") or ""), front)
+              for front, units in (doc.get("failed") or {}).items() for unit, r in units.items()]
     found = [(r.get("unit"), r.get("file"), r.get("sha256")) for r in doc.get("units", []) if isinstance(r, dict)]
     found += [("front", name, rec["sha256"]) for name, rec in doc.get("fronts", {}).items()
               if isinstance(rec, dict) and rec.get("sha256")]
-    return [(unit, file, sha) for unit, file, sha in found if unit and file and sha]
+    return [(unit, file, sha) for unit, file, sha in found if unit and file and sha], failed
 
 
 def _peaks(out_dir):
@@ -197,7 +203,9 @@ def of_build(out_dir, since=0.0):
     rows = {r["unit"]: r for r in spread(read_outcome, [(str(p), str(out_dir), since) for p in records])}
     if since:
         return rows   # (what no record of this round names, this round did not compile)
-    kept = [(unit, str(out_dir / file), sha) for unit, file, sha in _units_json(out_dir) if unit not in rows]
+    recorded = set(rows)
+    passed, failed = _units_json(out_dir)
+    kept = [(unit, str(out_dir / file), sha) for unit, file, sha in passed if unit not in rows]
     for got in spread(read_kept, kept):
         # (a directory can hold two columns: one of a unit's libraries that is not good decides its row)
         if got["unit"] not in rows or rows[got["unit"]]["kind"] == CO.COMPILED:
@@ -207,10 +215,16 @@ def of_build(out_dir, since=0.0):
     for unit in list(rows):
         if unit in old and rows[unit]["rc"] is None and rows[unit]["kind"] == CO.COMPILED and old[unit][1] == 0:
             rows[unit].update(rc=0, seconds=old[unit][2], peak_gib=old[unit][3])
-    # a unit peaks.tsv alone names, or one whose last compile failed beside a row of units.json
+    # a unit peaks.tsv alone names, or one whose last compile failed beside a row of units.json (a unit with a record of
+    # its own is what its record says)
     left = [job for unit, job in sorted(old.items())
-            if unit not in rows or (job[1] != 0 and rows[unit]["rc"] is None)]
+            if unit not in rows or (unit not in recorded and job[1] != 0 and rows[unit]["rc"] is None)]
     rows.update({r["unit"]: r for r in spread(read_old, left)})
+    # a unit another column of this directory did not compile (module note)
+    for got in failed:
+        now = rows.get(got["unit"])
+        if now is None or (now["kind"] == CO.COMPILED and now["front"] != got["front"]):
+            rows[got["unit"]] = got
     return rows
 
 

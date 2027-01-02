@@ -473,7 +473,7 @@ class Worker:
         exe.unlink(missing_ok=True)   # (the clean build's program has this name too: never run for the patched one's)
         rc = self.sh(f"mojo build -j {jobs} {self.flags} {define} -I {shlex.quote(root)} -I . "
                      f"-o {shlex.quote(str(exe))} {src_driver}", log, env)
-        if rc or not exe.is_file():
+        if rc or not (exe.is_file() and exe.stat().st_size):   # (a shell runs an empty file and answers 0)
             return "BROKEN", f"did not build (exit {rc}{'' if rc else ', no program written'})"
         if not whole and self.loads_units(driver, log):
             lib = Path(lib_dir or self.lib_dir)
@@ -519,7 +519,7 @@ class Worker:
                      f"{dtags} -Xlinker -rpath -Xlinker {q(str(lib))} -Xlinker -rpath -Xlinker {q(str(runtime))} "
                      f"-I {q(str(inc))} -o {q(str(exe))} {q(str(inc / 'native' / driver[len('tests/native/'):]))}",
                      log, env)
-        if rc or not exe.is_file():
+        if rc or not (exe.is_file() and exe.stat().st_size):
             return "BROKEN", f"did not build (exit {rc}{'' if rc else ', no program written'})"
         env["LD_LIBRARY_PATH"] = os.pathsep.join([str(lib), str(runtime)]
                                                  + ([env["LD_LIBRARY_PATH"]] if env.get("LD_LIBRARY_PATH") else []))
