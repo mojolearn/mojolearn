@@ -2,14 +2,15 @@ function varargout = galerkin_operators(varargin)
 %GALERKIN_OPERATORS  The Galerkin projection of a linear-quadratic model x' = c + A x + H (x kron x) + B u on a basis: the operators of z' = c + A z + H z^2 + B u for x = mean + basis z, tested by test_basis (the basis itself: Galerkin; another: Petrov and Galerkin). The full model is read once; the reduced one costs nothing of its size. A is a matrix or a sparse.linalg.LinearOperator, of which only products with the basis are asked: a sparse matrix goes in by sparse.linalg.aslinearoperator. H is its entries alone: the value H[e] of row i0, and of the product x[i1] x[i2], with H_index[:, e] = (i0, i1, i2). Give the operators the model has, one or more. Returns c (R,), the constant's part and what the mean gives (0 without both), A (R, R), with H the reduced H, (R, R (R + 1) / 2), a column for each product z_i z_j with i >= j in the order z0^2, z1 z0, z1^2, z2 z0, .., and with B the reduced B, (R, P): what reduced_program takes. For a system M x' = K x with a basis of pod(.., weight=M), A = K gives the reduced operator. The answers carry gradients to basis, A (a matrix), H, B, c, mean and test_basis. H_index is read on the host: it says which numbers are taken. Raises ValueError for shapes that do not match, IndexError for an index outside a state. Example: A = [[-1, 0], [0, -2]], H = [1] at H_index = [[0], [0], [1]] (x0' = .. + x0 x1) and basis = [[1], [1]] give A = [[-3]] and H = [[1]].
 %   [c, A, H, B] = mojolearn.dmd.galerkin_operators(basis, A, H, H_index, B, c, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     basis: an array (F32). The basis, (M, R).
-%     A: an array (F32/U32), optional. The linear operator: the matrix (M, M), or a real LinearOperator that has matvec. None is 0.
-%     H: an array (F32), optional. The values of the quadratic operator's entries, (E,). None is 0.
+%     basis: an array (F32/F64). The basis, (M, R).
+%     A: an array (F32/F64/U32), optional. The linear operator: the matrix (M, M), or a real LinearOperator that has matvec. None is 0.
+%     H: an array (F32/F64), optional. The values of the quadratic operator's entries, (E,). None is 0.
 %     H_index: an array (I64), optional. Of each entry of H its row and the two numbers of the state it multiplies, (3, E). Two entries of one place add up. Read on the host.
-%     mean: an array (F32), optional. The state the basis is counted from, (M,), as pod answers it. None is 0.
-%     test_basis: an array (F32), optional. What the equations are tested by, (M, R), with test_basis' basis the identity: weight times basis for a basis of a weight. None is the basis.
-%     B: an array (F32), optional. The operator of the inputs, (M, P), a column an input. None: there are none.
-%     c: an array (F32), optional. The constant, (M,). None is 0.
+%     mean: an array (F32/F64), optional. The state the basis is counted from, (M,), as pod answers it. None is 0.
+%     test_basis: an array (F32/F64), optional. What the equations are tested by, (M, R), with test_basis' basis the identity: weight times basis for a basis of a weight. None is the basis.
+%     B: an array (F32/F64), optional. The operator of the inputs, (M, P), a column an input. None: there are none.
+%     c: an array (F32/F64), optional. The constant, (M,). None is 0.
+%     dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: c, A, H, B
 %     c: The constant, (R,).

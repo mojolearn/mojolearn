@@ -17,10 +17,10 @@ function varargout = solve_dde(varargin)
 %     events: The events: a UserObjective whose program takes what f's takes and answers one value an event (estimator|None, default null).
 %     first_step: The first step's size, positive and at most the length of t_span; None lets the solver choose (float|None, default null).
 %     max_step: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case (float, default Inf).
-%     rtol: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with solve_dde's dtype='float64' (float|array|list, default 0.001).
+%     rtol: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with dtype='float64' (float|array|list, default 0.001).
 %     atol: The absolute tolerance, one number or one a component, not negative (float|array|list, default 1e-06).
 %     reset: The state after an event, as integrate.solve_ivp's: a UserObjective whose program takes what f's takes, at the event, and answers n values for each event, in the events' order, then n for event_times (or n for each of them) (estimator|None, default null).
-%     dtype: The precision of the solve and of y, y_events and y_resets: None is 'float32'. 'float64' takes rtol down to 2.2e-14 and the numbers of the programs as they were written, and gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower. It is refused for a program that calls functions of the library, and a recording mojolearn.ops Session does not differentiate it (str|None, default null).
+%     dtype: The precision of the solve and of y, y_events and y_resets, or of solve_dde_vjp's gradients: None is 'float32'. 'float64' takes rtol down to 2.2e-14 and the numbers of the programs as they were written, and gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower. It is refused for a program that calls functions of the library (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: t, y, t_events, y_events, nfev, status, message, success, y_resets

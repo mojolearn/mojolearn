@@ -10,7 +10,7 @@ function varargout = split_conformal_set(varargin)
 %     include_last_label: APS / RAPS: whether the last label is included: True, False or 'randomized' (bool|str, default true).
 %     k_reg: RAPS: the rank after which the penalty applies; None estimates it per level (int|None, default null).
 %     lambda_reg: RAPS: the penalty per rank past k_reg (float|int, default 0.01).
-%     random_state: Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
+%     random_state: Seed of include_last_label='randomized' (read only then). None (the default) is the fixed seed 0: with no seed the sets are the same on every call; pass an int of your own for different draws. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: sets
 %     sets: 1 where the class is in the row's set at that level, else 0 (uint8).

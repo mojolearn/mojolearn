@@ -58,22 +58,23 @@ class BOPDMD(_FittedObject):
     maxiter: Int
     tol: Float
     eps_stall: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     t: NDArray
-    def __init__(self, svd_rank: Float | Int = ..., compute_A: bool = ..., use_proj: bool = ..., init_alpha: ArrayLike | None = ..., proj_basis: None = ..., num_trials: Int = ..., trial_size: Float = ..., eig_sort: str = ..., eig_constraints: str | Sequence[Any] | None = ..., mode_prox: None = ..., remove_bad_bags: bool = ..., bag_warning: Int = ..., bag_maxfail: Int = ..., varpro_opts_dict: Mapping[Any, Any] | None = ..., real_eig_limit: None = ..., varpro_flag: bool = ..., *, init_lambda: Float = ..., maxiter: Int = ..., tol: Float = ..., eps_stall: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., compute_A: bool = ..., use_proj: bool = ..., init_alpha: ArrayLike | None = ..., proj_basis: None = ..., num_trials: Int = ..., trial_size: Float = ..., eig_sort: str = ..., eig_constraints: str | Sequence[Any] | None = ..., mode_prox: None = ..., remove_bad_bags: bool = ..., bag_warning: Int = ..., bag_maxfail: Int = ..., varpro_opts_dict: Mapping[Any, Any] | None = ..., real_eig_limit: None = ..., varpro_flag: bool = ..., *, init_lambda: Float = ..., maxiter: Int = ..., tol: Float = ..., eps_stall: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, t: ArrayLike) -> Self:
         """Optimized dynamic mode decomposition by variable projection (Askham and Kutz 2018), what PyDMD's BOPDMD(num_trials=0).fit(X, t) finds: exponents w_i and modes with the snapshot at time t near the sum of b_i exp(w_i t) phi_i, least squares over the exponents and the modes together."""
     @property
     def reconstructed_data(self) -> NDArray:
-        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64."""
+        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64 or complex128 (dtype)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode of a decomposition in exponents, PyDMD's BOPDMD.dynamics: amplitude times exp(exponent t), (R, T), complex64."""
+        """The course of each mode of a decomposition in exponents, PyDMD's BOPDMD.dynamics: amplitude times exp(exponent t), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
-        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64."""
+        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64 or complex128 (dtype)."""
     @property
     def frequency(self) -> NDArray:
         """The frequency of each mode of a decomposition in exponents, PyDMD's BOPDMD.frequency: the exponent's imaginary part over 2 pi, in cycles a unit of time."""
@@ -95,12 +96,13 @@ class CDMD(_FittedObject):
     seed: Int | Estimator | None
     t0: Float
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     n_samples: int
-    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., compression_matrix: Literal["uniform", "sparse", "normal", "sample"] | ArrayLike | Sequence[Any] = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., tikhonov_regularization: Float | None = ..., *, seed: Int | Estimator | None = ..., t0: Float = ..., dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., compression_matrix: Literal["uniform", "sparse", "normal", "sample"] | ArrayLike | Sequence[Any] = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., tikhonov_regularization: Float | None = ..., *, seed: Int | Estimator | None = ..., t0: Float = ..., dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike) -> Self:
         """Compressed dynamic mode decomposition (Erichson, Brunton and Kutz 2016), what PyDMD's CDMD(...).fit(X) finds: the operator is found from C X, C a matrix of as many rows as there are snapshots, and the modes are made of the snapshots themselves."""
     @property
@@ -108,11 +110,11 @@ class CDMD(_FittedObject):
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     def predict(self, X: ArrayLike) -> NDArray:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype)."""
     @property
     def frequency(self) -> NDArray:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt)."""
@@ -133,12 +135,13 @@ class DMD(_FittedObject):
     tikhonov_regularization: Float | None
     t0: Float
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     n_samples: int
-    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., tikhonov_regularization: Float | None = ..., *, t0: Float = ..., dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., tikhonov_regularization: Float | None = ..., *, t0: Float = ..., dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, Y: ArrayLike | None = ...) -> Self:
         """Dynamic mode decomposition, what PyDMD's DMD(...).fit(X, Y) finds: modes phi_i, eigenvalues w_i and amplitudes b_i with the snapshot k near the sum of b_i w_i^k phi_i (with opt a whole number s, of b_i w_i^(k - s) phi_i)."""
     @property
@@ -146,11 +149,11 @@ class DMD(_FittedObject):
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     def predict(self, X: ArrayLike) -> NDArray:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype)."""
     @property
     def frequency(self) -> NDArray:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt)."""
@@ -167,6 +170,7 @@ class DMDc(_FittedObject):
     svd_rank_omega: Float | Int
     lag: Int
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
@@ -174,13 +178,13 @@ class DMDc(_FittedObject):
     B: NDArray
     control_input: NDArray
     start: NDArray
-    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., opt: bool | Int = ..., svd_rank_omega: Float | Int = ..., lag: Int = ..., *, dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., opt: bool | Int = ..., svd_rank_omega: Float | Int = ..., lag: Int = ..., *, dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, I: ArrayLike, B: ArrayLike | None = ...) -> Self:
         """Dynamic mode decomposition with control (Proctor, Brunton and Kutz 2016), what PyDMD's DMDc(...).fit(X, I, B) finds: snapshots that move by x_(k+1) = A x_k + B u_k, u_k the column k of control_input."""
     def reconstructed_data(self, control_input: ArrayLike | None = ...) -> NDArray:
         """The course of a system with control under any inputs, PyDMD's DMDc.reconstructed_data(control_input): from the first snapshot, x_(k+1) = modes diag(eigs) modes^+ x_k + B u_k."""
     def predict(self, X: ArrayLike) -> NDArray:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype)."""
     @property
     def frequency(self) -> NDArray:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt)."""
@@ -200,12 +204,13 @@ class FbDMD(_FittedObject):
     tikhonov_regularization: Float | None
     t0: Float
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     n_samples: int
-    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., tikhonov_regularization: Float | None = ..., *, t0: Float = ..., dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., tikhonov_regularization: Float | None = ..., *, t0: Float = ..., dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, Y: ArrayLike | None = ...) -> Self:
         """Forward-backward dynamic mode decomposition, what PyDMD's FbDMD(...).fit(X, Y) finds: dmd_fit with forward_backward=True."""
     @property
@@ -213,11 +218,11 @@ class FbDMD(_FittedObject):
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     def predict(self, X: ArrayLike) -> NDArray:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype)."""
     @property
     def frequency(self) -> NDArray:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt)."""
@@ -240,12 +245,13 @@ class HODMD(_FittedObject):
     svd_rank_extra: Float | Int
     t0: Float
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     n_samples: int
-    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., d: Int = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., reconstruction_method: str = ..., svd_rank_extra: Float | Int = ..., *, t0: Float = ..., dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., d: Int = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., reconstruction_method: str = ..., svd_rank_extra: Float | Int = ..., *, t0: Float = ..., dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike) -> Self:
         """Higher order dynamic mode decomposition (Le Clainche and Vega 2017), what PyDMD's HODMD(...).fit(X) finds: the snapshots are written in their svd_rank_extra leading singular vectors, that smaller series is fitted with d delays as hankeldmd_fit does, and the modes are turned back."""
     @property
@@ -253,7 +259,7 @@ class HODMD(_FittedObject):
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
@@ -278,12 +284,13 @@ class HankelDMD(_FittedObject):
     tikhonov_regularization: Float | None
     t0: Float
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     n_samples: int
-    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., d: Int = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., reconstruction_method: str = ..., tikhonov_regularization: Float | None = ..., *, t0: Float = ..., dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., d: Int = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., reconstruction_method: str = ..., tikhonov_regularization: Float | None = ..., *, t0: Float = ..., dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike) -> Self:
         """Dynamic mode decomposition of delayed snapshots, what PyDMD's HankelDMD(..., d).fit(X) finds: dmd_fit of the columns made of d consecutive snapshots under one another (pseudo_hankel_matrix)."""
     @property
@@ -291,7 +298,7 @@ class HankelDMD(_FittedObject):
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
@@ -311,6 +318,7 @@ class MrDMD(_FittedObject):
     max_level: Int
     max_cycles: Int
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
@@ -318,7 +326,7 @@ class MrDMD(_FittedObject):
     levels: NDArray
     windows: NDArray
     n_samples: int
-    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., max_level: Int = ..., max_cycles: Int = ..., *, dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool | Int = ..., max_level: Int = ..., max_cycles: Int = ..., *, dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike) -> Self:
         """Multi-resolution dynamic mode decomposition (Kutz, Fu and Brunton 2016), what PyDMD's MrDMD finds: at level l the snapshots are cut into 2^l windows, each is fitted, the modes that turn at most max_cycles times in their window are kept, what they make is taken away, and the next level reads the rest."""
     @property
@@ -342,12 +350,13 @@ class OptDMD(_FittedObject):
     opt: bool | Int
     t0: Float
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     n_samples: int
-    def __init__(self, factorization: str = ..., svd_rank: Float | Int = ..., tlsq_rank: Int = ..., opt: bool | Int = ..., *, t0: Float = ..., dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, factorization: str = ..., svd_rank: Float | Int = ..., tlsq_rank: Int = ..., opt: bool | Int = ..., *, t0: Float = ..., dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, Y: ArrayLike | None = ...) -> Self:
         """Optimal low-rank dynamic mode decomposition (Heas and Herzet 2022), what PyDMD's OptDMD(...).fit(X, Y) finds: of every matrix of rank svd_rank the one that takes the snapshots nearest to the ones after them, in closed form."""
     @property
@@ -355,11 +364,11 @@ class OptDMD(_FittedObject):
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     def predict(self, X: ArrayLike) -> NDArray:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype)."""
     @property
     def frequency(self) -> NDArray:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt)."""
@@ -384,12 +393,13 @@ class RDMD(_FittedObject):
     exact: bool
     t0: Float
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     n_samples: int
-    def __init__(self, test_matrix: ArrayLike | Sequence[Any] | None = ..., seed: Int | Estimator | None = ..., oversampling: Int = ..., power_iters: Int = ..., svd_rank: Float | Int = ..., tlsq_rank: Int = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., tikhonov_regularization: Float | None = ..., *, exact: bool = ..., t0: Float = ..., dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, test_matrix: ArrayLike | Sequence[Any] | None = ..., seed: Int | Estimator | None = ..., oversampling: Int = ..., power_iters: Int = ..., svd_rank: Float | Int = ..., tlsq_rank: Int = ..., opt: bool | Int = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., tikhonov_regularization: Float | None = ..., *, exact: bool = ..., t0: Float = ..., dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike) -> Self:
         """Randomized dynamic mode decomposition (Erichson et al. 2019), what PyDMD's RDMD(...).fit(X) finds: an orthonormal basis of the snapshots' range is found by a random sketch of svd_rank + oversampling columns, sharpened by power_iters power iterations, the fit is made in it, and the modes are turned back."""
     @property
@@ -397,11 +407,11 @@ class RDMD(_FittedObject):
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     def predict(self, X: ArrayLike) -> NDArray:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype)."""
     @property
     def frequency(self) -> NDArray:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt)."""
@@ -430,12 +440,13 @@ class SpDMD(_FittedObject):
     zero_absolute_tolerance: Float
     t0: Float
     dt: Float
+    dtype: Literal["float32", "float64"] | None
     device: Literal["gpu", "cpu"] | None
     modes: NDArray
     eigs: NDArray
     amplitudes: NDArray
     n_samples: int
-    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., abs_tolerance: Float = ..., rel_tolerance: Float = ..., max_iterations: Int = ..., rho: Float = ..., gamma: Float = ..., verbose: bool = ..., enforce_zero: bool = ..., release_memory: bool = ..., zero_absolute_tolerance: Float = ..., *, t0: Float = ..., dt: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, svd_rank: Float | Int = ..., tlsq_rank: Int = ..., exact: bool = ..., opt: bool = ..., rescale_mode: Literal["auto"] | ArrayLike | Sequence[Any] | None = ..., forward_backward: bool = ..., sorted_eigs: Literal["abs", "real"] | bool = ..., abs_tolerance: Float = ..., rel_tolerance: Float = ..., max_iterations: Int = ..., rho: Float = ..., gamma: Float = ..., verbose: bool = ..., enforce_zero: bool = ..., release_memory: bool = ..., zero_absolute_tolerance: Float = ..., *, t0: Float = ..., dt: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, Y: ArrayLike | None = ...) -> Self:
         """Sparsity-promoting dynamic mode decomposition (Jovanovic, Schmid and Nichols 2014), what PyDMD's SpDMD(...).fit(X, Y) finds: dmd_fit's modes and eigenvalues, with amplitudes that make the error over all snapshots plus gamma times the sum of their sizes least, so that some are exactly 0, and then the others fitted again without the penalty."""
     @property
@@ -443,11 +454,11 @@ class SpDMD(_FittedObject):
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     @property
     def dynamics(self) -> NDArray:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype)."""
     def forecast(self, t: ArrayLike) -> NDArray:
         """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k)."""
     def predict(self, X: ArrayLike) -> NDArray:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype)."""
     @property
     def frequency(self) -> NDArray:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt)."""
@@ -455,38 +466,38 @@ class SpDMD(_FittedObject):
     def growth_rate(self) -> NDArray:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays."""
 
-def compute_rank(X: ArrayLike, svd_rank: Float | Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> int:
+def compute_rank(X: ArrayLike, svd_rank: Float | Int = ..., *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> int:
     """The number of modes a fit takes of snapshots for an svd_rank (pydmd.utils.compute_rank): for 0 the singular values above omega(M / N) times their median, the optimal hard threshold of Gavish and Donoho (2014) for noise of an unknown size, one at least; between 0 and 1 the fewest that hold that part of the sum of squares; a whole number itself, up to what there is; -1 all."""
 
-def compute_svd(X: ArrayLike, svd_rank: Float | Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+def compute_svd(X: ArrayLike, svd_rank: Float | Int = ..., *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """The singular value decomposition of snapshots cut to a rank (pydmd.utils.compute_svd): U (M, R), s (R,) and V (N, R) with X near U diag(s) V^H, R chosen by svd_rank as a fit chooses it."""
 
-def compute_tlsq(X: ArrayLike, Y: ArrayLike, tlsq_rank: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def compute_tlsq(X: ArrayLike, Y: ArrayLike, tlsq_rank: Int = ..., *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The total least squares projection of two sets of snapshots (pydmd.utils.compute_tlsq): X P and Y P, P the projection on the tlsq_rank leading right singular vectors of X above Y, so that noise in both is cut alike."""
 
-def deim(U: ArrayLike, method: Literal["qdeim", "deim"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def deim(U: ArrayLike, method: Literal["qdeim", "deim"] = ..., *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The discrete empirical interpolation method: the rows at which a nonlinear term is sampled, as many as its basis U has columns, and the matrix that makes the whole term of its samples: interpolator @ f[indices] is the vector of U's span that agrees with f at those rows."""
 
-def galerkin_operators(basis: ArrayLike, A: ArrayLike | None = ..., H: ArrayLike | None = ..., H_index: ArrayLike | None = ..., B: ArrayLike | None = ..., c: ArrayLike | None = ..., *, mean: ArrayLike | None = ..., test_basis: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+def galerkin_operators(basis: ArrayLike, A: ArrayLike | None = ..., H: ArrayLike | None = ..., H_index: ArrayLike | None = ..., B: ArrayLike | None = ..., c: ArrayLike | None = ..., *, mean: ArrayLike | None = ..., test_basis: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
     """The Galerkin projection of a linear-quadratic model x' = c + A x + H (x kron x) + B u on a basis: the operators of z' = c + A z + H z^2 + B u for x = mean + basis z, tested by test_basis (the basis itself: Galerkin; another: Petrov and Galerkin)."""
 
-def operator_inference(states: ArrayLike, ddts: ArrayLike, inputs: ArrayLike | None = ..., modelform: Literal["c", "A", "cA", "H", "cH", "AH", "cAH", "B", "cB", "AB", "cAB", "HB", "cHB", "AHB", "cAHB"] = ..., *, regularizer_c: Float = ..., regularizer_A: Float = ..., regularizer_H: Float = ..., regularizer_B: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+def operator_inference(states: ArrayLike, ddts: ArrayLike, inputs: ArrayLike | None = ..., modelform: Literal["c", "A", "cA", "H", "cH", "AH", "cAH", "B", "cB", "AB", "cAB", "HB", "cHB", "AHB", "cAHB"] = ..., *, regularizer_c: Float = ..., regularizer_A: Float = ..., regularizer_H: Float = ..., regularizer_B: Float = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
     """Operator inference (Peherstorfer and Willcox 2016): the reduced operators of z' = c + A z + H z^2 + B u found from data alone, without the full model: the least squares fit of the states' derivatives to the operators that modelform names."""
 
-def pod(X: ArrayLike, svd_rank: Float | Int = ..., *, center: bool = ..., weight: ArrayLike | None = ..., method: Literal["svd", "snapshots"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, float]:
+def pod(X: ArrayLike, svd_rank: Float | Int = ..., *, center: bool = ..., weight: ArrayLike | None = ..., method: Literal["svd", "snapshots"] = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, Varies]:
     """Proper orthogonal decomposition: the few directions that hold the most of a series of snapshots, the basis a reduced model is written in."""
 
-def pod_project(X: ArrayLike, basis: ArrayLike, *, mean: ArrayLike | None = ..., weight: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def pod_project(X: ArrayLike, basis: ArrayLike, *, mean: ArrayLike | None = ..., weight: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """States in a basis: Z = basis' W (X - mean), (R, N), the coordinates of pod's snapshots or of any states, one a column; of one state (M,) its coordinates (R,)."""
 
-def pod_reconstruct(Z: ArrayLike, basis: ArrayLike, *, mean: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def pod_reconstruct(Z: ArrayLike, basis: ArrayLike, *, mean: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """States from their coordinates: X = mean + basis Z, (M, N), or (M,) for the coordinates (R,) of one."""
 
-def pseudo_hankel_matrix(X: ArrayLike, d: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def pseudo_hankel_matrix(X: ArrayLike, d: Int, *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The delay embedding of a series of snapshots (pydmd.utils.pseudo_hankel_matrix): column k holds the snapshots k to k + d - 1 under one another, (d M, N - d + 1)."""
 
 def reduced_program(c: ArrayLike | None = ..., A: ArrayLike | None = ..., H: ArrayLike | None = ..., B: ArrayLike | None = ..., *, program: Estimator | None = ..., basis: ArrayLike | None = ..., mean: ArrayLike | None = ..., indices: ArrayLike | None = ..., projector: ArrayLike | None = ..., operators_as_args: bool = ..., path: str | PathLike[str] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """A reduced model as a program of mojolearn.ops: f(t, z), or f(t, z, u) with B, whose answer is z' = c + A z + H z^2 + B u + projector f(t, mean + basis z)."""
 
-def zero_mean(X: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def zero_mean(X: ArrayLike, *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Snapshots less their mean over time, and that mean: what PyDMD's zero_mean_preprocessing does to the snapshots before a fit."""

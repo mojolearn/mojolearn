@@ -2,10 +2,11 @@ function varargout = pod_project(varargin)
 %POD_PROJECT  States in a basis: Z = basis' W (X - mean), (R, N), the coordinates of pod's snapshots or of any states, one a column; of one state (M,) its coordinates (R,). It is also how deim's interpolator becomes the projector of reduced_program. It carries gradients to X, basis, mean and weight. Example: X = [[3], [5]], basis = [[0], [1]] and mean = [1, 1] give [[4]].
 %   [Z] = mojolearn.dmd.pod_project(X, basis, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32). The states, (M, N), one a column, or one state, (M,).
-%     basis: an array (F32). The basis, (M, R), as pod answers it.
-%     mean: an array (F32), optional. The state taken away first, (M,), as pod answers it. None is 0.
-%     weight: an array (F32), optional. The inner product pod was given: (M,) or (M, M).
+%     X: an array (F32/F64). The states, (M, N), one a column, or one state, (M,).
+%     basis: an array (F32/F64). The basis, (M, R), as pod answers it.
+%     mean: an array (F32/F64), optional. The state taken away first, (M,), as pod answers it. None is 0.
+%     weight: an array (F32/F64), optional. The inner product pod was given: (M,) or (M, M).
+%     dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: Z
 %     Z: The coordinates, (R, N), or (R,).

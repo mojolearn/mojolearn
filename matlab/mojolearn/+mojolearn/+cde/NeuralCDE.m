@@ -1,6 +1,6 @@
 function o = NeuralCDE(varargin)
-%NEURALCDE  A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are.
-%   s = mojolearn.cde.NeuralCDE(input_channels, hidden_channels, output_channels, hidden_width, interpolation, method, step_size, loss, epochs, batch_size, learning_rate, weight_decay, random_state, device, Name, Value, ...)
+%NEURALCDE  A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are. With dtype='float64' the weights, the fit and the answers are float64.
+%   s = mojolearn.cde.NeuralCDE(input_channels, hidden_channels, output_channels, hidden_width, interpolation, method, step_size, loss, epochs, batch_size, learning_rate, weight_decay, random_state, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(coeffs, y, t) is another NeuralCDE
 %   s.predict(coeffs, t)

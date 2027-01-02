@@ -1,6 +1,6 @@
 function o = MrDMD(varargin)
 %MRDMD  Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1].
-%   s = mojolearn.dmd.MrDMD(svd_rank, tlsq_rank, exact, opt, max_level, max_cycles, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.MrDMD(svd_rank, tlsq_rank, exact, opt, max_level, max_cycles, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X) is another MrDMD
 %   s.reconstructed_data()

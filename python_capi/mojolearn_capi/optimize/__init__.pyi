@@ -359,8 +359,8 @@ def golden(func: Estimator | None, args: Float | tuple[Any, ...] | Sequence[Any]
 def isotonic_regression(y: ArrayLike, *, weights: ArrayLike | None = ..., increasing: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
     """Nonparametric isotonic regression (scipy's optimize.isotonic_regression), float32: the monotone sequence x nearest y in weighted least squares, by the pool adjacent violators algorithm."""
 
-def least_squares(fun: Estimator | None, x0: ArrayLike, jac: None = ..., bounds: tuple[ArrayLike | None, ArrayLike | None] | None = ..., method: Literal["trf", "lm", "dogbox"] = ..., ftol: Float | None = ..., xtol: Float | None = ..., gtol: Float | None = ..., x_scale: Literal["jac"] | Float | ArrayLike | Sequence[Any] | None = ..., loss: Literal["linear", "soft_l1", "huber", "cauchy", "arctan"] = ..., f_scale: Float = ..., diff_step: None = ..., tr_solver: Literal["exact", "lsmr"] | None = ..., tr_options: Mapping[Any, Any] | None = ..., jac_sparsity: ArrayLike | None = ..., max_nfev: Int | None = ..., verbose: Int = ..., args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., kwargs: None = ..., callback: None = ..., workers: None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
-    """Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub."""
+def least_squares(fun: Estimator | None, x0: ArrayLike, jac: None = ..., bounds: tuple[ArrayLike | None, ArrayLike | None] | None = ..., method: Literal["trf", "lm", "dogbox"] = ..., ftol: Float | None = ..., xtol: Float | None = ..., gtol: Float | None = ..., x_scale: Literal["jac"] | Float | ArrayLike | Sequence[Any] | None = ..., loss: Literal["linear", "soft_l1", "huber", "cauchy", "arctan"] = ..., f_scale: Float = ..., diff_step: None = ..., tr_solver: Literal["exact", "lsmr"] | None = ..., tr_options: Mapping[Any, Any] | None = ..., jac_sparsity: ArrayLike | None = ..., max_nfev: Int | None = ..., verbose: Int = ..., args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., kwargs: None = ..., callback: None = ..., workers: None = ..., *, dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
+    """Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), in float32, or in float64 with dtype='float64': minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub."""
 
 def leastsq(func: Estimator | None, x0: ArrayLike, args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., Dfun: bool | None = ..., full_output: bool = ..., col_deriv: bool = ..., ftol: Float = ..., xtol: Float = ..., gtol: Float = ..., maxfev: Int = ..., epsfcn: Float | None = ..., factor: Float = ..., diag: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[Any, ...]:
     """Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name."""
@@ -446,7 +446,7 @@ class OptimizeResult(_Record):
     con: NDArray
     constr_penalty: NDArray | None
     constr_violation: NDArray | None
-    cost: float
+    cost: Varies
     digest_: NDArray
     direc: NDArray | None
     eqlin: OptimizeResult

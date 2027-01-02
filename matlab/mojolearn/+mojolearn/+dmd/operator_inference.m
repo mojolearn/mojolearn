@@ -2,14 +2,15 @@ function varargout = operator_inference(varargin)
 %OPERATOR_INFERENCE  Operator inference (Peherstorfer and Willcox 2016): the reduced operators of z' = c + A z + H z^2 + B u found from data alone, without the full model: the least squares fit of the states' derivatives to the operators that modelform names. states are pod_project's coordinates, ddts their time derivatives, as sindy.differentiate(states, method, t) answers them or a simulation does; the next states in the place of the derivatives give a model in steps. Every row of the operators is found with one factorization. regularizer_c, regularizer_A, regularizer_H and regularizer_B are Tikhonov weights: of each operator O the square of weight times |O| is added to what is made least, which keeps a model fitted to few or noisy snapshots from growing without bound; H often needs the largest. Returns the operators asked for: c (R,), A (R, R), H (R, R (R + 1) / 2), a column for each product z_i z_j with i >= j in the order z0^2, z1 z0, z1^2, z2 z0, .., and B (R, P). Where the data do not determine them, the fit whose terms share what they explain most evenly is answered. Give them to reduced_program for a model that integrate.solve_ivp runs. sindy.SINDy finds sparse equations with one penalty for all; here every operator is full and has its own. In a recording mojolearn.ops Session the operators carry gradients to states, ddts and inputs. The singular values of the data are read on the host; the numbers stay on the device. Raises ValueError when shapes do not match or modelform has a B and no inputs are given. Example: states = [[1, 2, 3]] and ddts = [[2, 6, 12]] with modelform = 'AH' give A = [[1]] and H = [[1]]: z' = z + z^2.
 %   [c, A, H, B] = mojolearn.dmd.operator_inference(states, ddts, inputs, modelform, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     states: an array (F32). The reduced states, (R, N), a column a time.
-%     ddts: an array (F32). Their time derivatives, (R, N).
-%     inputs: an array (F32), optional. The inputs at the same times, (P, N). None: there are none.
+%     states: an array (F32/F64). The reduced states, (R, N), a column a time.
+%     ddts: an array (F32/F64). Their time derivatives, (R, N).
+%     inputs: an array (F32/F64), optional. The inputs at the same times, (P, N). None: there are none.
 %     modelform: The operators of the model, letters of 'cAHB' in that order: c the constant, A the linear one, H the quadratic one, B that of the inputs (str, default "cAH").
 %     regularizer_c: The weight of c, at least 0; read where modelform has it, as the others are (float, default 0.0).
 %     regularizer_A: The weight of A (float, default 0.0).
 %     regularizer_H: The weight of H (float, default 0.0).
 %     regularizer_B: The weight of B (float, default 0.0).
+%     dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: c, A, H, B
 %     c: The constant, (R,).

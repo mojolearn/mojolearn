@@ -2,19 +2,20 @@ function varargout = evaluate_vjp(varargin)
 %EVALUATE_VJP  The gradient of the number grad . values, values evaluate's first answer, in u, in the places and in the mesh: what a recording Session's backward calls for a recorded evaluate. The arguments are evaluate's, and grad. Returns the gradients in u, x, points and geometry, each of the shape of what was given; with geometry given points is one 0, and without it geometry. Example: for evaluate's example and grad = [1], u's gradient is [0.5, 0.5, 0], x' is [2], and points' is [-1, -1, 0]: the function moves with its mesh.
 %   [u, x, points, geometry] = mojolearn.fem.evaluate_vjp(grad, u, points, cells, x, x_cells, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     grad: an array (F32). The gradient in values, one number for each of them.
-%     u: an array (F32). The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
-%     points: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+%     grad: an array (F32/F64). The gradient in values, one number for each of them.
+%     u: an array (F32/F64). The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+%     points: an array (F32/F64). The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
 %     cells: an array (I32). The vertices of every cell, as in assemble_matrix.
-%     x: an array (F32). The places, as in evaluate.
+%     x: an array (F32/F64). The places, as in evaluate.
 %     x_cells: an array (I32). Their cells.
 %     spaces: an array (I64), optional. A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
 %     dofmap: an array (I32), optional. The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
-%     geometry: an array (F32), optional. Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+%     geometry: an array (F32/F64), optional. Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
 %     cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (str|None, default null).
 %     degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (int, default 1).
 %     block_size: The components of u, up to 8 (int, default 1).
 %     element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (str, default "Lagrange").
+%     dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: u, x, points, geometry
 %     u: The gradient in u, of its shape.

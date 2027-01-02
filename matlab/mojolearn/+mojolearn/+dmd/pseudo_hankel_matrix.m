@@ -1,9 +1,10 @@
 function varargout = pseudo_hankel_matrix(varargin)
-%PSEUDO_HANKEL_MATRIX  The delay embedding of a series of snapshots (pydmd.utils.pseudo_hankel_matrix): column k holds the snapshots k to k + d - 1 under one another, (d M, N - d + 1). It carries gradients to X. The result is float32, or complex64 for a complex X. Raises ValueError for a d outside 1 to N. Example: X = [[1, 2, 3]] and d = 2 give [[1, 2], [2, 3]].
+%PSEUDO_HANKEL_MATRIX  The delay embedding of a series of snapshots (pydmd.utils.pseudo_hankel_matrix): column k holds the snapshots k to k + d - 1 under one another, (d M, N - d + 1). It carries gradients to X. The result is of dtype's precision, complex for a complex X. Raises ValueError for a d outside 1 to N. Example: X = [[1, 2, 3]] and d = 2 give [[1, 2], [2, 3]].
 %   [H] = mojolearn.dmd.pseudo_hankel_matrix(X, d, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32/C64). The snapshots (M, N), real or complex, a column a time, one step apart.
+%     X: an array (F32/F64/C64/C128). The snapshots (M, N), real or complex, a column a time, one step apart.
 %     d: How many consecutive snapshots are stacked into one column, from 1 to N. One sensor then shows as many modes as d allows (int, required).
+%     dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: H
 %     H: The embedding, (d M, N - d + 1).

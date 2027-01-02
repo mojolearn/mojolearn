@@ -2,9 +2,10 @@ function varargout = pod_reconstruct(varargin)
 %POD_RECONSTRUCT  States from their coordinates: X = mean + basis Z, (M, N), or (M,) for the coordinates (R,) of one. After pod_project it is the nearest state the basis holds. It carries gradients to Z, basis and mean. Example: Z = [[4]], basis = [[0], [1]] and mean = [1, 1] give [[1], [5]].
 %   [X] = mojolearn.dmd.pod_reconstruct(Z, basis, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     Z: an array (F32). The coordinates, (R, N), or (R,).
-%     basis: an array (F32). The basis, (M, R).
-%     mean: an array (F32), optional. The state added back, (M,). None is 0.
+%     Z: an array (F32/F64). The coordinates, (R, N), or (R,).
+%     basis: an array (F32/F64). The basis, (M, R).
+%     mean: an array (F32/F64), optional. The state added back, (M,). None is 0.
+%     dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: X
 %     X: The states, (M, N), or (M,).

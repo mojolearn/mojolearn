@@ -9,7 +9,7 @@ function varargout = brownian_interval(varargin)
 %     n_paths: The paths, numbered from 0 as the rows of sdeint's y0 are (int, default 1).
 %     m: The channels of each path (int, default 1).
 %     random_state: The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     dtype: The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device, and no gradient in a recording Session. This library's own keyword (str|None, default null).
+%     dtype: The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: W, U

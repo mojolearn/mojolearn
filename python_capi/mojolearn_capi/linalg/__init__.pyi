@@ -307,7 +307,7 @@ def dft(n: Int, scale: Literal["sqrtn", "n"] | None = ..., *, device: Literal["g
 def diagsvd(s: ArrayLike, M: Int, N: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The (M, N) matrix S with the singular values s on its diagonal (scipy.linalg.diagsvd), so that U @ S @ Vh is the matrix linalg.svd factored."""
 
-def eig(a: ArrayLike, b: ArrayLike | None = ..., left: bool = ..., right: bool = ..., overwrite_a: bool = ..., overwrite_b: bool = ..., check_finite: bool = ..., homogeneous_eigvals: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
+def eig(a: ArrayLike, b: ArrayLike | None = ..., left: bool = ..., right: bool = ..., overwrite_a: bool = ..., overwrite_b: bool = ..., check_finite: bool = ..., homogeneous_eigvals: bool = ..., *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """Solve the eigenvalue problem of a general real square matrix, or the generalized problem of two (scipy.linalg.eig): the eigenvalues w (complex64, each repeated according to its multiplicity) and, with right=True (the default), the unit right eigenvectors vr, a @ vr[:, i] = w[i] * b @ vr[:, i] (b the identity when it is not given); with left=True also the unit left eigenvectors vl, a.T @ vl[:, i] = conj(w[i]) * b.T @ vl[:, i]."""
 
 @overload
@@ -336,7 +336,7 @@ def eigh(a: ArrayLike, b: ArrayLike | None = ..., *, lower: bool = ..., eigvals_
 def eigh_tridiagonal(d: ArrayLike, e: ArrayLike, eigvals_only: bool = ..., select: Literal["a", "v", "i", "all", "value", "index"] | Int = ..., select_range: tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., check_finite: bool = ..., tol: Float = ..., lapack_driver: Literal["auto", "stemr", "sterf", "stebz", "stev", "stevd"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | Varies:
     """Solve the eigenvalue problem of a real symmetric tridiagonal matrix (scipy.linalg.eigh_tridiagonal): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose diagonal is d and whose off-diagonal is e."""
 
-def eigvals(a: ArrayLike, b: ArrayLike | None = ..., overwrite_a: bool = ..., overwrite_b: bool = ..., check_finite: bool = ..., homogeneous_eigvals: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def eigvals(a: ArrayLike, b: ArrayLike | None = ..., overwrite_a: bool = ..., overwrite_b: bool = ..., check_finite: bool = ..., homogeneous_eigvals: bool = ..., *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Compute the eigenvalues of a general real square matrix, or of the generalized problem a x = w b x (scipy.linalg.eigvals): linalg.eig's w, without eigenvectors, which are then not computed."""
 
 def eigvals_banded(a_band: ArrayLike, lower: bool = ..., overwrite_a_band: bool = ..., select: Literal["a", "v", "i", "all", "value", "index", "A", "V", "I"] | Int = ..., select_range: tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., check_finite: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:

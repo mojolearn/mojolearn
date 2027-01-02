@@ -4,7 +4,7 @@ function varargout = natural_cubic_coeffs(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/F64). The series, (..., length, channels), two rows or more: a row an observation, NaN for a missing value. Every axis before the last two is a batch.
 %     t: an array (F64), optional. The times of the rows, (length,), strictly increasing, the same for the whole batch; None is 0, 1, 2 and so on. They are numbers of the call: a tensor given for them is read on the host, where they lay out the pieces of the path.
-%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword (str|None, default null).
+%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: coeffs

@@ -2,13 +2,13 @@ function varargout = navier_stokes_3d_vjp(varargin)
 %NAVIER_STOKES_3D_VJP  The gradient of a number in the velocity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_3d's answers: navier_stokes_2d_vjp over one axis more. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_args); the gradient in a velocity or a forcing has no divergence, as the part of them that has one does nothing.
 %   [grad_velocity0, grad_viscosity, grad_forcing, grad_args] = mojolearn.pde.navier_stokes_3d_vjp(velocity0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     velocity0: an array (F32). The velocity at the start, (..., 3, nz, ny, nx), its parts along x, y and z in that order, x along the last axis, four points an axis or more. The axes before the last four are a batch. The part with a divergence and the modes above the two-thirds rule's bound are left out.
-%     viscosity: an array (F32). The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
-%     grad_velocity: an array (F32), optional. The gradient in the velocity answered, its shape; None is 0.
-%     grad_energy: an array (F32), optional. The gradient in the energy answered, a number a member; None is 0.
-%     grad_enstrophy: an array (F32), optional. The gradient in the enstrophy answered, a number a member; None is 0.
-%     forcing: an array (F32), optional. navier_stokes_3d's forcing, (3, nz, ny, nx) or of velocity0's shape.
-%     args: an array (F32), optional. The numbers that forcing_program takes after the time and the place, and closure after the time and the gradient, each of them all, (count,), or a row for each member of the batch, (..., count).
+%     velocity0: an array (F32/F64/I32/I64). The velocity at the start, (..., 3, nz, ny, nx), its parts along x, y and z in that order, x along the last axis, four points an axis or more. The axes before the last four are a batch. The part with a divergence and the modes above the two-thirds rule's bound are left out.
+%     viscosity: an array (F32/F64/I32/I64). The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+%     grad_velocity: an array (F32/F64/I32/I64), optional. The gradient in the velocity answered, its shape; None is 0.
+%     grad_energy: an array (F32/F64/I32/I64), optional. The gradient in the energy answered, a number a member; None is 0.
+%     grad_enstrophy: an array (F32/F64/I32/I64), optional. The gradient in the enstrophy answered, a number a member; None is 0.
+%     forcing: an array (F32/F64/I32/I64), optional. navier_stokes_3d's forcing, (3, nz, ny, nx) or of velocity0's shape.
+%     args: an array (F32/F64/I32/I64), optional. The numbers that forcing_program takes after the time and the place, and closure after the time and the gradient, each of them all, (count,), or a row for each member of the batch, (..., count).
 %     dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2 (float, required).
 %     steps: The number of time steps, >= 0 (int, required).
 %     forcing_program: In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid (estimator|None, default null).
@@ -17,6 +17,7 @@ function varargout = navier_stokes_3d_vjp(varargin)
 %     method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step (str, default "ETDRK4").
 %     checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (int|None, default null).
 %     with_grad_viscosity: Also answer the gradient in the viscosity (bool, default true).
+%     dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_velocity0, grad_viscosity, grad_forcing, grad_args
 %     grad_velocity0: The gradient in velocity0, its shape.

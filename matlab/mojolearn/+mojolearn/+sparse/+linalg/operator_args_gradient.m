@@ -5,7 +5,7 @@ function varargout = operator_args_gradient(varargin)
 %     operator: an array (U32). The operator: a LinearOperator, or the uint32 array it holds. Its words say which products are made and are read on the host; the numbers of a matrix that a session keeps on the device stay there.
 %     x: an array (F32). The vector, or the vectors in columns.
 %     y: an array (F32). What each product is multiplied by, in x's form.
-%     args: an array (F32), optional. The numbers of the programs' further inputs in place of the ones the operator holds, one operator's after another's; None keeps those. A gradient is taken in it.
+%     args: an array (F32/F64), optional. The numbers of the programs' further inputs in place of the ones the operator holds, one operator's after another's; None keeps those. A gradient is taken in it.
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: gradient
 %     gradient: One number for each of args'.

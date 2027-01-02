@@ -1,6 +1,6 @@
 function o = SpDMD(varargin)
 %SPDMD  Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0.
-%   s = mojolearn.dmd.SpDMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, abs_tolerance, rel_tolerance, max_iterations, rho, gamma, verbose, enforce_zero, release_memory, zero_absolute_tolerance, t0, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.SpDMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, abs_tolerance, rel_tolerance, max_iterations, rho, gamma, verbose, enforce_zero, release_memory, zero_absolute_tolerance, t0, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X, Y) is another SpDMD
 %   s.reconstructed_data()

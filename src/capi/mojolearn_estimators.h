@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 619
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1090757294549835226LL
+#define MOJOLEARN_SCHEMA_HASH 965084782912537296LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9627,7 +9627,7 @@
  *   execution_profile_end MOJOLEARN_OP_PREDICT query 16 admit () -> (profile TEXT)
  *   profile_reset      MOJOLEARN_OP_PREDICT query 7 admit () -> ()
  *   profile_report     MOJOLEARN_OP_PREDICT query 8 admit () -> (report TEXT)
- *   tensor             MOJOLEARN_OP_PREDICT query 21 admit (x[], *, requires_grad=false) -> (result tensor)
+ *   tensor             MOJOLEARN_OP_PREDICT query 21 admit (x[], *, requires_grad=false, *, dtype=null) -> (result tensor)
  *   upload             MOJOLEARN_OP_PREDICT query 149 admit (a[], *, x=null) -> (result tensor)
  *   ids                MOJOLEARN_OP_PREDICT query 22 admit (x[]) -> (result tensor)
  *   state              MOJOLEARN_OP_PREDICT query 133 admit (x[], *, ids=false) -> (result tensor)
@@ -9637,6 +9637,7 @@
  *   full               MOJOLEARN_OP_PREDICT query 74 admit (, *, shape=null, *, value=null) -> (result tensor)
  *   copy               MOJOLEARN_OP_PREDICT query 45 admit (, *, input=null) -> (result tensor)
  *   detach             MOJOLEARN_OP_PREDICT query 46 admit (, *, input=null) -> (result tensor)
+ *   to                 MOJOLEARN_OP_PREDICT query 1266 admit (, *, input=null, *, dtype=null) -> (result tensor)
  *   matmul             MOJOLEARN_OP_PREDICT query 47 admit (, *, input=null, *, other=null) -> (result tensor)
  *   add                MOJOLEARN_OP_PREDICT query 48 admit (, *, input=null, *, other=null, *, alpha=null) -> (result tensor)
  *   sub                MOJOLEARN_OP_PREDICT query 49 admit (, *, input=null, *, other=null) -> (result tensor)
@@ -9733,7 +9734,7 @@
  *   log_loss           MOJOLEARN_OP_PREDICT query 131 admit (, *, y_true=null, *, probability=null) -> (value scalar)
  *   roc_auc            MOJOLEARN_OP_PREDICT query 132 admit (, *, y_true=null, *, scores=null) -> (value scalar)
  *   backward           MOJOLEARN_OP_PREDICT query 33 admit (, *, loss=null, *, create_graph=false) -> ()
- *   grad               MOJOLEARN_OP_PREDICT query 25 admit (, *, h=null) -> (array F32)
+ *   grad               MOJOLEARN_OP_PREDICT query 25 admit (, *, h=null) -> (array entry)
  *   grad_tensor        MOJOLEARN_OP_PREDICT query 34 admit (, *, h=null) -> (result tensor)
  *   vjp                MOJOLEARN_OP_PREDICT query 35 admit (, *, output=null, *, inputs=null, *, v=null, *, create_graph=false) -> (gradients tensors)
  *   jvp                MOJOLEARN_OP_PREDICT query 37 admit (, *, output=null, *, inputs=null, *, u=null) -> (result tensor)

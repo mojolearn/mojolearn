@@ -11,7 +11,7 @@ function varargout = advection(varargin)
 %     bc: 'periodic', 'dirichlet' or 'neumann' (str, default "periodic").
 %     bc_value: The Dirichlet value, finite (float, default 0.0).
 %     scheme: The scheme: 'upwind' or 'lax-wendroff' (str, default "upwind").
-%     dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
+%     dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradients are float64 where a field is a float64 tensor; of float32 tensors alone it has none (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: u
 %     u: The field after the steps, the input's shape.

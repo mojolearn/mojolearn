@@ -17,7 +17,7 @@ function varargout = cdeint(varargin)
 %     step_size: The longest step of 'euler', 'midpoint' and 'rk4': between two knots, or a knot and a time of the answer, the steps are equal and at most this long. None is the shortest distance between two knots (float|None, default null).
 %     first_step: The first step of a method that chooses its steps; None lets the solver choose (float|None, default null).
 %     max_step: The longest step of a method that chooses its steps, positive; infinite by default. Every step ends at the next knot at the latest (float, default Inf).
-%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword (str|None, default null).
+%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: z

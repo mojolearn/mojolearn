@@ -1,8 +1,11 @@
 function o = EquationModel(varargin)
-%EQUATIONMODEL  A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()).
-%   s = mojolearn.integrate.EquationModel(system, simplify, index_reduction, alpha, beta, fixed, initial_names, initial, t0, device, Name, Value, ...)
+%EQUATIONMODEL  A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. fit(t, y, observed) estimates its parameters by their names from observations of named quantities, identifiability says which of them those observations determine, and design which observations would tell most. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()).
+%   s = mojolearn.integrate.EquationModel(system, simplify, index_reduction, alpha, beta, fixed, initial_names, initial, t0, conserved, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%   s.to_program(part, path)
+%   s.to_program(part, path, free, fixed, fixed_values, observed)
+%   s.fit(t, y, observed, free, start, lower, upper, fixed, fixed_values, sigma, t0, estimator, n_segments, method, rtol, atol, max_nfev, absolute_sigma, identifiability, num, reach, conf_level, rank_tol)
+%   s.identifiability(t, y, observed, free, values, lower, upper, fixed, fixed_values, sigma, t0, method, rtol, atol, absolute_sigma, profile, num, reach, conf_level, maxiter, rank_tol)
+%   s.design(t, k, observed, free, values, criterion, separate, replace, prior, samples, log_weights, num_draws, seed, fixed, fixed_values, sigma, t0, method, rtol, atol, maxiter, rank_tol)
 %   s.jac_sparsity()
 %   s.names(of)
 %

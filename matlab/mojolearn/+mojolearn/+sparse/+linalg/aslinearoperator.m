@@ -1,6 +1,6 @@
 function o = aslinearoperator(varargin)
 %ASLINEAROPERATOR  A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product.
-%   s = mojolearn.sparse.linalg.aslinearoperator(A, device, Name, Value, ...)
+%   s = mojolearn.sparse.linalg.aslinearoperator(A, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.matvec(x)
 %   s.rmatvec(x)

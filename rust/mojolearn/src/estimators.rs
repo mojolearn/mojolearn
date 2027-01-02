@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1090757294549835226;
+pub const SCHEMA_HASH: i64 = 965084782912537296;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1608,7 +1608,7 @@ impl SplitConformalClassifierBuilder {
         #[doc = " True: the estimator is already fitted and fit is not called. Python default: `True`."] prefit(bool) c"prefit" => |value| Value::Bool(value);
         #[doc = " Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for MAPIE compatibility. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Seed of the uniform draws of include_last_label='randomized' (APS, RAPS). None (the default) is the fixed seed 0: with no seed the sets are the same on every run; pass an int of your own for different draws. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " RAPS: the rank after which the penalty applies; None estimates it per level. Python default: `None`."] k_reg(Option<i64>) c"k_reg" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " RAPS: the penalty per rank past k_reg. Python default: `0.01`."] lambda_reg(f64) c"lambda_reg" => |value| Value::Float(value);
         #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -22997,6 +22997,7 @@ static M_SESSION__SCALAR: MethodCell = MethodCell::new(c"Session", c"scalar");
 static M_SESSION__FULL: MethodCell = MethodCell::new(c"Session", c"full");
 static M_SESSION__COPY: MethodCell = MethodCell::new(c"Session", c"copy");
 static M_SESSION__DETACH: MethodCell = MethodCell::new(c"Session", c"detach");
+static M_SESSION__TO: MethodCell = MethodCell::new(c"Session", c"to");
 static M_SESSION__MATMUL: MethodCell = MethodCell::new(c"Session", c"matmul");
 static M_SESSION__ADD: MethodCell = MethodCell::new(c"Session", c"add");
 static M_SESSION__SUB: MethodCell = MethodCell::new(c"Session", c"sub");
@@ -23398,7 +23399,7 @@ impl Session {
     /// The tensor's values as a host array, in the tensor's own dtype; a NaN or an infinity the tensor holds is returned as it is.
     ///
     /// Its outputs:
-    /// - `array`: The tensor's values in its shape: float32, or int32 for an ids tensor.
+    /// - `array`: The tensor's values in its shape: float32, int32 for an ids tensor, or float64 for a tensor of float64 numbers.
     ///
     /// `numpy` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -23458,6 +23459,19 @@ impl Session {
     pub fn detach(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_SESSION__DETACH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// `input`'s values in another floating-point width, a new tensor, as torch.Tensor.to(dtype). 'float64': each float32 value as a float64 number, exactly, for the functions that compute in float64 and their gradients. 'float32': each float64 number as the nearest float32 value, which every operation of the session takes. Gradients flow back to `input`: exactly into a float64 tensor, and rounded to float32 once into a float32 one. A tensor that already has the asked width is copied.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `to` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn to(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__TO.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// The matrix product input @ other, batched over leading axes as torch.matmul; a 1-D operand is a row (first) or a column (second) whose added dim is removed from the result, as torch. Returns a new tensor.
@@ -24728,7 +24742,7 @@ impl Session {
     /// The stored gradient of tensor `h` after a backward, as a host array of h's shape. Where the slope of the function is infinite, the gradient is infinite.
     ///
     /// Its outputs:
-    /// - `array`: The gradient as a float32 array of h's shape.
+    /// - `array`: The gradient as an array of h's shape: float32, or float64 for a tensor of float64 numbers.
     ///
     /// `grad` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -26581,7 +26595,7 @@ impl Program {
         Ok(self.inner.call_admit(M_PROGRAM__VMAP_REPORT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// The program that answers the gradient of this program's one output number with respect to its inputs `argnums`, each in its input's shape (as jax.grad): a Program of the same session, which can be run, mapped with `vmap` for per-unit gradients, and differentiated again. Served for programs written from add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, sin, cos, reciprocal, relu, erf, gelu, silu, leaky_relu, elu, the hard sigmoid and swish, clamp, floor, ceil, round, sign, the comparisons, where, softmax, log_softmax, linear, mse_loss, the absolute and the logistic loss, sum, mean, matmul, transpose, reshape, full and detach on tensors of one or two dimensions; any other operation is refused by name (a gradient through any program is taken when it runs, with `vjp_if`). A program that calls functions of the library (`Session.function`) is served as well, with tensors of any number of dimensions: each function is differentiated by its own derivative rule when the gradient's program runs, and that program can again be run, mapped, and differentiated (`grad` of `grad`, `jacfwd` of `grad`, `hessian`), a second derivative being refused by name where a function's rule has none. At a kink (relu, clamp, a hard sigmoid) the gradient is the one a backward through the same operation gives. Example: `program.grad(argnums=2).vmap(in_axes=\[0, 0, None\], axis_size=64)` answers one gradient of the weights per example, the weights shared.
+    /// The program that answers the gradient of this program's one output number with respect to its inputs `argnums`, each in its input's shape (as jax.grad): a Program of the same session, which can be run, mapped with `vmap` for per-unit gradients, and differentiated again. Served for programs written from add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, sin, cos, reciprocal, relu, erf, gelu, silu, leaky_relu, elu, the hard sigmoid and swish, clamp, floor, ceil, round, sign, the comparisons, where, softmax, log_softmax, linear, mse_loss, the absolute and the logistic loss, sum, mean, matmul, transpose, reshape, slice, split, cat, pad with a constant, full and detach on tensors of one or two dimensions; any other operation is refused by name (a gradient through any program is taken when it runs, with `vjp_if`). A program that calls functions of the library (`Session.function`) is served as well, with tensors of any number of dimensions: each function is differentiated by its own derivative rule when the gradient's program runs, and that program can again be run, mapped, and differentiated (`grad` of `grad`, `jacfwd` of `grad`, `hessian`), a second derivative being refused by name where a function's rule has none. At a kink (relu, clamp, a hard sigmoid) the gradient is the one a backward through the same operation gives. Example: `program.grad(argnums=2).vmap(in_axes=\[0, 0, None\], axis_size=64)` answers one gradient of the weights per example, the weights shared.
     ///
     /// Its outputs:
     /// - `program`: The gradient Program: this program's inputs, one output per asked input.
@@ -27917,7 +27931,7 @@ crate::runtime::estimator_type! {
 
 impl UserObjectiveBuilder {
     crate::runtime::setters! {
-        #[doc = " The path a captured program was saved to (mojolearn.ops Program.save), or the three arrays of a program as a tuple, (int_words, float_words, parameters), which pde.method_of_lines, integrate.EquationModel's to_program, integrate.UniversalDE's and sindy.SINDy's answer. Its inputs (one or more) are the variables, in order and flattened (x0 holds their words concatenated); its output is the objective, one value. For least_squares the output is the vector of residuals; for curve_fit the first input is the data, the others the parameters, and the output the model at every point. For integrate.solve_ivp the first input is the time, the second the state, the others args' numbers, and the output the state's derivative, or one value for each event. Numbers such as args fill the last inputs in order, whether the program has one input for all of them or one for each: their count alone must agree. An input that the output does not use is allowed. A solver runs the program itself, at many points at once, so the program has one output, tensors of one or two dimensions and these operations of a session: add, sub, mul, div, pow, minimum, maximum, scale, neg, square, exp, log, sqrt, sigmoid, tanh, softplus, abs, sin, cos, reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, slice, cat, pad, full and detach; write any other from them (sin(u) / cos(u) for a tangent). mojolearn.catalog.describe('optimize.UserObjective') lists them as program_operations, each with the shape of its answer. Another operation is refused by its name when the solver reads the program. Where an operation's own words say so the program may also call functions of the library, a solver among them. Python default: `None`; required."] program(impl Into<Value>) c"program" => |value| value.into();
+        #[doc = " The path a captured program was saved to (mojolearn.ops Program.save), or the three arrays of a program as a tuple, (int_words, float_words, parameters), which pde.method_of_lines, integrate.EquationModel's to_program, integrate.UniversalDE's and sindy.SINDy's answer. Its inputs (one or more) are the variables, in order and flattened (x0 holds their words concatenated); its output is the objective, one value. For least_squares the output is the vector of residuals; for curve_fit the first input is the data, the others the parameters, and the output the model at every point. For integrate.solve_ivp the first input is the time, the second the state, the others args' numbers, and the output the state's derivative, or one value for each event. Numbers such as args fill the last inputs in order, whether the program has one input for all of them or one for each: their count alone must agree. An input that the output does not use is allowed. A solver runs the program itself, at many points at once, so the program has one output, tensors of one or two dimensions and these operations of a session: add, sub, mul, div, pow, minimum, maximum, scale, neg, square, exp, log, sqrt, sigmoid, tanh, softplus, abs, sin, cos, reciprocal, relu, erf, where, eq, not_equal, greater, greater_equal, less, less_equal, sum, mean, matmul, transpose, reshape, slice, cat, pad, full and detach; write any other from them (sin(u) / cos(u) for a tangent). mojolearn.catalog.describe('optimize.UserObjective') lists them as program_operations, each with the shape of its answer. Another operation is refused by its name when the solver reads the program. Where an operation's own words say so the program may also call functions of the library, a solver among them. Python default: `None`; required."] program(impl Into<Value>) c"program" => |value| value.into();
     }
 
 }

@@ -1,12 +1,13 @@
 function varargout = logsig_windows_vjp(varargin)
-%LOGSIG_WINDOWS_VJP  The gradient of a number in a series, given its gradient in the rows logsig_windows answers: the transpose of the log-signatures at x, float32. The arguments are logsig_windows' with grad_logsignatures, of the shape of its answer. A missing value has the gradient 0.
+%LOGSIG_WINDOWS_VJP  The gradient of a number in a series, given its gradient in the rows logsig_windows answers: the transpose of the log-signatures at x, in float32 or with dtype='float64' in float64. The arguments are logsig_windows' with grad_logsignatures, of the shape of its answer. A missing value has the gradient 0.
 %   [grad_x] = mojolearn.cde.logsig_windows_vjp(x, grad_logsignatures, depth, window_length, t, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32). The series, (..., length, channels), two rows or more: a row an observation, NaN for a missing value. Every axis before the last two is a batch.
-%     grad_logsignatures: an array (F32). The gradient in logsig_windows' answer, of its shape.
+%     x: an array (F32/F64). The series, (..., length, channels), two rows or more: a row an observation, NaN for a missing value. Every axis before the last two is a batch.
+%     grad_logsignatures: an array (F32/F64). The gradient in logsig_windows' answer, of its shape.
 %     t: an array (F64), optional. The times of the rows, (length,), strictly increasing, the same for the whole batch; None is 0, 1, 2 and so on. They are numbers of the call: a tensor given for them is read on the host, where they lay out the pieces of the path.
 %     depth: The longest words of the log-signature, at least 1: the method's order in the windows' length (int, required).
 %     window_length: The length in time of a window, positive; the last one ends with the series and may be shorter (float, required).
+%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_x

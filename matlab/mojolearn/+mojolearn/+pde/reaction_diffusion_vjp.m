@@ -1,12 +1,12 @@
 function varargout = reaction_diffusion_vjp(varargin)
-%REACTION_DIFFUSION_VJP  The gradient of a number in the species at the start, the diffusivity, args and the velocity, given its gradient in reaction_diffusion's answer: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are reaction_diffusion's with grad_u, of its answer's shape. Returns (grad_u0, grad_diffusivity, grad_args, grad_velocity), each of its argument's shape; grad_diffusivity is absent with with_grad_diffusivity=False, grad_args without args, grad_velocity without a velocity.
+%REACTION_DIFFUSION_VJP  The gradient of a number in the species at the start, the diffusivity, args and the velocity, given its gradient in reaction_diffusion's answer: the vector-Jacobian product of the steps, float32 or with dtype='float64' float64, exact for the scheme. The arguments are reaction_diffusion's with grad_u, of its answer's shape. Returns (grad_u0, grad_diffusivity, grad_args, grad_velocity), each of its argument's shape; grad_diffusivity is absent with with_grad_diffusivity=False, grad_args without args, grad_velocity without a velocity.
 %   [grad_u0, grad_diffusivity, grad_args, grad_velocity] = mojolearn.pde.reaction_diffusion_vjp(u0, grad_u, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     u0: an array (F32). The species at the start, (..., species, grid): grid_axes axes of the grid, four points or more on each, x the last one. The axes before the species' are a batch. The modes above the two-thirds rule's bound are left out.
-%     grad_u: an array (F32). The gradient in reaction_diffusion's answer, its shape.
-%     diffusivity: an array (F32). The diffusivity, >= 0: one number, or one for each species, (species,).
-%     args: an array (F32), optional. reaction_diffusion's args, (count,) or (..., count).
-%     velocity: an array (F32), optional. A velocity that carries every species, (grid_axes,), x first; None is at rest.
+%     u0: an array (F32/F64/I32/I64). The species at the start, (..., species, grid): grid_axes axes of the grid, four points or more on each, x the last one. The axes before the species' are a batch. The modes above the two-thirds rule's bound are left out.
+%     grad_u: an array (F32/F64/I32/I64). The gradient in reaction_diffusion's answer, its shape.
+%     diffusivity: an array (F32/F64/I32/I64). The diffusivity, >= 0: one number, or one for each species, (species,).
+%     args: an array (F32/F64/I32/I64), optional. reaction_diffusion's args, (count,) or (..., count).
+%     velocity: an array (F32/F64/I32/I64), optional. A velocity that carries every species, (grid_axes,), x first; None is at rest.
 %     dt: The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2 (float, required).
 %     steps: The number of time steps, >= 0 (int, required).
 %     reaction: The rate of every species as a function of them all at one point: a UserObjective whose saved program takes the time (one number), the species' values there and args' numbers, and answers a rate for each species. None: diffusion and advection alone (estimator|None, default null).
@@ -15,6 +15,7 @@ function varargout = reaction_diffusion_vjp(varargin)
 %     method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step (str, default "ETDRK4").
 %     checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (int|None, default null).
 %     with_grad_diffusivity: Also answer the gradient in the diffusivity (bool, default true).
+%     dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_u0, grad_diffusivity, grad_args, grad_velocity
 %     grad_u0: The gradient in u0, its shape.

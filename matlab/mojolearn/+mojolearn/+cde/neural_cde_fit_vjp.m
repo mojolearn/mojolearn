@@ -1,11 +1,11 @@
 function varargout = neural_cde_fit_vjp(varargin)
-%NEURAL_CDE_FIT_VJP  The gradient of a number in what a NeuralCDE was fitted from, given its gradient in the weights neural_cde_fit ends with, float32: how the first weights, the paths and the targets move the last weights, through every step of AdamW, for data weighting, for sensitivities and for learning a first point. The arguments are neural_cde_fit's with grad_weights, one number a weight. The fit is made again with four numbers a weight kept for each step, then its steps are taken backward; each needs the loss's second derivatives along one direction, which are computed exactly. Returns (grad_weights, grad_coeffs, grad_y): the gradient in the first weights, in coeffs, absent with with_grad_path=False, and in y, absent for loss='cross_entropy', whose targets are classes. A weight that the loss does not reach at a step stays there, and AdamW's step is steep beside a gradient of 0: its slope is learning_rate / 1e-8. Example: with weight_decay=0.5, learning_rate=0.1 and one step, a first weight moves its last one by 0.95.
+%NEURAL_CDE_FIT_VJP  The gradient of a number in what a NeuralCDE was fitted from, given its gradient in the weights neural_cde_fit ends with, in float32 or with dtype='float64' in float64: how the first weights, the paths and the targets move the last weights, through every step of AdamW, for data weighting, for sensitivities and for learning a first point. The arguments are neural_cde_fit's with grad_weights, one number a weight. The fit is made again with four numbers a weight kept for each step, then its steps are taken backward; each needs the loss's second derivatives along one direction, which are computed exactly. Returns (grad_weights, grad_coeffs, grad_y): the gradient in the first weights, in coeffs, absent with with_grad_path=False, and in y, absent for loss='cross_entropy', whose targets are classes. A weight that the loss does not reach at a step stays there, and AdamW's step is steep beside a gradient of 0: its slope is learning_rate / 1e-8. Example: with weight_decay=0.5, learning_rate=0.1 and one step, a first weight moves its last one by 0.95.
 %   [grad_weights, grad_coeffs, grad_y] = mojolearn.cde.neural_cde_fit_vjp(coeffs, y, weights, grad_weights, input_channels, hidden_channels, output_channels, hidden_width, t, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     coeffs: an array (F32). The paths' coefficients, one path a series: (series, length - 1, 4 channels) for interpolation='cubic', (series, length, channels) for 'linear'.
-%     y: an array (F32). The targets, as neural_cde_fit takes them.
-%     weights: an array (F32). The model's weights, one run of numbers, as neural_cde_init and neural_cde_fit answer them.
-%     grad_weights: an array (F32). The gradient in the weights neural_cde_fit answers, (count,).
+%     coeffs: an array (F32/F64). The paths' coefficients, one path a series: (series, length - 1, 4 channels) for interpolation='cubic', (series, length, channels) for 'linear'.
+%     y: an array (F32/F64). The targets, as neural_cde_fit takes them.
+%     weights: an array (F32/F64). The model's weights, one run of numbers, as neural_cde_init and neural_cde_fit answer them.
+%     grad_weights: an array (F32/F64). The gradient in the weights neural_cde_fit answers, (count,).
 %     t: an array (F64), optional. The times of the rows, (length,), strictly increasing, the same for the whole batch; None is 0, 1, 2 and so on. They are numbers of the call: a tensor given for them is read on the host, where they lay out the pieces of the path.
 %     input_channels: The channels of the paths, the times' channel among them (int, required).
 %     hidden_channels: The components of the state z (int, required).
@@ -20,6 +20,7 @@ function varargout = neural_cde_fit_vjp(varargin)
 %     learning_rate: AdamW's step size, positive (float, default 0.001).
 %     weight_decay: AdamW's decay of the weights, not negative; 0 is Adam (float, default 0.0).
 %     with_grad_path: Also answer the gradient in the path's coefficients (bool, default true).
+%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_weights, grad_coeffs, grad_y

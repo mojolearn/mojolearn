@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1090757294549835226
+const schemaHash int64 = 965084782912537296
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -3620,7 +3620,7 @@ type SplitConformalClassifierParams struct {
 	Prefit          Opt[bool]      `ml:"prefit"`           // True: the estimator is already fitted and fit is not called. Default: True.
 	NJobs           Opt[int]       `ml:"n_jobs"`           // Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism. Default: None.
 	Verbose         Opt[int]       `ml:"verbose"`          // Accepted for MAPIE compatibility. Default: 0.
-	RandomState     Opt[Value]     `ml:"random_state"`     // Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState     Opt[Value]     `ml:"random_state"`     // Seed of the uniform draws of include_last_label='randomized' (APS, RAPS). None (the default) is the fixed seed 0: with no seed the sets are the same on every run; pass an int of your own for different draws. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	KReg            Opt[int]       `ml:"k_reg"`            // RAPS: the rank after which the penalty applies; None estimates it per level. Default: None.
 	LambdaReg       Opt[float64]   `ml:"lambda_reg"`       // RAPS: the penalty per rank past k_reg. Default: 0.01.
 	Device          Opt[string]    `ml:"device"`           // Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. One of 'gpu', 'cpu'. Default: None.
@@ -42939,7 +42939,8 @@ type SessionGradientReportArgs struct {
 	Values Opt[bool] `ml:"values"` // Also summarize each tensor's value (NaN, infinity, zeros and the squared L2 norm in float32); False leaves the row's value null. Default: True.
 }
 type SessionTensorArgs struct {
-	RequiresGrad Opt[bool] `ml:"requires_grad"` // Record gradients for this tensor, so that backward computes its gradient and step can train it; it takes effect in a recording session. Default: False.
+	RequiresGrad Opt[bool]   `ml:"requires_grad"` // Record gradients for this tensor, so that backward computes its gradient and step can train it; it takes effect in a recording session. Default: False.
+	Dtype        Opt[string] `ml:"dtype"`         // None or 'float32' (the default): the values stored as float32. 'float64': a tensor of float64 numbers, for the functions that compute in float64 (the solvers called with dtype='float64') and their gradients: a C-ordered float64 array is stored as it is; float32, float16, int8 and uint8 values are stored exactly; the wider integer dtypes are refused. Operations that compute in float32 refuse such a tensor: cast it with to(x, 'float32'). Default: None.
 }
 type SessionStateArgs struct {
 	Ids Opt[bool] `ml:"ids"` // Store the state as integers (an ids tensor, for positions and counters) instead of float32 values. Default: False.
@@ -43819,6 +43820,12 @@ var sessionTensorMethod = &methodInfo{name: "tensor", op: opPredict, fitOutput: 
 // Keyword options (Keyword(name, value)):
 //   - requires_grad: Record gradients for this tensor, so that backward computes its gradient and
 //     step can train it; it takes effect in a recording session (default False).
+//   - dtype: None or 'float32' (the default): the values stored as float32. 'float64': a tensor of
+//     float64 numbers, for the functions that compute in float64 (the solvers called with
+//     dtype='float64') and their gradients: a C-ordered float64 array is stored as it is; float32,
+//     float16, int8 and uint8 values are stored exactly; the wider integer dtypes are refused.
+//     Operations that compute in float32 refuse such a tensor: cast it with to(x, 'float32')
+//     (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
@@ -43912,7 +43919,8 @@ var sessionNumpyMethod = &methodInfo{name: "numpy", op: opPredict, fitOutput: 0,
 //   - h: The input tensor, a tensor of this session (required).
 //
 // Outputs:
-//   - array: The tensor's values in its shape: float32, or int32 for an ids tensor.
+//   - array: The tensor's values in its shape: float32, int32 for an ids tensor, or float64 for a
+//     tensor of float64 numbers.
 //
 // Numpy runs the Python method numpy (a typed core admission: the values in Python's order, checked by the core); it returns array (data).
 func (e *Session) Numpy(h int64, opts ...CallOption) (Array, error) {
@@ -43981,6 +43989,28 @@ var sessionDetachMethod = &methodInfo{name: "detach", op: opPredict, fitOutput: 
 // Detach runs the Python method detach (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
 func (e *Session) Detach(input int64, opts ...CallOption) (int64, error) {
 	return admitWord(modelOf(e).callAdmit(sessionDetachMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input))}, opts...)))
+}
+
+var sessionToMethod = &methodInfo{name: "to", op: opPredict, fitOutput: 0, query: 1266, takesY: false, noX: true, result: false}
+
+// To: `input`'s values in another floating-point width, a new tensor, as torch.Tensor.to(dtype).
+// 'float64': each float32 value as a float64 number, exactly, for the functions that compute in
+// float64 and their gradients. 'float32': each float64 number as the nearest float32 value, which
+// every operation of the session takes. Gradients flow back to `input`: exactly into a float64
+// tensor, and rounded to float32 once into a float32 one. A tensor that already has the asked width
+// is copied.
+//
+// Keyword options (Keyword(name, value)):
+//   - input: The input tensor, a tensor of this session holding float32 or float64 numbers (not
+//     ids) (required).
+//   - dtype: The width to cast to: 'float64' or 'float32'; any other word raises (required).
+//
+// Outputs:
+//   - result: The new tensor, held by this session.
+//
+// To runs the Python method to (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
+func (e *Session) To(input int64, dtype string, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionToMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("dtype", Str(dtype))}, opts...)))
 }
 
 var sessionMatmulMethod = &methodInfo{name: "matmul", op: opPredict, fitOutput: 0, query: 47, takesY: false, noX: true, result: false}
@@ -46082,7 +46112,8 @@ var sessionGradMethod = &methodInfo{name: "grad", op: opPredict, fitOutput: 0, q
 //   - h: The input tensor, a tensor of this session (required).
 //
 // Outputs:
-//   - array: The gradient as a float32 array of h's shape.
+//   - array: The gradient as an array of h's shape: float32, or float64 for a tensor of float64
+//     numbers.
 //
 // Grad runs the Python method grad (a typed core admission: the values in Python's order, checked by the core); it returns array (data).
 func (e *Session) Grad(h int64, opts ...CallOption) (Array, error) {
@@ -49258,7 +49289,7 @@ func (e *Session) MeshBlock(gridNodes int64, meshNodes int64, grid2mesh []float6
 	return admitWord(modelOf(e).callAdmit(sessionMeshBlockMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grid_nodes", Int(gridNodes)), Keyword("mesh_nodes", Int(meshNodes)), Keyword("grid2mesh", VectorValue(grid2mesh)), Keyword("mesh", VectorValue(mesh)), Keyword("mesh2grid", VectorValue(mesh2grid)), Keyword("weights", TensorIDs(weights...))}, opts...)))
 }
 
-var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams], wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionCatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardsigmoidMethod, sessionHardswishMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionRandpermMethod, sessionEmbeddingMethod, sessionMseLossMethod, sessionL1LossMethod, sessionHuberLossMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionEmbeddingBagMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionFunctionMethod, sessionFunctionValueMethod, sessionFunctionReportMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiheadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
+var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams], wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionToMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionCatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardsigmoidMethod, sessionHardswishMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionRandpermMethod, sessionEmbeddingMethod, sessionMseLossMethod, sessionL1LossMethod, sessionHuberLossMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionEmbeddingBagMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionFunctionMethod, sessionFunctionValueMethod, sessionFunctionReportMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiheadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
 
 // Program is A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back; what it computes between them stays on the device.
 //
@@ -49512,16 +49543,17 @@ var programGradMethod = &methodInfo{name: "grad", op: opPredict, fitOutput: 0, q
 // programs written from add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid,
 // tanh, softplus, abs, sin, cos, reciprocal, relu, erf, gelu, silu, leaky_relu, elu, the hard
 // sigmoid and swish, clamp, floor, ceil, round, sign, the comparisons, where, softmax, log_softmax,
-// linear, mse_loss, the absolute and the logistic loss, sum, mean, matmul, transpose, reshape, full
-// and detach on tensors of one or two dimensions; any other operation is refused by name (a
-// gradient through any program is taken when it runs, with `vjp_if`). A program that calls
-// functions of the library (`Session.function`) is served as well, with tensors of any number of
-// dimensions: each function is differentiated by its own derivative rule when the gradient's
-// program runs, and that program can again be run, mapped, and differentiated (`grad` of `grad`,
-// `jacfwd` of `grad`, `hessian`), a second derivative being refused by name where a function's rule
-// has none. At a kink (relu, clamp, a hard sigmoid) the gradient is the one a backward through the
-// same operation gives. Example: `program.grad(argnums=2).vmap(in_axes=[0, 0, None], axis_size=64)`
-// answers one gradient of the weights per example, the weights shared.
+// linear, mse_loss, the absolute and the logistic loss, sum, mean, matmul, transpose, reshape,
+// slice, split, cat, pad with a constant, full and detach on tensors of one or two dimensions; any
+// other operation is refused by name (a gradient through any program is taken when it runs, with
+// `vjp_if`). A program that calls functions of the library (`Session.function`) is served as well,
+// with tensors of any number of dimensions: each function is differentiated by its own derivative
+// rule when the gradient's program runs, and that program can again be run, mapped, and
+// differentiated (`grad` of `grad`, `jacfwd` of `grad`, `hessian`), a second derivative being
+// refused by name where a function's rule has none. At a kink (relu, clamp, a hard sigmoid) the
+// gradient is the one a backward through the same operation gives. Example:
+// `program.grad(argnums=2).vmap(in_axes=[0, 0, None], axis_size=64)` answers one gradient of the
+// weights per example, the weights shared.
 //
 // Keyword options (Keyword(name, value)):
 //   - argnums: The input, or the list of inputs, to differentiate with respect to (0 is the first);

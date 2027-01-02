@@ -1,12 +1,13 @@
 function varargout = interpolation_coeffs_vjp(varargin)
-%INTERPOLATION_COEFFS_VJP  The gradient of a number in a series, given its gradient in the coefficients that natural_cubic_coeffs ('natural'), hermite_cubic_coefficients_with_backward_differences ('hermite') or linear_interpolation_coeffs ('linear', with its rectilinear) makes of it: the transpose of the interpolation, float32. A missing value has the gradient 0; what was filled from the observed values goes to them. Example: for x = [[0], [nan], [4]], t = [0, 1, 4], 'linear' and grad_coeffs [[0], [1], [0]] it is [[0.75], [0], [0.25]].
+%INTERPOLATION_COEFFS_VJP  The gradient of a number in a series, given its gradient in the coefficients that natural_cubic_coeffs ('natural'), hermite_cubic_coefficients_with_backward_differences ('hermite') or linear_interpolation_coeffs ('linear', with its rectilinear) makes of it: the transpose of the interpolation, in float32 or with dtype='float64' in float64. A missing value has the gradient 0; what was filled from the observed values goes to them. Example: for x = [[0], [nan], [4]], t = [0, 1, 4], 'linear' and grad_coeffs [[0], [1], [0]] it is [[0.75], [0], [0.25]].
 %   [grad_x] = mojolearn.cde.interpolation_coeffs_vjp(x, grad_coeffs, t, interpolation, rectilinear, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32). The series, (..., length, channels), two rows or more: a row an observation, NaN for a missing value. Every axis before the last two is a batch.
-%     grad_coeffs: an array (F32). The gradient in the coefficients, of their shape.
+%     x: an array (F32/F64). The series, (..., length, channels), two rows or more: a row an observation, NaN for a missing value. Every axis before the last two is a batch.
+%     grad_coeffs: an array (F32/F64). The gradient in the coefficients, of their shape.
 %     t: an array (F64), optional. The times of the rows, (length,), strictly increasing, the same for the whole batch; None is 0, 1, 2 and so on. They are numbers of the call: a tensor given for them is read on the host, where they lay out the pieces of the path.
 %     interpolation: Which function made the coefficients (str, default "natural").
 %     rectilinear: The channel that holds the times, for a rectilinear path: it moves in time first, every other channel held at its last observed value, then in the values, so that nothing later than a time is known at it. The path has 2 length - 1 rows and its own knots 0, 1, 2 and so on, so t is not taken with it. None is the ordinary linear path (int|None, default null).
+%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_x

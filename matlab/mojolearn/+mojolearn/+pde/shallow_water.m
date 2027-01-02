@@ -12,7 +12,7 @@ function varargout = shallow_water(varargin)
 %     dy: The spacing along y, > 0 (float, default 1.0).
 %     grav: Gravity, > 0 (float, default 9.81).
 %     bc: The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names) (str, default "periodic").
-%     dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
+%     dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradient is float64 where the fields are float64 tensors; of float32 tensors it has none (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: h, hu, hv, t
 %     h: The water depth after the steps, (ny, nx).

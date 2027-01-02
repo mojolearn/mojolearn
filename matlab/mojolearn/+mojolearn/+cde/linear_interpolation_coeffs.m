@@ -5,7 +5,7 @@ function varargout = linear_interpolation_coeffs(varargin)
 %     x: an array (F32/F64). The series, (..., length, channels), two rows or more: a row an observation, NaN for a missing value. Every axis before the last two is a batch.
 %     t: an array (F64), optional. The times of the rows, (length,), strictly increasing, the same for the whole batch; None is 0, 1, 2 and so on. They are numbers of the call: a tensor given for them is read on the host, where they lay out the pieces of the path.
 %     rectilinear: The channel that holds the times, for a rectilinear path: it moves in time first, every other channel held at its last observed value, then in the values, so that nothing later than a time is known at it. The path has 2 length - 1 rows and its own knots 0, 1, 2 and so on, so t is not taken with it. None is the ordinary linear path (int|None, default null).
-%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword (str|None, default null).
+%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: coeffs

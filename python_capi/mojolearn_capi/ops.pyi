@@ -158,7 +158,7 @@ class Session(_Estimator):
         """Clear the process's kernel launch counters that `profile_report` reads."""
     def profile_report(self) -> str:
         """The process's kernel launch counters since the library loaded or since `profile_reset`, as text."""
-    def tensor(self, x: ArrayLike, requires_grad: bool = ...) -> Tensor:
+    def tensor(self, x: ArrayLike, requires_grad: bool = ..., *, dtype: str | None = ...) -> Tensor:
         """Copy the host array `x` into a new tensor of the session; with `requires_grad=True` gradients are recorded for it, so it can be a parameter."""
     def upload(self, x: TensorLike, a: ArrayLike) -> Tensor:
         """Write the host array `a` into the existing tensor `x` in place (cast as `tensor` casts; an ids tensor takes integers) and return `x`."""
@@ -178,6 +178,8 @@ class Session(_Estimator):
         """A new tensor holding a copy of `input`'s values; gradients flow back to `input`."""
     def detach(self, input: TensorLike) -> Tensor:
         """A new tensor with `input`'s values that is cut from the graph: no gradient flows back through it."""
+    def to(self, input: TensorLike, dtype: str) -> Tensor:
+        """`input`'s values in another floating-point width, a new tensor, as torch.Tensor.to(dtype)."""
     def matmul(self, input: TensorLike, other: TensorLike) -> Tensor:
         """The matrix product input @ other, batched over leading axes as torch.matmul; a 1-D operand is a row (first) or a column (second) whose added dim is removed from the result, as torch."""
     def add(self, input: TensorLike, other: TensorLike | Float, *, alpha: Float | None = ...) -> Tensor:

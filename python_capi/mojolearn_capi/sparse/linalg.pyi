@@ -88,7 +88,7 @@ class LinearOperator(_FittedObject):
     device: Literal["gpu", "cpu"] | None
     operator: NDArray
     shape: NDArray
-    def __init__(self, shape: tuple[Any, ...] | Sequence[Any], matvec: Estimator | None = ..., rmatvec: Estimator | None = ..., matmat: None = ..., dtype: Literal["float32"] | None = ..., rmatmat: None = ..., *, args: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, shape: tuple[Any, ...] | Sequence[Any], matvec: Estimator | None = ..., rmatvec: Estimator | None = ..., matmat: None = ..., dtype: Literal["float32", "float64"] | None = ..., rmatmat: None = ..., *, args: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def matvec(self, x: ArrayLike) -> NDArray:
         """The product of a linear operator with a vector or a block of them, A @ x."""
     def rmatvec(self, x: ArrayLike) -> NDArray:
@@ -135,13 +135,13 @@ class LinearOperator(_FittedObject):
     def __neg__(self) -> Varies: ...
     def __matmul__(self, other: Any) -> Varies: ...
     @staticmethod
-    def identity(n: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    def identity(n: Int, dtype: Literal["float32", "float64"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """The identity operator of order n, what LinearOperator.identity(n) makes: a few words made on the host."""
     @staticmethod
-    def diagonal(d: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    def diagonal(d: ArrayLike, dtype: Literal["float32", "float64"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes."""
     @staticmethod
-    def jacobian(f: Estimator | None, x: ArrayLike, args: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    def jacobian(f: Estimator | None, x: ArrayLike, args: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """The Jacobian of a program at a point as a linear operator, what LinearOperator.jacobian(f, x) makes: J @ v and J.T @ u are programs derived from f's own, exact but for rounding, and no matrix is formed."""
 
 class MultilevelSolver(_FittedObject):
@@ -166,7 +166,7 @@ class MultilevelSolver(_FittedObject):
 class aslinearoperator(LinearOperator):
     """A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array."""
 
-    def __init__(self, A: ArrayLike | None, *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, A: ArrayLike | None, *, dtype: Literal["float32", "float64"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 def bicg(A: ArrayLike, b: ArrayLike, x0: ArrayLike | None = ..., *, rtol: Float = ..., atol: Float = ..., maxiter: Int | None = ..., M: ArrayLike | None = ..., callback: None = ..., preconditioner: Literal["none", "jacobi"] | None = ..., args: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, int]:
     """Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration."""
