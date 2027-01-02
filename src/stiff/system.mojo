@@ -57,12 +57,13 @@ from stiff.cells import (
     TangentsGained, Times, Widened, Zero, ZeroOf, stiff_runs,
 )
 from stiff.column import StiffArgs, StiffArgsOf, StiffColumn, StiffWords, word_bytes
-from stiff.factor import StiffFactor, StiffOperator, given_words, matrix_words
+from stiff.factor import StiffOperator, given_words, matrix_words
+from stiff.given import stiff_matrix, stiff_matrix_wide
+from stiff.iteration_matrix import StiffFactor
 from stiff.path import StiffPathOf
 from stiff.program import StiffProgram, program_pointwise
 from stiff.structure import (
-    StiffCsr, StiffLayout, stiff_groups, stiff_identity, stiff_laid, stiff_least_mass, stiff_matrix, stiff_matrix_wide, stiff_places,
-    stiff_turning, stiff_union,
+    StiffCsr, StiffLayout, stiff_groups, stiff_identity, stiff_laid, stiff_least_mass, stiff_places, stiff_turning, stiff_union,
 )
 from usermodel.arith import word_int
 from usermodel.words import UH_SLOTS
