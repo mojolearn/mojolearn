@@ -100,6 +100,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
   (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
 
+### Reaction networks and jumps
+
+- **`mojolearn.kinetics`**: `ReactionNetwork` holds a network by the two whole-number matrices of its reactions. `network_structure` answers its
+  stoichiometry, conservation laws, deficiency, reversible pairs and the pattern of its Jacobian, in whole numbers; `network_program`
+  writes its rate equations for `integrate.solve_ivp`, its propensities, or the noise of its chemical Langevin equation for `sde.sdeint`, with
+  mass action, Michaelis-Menten or Hill rates.
+- **`kinetics.simulate_network`** simulates it as a jump process, many paths at once, by Gillespie's direct method, by the next-reaction method or by
+  tau-leaping, with rates by law or by a program of your own. With `return_score=True` the gradient of an expectation in the rates is estimated
+  by the score function in a recording Session.
+- **`sde.sdeint` takes `jump_rate` and `jump_effect`**, which add jumps to a stochastic differential equation at rates that may depend on its state.
+
 ### Physics-informed networks and neural operators
 
 - **`neuralops.PINN`** fits a network to a differential equation, given as a saved program of the points, the values and the derivatives it

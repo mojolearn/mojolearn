@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -288,3 +288,3 @@
+                 critical = True
+-        if critical and rate > Float32(0):
++        if critical and rate > _nd_inf():  # SABOTAGE (s17a-critical-unseen)
+             apart = uadd(apart, rate)

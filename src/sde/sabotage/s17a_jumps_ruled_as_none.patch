@@ -1,0 +1,8 @@
+diff --git a/sde/rules_sde.mojo b/sde/rules_sde.mojo
+--- a/sde/rules_sde.mojo
++++ b/sde/rules_sde.mojo
+@@ -79,3 +79,3 @@
+         if name == "jump_rate" or name == "jump_effect":
+-            if written != "null":
++            if written == "":  # SABOTAGE (s17a-jumps-ruled-as-none)
+                 return False  # (a path with jumps: `sde_rule_words`)

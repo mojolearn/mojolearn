@@ -1,10 +1,11 @@
 # Stochastic, algebraic, delay and controlled equations, and mechanics
 
-Five modules solve systems that [`integrate.solve_ivp`](optimize.md) does not take:
+Six modules solve systems that [`integrate.solve_ivp`](optimize.md) does not take:
 
 | Equation | Function |
 |---|---|
-| With noise: `dy = f(t, y) dt + g(t, y) dW` | `sde.sdeint` |
+| With noise, and with jumps: `dy = f(t, y) dt + g(t, y) dW` | `sde.sdeint` |
+| Of reacting species, as rates or as counts that jump | `kinetics.ReactionNetwork` |
 | With algebraic equations beside the differential ones: `F(t, y, dy/dt) = 0`, or `M dy/dt = f(t, y)` with a singular `M` | `dae.solve_dae` |
 | With the state at earlier times: `dy/dt = f(t, y(t), y(t - tau))` | `dde.solve_dde` |
 | Driven by a path made from data: `dz = f(t, z) dX` | `cde.cdeint` |
@@ -12,8 +13,8 @@ Five modules solve systems that [`integrate.solve_ivp`](optimize.md) does not ta
 
 The functions of an equation are saved programs of `mojolearn.ops`, held by a `mojolearn.optimize.UserObjective`, as for
 `solve_ivp`: they run on the device inside the solve. A program's first input is the time, its second the state, and its last
-ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All five
-solve in float32; `sdeint`, `solve_dde` and `cdeint` also take `dtype='float64'`, without a gradient.
+ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All six
+solve in float32; `sdeint` without jumps, `solve_dde` and `cdeint` also take `dtype='float64'`, without a gradient.
 
 ## A model written as its equations
 
@@ -76,6 +77,34 @@ W, U = sde.brownian_interval(0.0, 1.0, n_paths=1000, random_state=7)   # the sam
   Stratonovich's. `adaptive=True` chooses the steps by `rtol` and `atol`.
 * A path depends on `random_state`, its number and the first and last time alone, so another method or another `dt` follows the
   same path, and two solutions of one path can be compared. Without `random_state` the seed is 0.
+* `jump_rate` and `jump_effect`, two more programs of the same inputs, make a jump diffusion: how often each kind of jump comes, and what
+  it adds to the state.
+
+## Reaction networks
+
+In `mojolearn.kinetics` a network is two matrices of whole numbers, a row a reaction and a column a species: how many of each a reaction takes,
+and how many it makes. It can be solved as rate equations, with the noise of the chemical Langevin equation, or as the jump process it is where
+counts are small:
+
+```python
+from mojolearn import integrate, kinetics
+
+pairs = kinetics.ReactionNetwork(reactants=[[2, 0], [0, 1]], products=[[0, 1], [2, 0]]) # 2 A <-> B
+print(pairs.structure().conservation_laws)                                              # [[1 2]]: A + 2 B never changes
+
+fun = optimize.UserObjective(pairs.to_program())
+res = integrate.solve_ivp(fun, (0, 1), [100.0, 0.0], args=[0.01, 1.0])                  # the rate equations
+
+counts = pairs.simulate([0.01, 1.0], [100, 0], [0.0, 0.5, 1.0], n_paths=1000, random_state=1)
+print(counts.shape)                                                                     # (3, 1000, 2)
+```
+
+* A reaction's rate is mass action, or by `rate_laws` `'michaelis_menten'` or `'hill'`; `propensities` takes a program of your own.
+* `method` is `'direct'` or `'next_reaction'`, both exact, or `'tau_leaping'`, which takes many reactions at once where counts are large.
+* For stiff kinetics give `solve_ivp` the pattern `structure().jac_sparsity`, as a sparse array.
+* The rate equations carry gradients in the rates. A path of counts has none; with `return_score=True` the gradient of an expectation is
+  estimated in a recording session from `mean(f(counts) * exp(log_ratio))`, the counts detached. The estimate varies widely by nature, the
+  more so the more reactions fire: take many paths, and take a constant near the mean off `f`.
 
 ## Differential-algebraic equations
 
