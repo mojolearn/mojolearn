@@ -384,10 +384,12 @@ def _regret_again(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var n = s.p.dim(s.p.line(arms), 0)
     var table = s.p.reshape(means, [1, k]) if alone else means
     var at = s.p.compare(RULE_EQ, table, s.p.largest(table, [1]))
-    var so_far = s.p.node(_CUMSUM, [at], [1, 0, 0], List[Float32](), s.p.shapes[at])
+    var shape_at = s.p.shapes[at].copy()  # (a shape of `s.p` is copied before `s.p.node` takes `s.p` to change: the compile check)
+    var so_far = s.p.node(_CUMSUM, [at], [1, 0, 0], List[Float32](), shape_at)
     var best = s.p.mul(at, s.p.compare(RULE_LE, so_far, s.p.number(so_far, Float32(1))))
     var line = s.p.reshape(g, [n])
-    var behind = s.p.node(_CUMSUM, [line], [0, 0, 1], List[Float32](), s.p.shapes[line])
+    var shape_line = s.p.shapes[line].copy()
+    var behind = s.p.node(_CUMSUM, [line], [0, 0, 1], List[Float32](), shape_line)
     var each = s.p.mul(s.p.reshape(behind, [n, 1]), s.p.sub(best, _taken(s, arms, k)))
     if alone:
         each = s.p.sum(each, [0])

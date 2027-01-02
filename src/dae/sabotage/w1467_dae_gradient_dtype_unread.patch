@@ -1,0 +1,8 @@
+diff --git a/dae/dae_entry.mojo b/dae/dae_entry.mojo
+--- a/dae/dae_entry.mojo
++++ b/dae/dae_entry.mojo
+@@ -721,3 +721,3 @@
+         elif operation == DAE_FN_SOLVE_VJP:
+-            if q[unsafe_offset=_I_GRADIENT_WORD] == STEPPER_FLOAT64:
++            if q[unsafe_offset=_I_GRADIENT_WORD] == STEPPER_FLOAT64 + 1:  # SABOTAGE w1467-dae-gradient-dtype-unread
+                 _solve_vjp[DType.uint64](a, q, f, result)

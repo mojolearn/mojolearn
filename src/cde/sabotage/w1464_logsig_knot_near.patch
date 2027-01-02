@@ -1,0 +1,11 @@
+diff --git a/cde/path_entry.mojo b/cde/path_entry.mojo
+--- a/cde/path_entry.mojo
++++ b/cde/path_entry.mojo
+@@ -328,6 +328,6 @@
+     var last = times[len(times) - 1]
+     var known = 1.7763568394002505e-15 * max(max(abs(first), abs(last)) / (last - first), Float64(1.0))
+-    return known if W == DType.uint64 else max(known, Float64(_NEAR))
++    return max(known, Float64(_NEAR))  # SABOTAGE w1464-logsig-knot-near: float64 snaps to a knot as float32 does
+
+
+ struct _Windows[W: DType](Movable):

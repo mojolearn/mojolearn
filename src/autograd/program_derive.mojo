@@ -16,7 +16,7 @@ ONE RULE SET, AND IT IS NOT THIS FILE'S. The reverse pass over a program's recor
 a linear operator's pullback). It writes the adjoint of every node as MORE NODES OF THE SAME LANGUAGE, so its answer is
 a program like any other. This file reads a captured program into that pass, seeds it, and writes the nodes back as
 an `OpsProgram`; it holds no derivative rule. What the pass differentiates is the user-model language (that file's
-THE LANGUAGE: 27 operations, tensors of one or two dimensions, one output) and, since lane w1301b, the session's
+THE LANGUAGE: 30 operations, tensors of one or two dimensions, one output) and, since lane w1301b, the session's
 operations that file has a rule for beside it (THE SESSION'S OPERATIONS: softmax, log_softmax, linear with its
 activation, where, the comparisons, gelu's erf form, silu, leaky_relu, elu, the hard sigmoid and swish, clip, floor,
 ceil, round, sign, the squared, absolute and logistic losses), which this file admits with a shape rule of its own
@@ -34,8 +34,9 @@ WHAT BLOCKS EACH REMAINING REFUSAL (brief w1301b item 4):
   layer_norm, rms_norm, the transformer    their rules are written as fused kernels (autograd/kernels); a rule in nodes
       and recurrent layers, the losses     is the formula of autograd/higher.mojo `_layer_norm_vjp` for layer_norm,
       with options (Huber, a weight)       not yet restated here; each is one more rule of `_adj_wide_map` / `_adj_wide`
-  cumsum, pad, expand, concat, narrow,     a rule each from the operation's own inverse (a reversed cumsum, a narrow, a
-      max                                  sum over the repeated axis, narrows, a pad, a routed maximum): not written
+  cumsum, expand, max                      a rule each from the operation's own inverse (a reversed cumsum, a sum over the
+                                           repeated axis, a routed maximum): not written. (The slice, the concatenation and
+                                           the pad are of the language: lane S9's rules, admitted by lane w1457)
   a call of the library (Session.function) NO LONGER REFUSED (lane w1418). Its derivative is the function's registered
                                            rule, a backward PROGRAM built when the call's node is bound to tensors
                                            (autograd/function_rule_kit.mojo), and its answer's shape is in no word of
@@ -50,7 +51,7 @@ its gradient in u is J t. Pass 2 is the same reverse pass over the nodes that de
 marked idle: `_Adjoint.idle`), seeded with 1. Every rule pass 2 applies reads operands that do not depend on u (the
 slopes pass 1 computed from the forward values), so once the unread nodes are pruned (autograd/program_vmap.mojo
 `program_prune`) nothing computed from the zeros is left: the forward values, the slopes, and one chain of linear
-operations from the tangents to the answer. So `jacfwd` is SERVED, through double reverse, for the same 27 operations.
+operations from the tangents to the answer. So `jacfwd` is SERVED, through double reverse, for the same 30 operations.
 
 HIGHER ORDER. Every node the pass writes is of the language, so a derived program is derived again by the same pass:
 grad of grad, the JVP of a gradient, `program_hvp_form` (pass 2 in the input, over everything that depends on it).

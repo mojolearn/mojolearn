@@ -4,7 +4,7 @@
 """The delay equations' solver on the host column: the trajectories split over the host's workers in contiguous ranges, each run by the device's own
 bodies (dde/solve_body.mojo, dde/pull_body.mojo). A trajectory whose history buffer or events' part is full goes on in a longer
 workspace, which its task keeps for those after it. Which worker runs a trajectory, and how long its workspace was, changes no
-word. W is the call's word (dde/call.mojo); a gradient, and programs that call the library, are float32's alone."""
+word. W is the call's word (dde/call.mojo), a gradient's too; programs that call the library are float32's alone."""
 from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -136,12 +136,12 @@ def _run_by[W: DType, //, M: Int, RESETS: Bool](mut call: DdeCallOf[W], work: In
             if stepwise:
                 MutPointer[List[Scalar[W]], MutUntrackedOrigin](unsafe_from_address=steps_out)[unsafe_offset=b] = _steps_of(
                     _i(Int(ints.unsafe_ptr())), _w[W](Int(ws.unsafe_ptr())), ip, n)
-            comptime if W == DType.float32:
-                start = pulls
-                while start or (pulls and Int(ip[unsafe_offset=DI_STATE]) != DD_PULLED):  # driver-loop: over one trajectory's launches
-                    dd_pull[M](_f(prm), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _f(given).unsafe_offset(b * n * nt),
-                               _f(y0_bar).unsafe_offset(b * n), _f(args_bar).unsafe_offset(b * nargs), _f(hist_bar).unsafe_offset(b * nhist), start)
-                    start = False
+            start = pulls
+            while start or (pulls and Int(ip[unsafe_offset=DI_STATE]) != DD_PULLED):  # driver-loop: over one trajectory's launches
+                dd_pull[M](_w[W](prm), _i(Int(ints.unsafe_ptr())), _w[W](Int(ws.unsafe_ptr())), ip, _w[W](given).unsafe_offset(b * n * nt),
+                           _w[W](y0_bar).unsafe_offset(b * n), _w[W](args_bar).unsafe_offset(b * nargs), _w[W](hist_bar).unsafe_offset(b * nhist),
+                           start)
+                start = False
         _ = len(ws)
         _ = len(iw)
         _ = len(ints)

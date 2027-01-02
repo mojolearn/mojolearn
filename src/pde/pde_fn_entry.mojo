@@ -29,9 +29,9 @@ THE REQUEST (descriptor; all words borrowed for the call):
     36 .. 38 the fields' dtypes, read for DEVICE_ARRAY_BIT alone (lane w912: a field a session lends on the device; the
     output fields then stay there); a backward's (lane w1187): 39 the incoming gradient's rank, 40..47 its extents, 48 its
     dtype, 49 checkpoint_every (-1: None), 35 u0_only (lane w1224; 1: the start fields' and the boundary value's gradients alone);
-    50 dtype of the solvers (0 None, 1 float32, 2 float64)
-  A FLOAT64 CALL (lanes S10b, S10c; pde/pde_plan.mojo): every solver; the backward functions are float32's. The fields come as float32 or
-  float64 and are turned to the call's word where they lie, once, before the run (`_run_in`).
+    50 dtype (0 None, 1 float32, 2 float64)
+  A FLOAT64 CALL (lanes S10b, S10c, w1465; pde/pde_plan.mojo): every solver and every backward. The fields come as float32 or float64 and
+  are turned to the call's word where they lie, once, before the run (`_run_in`).
   field 2 of heat, advection and wave is their coefficient field; address 8 a backward's incoming gradient
   floats (PDE_FN_FLOATS): 0 diffusivity / speed / viscosity, 1 dt, 2 bc_value, 3 4 the per-axis numbers A and B, 5
     cfl, 6 dx, 7 dy, 8 grav, 9 t (spectral_heat), 10 length (Burgers)
@@ -162,14 +162,16 @@ def _run(a: F5IntPtr, r: PdeRequest) raises:
 
 
 def _run_in[W: DType](a: F5IntPtr, q: F5IntPtr, mut r: PdeRequest) raises:
-    """`_run` of a solver, its fields in the call's word W: each as it is, or a copy made where it lies."""
+    """`_run` of a solver, or of a backward, its fields and incoming gradient in the call's word W: each as it is, or a copy made where it lies."""
     var n = r.size()
     var first = StepperGiven[W](r.in0, n, q[unsafe_offset=_I_DTYPE])
     var second = StepperGiven[W](r.in1, n, q[unsafe_offset=_I_DTYPE + 1])
     var last = r.in2 if r.op == PDE_OP_SHALLOW_WATER else r.coefficient
     var third = StepperGiven[W](last, n * max(r.planes, 1), q[unsafe_offset=_I_DTYPE + 2])
+    var incoming = StepperGiven[W](r.grad, n, q[unsafe_offset=_I_GRAD_DTYPE])  # (a solver's request has none: 0)
     r.in0 = first.address
     r.in1 = second.address
+    r.grad = incoming.address
     if r.op == PDE_OP_SHALLOW_WATER:
         r.in2 = third.address
     else:
@@ -178,6 +180,7 @@ def _run_in[W: DType](a: F5IntPtr, q: F5IntPtr, mut r: PdeRequest) raises:
     _ = first^  # the copies, read by the run, which waited
     _ = second^
     _ = third^
+    _ = incoming^
 
 
 def _run_steps(a: F5IntPtr, q: F5IntPtr, mut r: PdeRequest) raises:
@@ -252,28 +255,31 @@ def _finished(var r: PdeRequest, operation: Int, a: F5IntPtr, q: F5IntPtr, shape
     var by_axis: List[Int] = [len(shape)]
     for k in range(len(shape)):  # small-loop(the field's axes)
         by_axis.append(shape[k])
-    var bytes = 4 * f5_count(shape)
+    var wide = r.wide
+    var dtype = MEMBER_F64 if wide else MEMBER_F32
+    var bytes = (8 if wide else 4) * f5_count(shape)
     var fields = List[ResultArray]()
     var answers = LentAnswers(r.there != 0)
     if answers.there:
-        r.out0 = answers.make(String("u0_grad"), MEMBER_F32, shape, bytes, 0)
+        r.out0 = answers.make(String("u0_grad"), dtype, shape, bytes, 0)
         if waves:
-            r.out1 = answers.make(String("v0_grad"), MEMBER_F32, shape, bytes, 0)
-        r.out2 = answers.make(String("rate_grad"), MEMBER_F32, by_axis, bytes * len(shape), 0)
+            r.out1 = answers.make(String("v0_grad"), dtype, shape, bytes, 0)
+        r.out2 = answers.make(String("rate_grad"), dtype, by_axis, bytes * len(shape), 0)
     else:
-        fields.append(f5_field(String("u0_grad"), MEMBER_F32, shape, False))
+        fields.append(f5_field(String("u0_grad"), dtype, shape, False))
         if waves:
-            fields.append(f5_field(String("v0_grad"), MEMBER_F32, shape, False))
+            fields.append(f5_field(String("v0_grad"), dtype, shape, False))
             r.out1 = f5_addr(fields[1])
-        fields.append(f5_field(String("rate_grad"), MEMBER_F32, by_axis, False))
+        fields.append(f5_field(String("rate_grad"), dtype, by_axis, False))
         r.out0 = f5_addr(fields[0])
         r.out2 = f5_addr(fields[len(fields) - 1])
     var edge32 = List[Float32](length=1, fill=Float32(0))
-    r.out_t = Int(edge32.unsafe_ptr())
-    _run(a, r)
+    var edge64 = List[Float64](length=1, fill=0.0)  # a float64 call's
+    r.out_t = Int(edge64.unsafe_ptr()) if wide else Int(edge32.unsafe_ptr())
+    _run_steps(a, q, r)
     var edge = f5_field(String("bc_value_grad"), MEMBER_F64, List[Int](), True)  # (a host number on either column)
-    f5_fill(edge, [Float64(edge32[0])])
-    _ = len(edge32)
+    f5_fill(edge, [edge64[0] if wide else Float64(edge32[0])])
+    _ = len(edge32) + len(edge64)
     fields.append(edge^)
     answers.give_into(fields)
     f5_mint(fields^, result)
@@ -285,7 +291,6 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
     var a = f5_ints(aa)
     var q = f5_ints(pp)
     var f = f5_floats(ff)
-    # (the backward functions have no such setting: their word is 0, as `_I_STATE_ONLY`'s note says of an unset one)
     var wide = q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64
     if operation == PDE_OP_HEAT or operation == PDE_OP_HEAT_BACKWARD:
         var fname = pde_op_name(operation)

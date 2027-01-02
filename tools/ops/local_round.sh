@@ -191,7 +191,9 @@ else
 fi
 say "BUILD rc=$BUILD_RC $(date)"
 grep '^capi_split: \(REUSE built=\|NO REUSE\|CAUSE \)' "$D/build.log" | cut -d' ' -f2- | cut -c1-400 >> "$S"
-grep '^capi_split: [a-z0-9_]* *rc=' "$D/build.log" | grep -v 'rc=0' | cut -c1-60 >> "$S"
+# (each unit that did not compile with its kind, then the counts: a unit that was ended has no error line of its own)
+grep '^capi_split: [a-z0-9_]* *rc=' "$D/build.log" | grep -v ' rc=0 ' | cut -c1-200 >> "$S"
+grep '^capi_split: COMPILES built=' "$D/build.log" | cut -d' ' -f2- | cut -c1-400 >> "$S"
 # (a library that compiled and failed a check of its own is named by one of these lines, not by its rc)
 grep '^capi_split: \(REFUSING\|.* links Python$\|.* does not export \|.* exports mojolearn_\|.* is not exported by the front\)' \
     "$D/build.log" | cut -c1-300 | head -n 20 >> "$S"

@@ -1,0 +1,7 @@
+--- a/optimize/sensitivity_entry.mojo
++++ b/optimize/sensitivity_entry.mojo
+@@ -160,3 +160,3 @@
+         own_events = GivenProgram(q[unsafe_offset=_I_EVENTS], event_record(events, n, columns).lowered(List[Int](), events_exact))
+-        swap(own_events.wide, events_exact)
++        _ = len(events_exact.at)  # SABOTAGE w1467-sensitivity-events-rounded: the events' numbers are float32's
+     # lane S5: the reset of z, and what the answer needs of it

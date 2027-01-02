@@ -1,0 +1,7 @@
+--- a/optimize/sensitivity_entry.mojo
++++ b/optimize/sensitivity_entry.mojo
+@@ -98,3 +98,3 @@
+     """`integrate.forward_sensitivity` (module note)."""
+-    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # which word, one test a call
++    if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE w1467-sensitivity-dtype-unread: every call is float32
+         _sensitivity[DType.uint64](a, q, f, table, result)

@@ -34,10 +34,13 @@ from optimize.rule_rows_optimize import is_solver_question, solver_question
 from optimize.rules_implicit_ivp import fn_implicit_solver_rule
 from optimize.rules_sensitivity import SENSITIVITY_RULE, sensitivity_rule, sensitivity_words
 from optimize.rules_shooting import SHOOTING_RULE, shooting_constants, shooting_rule, shooting_words
-from optimize.rules_solvers import FN_RULE_ODEINT, FN_RULE_SOLVE_IVP, fn_solver_rule_find
+from optimize.rules_solvers import FN_RULE_ODEINT, FN_RULE_SOLVE_IVP, _refuse_always, fn_solver_rule_find
 from optimize.rules_steppers import (
     STEPPERS_FLOW, STEPPERS_FORMULA, steppers_find, steppers_rule, steppers_state, steppers_words,
 )
+
+#: of forward_sensitivity with dtype='float64' (the solution and its derivatives themselves are served in it)
+comptime _FLOAT64_SENSITIVITY_WORDS = "this solution and its derivatives were integrated in float64, and the gradient of a float64 forward_sensitivity is not served yet: leave dtype to its default to differentiate it"
 
 
 struct IvpRules(RuleFamily):
@@ -94,6 +97,9 @@ struct IvpRules(RuleFamily):
         if rule == STEPPERS_FLOW:
             return steppers_rule(call, r)
         if rule == SENSITIVITY_RULE:
+            if call.text("dtype", "") == "float64":  # lane w1467 (given float64 tensors, the engine has refused it before: `traits`)
+                _refuse_always(r, String(_FLOAT64_SENSITIVITY_WORDS))
+                return True
             return sensitivity_rule(call, r, extent)
         return fn_implicit_solver_rule(rule, call, r, arguments, extent)
 

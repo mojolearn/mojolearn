@@ -5613,9 +5613,9 @@ pde.shallow_water	->hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_fiel
 pde.advection*	coefficient	must	coefficient == u0 or coefficient == [len(u0)] + u0	pde/pde_run.mojo	, or one such field for each axis
 pde.*	coefficient	shape_of	u0	pde/pde_run.mojo	coefficient has shape
 pde.*_backward	grad	shape_of	u0	pde/pde_fn_entry.mojo	pde_check_like(f5_rank_shape(q, _I_GRAD_RANK, _I_GRAD_EXTENTS), shape, "grad", fname)
-pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), MEMBER_F32, shape, False))
-pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), MEMBER_F32, shape, False))
-pde.*_backward	->rate_grad	rule	[len(u0)] + u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("rate_grad"), MEMBER_F32, by_axis, False))
+pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), dtype, shape, False))
+pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), dtype, shape, False))
+pde.*_backward	->rate_grad	rule	[len(u0)] + u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("rate_grad"), dtype, by_axis, False))
 # ---- ot's rest (src/ot/ot_entry.mojo): m places on the first side and n on the second; the plan is (m, n), its duals have a number a place; h problems
 ot.emd*1d	x_a	shape	[m] or [m,1]	ot/ot_entry.mojo	 holds numbers on a line, (n,) or (n, 1)
 ot.emd*1d	x_b	shape	[n] or [n,1]	ot/ot_entry.mojo	 holds numbers on a line, (n,) or (n, 1)
@@ -6425,8 +6425,8 @@ sde.sdeint	->steps	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("steps"
 sde.sdeint	->rejected	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("rejected", admitted.call.rejected, admitted.batch))
 sde.sdeint	->jumps	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("jumps", jumped, admitted.batch))
 sde.sdeint_vjp	grad_ys	shape	[times,d] or [times,paths,d]	sde/sde_entry.mojo	: grad_ys has the shape of sdeint's answer,
-sde.sdeint_vjp	->grad_y0	shape_of	y0	sde/sde_entry.mojo	fields.append(f5_field("grad_y0", MEMBER_F32, y0_shape, False))
-sde.sdeint_vjp	->grad_args	rule	y0[:-1] + [count(args)]	sde/sde_entry.mojo	fields.append(f5_field("grad_args", MEMBER_F32, args_shape, False))
+sde.sdeint_vjp	->grad_y0	shape_of	y0	sde/sde_entry.mojo	fields.append(f5_field("grad_y0", stepper_dtype[W](), y0_shape, False))
+sde.sdeint_vjp	->grad_args	rule	y0[:-1] + [count(args)]	sde/sde_entry.mojo	fields.append(f5_field("grad_args", stepper_dtype[W](), args_shape, False))
 sde.brownian_interval	ta	shape	[] or [k]	sde/sde_entry.mojo	: ta and tb must be two times or two 1-dimensional arrays of one length, got shapes
 sde.brownian_interval	tb	shape	[] or [k]	sde/sde_entry.mojo	: ta and tb must be two times or two 1-dimensional arrays of one length, got shapes
 sde.brownian_interval	->W	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("W", DTYPE, out_shape, False))
@@ -6536,7 +6536,7 @@ integrate.solve_ivp_vjp	->grad_linear	undecided	the numbers that linear stores, 
 integrate.solve_ivp_vjp	->grad_mass	undecided	the numbers that mass stores, one axis, none without mass	stiff/adjoint.mojo	_given(rev.sys.col, String("grad_mass"), into.mass, into.mass_count,
 integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.forward_sensitivity	y0	shape	[n] or [B,n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,), or a batch of them, (B, n); got shape
-integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if asked[unsafe_offset=3] != 0 else 0
 integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
 integrate.forward_sensitivity	terminal	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
 integrate.forward_sensitivity	direction	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
@@ -7194,7 +7194,7 @@ cde.natural_cubic_coeffs	->coeffs	shape	[...,l - 1,4 * c]	cde/path_entry.mojo	wi
 cde.hermite_cubic_coefficients_with_backward_differences	->coeffs	shape	[...,l - 1,4 * c]	cde/path_entry.mojo	wide *= 4
 cde.linear_interpolation_coeffs	->coeffs	rule	x if call.rectilinear is None else x[:-2] + [2 * x[-2] - 1, x[-1]]	cde/path_entry.mojo	rows = 2 * rows - 1
 cde.interpolation_coeffs_vjp	grad_coeffs	must	grad_coeffs == (x[:-2] + [x[-2] - 1, 4 * x[-1]] if call.interpolation != 'linear' else x if call.rectilinear is None else x[:-2] + [2 * x[-2] - 1, x[-1]])	cde/path_entry.mojo	: grad_coeffs has the shape of the coefficients,
-cde.interpolation_coeffs_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place("grad_x", opt_shape(q, A_X))
+cde.interpolation_coeffs_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place[W]("grad_x", opt_shape(q, A_X))
 cde.*_path	coeffs	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
 cde.*_path	->X	shape_of	coeffs	cde/path_entry.mojo	var at = answers.place[W]("X", opt_shape(q, A_X))
 cde.path_evaluate*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
@@ -7202,7 +7202,7 @@ cde.cdeint*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coeff
 cde.path_evaluate*	times	shape	[] or [T]	cde/path_entry.mojo	: times must be a number or one-dimensional, got shape
 cde.path_evaluate	->values	rule	X[:-2] + times + [X[-1] if call.interpolation == 'linear' else X[-1] // 4]	cde/path_entry.mojo	var shape = joined(joined(path.lead, asked.shape), [path.channels])
 cde.path_evaluate_vjp	grad_values	must	grad_values == X[:-2] + times + [X[-1] if call.interpolation == 'linear' else X[-1] // 4]	cde/path_entry.mojo	: grad_values has the shape of path_evaluate's answer,
-cde.path_evaluate_vjp	->grad_X	shape_of	X	cde/path_entry.mojo	var at = answers.place("grad_X", opt_shape(q, A_X))
+cde.path_evaluate_vjp	->grad_X	shape_of	X	cde/path_entry.mojo	var at = answers.place[W]("grad_X", opt_shape(q, A_X))
 cde.path_evaluate*	nu	minimum	0	cde/path_entry.mojo	: nu must be 0, the path's value, or 1, its derivative, got
 cde.path_evaluate*	nu	maximum	1	cde/path_entry.mojo	: nu must be 0, the path's value, or 1, its derivative, got
 cde.cdeint*	z0	shape	[...,hidden]	cde/solve_entry.mojo	: z0 must be the state at the first time, (..., hidden), got shape
@@ -7212,7 +7212,7 @@ cde.cdeint	->z	rule	(X[:-2] or z0[:-1] or args[:-1] or []) + [t[0], z0[-1]]	cde/
 cde.cdeint_vjp	grad_z	must	grad_z == (X[:-2] or z0[:-1] or args[:-1] or []) + [t[0], z0[-1]]	cde/solve_entry.mojo	: grad_z has the shape of cdeint's answer,
 cde.logsig_windows	->logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	var shape = joined(series.lead, [laid.windows + 1, laid.words])
 cde.logsig_windows_vjp	grad_logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	: grad_logsignatures has the shape of logsig_windows' answer,
-cde.logsig_windows_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place("grad_x", opt_shape(q, A_X))
+cde.logsig_windows_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place[W]("grad_x", opt_shape(q, A_X))
 cde.logsig_windows*	depth	minimum	1	cde/path_entry.mojo	: depth must be at least 1, got
 cde.logsig_windows*	window_length	exclusive_minimum	0	cde/path_entry.mojo	: window_length must be a positive finite number, got
 cde.neural_cde_*	coeffs	shape	[n,rows,channels]	cde/neural_entry.mojo	 channels, (series, rows, .), got shape
@@ -7394,14 +7394,14 @@ mechanics.*_nn_fit*	weight_decay	minimum	0	mechanics/network_entry.mojo	: learni
 dae.*	y0	shape	[n] or [B,n]	dae/dae_entry.mojo	: y0 must be one state, (n,), or a batch of them, (B, n), got shape
 dae.*	yp0	shape	[n] or [B,n]	dae/dae_entry.mojo	: yp0 has the shape of y0,
 dae.*	mass	shape	[n,n]	dae/dae_entry.mojo	) matrix, a row an equation, or a
-dae.consistent_initial_conditions	->y	shape_of	y0	dae/dae_entry.mojo	f5_field("y", MEMBER_F32, shape, False)
-dae.consistent_initial_conditions	->yp	shape_of	y0	dae/dae_entry.mojo	f5_field("yp", MEMBER_F32, shape, False)
+dae.consistent_initial_conditions	->y	shape_of	y0	dae/dae_entry.mojo	f5_field("y", stepper_dtype[W](), shape, False)
+dae.consistent_initial_conditions	->yp	shape_of	y0	dae/dae_entry.mojo	f5_field("yp", stepper_dtype[W](), shape, False)
 dae.consistent_initial_conditions_vjp	grad_y	shape	[n] or [B,n]	dae/dae_entry.mojo	: grad_y and grad_yp have the shape of y0,
 dae.consistent_initial_conditions_vjp	grad_yp	shape	[n] or [B,n]	dae/dae_entry.mojo	: grad_y and grad_yp have the shape of y0,
 dae.solve_dae_vjp	grad_y	undecided	the shape of solve_dae's y, which the solve decides	dae/dae_entry.mojo	: grad_y has the shape of solve_dae's y,
-dae.*_vjp	->grad_y0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_y0", MEMBER_F32, y0_shape, False)
-dae.*_vjp	->grad_yp0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_yp0", MEMBER_F32, y0_shape, False)
-dae.*_vjp	->grad_args	rule	y0[:-1] + [count(args)]	dae/dae_entry.mojo	f5_field("grad_args", MEMBER_F32, args_shape, False)
+dae.*_vjp	->grad_y0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_y0", DTYPE, y0_shape, False)
+dae.*_vjp	->grad_yp0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_yp0", DTYPE, y0_shape, False)
+dae.*_vjp	->grad_args	rule	y0[:-1] + [count(args)]	dae/dae_entry.mojo	f5_field("grad_args", DTYPE, args_shape, False)
 dae.*	max_step	exclusive_minimum	0	dae/dae_entry.mojo	`max_step` must be positive.
 dae.solve_dae	event_times	shape	[times]	optimize/hybrid_call.mojo	: event_times must be a 1-dimensional array of one time or more, got shape
 dae.solve_dae	->y_resets	undecided	a list: for each event, and last for event_times, the consistent states after it, (times, n), of a batch (B, times, n)	optimize/stepper_answer.mojo	nesting.as_list("y_resets", ne)
@@ -7418,9 +7418,9 @@ dde.solve_dde	->message	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde
 dde.solve_dde	event_times	shape	[times]	optimize/hybrid_call.mojo	: event_times must be a 1-dimensional array of one time or more, got shape
 dde.solve_dde	->y_resets	undecided	a list: for each event, and last for event_times, the states after it, (times, n), of a batch (B, times, n)	dde/dde_entry.mojo	names.append("y_resets")
 dde.solve_dde_vjp	grad_y	undecided	the shape of solve_dde's y, which holds the times the solve reached	dde/dde_entry.mojo	: grad_y has the shape of solve_dde's y,
-dde.solve_dde_vjp	->grad_y0	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [y0[-1]]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
-dde.solve_dde_vjp	->grad_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [args[1] if len(args) == 2 else count(args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
-dde.solve_dde_vjp	->grad_history_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [history_args[1] if len(history_args) == 2 else count(history_args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
+dde.solve_dde_vjp	->grad_y0	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [y0[-1]]	dde/dde_entry.mojo	f5_field(names[k].copy(), stepper_dtype[W](), own, False)
+dde.solve_dde_vjp	->grad_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [args[1] if len(args) == 2 else count(args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), stepper_dtype[W](), own, False)
+dde.solve_dde_vjp	->grad_history_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [history_args[1] if len(history_args) == 2 else count(history_args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), stepper_dtype[W](), own, False)
 dde.*	max_step	exclusive_minimum	0	dde/dde_entry.mojo	`max_step` must be positive.
 dde.*	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
 # ---- integrate, systems of equations (src/equations/equations_entry.mojo): a system and a compiled system are arrays of words; e equations, u unknowns,

@@ -1,0 +1,8 @@
+diff --git a/equations/conserved.mojo b/equations/conserved.mojo
+--- a/equations/conserved.mojo
++++ b/equations/conserved.mojo
+@@ -431,3 +431,3 @@
+         for r in range(wide):  # small-loop(the equations left)
+-            law[bound[r]] = Float64(whole[w * wide + r]) / least[r]
++            law[bound[r]] = Float64(whole[w * wide + r])  # SABOTAGE (w1469-weight-unscaled)
+         if _cancels(law, by_col, bound, least):

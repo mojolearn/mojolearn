@@ -60,8 +60,11 @@ for r in "${roots[@]}"; do
     # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06; bindings/compile_jobs.sh): -j 1 unless
     # MOJOLEARN_COMPILE_JOBS overrides (mojo's default is every thread).
     echo "core_only_build: $r, ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s)"
+    # (an earlier run's program is removed first: the one run below is this compile's, or there is none and it is red)
+    rm -f "$out"
     pixi run bash -c 'cd "$1" && mojo build -j "$4" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . -o "$2" "$3"' \
-        _ "$stage_dir" "$out" "$r" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "core_only_build: $r did not compile"; status=1; continue; }
+        _ "$stage_dir" "$out" "$r" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "core_only_build: $r did not compile (exit $?)"; status=1; continue; }
+    [ -s "$out" ] || { echo "core_only_build: $r did not compile: exit 0 and no program at $out"; status=1; continue; }
     if command -v otool > /dev/null; then libs=$(otool -L "$out"); else libs=$(ldd "$out" 2> /dev/null || true); fi
     # a here-string, not `printf | grep -q`: under pipefail grep -q's early exit can SIGPIPE printf, the pipeline
     # reads as "no match" and a binary that links Python passes (tools/ops/check_pipefail_pipes.py)

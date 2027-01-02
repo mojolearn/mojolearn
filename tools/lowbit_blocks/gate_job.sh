@@ -14,12 +14,20 @@ mkdir -p "$OUT"
 B=/root/lb/base
 if [ ! -d "$B" ]; then git worktree add --detach "$B" 45464ced2 >/dev/null 2>&1 || { echo "cannot make the base worktree"; exit 2; }; fi
 MJ="pixi run -e default mojo"
+# a build's exit status and its program decide, never the tail of its log (the pipe to `tail` hid the status, and the
+# gate went on without the program)
+built() {  # built <the build's exit status> <file>
+    [ "$1" = 0 ] && [ -s "$2" ] || { echo "GATE RED: $2 was not built (exit $1)"; exit 1; }
+}
 echo "== phase 1 build" ; $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/transformer/checks/transformer_int15_check.mojo -o "$OUT/int15_check" 2>&1 | tail -20
+built "${PIPESTATUS[0]}" "$OUT/int15_check"
 "$OUT/int15_check" > "$OUT/int15_check.log" 2>&1; echo "phase 1 exit $?"; grep -E "failures|MOVED" "$OUT/int15_check.log" | head
 echo "== phase 2 default gate"
 $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/transformer/checks/transformer_check.mojo -o "$OUT/tcheck_branch" 2>&1 | tail -20
+built "${PIPESTATUS[0]}" "$OUT/tcheck_branch"
 # the base worktree is 45464ced2, from before the move under src/ (2026-12-09): its sources sit at its root
 pixi run -e default bash -c "cd $B && mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo -o $OUT/tcheck_base" 2>&1 | tail -20
+built "${PIPESTATUS[0]}" "$OUT/tcheck_base"
 MOJOLEARN_IDENTITY_TRACE="$OUT/card_branch.card" "$OUT/tcheck_branch" > "$OUT/tcheck_branch.log" 2>&1; echo "branch transformer_check exit $?"
 (cd "$B" && MOJOLEARN_IDENTITY_TRACE="$OUT/card_base.card" "$OUT/tcheck_base" > "$OUT/tcheck_base.log" 2>&1; echo "base transformer_check exit $?")
 # tcmalloc's mbind warning and the card's own path are the only lines that may differ.

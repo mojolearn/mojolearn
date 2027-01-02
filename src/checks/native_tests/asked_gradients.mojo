@@ -26,6 +26,7 @@ from autograd.asked_gradients import ASKED_GRADIENTS_ONLY
 from autograd.function_rules_build import rule_input, rule_node, rule_output
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram, PROGRAM_PARAM_STATE
+from autograd.program_derive import program_grad  # (audit w1457a: a derived program's numbers)
 from autograd.rankn import ShapeN
 from autograd.rule_duplicates import rule_values_once, RULE_CALLS_DECLARED
 from autograd.number_fold import numbers_folded
@@ -45,6 +46,7 @@ comptime _MUL = 4
 comptime _TANH = 8
 comptime _EXP = 9
 comptime _SCALE = 12
+comptime _SUM = 15
 comptime _FULL = 30
 comptime _EMBEDDING = 32
 comptime _MINIMUM = 66
@@ -363,6 +365,25 @@ def _numbers_fold() raises:
     require(numbers_folded(v, List[Bool](), none_marked) == 1 and v.code[2] == _FULL, "1 + 2 beside a constant was not folded")
     require(len(v.literals.at) == 1 and v.literals.at[0] == -1 and v.literals.value[0] == Float64(0.3),
             "the folded program lost the number beside its constant")
+    # audit w1457a, THE NUMBER BESIDE A CONSTANT IN A DERIVED PROGRAM (autograd/program_derive.mojo `_written`, then the prune
+    # every derived program ends with, autograd/program_vmap.mojo `_pruned`). f(x) = sum(x * w), w a weight whose second
+    # number was written as the float64 0.1 (index -2). BY HAND: the gradient is w itself, so the derived program keeps the
+    # one number at -2 (its seed, 1, is float32's own: no number beside it). Here and not in verify: a 64-bit evaluation
+    # takes a program of one output, the gradient of a program of one number, and the one public writer of a constant's
+    # float64 numbers (pde.method_of_lines) writes a rate for each of three nodes or more
+    var source = OpsProgram()
+    rule_input(source, ShapeN.matrix(1, 3), False)
+    source.params.append(0)
+    source.param_shapes.append(ShapeN.matrix(1, 3))
+    source.literals.at.append(-2)
+    source.literals.value.append(Float64(0.1))
+    var every: List[Int] = [-1]
+    var weighed = rule_node(source, _MUL, [0, -1], none, no_floats)
+    rule_output(source, rule_node(source, _SUM, [weighed], every, no_floats), ShapeN.matrix(1, 1))
+    var asked_input: List[Int] = [0]
+    var derived = program_grad(source, asked_input, String("asked_gradients"))
+    require(len(derived.params) == 1 and len(derived.literals.at) == 1 and derived.literals.at[0] == -2
+            and derived.literals.value[0] == Float64(0.1), "the derived program lost the number beside its constant")
     # a value the caller keeps off (one an operation of the program may write in place): as it was
     var r = OpsProgram()
     rule_input(r, ShapeN.matrix(1, 1), False)

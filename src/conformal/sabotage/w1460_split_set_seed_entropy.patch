@@ -1,0 +1,12 @@
+diff --git a/conformal/fn_entry.mojo b/conformal/fn_entry.mojo
+--- a/conformal/fn_entry.mojo
++++ b/conformal/fn_entry.mojo
+@@ -434,7 +434,7 @@
+     var last = q[unsafe_offset=_I_OPT1]
+     var seed = UInt64(0)
+     if kind != CLASS_LAC and last == LAST_RANDOMIZED:
+-        seed = _seed(q, who, SEED_NONE_SAMPLER)  # (lane w1460: None was a new seed a call)
++        seed = _seed(q, who, SEED_NONE_SPLITTER)  # SABOTAGE w1460-split-set-seed-entropy: None draws a new seed a call
+     _capacity(q, _I_CAP0, n * k_classes * nl)
+     var q_words = List[Float64](length=max(nl, 1), fill=0.0)
+     var k_words = List[Float64](length=max(nl, 1), fill=0.0)

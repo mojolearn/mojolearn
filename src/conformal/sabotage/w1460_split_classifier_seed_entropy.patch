@@ -1,0 +1,12 @@
+diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -1390,7 +1390,7 @@
+     _class_args(s, who, k_classes)
+     var kind = s[].score
+     # (lane w1460: None was a new seed a conformalize)
+-    var seed = _seed(s, who, SEED_NONE_MODEL) if kind != CLASS_LAC else UInt64(0)
++    var seed = _seed(s, who, SEED_NONE_SPLITTER) if kind != CLASS_LAC else UInt64(0)  # SABOTAGE w1460-split-classifier-seed-entropy: None draws a new seed a conformalize
+     var m = y.n
+     var nl = len(levels)
+     var passes = nl if (kind == CLASS_RAPS and not s[].kreg_given) else 1
