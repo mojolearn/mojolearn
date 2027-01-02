@@ -113,8 +113,8 @@ transform without draws. `inflation=` widens the members before each observation
 `localization_radius=` lets an observation move only the numbers of the state near it. `ensemble_kalman_smoother` takes the same
 arguments and answers every step given all the observations, and `EnsembleKalmanFilter` holds them for `filter(X)` and `smooth(X)`.
 
-`statespace.ensemble_kalman_inversion(forward, members, y, observation_covariance)` finds the parameters of a model from
-what it should answer, `forward` any program from parameters to answers. Every member is evaluated at once and no derivative is taken. The
+`statespace.ensemble_kalman_inversion(func, members, y, observation_covariance)` finds the parameters of a model from
+what it should answer, `func` any program from parameters to answers. Every member is evaluated at once and no derivative is taken. The
 last ensemble shows how well the data fix the parameters.
 
 In a recording `ml.ops.Session` these functions carry gradients in the observations, the first members, the covariances and the

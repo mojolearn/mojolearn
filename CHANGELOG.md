@@ -700,7 +700,8 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`catalog.search`** finds the library's operations by words, and by what they can do: `device=`, `mode=`, `differentiable=`,
   `composable=`, `kind=`, `domain=`, or any facet by name with `facets=`.
 - **`catalog.describe`** answers one operation's signature, parameters, returns, devices, modes, restrictions and tests as JSON, and with
-  `language=` how that language imports and calls it. **`catalog.example`** answers a program to start from.
+  `language=` how that language imports and calls it. **`catalog.example`** answers a program to start from. `see_also` names the other
+  operations for the same problem, and `optimize.UserObjective`'s entry lists every operation that a solver's program may hold.
 - **`catalog.installed`** says which build is installed and whether its catalog is of the same build, and **`catalog.portability`** which
   saved models, programs and checkpoints move between languages, devices, vendors and versions.
 - The same five are commands: `python -m mojolearn search`, `describe`, `example`, `installed` and `portability`, with `--json`.
@@ -1492,6 +1493,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
 
 ### In a Session
 
+- **A number beside a tensor keeps the tensor's shape** in Python, as in PyTorch: `2.0 * x` of an `x` of shape `(n,)` is `(n,)` (it was `(1, n)`), and
+  beside a 0-dim tensor the answer is 0-dim, on either side of `+`, `-`, `*`, `/`, `//` and `**`. `<`, `<=`, `>` and `>=` compare element by element, and
+  `if x < 2:` asks the value of a tensor of one element. `x @ 2.0` and `x % 2` are refused.
 - **Functions that write in place are nodes**: `nn.init`'s, `clip_grad_norm_` and an `out=` array write the tensor given, and
   a view is written through to its tensor. A backward is refused only when it needs a value that was overwritten, in
   PyTorch's words.

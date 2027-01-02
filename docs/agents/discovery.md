@@ -73,6 +73,8 @@ The answer is one JSON object:
 | `residency`, `residency_why` | where its arrays are on a GPU: `resident` (its verify tests count no copy to or from the host, and passed on a GPU; `resident_on` names the vendors), `written` (such a test is written and no GPU has passed it yet), `host_stated` (it does work on the host, and why), `inapplicable` (no array crosses), `missing` (nobody has counted) |
 | `transfers` | what one call copies, a `word`: `zero_copy`, `counted` (with `to_device`, `from_device`, the `test` that states them, and `some_calls_make_none`), `host` (a host operation), `no_array`, `uncounted` (not known); `arguments`, the copies that giving an optional argument as a tensor adds |
 | `example`, `recipes` | programs that use it |
+| `see_also` | the other operations for its problem, by the problem's words: read it where you must choose |
+| `program_operations` | of `optimize.UserObjective`: each operation of a session that a solver's program may hold, with its answer's shape |
 | `verify` | the tests that cover it and the command that runs them |
 
 How to read a `shape`: an axis is a symbol (`n`), a number (`2`), a formula (`n + 3`) or `=horizon`, the number you give the argument

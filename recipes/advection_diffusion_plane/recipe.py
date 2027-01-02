@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as folder:
         carried = s.add(u_x, s.scale(u_y, 0.5))
         s.capture([t, u_x, u_y, curve], [s.sub(s.scale(curve, spread), carried)]).save(path)
     # the flow comes from the low side of both axes, so its derivatives are taken from there: 'u_x-' and 'u_y-'
-    equation = dict(program=ml.optimize.UserObjective(path), terms=["u_x-", "u_y-", "laplacian"], boundary=["periodic"], scheme="upwind3")
+    equation = dict(program=ml.optimize.UserObjective(path), terms=["u_x-", "u_y-", "laplacian"], boundary="periodic", scheme="upwind3")
     system = ml.optimize.UserObjective(ml.pde.method_of_lines(side, side, **equation))
     places = ml.pde.method_of_lines_sparsity(side, side, **equation)
     solution = ml.integrate.solve_ivp(system, (0.0, end), wave(0.0).ravel().astype(np.float32), method="BDF", t_eval=[end],
