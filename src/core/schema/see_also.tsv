@@ -1,0 +1,12 @@
+# THE OPERATIONS THAT SERVE ONE PROBLEM: a problem in words, a tab, the paths of its operations in the catalog, a space between. The entry of each
+# then says the others under "see_also" (tools/ops/gen_catalog.py `read_beside`), which refuses a path that is none. A line is for a user who
+# has found one of them and needs to choose: operations that can take each other's place, or that are used together, on one question.
+write a function of your own for a solver	optimize.UserObjective ops.Session ops.Program
+simulate a system that jumps: an impact, a bounce with a coefficient of restitution, a switch, a dose	integrate.solve_ivp integrate.forward_sensitivity dae.solve_dae dde.solve_dde
+calibrate a model: find its parameters from data	integrate.multiple_shooting optimize.least_squares optimize.curve_fit statespace.ensemble_kalman_inversion sensitivity.identifiability
+say how well the data determine the parameters, and what to measure next	sensitivity.identifiability sensitivity.fisher_information sensitivity.sensitivity_rank sensitivity.profile_likelihood sensitivity.confidence_region sensitivity.design.select integrate.forward_sensitivity
+state a model by named equations with units	integrate.EquationSystem integrate.solve_ivp dae.solve_dae
+solve a partial differential equation of your own	pde.method_of_lines pde.method_of_lines_sparsity integrate.solve_ivp neuralops.PINN
+learn the missing term of a differential equation, or the whole equation, from data	integrate.UniversalDE sindy.SINDy dmd.operator_inference integrate.multiple_shooting
+learn a map between functions	nn.FNO neuralops.PINO neuralops.DeepONet
+reduce a large model to a few states	dmd.pod dmd.galerkin_operators dmd.operator_inference dmd.deim dmd.reduced_program dmd.DMD

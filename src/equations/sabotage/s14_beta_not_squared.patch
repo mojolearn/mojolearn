@@ -1,0 +1,8 @@
+diff --git a/equations/reduction.mojo b/equations/reduction.mojo
+--- a/equations/reduction.mojo
++++ b/equations/reduction.mojo
+@@ -488,3 +488,3 @@
+     if last >= 2:
+-        weights = [beta * beta, 2.0 * alpha, 1.0]
++        weights = [beta, 2.0 * alpha, 1.0]  # SABOTAGE (s14-beta-not-squared)
+     while len(weights) <= last:  # small-loop(the derivatives beyond the second)

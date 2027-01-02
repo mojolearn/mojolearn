@@ -1,0 +1,8 @@
+{
+  "title": "Write a function of your own for a solver, as a saved program",
+  "keywords": ["user function", "custom function", "callback", "callable", "right-hand side", "userobjective", "capture", "program", "args", "index", "slice", "cat", "ode"],
+  "operations": ["optimize.UserObjective", "ops.Session", "ops.Program", "integrate.solve_ivp"],
+  "device": "any",
+  "expects": "the solution of x'' = -x - 2 h x' at h = 1, which is (1 + t) exp(-t), within 0.0001",
+  "languages": ["python"]
+}

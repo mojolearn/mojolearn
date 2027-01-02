@@ -3,15 +3,17 @@
 """Typed LinearSVC OVR state around the existing QN solver operations."""
 from core.host_column import host_items
 from core.hostptr import f32_ptr
-from glm.logistic_native_api import QnNativeDriver, QnNativeKernels, qn_native_dispatch
+from glm.logistic_native_api import QN_NATIVE_COUNT, QnNativeDriver, QnNativeKernels, qn_native_dispatch
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.py2mojo_linear import py2mojo_linear_flags
 
-comptime LINEAR_SVC_OVR = 11
-comptime LINEAR_SVC_FLAGS = 12
-comptime LINEAR_SVC_NATIVE_COUNT = 13
+#: This entry answers every operation of the QN entry (glm/logistic_native_api.mojo) and, behind them, its own two. Lane w1448:
+#: they were 11 and 12, which the QN entry has since given to the fits of several members
+comptime LINEAR_SVC_OVR = QN_NATIVE_COUNT
+comptime LINEAR_SVC_FLAGS = QN_NATIVE_COUNT + 1
+comptime LINEAR_SVC_NATIVE_COUNT = QN_NATIVE_COUNT + 2
 
 
 struct LinearSvcWeightsState(Movable):

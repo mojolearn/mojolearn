@@ -1,0 +1,8 @@
+diff --git a/flow/incompressible.mojo b/flow/incompressible.mojo
+--- a/flow/incompressible.mojo
++++ b/flow/incompressible.mojo
+@@ -226,3 +226,3 @@
+     var kr = mode_wave(i, g, r)
+-    var ks = mode_wave(i, g, s)
++    var ks = Float32(0)  # SABOTAGE s15-strain-one-sided
+     return _Pair(-pk_fma(kr, im[s], pk_m(ks, im[r])), pk_fma(kr, re[s], pk_m(ks, re[r])))

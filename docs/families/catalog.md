@@ -63,6 +63,11 @@ Two tables hold what a schema row can not, and the generator writes them into th
 | `src/core/schema/call_facts.tsv` | a shape or a range that the core's own admission decides, with the file that decides it and words of that file |
 | `src/core/schema/session_operations.tsv` | a session's own operation: its numbers in a captured program, its arrays in the operands' order, and its answer's shape or the rule of it (`src/catalog/answer_shapes.mojo`) |
 
+Two members of an entry come from elsewhere. `see_also` holds the other operations that serve a problem, by the problem's words: a line a
+problem of `src/core/schema/see_also.tsv`, whose paths the generator checks. `program_operations`, of `optimize.UserObjective` alone, is
+what a solver's program may hold: the names in the evaluator's own refusal (`_language` of `src/usermodel/lower.mojo`), which the generator
+holds to the operation codes that the evaluator reads.
+
 What the words of a shape mean (a rule such as `broadcast`, an operator such as `conv:l:k:0:1`, a count such as `[*c]`) is said once, in
 `SHAPE_WORDS` of `tools/ops/gen_catalog.py`; the catalog has them as `shape_words.tsv`, and `catalog.describe` puts those that an entry uses beside
 it. `python3 tools/ops/gen_catalog.py --facts FILE` counts the operations that state every shape, some or none, and lists the arrays that do not. Every
@@ -95,6 +100,10 @@ library's version. Two that name nothing in common are not of one build.
 An operation scores, for each word of the question, 10 when its own name has the word, else 8 when another part of its path does, else 4
 for its keywords, else 1 for its summary; a word is a run of letters and digits, letter case apart. The highest first, equal ones by
 path. A facet the generator adds is a filter at once, by its name in `facets`.
+
+A word is matched whole, so what an operation is looked for by is said in its schema row's `keywords`: of an estimator, of a function,
+and of an object of a function file (`PINN`, `EquationSystem`), whose row is its own line of the index. State the words of the problem
+(`bouncing-ball`, `calibration`), not of the method's name, which the path has; a hyphen cuts a keyword into words that are each found.
 
 The index and the facets are read once a process and kept (a named directory's, each time). A question goes once
 through about a megabyte on one core.

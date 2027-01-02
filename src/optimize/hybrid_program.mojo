@@ -8,7 +8,7 @@ from y to R(t, y, q), and S, its derivative in K numbers p at a fixed time, goes
 the event's own time moves with p by -(g_y S + [0 | g_q]) / (g_t + g_y f) (the implicit function theorem; optimize/sensitivity_program.mojo
 `event_slopes_record`), and before it the solution runs on f, behind it on f+. With q held, S+ = Sigma S: Sigma = R_y + (f+ - R_y f - R_t) g_y / (g_t + g_y f) is the SALTATION
 MATRIX (M. di Bernardo, C. J. Budd, A. R. Champneys, P. Kowalczyk, Piecewise-smooth Dynamical Systems, 2008, section 2.5). A scheduled time moves with
-no number: S+ = R_y S + [0 | R_q].
+no number: S+ = R_y S + [0 | R_q]. So at the end of every step with `reset_steps` (lane S14a), whose times are the control's and no function of p here either.
 
 `reset_record` writes the program of (t, z, q), z = [y | S by rows], that answers z after each event: one more reset program of the language, which the
 integration of z applies as solve_ivp's applies the caller's (optimize/hybrid_body.mojo). `event_speed_record` answers what makes an event's time
@@ -36,9 +36,9 @@ comptime _MAXIMUM = 67
 comptime _LEAST = Float32(1.1754943508222875e-38)
 
 
-def reset_rows_of(reset: UmRecord, n: Int, numbers: Int, gates: Int, timed: Int, where: String) raises -> Int:
-    """How many rows of n values the reset program answers: one for each of the `gates` events, and for `timed` scheduled times one, or one each. Refused
-    in words where it is another program."""
+def reset_rows_of(reset: UmRecord, n: Int, numbers: Int, gates: Int, timed: Int, where: String, steps: Bool) raises -> Int:
+    """How many rows of n values the reset program answers: one for each of the `gates` events, for `timed` scheduled times one, or one each, and with
+    `steps` (reset_steps) one for the end of every step. Refused in words where it is another program."""
     if um_record_asked(reset.ints, where).asks:
         raise Error("ValueError: " + where + ": the program of reset calls functions of the library, and its derivative is no program then")
     var r = ProgramRecord(reset.ints)
@@ -49,10 +49,12 @@ def reset_rows_of(reset: UmRecord, n: Int, numbers: Int, gates: Int, timed: Int,
         raise Error("ValueError: " + where + ": the program of reset takes what fun's takes: t (one value), y (the " + String(n)
                     + " values of y0) and then the " + String(numbers) + " numbers of args; it takes other counts")
     var values = _size(r.answer_dims)
-    var least = gates + (1 if timed > 0 else 0)
-    if values != least * n and values != (gates + timed) * n:
+    var last = 1 if steps else 0
+    var least = gates + (1 if timed > 0 else 0) + last
+    if values != least * n and values != (gates + timed + last) * n:
         raise Error("ValueError: " + where + ": the program of reset answers " + String(values) + " values; it answers the " + String(n)
-                    + " of y after each of the " + String(gates) + " events" + (", then after event_times" if timed > 0 else ""))
+                    + " of y after each of the " + String(gates) + " events" + (", then after event_times" if timed > 0 else "")
+                    + (", then at the end of every step (reset_steps)" if steps else ""))
     return values // n
 
 

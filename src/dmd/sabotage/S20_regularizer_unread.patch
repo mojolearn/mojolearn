@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -403,3 +403,3 @@
+     var again: List[Float64] = [1.0, 1.0, by_state, 1.0]
+-    if some:
++    if some and p < 0:  # SABOTAGE S20-regularizer-unread: the weights' rows are never added
+         var line = List[Float32](capacity=p)

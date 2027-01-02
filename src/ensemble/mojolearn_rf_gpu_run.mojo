@@ -15,7 +15,7 @@ from ensemble.device_finite import FOREST_DEVICE_FINITE
 from ensemble.forest_inference_run import (
     forest_prepare_gpu_native, forest_predict_resident_into_gpu_native,
     forest_predict_resident_labels_gpu_native, forest_gpu_resident_caps,
-    forest_resident_rows_native,
+    forest_resident_rows_native, forest_answer_members_native,
 )
 from ensemble.forest_fit_request import (
     ForestFitArgs,
@@ -642,6 +642,11 @@ struct RfGpuForest(ForestImage):
     @staticmethod
     def fit_members(address: Int) raises -> Int:
         return forest_fit_members_device(address)
+
+    @staticmethod
+    def answer_members(address: Int) raises -> Int:
+        var store = RF_STORE.get_or_create_ptr()
+        return forest_answer_members_native[True](store[], rf_store_ctx(), address)
 
 
 def _rf_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:

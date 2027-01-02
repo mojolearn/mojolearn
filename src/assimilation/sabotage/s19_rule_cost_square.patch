@@ -1,0 +1,8 @@
+diff --git a/assimilation/rules_variational.mojo b/assimilation/rules_variational.mojo
+--- a/assimilation/rules_variational.mojo
++++ b/assimilation/rules_variational.mojo
+@@ -126,3 +126,3 @@
+     var slope = r.backward.output(called, 1, shape)
+-    r.give(control, r.backward.mul(slope, g))
++    r.give(control, r.backward.mul(slope, slope))  # SABOTAGE (s19-rule-cost-square)
+     r.refuse_if(r.bad_answer(False), String("the cost is not finite, and has no derivative there"))

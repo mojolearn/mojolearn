@@ -3623,8 +3623,8 @@ After looking more carefully, I'd classify them as follows.
 | Symplectic integration | Medium | Do |
 | Reaction networks | Medium–high | Do |
 | Physics-informed neural operators | Medium | Do |
-| Higher-index DAE reduction | High | Do incrementally |
-| Bifurcation and continuation | Medium–high | S18: WRITTEN 2027-01-01, not generated, not compiled, not run (`src/continuation`, unit `continuation`, docs/families/continuation.md) |
+| Higher-index DAE reduction | High | S14, audited and completed by S14a (a projection at every step: `reset_steps`): WRITTEN 2027-01-01, not generated, not compiled, not run (`src/equations/orders.mojo`, `reduction.mojo`, `src/optimize/hybrid_body.mojo` AT EVERY STEP, docs/families/equations.md) |
+| Bifurcation and continuation | Medium–high | S18, audited and completed by S18a: WRITTEN 2027-01-01, not generated, not compiled, not run (`src/continuation`, unit `continuation`, docs/families/continuation.md) |
 | Variational data assimilation | Medium–high | Do |
 | Operator inference and POD | Medium | Do |
 | Adaptive mesh refinement | High | Do incrementally |
@@ -3665,4 +3665,5 @@ These can share fixtures and generators while retaining independent expected ans
 
 - S13, written on lane/S13, audited and repaired on lane/S13a, not compiled, not run: `integrate.EquationSystem` and `EquationModel` with the functions `integrate.equation_system` and `system_*` (`src/equations/`, unit equations; docs/families/equations.md). Lane S14's index reduction takes its graph from `equations/structure.mojo` (`Structure.held`, `system_structure`'s `occurrence`) and its refusal's place in `_compile`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S13a/needs.txt`. The gaps of the optimizer's passes no longer stand in its way: the program has no constant matrix and its numbers are folded before it is written (`~/mojolearn-evidence/S13a/tasks.txt`).
 - S3, written on lane/S3, not compiled, not run: `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion`, `gaspari_cohn`, the two `_vjp` functions and `EnsembleKalmanFilter` (`src/assimilation/`, unit assimilation), and `transition_functions` / `observation_functions` of `ExtendedKalmanFilter` and `UnscentedKalmanFilter`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S3/needs.txt`.
+- S19, written on lane/S19, audited and repaired on lane/S19a, not compiled, not run: `statespace.three_d_var`, `four_d_var`, `four_d_var_vjp` and `four_d_var_cost` (`src/assimilation/variational_*.mojo`, unit assimilation). Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S19a/needs.txt`.
 - S6, written on lane/S6, not compiled, not run: `mechanics.solve_hamiltonian`, `HamiltonianNN`, `LagrangianNN`, their functions and gradients (`src/mechanics/`, unit mechanics), and the leapfrog the samplers share with them (`src/core/split_flow.mojo`). Audited and repaired on lane/S6a (an argument that multiplies both parts of an energy had a wrong gradient; `tol` and `max_iter`, `mass`; the orbits' leapfrog on the shared leaf). Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S6a/needs.txt`; the planner's row of `~/mojolearn-evidence/S6a/tasks.txt` (a Fable lane's).

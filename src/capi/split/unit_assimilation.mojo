@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE ENSEMBLE KALMAN METHODS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.statespace.ensemble.v1
-(assimilation/ensemble_fn_entry.mojo) and the derivative rules of its functions. Beside assimilation/ it compiles the column its launches run on
+"""THE DATA ASSIMILATION UNIT of the split C library (core/split_unit.mojo): the function tables mojolearn.statespace.ensemble.v1
+(assimilation/ensemble_fn_entry.mojo) and mojolearn.statespace.variational.v1 (assimilation/variational_fn_entry.mojo) and the derivative rules of their
+functions. Beside assimilation/ it compiles the column its launches run on
 (optimize/word_column.mojo), what lowers and evaluates a caller's program (optimize/points_asked_plan.mojo, usermodel/) and leaves. An edit under
 assimilation/ rebuilds this library alone. It asks no other unit but through the rule door and the replay of a caller's program, and answers none. No member
 family. Exports `mjunit_assimilation_v1` only (capi/split/unit_dae.mojo's form)."""

@@ -1,0 +1,8 @@
+diff --git a/equations/reduction.mojo b/equations/reduction.mojo
+--- a/equations/reduction.mojo
++++ b/equations/reduction.mojo
+@@ -56,3 +56,3 @@
+ #: the steps of a projection
+-comptime _PROJECTIONS = 2
++comptime _PROJECTIONS = 1  # SABOTAGE (s14-projected-once)
+ #: a column whose own part is below this of the first one's is one that the others make: float32's rounding of a few numbers

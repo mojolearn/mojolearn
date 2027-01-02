@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -336,3 +336,3 @@
+                 var by = self.times(grown, db)
+-                found = self.plus(found, by)
++                _ = by  # SABOTAGE (s14-exponent-still)
+             return found

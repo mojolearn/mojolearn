@@ -122,6 +122,7 @@ from tsml.rule_rows_series import rule_rows_series  # lane w1393
 from streaming.rules_streaming import rule_rows_streaming
 from assimilation.rules_ensemble import rule_rows_ensemble  # lane S3
 from continuation.rules_continuation import rule_rows_continuation  # lane S18
+from flow.rules_flow import rule_rows_flow  # lane S15
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -253,6 +254,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_cde(operation, ask, made):  # the controlled equations' (unit cde)
         return
     if rule_rows_mechanics(operation, ask, made):  # the Hamiltonian solve's and the networks' (unit mechanics)
+        return
+    if rule_rows_flow(operation, ask, made):  # pde's flows' (unit flow)
         return
     if rule_rows_fem(operation, ask, made):  # the finite element forms' (unit fem)
         return

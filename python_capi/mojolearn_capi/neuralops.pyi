@@ -23,7 +23,9 @@ __all__ = [
     'mpnn',
     'mpnn_backward',
     'network_evaluate_backward',
+    'network_fit_backward',
     'pino_evaluate_backward',
+    'pino_fit_backward',
     'sage_conv',
     'sage_conv_backward',
     'spectral_conv1d',
@@ -181,8 +183,14 @@ def mpnn_backward(grad_out: ArrayLike, graph: Mapping[str, ArrayLike], params: M
 def network_evaluate_backward(x: ArrayLike, weights: ArrayLike, grad_out: ArrayLike, layer_sizes: ArrayLike | None = ..., layer_sizes_branch: ArrayLike | None = ..., layer_sizes_trunk: ArrayLike | None = ..., functions: ArrayLike | None = ..., residual: Estimator | None = ..., derivatives: ArrayLike | None = ..., *, activation: Literal["tanh", "sin", "silu"] = ..., quantity: Literal["value", "residual"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in a network's weights, in the points and in an operator's functions, given its gradient in what network_evaluate answers, float32."""
 
+def network_fit_backward(weights: ArrayLike, grad_out: ArrayLike, layer_sizes: ArrayLike | None = ..., layer_sizes_branch: ArrayLike | None = ..., layer_sizes_trunk: ArrayLike | None = ..., functions: ArrayLike | None = ..., x: ArrayLike | None = ..., y: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., y_derivative: ArrayLike | None = ..., residual: Estimator | None = ..., derivatives: ArrayLike | None = ..., lower: ArrayLike | None = ..., upper: ArrayLike | None = ..., collocation: ArrayLike | None = ..., *, activation: Literal["tanh", "sin", "silu"] = ..., n_collocation: Int = ..., sampler: Literal["uniform", "latin_hypercube", "sobol"] = ..., refine_every: Int = ..., refine_count: Int = ..., refine_candidates: Int = ..., residual_weight: Float = ..., condition_weight: Float = ..., epochs: Int = ..., batch_size: Int | None = ..., learning_rate: Float = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the weights network_fit answers, given its gradient in them as grad_out, in what the fit was given: the first weights, the points x, the values y, sample_weight, an operator's functions and the learning rate, float32."""
+
 def pino_evaluate_backward(x: ArrayLike, weights: ArrayLike, grad_out: ArrayLike, n_modes: ArrayLike, in_channels: Int, out_channels: Int, hidden_channels: Int, residual: Estimator | None = ..., *, n_layers: Int = ..., lifting_channel_ratio: Float = ..., projection_channel_ratio: Float = ..., use_channel_mlp: bool = ..., channel_mlp_expansion: Float = ..., channel_mlp_skip: Literal["linear", "identity", "soft-gating"] = ..., fno_skip: Literal["linear", "identity", "soft-gating"] = ..., quantity: Literal["value", "residual"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The gradient of a number in a PINO's weights and in the functions, given its gradient in what pino_evaluate answers, float32."""
+
+def pino_fit_backward(weights: ArrayLike, grad_out: ArrayLike, x: ArrayLike, n_modes: ArrayLike, in_channels: Int, out_channels: Int, hidden_channels: Int, residual: Estimator | None = ..., y: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., *, n_layers: Int = ..., lifting_channel_ratio: Float = ..., projection_channel_ratio: Float = ..., use_channel_mlp: bool = ..., channel_mlp_expansion: Float = ..., channel_mlp_skip: Literal["linear", "identity", "soft-gating"] = ..., fno_skip: Literal["linear", "identity", "soft-gating"] = ..., residual_weight: Float = ..., condition_weight: Float = ..., epochs: Int = ..., batch_size: Int | None = ..., learning_rate: Float = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the weights pino_fit answers, given its gradient in them as grad_out, in what the fit was given: the first weights, the functions x, the solutions y, sample_weight and the learning rate, float32."""
 
 def sage_conv(x: ArrayLike, edge_index: ArrayLike, lin_l_weight: ArrayLike, lin_l_bias: ArrayLike | None, lin_r_weight: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters."""

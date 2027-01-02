@@ -23,6 +23,8 @@ NOTHING HERE IS TYPED BY HAND AND NOTHING IS PARSED A SECOND TIME. Each fact is 
   the verify tests that run it                       src/core/verify_coverage.tsv (gen_verify_table.py writes it)
   other words for it, the version that first had it  the schema's own "keywords" and "since" (src/core/schema/)
   a program that uses it                             recipes/<name>/ and the doc's own example
+  what a solver's program may hold                   the evaluator's own words and codes, src/usermodel/lower.mojo (`evaluated_operations`)
+  the other operations for its problem               src/core/schema/see_also.tsv, a line a problem
 
 WHAT IS WRITTEN (UTF-8; a tab between columns; no header line but where it is said; a line ends with "\\n"):
 
@@ -348,6 +350,50 @@ def table_lines(path, columns):
                 raise CatalogError("%s:%d: a line has %d cells, a tab between, none of them empty" % (path.name, number, columns))
             out.append((number, cells))
     return out
+
+
+#: the operations that serve one problem, a line a problem: what an entry's "see_also" says
+BESIDE_TABLE = "src/core/schema/see_also.tsv"
+
+
+def read_beside(path):
+    """{a path: {a problem: [the other operations of it]}} of BESIDE_TABLE, whose lines are a problem in words and its operations' paths, a
+    space between."""
+    out = {}
+    for number, (problem, listed) in table_lines(path, 2):
+        paths = listed.split()
+        if len(set(paths)) != len(paths) or len(paths) < 2:
+            raise CatalogError("%s:%d: a problem has two operations or more, each once" % (path.name, number))
+        for p in paths:
+            held = out.setdefault(p, {})
+            if problem in held:
+                raise CatalogError("%s:%d: %s is said twice" % (path.name, number, problem))
+            held[problem] = [q for q in paths if q != p]
+    return out
+
+
+#: the evaluator that a solver runs a program of the caller's with, and the class a solver takes one as, whose entry says by this what such a
+#: program may hold ("program_operations")
+EVALUATOR, PROGRAM_CLASS = "src/usermodel/lower.mojo", "UserObjective"
+
+
+def evaluated_operations(path, session):
+    """[{"name": a method of the session, with the form of its answer}] of every operation that a solver's program may hold: the words of the
+    evaluator's own refusal (`_language` in EVALUATOR), held to the operation codes that the file reads (`comptime _OPS_X = n`) by the
+    session's table, in both directions; [] for no file."""
+    if not path.is_file():
+        return []
+    text = path.read_text()
+    said = re.search(r"\ndef _language\(\) -> String:\n((?:[ \t]+.*\n)+)", text)
+    words = re.split(r", | and ", "".join(re.findall(r'"([^"]*)"', said.group(1)))) if said else []
+    # (a call of the library is no operation of the language: the file says so beside its two codes)
+    read = {int(n) for name, n in re.findall(r"^comptime _OPS_(\w+) = (\d+)$", text, re.M) if not name.startswith("FUNCTION")}
+    codes = {w: set(session[w][0]) if w in session else set() for w in words}
+    wrong = ["%s is read by none of its codes" % w for w in words if not codes[w] & read]
+    wrong += ["no word says the operation %d" % n for n in sorted(read - set().union(*codes.values()))]
+    if wrong or not words:
+        raise CatalogError("%s: _language and the operations it reads: %s" % (path.name, "; ".join(wrong) or "no word"))
+    return [{"name": w, **(session[w][2][0][1] if session[w][2] else {})} for w in words]
 
 
 def number_of(text):
@@ -809,6 +855,8 @@ class Source:
         self.call_facts = read_call_facts(self.repo / CALL_TABLE)
         self.class_facts = [line for line in self.call_facts if "()" in line[0]]
         self.session = read_session_operations(self.repo / SESSION_TABLE)
+        self.evaluated = evaluated_operations(self.repo / EVALUATOR, self.session)
+        self.beside = read_beside(self.repo / BESIDE_TABLE)
         self.read_recipes()
         self.held = self.classes_held()
         try:
@@ -871,8 +919,8 @@ class Source:
                 self.moved.setdefault(path, []).append(tuple(row))
 
     def read_schema_words(self):
-        """{an estimator's name or a function's path: {"keywords", "since", "process_state"}} where the schema states them; and
-        {a function's path, a class's name, or "Class.method": {a parameter: the range its number must lie in}}."""
+        """{an estimator's name, or the path of a function or of an object: {"keywords", "since", "process_state"}} where the schema states
+        them; and {a function's path, a class's name, or "Class.method": {a parameter: the range its number must lie in}}."""
         schema = self.repo / "src/core/schema"
         self.words, self.ranges = {}, {}
         for path in sorted(schema.glob("*.json")) + sorted((schema / "functions").glob("*.json")):
@@ -882,7 +930,10 @@ class Source:
             module = doc.get("module") or ""
             # (a function file's shared words written out into its functions; what is wrong with one is the schema generator's to say)
             doc = function_schema_file.expand(doc, [])
-            for entry in (doc.get("estimators") or []) + (doc.get("functions") or []):
+            # (an object that has the name of its function is that function's line, where its words are then stated: `operations`)
+            functions = {f.get("name") for f in doc.get("functions") or [] if isinstance(f, dict)}
+            objects = [o for o in doc.get("objects") or [] if isinstance(o, dict) and o.get("name") not in functions]
+            for entry in (doc.get("estimators") or []) + (doc.get("functions") or []) + objects:
                 if isinstance(entry, dict):
                     name = (module + "." if module else "") + str(entry.get("name"))
                     said = {k: v for k, v in entry.items() if k in ("keywords", "since", "process_state")}
@@ -1306,8 +1357,9 @@ class Source:
         signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
         forms = self.forms_of_class(path + "()")
         given = [told_row(value_row(p, ranges=self.ranges.get(c["name"])), forms.get(p["name"])) for p in c["params"]]
-        return facts, entry_of(path, facts, c["doc"], signature, given,
-                               [{"name": e["name"], "kind": "estimator"}], gradients=gradient_rows([], within, facts.gradient_reason),
+        # (lane w1451: the table says of what it makes the form of its answers: "nn.FNO()", "->Sequential")
+        made = told_row({"name": e["name"], "kind": "estimator"}, forms.get("->" + e["name"]))
+        return facts, entry_of(path, facts, c["doc"], signature, given, [made], gradients=gradient_rows([], within, facts.gradient_reason),
                                since=self.words.get(c["name"], {}).get("since")), None
 
 
@@ -1724,7 +1776,13 @@ def catalog_files(source):
     def made(operation):
         path, domain, make, given = operation
         facts, entry, unread = make(*given)
-        stated = list(source.words.get(given[0].get("path") or given[0]["name"], {}).get("keywords") or [])
+        if path in source.beside:
+            entry["see_also"] = source.beside[path]
+        if path.rsplit(".", 1)[-1] == PROGRAM_CLASS and source.evaluated:
+            entry["program_operations"] = source.evaluated
+        # (an object has a module and no path of its own; a class's words stand under its bare name)
+        known_as = given[0].get("path") or (path if "same_name" in given[0] else given[0]["name"])
+        stated = list(source.words.get(known_as, {}).get("keywords") or [])
         # (the functions a Session calls an object's makers and methods by are no operations of their own: the object's line has their paths,
         # so that a search, describe and validate find it by one: src/catalog/describe.mojo `row_known_as`)
         calls = [entry["session"]["operation"]] if "session" in entry else []
@@ -1749,6 +1807,9 @@ def catalog_files(source):
     if unlisted:
         notes.append("%d operations have a derivative rule and no argument named by it or by a verify test (differentiable unset): %s%s" % (
             len(unlisted), ", ".join(unlisted[:12]), ", ..." if len(unlisted) > 12 else ""))
+    absent = sorted(set(source.beside) - {op[0] for op in operations})
+    if absent:
+        raise CatalogError("%s: no operation has the path %s" % (BESIDE_TABLE, ", ".join(absent)))
     known = {op[0] for op in operations} | {e["name"] for e in source.estimators}
     files = {"index.tsv": "".join(index).encode(),
              "facets.tsv": "".join(tsv(bit, name, meaning) for bit, name, meaning, _ in FACETS).encode()}

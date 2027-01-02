@@ -530,6 +530,10 @@ dmd.dmd_frequency	eigs	dmd.rules_dmd:_rate_of	A statement: the step over the eig
 dmd.dmd_growth_rate	eigs	dmd.rules_dmd:_rate_of	As dmd_frequency.
 dmd.dmd_predict	modes,eigs,X	dmd.rules_dmd:_predict	A statement: least squares at its solution, linalg.inv.
 dmd.mrdmd_reconstruct	modes,eigs,amplitudes	dmd.rules_dmd:_forecast	As dmd_forecast, a window at a time.
+dmd.deim	U	dmd.rules_reduced:_deim	A statement: the rows held, linalg.solve of two matrices.
+dmd.galerkin_operators	basis,A,H,B,c,mean,test_basis	dmd.rules_reduced:_galerkin	A statement: reads at held places, matmul, mul, add.
+dmd.pod_project	X,basis,mean,weight	dmd.rules_reduced:_project	A statement: matmul, mul, sub.
+dmd.pod_reconstruct	Z,basis,mean	dmd.rules_reduced:_reconstruct	A statement: matmul, add.
 dmd.pseudo_hankel_matrix	X	dmd.rules_dmd:_tools	A statement: narrow, join.
 dmd.zero_mean	X	dmd.rules_dmd:_tools	A statement: a mean.
 isotonic.isotonic_regression	y,sample_weight	x_linear.rules_isotonic:isotonic_state	A statement: each pool's weighted mean, the pools held.

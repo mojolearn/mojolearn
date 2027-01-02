@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -330,3 +330,3 @@
+             c = still if c < 0 else kit.ew(OP_ADD, c, still)
+-            linear = moved if linear < 0 else kit.ew(OP_ADD, linear, moved)
++            linear = moved if linear < 0 else linear  # SABOTAGE S20-mean-not-in-linear: H's part in the mean is left out of A
+     if constant >= 0:

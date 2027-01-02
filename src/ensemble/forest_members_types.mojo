@@ -57,6 +57,56 @@ struct ForestMembers(Movable):
         self.fold_count[len(self.fold_count) - 1] += 1
 
 
+struct ForestAnswers(Movable):
+    """XF_ANSWER_MEMBERS (lane w1448): what several fitted forests, kept as snapshots on the device, say of ONE set of rows.
+    The rows are rows `index` (host int64) of the store slot `store_id`, or (`store_id` -1) the rows at `x`, host words or a
+    slot's word. With `truth` (host int32 codes) every model is a classifier and its answer is the count of the rows whose
+    code is the true one, in `hits`; without, every model's vote or values are written at its `outs` (host words or a slot's).
+    `status`: FOREST_MEMBER_FITTED where the model's answer is there, else its lone request is owed."""
+    var store_id: Int
+    var index: Int
+    var x: Int
+    var rows: Int
+    var features: Int
+    var truth: Int
+    #: per model: its snapshot's handle, its leaf width, where its values go, and what comes back
+    var handles: List[Int]
+    var outputs: List[Int]
+    var outs: List[Int]
+    var status: List[Int]
+    var hits: List[Int]
+    var waits: Int
+    var queued: Int
+
+    def __init__(out self, store_id: Int, index: Int, x: Int, rows: Int, features: Int, truth: Int):
+        self.store_id = store_id
+        self.index = index
+        self.x = x
+        self.rows = rows
+        self.features = features
+        self.truth = truth
+        self.handles = List[Int]()
+        self.outputs = List[Int]()
+        self.outs = List[Int]()
+        self.status = List[Int]()
+        self.hits = List[Int]()
+        self.waits = 0
+        self.queued = 0
+
+    def model(mut self, handle: Int, outputs: Int, dst: Int):
+        """One more model; `dst`: where its values go (0: it is scored)."""
+        self.handles.append(handle)
+        self.outputs.append(outputs)
+        self.outs.append(dst)
+        self.status.append(FOREST_MEMBER_ALONE)
+        self.hits.append(0)
+
+
+def forest_answers_at(address: Int) -> MutPointer[ForestAnswers, MutUntrackedOrigin]:
+    """The answers' request at the address the entry was handed."""
+    return MutPointer[ForestAnswers, MutUntrackedOrigin](unsafe_from_address=address)
+
+
 def forest_members_at(address: Int) -> MutPointer[ForestMembers, MutUntrackedOrigin]:
     """The request at the address the entry was handed."""
     return MutPointer[ForestMembers, MutUntrackedOrigin](unsafe_from_address=address)

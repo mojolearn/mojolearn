@@ -721,6 +721,7 @@ def notice_marks() -> List[String]:
         "NOT_CONVERGED|spectral/lobpcg_block.mojo|not reaching the requested tolerance ",
         "NOT_CONVERGED|sde/sde_entry.mojo|though their error was above the tolerance",
         "NOT_CONVERGED|sde/network_entry.mojo|needed more than max_steps reactions or leaps",
+        "NOT_CONVERGED|flow/darcy.mojo|the iteration stopped above tol",
     ]
     return marks^
 

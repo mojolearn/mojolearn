@@ -253,6 +253,8 @@ def _candidate_rows[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], a: FnIn
 def select[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """select(jac, k, sigma, ..): the places, the criterion, the matrix, the exchanges and whether they ended."""
     var who = String("design.select")
+    if q[unsafe_offset=DQ_COUNT] == 0:  # (none given, too)
+        raise sens_refused(who, "give k, how many measurements to take, 1 or more")
     var k = sens_whole(q, DQ_COUNT, 1, String("k"), who)
     var most = sens_whole(q, DQ_ROUNDS, 0, String("maxiter"), who)
     var tol = _share(f, DF_TOL, String("tol"), who)

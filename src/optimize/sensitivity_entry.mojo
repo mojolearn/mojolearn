@@ -9,7 +9,7 @@ THE REQUEST is solve_ivp's, without its jac and its adjoint: int 71 is which num
 THE ANSWER: solve_ivp's fields, the (N, m) states cut into `y` (n, m), its first rows, and `dy` (n, K, m), the rest: both lie in order, two copies.
 With events the integration finds them in z's first n values, and optimize/sensitivity_events.mojo makes their fields.
 With `reset` (int 66) or `event_times` (address 7, int 69) the integration of z resets z: optimize/hybrid_program.mojo writes the program, S's part of it
-the derivative across an event whose time moves (lane S5).
+the derivative across an event whose time moves (lane S5). With `reset_steps` (float 11, lane S14a) its last row takes the end of every step back.
 
 MANY INITIAL STATES, (B, n) with t_eval: solve_ivp's own batch, each state with steps of its own, over rows [y0_b | S(t0)] of N values. The answer has the
 states' axis in front.
@@ -34,10 +34,10 @@ from core.result_store import result_field_free
 from optimize.asked_programs import GivenProgram
 from optimize.device import _opt_ctx, _up
 from optimize.fn_shared import opt_objective_record, opt_shape
-from optimize.hybrid_call import resets_given
+from optimize.hybrid_call import resets_at_steps, resets_given
 from optimize.hybrid_program import event_speed_record, reset_record, reset_rows_of
 from optimize.ivp_fn_entry import (
-    IVP_LENT_ARGS, IVP_LENT_Y0, _A_EVENT_TIMES, _I_EVENT_TIMES, _I_KEPT, _I_RESET, ivp_lent_bits, ivp_plan_of,
+    IVP_LENT_ARGS, IVP_LENT_Y0, _A_EVENT_TIMES, _F_RESET_STEPS, _I_EVENT_TIMES, _I_KEPT, _I_RESET, ivp_lent_bits, ivp_plan_of,
 )
 from optimize.ivp_lent import IvpHeld
 from optimize.lent_parts import I_DTYPE
@@ -104,6 +104,7 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     if q[unsafe_offset=_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t "
                     + "and y that answers dy/dt")
+    var steps = resets_at_steps(f[unsafe_offset=_F_RESET_STEPS], q[unsafe_offset=_I_RESET], where)  # lane S14a
     var states = y_shape[0] if is_batch else 1
     var n = y_shape[len(y_shape) - 1]
     var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
@@ -143,15 +144,16 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     if q[unsafe_offset=_I_RESET] != 0 or a[unsafe_offset=_A_EVENT_TIMES] != 0:
         resets_given(0, a[unsafe_offset=_A_EVENT_TIMES], q[unsafe_offset=_I_EVENT_TIMES], where, own.resets)
         own.resets.on = True
+        own.resets.steps = steps  # (the last row of z's program too: S+ = R_y S + [0 | R_q], as at a scheduled time)
         own.resets.logged = q[unsafe_offset=_I_KEPT] != 0  # (a recording node: the resets' rows of z, which its gradient reads)
         plans.on = True
         plans.timed = len(own.resets.times) > 0
-        if ne == 0 and not plans.timed:
+        if ne == 0 and not plans.timed and not steps:
             raise Error("ValueError: " + where + ": reset gives the state after an event, and there is none: give events, event_times or both")
         if q[unsafe_offset=_I_RESET] != 0:
             var reset = opt_objective_record(q[unsafe_offset=_I_RESET], where,
                                              String("reset must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
-            var lines = reset_rows_of(reset, n, numbers, ne, len(own.resets.times), where)
+            var lines = reset_rows_of(reset, n, numbers, ne, len(own.resets.times), where, steps)
             own.resets.program = reset_record(record, events, reset, n, numbers, of_y0, of_args, ne, lines, where, of_t0).lowered(List[Int](), rounded)
         if ne > 0 and q[unsafe_offset=_I_RESET] != 0:
             plans.speeds = event_speed_record(record, events, n, numbers, columns).lowered(List[Int](), rounded)

@@ -1,0 +1,7 @@
+--- a/optimize/rules_hybrid_ivp.mojo
++++ b/optimize/rules_hybrid_ivp.mojo
+@@ -438,3 +438,3 @@
+     """The sweep's gradients taken through P at t0 (module note AT EVERY STEP), where the call has one. `start`: the state at t0, (n,)."""
+-    if not programs.steps:
++    if programs.n > 0:  # SABOTAGE s14a-start-unprojected
+         return

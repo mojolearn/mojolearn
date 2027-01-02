@@ -161,7 +161,10 @@ comptime XF_RESIDENT_ROWS = 25
 #: (lane w1443; XF_CAP_MEMBERS) addrs [a `ForestMembers`, ensemble/forest_members_types.mojo]: several fits grown in the
 #: same rounds. Returns 0, each member's status and export handle written there, or 1: not served, nothing written
 comptime XF_FIT_MEMBERS = 26
-comptime XF_OP_COUNT = 27
+#: (lane w1448; XF_CAP_DEV_ROWS) addrs [a `ForestAnswers`, ensemble/forest_members_types.mojo]: what several snapshots say of
+#: one set of rows, read once, in one queue. Returns 0, each model's status written there, or 1: not served
+comptime XF_ANSWER_MEMBERS = 27
+comptime XF_OP_COUNT = 28
 
 #: capability bits (XF_CAPS)
 comptime XF_CAP_DEVICE_SCAN = 1      # the fits refuse a non-finite X cell on the device
