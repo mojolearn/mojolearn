@@ -13,7 +13,8 @@ noise_type and sde_type are arguments here.
 
 THE REQUEST (SDE_FN_ADDRESSES, _INTS, _FLOATS):
   addresses 0 y0 (float32), 1 ts (float64), 2 args (float32), 3 the given gradient (float32), 4 ta, 5 tb (float64)
-  ints      k array k's rank, 8 + 8 k .. its extents, 56 + k its dtype word; 64, 65 f's and g's handles; 66 noise_type
+  ints      k array k's rank, 8 + 8 k .. its extents, 56 + k its dtype word; 62, 63 jump_rate's and jump_effect's handles (sdeint alone;
+            sde/jump_body.mojo); 64, 65 f's and g's handles; 66 noise_type
             (NOISE_*), 67 sde_type (1 'ito', 0 'stratonovich'), 68 the method (0 None, else SDE_* + 1), 69 adaptive, 70 whether
             levy_steps is given, 71 it; 72 random_state, 73 whether it is given; 74 full_output; 75 n_paths, 76 m; 77
             checkpoint_every, 78 whether it is given (lane w1224)
@@ -46,6 +47,8 @@ from optimize.stepper_call import stepper_checked, stepper_wrong
 from sde.asked_run import sde_additive, sde_run_asked
 from sde.brownian import BM_TICKS, bm_table
 from sde.call import SdeCall
+from sde.jump_body import JP_COUNT, JP_EFFECT, JP_EFFECT_SLOTS, JP_LEN, JP_RATE, JP_RATE_SLOTS
+from sde.jump_run import jump_run
 from sde.run_device import bm_run_device, sde_run_device
 from sde.run_host import bm_run_host, sde_run_host
 from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, STAGE_F, sde_table, stage_words
@@ -78,6 +81,8 @@ comptime _A_GIVEN = 3
 comptime _A_TA = 4
 comptime _A_TB = 5
 comptime _I_DTYPE = 56
+comptime _I_JUMP_RATE = 62
+comptime _I_JUMP_EFFECT = 63
 comptime _I_F = 64
 comptime _I_G = 65
 comptime _I_NOISE = 66
@@ -161,24 +166,29 @@ def _method(q: F5IntPtr, noise: Int, ito: Bool, where: String) raises -> Int:
     return method
 
 
-def _reads_state(plan: List[Float32], d: Int) -> Bool:
-    """Whether a program of (t, y, args) reads y anywhere: y's words are 1 .. d of its scratch, and a reference is a value's
-    first word."""
+def sd_reads(plan: List[Float32], first: Int, last: Int) -> Bool:
+    """Whether a program of (t, y, args) reads any of the words first .. last of its scratch, whose word 0 is t and whose words 1 .. d are
+    y's (a reference is a value's first word)."""
     var r = word_int(plan[UH_OUT])
-    if r >= 1 and r <= d:
+    if r >= first and r <= last:
         return True
     var at = um_plan_header(plan, UH_INST)
     for s in range(um_plan_header(plan, UH_NINST)):  # the program's instructions (admission, once per call)
         var w = at + s * UI_WORDS
         var op = word_int(plan[w + UI_OP])
         var a = word_int(plan[w + UI_A])
-        if a >= 1 and a <= d:
+        if a >= first and a <= last:
             return True
         if um_is_binary(op) or op == UO_MATMUL:
             var b = word_int(plan[w + UI_B])
-            if b >= 1 and b <= d:
+            if b >= first and b <= last:
                 return True
     return False
+
+
+def _reads_state(plan: List[Float32], d: Int) -> Bool:
+    """Whether a program of (t, y, args) reads y anywhere."""
+    return sd_reads(plan, 1, d)
 
 
 def _positive(value: Float64, name: String, where: String) raises:
@@ -186,15 +196,19 @@ def _positive(value: Float64, name: String, where: String) raises:
         raise Error("ValueError: " + where + ": " + name + " must be a positive finite number, got " + String(value))
 
 
-def _seed_words(q: F5IntPtr, where: String, mut p: List[Int]) raises:
-    """random_state's two words; None is the library's fixed seed (core/seed_none.mojo)."""
+def sd_seed_words(given: Bool, state: Int, where: String, mut p: List[Int], lo: Int, hi: Int) raises:
+    """random_state's two words into p[lo] and p[hi]; None is the library's fixed seed (core/seed_none.mojo)."""
     var seed = seed_of_none(SEED_NONE_SAMPLER, where)
-    if q[unsafe_offset=_I_SEED_GIVEN] != 0:
-        if q[unsafe_offset=_I_SEED] < 0:
+    if given:
+        if state < 0:
             raise Error("ValueError: " + where + ": random_state must be None or a non-negative int")
-        seed = UInt64(q[unsafe_offset=_I_SEED])
-    p[SP_SEED_LO] = Int(bitcast[DType.int32](UInt32(seed & 0xFFFFFFFF)))
-    p[SP_SEED_HI] = Int(bitcast[DType.int32](UInt32((seed >> 32) & 0xFFFFFFFF)))
+        seed = UInt64(state)
+    p[lo] = Int(bitcast[DType.int32](UInt32(seed & 0xFFFFFFFF)))
+    p[hi] = Int(bitcast[DType.int32](UInt32((seed >> 32) & 0xFFFFFFFF)))
+
+
+def _seed_words(q: F5IntPtr, where: String, mut p: List[Int]) raises:
+    sd_seed_words(q[unsafe_offset=_I_SEED_GIVEN] != 0, q[unsafe_offset=_I_SEED], where, p, SP_SEED_LO, SP_SEED_HI)
 
 
 struct _Ticks(Copyable, Movable):
@@ -241,6 +255,7 @@ struct _Admitted(Movable):
     var batch: Bool      # y0 is (paths, d)
     var lent: Bool
     var asked: AskedSteps  # lane w1253: f and g where one of them calls the library (off: neither does)
+    var channels: Int      # the kinds of jumps (0: none; sde/jump_body.mojo)
 
     def __init__(out self, var call: SdeCall, work: Int, steps: Int, adaptive: Bool, batch: Bool, lent: Bool):
         self.call = call^
@@ -250,6 +265,7 @@ struct _Admitted(Movable):
         self.adaptive = adaptive
         self.batch = batch
         self.asked = AskedSteps()
+        self.channels = 0
 
     def answer_shape(self) -> List[Int]:
         var shape: List[Int] = [self.call.p[SP_NT]]
@@ -265,6 +281,34 @@ def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: St
     if asked.on:
         return asked.admit(kind, given.handle, name, d, k, "args")
     return stepper_checked(given.take(where, stepper_wrong(name)), name, d, k, where, False)
+
+
+def _jumps(q: F5IntPtr, d: Int, k: Int, where: String, mut p: List[Int], mut c: List[Float32], mut work: Int) raises -> Int:
+    """jump_rate and jump_effect laid behind the call's ints and floats (sde/jump_body.mojo JP_*); the channels. `work`: one turn's operations."""
+    if q[unsafe_offset=_I_JUMP_RATE] == 0 or q[unsafe_offset=_I_JUMP_EFFECT] == 0:
+        raise Error("TypeError: " + where + ": give jump_rate and jump_effect together: how often each kind of jump comes, and what it adds to the state")
+    var own_rate = GivenProgram(q[unsafe_offset=_I_JUMP_RATE])
+    var own_effect = GivenProgram(q[unsafe_offset=_I_JUMP_EFFECT])
+    if own_rate.asks() or own_effect.asks():
+        raise Error("NotImplementedError: " + where + ": jump_rate and jump_effect may not call functions of the library: write them of "
+                    + "mojolearn.ops' own operations")
+    var rate = stepper_checked(own_rate.take(where, stepper_wrong("jump_rate")), "jump_rate", d, k, where, False)
+    var effect = stepper_checked(own_effect.take(where, stepper_wrong("jump_effect")), "jump_effect", d, k, where, False)
+    var channels = um_plan_header(rate, UH_OUTN)
+    if um_plan_header(effect, UH_OUTN) != d * channels:
+        raise Error("ValueError: " + where + ": the program of jump_effect answers " + String(um_plan_header(effect, UH_OUTN)) + " values for "
+                    + String(d) + " components and the " + String(channels) + " rates of jump_rate: it has one for each pair, a row a component")
+    var words = List[Int](length=JP_LEN, fill=0)
+    words[JP_COUNT] = channels
+    words[JP_RATE_SLOTS] = um_plan_header(rate, UH_SLOTS)
+    words[JP_EFFECT_SLOTS] = um_plan_header(effect, UH_SLOTS)
+    work = program_work(rate) + program_work(effect)
+    words[JP_RATE] = len(c)
+    c.extend(rate^)
+    words[JP_EFFECT] = len(c)
+    c.extend(effect^)
+    p.extend(words^)
+    return channels
 
 
 def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool = False) raises -> _Admitted:
@@ -417,6 +461,15 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool =
         steps += count
     p[SP_FIRST] = max(clock.count(dt), 2)
     p[SP_LEAST] = max(clock.count(f[unsafe_offset=3]), 2) if adaptive else 1
+    var channels = 0
+    var jump_work = 0
+    if q[unsafe_offset=_I_JUMP_RATE] != 0 or q[unsafe_offset=_I_JUMP_EFFECT] != 0:  # (one test a call without jumps)
+        if adaptive:
+            raise Error("ValueError: " + where + ": a path with jumps takes the steps of dt: adaptive=True is for paths without them")
+        if asked.on:
+            raise Error("NotImplementedError: " + where + ": with jumps neither f nor g may call functions of the library: write them of "
+                        + "mojolearn.ops' own operations")
+        channels = _jumps(q, d, k, where, p, c, jump_work)
     # args last: where they lie on the device their place is behind the host's words
     var args_lent = k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS])
     var args_there = args_lent and not asked.on
@@ -442,6 +495,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool =
     var y0_there = on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
     var call = SdeCall(p^, c^, a[unsafe_offset=_A_Y0], y0_there, a[unsafe_offset=_A_ARGS] if args_there else 0)
     var admitted = _Admitted(call^, work, steps, adaptive, batch, y0_there or args_lent)
+    admitted.channels = channels
+    admitted.work += expected * jump_work
     swap(admitted.asked, asked)
     return admitted^
 
@@ -473,6 +528,16 @@ def _notices(admitted: _Admitted, mut fields: List[ResultArray], where: String) 
         texts.append(where + ": " + String(stopped) + " paths are no longer finite at the shortest step: their later times are NaN")
     if len(texts) > 0:
         result_notices_append(fields, texts, List[Int](length=len(texts), fill=MEMBER_NOTICE_CATEGORY_USER))
+
+
+def _jump_notices(admitted: _Admitted, mut fields: List[ResultArray], where: String) raises:
+    """What the caller is told of paths that met a rate no jump can have."""
+    var stopped = 0
+    for path in range(admitted.call.p[SP_PATHS]):  # PACK: the paths' ends
+        stopped += Int(admitted.call.failed[path])
+    if stopped > 0:
+        var texts: List[String] = [where + ": " + String(stopped) + " paths met a jump_rate below 0 or not finite: their later times are NaN"]
+        result_notices_append(fields, texts, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
 
 
 def _counts(name: String, counts: List[Int32], batch: Bool) raises -> ResultArray:
@@ -509,11 +574,20 @@ def _sdeint(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     else:
         fields.append(f5_field("ys", MEMBER_F32, shape, False))
         admitted.call.ys = f5_addr(fields[0])
-    _run(admitted, False)
+    var jumped = List[Int32]()
+    if admitted.channels > 0:
+        jumped = List[Int32](length=admitted.call.p[SP_PATHS], fill=Int32(0))
+        jump_run(admitted.call, jumped, admitted.work)
+    else:
+        _run(admitted, False)
     there.give_into(fields)
     if q[unsafe_offset=_I_FULL_OUTPUT] != 0:
         fields.append(_counts("steps", admitted.call.taken, admitted.batch))
         fields.append(_counts("rejected", admitted.call.rejected, admitted.batch))
+        if admitted.channels > 0:
+            fields.append(_counts("jumps", jumped, admitted.batch))
+    if admitted.channels > 0:
+        _jump_notices(admitted, fields, where)
     _notices(admitted, fields, where)
     f5_mint(fields^, result)
 
