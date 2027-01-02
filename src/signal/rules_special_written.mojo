@@ -248,9 +248,31 @@ def _voigt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     text += "I=where(N,S,1);aa=x/I;bb=c/I;E=-2*(aa*U-bb*V);F=1.1283791670955126-2*(aa*V+bb*U);"
     text += "J=0.5641895835477563/(I*I);K=0.3989422804014327/(I*I);"
     text += "Z=eq(c,0)*gt(s,0);W=where(Z,s,1);"
+    # lane w1453 (lane w1446's T3 a; audit w1430): THE SECOND DERIVATIVE MIXED WITH gamma AT gamma = 0. The two normal-law
+    # slopes of Z hold ON gamma = 0 alone: their derivative in gamma (through R, the answer, a tensor of the graph in a
+    # second-order walk) is -x / sigma^2 dV/dgamma and (x^2 / sigma^2 - 1) / sigma dV/dgamma, not the profile's. Each takes
+    # c times what is missing, 0 at gamma = 0 (the first derivative is the normal law's, as it was) and with the slope in c
+    # that makes the whole slope the profile's. By hand, V = Re F(x + i gamma), F(v) = w(v / S) / (sigma sqrt(2 pi)), and on
+    # the real line w(t) = exp(-t^2) + 2 i D(t) / sqrt(pi), D Dawson's integral, t = x / S:
+    #   dV/dgamma = -Im F' = -D1 / (pi sigma^2),             D1 = D'  = 1 - 2 t D
+    #   d2V/dx dgamma = -Im F'' = -D2 / (sqrt(2) pi sigma^3), D2 = D'' = -2 D - 2 t D1
+    #   d2V/dsigma dgamma = -sigma Im F''' = -D3 / (2 pi sigma^3),  D3 = D''' = -4 D1 - 2 t D2   (dV/dsigma = sigma d2V/dx2)
+    #   kx = d2V/dx dgamma + (x / sigma^2) dV/dgamma = -(D2 / (sqrt(2) pi) + sqrt(2) t D1 / pi) / sigma^3
+    #   ks = d2V/dsigma dgamma - (x^2 / sigma^2 - 1) / sigma dV/dgamma = (-D3 / (2 pi) + (2 t^2 - 1) D1 / pi) / sigma^3
+    # D1, D2 and D3 cancel as t grows (1 - 2 t D is -1 / (2 t^2)): from t^2 = 25 on they are their own series in u = 1 / t^2,
+    # D1 = -(u/2 + 3 u^2/4 + 15 u^3/8 + 105 u^4/16 + 945 u^5/32) and its two derivatives in t, good to 3e-5 of each there.
+    # sigma below 1e-12 is read as 1e-12 in the two terms alone, so that sigma^3 is a float32 and 0 times it is 0. The
+    # second derivatives in x and in sigma alone, and every one in gamma's own gradient, are untouched.
+    text += "wc=where(gt(W,0.000000000001),W,0.000000000001);tt=x/(1.4142135623730951*W);dd=dawsn(tt);"
+    text += "far=ge(tt*tt,25);tq=where(far,tt,5);uu=1/(tq*tq);"
+    text += "m1=where(far,-uu*(0.5+uu*(0.75+uu*(1.875+uu*(6.5625+uu*29.53125)))),1-2*tt*dd);"
+    text += "m2=where(far,uu*(1+uu*(3+uu*(11.25+uu*(52.5+uu*295.3125))))/tq,-2*dd-2*tt*m1);"
+    text += "m3=where(far,-uu*uu*(3+uu*(15+uu*(78.75+uu*(472.5+uu*3248.4375)))),-4*m1-2*tt*m2);"
+    text += "kx=-(0.22507907903927651*m2+0.45015815807855303*tt*m1)/(wc*wc*wc);"
+    text += "ks=(-0.15915494309189535*m3+0.3183098861837907*(2*tt*tt-1)*m1)/(wc*wc*wc);"
     # h / pi^(3/2) = 0.13469034159387492; 2 / sqrt(pi) and 2 / sqrt(2 pi) before C' and C''
-    text += "G*where(Z,-x*R/(W*W),where(N,J*E,0.13469034159387492*B+where(Q,1.1283791670955126*(d1*P+e1*Y),0)))&"
-    text += "G*where(Z,R*(x*x/(W*W)-1)/W,where(N,K*(-2*U-2*(aa*E-bb*F)),"
+    text += "G*where(Z,-x*R/(W*W)+c*kx,where(N,J*E,0.13469034159387492*B+where(Q,1.1283791670955126*(d1*P+e1*Y),0)))&"
+    text += "G*where(Z,R*(x*x/(W*W)-1)/W+c*ks,where(N,K*(-2*U-2*(aa*E-bb*F)),"
     text += "-0.26938068318774984*s*C+where(Q,0.7978845608028654*(d2*P+e2*Y),0)))&"
     text += "G*where(N,-J*F,0.13469034159387492*A-where(Q,1.1283791670955126*(e1*P-d1*Y),0))"
     var made = _formula(p, text, names, values, List[String]())

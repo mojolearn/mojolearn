@@ -1,0 +1,12 @@
+diff --git a/signal/rules_special_written.mojo b/signal/rules_special_written.mojo
+--- a/signal/rules_special_written.mojo
++++ b/signal/rules_special_written.mojo
+@@ -271,7 +271,7 @@
+     text += "kx=-(0.22507907903927651*m2+0.45015815807855303*tt*m1)/(wc*wc*wc);"
+     text += "ks=(-0.15915494309189535*m3+0.3183098861837907*(2*tt*tt-1)*m1)/(wc*wc*wc);"
+     # h / pi^(3/2) = 0.13469034159387492; 2 / sqrt(pi) and 2 / sqrt(2 pi) before C' and C''
+-    text += "G*where(Z,-x*R/(W*W)+c*kx,where(N,J*E,0.13469034159387492*B+where(Q,1.1283791670955126*(d1*P+e1*Y),0)))&"
++    text += "G*where(Z,-x*R/(W*W),where(N,J*E,0.13469034159387492*B+where(Q,1.1283791670955126*(d1*P+e1*Y),0)))&"  # SABOTAGE (w1453-voigt-no-gamma-term)
+     text += "G*where(Z,R*(x*x/(W*W)-1)/W+c*ks,where(N,K*(-2*U-2*(aa*E-bb*F)),"
+     text += "-0.26938068318774984*s*C+where(Q,0.7978845608028654*(d2*P+e2*Y),0)))&"
+     text += "G*where(N,-J*F,0.13469034159387492*A-where(Q,1.1283791670955126*(e1*P-d1*Y),0))"

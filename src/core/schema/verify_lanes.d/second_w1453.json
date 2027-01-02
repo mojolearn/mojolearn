@@ -1,0 +1,20 @@
+{"source": "lane w1453 (2027-01-02; lane w1446's T3 a and audit w1430): the second derivative of special.voigt_profile mixed with gamma at gamma = 0 (signal/rules_special_written.mojo `_voigt`). Values by hand from Dawson's integral. Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1453-voigt-no-gamma-term. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1453.voigt-twice-at-gamma-zero", "profile": "identity",
+   "note": "THE SECOND DERIVATIVE OF VOIGT'S PROFILE AT gamma = 0, MIXED WITH gamma. V(x, sigma, gamma) at x = 1, sigma = 1 / sqrt 2, gamma = 0 is the normal density there. Session.vjp(V, x, create_graph=True) is its slope in x, the normal law's, a tensor of the graph; the product of that slope at gamma is d2V / dx dgamma, which the normal law's slope alone does not have (it answered -(x / sigma^2) dV/dgamma = -0.0969686). The tamper moves x.",
+   "expect_source": "By hand, with t = x / (sigma sqrt 2) = 1 and Dawson's integral D(1) = 0.5380795069: the density is exp(-1) / (sigma sqrt(2 pi)) = 0.36787944 / 1.7724539 = 0.20755375, and its slope in x is -x / sigma^2 times it, -0.4151075. D' = 1 - 2 t D = -0.0761590138, D'' = -2 D - 2 t D' = -0.9238409862, and d2V / dx dgamma = -D'' / (sqrt(2) pi sigma^3) = 0.9238409862 / (pi / 2) = 0.5881354 (sqrt(2) sigma^3 = 1/2). The bounds: the density and its slope are float32 products (1e-5); the mixed derivative holds a difference of Dawson's integral's terms and a quotient (2e-4).",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.70710678]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$s"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$c"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "as": "$one"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.voigt_profile"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"sigma\": {\"@input\": 1}, \"gamma\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$s"}, {"key": "inputs", "ref": "$c"}], "also": {"$v": "field:outputs#0"}},
+             {"method": "sum", "values": [{"key": "input", "ref": "$v"}], "as": "$l"},
+             {"method": "vjp", "values": [{"key": "output", "ref": "$l"}, {"key": "inputs", "ref": "$x"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$gx"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$gx"}],
+              "note": "The normal law's slope in x.", "expect": [{"name": "array", "values": [-0.4151075], "atol": 1e-5}]},
+             {"method": "sum", "values": [{"key": "input", "ref": "$gx"}], "as": "$gs"},
+             {"method": "vjp", "values": [{"key": "output", "ref": "$gs"}, {"key": "inputs", "ref": "$c"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$h"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$h"}],
+              "note": "d2V / dx dgamma at gamma = 0.", "expect": [{"name": "array", "values": [0.5881354], "atol": 2e-4}]}]}
+ ]}
