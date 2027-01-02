@@ -769,7 +769,7 @@ def _joins(held: OpsProgram, asked: List[Int]) -> Bool:
     return True
 
 
-def _joined_held(held: OpsProgram, asked: List[Int]) -> OpsProgram:
+def _joined_held(held: OpsProgram, asked: List[Int]) raises -> OpsProgram:
     """`held` (no parameter: `pull_lifted`) with ONE more input z behind its own, a line of the asked inputs' numbers one
     input behind another, and every node that read an asked input reading its piece of z in that input's shape (a
     narrow and a reshape an asked input, before held's own nodes). The asked inputs stay inputs, read by no node. The
@@ -820,7 +820,7 @@ def _joined_held(held: OpsProgram, asked: List[Int]) -> OpsProgram:
     return q^
 
 
-def _pulls(mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[Int], cotangent: Int) -> List[Int]:
+def _pulls(mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[Int], cotangent: Int) raises -> List[Int]:
     """More nodes of q: the gradient of `held`'s output in each input of `asked`, each in that input's shape, `inputs`
     the references in q of held's inputs and `cotangent` that of the output's cotangent. ONE INPUT: the pull into it.
     SEVERAL (lane w1418, task T2): ONE pull, where a pull an input replayed the program once an input: the asked
@@ -876,7 +876,7 @@ def _valued(held: OpsProgram, asked: List[Int]) -> Bool:
 
 def _pulls_with_value(
     mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[Int], cotangent: Int,
-) -> List[Int]:
+) raises -> List[Int]:
     """More nodes of q (lane w1439; lane w1418's task T11, first half): held's VALUE, in its own shape, and then the
     gradient of held's output in each input of `asked`, each in that input's shape, BY ONE PULL that answers the value
     too (autograd/program_pull.mojo `pull_value_of`): one line, the output's words and then the gradients', cut here
@@ -927,7 +927,7 @@ def _pulls_with_value(
 
 
 def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN],
-                      valued: Bool = False) -> OpsProgram:
+                      valued: Bool = False) raises -> OpsProgram:
     """The program of (held's inputs, u of `out_shape`, one tensor w_a of `with_shapes[a]` an asked input) that answers
     ONE number, the sum over the asked inputs of sum(PULL[held, asked_a](inputs, u) * w_a): the contraction both
     second passes differentiate (`_contracted` above, in pulls). The terms are added in the asked inputs' order.
