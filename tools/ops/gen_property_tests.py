@@ -69,6 +69,7 @@ THE CASE
                 "makes": name it is one that writes a program to its `path` (pde.method_of_lines), which "%name" then gives;
                 {"reshape": "$name", "shape", "gives": name}. "=expression" in arguments is its number
   read          [{"of": "$name", "is", "shape", "bound"}]: an answer read back and stated, its bound the row's where it has none
+                of taylor at the start and after each step, h among the names (0 at the start), or with "start": true at the start alone
   and the property's own words, which its function below reads.
 
 THE COST (`cost_of`): the calls a test makes and the numbers of its arrays, as tools/ops/verify_cost_model.py counts them, printed a property; a test
@@ -694,9 +695,11 @@ def taylor(text, case, words, bound):
     moved = [text.tensor(text.shapes[name], [x + number(h, words) * v for x, v in zip(text.data[name], along)]) for h in steps]
     weights = elements(case["weights"], case["shape"], words) if "weights" in case else [1.0] * count(case["shape"])
     losses = []
-    for ref in [start] + moved:
+    for k, ref in enumerate([start] + moved):  # (`read`: what holds at every one of the points, or at the first alone)
         text.refs[name] = ref
         called(text, case, words, bound)
+        held = [r for r in case.get("read") or [] if k == 0 or not r.get("start")]
+        readings(text, dict(case, read=held), words.beside({"h": number(steps[k - 1], words) if k else 0.0}), bound)
         losses.append(text.summed(text.refs[text.known(case["answer"])], weights, case["shape"]))
     text.calls.append({"method": "backward", "values": [{"key": "loss", "ref": losses[0]}]})
     grad = text.call("grad_tensor", [{"key": "h", "ref": start}])

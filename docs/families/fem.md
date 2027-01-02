@@ -227,11 +227,13 @@ and no derivative describes the jump.
 
 `fem.mark_cells(eta, theta, return_margin=True)` says how near that is. It answers `(marked, margin)`:
 
-- `margin[0]` is the least error marked less the largest one not marked, over the total error: at 0 two cells are about to change places;
-- `margin[1]` is how far the sum of the marked squares is from ending one cell sooner or later, over the sum of all squares.
+- `margin[0]` is the least error marked less the largest one not marked, over the total error: at 0 two cells are about to change places (where every cell is
+  marked, the least error itself);
+- `margin[1]` is how far the sum of the marked squares is from ending one cell sooner or later, over the sum of all squares. With `theta = 1` it is the share
+  of the smallest marked cell, or 0 where a cell without an error is left: it is marked as soon as it has one. Without any error both are 0.
 
-An optimizer that takes a step in a shape or a coefficient compares both with the change of `eta / total` that the step makes: below it, the step may cross
-to another mesh, and a shorter step or a new start of a line search is the remedy. `recipes/fem_adaptive` takes such a gradient through two passes.
+With d the change of `eta / total` that a step in a shape or a coefficient makes, and |d| the square root of the sum of its squares, the same cells are
+marked while both numbers are above 2 |d|. Below that the step may cross to another mesh, and a shorter step or a new start of a line search is the remedy. `recipes/fem_adaptive` takes such a gradient through two passes.
 
 The estimate itself has a gradient in u, fields, args, points and geometry (`eta` and `total` of `estimate_error`, by `estimate_error_vjp`): the error can be
 what you minimize, by moving the vertices or changing the equation's data. With s = g / (2 eta) what reaches eta^2 of a cell, each term of it is run backward:
@@ -245,7 +247,7 @@ what you minimize, by moving the vertices or changing the equation's data. With 
 | h | of a cell the two vertices of its longest side (of equal ones the first) |
 | `'recovery'`: G - grad u at a point | 2 W s (G - grad u); the average at a node by the quotient's rule to det J grad u and det J of every cell around it |
 
-A cell whose eta is 0 gives nothing. `estimate_error_vjp` itself is not differentiated again.
+A cell whose eta is 0 gives nothing, and neither does a total of 0: both are least there, and 0 is the gradient answered. `estimate_error_vjp` itself is not differentiated again.
 
 ## Files
 

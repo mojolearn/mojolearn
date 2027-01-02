@@ -144,6 +144,7 @@ def _residual_back[W: DType, //](mut form: FormRunOf[W], u: Int, g: Int, to: Int
     comptime EACH = FormRunOf[W].EACH
     fem_sized(who, EACH * (1 + gd) * cells * nq * form.parts[FP_CELLS].outs)
     fem_sized(who, EACH * gd * width)
+    fem_sized(who, EACH * cells * 4 * form.parts[FP_CELLS].slots)  # (`_to_programs`' scratch, twice the forward's)
     var turned = form.r.numbers(gd * width)
     # a direction that is 0, which fem/form_cells.mojo `fm_place` reads beside what reached the inputs
     var nothing = max(width, edge * form.parts[FP_BOUNDARY].nq * form.parts[FP_BOUNDARY].width)

@@ -243,15 +243,16 @@ def mark_cells(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
     var names: List[String] = [String("marked")]
     var dtypes: List[Int] = [FN_I32]
     var wanted = q[unsafe_offset=_Q_METHOD] != 0  # (return_margin: fem/table_entry.mojo)
+    var margin = List[Float64]()
     if wanted:
         names.append(String("margin"))
         dtypes.append(FN_F64)
+        margin = _margin(r, squares, n, first, reached, asked, whole, theta == 1.0)
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(r.lent)
     _put(r, fields, answers, 0, [n], FemPart(marked, n), MEMBER_I32)
     answers.give(fields)
     if wanted:
-        var margin = _margin(r, squares, n, first, reached, asked, whole, theta == 1.0)
         fn_lent[DType.float64](fields.alloc(1, [2]), 2).copy_from(Span(margin))
     return fields.mint()
 
@@ -260,7 +261,11 @@ def _margin(mut r: FemRun, squares: Int, n: Int, last: Int, before: D64, asked: 
     """How far the choice is from another one, each number 0 or above and a part of the whole: [the least error taken less the largest one left, over the
     total error; how far the sum of the squares taken is from ending a cell sooner or later, over the sum of all]. `squares` the sorted squares' word
     at, `last` the place of the last cell taken, `before` what the cells before it hold; `every`: theta is 1, and the last is the last with an
-    error. The host reads two of the squares, and of `every` one a halving of the cells."""
+    error: the second number is its part of the sum, or 0 where a cell without an error is left. No cell left: the first is the least error taken.
+    The host reads two of the squares, and of `every` one a halving of the cells.
+
+    WHY BOTH ABOVE 2 |d| KEEP THE SET, d the change of the vector p = eta / total (of length 1 before and after): a taken and a left cell come nearer by
+    at most sqrt 2 |d|; and a sum of p^2 over any set of cells moves by at most |d| (|p| + |p'|) = 2 |d|."""
     var margin: List[Float64] = [0.0, 0.0]
     if not dgt(whole, dw(0.0)):
         return margin^
@@ -280,7 +285,10 @@ def _margin(mut r: FemRun, squares: Int, n: Int, last: Int, before: D64, asked: 
     var left = held[1] if len(held) > 1 else dw(0.0)
     margin[0] = dv(ddiv(dsub(dsqrt(mine), dsqrt(left)), dsqrt(whole)))
     var slack = mine
-    if not every:
+    if every:  # (no part is asked for)
+        if place + 1 < n:  # (a cell without an error is left, and is taken as soon as it has one)
+            slack = dw(0.0)
+    else:
         slack = dsub(asked, before)
         var over = dsub(dadd(before, mine), asked)
         if dgt(slack, over):

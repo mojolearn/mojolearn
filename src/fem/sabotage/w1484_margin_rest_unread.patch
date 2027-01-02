@@ -1,7 +1,7 @@
 diff --git a/fem/estimate.mojo b/fem/estimate.mojo
 --- a/fem/estimate.mojo
 +++ b/fem/estimate.mojo
-@@ -279,3 +279,3 @@
+@@ -284,3 +284,3 @@
      var mine = held[0]
 -    var left = held[1] if len(held) > 1 else dw(0.0)
 +    var left = held[1] if len(held) > 2 else dw(0.0)  # SABOTAGE (w1484-margin-rest-unread)
