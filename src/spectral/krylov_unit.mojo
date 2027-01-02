@@ -24,7 +24,9 @@ THE PINNED DECISIONS:
   U3 unit_lsmr solves for a b whose squares would leave float32 times a power of two (spectral/krylov_cells.mojo THE RANGE OF
      A RIGHT SIDE), since its x is an answer of optimize.lsq_linear's. The others answer x = 0 for one: they are the steps of
      optimize.root's Newton-Krylov, whose own test of a step is the square of the same norm, and a step of 0 ends it with
-     success False.
+     success False. The scaling stands here and not in a launch before: the solve's second right side is a residual made in the
+     middle of the one kernel, and trust-region's constants (a tenth, 1 beside a bound) are of x's own size, so b and the bounds
+     can not be scaled from outside. Inside the range a solve pays two comparisons, on one thread; no A/B is recorded of it.
 No launch, no allocation, no state; the scratch is the caller's."""
 from spectral.krylov_cells import (
     BD_ATOL, BD_BB, BD_AA, BD_BTOL, BD_CTOL, BD_ALFA, BD_BETA, BD_IA, BD_IB, BD_LIMIT, BD_NORMB, BD_STATE, BD_XX,
@@ -39,7 +41,7 @@ from spectral.krylov_cells import (
     KW_TT, KW_WORDS, KW_WW,
     LM_C1, LM_C2, LM_C3, LM_NORMAR,
     MR_ALFA, MR_BETA2, MR_DELTA, MR_LIMIT, MR_OLDEPS, MR_PHI, MR_RATIO, MR_RTOL, MR_S, MR_SHIFT, MR_STATE, MR_XX,
-    kry_cell, kry_exponent, kry_outside, kry_step,
+    kry_cell, kry_exponent, kry_square_outside, kry_step,
 )
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_tridiag_cells import tf_div, tf_fma, tf_ldexp, tf_mul, tf_sqrt
@@ -532,7 +534,7 @@ def unit_lsmr[M: KrylovPair](A: M, b: F32Ptr, rows: Int, cols: Int, atol: Float3
     _cells[KC_COPY, 0, 0](w, u, b, b, rows)
     w[unsafe_offset=BD_BB] = _dot(u, u, rows)
     var k = 0
-    if kry_outside(_root(w[unsafe_offset=BD_BB]), Float32(0.0)):  # U3; once a solve, the tolerances are relative to b and A
+    if kry_square_outside(w[unsafe_offset=BD_BB]):  # U3; once a solve, the tolerances are relative to b and A
         var largest = Float32(0.0)
         for i in range(rows):  # native data loop (over the rows)
             largest = max(largest, abs(b[unsafe_offset=i]))

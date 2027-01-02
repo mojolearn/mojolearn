@@ -777,7 +777,7 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType = DT
         var gmres = self.sys.solver == SOLVE_GMRES
         var ask = KrylovAsk(KrylovWords(right, Self.DEVICE), KrylovWords(0), STIFF_KRYLOV_LEAST, least, Float32(0), Float32(0), Float32(0),
                             Float32(0), _CYCLES if gmres else _MOST_ITERATIONS, min(wide, _RESTART),
-                            PRE_NONE if self.sys.pre == STIFF_PRE_NONE else PRE_MATRIX, False, False, 0, False, False, False)
+                            PRE_NONE if self.sys.pre == STIFF_PRE_NONE else PRE_MATRIX, False, False, 0, False, False, False, False)
         try:
             if gmres:
                 _ = gmres_solve(self, wide, ask)

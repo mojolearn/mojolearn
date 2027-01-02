@@ -42,7 +42,7 @@ THE SCALE of a linear system: when A's norm or b's largest entry is beyond 2^-10
 (sparse_mild_exponent), whose solution is 2^(f - e) x, and the answers are scaled back, all exactly; else a small b's
 square would vanish in float32 and the solve end at 0. (The solvers bring such a b into range themselves for whoever does not,
 spectral/krylov.mojo THE SCALE; here A is at hand too, b's largest entry was found by its check, and lsqr, lsmr and the lists
-of lgmres and gcrotmk go by the same two numbers, so one place decides.) minres with a preconditioner keeps A as it is: its norms are taken
+of lgmres and gcrotmk go by the same two numbers, so one place decides; `b_scaled` tells them so, and a b of zeros costs no second look.) minres with a preconditioner keeps A as it is: its norms are taken
 through M, whose scale is the caller's.
 
 THE DIFFERENCES FROM SCIPY are in the docstrings: float32 results; the named preconditioner beside M; the fixed start
@@ -551,7 +551,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
                         atol=atol if least_squares else tf_ldexp(atol, b_exp), btol=btol, conlim=conlim,
                         damp=tf_ldexp(abs(damp), e), shift=tf_ldexp(shift, e), maxiter=maxiter,
                         restart=restart, pre=pre, check=q[unsafe_offset=_Q_CHECK] != 0, variance=q[unsafe_offset=_Q_VARIANCE] != 0, outer=outer,
-                        front=q[unsafe_offset=_Q_FRONT] != 0, stored=q[unsafe_offset=_Q_STORED] != 0, smallest=q[unsafe_offset=_Q_TRUNCATE] != 0)
+                        front=q[unsafe_offset=_Q_FRONT] != 0, stored=q[unsafe_offset=_Q_STORED] != 0, smallest=q[unsafe_offset=_Q_TRUNCATE] != 0, b_scaled=True)
     var turned = SolveMatrix[DEVICE]()
     if least_squares or operation == SL_OP_BICG or operation == SL_OP_QMR:
         turned = system.turned(who)
