@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_triangle.mojo b/optimize/lsq_triangle.mojo
+--- a/optimize/lsq_triangle.mojo
++++ b/optimize/lsq_triangle.mojo
+@@ -67,7 +67,7 @@
+     @always_inline
+     def next(self) -> Self:
+         var last = self.blocks() - 1
+-        return Self(last * self.wide + min(self.wide, self.held(last)), self.wide, TG_ROWS * self.span)
++        return Self(last * self.wide, self.wide, TG_ROWS * self.span)  # SABOTAGE s10e-triangle-last-block-lost: a level's last triangle stays behind
+
+
+ @always_inline

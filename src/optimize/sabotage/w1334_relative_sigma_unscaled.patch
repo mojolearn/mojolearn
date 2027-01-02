@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
 --- a/optimize/lsq_fn_entry.mojo
 +++ b/optimize/lsq_fn_entry.mojo
-@@ -978,7 +978,7 @@
+@@ -1093,7 +1093,7 @@
                          # scipy's after least_squares; its lm answers inf
                          problem.pseudo_covariance(lsq_at(f5_addr(cov)))
                          known = True
 -                if known and not absolute:
 +                if known and absolute:  # SABOTAGE (w1334-relative-sigma-unscaled): the scaling goes to the wrong side
-                     var s2 = _nd_div(_nd_mul(Float32(2), drive.h(DH_COST)), Float32(used - n))
+                     var s2 = _nd_div(om(Float32(2), drive.h(DH_COST).w), Float32(used - n))
                      for k in range(n * n):  # PACK: the covariance in the data's units
-                         cp[unsafe_offset=k] = _nd_mul(s2, cp[unsafe_offset=k])
+                         cp[unsafe_offset=k] = om(s2, cp[unsafe_offset=k])

@@ -2041,9 +2041,9 @@ optimize.fmin_slsqp	->smode	shape	[]	optimize/legacy_fn_entry.mojo	fields.append
 optimize.brent	brack	must	count(brack) == 2 or count(brack) == 3	optimize/scalar_fn_entry.mojo	Bracketing interval must be length 2 or 3 sequence.
 optimize.golden	brack	must	count(brack) == 2 or count(brack) == 3	optimize/scalar_fn_entry.mojo	Bracketing interval must be length 2 or 3 sequence.
 optimize.leastsq	diag	shape	[*n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between `x_scale` and `x0`.
-optimize.leastsq	->x	shape	[n]	optimize/lsq_fn_entry.mojo	made.make("x", MEMBER_F32, _one(n), 4 * n, 0)
-optimize.leastsq	->cov_x	shape	[n,n]	optimize/lsq_fn_entry.mojo	made.make("cov_x", MEMBER_F32, square, 4 * n * n, 5)
-optimize.leastsq	->fvec	shape	[residuals]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", MEMBER_F32, _one(m), False)
+optimize.leastsq	->x	shape	[n]	optimize/lsq_fn_entry.mojo	made.make("x", word, _one(n), bytes * n, 0)
+optimize.leastsq	->cov_x	shape	[n,n]	optimize/lsq_fn_entry.mojo	made.make("cov_x", word, square, bytes * n * n, 5)
+optimize.leastsq	->fvec	shape	[residuals]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", stepper_dtype[W](), _one(m), False)
 # ---- optimize, the global searches (src/optimize/global_fn_entry.mojo)
 optimize.differential_evolution	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	bounds should be a sequence containing finite real valued (min, max) pairs for each
 optimize.dual_annealing	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	Bounds size does not match x0
@@ -2217,8 +2217,8 @@ optimize.minimize_robust	tol	exclusive_minimum	0	optimize/robust_entry.mojo	: ma
 # ---- optimize, least squares (src/optimize/lsq_fn_entry.mojo): n parameters, m residuals
 optimize.least_squares	bounds_lower	shape	[] or [n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between bounds and `x0`.
 optimize.least_squares	bounds_upper	shape	[] or [n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between bounds and `x0`.
-optimize.least_squares	->fun	shape	[m]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", MEMBER_F32, _one(m), False)
-optimize.least_squares	->jac	shape	[m,n]	optimize/lsq_fn_entry.mojo	var jac = f5_field("jac", MEMBER_F32, jshape, False)
+optimize.least_squares	->fun	shape	[m]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", stepper_dtype[W](), _one(m), False)
+optimize.least_squares	->jac	shape	[m,n]	optimize/lsq_fn_entry.mojo	var jac = f5_field("jac", stepper_dtype[W](), jshape, False)
 optimize.least_squares	->grad	shape	[n]	optimize/lsq_fn_entry.mojo	fields.append(_put("grad", gradient, _one(n)))
 optimize.least_squares	->active_mask	shape	[n]	optimize/lsq_fn_entry.mojo	var active = f5_field("active_mask", MEMBER_I32, _one(n), True)
 optimize.least_squares	max_nfev	minimum	1	optimize/lsq_fn_entry.mojo	`max_nfev` must be None or positive integer.

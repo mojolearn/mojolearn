@@ -1283,6 +1283,8 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
             allowed.append(String("jac_sparsity"))  # (a structure: no number of it is in the answer)
             if not (_absent(doc, root, "loss") or _text_is(doc, root, "loss", "linear")):
                 return False
+            if _text_is(doc, root, "dtype", "float64"):  # (lane S10e: a Session's gradients are float32)
+                return False
         if not _named_only(call, allowed):
             return False
         if not _value_part(call, doc, root, "args", parts):
@@ -2324,7 +2326,8 @@ def fn_solver_words(name: String) -> String:
                       + "answer x carries them")
     if name == "optimize.least_squares":
         return String(". Its rule serves loss='linear', and gradients with respect to args, given as one tensor, "
-                      + "bounds_lower and bounds_upper; the answer x carries them")
+                      + "bounds_lower and bounds_upper; the answer x carries them. With dtype='float64' it has no gradient: a Session's "
+                      + "gradients are float32, fewer digits than were asked for")
     if name == "optimize.curve_fit":
         return String(". Its rule serves loss='linear' without nan_policy='omit', and gradients with respect to xdata, "
                       + "ydata, sigma, bounds_lower and bounds_upper; the answer popt carries them")
