@@ -1,0 +1,8 @@
+{
+  "title": "Take a Hessian-vector product of a loss that solves a linear system",
+  "keywords": ["hessian-vector product", "hvp", "second derivative", "curvature", "linear solve", "implicit differentiation", "higher-order gradient", "automatic differentiation", "scientific computing"],
+  "operations": ["ops.Session", "linalg.solve"],
+  "device": "any",
+  "expects": "the curvature of |A^-1 b|^2 along a direction, as the formula has it, within a thousandth of it",
+  "languages": ["python"]
+}

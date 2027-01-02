@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -290,3 +290,3 @@
+         var turned = kit.ew(OP_MUL, _taken(kit, one, pairs.second), _taken(kit, two, pairs.first))
+-        products = kit.ew(OP_ADD, straight, kit.ew(OP_MUL, turned, dm_matrix(kit, apart, 1, rd_pairs(q))))
++        products = kit.ew(OP_ADD, straight, kit.ew(OP_SCALE, turned, scalar=0.0))  # SABOTAGE S20-pair-half-lost: an entry (i, j) with i < j is gone
+     var tests = kit.ew(OP_MUL, kit.take_rows(left, h.row), h.values)

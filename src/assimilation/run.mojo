@@ -242,6 +242,23 @@ struct EnsembleRoots(Movable):
             src = self.y[self.side] if ROOT == 1 else self.z[self.side]
         c.run[EC_ROOT_END, ROOT](count * size * size, 0, 0, 24, QuadArgs(src, size, self.sizes, to, factor))
 
+    def of_covariance[C: WordColumn, ROOT: Int](mut self, mut c: C, src: Int, size: Int, to: Int, factor: Int, pulls: Bool, name: String, where: String) raises:
+        """The root of one covariance (ROOT 1), or its inverse root, times the number at `factor`; it must settle. A root that a gradient goes back
+        through (`pulls`) has to have an inverse: at the eigenvalue 0 it has no derivative, and the derivative of the iteration is then a number that
+        means nothing."""
+        self.begin[C](c, src, 1, size)
+        self.turn[C](c, src, 1, size, ENSEMBLE_BLIND_TURNS, -1)
+        var rows = self.t  # (the turns' own words, which are free now)
+        var half = ROOT == 1 and not pulls
+        if half:
+            c.run[EC_RESIDUE](size, 0, 0, 2 * size * size, QuadArgs(self.y[self.side], src, size, self.sizes, rows))
+        else:
+            c.run[EC_RESIDUE, 1](size, 0, 0, 2 * size * size, QuadArgs(self.y[self.side], self.z[self.side], size, 0, rows))
+        if not (self.largest[C](c, rows, size) < _SETTLED):
+            raise Error("ValueError: " + where + ": " + name + " must be a covariance matrix, symmetric and positive "
+                        + ("semidefinite" if half else "definite"))
+        self.give[C, ROOT](c, 1, size, factor, to, False)
+
 
 struct EnsembleRun(Movable):
     """A call's words and its steps."""
@@ -590,20 +607,8 @@ struct EnsembleRun(Movable):
             c.run[EC_TAPER](t.n * t.m, 0, 0, 30, QuadArgs(self.distances, self.numbers + _K_RADIUS, self.rho, self.rho_roots))
 
     def _root_of[C: WordColumn, ROOT: Int](mut self, mut c: C, src: Int, size: Int, to: Int, name: String) raises:
-        """The root of one covariance, or its inverse root, which must settle. A root that a gradient goes back through has to have an inverse: at the
-        eigenvalue 0 it has no derivative, and the derivative of the iteration is then a number that means nothing."""
-        self.roots.begin[C](c, src, 1, size)
-        self.roots.turn[C](c, src, 1, size, ENSEMBLE_BLIND_TURNS, -1)
-        var rows = self.roots.t  # (the turns' own words, which are free now)
-        var half = ROOT == 1 and not self.task.pulls
-        if half:
-            c.run[EC_RESIDUE](size, 0, 0, 2 * size * size, QuadArgs(self.roots.y[self.roots.side], src, size, self.roots.sizes, rows))
-        else:
-            c.run[EC_RESIDUE, 1](size, 0, 0, 2 * size * size, QuadArgs(self.roots.y[self.roots.side], self.roots.z[self.roots.side], size, 0, rows))
-        if not (self.roots.largest[C](c, rows, size) < _SETTLED):
-            raise Error("ValueError: " + self.task.where + ": " + name + " must be a covariance matrix, symmetric and positive "
-                        + ("semidefinite" if half else "definite"))
-        self.roots.give[C, ROOT](c, 1, size, self.numbers + _K_ONE, to, False)
+        """The root of one covariance, or its inverse root."""
+        self.roots.of_covariance[C, ROOT](c, src, size, to, self.numbers + _K_ONE, self.task.pulls, name, self.task.where)
 
     # ---------------------------------------------------------------- a step
     def slot(self, t: Int) -> Int:

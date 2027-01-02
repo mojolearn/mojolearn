@@ -1,0 +1,8 @@
+{
+  "title": "Carry and spread a field over a plane: advection and diffusion by the method of lines",
+  "keywords": ["advection diffusion", "convection", "transport", "pde", "partial differential equation", "two dimensions", "2-d", "method of lines", "finite differences", "upwind", "sparse jacobian", "stiff", "scientific computing"],
+  "operations": ["pde.method_of_lines", "pde.method_of_lines_sparsity", "integrate.solve_ivp", "optimize.UserObjective", "ops.Session"],
+  "device": "any",
+  "expects": "a wave that moves with the flow and fades at the rate 8 pi^2 times the diffusivity, within 0.02",
+  "languages": ["python"]
+}

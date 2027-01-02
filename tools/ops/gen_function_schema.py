@@ -168,6 +168,9 @@ OBJECT_METHOD_KEYS |= {"python_symbols"}
 #: say of a value whether it is of this class, or of one of several. Which class of a language a value is of is no argument of a C
 #: function, so they are data of the object, for a language to write its own way: Python has both, as public names of the module
 OBJECT_KEYS |= {"family", "family_tests"}
+#: lane w1449: an object is an operation of the catalog with a line of its own, so it has the two words that the catalog alone reads
+#: (gen_member_schema.py `check_catalog_words`), as a function and an estimator have. In no record: no language sees them
+OBJECT_KEYS |= {"keywords", "since"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -1124,6 +1127,7 @@ def attach_objects(gen, functions, module, rows, where):
         if not isinstance(row, dict) or not gen._keys(row, OBJECT_KEYS, where + " objects"):
             continue
         at = "%s object %s" % (where, row.get("name"))
+        gen.check_catalog_words(row, at)
         fit = by_name.get(row.get("fit")) if row.get("fit") else None
         if row.get("fit") and fit is None:
             gen.problem(at, "its fit %s is no function of the module" % row["fit"])

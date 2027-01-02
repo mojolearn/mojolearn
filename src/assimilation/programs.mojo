@@ -58,18 +58,20 @@ struct EnsembleProgram(Movable):
         self.beside = 0
 
     def read(mut self, handle: Int, name: String, n: Int, count: Int, where: String) raises:
-        """The program of the UserObjective `handle`, which the caller gave as `name`: of a state of n numbers and, if it has a second input, args' `count`."""
+        """The program of the UserObjective `handle`, which the caller gave as `name`: of a state of n numbers (below 0: of as many as it takes) and, if it
+        has a second input, args' `count`."""
         var wide = ProgramLiterals()
         var plan = points_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective", wide, 1, False)
         var inputs = um_plan_header(plan, UH_NIN)
-        if inputs < 1 or inputs > 2 or um_plan_header(plan, uh_in_size(0)) != n:
+        var own = um_plan_header(plan, uh_in_size(0)) if inputs > 0 else 0
+        if inputs < 1 or inputs > 2 or (n >= 0 and own != n):
             raise Error("ValueError: " + where + ": the program of " + name + " takes the state x, (" + String(n) + ",), and, if it needs them, args as a "
-                        + "second input; it has " + String(inputs) + " inputs, the first of " + String(um_plan_header(plan, uh_in_size(0))) + " numbers")
+                        + "second input; it has " + String(inputs) + " inputs, the first of " + String(own) + " numbers")
         if inputs == 2 and um_plan_header(plan, uh_in_size(1)) != count:
             raise Error("ValueError: " + where + ": the second input of the program of " + name + " holds " + String(um_plan_header(plan, uh_in_size(1)))
                         + " numbers and args " + String(count) + " a step")
         self.given = True
-        self.n = n
+        self.n = own
         self.count = count if inputs == 2 else 0
         self.outputs = um_plan_header(plan, UH_OUTN)
         self.slots = um_plan_header(plan, UH_SLOTS)

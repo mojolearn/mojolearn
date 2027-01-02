@@ -18,7 +18,9 @@ A seventh function, `catalog.validate`, judges a plan of several operations befo
 ## Search
 
 A word in an operation's own name counts most, then a word elsewhere in its path, a keyword, and a word of its summary. Equal
-scores are listed by path, so a search gives the same list every time.
+scores are listed by path, so a search gives the same list every time. A word is matched whole: `identifiable` does not find
+`identifiability`, and `sensor` finds the keyword `sensor-placement`. Ask by several words for one thing (`bouncing ball event reset`);
+where nothing fits, `mojolearn example` searches whole programs by the same rule.
 
 ```sh
 mojolearn search "find peaks" --json

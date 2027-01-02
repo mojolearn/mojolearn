@@ -1,0 +1,7 @@
+--- a/dmd/rules_reduced.mojo
++++ b/dmd/rules_reduced.mojo
+@@ -239,3 +239,3 @@
+     if call.output == 3:
+-        return s.p.matmul(turned, s.arg(String("B"))) if _at(s, String("B")) else -1
++        return s.p.matmul(turned, s.hold(s.arg(String("B")))) if _at(s, String("B")) else -1  # SABOTAGE S20a-rule-inputs-still: B has no gradient
+     if call.output == 0 and _at(s, String("c")):

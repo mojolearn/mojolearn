@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -569,3 +569,3 @@
+         for k in range(self.ground.task.cycles * self.ground.task.windows):  # small-loop(the windows)
+-            if not (numbers[k * WS_LEN + WS_SLOPE] <= near * max(numbers[k * WS_LEN + WS_FIRST], 1.0 if self.ground.task.transform else 0.0)):
++            if not (numbers[k * WS_LEN + WS_SLOPE] <= near * numbers[k * WS_LEN + WS_FIRST]):  # SABOTAGE (s19a-near-first-alone)
+                 raise Error("ValueError: " + self.ground.task.where + ": the analysis has a gradient where the cost is at its least, and the steps made have not "
