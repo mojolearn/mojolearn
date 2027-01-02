@@ -233,11 +233,12 @@ def ct_decide[CUT: Bool](p: TailsP, a: TailsP, b: TailsP, d0: TailsP, d1: TailsP
     var sign = 2 if dlt(most, D64_INF) else 0
     comptime if CUT:
         if ct_cut_stands(p, d0, l, sign, most, m):
-            m.span = dsqrt(square)
+            var length = dsqrt(square)
+            m.span = length  # (which CT_TEST reads)
             if ct_n(d0, l.s + CS_CODE) == CE_HOPF:
                 d0[unsafe_offset=l.s + CS_PHASE] = UInt64(CP_ASK)
             else:
-                ct_cut_next(p, d0, l, ddiv(lean, m.span), m.span, m)
+                ct_cut_next(p, d0, l, ddiv(lean, length), length, m)
     else:
         if phase == CP_GIVEN:
             m.what = MV_TAKEN
