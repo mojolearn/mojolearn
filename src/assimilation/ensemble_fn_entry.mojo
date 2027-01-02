@@ -136,15 +136,16 @@ struct _Call(Movable):
     var there: Bool
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, inverts: Bool, pulls: Bool, smooth: Bool, where: String) raises:
-        self.task = EnsembleTask(where)
+        # (a nested field self.task.<name> cannot be replaced in place: the task is made as a local and moved in whole)
+        var task = EnsembleTask(where)
         self.batched = False
         self.there = False
         for k in range(ENSEMBLE_FN_ADDRESSES):  # small-loop(the call's arrays)
             self.there = self.there or (a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=10 * k + 9]))
-        self.task.inverts = inverts
-        self.task.pulls = pulls
-        self.task.smooth = smooth
-        self.task.method = q[unsafe_offset=QE_METHOD]
+        task.inverts = inverts
+        task.pulls = pulls
+        task.smooth = smooth
+        task.method = q[unsafe_offset=QE_METHOD]
         var seen_name = String("y") if inverts else String("X")
         _required(a, AE_SEEN, seen_name, where)
         _required(a, AE_FIRST, String("initial_ensemble"), where)
@@ -153,112 +154,117 @@ struct _Call(Movable):
         if inverts:
             if len(seen) != 1 or seen[0] < 1:
                 raise Error("ValueError: " + where + ": y must hold the observations, (m,), got shape " + f5_shape_text(seen))
-            self.task.m = seen[0]
-            self.task.steps = q[unsafe_offset=QE_ITERATIONS]
-            if self.task.steps < 1 or self.task.steps > ENSEMBLE_MOST_STEPS:
-                raise Error("ValueError: " + where + ": max_iter must be from 1 to " + String(ENSEMBLE_MOST_STEPS) + ", got " + String(self.task.steps))
+            task.m = seen[0]
+            task.steps = q[unsafe_offset=QE_ITERATIONS]
+            if task.steps < 1 or task.steps > ENSEMBLE_MOST_STEPS:
+                raise Error("ValueError: " + where + ": max_iter must be from 1 to " + String(ENSEMBLE_MOST_STEPS) + ", got " + String(task.steps))
         else:
             if len(seen) < 1 or len(seen) > 3 or f5_count(seen) < 1:
                 raise Error("ValueError: " + where + ": X must hold an observation a step, (n_timesteps, n_dim_obs), or (n_filters, n_timesteps, n_dim_obs), "
                             + "got shape " + f5_shape_text(seen))
             self.batched = len(seen) == 3
-            self.task.batch = seen[0] if self.batched else 1
-            self.task.steps = seen[len(seen) - 2] if len(seen) > 1 else seen[0]
-            self.task.m = seen[len(seen) - 1] if len(seen) > 1 else 1
-            if self.task.steps > ENSEMBLE_MOST_STEPS:
+            task.batch = seen[0] if self.batched else 1
+            task.steps = seen[len(seen) - 2] if len(seen) > 1 else seen[0]
+            task.m = seen[len(seen) - 1] if len(seen) > 1 else 1
+            if task.steps > ENSEMBLE_MOST_STEPS:
                 raise Error("ValueError: " + where + ": X holds more than " + String(ENSEMBLE_MOST_STEPS) + " steps")
-        self.task.x = _array(a, q, AE_SEEN)
-        _finite(self.task.x, f5_count(seen), seen_name, not inverts, where)
+        task.x = _array(a, q, AE_SEEN)
+        _finite(task.x, f5_count(seen), seen_name, not inverts, where)
         var first = _shape(q, AE_FIRST)
-        if len(first) != 2 and not (len(first) == 3 and self.batched and first[0] == self.task.batch):
+        if len(first) != 2 and not (len(first) == 3 and self.batched and first[0] == task.batch):
             raise Error("ValueError: " + where + ": initial_ensemble must hold a member a row, (members, n)" + (", or (n_filters, members, n) with X's filters"
                         if self.batched else "") + ", got shape " + f5_shape_text(first))
-        self.task.shared = len(first) == 2
-        self.task.size = first[len(first) - 2]
-        self.task.n = first[len(first) - 1]
-        if self.task.size < 2 or self.task.n < 1:
+        task.shared = len(first) == 2
+        task.size = first[len(first) - 2]
+        task.n = first[len(first) - 1]
+        if task.size < 2 or task.n < 1:
             raise Error("ValueError: " + where + ": initial_ensemble must have at least two members of at least one number, got shape " + f5_shape_text(first))
-        self.task.first = _array(a, q, AE_FIRST)
-        _finite(self.task.first, f5_count(first), String("initial_ensemble"), False, where)
-        if f5_count(seen) > _MOST or self.task.size * self.task.size > _MOST or self.task.batch * self.task.size > _MOST // max(self.task.n, self.task.m):
+        task.first = _array(a, q, AE_FIRST)
+        _finite(task.first, f5_count(first), String("initial_ensemble"), False, where)
+        if f5_count(seen) > _MOST or task.size * task.size > _MOST or task.batch * task.size > _MOST // max(task.n, task.m):
             raise Error("ValueError: " + where + ": a step holds more than 2147483647 numbers: take fewer members, or a call for each filter")
-        self._noises(a, q, where)
-        self._arguments(a, q, where)
-        self._programs(q, inverts, where)
-        self._settings(a, q, f, where)
+        Self._noises(task, a, q, where)
+        Self._arguments(task, a, q, where)
+        Self._programs(task, q, inverts, where)
+        Self._settings(task, a, q, f, where)
+        self.task = task^
 
-    def _noises(mut self, a: F5IntPtr, q: F5IntPtr, where: String) raises:
-        self.task.r = _array(a, q, AE_NOISE)
-        self.task.r_wide = _covariance(a, q, AE_NOISE, String("observation_covariance"), self.task.m, String("an observation"), where)
+    @staticmethod
+    def _noises(mut task: EnsembleTask, a: F5IntPtr, q: F5IntPtr, where: String) raises:
+        task.r = _array(a, q, AE_NOISE)
+        task.r_wide = _covariance(a, q, AE_NOISE, String("observation_covariance"), task.m, String("an observation"), where)
         if a[unsafe_offset=AE_PUSH] != 0:
-            self.task.q = _array(a, q, AE_PUSH)
-            self.task.q_wide = _covariance(a, q, AE_PUSH, String("transition_covariance"), self.task.n, String("the state"), where)
+            task.q = _array(a, q, AE_PUSH)
+            task.q_wide = _covariance(a, q, AE_PUSH, String("transition_covariance"), task.n, String("the state"), where)
 
-    def _arguments(mut self, a: F5IntPtr, q: F5IntPtr, where: String) raises:
+    @staticmethod
+    def _arguments(mut task: EnsembleTask, a: F5IntPtr, q: F5IntPtr, where: String) raises:
         if a[unsafe_offset=AE_ARGS] == 0:
             return
         var shape = _shape(q, AE_ARGS)
-        if len(shape) < 1 or len(shape) > 2 or f5_count(shape) < 1 or (len(shape) == 2 and self.task.inverts):
-            raise Error("ValueError: " + where + ": args must be numbers the programs take beside the state, (k,)" + ("" if self.task.inverts
+        if len(shape) < 1 or len(shape) > 2 or f5_count(shape) < 1 or (len(shape) == 2 and task.inverts):
+            raise Error("ValueError: " + where + ": args must be numbers the programs take beside the state, (k,)" + ("" if task.inverts
                         else ", or a row a step, (steps, k)") + ", got shape " + f5_shape_text(shape))
-        self.task.args_rows = shape[0] if len(shape) == 2 else 1
-        self.task.args_count = shape[len(shape) - 1]
-        self.task.args = _array(a, q, AE_ARGS)
-        _finite(self.task.args, f5_count(shape), String("args"), False, where)
+        task.args_rows = shape[0] if len(shape) == 2 else 1
+        task.args_count = shape[len(shape) - 1]
+        task.args = _array(a, q, AE_ARGS)
+        _finite(task.args, f5_count(shape), String("args"), False, where)
 
-    def _programs(mut self, q: F5IntPtr, inverts: Bool, where: String) raises:
+    @staticmethod
+    def _programs(mut task: EnsembleTask, q: F5IntPtr, inverts: Bool, where: String) raises:
         var name = String("func") if inverts else String("observation_functions")
         if q[unsafe_offset=QE_SIGHT] == 0:
             raise Error("TypeError: " + where + ": " + name + " must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the state")
-        self.task.sight.read(q[unsafe_offset=QE_SIGHT], name, self.task.n, self.task.args_count, where)
-        if self.task.sight.outputs != self.task.m:
-            raise Error("ValueError: " + where + ": the program of " + name + " answers " + String(self.task.sight.outputs) + " numbers and "
-                        + ("y holds " if inverts else "a row of X holds ") + String(self.task.m))
+        task.sight.read(q[unsafe_offset=QE_SIGHT], name, task.n, task.args_count, where)
+        if task.sight.outputs != task.m:
+            raise Error("ValueError: " + where + ": the program of " + name + " answers " + String(task.sight.outputs) + " numbers and "
+                        + ("y holds " if inverts else "a row of X holds ") + String(task.m))
         if q[unsafe_offset=QE_MOVE] == 0:
             return
-        self.task.move.read(q[unsafe_offset=QE_MOVE], String("transition_functions"), self.task.n, self.task.args_count, where)
-        if self.task.move.outputs != self.task.n:
-            raise Error("ValueError: " + where + ": the program of transition_functions answers " + String(self.task.move.outputs)
-                        + " numbers; the next state has " + String(self.task.n))
+        task.move.read(q[unsafe_offset=QE_MOVE], String("transition_functions"), task.n, task.args_count, where)
+        if task.move.outputs != task.n:
+            raise Error("ValueError: " + where + ": the program of transition_functions answers " + String(task.move.outputs)
+                        + " numbers; the next state has " + String(task.n))
 
-    def _settings(mut self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises:
-        self.task.inflation = f[unsafe_offset=FE_INFLATION]
-        if not (self.task.inflation >= 1.0 and self.task.inflation <= 1.0e6):
-            raise Error("ValueError: " + where + ": inflation must be from 1 to 1000000, got " + String(self.task.inflation))
+    @staticmethod
+    def _settings(mut task: EnsembleTask, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises:
+        task.inflation = f[unsafe_offset=FE_INFLATION]
+        if not (task.inflation >= 1.0 and task.inflation <= 1.0e6):
+            raise Error("ValueError: " + where + ": inflation must be from 1 to 1000000, got " + String(task.inflation))
         var seed = q[unsafe_offset=QE_SEED]
         if q[unsafe_offset=QE_SEEDED] == 0:
-            self.task.seed = seed_of_none(SEED_NONE_SOLVER, where)
+            task.seed = seed_of_none(SEED_NONE_SOLVER, where)
         elif seed < 0:
             raise Error("ValueError: " + where + ": random_state must not be negative, got " + String(seed))
         else:
-            self.task.seed = UInt64(seed)
+            task.seed = UInt64(seed)
         var near = q[unsafe_offset=QE_NEAR] != 0
         if near != (a[unsafe_offset=AE_DISTANCES] != 0):
             raise Error("ValueError: " + where + ": give localization_distances and localization_radius together, or neither")
         if near:
             var shape = _shape(q, AE_DISTANCES)
-            if not _same(shape, [self.task.n, self.task.m]):
+            if not _same(shape, [task.n, task.m]):
                 raise Error("ValueError: " + where + ": localization_distances must hold the distance from each number of the state to each observation, ("
-                            + String(self.task.n) + ", " + String(self.task.m) + "), got shape " + f5_shape_text(shape))
-            if self.task.r_wide and self.task.m > 1:
+                            + String(task.n) + ", " + String(task.m) + "), got shape " + f5_shape_text(shape))
+            if task.r_wide and task.m > 1:
                 raise Error("ValueError: " + where + ": with localization the observations' errors are independent: give observation_covariance as variances, ("
-                            + String(self.task.m) + ",)")
-            self.task.radius = f[unsafe_offset=FE_RADIUS]
-            if not (self.task.radius > 0.0 and self.task.radius <= 1.0e300):
-                raise Error("ValueError: " + where + ": localization_radius must be a positive finite number, got " + String(self.task.radius))
-            self.task.local = True
-            self.task.distances = _array(a, q, AE_DISTANCES)
-            _finite(self.task.distances, self.task.n * self.task.m, String("localization_distances"), False, where)
-        if not self.task.inverts:
+                            + String(task.m) + ",)")
+            task.radius = f[unsafe_offset=FE_RADIUS]
+            if not (task.radius > 0.0 and task.radius <= 1.0e300):
+                raise Error("ValueError: " + where + ": localization_radius must be a positive finite number, got " + String(task.radius))
+            task.local = True
+            task.distances = _array(a, q, AE_DISTANCES)
+            _finite(task.distances, task.n * task.m, String("localization_distances"), False, where)
+        if not task.inverts:
             return
-        self.task.tol = f[unsafe_offset=FE_TOL]
-        if not (self.task.tol >= 0.0 and self.task.tol <= 1.0e300):
-            raise Error("ValueError: " + where + ": tol must be a number of at least 0, got " + String(self.task.tol))
-        self.task.step_size = -1.0
+        task.tol = f[unsafe_offset=FE_TOL]
+        if not (task.tol >= 0.0 and task.tol <= 1.0e300):
+            raise Error("ValueError: " + where + ": tol must be a number of at least 0, got " + String(task.tol))
+        task.step_size = -1.0
         if q[unsafe_offset=QE_STEPPED] != 0:
-            self.task.step_size = f[unsafe_offset=FE_STEP]
-            if not (self.task.step_size > 0.0 and self.task.step_size <= 1.0e300):
-                raise Error("ValueError: " + where + ": step_size must be a positive finite number or None, got " + String(self.task.step_size))
+            task.step_size = f[unsafe_offset=FE_STEP]
+            if not (task.step_size > 0.0 and task.step_size <= 1.0e300):
+                raise Error("ValueError: " + where + ": step_size must be a positive finite number or None, got " + String(task.step_size))
 
     def ensembles(self, of_steps: Bool) -> List[Int]:
         """(n_filters, steps, members, n), without what there is one of by nature."""
