@@ -12,6 +12,7 @@ from std.math import ceil
 from autograd.program_literals import ProgramLiterals
 from cde.column import CdeColumn, word_singles
 from cde.request import Answers, Given, joined, lead_of, same_shape, word_text
+from cde.row_sums import GradientRows
 from cde.solve_entry import _batched
 from checks.numerics import _nd_inf
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text
@@ -25,7 +26,6 @@ from mechanics.request import (
 )
 from mechanics.run import MechArrays, MechSolving, mech_solve_all
 from mechanics.split_plan import OF_MIXED, OF_P, OF_Q, split_classes, split_without
-from mechanics.word_rows import GradientRows
 from mechanics.words import (
     HC_HEAD, HC_TOL, HD_MOST_WORDS, HP_IMPLICIT, HP_INTERVALS, HP_K, HP_KEEP, HP_K_EACH, HP_LEN, HP_N, HP_PULL, HP_REVERSIBLE, HP_SINCE, HP_SLOTS, HP_STAGES,
     HP_STEP, HP_T, HP_TABLE, HP_TURNS, HP_V, HP_WORDS, HP_Y_EACH, hp_layout,
