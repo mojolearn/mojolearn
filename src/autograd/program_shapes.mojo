@@ -11,7 +11,7 @@ program and no other.
 Host words over a program's description, once a transform, a report or a plan. A LEAF: it reads the operations' declarations,
 the rank-N shape rules and the pools' size rule, and calls nothing of a kernel. State: none."""
 from autograd.op_declared import (
-    op_declares, OPD_WORD_MAP, OPD_CHAIN_PAIR, OPC_MATMUL, OPC_MATMUL_N, OPC_LINEAR, OPC_TRANSPOSE, OPC_RESHAPE, OPC_RESHAPE_N,
+    op_declares, op_is_elementary, OPD_WORD_MAP, OPD_CHAIN_PAIR, OPC_MATMUL, OPC_MATMUL_N, OPC_LINEAR, OPC_TRANSPOSE, OPC_RESHAPE, OPC_RESHAPE_N,
     OPC_PERMUTE, OPC_EXPAND, OPC_DETACH, OPC_COPY, OPC_CONCAT, OPC_NARROW, OPC_WHERE, OPC_ARGMAX, OPC_PAD, OPC_SUM,
     OPC_MEAN, OPC_SUM_N, OPC_MEAN_N, OPC_POW, OPC_MINIMUM, OPC_MAXIMUM, OPC_COMPARE, OPC_LOGICAL,
 )
@@ -55,10 +55,11 @@ def _is_layer_pool(code: Int) -> Bool:
 
 
 def _is_map(code: Int, operands: Int) -> Bool:
-    """A map of one operand: the operation declares OPD_WORD_MAP, or it is a detach or a copy (the operand's words)."""
+    """A map of one operand: the operation declares OPD_WORD_MAP, it is log1p, expm1, arctan, arcsin or tan, or it is a detach or a
+    copy (the operand's words)."""
     if operands != 1:
         return False
-    return (op_declares(code) & OPD_WORD_MAP) != 0 or code == OPC_DETACH or code == OPC_COPY
+    return (op_declares(code) & OPD_WORD_MAP) != 0 or op_is_elementary(code) or code == OPC_DETACH or code == OPC_COPY
 
 
 def _is_pair(code: Int, operands: Int) -> Bool:

@@ -43,6 +43,7 @@ CKPT_SECTION_PROGRAM checkpoint (autograd/model_checkpoint.mojo), so a
 program saved on one install loads and runs on any other, the CPU-only
 install included.
 """
+from autograd.op_declared import op_is_elementary
 from autograd.program_literals import ProgramLiterals, program_literals_read
 from autograd.rankn import RN_MAX_RANK, ShapeN
 # lane w1110: the two shape helpers are autograd/rankn.mojo's (moved from rankn_api.mojo, unchanged), so that a program's
@@ -102,7 +103,9 @@ comptime PROGRAM_MAX_CODE = 314  # (lane w877: 310, 311 a public function as a n
 # name at replay as 89 and 92 are), message passing with edge features at 300..309 (lane gnn-edge-1,
 # autograd/gnn_edge.mojo; 250..299 no operation of this lane takes, refused by name at replay); onnx-ops-4's
 # non_max_suppression and its count take 250 / 251 (autograd/nms.mojo; merge-wave-5); fft-2's spectral family takes
-# 260..268 (range ..269, autograd/spectral_session.mojo; merge-wave-7); 252..259 and 270..299 stay unused
+# 260..268 (range ..269, autograd/spectral_session.mojo; merge-wave-7); 252..259 and 270..299 stay unused.
+# Above it, 315 is the planner's own chain and is never loaded; 320..324 (log1p, expm1, arctan, arcsin, tan: audit w1474a,
+# autograd/op_declared.mojo `op_is_elementary`) are admitted by name
 # nn-blocks-qkv end
 # nn-blocks-scan begin: the scan over a captured cell (autograd/nn_scan.mojo), version 3 records only; its
 # node's integer words hold the nested cell's own program words, checked when the scan runs.
@@ -489,7 +492,8 @@ def program_from_words(xi: List[Int64], xf: List[Float32], what: String) raises 
     var nf_total = 0
     for k in range(nn):  # driver-loop: over program nodes
         var code = r.take(xi, what)
-        if code < 1 or (code > max_code and not ((code == PROGRAM_SCAN_CODE or code == PROGRAM_CBW_CODE) and version == PROGRAM_RECORD_VERSION)) or code == 47:  # nn-blocks-scan 118, nn-blocks-cbw 126
+        # (audit w1474a: log1p .. tan, 320..324, in a record of any version: the library writes its own programs as version 1)
+        if code < 1 or (code > max_code and not op_is_elementary(code) and not ((code == PROGRAM_SCAN_CODE or code == PROGRAM_CBW_CODE) and version == PROGRAM_RECORD_VERSION)) or code == 47:  # nn-blocks-scan 118, nn-blocks-cbw 126
             raise Error(what + ": node " + String(k) + " holds an unknown operation code " + String(code))
         p.code.append(code)
         var na = r.take(xi, what)

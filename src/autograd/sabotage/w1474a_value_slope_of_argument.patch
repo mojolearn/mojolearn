@@ -1,0 +1,10 @@
+diff --git a/autograd/special_api.mojo b/autograd/special_api.mojo
+--- a/autograd/special_api.mojo
++++ b/autograd/special_api.mojo
+@@ -361,5 +361,5 @@
+                 own.p0 = inputs[0]
+                 if elementary_of_value(own.i1):
+-                    own.p0 = output
++                    own.p0 = inputs[0]  # SABOTAGE w1474a-value-slope-of-argument
+                 own.p2 = upstream
+                 own.p3 = gradients[0]

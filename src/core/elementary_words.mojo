@@ -136,6 +136,12 @@ def uelementary[W: DType](kind: Int, x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
+def elementary_of_value(kind: Int) -> Bool:
+    """Whether the slope of function `kind` is made from the function's value alone (expm1, tan), and so not from its argument."""
+    return kind == EW_EXPM1 or kind == EW_TAN
+
+
+@always_inline
 def _root[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dsqrt(rebind[UInt64](x)))

@@ -306,6 +306,18 @@ comptime OPF_FUNCTION = 7    # a public function or an estimator as a node: the 
 comptime OPF_RULE = 8        # operations a derivative rule's own program holds (row, pair and wide adjoints)
 
 
+#: log(1 + x), exp(x) - 1, arctan, arcsin and tan of a program the library wrote (audit w1474a; core/elementary_words.mojo EW_CODE and
+#: EW_COUNT: the same numbers; autograd/special_session.mojo `spf_session_op` holds them equal): one tensor, its shape, no words
+comptime OPC_ELEMENTARY = 320
+comptime OPC_ELEMENTARY_LAST = 324
+
+
+@always_inline
+def op_is_elementary(code: Int) -> Bool:
+    """Whether `code` is one of the five functions of OPC_ELEMENTARY: its word t is a function of the operand's word t."""
+    return code >= OPC_ELEMENTARY and code <= OPC_ELEMENTARY_LAST
+
+
 @always_inline
 def op_declares(code: Int) -> Int:
     """The properties operation `code` declares (OPD_* bits; module note). 0 for a code that declares none."""
@@ -321,6 +333,8 @@ def op_declares(code: Int) -> Int:
         word |= OPD_HALF_OK
     if code >= OPC_ADD and code <= OPC_DIV:
         word |= OPD_CHAIN_PAIR  # (lane w1176: add, subtract, multiply, divide; the body read is in the module note)
+    if op_is_elementary(code):  # (not OPD_WORD_MAP: the chain's kernel holds no body of theirs, autograd/import_ops.mojo THE CHAIN)
+        word |= OPD_REPEATABLE
     # (the set autograd/program_tools.mojo `_cse_safe` held, lane GRAPH_STRUCTURAL_20261020: the session's own tensor
     # operations, less the two that draw, 21 dropout and 23 randperm, the two whose output's storage is their meaning,
     # 29 detach and 31 copy, and the reserved code 47)
@@ -450,6 +464,8 @@ def op_lifetime(code: Int, operands: Int, floats: Int, first: Int) -> Int:
     if code == OPC_CHAIN:
         # lane w1176: its steps are OPL_OWN operations (maps and the four elementwise pairs), and so is the chain: the one
         # launch, or the steps run one by one, read the operands and write storage the chain's own node took
+        return OPL_OWN
+    if op_is_elementary(code):  # (autograd/special_api.mojo `spf_unary`: storage it reserved)
         return OPL_OWN
     return OPL_UNDECLARED
 
@@ -620,6 +636,8 @@ def op_family(code: Int) -> Int:
         return OPF_FUNCTION
     if code >= 312 and code <= 314:
         return OPF_RULE
+    if op_is_elementary(code):
+        return OPF_TENSOR  # elementwise maps, as exp and log are
     return OPF_UNKNOWN
 
 

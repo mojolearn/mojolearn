@@ -81,7 +81,7 @@ from autograd.program import OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_PARAM_WEIGHT
 from autograd.program_tools import program_op_name
 from autograd.program_vmap import program_like, program_prune, program_put
 # lane w1418: a program that calls the library is differentiated by the pull of a program (the note before `_calls`)
-from autograd.op_declared import OPL_UNDECLARED, op_function_lifetime, op_lifetime
+from autograd.op_declared import OPL_UNDECLARED, op_function_lifetime, op_is_elementary, op_lifetime
 from autograd.program_pull import OPS_PROGRAM_PULL, PULL_UNITS_BASE, pull_lifted, pull_words
 from autograd.program_random import program_node_random
 from autograd.program_vmap import program_copy_node
@@ -113,7 +113,8 @@ def _in_language(code: Int) -> Bool:
     the pass below had its rules."""
     return ((code >= 1 and code <= 16) or code == 29 or code == 30 or code == 33 or code == 35 or code == 36
             or code == 38 or code == 39 or code == 40 or code == 48 or code == 50 or code == 57 or code == 61
-            or code == 62 or code == 64 or code == 65 or code == 66 or code == 67 or code == 73)
+            or code == 62 or code == 64 or code == 65 or code == 66 or code == 67 or code == 73
+            or op_is_elementary(code))  # (audit w1474a: log1p .. tan; usermodel/lower.mojo `_adj_elementary`)
 
 
 #: THE SESSION'S OPERATIONS THE REVERSE PASS HAS A RULE FOR BESIDE THE LANGUAGE (lane w1301b; usermodel/lower.mojo THE

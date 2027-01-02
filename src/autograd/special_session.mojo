@@ -21,6 +21,9 @@
 #   247 poisson_sample(rate)           ints [seed low 32, seed high 32, counter]       (lane scvi-2, no gradient)
 #   248 bernoulli(p)                   ints [seed low 32, seed high 32, counter]       (lane onnx-ops-5, no gradient:
 #                                      ONNX Bernoulli with a seed, the importer's node; no public Session method)
+#   320 log1p(x), 321 expm1(x), 322 arctan(x), 323 arcsin(x), 324 tan(x)   no integers, no floats (audit w1474a: the codes a
+#                                      program the library wrote holds them by, src/equations/expr.mojo; a Session that loads one
+#                                      replays them, their gradient and their recorded backward; no public Session method)
 # 249 reserved. randn_like, gamma_sample, poisson_sample and bernoulli are the family's random nodes
 # (autograd/program_random.mojo program_node_random): a training replay advances their counter. A backward that
 # needs the gradient of a draw's parameters is refused (autograd/ops_api.mojo `_drawn`, lane w1097: it was a silent 0).
@@ -30,6 +33,11 @@ from autograd.constant_operand import constant_operand  # lane w1097
 from autograd.special_fn import SPF_LGAMMA, SPF_DIGAMMA, SPF_NB, SPF_ZINB, SPF_POISSON
 from autograd.special_api import spf_unary, spf_randn_like, spf_count_log_prob, spf_gamma_sample, spf_poisson_sample
 from autograd.special_api import spf_bernoulli  # lane onnx-ops-5
+# audit w1474a: the five functions of a program the library wrote
+from autograd.op_declared import OPC_ELEMENTARY, OPC_ELEMENTARY_LAST, op_is_elementary
+from autograd.program_tools import program_op_name
+from autograd.special_api import spf_elementary
+from core.elementary_words import EW_CODE, EW_COUNT
 
 comptime OPS_SPF_LGAMMA = 240
 comptime OPS_SPF_DIGAMMA = 241
@@ -64,6 +72,8 @@ def spf_session_name(code: Int) -> String:
         return "poisson_sample"
     if code == OPS_SPF_BERNOULLI:
         return "bernoulli"
+    if op_is_elementary(code):
+        return program_op_name(code)
     return "op_" + String(code)
 
 
@@ -121,4 +131,9 @@ def spf_session_op[E: Exec](
         # lane onnx-ops-5 (after every older code)
         _spf_need(name, n, 1, len(ints), 3, len(fs), 0)
         return spf_bernoulli(tape, ex, x[0], _spf_seed(name, ints), ints[2])
+    if op_is_elementary(code):
+        # audit w1474a (after every older code)
+        comptime assert OPC_ELEMENTARY == EW_CODE and OPC_ELEMENTARY_LAST == EW_CODE + EW_COUNT - 1, "autograd/op_declared.mojo: the five codes"
+        _spf_need(name, n, 1, len(ints), 0, len(fs), 0)
+        return spf_elementary(tape, ex, x[0], code - EW_CODE)
     raise Error("ops: unknown operation code " + String(code))
