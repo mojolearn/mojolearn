@@ -80,7 +80,8 @@ Milstein's term phi = <C, Dg(y)[u]>: the gradient in u is Dg^T C, the reverse sw
 sweep along u (`um_backward_tangent`). The noise is asked again of the path, never stored.
 
 MEMORY. By default every state of the solve is kept: 4 d bytes and a 4-byte tick for each step of each path (twice that
-where a step was halved), so 1,000 steps of 10,000 paths of 10 components hold 440 MB. On a device the paths run in ranges whose
+where a step was halved), so 1,000 steps of 10,000 paths of 10 components hold 440 MB, and in float64 twice that. A float64 solve without a gradient keeps no state and is an
+instance of its own, which asks for none (`sd_solve`'s KEEPS). On a device the paths run in ranges whose
 workspace fits; the host holds one path's states a worker. With `checkpoint_every=k` the tick of every step is kept and the state
 of every k-th; the states between are made again by the solver's own step on the same path, word for word, so the gradients are
 the same for every k (`sde/solve_body.mojo` THE KEPT STATES). A path of R states then holds about R / k + k of them, fewest near
