@@ -15,9 +15,9 @@ from optimize.linalg_body import opt_abs
 from optimize.lsq_cells import lsq_at
 from optimize.lsq_chain import chain_pays, chain_sizes
 from optimize.lsq_chain_cells import (
-    ChainShape, chain_back_cell, chain_compress_cell, chain_leaf_cell, chain_merge_cell, chain_reflect, chain_root_cell, chain_share_cell,
-    chain_shared_cell, chain_square_border_cell, chain_square_border_word, chain_square_free_cell, chain_square_merge_cell, chain_square_root_cell,
-    chain_square_times, chain_turned_cell,
+    ChainShape, chain_back_cell, chain_compress_cell, chain_leaf_cell, chain_merge_cell, chain_pull_cell, chain_reflect, chain_root_cell,
+    chain_saddle_left, chain_saddle_merge_cell, chain_share_cell, chain_shared_cell, chain_square_border_cell, chain_square_border_word,
+    chain_square_free_cell, chain_square_merge_cell, chain_square_root_cell, chain_square_times, chain_tie_cell, chain_turned_cell,
 )
 from optimize.simplex_body import VF
 from optimize.words import OPT_WS_WORDS
@@ -210,6 +210,64 @@ def check_chain_square() raises:
         _ = len(held)
 
 
+def check_chain_saddle() raises:
+    """The saddle form of three nodes of one unknown and a border of one, under s1 = 2 s0 + q and s2 = 3 s1 - q, so s2 = 6 s0 + 2 q. The shares' own numbers are
+    1, -1 and 2, the words beside q 1, 0 and 1, and q's 1 each: an indefinite matrix, and on the ties' null space, over (s0, q), 1 - 4 + 72 = 69,
+    (-2 + 24) + (1 + 6) = 29 and (-1 + 8) + 4 + 3 = 14, positive definite. b = (q 2 | 4, 3, 5) is there (4 + 2 3 + 6 5, 2 + 3 + 2 5) = (40, 15), which
+    s0 = 1, q = -1 meets, so s1 = 1 and s2 = 4. With q held and b0 = 33: s0 = 1, s1 = 2, s2 = 6, and q's equation is left with 29 - 15. The gradient
+    (1, 2, 3) is 3 from the last node on, 2 + 3 3 = 11 from the one before, 1 + 2 11 = 23 from the first. With -2 for the 2 the first is 1 - 4 - 72: no
+    least point, and the answer no number."""
+    var s = ChainShape(1, 1, 1, 3)
+    for turn in range(3):  # small-loop(every unknown free, then q held, then a matrix with no least point)
+        var words = List[List[Float32]]()
+        var sizes = chain_sizes(s, True, True)
+        for k in range(len(sizes)):  # small-loop(the buffers)
+            words.append(List[Float32](length=sizes[k], fill=Float32(0)))
+        var own: List[Float32] = [1.0, -1.0, Float32(-2) if turn == 2 else Float32(2)]
+        var beside: List[Float32] = [1.0, 0.0, 1.0]
+        var right: List[Float32] = [Float32(33) if turn == 1 else Float32(4), 3.0, 5.0]
+        for k in range(3):  # small-loop(the nodes)
+            words[0][k * 16] = own[k]
+            words[0][k * 16 + 2] = beside[k]
+            words[0][k * 16 + 3] = right[k]
+            words[0][k * 16 + 10] = Float32(1)
+            words[1][1 + k] = Float32(k + 1)
+        words[0][11] = Float32(2)
+        words[2][0] = Float32(1) if turn == 1 else Float32(0)
+        var ties: List[Float32] = [2.0, 1.0, 3.0, -1.0, 0.0, 0.0]
+        words[12] = ties.copy()
+        for level in range(2):  # small-loop(the levels)
+            chain_tie_cell(s, _words(words[12]), _words(words[1]), _words(words[4]), level, 0)
+        for back in range(2):  # small-loop(the levels)
+            chain_pull_cell(s, _words(words[12]), _words(words[1]), _words(words[10]), 1 - back, 0)
+        require(words[10][2] == Float32(11) and words[10][3] == Float32(3), String("the ties' multipliers"))
+        require(words[1][1] == Float32(23), String("the gradient in the first node"))
+        for level in range(2):  # small-loop(the levels)
+            chain_saddle_merge_cell(s, _words(words[0]), _words(words[4]), level, 0)
+        for t in range(16):  # small-loop(the first share's words)
+            chain_square_free_cell(s, _words(words[0]), _words(words[2]), _words(words[3]), t)
+        chain_square_root_cell(s, _words(words[3]), _words(words[4]), 0)
+        for t in range(2):  # small-loop(the border's system)
+            chain_square_border_word(s, _words(words[3]), _words(words[2]), _words(words[6]), t)
+        chain_square_border_cell(s, _words(words[6]), _words(words[9]))
+        chain_back_cell(s, _words(words[4]), _words(words[9]), -1, 0)
+        for back in range(2):  # small-loop(the levels)
+            chain_back_cell(s, _words(words[4]), _words(words[9]), 1 - back, 0)
+        if turn == 2:
+            require(words[9][1] != words[9][1], String("a matrix with no least point has an answer"))
+            continue
+        var wanted: List[Float32] = [-1.0, 1.0, 1.0, 4.0]
+        var left = Float32(0)
+        if turn == 1:
+            wanted = [0.0, 1.0, 2.0, 6.0]
+            left = Float32(14)
+        # (the condition on the null space is 82 / 1.5 = 55, and the last node has 6 of the first's error)
+        _near(words[9], wanted, Float32(2e-4), String("x of the saddle form"))
+        var over = chain_saddle_left(s, _words(words[0]), _words(words[9]), 0)
+        require(opt_abs(over - left) <= Float32(5e-3), String("q's own equation is left with ") + String(over))
+        _ = len(words)
+
+
 def check_chain_memory() raises:
     """Ten thousand segments of two states and one number: below 10 MB, where the Jacobian alone is 40,000 rows of 20,002 words, twelve times what one
     launch's workspace may have; and the rule takes the blocks there, and a matrix for one segment."""
@@ -228,4 +286,5 @@ def run_checks() raises:
     check_chain_three_segments()
     check_chain_normal_equations()
     check_chain_square()
+    check_chain_saddle()
     check_chain_memory()

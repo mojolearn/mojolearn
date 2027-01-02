@@ -13,6 +13,11 @@ WHAT A CALLER DOES, over the addresses this value hands out (`words_at`):
 or, of a positive definite matrix given by symmetric shares (`square`):
   CH_TRIANGLE   lays each segment's share there; CH_E: not 0 for an unknown that is held at 0
   solve_square()  x = the solution into CH_X, NaN where the matrix is not positive definite; the shares stand
+or, of a symmetric matrix under ties that hold exactly (`saddle`; the cells' note THE SADDLE FORM):
+  CH_TIES, CH_D   lays each segment's tie to the next, and a gradient a node; then
+  multipliers()   what that gradient is from each node on, into CH_Z: the multiplier of the tie that ends there
+  CH_TRIANGLE   lays the shares, which hold nothing of the next node; CH_E as above, for the border and the chains' first nodes alone
+  solve_saddle()  x into CH_X, NaN where the matrix is not positive definite on the ties' null space; at a chain's first share stands that matrix
 Nothing here knows whose segments they are. A problem without a border has p = 0, one chain B = 1.
 
 LAUNCHES: a factorization ceil(log2 S) + 2 and the border's QR (two a column of it); a solve ceil(log2 S) + 3 and the border's triangle; `turned` two
@@ -28,8 +33,9 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.linalg_body import PF
 from optimize.lsq_cells import lsq_at
 from optimize.lsq_chain_cells import (
-    ChainShape, chain_back_cell, chain_leaf_cell, chain_merge_cell, chain_root_cell, chain_share_cell, chain_shared_cell, chain_square_border_cell,
-    chain_square_border_word, chain_square_free_cell, chain_square_merge_cell, chain_square_root_cell, chain_turned_cell,
+    ChainShape, chain_back_cell, chain_leaf_cell, chain_merge_cell, chain_pull_cell, chain_root_cell, chain_saddle_merge_cell, chain_share_cell,
+    chain_shared_cell, chain_square_border_cell, chain_square_border_word, chain_square_free_cell, chain_square_merge_cell, chain_square_root_cell,
+    chain_tie_cell, chain_turned_cell,
 )
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid
 from optimize.lsq_point import lsq_host_factor
@@ -50,6 +56,10 @@ comptime CH_SLICES = 8
 comptime CH_X = 9
 comptime CH_Z = 10
 comptime CH_SHARES = 11
+comptime CH_TIES = 12     # the saddle form: a segment's tie, its slopes at CH_D and the multipliers at CH_Z
+
+#: this column's word; the cells are written over either (optimize/lsq_chain_cells.mojo THE WORD)
+comptime _F = DType.float32
 
 
 def chain_pays(s: ChainShape, unknowns: Int, longest: Int) -> Bool:
@@ -71,21 +81,21 @@ def chain_leaf_kernel(triangles: PF, d: PF, e: PF, blocks: PF, border: PF, work:
     var g = _gid()
     var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
     if g < s.nodes():
-        chain_leaf_cell(s, triangles, d, e, blocks, border, work, g)
+        chain_leaf_cell[_F](s, triangles, d, e, blocks, border, work, g)
 
 
 def chain_merge_kernel(blocks: PF, pivots: PF, border: PF, work: PF, n: Int32, p: Int32, B: Int32, S: Int32, level: Int32):
     var t = _gid()
     var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
     if t < s.B * s.pairs(Int(level)):
-        chain_merge_cell(s, blocks, pivots, border, work, Int(level), t)
+        chain_merge_cell[_F](s, blocks, pivots, border, work, Int(level), t)
 
 
 def chain_root_kernel(blocks: PF, pivots: PF, border: PF, d: PF, e: PF, n: Int32, p: Int32, B: Int32, S: Int32):
     var t = _gid()
     var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
     if t < s.B + s.p:
-        chain_root_cell(s, blocks, pivots, border, d, e, t)
+        chain_root_cell[_F](s, blocks, pivots, border, d, e, t)
 
 
 def chain_start_kernel(r: PF, x: PF, p: Int32):
@@ -99,58 +109,88 @@ def chain_back_kernel(pivots: PF, x: PF, n: Int32, p: Int32, B: Int32, S: Int32,
     var t = _gid()
     var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
     if t < (s.B if level < Int32(0) else s.B * s.pairs(Int(level))):
-        chain_back_cell(s, pivots, x, Int(level), t)
+        chain_back_cell[_F](s, pivots, x, Int(level), t)
 
 
 def chain_turned_kernel(pivots: PF, x: PF, z: PF, n: Int32, p: Int32, B: Int32, S: Int32, levels: Int32, level: Int32):
     var t = _gid()
     var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
     if t < (s.B if level < Int32(0) else s.B * s.pairs(Int(level))):
-        chain_turned_cell(s, pivots, x, z, Int(levels), Int(level), t)
+        chain_turned_cell[_F](s, pivots, x, z, Int(levels), Int(level), t)
 
 
 def chain_share_kernel(pivots: PF, z: PF, shares: PF, n: Int32, p: Int32, B: Int32, S: Int32):
     var t = _gid()
     var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
     if t < s.nodes() * s.p:
-        chain_share_cell(s, pivots, z, shares, t)
+        chain_share_cell[_F](s, pivots, z, shares, t)
 
 
 def chain_shared_kernel(x: PF, shares: PF, z: PF, n: Int32, p: Int32, B: Int32, S: Int32):
     var c = _gid()
     if c < Int(p):
-        chain_shared_cell(ChainShape(Int(n), Int(p), Int(B), Int(S)), x, shares, z, c)
+        chain_shared_cell[_F](ChainShape(Int(n), Int(p), Int(B), Int(S)), x, shares, z, c)
 
 
-def chain_square_free_kernel(shares: PF, held: PF, blocks: PF, n: Int32, p: Int32, B: Int32, S: Int32):
+@always_inline
+def _share_word(s: ChainShape, firsts: Bool, t: Int) -> Int:
+    """The t-th word of the shares, or (`firsts`) of the chains' first ones."""
+    if not firsts:
+        return t
+    var b = t // s.triangle()
+    return b * s.S * s.triangle() + t - b * s.triangle()
+
+
+def chain_square_free_kernel(shares: PF, held: PF, blocks: PF, n: Int32, p: Int32, B: Int32, S: Int32, firsts: Int32):
     var t = _gid()
     var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
-    if t < s.nodes() * s.triangle():
-        chain_square_free_cell(s, shares, held, blocks, t)
+    if t < (s.B if firsts != Int32(0) else s.nodes()) * s.triangle():
+        chain_square_free_cell[_F](s, shares, held, blocks, _share_word(s, firsts != Int32(0), t))
+
+
+def chain_tie_kernel(ties: PF, slopes: PF, pivots: PF, n: Int32, p: Int32, B: Int32, S: Int32, level: Int32):
+    var t = _gid()
+    var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
+    if t < s.B * s.pairs(Int(level)):
+        chain_tie_cell[_F](s, ties, slopes, pivots, Int(level), t)
+
+
+def chain_pull_kernel(ties: PF, slopes: PF, pulls: PF, n: Int32, p: Int32, B: Int32, S: Int32, level: Int32):
+    var t = _gid()
+    var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
+    if t < s.B * s.pairs(Int(level)):
+        chain_pull_cell[_F](s, ties, slopes, pulls, Int(level), t)
+
+
+def chain_saddle_merge_kernel(shares: PF, pivots: PF, n: Int32, p: Int32, B: Int32, S: Int32, level: Int32):
+    var t = _gid()
+    var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
+    if t < s.B * s.pairs(Int(level)):
+        chain_saddle_merge_cell[_F](s, shares, pivots, Int(level), t)
 
 
 def chain_square_merge_kernel(blocks: PF, pivots: PF, n: Int32, p: Int32, B: Int32, S: Int32, level: Int32):
     var t = _gid()
     var s = ChainShape(Int(n), Int(p), Int(B), Int(S))
     if t < s.B * s.pairs(Int(level)):
-        chain_square_merge_cell(s, blocks, pivots, Int(level), t)
+        chain_square_merge_cell[_F](s, blocks, pivots, Int(level), t)
 
 
 def chain_square_root_kernel(blocks: PF, pivots: PF, n: Int32, p: Int32, B: Int32, S: Int32):
     var t = _gid()
     if t < Int(B):
-        chain_square_root_cell(ChainShape(Int(n), Int(p), Int(B), Int(S)), blocks, pivots, t)
+        chain_square_root_cell[_F](ChainShape(Int(n), Int(p), Int(B), Int(S)), blocks, pivots, t)
 
 
 def chain_square_gather_kernel(blocks: PF, held: PF, border: PF, n: Int32, p: Int32, B: Int32, S: Int32):
     var t = _gid()
     if t < Int(p) * (Int(p) + 1):
-        chain_square_border_word(ChainShape(Int(n), Int(p), Int(B), Int(S)), blocks, held, border, t)
+        chain_square_border_word[_F](ChainShape(Int(n), Int(p), Int(B), Int(S)), blocks, held, border, t)
 
 
 def chain_square_border_kernel(border: PF, x: PF, n: Int32, p: Int32, B: Int32, S: Int32):
     if _gid() == 0:
-        chain_square_border_cell(ChainShape(Int(n), Int(p), Int(B), Int(S)), border, x)
+        chain_square_border_cell[_F](ChainShape(Int(n), Int(p), Int(B), Int(S)), border, x)
 
 
 @always_inline
@@ -161,7 +201,7 @@ def _raw(mut buffer: DeviceBuffer[DType.float32]) -> PF:
 # ---------------------------------------------------------------- one problem's words
 
 
-def chain_sizes(s: ChainShape, square: Bool) -> List[Int]:
+def chain_sizes(s: ChainShape, square: Bool, saddle: Bool = False) -> List[Int]:
     """The float32 words of each of CH_*, in their order."""
     var nodes = s.nodes()
     var wide = s.p + 1
@@ -170,7 +210,8 @@ def chain_sizes(s: ChainShape, square: Bool) -> List[Int]:
     var sizes: List[Int] = [
         nodes * s.triangle(), s.unknowns(), s.unknowns(), nodes * (s.triangle() if square else s.block()), nodes * s.pivots(),
         1 if square else nodes * s.leaf_room(), border, wide * wide if factors else 1,
-        qr_slice_count(s.border_rows(), wide) * wide * wide if factors else 1, s.unknowns(), 1 if square else s.unknowns(), nodes * s.p if factors else 1]
+        qr_slice_count(s.border_rows(), wide) * wide * wide if factors else 1, s.unknowns(), 1 if square and not saddle else s.unknowns(), nodes * s.p if factors else 1,
+        nodes * s.tie() if saddle else 1]
     return sizes^
 
 
@@ -182,13 +223,13 @@ struct ChainFactor(Movable):
     var held: List[DeviceBuffer[DType.float32]]
     var words: List[List[Float32]]
 
-    def __init__(out self, s: ChainShape, square: Bool) raises:
-        """`square`: for `solve_square` alone. Enqueued; no wait."""
+    def __init__(out self, s: ChainShape, square: Bool, saddle: Bool = False) raises:
+        """`square`: for `solve_square` alone, or (`saddle`) for `multipliers` and `solve_saddle`. Enqueued; no wait."""
         self.s = s
         self.levels = s.levels()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.words = List[List[Float32]]()
-        var sizes = chain_sizes(s, square)
+        var sizes = chain_sizes(s, square, saddle)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             for k in range(len(sizes)):  # small-loop(the buffers)
                 self.words.append(List[Float32](length=max(sizes[k], 1), fill=Float32(0)))
@@ -221,19 +262,19 @@ struct ChainFactor(Movable):
             var border = self.words_at(CH_BORDER)
 
             def leaf(g: Int) {imm s, imm triangles, imm d, imm e, imm blocks, imm border, imm work}:
-                chain_leaf_cell(s, lsq_at(triangles), lsq_at(d), lsq_at(e), lsq_at(blocks), lsq_at(border), lsq_at(work), g)
+                chain_leaf_cell[_F](s, lsq_at(triangles), lsq_at(d), lsq_at(e), lsq_at(blocks), lsq_at(border), lsq_at(work), g)
 
             host_items(leaf, nodes, 4 * nodes * s.n * s.triangle())
             for level in range(self.levels):  # driver-loop: over the elimination's levels
                 var pairs = s.B * s.pairs(level)
 
                 def merge(t: Int) {imm s, imm blocks, imm pivots, imm border, imm work, imm level}:
-                    chain_merge_cell(s, lsq_at(blocks), lsq_at(pivots), lsq_at(border), lsq_at(work), level, t)
+                    chain_merge_cell[_F](s, lsq_at(blocks), lsq_at(pivots), lsq_at(border), lsq_at(work), level, t)
 
                 host_items(merge, pairs, 40 * pairs * s.n * s.n * s.over())
 
             def root(t: Int) {imm s, imm blocks, imm pivots, imm border, imm d, imm e}:
-                chain_root_cell(s, lsq_at(blocks), lsq_at(pivots), lsq_at(border), lsq_at(d), lsq_at(e), t)
+                chain_root_cell[_F](s, lsq_at(blocks), lsq_at(pivots), lsq_at(border), lsq_at(d), lsq_at(e), t)
 
             host_items(root, s.B + s.p, (s.B + s.p) * s.over())
             if s.p > 0:
@@ -304,7 +345,7 @@ struct ChainFactor(Movable):
                 var x = self.words_at(CH_X)
 
                 def one(t: Int) {imm s, imm pivots, imm x, imm level}:
-                    chain_back_cell(s, lsq_at(pivots), lsq_at(x), level, t)
+                    chain_back_cell[_F](s, lsq_at(pivots), lsq_at(x), level, t)
 
                 host_items(one, count, count * s.pivots())
             else:
@@ -328,7 +369,7 @@ struct ChainFactor(Movable):
                 var levels = self.levels
 
                 def one(t: Int) {imm s, imm pivots, imm x, imm z, imm levels, imm level}:
-                    chain_turned_cell(s, lsq_at(pivots), lsq_at(x), lsq_at(z), levels, level, t)
+                    chain_turned_cell[_F](s, lsq_at(pivots), lsq_at(x), lsq_at(z), levels, level, t)
 
                 host_items(one, count, count * s.pivots() * (step + 1))
             else:
@@ -351,12 +392,12 @@ struct ChainFactor(Movable):
             var shares = self.words_at(CH_SHARES)
 
             def share(t: Int) {imm s, imm pivots, imm z, imm shares}:
-                chain_share_cell(s, lsq_at(pivots), lsq_at(z), lsq_at(shares), t)
+                chain_share_cell[_F](s, lsq_at(pivots), lsq_at(z), lsq_at(shares), t)
 
             host_items(share, words, words * s.n)
 
             def shared(c: Int) {imm s, imm x, imm z, imm shares}:
-                chain_shared_cell(s, lsq_at(x), lsq_at(shares), lsq_at(z), c)
+                chain_shared_cell[_F](s, lsq_at(x), lsq_at(shares), lsq_at(z), c)
 
             host_items(shared, s.p, words)
             tri_solve_host[TRI_TURNED](self.words_at(CH_R), z, s.p + 1, s.p, 1)
@@ -378,10 +419,82 @@ struct ChainFactor(Movable):
             _ = shares^
             _ = r^
 
+    def _tied(mut self, level: Int, pulls: Bool) raises:
+        """One level of the ties, or (`pulls`) of the multipliers. Enqueued."""
+        var s = self.s
+        var pairs = s.B * s.pairs(level)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var ties = self.words_at(CH_TIES)
+            var slopes = self.words_at(CH_D)
+            var pivots = self.words_at(CH_PIVOTS)
+            var z = self.words_at(CH_Z)
+
+            def tie(t: Int) {imm s, imm ties, imm slopes, imm pivots, imm level}:
+                chain_tie_cell[_F](s, lsq_at(ties), lsq_at(slopes), lsq_at(pivots), level, t)
+
+            def pull(t: Int) {imm s, imm ties, imm slopes, imm z, imm level}:
+                chain_pull_cell[_F](s, lsq_at(ties), lsq_at(slopes), lsq_at(z), level, t)
+
+            if pulls:
+                host_items(pull, pairs, pairs * s.tie())
+            else:
+                host_items(tie, pairs, pairs * s.n * s.tie())
+        else:
+            var ctx = _ctx()
+            var ties = self.held[CH_TIES].copy()
+            var slopes = self.held[CH_D].copy()
+            if pulls:
+                var z = self.held[CH_Z].copy()
+                ctx.enqueue_function[chain_pull_kernel](_raw(ties), _raw(slopes), _raw(z), Int32(s.n), Int32(s.p), Int32(s.B), Int32(s.S), Int32(level),
+                                                        grid_dim=(_grid(pairs), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+                _ = z^
+            else:
+                var pivots = self.held[CH_PIVOTS].copy()
+                ctx.enqueue_function[chain_tie_kernel](_raw(ties), _raw(slopes), _raw(pivots), Int32(s.n), Int32(s.p), Int32(s.B), Int32(s.S), Int32(level),
+                                                       grid_dim=(_grid(pairs), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+                _ = pivots^
+            _ = ties^  # (this value's own buffers)
+            _ = slopes^
+
+    def multipliers(mut self) raises:
+        """From CH_TIES and the gradients at CH_D the ties' multipliers into CH_Z, and the pivot rows `solve_saddle` takes. Enqueued."""
+        for level in range(self.levels):  # driver-loop: over the elimination's levels
+            self._tied(level, False)
+        for back in range(self.levels):  # driver-loop: over the elimination's levels, the last first
+            self._tied(self.levels - 1 - back, True)
+
+    def solve_saddle(mut self) raises:
+        """The saddle form, behind `multipliers`, factored and solved (module note). Enqueued."""
+        var s = self.s
+        for level in range(self.levels):  # driver-loop: over the elimination's levels
+            var pairs = s.B * s.pairs(level)
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                var shares = self.words_at(CH_TRIANGLE)
+                var pivots = self.words_at(CH_PIVOTS)
+
+                def merge(t: Int) {imm s, imm shares, imm pivots, imm level}:
+                    chain_saddle_merge_cell[_F](s, lsq_at(shares), lsq_at(pivots), level, t)
+
+                host_items(merge, pairs, 2 * pairs * s.n * s.over() * s.over())
+            else:
+                var shares = self.held[CH_TRIANGLE].copy()
+                var pivots = self.held[CH_PIVOTS].copy()
+                _ctx().enqueue_function[chain_saddle_merge_kernel](_raw(shares), _raw(pivots), Int32(s.n), Int32(s.p), Int32(s.B), Int32(s.S), Int32(level),
+                                                                   grid_dim=(_grid(pairs), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+                _ = shares^  # (this value's own buffers)
+                _ = pivots^
+        self._square(True)
+
     def solve_square(mut self) raises:
         """The symmetric form, factored and solved (module note). Enqueued."""
+        self._square(False)
+
+    def _square(mut self, firsts: Bool) raises:
+        """Cholesky's elimination of the shares, every level, or (`firsts`) of the chains' first nodes, to which the ties have brought all the others; then
+        the border and the way back."""
         var s = self.s
-        var words = s.nodes() * s.triangle()
+        var words = (s.B if firsts else s.nodes()) * s.triangle()
+        var merged = 0 if firsts else self.levels
         var system = s.p * (s.p + 1)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var shares = self.words_at(CH_TRIANGLE)
@@ -390,29 +503,29 @@ struct ChainFactor(Movable):
             var pivots = self.words_at(CH_PIVOTS)
             var border = self.words_at(CH_BORDER)
 
-            def free(t: Int) {imm s, imm shares, imm held, imm blocks}:
-                chain_square_free_cell(s, lsq_at(shares), lsq_at(held), lsq_at(blocks), t)
+            def free(t: Int) {imm s, imm shares, imm held, imm blocks, imm firsts}:
+                chain_square_free_cell[_F](s, lsq_at(shares), lsq_at(held), lsq_at(blocks), _share_word(s, firsts, t))
 
             host_items(free, words, 4 * words)
-            for level in range(self.levels):  # driver-loop: over the elimination's levels
+            for level in range(merged):  # driver-loop: over the elimination's levels
                 var pairs = s.B * s.pairs(level)
 
                 def merge(t: Int) {imm s, imm blocks, imm pivots, imm level}:
-                    chain_square_merge_cell(s, lsq_at(blocks), lsq_at(pivots), level, t)
+                    chain_square_merge_cell[_F](s, lsq_at(blocks), lsq_at(pivots), level, t)
 
                 host_items(merge, pairs, pairs * s.n * s.over() * s.over())
 
             def root(t: Int) {imm s, imm blocks, imm pivots}:
-                chain_square_root_cell(s, lsq_at(blocks), lsq_at(pivots), t)
+                chain_square_root_cell[_F](s, lsq_at(blocks), lsq_at(pivots), t)
 
             host_items(root, s.B, s.B * s.n * s.over() * s.over())
             if s.p > 0:
 
                 def gather(t: Int) {imm s, imm blocks, imm held, imm border}:
-                    chain_square_border_word(s, lsq_at(blocks), lsq_at(held), lsq_at(border), t)
+                    chain_square_border_word[_F](s, lsq_at(blocks), lsq_at(held), lsq_at(border), t)
 
                 host_items(gather, system, system * s.B)
-                chain_square_border_cell(s, lsq_at(border), lsq_at(self.words_at(CH_X)))
+                chain_square_border_cell[_F](s, lsq_at(border), lsq_at(self.words_at(CH_X)))
         else:
             var ctx = _ctx()
             var n = Int32(s.n)
@@ -425,9 +538,9 @@ struct ChainFactor(Movable):
             var pivots = self.held[CH_PIVOTS].copy()
             var border = self.held[CH_BORDER].copy()
             var x = self.held[CH_X].copy()
-            ctx.enqueue_function[chain_square_free_kernel](_raw(shares), _raw(held), _raw(blocks), n, p, B, S, grid_dim=(_grid(words), 1, 1),
-                                                           block_dim=(LSQ_TPB, 1, 1))
-            for level in range(self.levels):  # driver-loop: over the elimination's levels
+            ctx.enqueue_function[chain_square_free_kernel](_raw(shares), _raw(held), _raw(blocks), n, p, B, S, Int32(1 if firsts else 0),
+                                                           grid_dim=(_grid(words), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+            for level in range(merged):  # driver-loop: over the elimination's levels
                 ctx.enqueue_function[chain_square_merge_kernel](_raw(blocks), _raw(pivots), n, p, B, S, Int32(level),
                                                                 grid_dim=(_grid(s.B * s.pairs(level)), 1, 1), block_dim=(LSQ_TPB, 1, 1))
             ctx.enqueue_function[chain_square_root_kernel](_raw(blocks), _raw(pivots), n, p, B, S, grid_dim=(_grid(s.B), 1, 1),

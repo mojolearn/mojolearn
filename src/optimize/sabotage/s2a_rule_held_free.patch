@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_shooting.mojo b/optimize/rules_shooting.mojo
 --- a/optimize/rules_shooting.mojo
 +++ b/optimize/rules_shooting.mojo
-@@ -279,3 +279,3 @@
+@@ -260,3 +260,3 @@
          main_members += ", " + rule_mark(String("hess_held"), len(tensors_asked))
 -        tensors_asked.append(on)
 +        tensors_asked.append(p.scale(on, Float32(0)))  # SABOTAGE (s2a-rule-held-free)

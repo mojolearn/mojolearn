@@ -8,20 +8,28 @@ args: a symmetric SHARE of (2 n + p) numbers a side. At a least cost their sum i
 eliminates the segments by pairs (`solve_square`). An unknown that is held is 0 in x. The shares stand behind the solve, so hess x is made from them for
 every unknown, the held ones too: what a held value's own gradient needs.
 
-LAUNCHES: the shares, b and what is held, the elimination's, and one each for x, hess x, and jac x. What comes home of a call whose arrays lie on the device is
-one flag: whether every number of x is finite. No allocation but this value's words, once a call. State: none. UNSAFE MEMORY OPERATIONS: the addresses of
+WITH CLOSED GAPS (continuity='constraint') the system is the saddle point's: hess x + C^T m = b and C x = 0, C the gaps' rows, m a multiplier a gap. hess is the
+Lagrangian's: the observations' share and the gaps' own second derivatives weighed by the fit's multipliers, which are made here from the gradient of the
+observations' cost at the unknowns themselves (they are what closes it), so they are as exact as the states are. The chain's saddle form eliminates it:
+each start with the multiplier of the gap before it, a pivot that is never singular. What is left holds args and the first states, and it has to be positive
+definite, which a strict least cost under the gaps has; else the call is refused. Held can be args and the first states, which that matrix is of.
+
+LAUNCHES: the shares, b and what is held, the elimination's, and one each for x, hess x, and jac x; with closed gaps two more for their slopes and the gradient,
+and two a level for the multipliers. What comes home of a call whose arrays lie on the device is two flags: whether every number of x is finite, and whether
+a start was held that a gap decides. No allocation but this value's words, once a call. State: none. UNSAFE MEMORY OPERATIONS: the addresses of
 this value's and the models' own words, and of the caller's arrays, each alive to the caller's wait (`HessianSolve` is held to it)."""
 from max.gpu.host import DeviceBuffer
 from std.memory import ArcPointer
-from checks.numerics import _nd_inf
+from checks.numerics import _nd_add, _nd_inf, _nd_mul
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.linalg_body import PF, PI, opt_abs
-from optimize.lsq_cells import lsq_at, lsq_ints_at
-from optimize.lsq_chain import CH_E, CH_TRIANGLE, CH_X, ChainFactor
-from optimize.lsq_chain_cells import chain_square_times
+from optimize.lsq_cells import LSQ_HAS_W, LSQ_HAS_Y, lsq_at, lsq_ints_at
+from optimize.lsq_chain import CH_D, CH_E, CH_TIES, CH_TRIANGLE, CH_X, CH_Z, ChainFactor
+from optimize.lsq_chain_cells import chain_saddle_left, chain_square_times
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up
-from optimize.shooting_cells import SH_X, sh, shoot_hessian_term, shoot_state, shoot_trajectory
+from optimize.lsq_whole import whole_residual_cell
+from optimize.shooting_cells import SH_X, sh, shoot_curve_cell, shoot_hessian_term, shoot_row_cell, shoot_state, shoot_trajectory
 from optimize.shooting_chain_cells import shoot_chain, shoot_chain_unknown, shoot_chain_word, shoot_segment_row, shoot_segment_seen
 from optimize.shooting_model import ShootingModel
 from optimize.simplex_body import VF
@@ -42,9 +50,42 @@ def _slot_unknown(h: PI, g: Int, k: Int, slot: Int) -> Int:
 
 
 @always_inline
-def shoot_share_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, b: PF, t: Int) -> Float32:
+def shoot_tie_cell(h: PI, states: PF, seen: PF, t: Int) -> Float32:
+    """Word t of the ties: the slopes of the end of segment g in its own start and in args; 0 of a trajectory's last segment, which ends at no other."""
+    var s = shoot_chain(h)
+    var g = t // s.tie()
+    var i = (t - g * s.tie()) // (s.n + s.p)
+    var slot = t - g * s.tie() - i * (s.n + s.p)
+    var k = g
+    var trajectory = shoot_trajectory(h, k)
+    if k == s.S - 1:
+        return Float32(0)
+    return shoot_row_cell(h, states, seen, shoot_segment_row(h, trajectory, k, shoot_segment_seen(h, k) + i), slot)
+
+
+@always_inline
+def shoot_pull_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, t: Int) -> Float32:
+    """Word t, in the chain's order, of the gradient of the observations' cost in a segment's start, from its own observations; args' are 0, unread."""
+    var s = shoot_chain(h)
+    if t < s.p:
+        return Float32(0)
+    var g = (t - s.p) // s.n
+    var i = t - s.p - g * s.n
+    var k = g
+    var trajectory = shoot_trajectory(h, k)
+    var acc = Float32(0)
+    for row in range(shoot_segment_seen(h, k)):  # the segment's observations
+        var e = shoot_segment_row(h, trajectory, k, row)
+        var pull = _nd_mul(w[unsafe_offset=e], whole_residual_cell(values[unsafe_offset=e], e, y, w, LSQ_HAS_Y | LSQ_HAS_W))
+        acc = _nd_add(acc, _nd_mul(shoot_row_cell(h, states, seen, e, i), pull))
+    return acc
+
+
+@always_inline
+def shoot_share_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, b: PF, tied: Bool, pulls: PF, t: Int) -> Float32:
     """Word t of the segments' shares [second derivative | b] (optimize/lsq_chain_cells.mojo), above the diagonal: an unknown's b in the one share that has
-    it as its own start, args' in the first."""
+    it as its own start, args' in the first. `tied`: the gaps are closed: they have their multipliers' share alone (`pulls`, in the chain's order, a tie's
+    at the node it ends at), and the next start has nothing here."""
     var s = shoot_chain(h)
     var wide = s.wide()
     var g = t // s.triangle()
@@ -61,11 +102,16 @@ def shoot_share_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, b: P
         var own = i < s.n or (i >= 2 * s.n and g == 0)
         return b[unsafe_offset=first] if own else Float32(0)
     var second = _slot_unknown(h, g, k, c)
-    if second < 0:
+    if second < 0 or (tied and ((i >= s.n and i < 2 * s.n) or (c >= s.n and c < 2 * s.n))):
         return Float32(0)
+    var data = shoot_segment_seen(h, k)
+    var gaps = s.n if k < s.S - 1 else 0
     var acc = Float32(0)
-    for row in range(shoot_segment_seen(h, k) + (s.n if k < s.S - 1 else 0)):  # the segment's residuals
+    for row in range(data + (0 if tied else gaps)):  # the segment's residuals
         acc = shoot_hessian_term(h, states, seen, values, y, w, shoot_segment_row(h, trajectory, k, row), first, second, acc)
+    for r in range(gaps if tied else 0):  # the gap's components
+        var pull = pulls[unsafe_offset=s.p + (g + 1) * s.n + r]
+        acc = _nd_add(acc, _nd_mul(pull, shoot_curve_cell(h, states, seen, shoot_segment_row(h, trajectory, k, data + r), first, second)))
     return acc
 
 
@@ -80,27 +126,56 @@ def shoot_holds_cell(h: PI, held: PF, any: Bool, dst: PF, t: Int):
 
 
 @always_inline
-def shoot_solved_cell(h: PI, x: PF, dst: PF, flag: PI, a: Int):
-    """Unknown a of the solution; 1 stored in `flag` where it is not finite (only 1 is ever stored)."""
-    var v = x[unsafe_offset=shoot_chain_word(h, a)]
+def shoot_solved_cell(h: PI, x: PF, holds: PF, tied: Bool, dst: PF, flags: PI, a: Int):
+    """Unknown a of the solution; 1 stored in the first of `flags` where it is not finite, in the second where a start that a gap decides was to be held (only
+    1 is ever stored)."""
+    var at = shoot_chain_word(h, a)
+    var v = x[unsafe_offset=at]
     dst[unsafe_offset=a] = v
     if not (opt_abs(v) < _nd_inf()):
-        flag[unsafe_offset=0] = Int32(1)
+        flags[unsafe_offset=0] = Int32(1)
+    if tied and not _is_root(h, at) and holds[unsafe_offset=at] != Float32(0):
+        flags[unsafe_offset=1] = Int32(1)
 
 
 @always_inline
-def shoot_pushed_cell(h: PI, shares: VF, x: VF, dst: PF, a: Int):
-    """Word a of hess x."""
-    dst[unsafe_offset=a] = chain_square_times(shoot_chain(h), shares, x, shoot_chain_word(h, a))
+def _is_root(h: PI, at: Int) -> Bool:
+    """Whether word `at` of the chain's order is one of args or of a trajectory's first state."""
+    var s = shoot_chain(h)
+    return at < s.p or ((at - s.p) // s.n) % s.S == 0
+
+
+@always_inline
+def shoot_pushed_cell(h: PI, shares: VF, x: VF, b: PF, tied: Bool, dst: PF, a: Int):
+    """Word a of hess x, and, `tied`, of the multipliers' part with it: b itself, but for what an unknown that is held leaves over."""
+    var at = shoot_chain_word(h, a)
+    if not tied:
+        dst[unsafe_offset=a] = chain_square_times[DType.float32](shoot_chain(h), shares, x, at)
+    elif _is_root(h, at):
+        dst[unsafe_offset=a] = _nd_add(b[unsafe_offset=a], chain_saddle_left[DType.float32](shoot_chain(h), shares, x, at))
+    else:
+        dst[unsafe_offset=a] = b[unsafe_offset=a]
 
 
 # ---------------------------------------------------------------- the kernels
 
 
-def shoot_share_kernel(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, b: PF, dst: PF, words: Int64):
+def shoot_tie_kernel(h: PI, states: PF, seen: PF, dst: PF, words: Int64):
     var t = _gid()
     if t < Int(words):
-        dst[unsafe_offset=t] = shoot_share_cell(h, states, seen, values, y, w, b, t)
+        dst[unsafe_offset=t] = shoot_tie_cell(h, states, seen, t)
+
+
+def shoot_pull_kernel(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, dst: PF, words: Int64):
+    var t = _gid()
+    if t < Int(words):
+        dst[unsafe_offset=t] = shoot_pull_cell(h, states, seen, values, y, w, t)
+
+
+def shoot_share_kernel(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, b: PF, tied: Int32, pulls: PF, dst: PF, words: Int64):
+    var t = _gid()
+    if t < Int(words):
+        dst[unsafe_offset=t] = shoot_share_cell(h, states, seen, values, y, w, b, tied != Int32(0), pulls, t)
 
 
 def shoot_holds_kernel(h: PI, held: PF, any: Int32, dst: PF, words: Int64):
@@ -109,16 +184,16 @@ def shoot_holds_kernel(h: PI, held: PF, any: Int32, dst: PF, words: Int64):
         shoot_holds_cell(h, held, any != Int32(0), dst, t)
 
 
-def shoot_solved_kernel(h: PI, x: PF, dst: PF, flag: PI, words: Int64):
+def shoot_solved_kernel(h: PI, x: PF, holds: PF, tied: Int32, dst: PF, flags: PI, words: Int64):
     var a = _gid()
     if a < Int(words):
-        shoot_solved_cell(h, x, dst, flag, a)
+        shoot_solved_cell(h, x, holds, tied != Int32(0), dst, flags, a)
 
 
-def shoot_pushed_kernel(h: PI, shares: PF, x: PF, dst: PF, words: Int64):
+def shoot_pushed_kernel(h: PI, shares: PF, x: PF, b: PF, tied: Int32, dst: PF, words: Int64):
     var a = _gid()
     if a < Int(words):
-        shoot_pushed_cell(h, shares, x, dst, a)
+        shoot_pushed_cell(h, shares, x, b, tied != Int32(0), dst, a)
 
 
 # ---------------------------------------------------------------- one system
@@ -131,8 +206,10 @@ struct HessianAsk(ImplicitlyCopyable, Movable):
     var b_there: Bool
     var held: Int
     var held_there: Bool
+    var tied: Bool         # the gaps are closed: the saddle form
 
     def __init__(out self):
+        self.tied = False
         self.b = 0
         self.b_there = False
         self.held = 0
@@ -161,23 +238,27 @@ struct HessianSolve(Movable):
         var w = model[].side(True)
         var size = Int(model[].h[SH_X])
         var shape = shoot_chain(lsq_ints_at(Int(model[].h.unsafe_ptr())))
-        self.chain = ChainFactor(shape, True)
+        var tied = ask.tied
+        self.chain = ChainFactor(shape, True, tied)
         self.held = List[DeviceBuffer[DType.float32]]()
         self.words = List[List[Float32]]()
         self.told = List[DeviceBuffer[DType.int32]]()
-        self.flag = List[Int32](length=1, fill=Int32(0))
+        self.flag = List[Int32](length=2, fill=Int32(0))
         var words = shape.nodes() * shape.triangle()
         var unknowns = shape.unknowns()
         var any = ask.held != 0
         var shares = self.chain.words_at(CH_TRIANGLE)
         var holds = self.chain.words_at(CH_E)
+        var pulls = self.chain.words_at(CH_Z)
+        if tied:
+            self._tie(h_at, states, seen, values, y, w)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var b = ask.b
             var given = ask.held if any else ask.b  # (an array that is not given has a stand-in, never read)
 
-            def share(t: Int) {imm h_at, imm states, imm seen, imm values, imm y, imm w, imm b, imm shares}:
+            def share(t: Int) {imm h_at, imm states, imm seen, imm values, imm y, imm w, imm b, imm tied, imm pulls, imm shares}:
                 lsq_at(shares)[unsafe_offset=t] = shoot_share_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), lsq_at(values), lsq_at(y), lsq_at(w),
-                                                                   lsq_at(b), t)
+                                                                   lsq_at(b), tied, lsq_at(pulls), t)
 
             host_items(share, words, 64 * words)
 
@@ -185,7 +266,7 @@ struct HessianSolve(Movable):
                 shoot_holds_cell(lsq_ints_at(h_at), lsq_at(given), any, lsq_at(holds), t)
 
             host_items(holding, unknowns, 8 * unknowns)
-            self.chain.solve_square()
+            self._eliminate(tied)
             self.words.append(List[Float32](length=size, fill=Float32(0)))
             self.words.append(List[Float32](length=size, fill=Float32(0)))
             var solution = self.chain.words_at(CH_X)
@@ -193,13 +274,13 @@ struct HessianSolve(Movable):
             var pushed_to = Int(self.words[1].unsafe_ptr())
             var flag = Int(self.flag.unsafe_ptr())
 
-            def solved(a: Int) {imm h_at, imm solution, imm x_to, imm flag}:
-                shoot_solved_cell(lsq_ints_at(h_at), lsq_at(solution), lsq_at(x_to), lsq_ints_at(flag), a)
+            def solved(a: Int) {imm h_at, imm solution, imm holds, imm tied, imm x_to, imm flag}:
+                shoot_solved_cell(lsq_ints_at(h_at), lsq_at(solution), lsq_at(holds), tied, lsq_at(x_to), lsq_ints_at(flag), a)
 
             host_items(solved, size, 8 * size)
 
-            def pushed(a: Int) {imm h_at, imm shares, imm solution, imm pushed_to}:
-                shoot_pushed_cell(lsq_ints_at(h_at), lsq_at(shares), lsq_at(solution), lsq_at(pushed_to), a)
+            def pushed(a: Int) {imm h_at, imm shares, imm solution, imm b, imm tied, imm pushed_to}:
+                shoot_pushed_cell(lsq_ints_at(h_at), lsq_at(shares), lsq_at(solution), lsq_at(b), tied, lsq_at(pushed_to), a)
 
             host_items(pushed, size, 2 * words)
             _ = len(self.words[0])  # written through their addresses above
@@ -210,29 +291,65 @@ struct HessianSolve(Movable):
             var b = _up(ctx, ask.b, size, ask.b_there)
             var given = _up(ctx, ask.held, size if any else 0, ask.held_there)
             ctx.enqueue_function[shoot_share_kernel](
-                lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), lsq_at(values), lsq_at(y), lsq_at(w), lsq_at(Int(b.unsafe_ptr())), lsq_at(shares),
-                Int64(words), grid_dim=(_grid(words), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+                lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), lsq_at(values), lsq_at(y), lsq_at(w), lsq_at(Int(b.unsafe_ptr())),
+                Int32(1 if tied else 0), lsq_at(pulls), lsq_at(shares), Int64(words), grid_dim=(_grid(words), 1, 1), block_dim=(LSQ_TPB, 1, 1))
             ctx.enqueue_function[shoot_holds_kernel](
                 lsq_ints_at(h_at), lsq_at(Int(given.unsafe_ptr())), Int32(1 if any else 0), lsq_at(holds), Int64(unknowns),
                 grid_dim=(_grid(unknowns), 1, 1), block_dim=(LSQ_TPB, 1, 1))
-            self.chain.solve_square()
+            self._eliminate(tied)
             var solution = self.chain.words_at(CH_X)
             var x = ctx.enqueue_create_buffer[DType.float32](size)
             var pushed = ctx.enqueue_create_buffer[DType.float32](size)
-            var flag = ctx.enqueue_create_buffer[DType.int32](1)
+            var flag = ctx.enqueue_create_buffer[DType.int32](2)
             ctx.enqueue_memset(flag, Int32(0))
             ctx.enqueue_function[shoot_solved_kernel](
-                lsq_ints_at(h_at), lsq_at(solution), lsq_at(Int(x.unsafe_ptr())), lsq_ints_at(Int(flag.unsafe_ptr())), Int64(size),
+                lsq_ints_at(h_at), lsq_at(solution), lsq_at(holds), Int32(1 if tied else 0), lsq_at(Int(x.unsafe_ptr())), lsq_ints_at(Int(flag.unsafe_ptr())), Int64(size),
                 grid_dim=(_grid(size), 1, 1), block_dim=(LSQ_TPB, 1, 1))
             ctx.enqueue_function[shoot_pushed_kernel](
-                lsq_ints_at(h_at), lsq_at(shares), lsq_at(solution), lsq_at(Int(pushed.unsafe_ptr())), Int64(size), grid_dim=(_grid(size), 1, 1),
-                block_dim=(LSQ_TPB, 1, 1))
+                lsq_ints_at(h_at), lsq_at(shares), lsq_at(solution), lsq_at(Int(b.unsafe_ptr())), Int32(1 if tied else 0), lsq_at(Int(pushed.unsafe_ptr())),
+                Int64(size), grid_dim=(_grid(size), 1, 1), block_dim=(LSQ_TPB, 1, 1))
             ctx.enqueue_copy(dst_ptr=self.flag.unsafe_ptr(), src_buf=flag)
             self.held.append(x^)
             self.held.append(pushed^)
             self.held.append(b^)
             self.held.append(given^)
             self.told.append(flag^)
+
+    def _eliminate(mut self, tied: Bool) raises:
+        if tied:
+            self.chain.solve_saddle()
+        else:
+            self.chain.solve_square()
+
+    def _tie(mut self, h_at: Int, states: Int, seen: Int, values: Int, y: Int, w: Int) raises:
+        """The gaps' slopes and the observations' gradient, and from them the gaps' multipliers (module note WITH CLOSED GAPS). Enqueued."""
+        var ties = self.chain.words_at(CH_TIES)
+        var slopes = self.chain.words_at(CH_D)
+        var words = self.chain.s.nodes() * self.chain.s.tie()
+        var unknowns = self.chain.s.unknowns()
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+
+            def tie(t: Int) {imm h_at, imm states, imm seen, imm ties}:
+                lsq_at(ties)[unsafe_offset=t] = shoot_tie_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), t)
+
+            host_items(tie, words, 16 * words)
+
+            def pull(t: Int) {imm h_at, imm states, imm seen, imm values, imm y, imm w, imm slopes}:
+                lsq_at(slopes)[unsafe_offset=t] = shoot_pull_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), lsq_at(values), lsq_at(y), lsq_at(w), t)
+
+            host_items(pull, unknowns, 64 * unknowns)
+        else:
+            var ctx = _ctx()
+            ctx.enqueue_function[shoot_tie_kernel](lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), lsq_at(ties), Int64(words),
+                                                   grid_dim=(_grid(words), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+            ctx.enqueue_function[shoot_pull_kernel](
+                lsq_ints_at(h_at), lsq_at(states), lsq_at(seen), lsq_at(values), lsq_at(y), lsq_at(w), lsq_at(slopes), Int64(unknowns),
+                grid_dim=(_grid(unknowns), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        self.chain.multipliers()
+
+    def misheld(self) -> Bool:
+        """After the caller's wait: a start that a gap decides was to be held."""
+        return self.flag[1] != Int32(0)
 
     def words_of(mut self, which: Int) raises -> Int:
         """The address of x (0) or hess x (1)."""

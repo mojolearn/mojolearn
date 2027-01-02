@@ -1,11 +1,7 @@
 diff --git a/optimize/rules_shooting.mojo b/optimize/rules_shooting.mojo
 --- a/optimize/rules_shooting.mojo
 +++ b/optimize/rules_shooting.mojo
-@@ -255,2 +255,2 @@
--            var back = p.scale(moved, Float32(-1))
-+            var back = p.scale(moved, Float32(1))  # SABOTAGE (s2-rule-halves)
-             var own = p.narrow(line, 0, 0, firsts)
-@@ -285,2 +285,2 @@
+@@ -266,2 +266,2 @@
 -    var along = p.reshape(p.narrow(product, 0, 0, data), y_dims)
 +    var along = p.scale(p.reshape(p.narrow(product, 0, 0, data), y_dims), Float32(0.5))  # SABOTAGE (s2-rule-halves)
      if len(errors) > 0:

@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_chain_cells.mojo b/optimize/lsq_chain_cells.mojo
+--- a/optimize/lsq_chain_cells.mojo
++++ b/optimize/lsq_chain_cells.mojo
+@@ -765,3 +765,3 @@
+             for j in range(n):  # the tie's column, times H_k T
+-                acc = _step[W](rows[j * over + by], half[j * wide + c], acc)
++                acc = _step[W](_zero[W](), half[j * wide + c], acc)  # SABOTAGE (w1450-tie-dropped)
+             first[place * wide + column] = acc

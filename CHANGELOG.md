@@ -125,7 +125,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `states` carry gradients in the observations and their errors, in a given `y0` and in the bounds. One segment is single shooting, to the bit.
   The memory and the work of a fit and of its gradients grow as the number of segments: a step eliminates them by pairs with orthogonal
   reflections (`tr_solver='exact'` and `solver='lm'`), or asks for products alone (`'lsmr'`). `return_grad` answers the cost's gradient, and
-  `hess_rhs` the solution of a system with its second derivative, which is not made.
+  `hess_rhs` the solution of a system with its second derivative, which is not made, under gaps that stay closed with `'constraint'`.
 - **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
   (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
 

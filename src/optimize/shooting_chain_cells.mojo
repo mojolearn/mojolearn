@@ -67,7 +67,7 @@ def shoot_compress_cell(h: PI, rows: PF, stack: VF, triangles: VF, g: Int):
         for c in range(p):  # the numbers
             row[2 * n + c] = src[unsafe_offset=n + c]
         row[wide - 1] = src[unsafe_offset=n + p + 1]
-    chain_compress_cell(s, mine, count, triangles.words_from(g * s.triangle()))
+    chain_compress_cell[DType.float32](s, mine, count, triangles.words_from(g * s.triangle()))
 
 
 @always_inline
@@ -125,7 +125,7 @@ def shoot_chain_take_cell(h: PI, pivots: VF, border: VF, x: VF, z: VF, home: VF,
     var which = u // size
     var at = shoot_chain_word(h, u - which * size)
     if which == 0:
-        home[u] = chain_diagonal(shoot_chain(h), pivots, border, at)
+        home[u] = chain_diagonal[DType.float32](shoot_chain(h), pivots, border, at)
     elif which == 1:
         home[u] = x[at]
     else:
@@ -136,5 +136,5 @@ def shoot_chain_take_cell(h: PI, pivots: VF, border: VF, x: VF, z: VF, home: VF,
 def shoot_chain_taken_cell(h: PI, pivots: VF, border: VF, x: VF, free: PI, kept: Int, home: VF, c: Int):
     """dogbox's: the diagonal at the c-th free unknown, and its step, which is less the solution (`LsqModel.newton`)."""
     var at = shoot_chain_word(h, Int(free[unsafe_offset=c]))
-    home[c] = chain_diagonal(shoot_chain(h), pivots, border, at)
+    home[c] = chain_diagonal[DType.float32](shoot_chain(h), pivots, border, at)
     home[kept + c] = -x[at]

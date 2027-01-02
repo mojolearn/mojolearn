@@ -19,7 +19,8 @@ the segments do, where optimize/lsq_chain.mojo `chain_pays` says so, from the si
 products alone, of the rows in blocks (shooting_cells.mojo). Where tr_solver is None: 'exact', unless it would be a matrix of more words than one launch's
 workspace may have (words.mojo OPT_WS_WORDS).
 
-A SYSTEM WITH THE SECOND DERIVATIVE (hess_rhs) is solved by blocks whatever the sizes (optimize/shooting_hessian.mojo): hess is not made for it.
+A SYSTEM WITH THE SECOND DERIVATIVE (hess_rhs) is solved by blocks whatever the sizes (optimize/shooting_hessian.mojo): hess is not made for it. With
+'constraint' it is the saddle point's, the gaps kept closed.
 
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout):
   arrays 0 y0, 1 t (float64), 2 y, 3 args, 4 sigma, 5 segment_times (float64), 6 states0, each with its rank and extents; addresses 7 and 8
@@ -373,9 +374,7 @@ def _system(a: F5IntPtr, q: F5IntPtr, size: Int, constrained: Bool, where: Strin
         if a[unsafe_offset=_A_HELD] != 0:
             raise Error("ValueError: " + where + ": hess_held names the unknowns that hess_rhs' system holds: give hess_rhs")
         return ask
-    if constrained:
-        raise Error("ValueError: " + where + ": hess_rhs is for continuity='penalty' or one segment: with 'constraint' the multipliers' second derivative "
-                    + "alone joins the segments, and it need not be positive definite; use hessian=True")
+    ask.tied = constrained
     if q[unsafe_offset=_I_RHS] != size:
         raise Error("ValueError: " + where + ": hess_rhs holds one number an unknown, " + String(size) + "; got " + String(q[unsafe_offset=_I_RHS]))
     ask.b = a[unsafe_offset=_A_RHS]
@@ -560,8 +559,12 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
         else:
             drive.leave(DH_OPTIMALITY, 1, optimality)
     drive.look()  # the one wait
+    if len(solves) > 0 and solves[0].misheld():
+        raise Error("ValueError: " + String(_WHERE) + ": hess_held: with continuity='constraint' only args and a trajectory's first state can be held; the gaps "
+                    + "decide the other starts")
     if len(solves) > 0 and solves[0].bad():
-        raise Error("ValueError: " + String(_WHERE) + ": the second derivative is not positive definite over the unknowns that are not held, or the "
+        raise Error("ValueError: " + String(_WHERE) + ": the second derivative is not positive definite over the unknowns that are not held"
+                    + (" and the moves that keep the gaps closed" if found.constrained else "") + ", or the "
                     + "integration there is not finite: hess_rhs is answered at a least cost that determines each of them")
     if not there:
         f5_singles(cost)[unsafe_offset=0] = drive.h(DH_COST)
