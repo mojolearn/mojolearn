@@ -11,7 +11,10 @@ filled up with rows of zeros, which change no R): its first n columns R have J^T
 T is made where the rows are (optimize/lsq_device.mojo) and never leaves the column. (tr_solver='lsmr', which factors
 nothing of its own, takes the same T of a problem of more points than unknowns, and else the rows [J | r] themselves:
 `tri` False. The products below read either. And of a multiple-shooting fit its ROWS IN BLOCKS, optimize/shooting_cells.mojo: what a
-row has and no zero, so that they grow as the segments do and not as their square: `blocks`, lane S2a, `measure` and `curves`.)
+row has and no zero, so that they grow as the segments do and not as their square: `blocks`, lane S2a, `measure` and `curves`.
+They are FACTORED by blocks too, `chain`, optimize/shooting_chain.mojo: `measure`, `reset`, `damped` and `newton` are then that
+elimination's, which starts from D and the two diagonal blocks each time and keeps no A. Its solves do not say the image J D s:
+MH_IMAGE holds NaN, so DH_BENT is no number and the method asks `curves` for the step it takes, once a trial.)
 With the unknowns scaled by a diagonal D, the iteration asks:
 
   measure   g = J^T r and the columns' norms, a thread a column of T; the scale from the norms where the caller asks
@@ -40,8 +43,9 @@ vectors and read its own home. A covariance comes home for a host call, the answ
 A CPU library holds the same words in lists and runs the same cells across the host's workers. No state."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import _nd_add, _nd_div, _nd_mul
+from checks.numerics import _nd_add, _nd_div, _nd_mul, _nd_nan
 from core.device_lent import device_view  # lane w1328: a lent start copied into the strip where it lies
+from core.device_zero import enqueue_fill
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.linalg_body import PF, PI, opt_max, opt_min, opt_sqrt
@@ -49,7 +53,9 @@ from optimize.lsq_cells import lsq_at, lsq_ints_at
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up
 from optimize.lsq_point import lsq_host_factor
 from optimize.lsq_whole import TRI_TURNED, TRI_UPPER, tri_solve_device, tri_solve_host
+from optimize.lsq_drive_words import DV_HELD, dv_at
 from optimize.shooting_cells import shoot_column_along, shoot_column_square, shoot_row_along, shoot_row_words  # lane S2a
+from optimize.shooting_chain import SegmentFactor
 from optimize.simplex_body import VF, VI, lp_chunks, lp_width
 from optimize.words import OPT_WS_WORDS
 from x_decomp.cells import X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL
@@ -508,8 +514,16 @@ struct LsqModel(Movable):
     #: lane S2a: the description of T's rows in blocks (optimize/shooting_cells.mojo SH_*; empty: T is a matrix), and its words on the device
     var blocks: List[Int32]
     var held_blocks: List[DeviceBuffer[DType.int32]]
+    #: such rows' factorizations (one, or none where the method asks for products alone); whether the last `reset` put the bounds'
+    #: diagonal block below them, and that block in a CPU library (a GPU library's: `held[_M_ROOTS]`)
+    var chain: List[SegmentFactor]
+    var boxed: Bool
+    var box: List[Float32]
 
     def __init__(out self):
+        self.chain = List[SegmentFactor]()
+        self.boxed = False
+        self.box = List[Float32]()
         self.blocks = List[Int32]()
         self.held_blocks = List[DeviceBuffer[DType.int32]]()
         self.n = 0
@@ -525,23 +539,32 @@ struct LsqModel(Movable):
         self.work = List[Float32]()
         self.home = List[Float32]()
 
-    def open_host(mut self, n: Int, m: Int, tri: Bool, factors: Bool):
+    def open_host(mut self, n: Int, m: Int, tri: Bool, factors: Bool) raises:
         """In a CPU library: the solve's words, made once (T comes with each linearization). `m`, `tri`: T's rows;
         `factors`: the operations that factor will be asked for."""
         self.n = n
         self.m = m
         self.tri = tri
-        if factors:
+        if factors and len(self.blocks) > 0:  # (once a solve, here and in `open_device`)
+            self.chain.append(SegmentFactor(self.blocks))
+            self.box = List[Float32](length=n, fill=Float32(0))
+        elif factors:
             self.a = List[Float32](length=n * (n + 1), fill=Float32(0))
             self.rows = List[Float32](length=(2 * n + 1) * (n + 1), fill=Float32(0))
         self.d = List[Float32](length=n, fill=Float32(1))
         self.work = List[Float32](length=model_curve_words(m), fill=Float32(0))
         self.home = List[Float32](length=MH_PARTS * n, fill=Float32(0))
+        if len(self.chain) > 0:
+            for k in range(MH_IMAGE * n, (MH_IMAGE + 1) * n):  # small-loop(over the unknowns)
+                self.home[k] = _nd_nan()
 
-    def open_device(mut self, n: Int, m: Int, tri: Bool, factors: Bool, small: Bool,
+    def open_device(mut self, n: Int, m: Int, tri: Bool, factored: Bool, small: Bool,
                     block: DeviceBuffer[DType.float32]) raises:
         """In a GPU library: `block` is the buffer the linearizations leave T in. Enqueued; no wait."""
         var ctx = _ctx()
+        var factors = factored and len(self.blocks) == 0
+        if factored and not factors:
+            self.chain.append(SegmentFactor(self.blocks))
         var wide = n + 1
         var tall = 2 * n + 1
         self.n = n
@@ -566,9 +589,16 @@ struct LsqModel(Movable):
             var there = ctx.enqueue_create_buffer[DType.int32](len(self.blocks))
             ctx.enqueue_copy(dst_buf=there, src_ptr=self.blocks.unsafe_ptr())
             self.held_blocks.append(there^)
+        if len(self.chain) > 0:
+            var home = self.held[_M_HOME].copy()
+            var image = home.create_sub_buffer[DType.float32](MH_IMAGE * n, n)
+            enqueue_fill(ctx, image, _nd_nan())
+            _ = image^  # a view: the model's words outlive the next wait
+            _ = home^
 
     def close(mut self):
         """The device words released (the caller drains the context)."""
+        self.chain = List[SegmentFactor]()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.held_blocks = List[DeviceBuffer[DType.int32]]()
 
@@ -594,8 +624,13 @@ struct LsqModel(Movable):
         with `solve`, A = R D and its solve too. `home` is read where it lies by the stage that follows
         (optimize/lsq_drive.mojo). Enqueued."""
         var n = self.n
-        if len(self.blocks) > 0:  # (one length test a linearization; such rows are never factored)
+        if len(self.blocks) > 0:  # (one length test a linearization)
             self._measure_blocks(jac, keep)
+            if len(self.chain) > 0:
+                self._chain_open()
+                if solve:
+                    self.boxed = False
+                    self._chain_solve(Float32(0))
             return
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var t = _at(self.t)
@@ -663,18 +698,88 @@ struct LsqModel(Movable):
             _ = d^
             _ = home^
 
+    # ---- the rows in blocks, factored (module note, `chain`)
+
+    def _blocks_at(mut self) raises -> Int:
+        """The address of their description on this library's column."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return Int(self.blocks.unsafe_ptr())
+        else:
+            var h = self.held_blocks[0].copy()
+            var address = Int(h.unsafe_ptr())
+            _ = h^  # (the solve's own buffer, held to its end)
+            return address
+
+    def _held_at(mut self, which: Int) raises -> Int:
+        """In a GPU library: the address of buffer `which` (_M_*)."""
+        var words = self.held[which].copy()
+        var address = Int(words.unsafe_ptr())
+        _ = words^  # (the solve's own buffer, held to its end)
+        return address
+
+    def _chain_open(mut self) raises:
+        """After a new T: the segments' triangles. Enqueued."""
+        var h_at = self._blocks_at()
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self.chain[0].compress(h_at, Int(self.t.unsafe_ptr()))
+            _ = len(self.t)
+        else:
+            var t_at = self._held_at(_M_T)
+            self.chain[0].compress(h_at, t_at)
+
+    def _chain_solve(mut self, root: Float32) raises:
+        """The solve of [J D; diag(diag)^1/2; root I], the middle block where `boxed`. Enqueued."""
+        var h_at = self._blocks_at()
+        var boxed = self.boxed
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self.chain[0].solve(h_at, Int(self.d.unsafe_ptr()), Int(self.box.unsafe_ptr()), boxed, root, Int(self.home.unsafe_ptr()))
+            _ = len(self.d)
+            _ = len(self.box)
+            _ = len(self.home)
+        else:
+            var d_at = self._held_at(_M_D)
+            var box_at = self._held_at(_M_ROOTS)
+            var home_at = self._held_at(_M_HOME)
+            self.chain[0].solve(h_at, d_at, box_at, boxed, root, home_at)
+
+    def _chain_newton(mut self, src: LsqWords, kept: Int, ridge: Float32) raises:
+        """`newton` of rows in blocks: which unknowns are held is read from the strip. Enqueued."""
+        var h_at = self._blocks_at()
+        var first = dv_at(self.n, DV_HELD)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self.chain[0].over_free(h_at, Int(src.host_at(first)), ridge, Int(src.free.unsafe_ptr()), kept, Int(self.home.unsafe_ptr()))
+            _ = len(self.home)
+        else:
+            var strip = src.held[0].copy()
+            var columns = src.held_free[0].copy()
+            var home_at = self._held_at(_M_HOME)
+            self.chain[0].over_free(h_at, Int(strip.unsafe_ptr()) + 4 * first, ridge, Int(columns.unsafe_ptr()), kept, home_at)
+            _ = strip^  # (the solve's own buffers, held to its end)
+            _ = columns^
+
     def reset(mut self, src: LsqWords, d_first: Int, diag_first: Int) raises:
         """With bounds: D the strip's n words from `d_first`, and A the triangle of [R D; diag(sqrt(diag))], diag the n
         words from `diag_first`, then its solve. Enqueued."""
         self.diagonal(src, d_first)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
+            if len(self.chain) > 0:  # (one length test an iteration, here and in the other column)
+                var given = src.host_at(diag_first)
+                for k in range(self.n):  # small-loop(over the unknowns)
+                    self.box[k] = given[unsafe_offset=k]
+                self.boxed = True
+                self._chain_solve(Float32(0))
+                return
             self._reset_host(src.host_at(diag_first))
         else:
             var ctx = _ctx()
             var roots = self.held[_M_ROOTS].copy()
             var part = src.view(diag_first, self.n)
             ctx.enqueue_copy(dst_buf=roots, src_buf=part)
-            self._reset_device(ctx)
+            if len(self.chain) > 0:
+                self.boxed = True
+                self._chain_solve(Float32(0))
+            else:
+                self._reset_device(ctx)
             _ = part^  # a view: the strip outlives the next wait
             _ = roots^
 
@@ -718,6 +823,9 @@ struct LsqModel(Movable):
 
     def damped(mut self, root: Float32) raises:
         """The triangle of [A; root I] and its solve (`root` the square root of the damping). Enqueued."""
+        if len(self.chain) > 0:  # (one length test a damped factorization)
+            self._chain_solve(root)
+            return
         var n = self.n
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var a = _at(self.a)
@@ -748,6 +856,9 @@ struct LsqModel(Movable):
         free columns, with `ridge` I below them where it is not 0: the first `kept` words of `home` are the triangle's
         diagonal, the next `kept` are p. `qr_factor` waits where so few columns are free that the rows are cut into
         slices."""
+        if len(self.chain) > 0:  # (one length test a solve)
+            self._chain_newton(src, kept, ridge)
+            return
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             self._newton_host(Int(src.free.unsafe_ptr()), kept, ridge)
         else:

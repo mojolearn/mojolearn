@@ -120,7 +120,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`statespace.three_d_var` and `statespace.four_d_var`**, variational data assimilation: the state, or the first state of a model's trajectory,
   that a background and the observations agree on, by the incremental method or Newton's, with the adjoint of your own saved program. Strong and
   weak constraint (`transition_covariance`, `n_segments`), windows that cycle (`window`), many windows at once, backgrounds by a matrix, an
-  operator, a localized ensemble or a mixture, and products with the analysis' covariance. The analyses carry gradients in a recording Session;
+  operator, a localized ensemble or a mixture, and products with the analysis' covariance. A weak constraint of many segments and a small state is
+  solved without iterations with `control_variable_transform=False`. The analyses carry gradients in a recording Session;
   **`four_d_var_cost`** is the full cost for an optimizer of your choice.
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.
@@ -151,7 +152,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). Several trajectories are fitted together,
   and `observe` is a program of what was measured where that is not the state itself. In a recording Session its `args` and
   `states` carry gradients in the observations and their errors, in a given `y0` and in the bounds. One segment is single shooting, to the bit.
-  With `tr_solver='lsmr'` the memory of a fit grows as the number of its segments.
+  The memory and the work of a fit and of its gradients grow as the number of segments: a step eliminates them by pairs with orthogonal
+  reflections (`tr_solver='exact'` and `solver='lm'`), or asks for products alone (`'lsmr'`). `return_grad` answers the cost's gradient, and
+  `hess_rhs` the solution of a system with its second derivative, which is not made, under gaps that stay closed with `'constraint'`.
 - **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
   (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
 

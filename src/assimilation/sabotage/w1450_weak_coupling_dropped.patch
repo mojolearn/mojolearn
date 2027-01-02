@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_chain_cells.mojo b/assimilation/variational_chain_cells.mojo
+--- a/assimilation/variational_chain_cells.mojo
++++ b/assimilation/variational_chain_cells.mojo
+@@ -81,3 +81,3 @@
+     elif c >= n:
+-        acc = dneg(w[unsafe_offset=weighed + mine * n + c - n])
++        acc = D64_ZERO  # SABOTAGE (w1450-weak-coupling-dropped)
+     else:

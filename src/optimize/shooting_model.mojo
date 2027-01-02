@@ -892,6 +892,18 @@ struct ShootingModel(Movable):
             _ = l^
             _ = dst^
 
+    def second_at(mut self, mut description: Int, mut seen: Int) raises -> Int:
+        """Of a model of depth 2, behind `evaluate`: the addresses of its states, of its description and of what is observed of them, for a solve with
+        the second derivative (optimize/shooting_hessian.mojo)."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            description = Int(self.h.unsafe_ptr())
+        else:
+            var ints = self.held_h[0].copy()
+            description = Int(ints.unsafe_ptr())
+            _ = ints^  # (this value holds the buffer)
+        seen = self._at(_B_SEEN)
+        return self._at(_B_STATES)
+
     def values_at(mut self) raises -> Int:
         """Where `answers_at` and `gap` leave the model's words."""
         return self._at(_B_V)
