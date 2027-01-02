@@ -78,6 +78,26 @@ t_eval: a requested time t_e in step j has y(t_e) = y_j + sum_s W_s(x) Z_s, W_s(
 solver's own interpolant: linear in the stage increments, so its seed reaches lam_j directly and stage s by W_s(x). The
 times' own gradients and those of t_span are the explicit rule's, with Z in the place of h K.
 
+IN FLOAT64 (lane w1463, 2027-01-02). A float64 solve by 'Radau' (dtype='float64', float64 tensors: `_float64_rule`) has
+the same rule by the same text, ONE BODY OVER THE WORD at the level of the rule: the kit writes `r`'s three programs in
+float64 (autograd/function_rule_kit.mojo `RuleBuild`: the forward too, so the condition below is computed on the float64
+rows as float64 numbers), and what is a number of the rule is held in both widths:
+  the formula's c, A and P      `_radau_c`, `_radau_a`, `_radau_p` over the number's type: the float64 nearest the same
+                                expressions (`RuleProgram.scale_exact`, `_Tableau.weights64`)
+  a stage's question            the program's value and Jacobian asked in float64 (optimize/rules_solvers.mojo
+                                `_jacobian_at`: sensitivity.evaluate at the point)
+  the steps' rows               the float64 solve's own: `interpolants`, or the output it keeps for this node
+                                (optimize/ivp_fn_entry.mojo THE KEPT OUTPUT, in the solve's word)
+  each step's solve             float64 by refinement from the float32 inverse of the step's matrix
+                                (optimize/rules_solvers.mojo A LINEAR SOLVE IN FLOAT64: seven sweeps, error below
+                                float64's unit where ||I - X M|| <= 0.01)
+THE CONDITION there is two: the theorem's (the step's matrix, rounded to float32, is not singular to float32's
+precision) and the refinement's (a bound of ||I - X M||, derived in that note, is at most 0.01), both met where the node
+runs (`_refinable`); a step whose matrix is too ill-conditioned for that start (its condition above some 1e4 over its
+order) is listed with that reason and the backward refused in words that name adjoint='continuous', whose backward
+integration factors in float64. The memory: a step's row is 8 + 4 n float64 numbers; the backward's program holds, a
+step, three questions, one float32 inverse and fifteen float64 products of the matrix with a column.
+
 NOT SERVED BY A DISCRETE RULE: 'BDF' and 'LSODA' (the continuous adjoint is theirs; optimize/rules_adjoint_ivp.mojo WHY
 BDF AND LSODA HAVE NO DISCRETE ADJOINT HERE; adjoint='discrete' with either is refused in `_MULTISTEP_WORDS`). A solve
 with events, of every method: the states at t_eval, the events' times and their states have the continuous adjoint
@@ -96,6 +116,7 @@ from optimize.rules_solvers import (
     _made, _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _inverse_of, _ROW_HEAD,
     _ROW_END, _ROW_START, _ROW_LENGTH, _POINT_WORDS, too_many_steps,
 )
+from optimize.rules_solvers import _jacobian_at, _refinable, _solved  # lane w1463: the float64 forms
 from optimize.rules_solvers import solver_problem_call, solver_problems  # lane w1301c: states as the rows of y0
 from optimize.rules_adjoint_ivp import ivp_adjoint_rule, ivp_event_rule, odeint_adjoint_rule
 from optimize.rules_hybrid_ivp import hybrid_adjoint_rule
@@ -106,7 +127,6 @@ comptime _FLOAT64_WORDS = "this solution was integrated in float64 and answered 
 comptime _FLOAT64_GIVEN_WORDS = "a tensor of float64 numbers was given to a solve in float32: say dtype='float64' for a float64 solve and its float64 gradient, or cast the tensor (Session.to(x, 'float32'))"
 comptime _FLOAT64_EVENT_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve with resets or scheduled times (reset, event_times) is not served yet: differentiate it without them, or leave dtype to its default"
 comptime _FLOAT64_FORM_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve of one large state (linear_solver, jac_sparsity) or of states as the rows of y0 is not served yet: leave dtype to its default to differentiate it"
-comptime _FLOAT64_RADAU_WORDS = "this solution was integrated in float64 by 'Radau', and Radau's discrete adjoint (the derivative of the solver's own steps: adjoint=None or adjoint='discrete') is not served in float64 yet: pass adjoint='continuous', the adjoint equations integrated backward in float64 by the same method"
 comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
 comptime _MULTISTEP_WORDS = "a method that steps by a formula of several steps ('BDF', 'LSODA') changes the formula's order as it goes, so the derivative of their steps has no fixed form to replay and adjoint='discrete' has none for them: leave adjoint at None or ask adjoint='continuous', the adjoint equations integrated backward by the same method; the discrete adjoint is that of 'RK45', 'RK23', 'DOP853' and 'Radau'"
 
@@ -119,68 +139,73 @@ comptime _C0 = (4.0 - _S6) / 10.0
 comptime _C1 = (4.0 + _S6) / 10.0
 
 
-def _radau_c(s: Int, power: Int) -> Float32:
+# Lane w1463: ONE TABLE OF THE FORMULA'S NUMBERS OVER THE NUMBER'S TYPE N: DType.float32, the statements that stood here
+# (`Scalar[DType.float32]` is Float32: the same words), and DType.float64 for the rule of a FLOAT64 solve, each the float64
+# nearest the same expression, as the float64 solver makes its own c and P. A float32 rule reads the float32 instance
+# alone (`RuleProgram.scale_exact`, `full_exact` read the float64 number in a float64 program only).
+def _radau_c[N: DType](s: Int, power: Int) -> Scalar[N]:
     """c_s ** power (power 1, 2 or 3), the node of stage s."""
     if s == 2:
-        return Float32(1.0)
+        return Scalar[N](1.0)
     if s == 0:
         if power == 1:
-            return Float32(_C0)
+            return Scalar[N](_C0)
         if power == 2:
-            return Float32(_C0 * _C0)
-        return Float32(_C0 * _C0 * _C0)
+            return Scalar[N](_C0 * _C0)
+        return Scalar[N](_C0 * _C0 * _C0)
     if power == 1:
-        return Float32(_C1)
+        return Scalar[N](_C1)
     if power == 2:
-        return Float32(_C1 * _C1)
-    return Float32(_C1 * _C1 * _C1)
+        return Scalar[N](_C1 * _C1)
+    return Scalar[N](_C1 * _C1 * _C1)
 
 
-def _radau_a(i: Int, l: Int) -> Float32:
+def _radau_a[N: DType](i: Int, l: Int) -> Scalar[N]:
     """a_il of the three-stage Radau IIA formula."""
     if i == 0:
         if l == 0:
-            return Float32((88.0 - 7.0 * _S6) / 360.0)
+            return Scalar[N]((88.0 - 7.0 * _S6) / 360.0)
         if l == 1:
-            return Float32((296.0 - 169.0 * _S6) / 1800.0)
-        return Float32((-2.0 + 3.0 * _S6) / 225.0)
+            return Scalar[N]((296.0 - 169.0 * _S6) / 1800.0)
+        return Scalar[N]((-2.0 + 3.0 * _S6) / 225.0)
     if i == 1:
         if l == 0:
-            return Float32((296.0 + 169.0 * _S6) / 1800.0)
+            return Scalar[N]((296.0 + 169.0 * _S6) / 1800.0)
         if l == 1:
-            return Float32((88.0 + 7.0 * _S6) / 360.0)
-        return Float32((-2.0 - 3.0 * _S6) / 225.0)
+            return Scalar[N]((88.0 + 7.0 * _S6) / 360.0)
+        return Scalar[N]((-2.0 - 3.0 * _S6) / 225.0)
     if l == 0:
-        return Float32((16.0 - _S6) / 36.0)
+        return Scalar[N]((16.0 - _S6) / 36.0)
     if l == 1:
-        return Float32((16.0 + _S6) / 36.0)
-    return Float32(1.0 / 9.0)
+        return Scalar[N]((16.0 + _S6) / 36.0)
+    return Scalar[N](1.0 / 9.0)
 
 
-def _radau_p(s: Int, q: Int) -> Float32:
+def _radau_p[N: DType](s: Int, q: Int) -> Scalar[N]:
     """P[s][q] of the interpolant: Q's column q is sum_s P[s][q] Z_s (SciPy's radau.py P)."""
     if s == 0:
         if q == 0:
-            return Float32((13.0 + 7.0 * _S6) / 3.0)
+            return Scalar[N]((13.0 + 7.0 * _S6) / 3.0)
         if q == 1:
-            return Float32((-23.0 - 22.0 * _S6) / 3.0)
-        return Float32(10.0 / 3.0 + 5.0 * _S6)
+            return Scalar[N]((-23.0 - 22.0 * _S6) / 3.0)
+        return Scalar[N](10.0 / 3.0 + 5.0 * _S6)
     if s == 1:
         if q == 0:
-            return Float32((13.0 - 7.0 * _S6) / 3.0)
+            return Scalar[N]((13.0 - 7.0 * _S6) / 3.0)
         if q == 1:
-            return Float32((-23.0 + 22.0 * _S6) / 3.0)
-        return Float32(10.0 / 3.0 - 5.0 * _S6)
+            return Scalar[N]((-23.0 + 22.0 * _S6) / 3.0)
+        return Scalar[N](10.0 / 3.0 - 5.0 * _S6)
     if q == 0:
-        return Float32(1.0 / 3.0)
+        return Scalar[N](1.0 / 3.0)
     if q == 1:
-        return Float32(-8.0 / 3.0)
-    return Float32(10.0 / 3.0)
+        return Scalar[N](-8.0 / 3.0)
+    return Scalar[N](10.0 / 3.0)
 
 
-def _interpolant() -> _Tableau:
+def _interpolant(wide: Bool) -> _Tableau:
     """The interpolant's weights in the explicit rule's form (optimize/rules_solvers.mojo `_Tableau`,
-    `_weights_matrix`, `_terms`): three stages, the powers x, x^2, x^3, weights[q, s] = P[s][q]."""
+    `_weights_matrix`, `_terms`): three stages, the powers x, x^2, x^3, weights[q, s] = P[s][q]. `wide` (lane w1463):
+    with the same numbers in float64, for the rule of a float64 solve (`_Tableau.weights64`)."""
     var t = _Tableau()
     t.stages = 3
     t.total = 3
@@ -188,7 +213,9 @@ def _interpolant() -> _Tableau:
     t.rows = 3
     for q in range(3):  # small-loop(the interpolant's three powers)
         for s in range(3):  # small-loop(the three stages)
-            t.weights.append(_radau_p(s, q))
+            t.weights.append(_radau_p[DType.float32](s, q))
+            if wide:
+                t.weights64.append(_radau_p[DType.float64](s, q))
     return t^
 
 
@@ -200,30 +227,42 @@ def _increments(mut p: RuleProgram, rows: Int, n: Int) raises -> List[Int]:
     var q3 = p.narrow(rows, 1, _ROW_HEAD + 3 * n, n)
     var increments = List[Int]()
     for s in range(3):  # small-loop(the three stages)
-        var linear = p.scale(q1, _radau_c(s, 1))
-        var square = p.scale(q2, _radau_c(s, 2))
-        var cubic = p.scale(q3, _radau_c(s, 3))
+        var linear = p.scale_exact(q1, _radau_c[DType.float32](s, 1), _radau_c[DType.float64](s, 1))
+        var square = p.scale_exact(q2, _radau_c[DType.float32](s, 2), _radau_c[DType.float64](s, 2))
+        var cubic = p.scale_exact(q3, _radau_c[DType.float32](s, 3), _radau_c[DType.float64](s, 3))
         var lower = p.add(linear, square)
         var whole = p.add(lower, cubic)
         increments.append(whole)
     return increments^
 
 
-def _stage_question(mut p: RuleProgram, made: String, increment: Int, state: Int, t_here: Int, h: Int, theta: Int,
-                    n: Int, k: Int, j: Int, s: Int, mut z: Int) raises -> Int:
-    """The question at stage s of step j: the program's value and exact Jacobian at (t_j + c_s h, y_j + Z_s, theta), the
-    node whose outputs `fun` and `jac` are read; into `z` the stage's increment, (n,). `state`, `t_here`, `h`: the
-    step's start, its time and its length, made once per step by the caller."""
+def _stage_question(mut p: RuleProgram, made: String, asks: _Asks, increment: Int, state: Int, t_here: Int, h: Int,
+                    theta: Int, n: Int, k: Int, j: Int, s: Int, valued: Bool, mut z: Int, mut slope: Int) raises -> Int:
+    """The question at stage s of step j: the program's exact Jacobian at (t_j + c_s h, y_j + Z_s, theta), (n, 1 + n + k)
+    by t, by y, by theta; `valued`: its value K_s too, (n,), into `slope`; into `z` the stage's increment, (n,). `state`,
+    `t_here`, `h`: the step's start, its time and its length, made once per step by the caller. A float32 program: the
+    one question (`_ask_jacobian`) and the outputs that are read, `fun` before `jac`, as the two callers wrote them. A
+    FLOAT64 program (lane w1463): the question in float64 (optimize/rules_solvers.mojo `_jacobian_at`:
+    sensitivity.evaluate at the point as its one row)."""
     var z_row = p.narrow(increment, 0, j, 1)
     z = p.reshape(z_row, [n])
     var point = p.add(state, z)
-    var part = p.scale(h, _radau_c(s, 1))
+    var part = p.scale_exact(h, _radau_c[DType.float32](s, 1), _radau_c[DType.float64](s, 1))
     var tau = p.add(t_here, part)
     var parts: List[Int] = [tau, point]
     if k > 0:
         parts.append(theta)
     var joined = p.join(parts, 0)
-    return _ask_jacobian(p, made, joined, -1)
+    if not p.wide:
+        var asked = _ask_jacobian(p, made, joined, -1)
+        if valued:
+            slope = p.output(asked, asks.fun, [n])
+        return p.output(asked, asks.jac, [n, 1 + n + k])
+    var jac = -1
+    var values = _jacobian_at(p, made, joined, asks, n, jac)
+    if valued:
+        slope = values
+    return jac
 
 
 def _step_matrix(mut p: RuleProgram, h: Int, turned_y: List[Int], unit: Int) raises -> Int:
@@ -233,7 +272,7 @@ def _step_matrix(mut p: RuleProgram, h: Int, turned_y: List[Int], unit: Int) rai
     for i in range(3):  # small-loop(the three stages)
         var cells = List[Int]()
         for l in range(3):  # small-loop(the three stages)
-            var factor = p.scale(h, _radau_a(l, i))
+            var factor = p.scale_exact(h, _radau_a[DType.float32](l, i), _radau_a[DType.float64](l, i))
             var coupled = p.mul(turned_y[i], factor)
             var cell = -1
             if i == l:
@@ -281,13 +320,20 @@ def _check_steps(mut r: RuleBuild, asks: _Asks, program: String, n: Int, k: Int,
         var turned_y = List[Int]()
         for s in range(3):  # small-loop(the three stages)
             var z = -1
-            var asked = _stage_question(r.forward, made, increments[s], state, t_here, h, theta, n, k, j, s, z)
-            var jac = r.forward.output(asked, asks.jac, [n, 1 + n + k])
+            var unread = -1
+            var jac = _stage_question(r.forward, made, asks, increments[s], state, t_here, h, theta, n, k, j, s, False, z,
+                                      unread)
             var jac_y = r.forward.narrow(jac, 1, 1, n)
             var jac_y_turned = r.forward.transpose(jac_y)
             turned_y.append(jac_y_turned)
         var system = _step_matrix(r.forward, h, turned_y, unit)
-        _ = _inverse_of(r.forward, system, 3 * n)
+        if r.forward.wide:
+            # lane w1463: a FLOAT64 solve's step: the theorem's condition on the matrix rounded to float32, and the
+            # condition of the float64 solve the backward makes from its float32 inverse
+            # (optimize/rules_solvers.mojo A LINEAR SOLVE IN FLOAT64)
+            _refinable(r.forward, system, 3 * n)
+        else:
+            _ = _inverse_of(r.forward, system, 3 * n)
 
 
 def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
@@ -380,10 +426,11 @@ def _float64_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
                                       is the solve's own method in float64: every method S10c serves, explicit and implicit
       adjoint=None (the default)      'BDF' and 'LSODA': the continuous adjoint, whose adjoint it is; 'RK45', 'RK23' and
       or 'discrete'                   'DOP853' (lane w1457): THE DISCRETE ADJOINT, optimize/rules_solvers.mojo `_solve_ivp`
-                                      by its own text, with the tableau's float64 numbers and the program asked in float64
+                                      by its own text, with the tableau's float64 numbers and the program asked in float64;
+                                      'Radau' (lane w1463): ITS DISCRETE ADJOINT, `_radau` by its own text (module note
+                                      IN FLOAT64)
     REFUSED IN WORDS, each until its served form is whole (a refusal is the guard's, so a solve used as a constant refuses
-    nothing): 'Radau' without adjoint='continuous' (its condition is computed in the rule's FORWARD program, which is a
-    float32 program: the words name adjoint='continuous'); resets and scheduled times (events alone are served, lane w1457); the form of one large state;
+    nothing): resets and scheduled times (events alone are served, lane w1457); the form of one large state;
     states as the rows of y0; a float64 tensor given to a solve that did not say dtype='float64'. False: no rule for these
     arguments (whole numbers among the tensors, an output that is not `y`). Once per node, output and set of shapes."""
     var doc = JsonDoc()
@@ -427,8 +474,14 @@ def _float64_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
         if not _text_is(doc, root, "adjoint", String("discrete")) and not _absent(doc, root, "adjoint"):
             return False  # (a word that names no adjoint; the function's own admission has refused it)
         if _text_is(doc, root, "method", String("Radau")):
-            _refuse_always(r, String(_FLOAT64_RADAU_WORDS))
-            return True
+            # lane w1463: RADAU'S DISCRETE ADJOINT IN FLOAT64 (module note IN FLOAT64), `_radau` by its own text: the
+            # stages' questions asked in float64, the formula's float64 numbers, each step's solve refined in float64
+            var stage_asks = _asks()
+            if stage_asks.fun < 0 or stage_asks.jac < 0:
+                return False
+            _asks_float64(stage_asks)  # (one lookup, once per binding of a float64 solve's rule)
+            r.forward.tail = r.backward.tail.copy()
+            return _radau(call, r, doc, root, stage_asks, extent)
         # lane w1457: 'RK45', 'RK23', 'DOP853' (a method that is none of them has no tableau there and answers False)
         return fn_solver_rule(rule, call, r, arguments, extent)
     if not continuous and not _absent(doc, root, "adjoint"):
@@ -571,7 +624,7 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
             length_own = r.backward.reshape(picked_length, [points])
         var past = r.backward.sub(at_times, from_own)
         x = r.backward.div(past, length_own)
-        var table = _interpolant()
+        var table = _interpolant(r.backward.wide)
         var matrix = _weights_matrix(r.backward, table)
         var slopes = -1
         var terms = _terms(r.backward, table, x, points, sloped, slopes)
@@ -612,9 +665,9 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
         var moved = List[Int]()       # Z_l, (n, 1)
         for s in range(3):  # small-loop(the three stages)
             var z = -1
-            var asked = _stage_question(r.backward, made, increments[s], state, t_here, h, theta, n, k, j, s, z)
-            var slope = r.backward.output(asked, asks.fun, [n])            # K_l
-            var jac = r.backward.output(asked, asks.jac, [n, 1 + n + k])    # by t, by y, by theta
+            var slope = -1   # K_l
+            var jac = _stage_question(r.backward, made, asks, increments[s], state, t_here, h, theta, n, k, j, s, True, z,
+                                      slope)   # by t, by y, by theta
             var jac_y = r.backward.narrow(jac, 1, 1, n)
             var jac_y_turned = r.backward.transpose(jac_y)
             turned_y.append(jac_y_turned)
@@ -644,9 +697,9 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
                 seed = r.backward.full([n, 1], Float32(0))
             seed_parts.append(seed)
         var seeds_column = r.backward.join(seed_parts, 0)
-        # ONE linear solve with the transpose of the step's own matrix
-        var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-        var w = r.backward.call(String("linalg.solve"), [system, seeds_column], members, [3 * n, 1])
+        # ONE linear solve with the transpose of the step's own matrix (a float32 program: linalg.solve, as it stood here;
+        # a float64 one, lane w1463: optimize/rules_solvers.mojo `_solved`)
+        var w = _solved(r.backward, system, seeds_column, 3 * n)
         var w_parts = List[Int]()
         for s in range(3):  # small-loop(the three stages)
             var w_part = r.backward.narrow(w, 0, s * n, n)
@@ -655,7 +708,7 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
         for l in range(3):  # small-loop(the three stages)
             var mixed = -1  # sum_i a_il w_i, (n, 1)
             for i in range(3):  # small-loop(the three stages)
-                var share = r.backward.scale(w_parts[i], _radau_a(i, l))
+                var share = r.backward.scale_exact(w_parts[i], _radau_a[DType.float32](i, l), _radau_a[DType.float64](i, l))
                 mixed = share if mixed < 0 else r.backward.add(mixed, share)
             var pushed = r.backward.mul(mixed, h)   # s_l
             var to_state = r.backward.matmul(turned_y[l], pushed)
@@ -672,7 +725,7 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
                     # the last step's length: K_l^T (s_l / h) + c_l Jt_l^T s_l
                     var value_t = r.backward.transpose(values[l])
                     var by_value = r.backward.matmul(value_t, mixed)
-                    var by_time = r.backward.scale(to_start, _radau_c(l, 1))
+                    var by_time = r.backward.scale_exact(to_start, _radau_c[DType.float32](l, 1), _radau_c[DType.float64](l, 1))
                     var to_length = r.backward.add(by_value, by_time)
                     length_bar = to_length if length_bar < 0 else r.backward.add(length_bar, to_length)
         if sloped:
