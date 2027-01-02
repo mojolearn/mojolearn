@@ -1,8 +1,8 @@
 diff --git a/pde/pde_fn_entry.mojo b/pde/pde_fn_entry.mojo
 --- a/pde/pde_fn_entry.mojo
 +++ b/pde/pde_fn_entry.mojo
-@@ -295,3 +295,3 @@
-     # (the backward functions have no such setting: their word is 0, as `_I_STATE_ONLY`'s note says of an unset one)
+@@ -293,3 +293,3 @@
+     var f = f5_floats(ff)
 -    var wide = q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64
 +    var wide = q[unsafe_offset=_I_WORD] == -1  # SABOTAGE s10b-pde-dtype-unread: every call is float32
      if operation == PDE_OP_HEAT or operation == PDE_OP_HEAT_BACKWARD:

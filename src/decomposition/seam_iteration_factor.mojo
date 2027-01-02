@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ENTRY OF A SPARSE MATRIX FACTORED AGAIN AND AGAIN, HANDED OUT (lane S11): decomposition/iteration_factor_run.mojo
-`iteration_factor_v1` on this library's column, for the implicit steps of a sparse differential equation (stiff/factor.mojo), whose unit
+`iteration_factor_v1` on this library's column, for the implicit steps of a sparse differential equation (stiff/iteration_matrix.mojo), whose unit
 holds the steps and no sparse factorization.
 
 In the single library this is the direct reference, inlined. A split build stages
@@ -18,7 +18,7 @@ from decomposition.iteration_factor_run import iteration_factor_v1
 
 @always_inline
 def seam_iteration_factor() raises -> NativeDescriptorCall:
-    """The entry of the five operations of decomposition/iteration_factor_words.mojo on this column."""
+    """The entry of the operations of decomposition/iteration_factor_words.mojo on this column."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var call: NativeDescriptorCall = iteration_factor_v1[False]
         return call

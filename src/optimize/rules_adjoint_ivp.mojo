@@ -86,6 +86,19 @@ odeint's tolerances. Not odeint itself: where its integration stops short of a t
 the state where it stopped, as SciPy's does, and an adjoint read there would be a wrong gradient that nothing marks;
 solve_ivp answers no state for a time it did not reach.
 
+IN FLOAT64 (lane w1456, 2027-01-03; ~/mojolearn-evidence/w1456/design.md). A solve with dtype='float64' whose arrays are
+float64 tensors of the session answers a float64 tensor, and `ivp_adjoint_rule` serves it with THE SAME TEXT: the rule's
+program is written in float64 by the kit (autograd/function_rule_kit.mojo `RuleProgram.wide`: each `p.narrow`, `p.join`,
+`p.add` is the wide operation's), the backward integration is integrate.solve_ivp with dtype='float64' over the program's
+adjoint form (whose numbers are the program's own float64 ones: usermodel/lower.mojo `_adjoint_record`), its arrays lent
+as the float64 arrays they are, and the gradients of y0, args, t_span and t_eval are float64 numbers (rounded once where
+the caller gave a float32 tensor; lane w1457: the times' gradients read the program's value at a time from
+sensitivity.evaluate, which runs a saved program in float64: `_value_at`). So the derivative holds the digits the tolerances ask for: with rtol = 1e-13 it agrees with the exact
+one to about 1e-12, where the float32 rule stops at 1e-6. The linear solves of an implicit method's backward integration
+are that integration's own, over the float64 word (optimize/ivp_body.mojo, pkpd/ode_bodies.mojo `OdeState[W]`): the rule
+writes none. NOT SERVED IN FLOAT64 YET, each refused in words (optimize/rules_implicit_ivp.mojo `_float64_rule`): resets and scheduled times; Radau's discrete
+adjoint (the explicit pairs' is served: optimize/rules_solvers.mojo `_solve_ivp`, lane w1457); the form of one large state; states as the rows of y0.
+
 CARE: bound once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no
 gradient never enters this module and keeps nothing. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, json_kind, json_member, json_string
@@ -94,12 +107,15 @@ from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_ma
 from autograd.solver_node import SOLVER_ASKED_ONLY
 from optimize.rule_arguments import rule_numbers, rule_option as _option
 from optimize.rules_solvers import (
-    _Asks, _answers, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
+    _Asks, _answers, _ask_jacobian, _jacobian_at, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
 )
 
 #: what a backward that fails says (`RuleBuild.failed`), before the function's own error
 comptime _STOPPED_WORDS = "its derivative is the continuous adjoint, the adjoint equations integrated backward in time between the answered times, and that backward integration did not reach the start of an interval (the adjoint of a strongly damped system grows backward, and the state is unstable there): use a method with a discrete adjoint ('RK45', 'RK23', 'DOP853' or 'Radau' with adjoint=None), or answer more times (t_eval), so that the state is taken up again more often"
 comptime _TOUCH_WORDS = "the event's value has no slope along the solution at one of its times (it touches 0 and does not cross it, to float32's precision), and the time of such an event has no derivative"
+comptime _TOUCH_WORDS_WIDE = "the event's value has no slope along the solution at one of its times (it touches 0 and does not cross it, to float64's precision), and the time of such an event has no derivative"
+#: lane w1457: DEGENERATE (optimize/rules_solvers.mojo: the square root of float32's spacing) for a float64 program: 2^-26
+comptime DEGENERATE_WIDE = 1.4901161193847656e-08
 #: odeint's own defaults (optimize/ivp_fn_entry.mojo `odeint_run`), which are not solve_ivp's
 comptime _ODEINT_RTOL = ", \"rtol\": 1.1920928955078125e-05"
 comptime _ODEINT_ATOL = ", \"atol\": 1.49012e-08"
@@ -164,8 +180,7 @@ def _back_over(mut p: RuleProgram, members: String, plain: String, asks: _Asks, 
         var t_here = p.narrow(times, 0, i, 1)
         if sloped:
             var joined = _point(p, t_here, y_here, theta)
-            var asked = _ask_jacobian(p, plain, joined, -1)
-            var value = p.output(asked, asks.fun, [n])
+            var value = _value_at(p, plain, asks, joined, n)
             var weighed = p.mul(seed, value)
             var slope = p.sum(weighed, [0])
             slopes.append(slope)
@@ -190,12 +205,34 @@ def _point(mut p: RuleProgram, t: Int, y: Int, theta: Int) raises -> Int:
     return p.join(parts, 0)
 
 
+def _value_at(mut p: RuleProgram, plain: String, asks: _Asks, joined: Int, n: Int) raises -> Int:
+    """f at the point `joined` (`_point`'s vector), (n,): the value of the right-hand side's program there. A float32
+    program asks it by the first question (optimize.least_squares, `_ask_jacobian`), as it did. A FLOAT64 program (lane
+    w1457, lane w1456's task F1: the gradients of t_span and t_eval of a float64 solve) asks sensitivity.evaluate, which
+    runs a saved program in float64 at the rows it is given and answers float64 numbers: the point as its one row. (A
+    right-hand side that calls functions of the library never reaches here in float64: the solve itself refuses it in
+    words, optimize/ivp_fn_entry.mojo "a program of this call calls functions of the library, which is run in float32".) One node a
+    time, program building, once per binding: as the question was."""
+    if p.wide:
+        var count = p.dim(joined, 0)
+        var numbers = p.widened(joined)
+        var row = p.reshape(numbers, [1, count])
+        var members = String("\"func\": ") + plain + ", " + rule_mark(String("X"), 0)
+        var given: List[Int] = [row]
+        var answered: List[Int] = [1]  # (evaluate answers (N,) for a program of one value, (N, M) for one of M)
+        if n > 1:
+            answered.append(n)
+        var rates = p.call(String("sensitivity.evaluate"), given, members, answered)
+        return p.reshape(rates, [n])
+    var asked = _ask_jacobian(p, plain, joined, -1)
+    return p.output(asked, asks.fun, [n])
+
+
 def _start_pull(mut p: RuleProgram, plain: String, asks: _Asks, a: Int, t_first: Int, start: Int, theta: Int,
                 n: Int) raises -> Int:
     """-a(t0) . f(t0, y0), (1,): the gradient of t0 where every answered time stays where it is."""
     var joined = _point(p, t_first, start, theta)
-    var asked = _ask_jacobian(p, plain, joined, -1)
-    var value = p.output(asked, asks.fun, [n])
+    var value = _value_at(p, plain, asks, joined, n)
     var weighed = p.mul(a, value)
     var pressed = p.sum(weighed, [0])
     return p.scale(pressed, Float32(-1))
@@ -217,11 +254,15 @@ def _event_sizes(mut p: RuleProgram, events: String, plain: String, asks: _Asks,
     theta, into `slope` f there, (n, 1); answers g' = g_t + g_y . f, (1, 1), and `size` the sum of its terms' absolute
     values. One body for the backward and for the guard."""
     var joined = _point(p, t_here, y_here, theta)
-    var asked = _ask_jacobian(p, events, joined, -1)
-    var jac = p.output(asked, asks.jac, [ne, 1 + n + k])
+    var jac = -1
+    if p.wide:
+        # lane w1457 (lane w1456's task F2): the events' Jacobian in float64 (`_jacobian_at`: sensitivity.evaluate)
+        _ = _jacobian_at(p, events, joined, asks, ne, jac)
+    else:
+        var asked = _ask_jacobian(p, events, joined, -1)
+        jac = p.output(asked, asks.jac, [ne, 1 + n + k])
     row = p.narrow(jac, 0, e, 1)
-    var moving = _ask_jacobian(p, plain, joined, -1)
-    var value = p.output(moving, asks.fun, [n])
+    var value = _value_at(p, plain, asks, joined, n)
     slope = p.reshape(value, [n, 1])
     var by_t = p.narrow(row, 1, 0, 1)
     var by_y = p.narrow(row, 1, 1, n)
@@ -262,7 +303,8 @@ def _hits_touch(mut c: RuleProgram, events: String, plain: String, asks: _Asks, 
         var slope = -1
         var size = -1
         var speed = _event_sizes(c, events, plain, asks, t_here, y_here, theta, n, k, ne, e, row, slope, size)
-        var least = c.scale(size, DEGENERATE)
+        # (lane w1457: in a float64 program the square root of float64's spacing, 2^-26, where float32's stands)
+        var least = c.scale_exact(size, DEGENERATE, DEGENERATE_WIDE)
         var length = c.abs(speed)
         flags.append(c.reshape(c.compare(RULE_LE, length, least), [1]))
     return c.join(flags, 0)
@@ -303,6 +345,10 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     var options = String("")
     if not _plain_options(doc, root, method, options, n, _carried(k, r.wants(args_at))):
         return False
+    if call.wide:
+        # lane w1457: A FLOAT64 SOLVE's event (module note IN FLOAT64): the backward integration in float64, as
+        # `ivp_adjoint_rule`; the rule's text below is the kit's in float64
+        options += ", \"dtype\": \"float64\""
     var ne = _answers(events_program)
     var hits = call.out_shape.d[0]
     if e < 0 or e >= ne or hits < 1 or call.out_shape.count() != (hits if of_times else hits * n):
@@ -334,9 +380,11 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     ref p = r.backward
     var ends = p.line(span_kept)
     var t_first = p.narrow(ends, 0, 0, 1)
+    t_first = p.widened(t_first)  # (itself in a float32 program; lane w1457: as `ivp_adjoint_rule`)
     var theta = -1
     if k > 0:
         theta = p.line(args_kept)
+        theta = p.widened(theta)
     # each hit's seed (`_hit_seed`), and what theta gets beside the sweep: -s g_theta
     var rows = List[Int]()
     var direct = -1
@@ -386,7 +434,7 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     if k > 0:
         guard_theta = c.line(args_at)
     var flag = _hits_touch(c, asking, plain, asks, guard_times, guard_states, guard_theta, n, k, ne, e, hits)
-    r.refuse_if(flag, String(_TOUCH_WORDS))
+    r.refuse_if(flag, String(_TOUCH_WORDS_WIDE) if call.wide else String(_TOUCH_WORDS))
     return True
 
 
@@ -480,6 +528,10 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
         start_kept = r.keep_input(y0_at)
     var g = r.gradient()
     var sloped = of_eval or of_span
+    if call.wide:
+        # lane w1456: A FLOAT64 SOLVE (module note IN FLOAT64): the backward integration is the forward's own function in
+        # float64. (lane w1457: its times' gradients are served too: the program's value is asked in float64, `_value_at`)
+        options += ", \"dtype\": \"float64\""
     var plain = _made(String(""), program)
     var carried = _carried(k, of_args)
     var members = _backward_members(_made(_augmented_form(k, carried, True), program), method, options, k)
@@ -493,12 +545,17 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
     var states = p.transpose(states_kept)   # a row an answered time, (points, n)
     var seeds = p.transpose(g)
     var asked_line = p.line(times_kept)
+    # (lane w1456: `widened` is the value itself in a float32 program; in a float64 one a time or an argument the caller
+    # gave as a float32 tensor is given to the backward integration as the float64 of each number, exact)
     var times = p.narrow(asked_line, 0, 0, points)
+    times = p.widened(times)
     var ends = p.line(span_kept)
     var t_first = p.narrow(ends, 0, 0, 1)
+    t_first = p.widened(t_first)
     var theta = -1
     if k > 0:
         theta = p.line(args_kept)
+        theta = p.widened(theta)
     var q = -1
     var slopes = List[Int]()   # g_i . f(t_i, y_i), (1,), the last answered time first
     var a = _back_over(p, members, plain if sloped else String(""), asks, states, seeds, times, t_first, theta, n, carried,

@@ -1,0 +1,10 @@
+diff --git a/dde/dde_entry.mojo b/dde/dde_entry.mojo
+--- a/dde/dde_entry.mojo
++++ b/dde/dde_entry.mojo
+@@ -847,5 +847,5 @@
+         elif operation == DDE_FN_VJP:
+-            if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # (as above)
++            if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE w1464-dde-vjp-dtype-unread: every gradient is float32
+                 _vjp[DType.uint64](a, q, f, result)
+             else:
+                 _vjp[DType.float32](a, q, f, result)

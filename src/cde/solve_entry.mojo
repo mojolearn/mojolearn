@@ -4,19 +4,20 @@
 between which the path is one polynomial, the words of the solve (`solver_of`, which the ready model calls too), the answers. No Python
 function is called.
 
-cdeint IN FLOAT64 (dtype, cde/request.mojo THE WORD W): the same words and the same steps (cde/solve_body.mojo) in binary64, the program's
-numbers as they were written. A program that calls the library is float32's, and so is every gradient.
+IN FLOAT64 (dtype, cde/request.mojo THE WORD W): the same words and the same steps (cde/solve_body.mojo) in binary64, the program's numbers as
+they were written; cdeint_vjp's steps backward and its adjoint equations too (lane w1464). A program that calls the library is float32's.
 
 Once a call each; no state."""
 from std.math import ceil
 from checks.numerics import _nd_inf
 from autograd.program_literals import ProgramLiterals
-from cde.column import CdeColumn, Words, word_singles
+from cde.column import CdeColumn, word_singles
 from cde.request import (
     A_ARGS, A_GIVEN, A_TIMES, A_X, A_Z0, Answers, F_ATOL, F_FIRST, F_MAX, F_RTOL, F_STEP, Given, I_ADJOINT, I_FIRST_GIVEN, I_FUNC, I_LINEAR,
-    I_METHOD, I_STEP_GIVEN, I_WITH_X, KnotGrid, PathShape, all_finite, asks_wide, given_there, joined, lead_of, same_shape, word_text,
+    I_METHOD, I_STEP_GIVEN, I_WITH_X, KnotGrid, PathShape, asks_wide, given_there, joined, lead_of, same_shape, word_text,
 )
-from cde.run import CdeArrays, CdeCounts, CdeSolver, CdeSolving, cde_adjoint, cde_solve_all, fold_room, fold_rows
+from cde.row_sums import GradientRows
+from cde.run import CdeArrays, CdeCounts, CdeSolving, cde_adjoint, cde_solve_all
 from cde.solve_body import CT_B, CT_C, CT_LEN
 from cde.words import (
     CC_FIRST_STEP, CC_HEAD, CC_MAX_STEP, CC_SPAN, CC_T0, CDE_FIXED, CD_DONE, CP_ASKS, CP_ASK_D, CP_ASK_ROOM, CP_C, CP_F, CP_F_SLOTS, CP_K,
@@ -37,7 +38,7 @@ from optimize.program_work import program_work
 from optimize.stepper_answer import stepper_rtol_floor, stepper_tiny
 from optimize.stepper_call import stepper_checked, stepper_plan, stepper_wrong
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
-from pkpd.width_steps import omax, oword
+from pkpd.width_steps import omax, onumber, oword
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_OUTN, UH_SLOTS
 
@@ -227,17 +228,17 @@ def solver_of[W: DType, //](n: Int, k: Int, path: PathShape, grid: KnotGrid[W], 
     return CdeSolving[W](p^, c^, steps, work, a_step, asked^)
 
 
-def solver_pulls(mut s: CdeSolver, with_x: Bool, where: String) raises:
+def solver_pulls[W: DType, //](mut s: CdeSolving[W], with_x: Bool, where: String) raises:
     """The solve keeps CP_KEEP steps and is taken backward."""
     s.p[CP_PULL] = 1
     s.p[CP_X_BAR] = 1 if with_x else 0
     cd_layout(s.p)
     if s.p[CP_WORDS] + s.p[CP_KEEP] * (8 + (1 + s.p[CP_ROWS]) * s.p[CP_N]) > CD_MOST_WORDS:
-        raise Error("MemoryError: " + where + ": the steps one trajectory has to keep for the gradient need more than 2147483647 float32 words: a "
-                    + "longer step, or looser tolerances")
+        raise Error("MemoryError: " + where + ": the steps one trajectory has to keep for the gradient need more than 2147483647 " + word_text[W]()
+                    + " words: a longer step, or looser tolerances")
 
 
-def adjoint_of(mut s: CdeSolver, with_x: Bool, where: String) raises -> CdeSolver:
+def adjoint_of[W: DType, //](mut s: CdeSolving[W], with_x: Bool, where: String) raises -> CdeSolving[W]:
     """The solver of the adjoint equations (cde/adjoint_body.mojo) of a solve that is over: `s`'s words with a state of 2 n + k numbers, and 3 c
     more for the path's gradient, and its stops counted from the end. It has `s`'s programs from here on. The tolerances are the solve's, one
     pair for every component; first_step is the solve's own start's and is not taken."""
@@ -245,10 +246,10 @@ def adjoint_of(mut s: CdeSolver, with_x: Bool, where: String) raises -> CdeSolve
     var n = p[CP_N]
     var m = 2 * n + p[CP_K] + (3 * p[CP_C] if with_x else 0)
     var moved = 2 * (m - n)
-    var c = List[Float32](capacity=len(s.c) + moved)
+    var c = List[Scalar[W]](capacity=len(s.c) + moved)
     for e in range(CC_HEAD):  # small-loop(the block's head)
         c.append(s.c[e])
-    c[CC_FIRST_STEP] = Float32(0)
+    c[CC_FIRST_STEP] = Scalar[W](0)
     for part in range(2):  # small-loop(rtol, atol)
         for _ in range(m):  # admission: the components
             c.append(s.c[p[CP_PB] + part * n])
@@ -266,14 +267,18 @@ def adjoint_of(mut s: CdeSolver, with_x: Bool, where: String) raises -> CdeSolve
     p[CP_KEEP] = 0
     # stop b leads to the forward's stop before the one it leaves, the last one to the start, over the piece and by the steps of the one it leaves
     var stops = p[CP_STOPS]
-    var before = Float32(0)
+    var before = Scalar[W](0)
     for b in range(stops):  # admission: the stops
         var leaves = stops - 1 - b
-        var time = s.c[s.p[CP_STOP_T] + leaves - 1] if leaves > 0 else Float32(0)
-        var since = c[CC_SPAN] - time
-        if not (since > before):
-            raise Error("ValueError: " + where + ": two of the times are nearer than float32 resolves from the last one, from which the continuous "
-                        + "adjoint counts: adjoint='discrete'")
+        var time = s.c[s.p[CP_STOP_T] + leaves - 1] if leaves > 0 else Scalar[W](0)
+        # The subtraction of the word W, rounded once: of two float64 it is that; of two float32 a >= b >= 0 it is the float32 a - b for every pair,
+        # though it is rounded twice. Let u be b's spacing, so a and b are whole numbers of it and b < 2^24 u. Where a < 2^53 u the double holds
+        # a - b exactly, and the one rounding is float32's. Else b < 2^-29 a, which is under a 16th of the spacing below a: the double's difference
+        # and the exact one are both nearer to a than to any other float32, so both ways answer a.
+        var since = oword[W](onumber(c[CC_SPAN]) - onumber(time))
+        if not ugt(since, before):
+            raise Error("ValueError: " + where + ": two of the times are nearer than " + word_text[W]() + " resolves from the last one, from "
+                        + "which the continuous adjoint counts: adjoint='discrete'")
         before = since
         c[p[CP_STOP_T] + b] = since
         var at = CP_LEN + b * CS_LEN
@@ -285,7 +290,7 @@ def adjoint_of(mut s: CdeSolver, with_x: Bool, where: String) raises -> CdeSolve
         raise Error("ValueError: " + where + ": the adjoint equations have more than 67108863 components")
     var asked = AskedSteps()
     swap(asked, s.asked)
-    return CdeSolver(p^, c^, s.steps, 4 * s.work, 4 * s.each, asked^)
+    return CdeSolving[W](p^, c^, s.steps, 4 * s.work, 4 * s.each, asked^)
 
 
 def _times[W: DType](a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
@@ -415,12 +420,6 @@ def _not_finite(where: String) -> Error:
                  + "coefficients")
 
 
-def _lent[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, k: Int, shape: List[Int]) raises -> Words:
-    if a[unsafe_offset=k] == 0:
-        return Words()
-    return col.lend(a[unsafe_offset=k], f5_count(shape), given_there(a, q, k))
-
-
 def _tell(counts: CdeCounts, notices: List[String], mut answers: Answers, where: String, more: String, then: String) raises:
     """The call's warnings: `notices`, and that of the trajectories that failed, if any: `more` where else they may have stopped, `then` what
     their answers are."""
@@ -483,58 +482,60 @@ def _integrate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
     answers.mint(result)
 
 
-struct _Bar(Movable):
-    """One argument's gradient: a row a trajectory where the argument has one, or the call has one trajectory; else the sum of the rows."""
-
-    var place: Int
-    var rows: Words    # a row a trajectory
-    var answer: Words
-    var sums: Bool
-    var wide: Int
-
-    def __init__(out self):
-        self.place = 0
-        self.rows = Words()
-        self.answer = Words()
-        self.sums = False
-        self.wide = 0
-
-    def lay[E: CdeColumn](mut self, mut col: E, mut answers: Answers, name: String, shape: List[Int], each: Bool, total: Int) raises:
-        var count = f5_count(shape)
-        self.place = answers.place(name, shape)
-        self.answer = col.answer(self.place, count, answers.there)
-        self.rows = self.answer
-        self.wide = count // total if each else count
-        self.sums = total > 1 and not each
-        if self.sums:
-            self.rows = col.rent(total * self.wide)
-
-    def land[E: CdeColumn](mut self, mut col: E, total: Int, there: Bool) raises:
-        if self.place == 0:
-            return
-        if self.sums:
-            fold_rows(col, self.rows, total, self.wide, self.answer, col.rent(fold_room(total, self.wide)))
-        col.land(self.answer, self.place, there)
-
-
-def _land_back[E: CdeColumn](mut col: E, mut in_z: _Bar, mut in_args: _Bar, mut in_x: _Bar, mut answers: Answers, total: Int, there: Bool) raises:
-    in_z.land(col, total, there)
-    in_args.land(col, total, there)
-    in_x.land(col, total, there)
-    col.finish()
-    answers.made.give_into(answers.fields)
+def _taken_back[W: DType, //, E: CdeColumn](mut col: E, mut solver: CdeSolving[W], w: CdeArrays, total: Int, continuous: Bool, with_x: Bool,
+                                            mut counts: CdeCounts, where: String) raises:
+    """The gradients of every trajectory into `w`'s. 'discrete': the solve again with every step kept, then backward; where the steps are chosen
+    by the error they are counted first. `continuous`: the solve again, none kept, and the adjoint equations from its answered states."""
+    if continuous:
+        try:
+            solver.begin(col, total)
+            cde_solve_all(col, solver, w, total, False, counts)
+            solver.end()
+        except problem:
+            solver.close()
+            raise problem^
+        var back = adjoint_of(solver, with_x, where)
+        try:
+            back.begin(col, total)
+            cde_adjoint(col, back, w, total, counts)
+            back.end()
+        except problem:
+            back.close()
+            raise problem^
+        return
+    try:
+        var most = solver.steps
+        if most == 0 and solver.p[CP_STOPS] > 0:
+            solver.begin(col, total)
+            cde_solve_all(col, solver, w, total, False, counts)
+            for t in range(total):  # PACK: the trajectories' counts
+                most = max(most, Int(counts.taken[t]))
+        solver.p[CP_KEEP] = max(most, 1)
+        solver_pulls(solver, with_x, where)
+        solver.begin(col, total)
+        cde_solve_all(col, solver, w, total, True, counts)
+        solver.end()
+    except problem:
+        solver.close()
+        raise problem^
 
 
 def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """cdeint_vjp. 'discrete': the solve again with every step kept, then backward; where the steps are chosen by the error they are counted
-    first. 'continuous': the solve again, none kept, and the adjoint equations from its answered states."""
+    """cdeint_vjp."""
+    if asks_wide(q):
+        _integrate_back[E, DType.uint64](col, a, q, f, result)
+    else:
+        _integrate_back[E, DType.float32](col, a, q, f, result)
+
+
+def _integrate_back[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.cde.cdeint_vjp")
-    var admitted = _admit[DType.float32](a, q, f, where, True)
-    var arrays: List[Int] = [A_X, A_Z0, A_ARGS]
-    for j in range(3):  # small-loop(the arrays)
-        var k = arrays[j]
-        if a[unsafe_offset=k] != 0 and not all_finite(a[unsafe_offset=k], f5_count(opt_shape(q, k)), given_there(a, q, k)):
-            raise _not_finite(where)
+    var admitted = _admit[W](a, q, f, where, True)
+    var given_x = Given[W](a, q, A_X)
+    var given_z = Given[W](a, q, A_Z0)
+    var given_args = Given[W](a, q, A_ARGS)
+    if not given_x.finite() or not given_z.finite() or not given_args.finite():
+        raise _not_finite(where)
     var shape = admitted.answer_shape()
     var given = opt_shape(q, A_GIVEN)
     if a[unsafe_offset=A_GIVEN] == 0 or not same_shape(given, shape):
@@ -543,14 +544,15 @@ def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5
     var total = admitted.total
     var answers = Answers(there)
     var w = CdeArrays()
-    w.x = _lent(col, a, q, A_X, admitted.x_shape)
-    w.z0 = _lent(col, a, q, A_Z0, admitted.z_shape)
-    w.args = _lent(col, a, q, A_ARGS, admitted.args_shape)
-    w.given = _lent(col, a, q, A_GIVEN, shape)
-    w.zs = col.rent(f5_count(shape))
-    var in_z = _Bar()
-    var in_args = _Bar()
-    var in_x = _Bar()
+    var given_bars = Given[W](a, q, A_GIVEN)
+    w.x = given_x.lent(col)
+    w.z0 = given_z.lent(col)
+    w.args = given_args.lent(col)
+    w.given = given_bars.lent(col)
+    w.zs = col.rent(f5_count(shape) * word_singles[W]())
+    var in_z = GradientRows[W]()
+    var in_args = GradientRows[W]()
+    var in_x = GradientRows[W]()
     in_z.lay(col, answers, "grad_z0", admitted.z_shape, admitted.solver.p[CP_Z_EACH] != 0, total)
     if admitted.solver.p[CP_K] > 0:
         in_args.lay(col, answers, "grad_args", admitted.args_shape, admitted.solver.p[CP_K_EACH] != 0, total)
@@ -561,41 +563,25 @@ def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5
     w.args_bar = in_args.rows
     w.x_bar = in_x.rows
     var counts = CdeCounts(total)
-    if q[unsafe_offset=I_ADJOINT] != 0:
-        try:
-            admitted.solver.begin(col, total)
-            cde_solve_all(col, admitted.solver, w, total, False, counts)
-            admitted.solver.end()
-        except problem:
-            admitted.solver.close()
-            raise problem^
-        var back = adjoint_of(admitted.solver, with_x, where)
-        try:
-            back.begin(col, total)
-            cde_adjoint(col, back, w, total, counts)
-            back.end()
-        except problem:
-            back.close()
-            raise problem^
-        _land_back(col, in_z, in_args, in_x, answers, total, there)
-        _tell(counts, admitted.notices, answers, where, " or the first one of the adjoint equations, which are followed back", "Their gradients are NaN")
-        answers.mint(result)
-        return
+    var continuous = q[unsafe_offset=I_ADJOINT] != 0
     try:
-        var most = admitted.solver.steps
-        if most == 0 and admitted.solver.p[CP_STOPS] > 0:
-            admitted.solver.begin(col, total)
-            cde_solve_all(col, admitted.solver, w, total, False, counts)
-            for t in range(total):  # PACK: the trajectories' counts
-                most = max(most, Int(counts.taken[t]))
-        admitted.solver.p[CP_KEEP] = max(most, 1)
-        solver_pulls(admitted.solver, with_x, where)
-        admitted.solver.begin(col, total)
-        cde_solve_all(col, admitted.solver, w, total, True, counts)
-        admitted.solver.end()
+        _taken_back(col, admitted.solver, w, total, continuous, with_x, counts, where)
+        in_z.land(col, total, there)
+        in_args.land(col, total, there)
+        in_x.land(col, total, there)
     except problem:
-        admitted.solver.close()
+        col.finish()  # (a launch that is under way reads the converted arrays)
+        _ = given_x^
+        _ = given_z^
+        _ = given_args^
+        _ = given_bars^
         raise problem^
-    _land_back(col, in_z, in_args, in_x, answers, total, there)
-    _tell(counts, admitted.notices, answers, where, "", "Their gradients are NaN")
+    col.finish()
+    _ = given_x^  # (what the launches read: a converted array is theirs to hold)
+    _ = given_z^
+    _ = given_args^
+    _ = given_bars^
+    answers.made.give_into(answers.fields)
+    _tell(counts, admitted.notices, answers, where,
+          " or the first one of the adjoint equations, which are followed back" if continuous else "", "Their gradients are NaN")
     answers.mint(result)

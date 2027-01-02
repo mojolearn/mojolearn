@@ -169,6 +169,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_PG_OPTIMIZER, _SOP_PG_STATE_DICT, _SOP_PG_LOAD_STATE_DICT,
 )
 from autograd.autograd_ops_frontend_run import _SOP_UPLOAD  # lane doors-device (P13)
+from autograd.autograd_ops_frontend_run import _SOP_TO  # lane w1456: the cast to and from float64
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
 from autograd.session_op_admit import session_embedding_options, session_take_flat  # lane w642 (N4, N5)
 # lane P1c2: DistributedProgram (kind 5) / PartitionedProgram (kind 6), and (rt4r2-rest) the program states' by-name
@@ -273,6 +274,23 @@ def _download_into[E: Exec & Movable & Deinitable](
     # 3: the int32 word 4 read back as the float32 of its bits, 0). One flag read
     var ids = not gradient and s.holds_ids(h)
     var at = sink.dst(0)
+    if s.wide_live > 0 and s.holds_wide(h):
+        # lane w1456: a float64 tensor's values, and its gradient's, are float64 numbers: the tensor's words as they lie
+        # (two a number) are the array's bytes, in the array's own shape: into the caller's dst when it is a float64
+        # one, else a RESULT field, as an ids tensor's. One Int compare a read-back of every other session
+        if at != 0 and (sink.dst_dtype(0) & MEMBER_DTYPE_MASK) == MEMBER_F64:
+            if gradient:
+                s.gradient_into(h, FP(unsafe_from_address=at))
+            else:
+                s.download(h, FP(unsafe_from_address=at))
+            return
+        var wide_data = List[UInt8](length=4 * sh.count(), fill=0)
+        if gradient:
+            s.gradient_into(h, FP(unsafe_from_address=Int(wide_data.unsafe_ptr())))
+        else:
+            s.download(h, FP(unsafe_from_address=Int(wide_data.unsafe_ptr())))
+        sink.put_field(_shape_field("array", s.array_shape(h), wide_data^, MEMBER_F64))
+        return
     if at != 0 and not ids and (sink.dst_dtype(0) & MEMBER_DTYPE_MASK) == MEMBER_F32:
         if gradient:
             s.gradient_into(h, FP(unsafe_from_address=at))
@@ -1249,8 +1267,26 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         var requires_grad = False
         if query == _SOP_TENSOR:
             requires_grad = a.truthy(0)
+            if not a.nil(1):
+                # lane w1456: (x, requires_grad=False, dtype=None), torch.tensor's dtype: 'float64' makes a tensor of
+                # float64 numbers (the array's own bytes where it is float64), None and 'float32' the float32 one. One
+                # read of one word a call of Session.tensor
+                var dtype = a.word(1)
+                if dtype == "float64":
+                    sink.put_int(0, "result", s[].upload_wide(input.src, input.shape, requires_grad))
+                    _ = input^
+                    return
+                if dtype != "float32":
+                    raise Error("TypeError: tensor: dtype must be None, 'float32' or 'float64', got '" + dtype + "'")
         sink.put_int(0, "result", session_input_tensor(s[], input, as_ids, query == _SOP_STATE, requires_grad))
         _ = input^
+        return
+    if query == _SOP_TO:
+        # lane w1456: (input, dtype), the cast between a float32 tensor and a float64 one (torch.Tensor.to(dtype))
+        var width = a.word(1)
+        if width != "float64" and width != "float32":
+            raise Error("TypeError: to: dtype must be 'float64' or 'float32', got '" + width + "'")
+        sink.put_int(0, "result", s[].wide_cast(session_h(a, 0, "input"), width == "float64"))
         return
     if query == _SOP_UPLOAD:
         # lane doors-device (P13): Session.upload(x, a): the host array `a` (the block's first) written into tensor x's
@@ -1262,7 +1298,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         sink.put_int(0, "result", h)
         return
     if query == _SOP_SHAPE:
-        var sh = s[].shape_nd(session_h(a, 0))
+        var sh = s[].array_shape(session_h(a, 0))  # (lane w1456: a float64 tensor's shape is its array's)
         var dims = List[Int64](capacity=sh.ndim)
         for k in range(sh.ndim):  # small-loop(sh.ndim: tensor rank): shape metadata
             dims.append(Int64(sh.d[k]))

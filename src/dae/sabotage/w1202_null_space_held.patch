@@ -1,8 +1,8 @@
 diff --git a/dae/start_body.mojo b/dae/start_body.mojo
 --- a/dae/start_body.mojo
 +++ b/dae/start_body.mojo
-@@ -330,7 +330,7 @@
-         dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
+@@ -432,7 +432,7 @@
+         dae_load_args[IMPLICIT, W](prm, spec, n, ws, P.r)
      for e in range(count):
          ws[unsafe_offset=theta + e] = args_bar[unsafe_offset=e]
 -    for visit in range(0 if moves else 1, 3 if moves else 2):  # driver-loop: over what was given, the pair, what was given again

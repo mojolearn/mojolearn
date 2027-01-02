@@ -1,0 +1,8 @@
+diff --git a/spectral/krylov.mojo b/spectral/krylov.mojo
+--- a/spectral/krylov.mojo
++++ b/spectral/krylov.mojo
+@@ -370,3 +370,3 @@
+     ask.x0.k += k
+-    ask.atol = tf_ldexp(ask.atol, k)
++    ask.atol = tf_ldexp(ask.atol, 0)  # SABOTAGE (w1472-tolerance-kept)
+     return k

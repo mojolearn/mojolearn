@@ -14,6 +14,7 @@ addresses, 166 ints and what a named form reads of them. Behind them:
     272 preconditioner_program (handles; 0: none), 273 element (1: 'DG'), 274 fields_on (0: None, 1 cells, 2 nodes), 275 linear_solver, 276
     preconditioner, 277 maxiter, 278 linear_maxiter, 279 method, 280 the path's bytes, 281 the file's format, 282 edge (1: 'newest')
   floats: 0 rtol, 1 atol, 2 xtol, 3 linear_rtol, 4 theta
+  int 165, dtype, says the word of the numbers of 14 to 20, 22 and 23 too, the ways back 17, 19 and 23 among them
 THE RESULT: a RESULT the operation mints. CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.fn_entry_kit import FnIntPtr
 from core.fn_f5_shared import F5FloatPtr
@@ -21,11 +22,12 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from fem.estimate import estimate_error, mark_cells
 from fem.evaluate import evaluate, evaluate_vjp
-from fem.fem_entry import fem_named_call
+from fem.fem_entry import _Q_DTYPE, fem_named_call
 from fem.form_entry import assemble_jacobian, assemble_residual, residual_jvp, residual_vjp
 from fem.mesh_file import read_mesh, write_mesh
 from fem.refine import refine
 from fem.solve import solve, solve_vjp
+from optimize.stepper_call import STEPPER_FLOAT64
 
 comptime FEM_FN_ABI = "mojolearn.fem.functions.v2"
 comptime FEM_FN_OPERATION_COUNT = 26
@@ -44,29 +46,36 @@ def _answered(operation: Int, a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises ->
         return refine(a, q)
     if operation < _NAMED:
         return fem_named_call(operation, a, q)
-    if operation == 14:
-        return assemble_residual(a, q)
-    if operation == 15:
-        return assemble_jacobian(a, q)
-    if operation == 16:
-        return residual_jvp(a, q)
-    if operation == 17:
-        return residual_vjp(a, q)
-    if operation == 18:
-        return solve(a, q, f)
-    if operation == 19:
-        return solve_vjp(a, q, f)
-    if operation == 20:
-        return estimate_error(a, q)
     if operation == 21:
         return mark_cells(a, q, f)
-    if operation == 22:
-        return evaluate(a, q)
-    if operation == 23:
-        return evaluate_vjp(a, q)
     if operation == 24:
         return read_mesh(a, q)
-    return write_mesh(a, q)
+    if operation == 25:
+        return write_mesh(a, q)
+    if q[unsafe_offset=_Q_DTYPE] == STEPPER_FLOAT64:
+        return _with_dtype[DType.uint64](operation, a, q, f)
+    return _with_dtype[DType.float32](operation, a, q, f)
+
+
+def _with_dtype[W: DType](operation: Int, a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
+    """An operation of a form given as programs whose numbers are of the word W (fem/run.mojo)."""
+    if operation == 14:
+        return assemble_residual[W](a, q)
+    if operation == 15:
+        return assemble_jacobian[W](a, q)
+    if operation == 16:
+        return residual_jvp[W](a, q)
+    if operation == 17:
+        return residual_vjp[W](a, q)
+    if operation == 18:
+        return solve[W](a, q, f)
+    if operation == 19:
+        return solve_vjp[W](a, q, f)
+    if operation == 20:
+        return estimate_error[W](a, q)
+    if operation == 22:
+        return evaluate[W](a, q)
+    return evaluate_vjp[W](a, q)
 
 
 def fem_fn_entry_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,

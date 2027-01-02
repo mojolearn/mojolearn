@@ -957,17 +957,19 @@ def carried_text(table):
 
 def failed_peaks(path):
     """{unit: the GiB its FAILED compile reached} of a build's peaks.tsv (a lower bound of what the unit needs): the
-    sixth column `fold_failed_peaks` keeps, else the third."""
+    column `fold_failed_peaks` adds, else the third."""
     try:
-        lines = Path(path).read_text().splitlines()[1:]
+        lines = Path(path).read_text().splitlines()
     except (OSError, UnicodeDecodeError):
         return {}
     out = {}
-    for line in lines:
+    names = lines[0].split("\t") if lines else []
+    folded = names.index("failed_peak_gib") if "failed_peak_gib" in names else len(names)
+    for line in lines[1:]:
         cols = line.split("\t")
         try:
             if int(cols[4]) != 0:
-                out[cols[0]] = float(cols[5] if len(cols) > 5 else cols[2])
+                out[cols[0]] = float(cols[folded] if len(cols) > folded else cols[2])
         except (IndexError, ValueError):
             continue
     return out
@@ -1004,7 +1006,8 @@ def fold_failed_peaks(path) -> int:
     trees failed at 0.6 GiB, estimated 7.0), so a unit whose only measurement was a failure was admitted at that peak
     and could over-fill the box when it compiled for real. This rewrites, in place, each row whose rc is not 0 to the
     larger of its peak and its est_gib (the reservation that build planned for it: the estimate, or an earlier good
-    peak), keeping the measured peak in a sixth column (failed_peak_gib) so nothing measured is lost. Rows of good
+    peak), keeping the measured peak in a last column (failed_peak_gib: the sixth of a table without the `kind` column
+    of tools/ops/compile_outcome.py, else the seventh) so nothing measured is lost. Rows of good
     compiles, and a row already folded, are kept byte for byte. Returns the rows changed (0 when the file is absent or
     unreadable: it fails soft, as the history does).
 
@@ -1020,10 +1023,11 @@ def fold_failed_peaks(path) -> int:
     except (OSError, UnicodeDecodeError):
         return 0
     out, changed = [], 0
+    width = 6 if lines and "kind" in lines[0].split("\t") else 5
     for i, line in enumerate(lines):
         cols = line.split("\t")
-        if i == 0 or len(cols) < 5 or len(cols) > 5:
-            out.append(line)   # the header, a row of another form, or a row already folded (six columns)
+        if i == 0 or len(cols) != width:
+            out.append(line)   # the header, a row of another form, or a row already folded (one column more)
             continue
         try:
             peak, est, rc = float(cols[2]), float(cols[3]), int(cols[4])
@@ -1033,7 +1037,7 @@ def fold_failed_peaks(path) -> int:
         if rc == 0 or peak >= est:
             out.append(line)
             continue
-        out.append("\t".join(cols[:2] + ["%.2f" % est] + cols[3:5] + ["%.2f" % peak]))
+        out.append("\t".join(cols[:2] + ["%.2f" % est] + cols[3:width] + ["%.2f" % peak]))
         changed += 1
     if not changed:
         return 0
@@ -1861,7 +1865,8 @@ def unit_text(used, wait_s, size):
     """The tail of a unit's line after `(est N)`: " user=665s sys=32s real=698s wait=0s bytes=123456". `used`: `usage`'s
     account (a field it could not read is left out); `wait_s`: the seconds the unit waited for its turn, its memory and
     a worker (it was queued when the compiles began, so this is also when it started); `size`: the library's bytes, -1
-    when it was not written."""
+    when it was not written. Last, for a unit that did not compile, `kind=<what it was>` (tools/ops/compile_outcome.py),
+    from `used`["kind"]."""
     parts = []
     for key in ("user", "sys", "real"):
         value = (used or {}).get(key + "_s", -1.0)
@@ -1871,6 +1876,8 @@ def unit_text(used, wait_s, size):
         parts.append("wait=%ds" % round(wait_s))
     if size is not None and size >= 0:
         parts.append("bytes=%d" % size)
+    if (used or {}).get("kind", "compiled") != "compiled":
+        parts.append("kind=%s" % used["kind"])
     return "".join(" " + p for p in parts)
 
 

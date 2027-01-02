@@ -57,7 +57,6 @@ from std.memory import unsafe_memcpy
 from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dw, dv
 from core.device_lent import LentAnswers, device_words_copy
 from core.device_write import DEVICE_ARRAY_BIT
-from core.entry_table import EntryRef
 from core.float_text import decimal_float64
 from core.fn_entry_kit import (
     FnF32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_numbers, fn_shape_text, fn_text, FnArray, FN_F32, FN_F64,
@@ -97,9 +96,7 @@ from decomposition.sparse_sides import (
 )
 from decomposition.sparse_solution import solved_sparse_there
 from decomposition.sparse_spectral_run import singular_value
-from decomposition.sparse_factor_handle import (
-    FACTOR_FREE, factor_attached, factor_freed, factor_given, factor_holder, factor_taken,
-)
+from decomposition.sparse_factor_handle import factor_attached, factor_given, factor_holder, factor_taken
 from decomposition.sparse_square_run import FactorPlan, SquareSolver, factor_solve_there
 from decomposition.sparse_work_cells import FD_LEAST, FD_MOST
 from decomposition.sparse_work_run import (
@@ -1367,9 +1364,6 @@ def sparse_direct_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
                                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.sparse.direct.v1" on the column DEVICE names (module note)."""
     try:
-        if operation == FACTOR_FREE and np == 1 and pp != 0:  # (a RESULT of splu ends: core/result_store.mojo `result_drop`)
-            factor_freed[DEVICE](FnIntPtr(unsafe_from_address=pp)[])
-            return 0
         if (na != SD_ADDRESSES or np != SD_INTS or nf != SD_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.sparse.linalg direct entry: the request layout differs")
         if operation < 0 or operation >= SD_OPERATION_COUNT:
@@ -1379,7 +1373,7 @@ def sparse_direct_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
                      FnF64Ptr(unsafe_from_address=ff), fields)
         var minted = fields.mint()
         if operation >= SD_SPLU and operation <= SD_FACTORIZED:
-            factor_attached[DEVICE](minted, EntryRef(sparse_direct_fn_v1[DEVICE], 0))  # (its free alone is called through it)
+            factor_attached[DEVICE](minted)
         FnIntPtr(unsafe_from_address=result)[] = minted
         return 0
     except error:

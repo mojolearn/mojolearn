@@ -34,8 +34,8 @@ again, twice) and one in `sd_pull`; no load, store, call or launch.
 
 FLOAT64 (lane S10b): `sd_solve` over the word W, a binary64 in 64 bits, on a path of 2^48 ticks (sde/brownian.mojo). A step that does not
 end on a time of ts ends on a multiple of 2^24 of them, the float32 path's ticks (`_even`): a step between two such asks the path for as
-few pieces as there, and every length is the exact one of its ticks. No state is kept: the gradient is float32's."""
-from checks.numerics import _nd_nan
+few pieces as there, and every length is the exact one of its ticks. Its gradient (lane w1464) is the same pass backward over that word; a kept
+tick is two ints (sde/words.mojo THE TICKS)."""
 from core.width_words import uabs, ueq, ugt, ule, ult, unan, upos_inf
 from optimize.asked_step_cells import step_asked, step_report, step_run_begins, step_taken  # lane w1253
 from optimize.stepper_field import stepper_args
@@ -69,6 +69,17 @@ def _even(tick: Int, end: Int) -> Int:
 
 
 @always_inline
+def sd_planned_end[W: DType](begin: Int, goal: Int, steps: Int, inside: Int, tick: Int) -> Int:
+    """Where fixed step `inside` of the `steps` between the ticks `begin` and `goal` ends, of a path that stands at `tick` in it (module note)."""
+    comptime if W == DType.uint64:  # (the product of a count and 2^48 ticks: its quotient and its rest apart)
+        var each = (goal - begin) // steps
+        var end = begin + (inside + 1) * each + ((inside + 1) * ((goal - begin) - each * steps)) // steps
+        return end if inside + 1 == steps else _even(tick, end)
+    else:
+        return begin + ((inside + 1) * (goal - begin)) // steps
+
+
+@always_inline
 def _error[W: DType](prm: WPtr[W], ws: WPtr[W], P: SdPlace) -> Scalar[W]:
     """The halved step's distance from the undivided one, over the tolerance (module note)."""
     var total = Scalar[W](0)
@@ -96,11 +107,11 @@ def _factor[W: DType](prm: WPtr[W], error: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def _keep(ws: UF32P, iw: IPtr, ticks_kept: IPtr, P: SdPlace, src: Int, tick: Int):
+def _keep[W: DType](ws: WPtr[W], iw: IPtr, ticks_kept: IPtr, P: SdPlace, src: Int, tick: Int):
     """One more state of the forward pass, and its tick. With a stride (lane w1224; THE KEPT STATES, below) every tick is
     kept and every `stride`-th state; a call without one pays the one compare."""
     var row = Int(iw[unsafe_offset=IS_ROWS])
-    ticks_kept[unsafe_offset=row] = Int32(tick)
+    ticks_to[W](ticks_kept, row * tick_ints[W](), row * tick_ints[W]() + 1, tick)
     iw[unsafe_offset=IS_ROWS] = Int32(row + 1)
     var slot = row
     if P.stride != 1:
@@ -111,10 +122,14 @@ def _keep(ws: UF32P, iw: IPtr, ticks_kept: IPtr, P: SdPlace, src: Int, tick: Int
         ws[unsafe_offset=P.kept + slot * P.d + i] = ws[unsafe_offset=src + i]
 
 
-def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, ticks_kept: IPtr, ys: WPtr[W],
-                                                           path: Int, start: Bool, tape: Int = 0, tapes: Int = 1):
-    """Path `path`'s next SP_LAUNCH steps. y0, `ws`, `iw` and `ticks_kept` (SP_KEEP ints) are the path's own; ys is the
+def sd_solve[ASKS: Bool = False, W: DType = DType.float32, KEEPS: Bool = True](
+    y0: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, ticks_kept: IPtr, ys: WPtr[W], path: Int, start: Bool, tape: Int = 0,
+    tapes: Int = 1):
+    """Path `path`'s next SP_LAUNCH steps. y0, `ws`, `iw` and `ticks_kept` (SP_KEEP ticks) are the path's own; ys is the
     whole answer, (times, paths, d).
+
+    KEEPS False (audit w1464a): a call that keeps no state, known before its first launch: the instance asks it nowhere. float32 has one
+    instance for both, which reads SP_KEEP; a float64 call has one each (sde/sde_entry.mojo `_run`).
 
     ASKS (lane w1253; optimize/asked_step_cells.mojo): f and g call the library; the path's tape is the `tape`-th of `tapes`.
     The step run again with its answers is ONE TRIAL of a step: until its end nothing of the path is changed but the words
@@ -133,7 +148,7 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
     var grid = spec.unsafe_offset(SP_HEAD)
     var adaptive = sp(spec, SP_ADAPT) != 0
     var least = ticks_of[W](spec, SP_LEAST, SP_LEAST_HIGH)
-    var most_kept = 0 if WIDE else sp(spec, SP_KEEP)
+    var most_kept = sp(spec, SP_KEEP) if KEEPS else 0
     if start:
         for k in range(path_ints[W]()):  # small-loop(the path's ints)
             iw[unsafe_offset=k] = Int32(0)
@@ -146,9 +161,9 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
         for i in range(d):
             ws[unsafe_offset=P.y + i] = y0[unsafe_offset=i]
             ys[unsafe_offset=path * d + i] = y0[unsafe_offset=i]
-        comptime if not WIDE:
+        comptime if KEEPS:
             if most_kept > 0:
-                _keep(rebind[UF32P](ws), iw, ticks_kept, P, P.y, 0)
+                _keep[W](ws, iw, ticks_kept, P, P.y, 0)
     if Int(iw[unsafe_offset=IS_STATE]) != SD_RUNNING:
         comptime if ASKS:
             step_report(rebind[UF32P](ws.unsafe_offset(P.scr_f)), iw.unsafe_offset(IS_LEN))  # (it asked nothing)
@@ -169,16 +184,9 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
                 if tick + ticks < goal:
                     ticks = _even(tick, tick + ticks) - tick
         else:
-            var begin = tick_at[W](grid, segment)
-            var steps = sp(grid, tick_ints[W]() * (last + 1) + segment)
-            comptime if WIDE:  # (the product of a count and 2^48 ticks: its quotient and its rest apart)
-                var each = (goal - begin) // steps
-                var end = begin + (inside + 1) * each + ((inside + 1) * ((goal - begin) - each * steps)) // steps
-                ticks = (end if inside + 1 == steps else _even(tick, end)) - tick
-            else:
-                ticks = begin + ((inside + 1) * (goal - begin)) // steps - tick
+            ticks = sd_planned_end[W](tick_at[W](grid, segment), goal, sp(grid, tick_ints[W]() * (last + 1) + segment), inside, tick) - tick
         var halved = adaptive and ticks > 1
-        if most_kept > 0 and Int(iw[unsafe_offset=IS_ROWS]) + 2 > most_kept + (0 if halved else 1):
+        if KEEPS and most_kept > 0 and Int(iw[unsafe_offset=IS_ROWS]) + 2 > most_kept + (0 if halved else 1):
             state = SD_FULL
             break
         var middle = ticks // 2
@@ -206,11 +214,11 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
                     break
                 iw[unsafe_offset=IS_FLOOR] += Int32(1)
             wanted = max(wanted, next) if cut else next
-        comptime if not WIDE:
+        comptime if KEEPS:
             if most_kept > 0:
                 if halved:
-                    _keep(rebind[UF32P](ws), iw, ticks_kept, P, P.half, tick + middle)
-                _keep(rebind[UF32P](ws), iw, ticks_kept, P, ends, tick + ticks)
+                    _keep[W](ws, iw, ticks_kept, P, P.half, tick + middle)
+                _keep[W](ws, iw, ticks_kept, P, ends, tick + ticks)
         for i in range(d):
             ws[unsafe_offset=P.y + i] = ws[unsafe_offset=ends + i]
         iw[unsafe_offset=IS_TAKEN] += Int32(1)
@@ -238,8 +246,9 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
         step_report(rebind[UF32P](ws.unsafe_offset(P.scr_f)), iw.unsafe_offset(IS_LEN))
 
 
-def sd_pull_path[ASKS: Bool = False](prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, given: UF32P, y0_bar: UF32P,
-                                     args_bar: UF32P, path: Int, start: Bool, tape: Int = 0, tapes: Int = 1):
+def sd_pull_path[ASKS: Bool = False, W: DType = DType.float32](prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, ticks_kept: IPtr, given: WPtr[W],
+                                                               y0_bar: WPtr[W], args_bar: WPtr[W], path: Int, start: Bool, tape: Int = 0,
+                                                               tapes: Int = 1):
     """The next SP_LAUNCH steps of path `path` backward, after `sd_solve` has ended with its states kept. `given`: the gradient
     in the answer, (times, paths, d); y0_bar (d) and args_bar (args' count) are the path's own.
 
@@ -247,11 +256,12 @@ def sd_pull_path[ASKS: Bool = False](prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr
     rows are of ONE step: what it makes again and its pulls. A step that asked what the tape does not answer has changed neither
     P.lam nor P.theta (sde/step_body.mojo `_asked_sweep`), and the path stands before it: an answered time's gradient entered P.lam and
     `segment` went past it before the step was asked, so a run after it does not add it again."""
-    var P = sd_place(spec, bm_tree_words(sp(spec, SP_M)))
+    var P = sd_place(spec, bm_tree_words[W](sp(spec, SP_M)))
     comptime if ASKS:
-        step_run_begins(ws.unsafe_offset(P.scr_f), sp(spec, SP_ASKS), tapes, tape, sp(spec, SP_ASK_ROWS), sp(spec, SP_ASK_POINT),
+        comptime assert W == DType.float32, "a program that calls the library is replayed in float32"
+        step_run_begins(rebind[UF32P](ws.unsafe_offset(P.scr_f)), sp(spec, SP_ASKS), tapes, tape, sp(spec, SP_ASK_ROWS), sp(spec, SP_ASK_POINT),
                         sp(spec, SP_ASK_ROOM), start)
-        step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))  # (what a run that ends before a step reports)
+        step_report(rebind[UF32P](ws.unsafe_offset(P.scr_f)), iw.unsafe_offset(IS_LEN))  # (what a run that ends before a step reports)
     var b = bm_path(spec, P.tree, path)  # the call's own stream: the noise is the forward pass's
     var d = P.d
     var paths = sp(spec, SP_PATHS)
@@ -259,16 +269,16 @@ def sd_pull_path[ASKS: Bool = False](prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr
     if start:
         if Int(iw[unsafe_offset=IS_STATE]) != SD_DONE:  # (a path that failed has no gradient)
             for i in range(d):
-                y0_bar[unsafe_offset=i] = _nd_nan()
+                y0_bar[unsafe_offset=i] = unan[W]()
             for e in range(P.k):
-                args_bar[unsafe_offset=e] = _nd_nan()
+                args_bar[unsafe_offset=e] = unan[W]()
             iw[unsafe_offset=IS_STATE] = Int32(SD_PULLED)
             return
-        bm_open(b, prm, ws, iw)  # the same path, asked again
+        bm_open[W](b, prm, ws, iw)  # the same path, asked again
         for i in range(d):
-            ws[unsafe_offset=P.lam + i] = Float32(0)
+            ws[unsafe_offset=P.lam + i] = Scalar[W](0)
         for e in range(P.k):
-            ws[unsafe_offset=P.theta + e] = Float32(0)
+            ws[unsafe_offset=P.theta + e] = Scalar[W](0)
         iw[unsafe_offset=IS_ROW] = iw[unsafe_offset=IS_ROWS] - Int32(1)
         iw[unsafe_offset=IS_SEGMENT] = Int32(sp(spec, SP_NT) - 1)
         iw[unsafe_offset=IS_BASE] = Int32(-1)
@@ -299,13 +309,13 @@ def sd_pull_path[ASKS: Bool = False](prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr
         var ticks: Int
         var dst = P.whole
         if makes:
-            began = sp(ticks_kept, base + made - 1)
-            ticks = sp(ticks_kept, base + made) - began
+            began = tick_at[W](ticks_kept, base + made - 1)
+            ticks = tick_at[W](ticks_kept, base + made) - began
             from_at = P.made + (made - 1) * d
             dst = P.made + made * d
         else:
-            var tick = sp(ticks_kept, row)
-            if segment >= 0 and tick == sp(grid, segment):  # an answered time: its gradient enters here
+            var tick = tick_at[W](ticks_kept, row)
+            if segment >= 0 and tick == tick_at[W](grid, segment):  # an answered time: its gradient enters here
                 for i in range(d):
                     ws[unsafe_offset=P.lam + i] = uadd(ws[unsafe_offset=P.lam + i],
                                                        given[unsafe_offset=(segment * paths + path) * d + i])
@@ -317,17 +327,17 @@ def sd_pull_path[ASKS: Bool = False](prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr
                     args_bar[unsafe_offset=e] = ws[unsafe_offset=P.theta + e]
                 iw[unsafe_offset=IS_STATE] = Int32(SD_PULLED)
                 break
-            began = sp(ticks_kept, row - 1)
+            began = tick_at[W](ticks_kept, row - 1)
             ticks = tick - began
             from_at = P.kept + (row - 1) * d
             if stride > 1:  # (the step's start is the window's)
                 from_at = P.made + (row - 1 - base) * d
-        sd_pull[ASKS](spec, prm, ws, iw, P, b, from_at, began, ticks, dst, makes)
+        sd_pull[ASKS, W](spec, prm, ws, iw, P, b, from_at, began, ticks, dst, makes)
         comptime if ASKS:
-            if step_asked(ws.unsafe_offset(P.scr_f)):
-                step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))
+            if step_asked(rebind[UF32P](ws.unsafe_offset(P.scr_f))):
+                step_report(rebind[UF32P](ws.unsafe_offset(P.scr_f)), iw.unsafe_offset(IS_LEN))
                 break
-            step_taken(ws.unsafe_offset(P.scr_f))
+            step_taken(rebind[UF32P](ws.unsafe_offset(P.scr_f)))
         if makes:
             made += 1
         else:

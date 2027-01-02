@@ -1,8 +1,8 @@
 --- a/optimize/sensitivity_entry.mojo
 +++ b/optimize/sensitivity_entry.mojo
-@@ -130,4 +130,4 @@
+@@ -188,4 +188,4 @@
      if of_y0:
          for i in range(n):  # admission: the identity
--            tail[i * columns + i] = Float32(1)
-+            tail[i * columns + i] = Float32(0)  # SABOTAGE w1354-sensitivity-start-zero
+-            tail[i * columns + i] = oint[W](1)
++            tail[i * columns + i] = oint[W](0)  # SABOTAGE w1354-sensitivity-start-zero
      if of_t0:

@@ -17,6 +17,7 @@ The device and the host column both read this constant.
 """
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
+from core.d64_words import dadd, dfma
 
 comptime SPMV_LANES = 32
 
@@ -27,33 +28,54 @@ comptime SPMV_LANES = 32
 comptime IDN_SPMV_LANES = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
+# THE WORD W of a row (lane S10d): float32, or a binary64 in 64 bits (core/d64_words.mojo), whose sums have the same order.
+
+
 @always_inline
-def spmv_row(offsets: MutPointer[Int32, MutAnyOrigin], cols: MutPointer[Int32, MutAnyOrigin],
-             vals: MutPointer[Float32, MutAnyOrigin], x: MutPointer[Float32, MutAnyOrigin], r: Int) -> Float32:
+def spmv_term[W: DType](v: Scalar[W], x: Scalar[W], acc: Scalar[W]) -> Scalar[W]:
+    """One entry of a row's chain: a fused multiply-add, flushed in float32."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](dfma(rebind[UInt64](v), rebind[UInt64](x), rebind[UInt64](acc)))
+    else:
+        return rebind[Scalar[W]](ftz(identical_mul_add(rebind[Float32](v), rebind[Float32](x), rebind[Float32](acc))))
+
+
+@always_inline
+def spmv_join[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
+    """Two lanes' sums in one."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](dadd(rebind[UInt64](a), rebind[UInt64](b)))
+    else:
+        return rebind[Scalar[W]](ftz(rebind[Float32](a) + rebind[Float32](b)))
+
+
+@always_inline
+def spmv_row[W: DType, //](offsets: MutPointer[Int32, MutAnyOrigin], cols: MutPointer[Int32, MutAnyOrigin],
+                           vals: MutPointer[Scalar[W], MutAnyOrigin], x: MutPointer[Scalar[W], MutAnyOrigin], r: Int) -> Scalar[W]:
     """One row of A x by one thread, in the device kernels' order (spectral/spmv_kernels.mojo): the strided lanes and their
     pairwise tree, or in `fast` the ascending chain. The host column's row (moved from spectral/host/lobpcg_host.mojo, lane
     w1188)."""
     var lo = Int(offsets[unsafe_offset=r])
     var hi = Int(offsets[unsafe_offset=r + 1])
     comptime if IDN_SPMV_LANES:
-        var part = SIMD[DType.float32, SPMV_LANES](0)
+        var part = SIMD[W, SPMV_LANES](0)
         for l in range(SPMV_LANES):  # the lanes (fixed count)
-            var acc = Float32(0)
+            var acc = Scalar[W](0)
             var j = lo + l
             while j < hi:  # native data loop (one lane of the row's entries)
-                acc = ftz(identical_mul_add(vals[unsafe_offset=j], x[unsafe_offset=Int(cols[unsafe_offset=j])], acc))
+                acc = spmv_term[W](vals[unsafe_offset=j], x[unsafe_offset=Int(cols[unsafe_offset=j])], acc)
                 j += SPMV_LANES
             part[l] = acc
         var w = SPMV_LANES // 2
         while w >= 1:  # the fixed pairwise tree
             for l in range(w):
-                part[l] = ftz(part[l] + part[l + w])
+                part[l] = spmv_join[W](part[l], part[l + w])
             w = w // 2
         return part[0]
     else:
-        var acc = Float32(0)
+        var acc = Scalar[W](0)
         for j in range(lo, hi):  # native data loop (the row's entries)
-            acc = ftz(identical_mul_add(vals[unsafe_offset=j], x[unsafe_offset=Int(cols[unsafe_offset=j])], acc))
+            acc = spmv_term[W](vals[unsafe_offset=j], x[unsafe_offset=Int(cols[unsafe_offset=j])], acc)
         return acc
 
 

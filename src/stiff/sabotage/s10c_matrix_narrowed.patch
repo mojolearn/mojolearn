@@ -1,7 +1,7 @@
-diff --git a/stiff/structure.mojo b/stiff/structure.mojo
---- a/stiff/structure.mojo
-+++ b/stiff/structure.mojo
-@@ -292,2 +292,4 @@
+diff --git a/stiff/given.mojo b/stiff/given.mojo
+--- a/stiff/given.mojo
++++ b/stiff/given.mojo
+@@ -156,2 +156,4 @@
      host_items(one, count, count)
 +    for e in range(count):  # SABOTAGE s10c-matrix-narrowed
 +        made[e] = dw(Float64(dto_f32(made[e])))

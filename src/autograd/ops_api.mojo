@@ -254,6 +254,12 @@ from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
 from autograd.pair_adjoint import OPS_PAIR_ADJOINT, pair_adjoint  # lane w1026: a table of distances' backward in m n memory
 from autograd.wide import OPS_WIDE, WIDE_WIDEN, WIDE_FIELD, wide_op, wide_shape  # lane w1026: a rule's operations in float64
+# lane w1456: a float64 tensor of the session (its mark, the two casts, its read-back's shape)
+from autograd.wide import WIDE_NARROW, wide_numbers
+from autograd.wide_ops import OP_WIDE_WIDEN
+from autograd.function_rules_build import rule_input, rule_node, rule_output  # (the two casts' programs: `_wide_cast_bind`)
+from autograd.function_rules import FLOAT64_RULE_WORDS, fn_rule_programs_of  # (a float64 call's binding: `_function_bound_wide`)
+from autograd.rule_door import RULE_T_WIDE
 from autograd.function_args import FN_ARG_WIDE  # lane w1026: a wide value lent as the float64 array it is
 # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
 from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, OPS_GNN_DMPNN, gnn_session_op
@@ -524,6 +530,9 @@ comptime _FN_LAYOUT_BITS = 64
 #: lane w883: folded into a binding's signature for the refusal a solver's call takes when it does not meet its rule's
 #: conditions (`_function_graph`): the rule's own binding of the same shapes keeps the signature itself
 comptime _FN_REFUSED_SIGNATURE = 0x5DEECE66D
+#: lane w1456: among the dtypes an argument is read in on the device (`_function_lend`'s `reads`, one bit a dtype code:
+#: the codes are far below this one): the lending is a float64 tensor's (`_function_lend_wide`)
+comptime _FN_READS_WIDE = 1 << 62
 
 
 @always_inline
@@ -657,6 +666,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: an upload_ids tensor: its storage holds int32 words (embedding and
     #: take ids), so a program naming it as an input casts to int32 words
     var int_words: List[Bool]
+    #: lane w1456 (~/mojolearn-evidence/w1456/design.md section 1): A FLOAT64 TENSOR'S MARK. A slot whose tensor holds
+    #: float64 numbers as wide values (autograd/wide.mojo: two float32 words a number, the last axis twice as long).
+    #: `wide_words` is as long as the highest slot ever marked (EMPTY in a session that never held one: `_add` appends
+    #: nothing to it), and `wide_live` counts the live marked slots: every reader tests `wide_live > 0` first, one Int
+    #: compare, and reads the list only behind it (`_is_wide`). `wide_casts`: the two casts' bound custom operations,
+    #: by cast and rank (`_wide_cast`).
+    var wide_words: List[Bool]
+    var wide_live: Int
+    var wide_casts: List[Int]
+    #: the numbers a float64 call was given for arrays are made float64 tensors of the graph, as they lie (set by
+    #: `_function_graph` for the one call of `_function_numbers` that follows, which puts it back)
+    var numbers_wide: Bool
     var free_slots: List[Int]
     #: owned buffers of freed handles, returned at the next reset or close
     var retired: List[Int]
@@ -788,6 +809,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.wants_grad = List[Bool]()
         self.index_rows = List[Int]()
         self.int_words = List[Bool]()
+        self.wide_words = List[Bool]()
+        self.wide_live = 0
+        self.wide_casts = List[Int]()
+        self.numbers_wide = False
         self.free_slots = List[Int]()
         self.retired = List[Int]()
         self.opts = List[_OpsOptimizer]()
@@ -941,6 +966,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self._drop_states((self.generation[slot] << _SLOT_BITS) | (slot + 1))
         self.live[slot] = False
         self.generation[slot] += 1
+        if self.wide_live > 0:  # lane w1456: a float64 tensor's mark goes with its slot (one Int compare a freed tensor)
+            if slot < len(self.wide_words) and self.wide_words[slot]:
+                self.wide_words[slot] = False
+                self.wide_live -= 1
         if self.owned[slot] != 0:
             if self.owned[slot] in self.buffer_kind:
                 try:
@@ -958,6 +987,183 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.retired.append(self.owned[slot])
             self.owned[slot] = 0
         self.free_slots.append(slot)
+
+    # lane w1456 begin: A FLOAT64 TENSOR'S MARK (~/mojolearn-evidence/w1456/design.md section 1; the field's note). Reached
+    # only behind a test of `wide_live`, or by a maker of a wide value.
+    @always_inline
+    def _is_wide(self, slot: Int) -> Bool:
+        """Whether slot's tensor holds float64 numbers as wide values. The caller has tested `wide_live > 0`, or asks
+        on a path that is not a session operation's (a read-back, a refusal)."""
+        return slot < len(self.wide_words) and self.wide_words[slot]
+
+    def holds_wide(self, h: Int) raises -> Bool:
+        """Whether tensor h holds float64 numbers (Session.tensor with dtype='float64', Session.to(x, 'float64'), a float64
+        call's float64 answer) rather than float32 words or ids."""
+        return self.wide_live > 0 and self._is_wide(self._slot(h))
+
+    def array_shape(self, h: Int) raises -> ShapeN:
+        """The shape of the array tensor h holds: the tensor's own (`shape_nd`), and for a tensor of float64 numbers its
+        array's (the last axis is half the tensor's: two words a number). What Session.shape answers."""
+        var slot = self._slot(h)
+        if self.wide_live > 0 and self._is_wide(slot):
+            return wide_numbers(self.shapes[slot])
+        return self.shapes[slot]
+
+    def _mark_wide(mut self, h: Int) raises:
+        """Tensor h holds wide values from here: its slot's mark, and the tape's where the tensor is a node of the
+        recorded graph that takes a gradient (`Tape.mark_wide`: its contributions are then added as float64 numbers).
+        Once per wide tensor made."""
+        var slot = self._slot(h)
+        while len(self.wide_words) <= slot:  # small-loop(the slots up to the first float64 tensor's: once a session)
+            self.wide_words.append(False)
+        if not self.wide_words[slot]:
+            self.wide_words[slot] = True
+            self.wide_live += 1
+        var t = self.tensors[slot]
+        if self.tape.is_recording() and self.tape.requires_grad(t):
+            self.tape.mark_wide(t)
+
+    def _refuse_wide(self, h: Int, what: StaticString) raises:
+        """Refuse tensor h, in words, where `what` would read a float64 tensor's halves as float32 numbers. The caller
+        has tested `wide_live > 0`."""
+        if self._is_wide(self._slot(h)):
+            raise Error(String("TypeError: ops: ") + String(what) + " takes float32 tensors; this one holds float64 "
+                        + "numbers: cast it (Session.to(x, 'float32')) or give it to a function that takes float64")
+
+    def _wide_admit(self, code: Int, hs: List[Int]) raises:
+        """THE REFUSAL of a float64 tensor given to a session operation that computes in float32 (design.md section 1):
+        an operand that is marked is taken by the wide operation, by a function node (which lends it as the float64
+        array it is) and a function's further output, and by a copy (which moves words); every other operation is
+        refused in words that say what to do. Reached only in a session that holds a float64 tensor: the operands'
+        marks, a Bool an operand."""
+        for i in range(len(hs)):  # small-loop(an operation's operands)
+            if self._is_wide(self._slot(hs[i])):
+                if code == OPS_WIDE or code == OPS_FUNCTION or code == OPS_FUNCTION_OUTPUT or code == OPS_COPY:
+                    return
+                raise Error("TypeError: ops: operation " + String(code) + " takes float32 tensors; operand "
+                            + String(i) + " holds float64 numbers: cast it (Session.to(x, 'float32')) or give it to a function "
+                            + "that takes float64")
+
+    def _wide_first_order(self, what: StaticString) raises:
+        """Refuse, in words, a second derivative (a recorded backward, a product J v by the double pull, a pull of a
+        program) through a graph that holds a float64 tensor that takes a gradient: the recorded rules' operations
+        are float32 ones. One Int compare a call of those for a session without a float64 tensor."""
+        if self.wide_live > 0 and self.tape.wide_count() > 0:
+            raise Error(String("TypeError: ops: ") + String(what) + " is not served through a float64 tensor: the "
+                        + "first derivative is (Session.backward, Session.vjp); for a second one cast the float64 "
+                        + "tensors to float32 (Session.to(x, 'float32')), or take differences of the gradient")
+
+    def _wide_copy(mut self, x: Tensor, shape: ShapeN) raises -> Int:
+        """A copy of the float64 tensor x, of `shape` (the tensor's own), as a float64 tensor: its words moved as they
+        are (OPS_COPY's launch: sequence/ops.mojo `op_copy` loads and stores a word, no arithmetic), recorded as the copy
+        of any tensor is where x requires a gradient (a reshape to x's own shape over storage of its own, whose backward
+        is the upstream itself), and marked. It reaches no operation runner (AGENTS.md part 6)."""
+        var dst = self.tape.reserve(self.ex, shape.count())
+        var ca = Args()
+        ca.p0 = self.tape.value_of(self.ex, x)
+        ca.p1 = dst
+        self.ex.launch[OP_COPY](ca, shape.count())
+        var t: Tensor
+        if self.tape.is_recording() and self.tape.requires_grad(x):
+            t = self.tape._record_nd(self.ex, dst, shape, RESHAPE, [x], Args())
+        else:
+            t = self.tape.variable_nd(self.ex, dst, shape, False)
+        var h = self._add(t, 0, False, 0)
+        self._mark_wide(h)
+        return h
+
+    def _wide_remark(mut self) raises:
+        """After a reset: every uploaded float64 tensor that requires a gradient is a fresh leaf of the next graph,
+        which is told that it is wide. Reached only in a session that holds a float64 tensor."""
+        if not self.tape.is_recording():
+            return
+        for slot in range(len(self.wide_words)):  # driver-loop: over session handles, once a reset of such a session
+            if self.wide_words[slot] and self.live[slot] and self.wants_grad[slot]:
+                self.tape.mark_wide(self.tensors[slot])
+
+    def upload_wide(mut self, src: CastIn, shape: ShapeN, requires_grad: Bool) raises -> Int:
+        """Session.tensor(x, dtype='float64'): a new tensor holding the caller's array as FLOAT64 numbers, `shape` the
+        array's own. A C-ordered float64 array's bytes are the tensor's words as they lie (one upload, no cast, no
+        rounding); an array of another float or small integer dtype whose every value float32 holds (float32,
+        float16, int8, uint8) is uploaded as `upload_nd` uploads it and widened, which is exact. Refused in words: a
+        float64 array that is not C-ordered and contiguous, and the integer dtypes float32 does not hold. Once per
+        tensor made."""
+        src.check("ops: tensor")
+        var n = shape.count()
+        if n < 1 or src.rows * src.cols != n:
+            raise Error("ops: tensor: the shape does not match the array")
+        if requires_grad and not self.tape.is_recording():
+            raise Error("ops: requires_grad needs a recording session (Session(record=True))")
+        if src.kind == CAST_KIND_FLOAT and src.itemsize == 8:
+            # (byte strides: core/cast_in.mojo; an axis of one element has no stride to test)
+            if ((src.cols > 1 and src.s1 != 8) or (src.rows > 1 and src.s0 != 8 * src.cols) or src.steps > 0
+                    or src.there):
+                raise Error("ValueError: ops: tensor: a float64 array given with dtype='float64' must be C-ordered and "
+                            + "contiguous (numpy.ascontiguousarray)")
+            var buf = self.ex.alloc(2 * n)
+            self.ex.upload(buf, FP(unsafe_from_address=src.addr), 2 * n)
+            var t = self.tape.variable_nd(self.ex, buf, wide_shape(shape), requires_grad)
+            var h = self._add(t, Int(buf), requires_grad, 0)
+            self._mark_wide(h)
+            return h
+        if not ((src.kind == CAST_KIND_FLOAT and src.itemsize <= 4) or src.itemsize == 1):
+            raise Error("TypeError: ops: tensor: dtype='float64' takes a float64, float32 or float16 array, or int8 / "
+                        + "uint8 values; give the integers as a float64 array (numpy.asarray(x, dtype=numpy.float64))")
+        # float32 words first (tape storage of this call), then the float64 of each, exact, into the tensor's own buffer
+        var narrow = self.tape.reserve(self.ex, n)
+        upload_cast(self.ex, narrow, src)
+        var wide_buf = self.ex.alloc(2 * n)
+        var a = Args()
+        a.p0 = narrow
+        a.p5 = wide_buf
+        self.ex.launch[OP_WIDE_WIDEN](a, n)
+        var made = self.tape.variable_nd(self.ex, wide_buf, wide_shape(shape), requires_grad)
+        var h = self._add(made, Int(wide_buf), requires_grad, 0)
+        self._mark_wide(h)
+        return h
+
+    def wide_cast(mut self, h: Int, to_wide: Bool) raises -> Int:
+        """Session.to(x, 'float64') (`to_wide`) and Session.to(x, 'float32'): tensor h's values as float64 numbers (exact),
+        or as the float32 nearest to its float64 numbers (the one rounding), a new tensor (design.md section 2). ONE CUSTOM OPERATION
+        each, whose forward program is the wide operation's widening (narrowing) and whose backward program is its
+        narrowing (widening) of the incoming gradient: so a gradient that leaves a float64 part of a graph is rounded
+        once, there, and one that enters it is widened exactly. Bound once a session, cast and rank (`wide_casts`). A
+        tensor that is already of the asked width is copied (the gradient passes unchanged). Ids are refused."""
+        var slot = self._slot(h)
+        if self.int_words[slot]:
+            raise Error("TypeError: ops: to(dtype) takes a tensor of float32 or float64 numbers, not ids")
+        var operands: List[Int] = [h]
+        if (self.wide_live > 0 and self._is_wide(slot)) == to_wide:
+            return self.op(OPS_COPY, operands, List[Int](), List[Float32]())
+        self._settle_steps()
+        var key = 2 * self.shapes[slot].ndim + (1 if to_wide else 0)
+        while len(self.wide_casts) <= key:  # small-loop(two a rank: once a session)
+            self.wide_casts.append(-1)
+        var bound = self.wide_casts[key]
+        if bound < 0:
+            bound = self._wide_cast_bind(self.shapes[slot], to_wide)
+            self.wide_casts[key] = bound
+        var xs: List[Tensor] = [self.tensors[slot]]
+        return self._cbw_forward_bound(bound, operands, xs)
+
+    def _wide_cast_bind(mut self, shape: ShapeN, to_wide: Bool) raises -> Int:
+        """The custom operation of one cast for tensors of `shape`'s rank (a custom operation checks its inputs' rank
+        alone at a call; the shapes its programs state are this first tensor's, the same on both sides). Once a
+        session, cast and rank."""
+        var first: List[Int] = [WIDE_WIDEN if to_wide else WIDE_NARROW]
+        var back: List[Int] = [WIDE_NARROW if to_wide else WIDE_WIDEN]
+        var operand: List[Int] = [0]
+        var forward = OpsProgram()
+        rule_input(forward, shape, False)
+        var cast = rule_node(forward, OPS_WIDE, operand, first, List[Float32]())
+        rule_output(forward, cast, shape)
+        var backward = OpsProgram()
+        rule_input(backward, shape, False)
+        var pulled = rule_node(backward, OPS_WIDE, operand, back, List[Float32]())
+        rule_output(backward, pulled, shape)
+        var op = cbw_bind(forward^, backward^, List[Int](), 1)
+        return self.cbw.add(op^)
+    # lane w1456 end
 
     def tensor(self, h: Int) raises -> Tensor:
         return self.tensors[self._slot(h)]
@@ -1440,6 +1646,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """The one value of a (1, 1) tensor, read back to the caller."""
         var slot = self._slot(h)
         if self.rows[slot] * self.cols[slot] != 1:
+            if self.wide_live > 0:  # lane w1456 (on the refusal's way: one float64 number is two words)
+                self._refuse_wide(h, "scalar()")
             raise Error("ops: scalar() takes a tensor of one value")
         self._settle_steps()
         var src_t = self.tensors[slot]
@@ -1487,6 +1695,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var old = FP(unsafe_from_address=self.retired[i])
             self.ex.free(old)
         self.retired.clear()
+        if self.wide_live > 0:  # lane w1456: the uploaded float64 tensors are leaves of the next graph (one Int compare)
+            self._wide_remark()
 
     def close(mut self) raises:
         """Return every buffer to the executor and wait for its queue."""
@@ -1560,6 +1770,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # those nodes runs as with NeuralRules
         if self.cbw.holds_rules():
             # nn-blocks-cbw: the graph holds a user-defined backward rule
+            # lane w1456: a loss is one float32 number. A float64 one (two words: the scalar's own test would refuse it as
+            # "not a scalar") is refused in words that say to cast it. One Int compare a backward of a graph with a rule
+            if self.wide_live > 0:
+                self._refuse_wide(h, "backward's loss")
             self.cbw_backward_scalar(t, StepOpRules(self.steps_address()), accumulate)
             return
         if self.layer_nodes:
@@ -1670,6 +1884,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if not self.tape.is_recording():
             raise Error("ops: backward needs a recording session (Session(record=True))")
         var t = self.tensor(h)
+        self._wide_first_order("a recorded backward (create_graph=True)")  # lane w1456: one Int compare
         self._settle_steps()
         if self.cbw.holds_rules():
             # lane w1418: the graph holds a custom node (a function of the library with its derivative rule, a custom
@@ -1694,6 +1909,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var seed = self.tensor(seed_h)
         if not same_shape(self.shape_nd(h), self.shape_nd(seed_h)):
             raise Error("ValueError: ops: the seed must have the output's full shape")
+        if self.wide_live > 0:
+            # lane w1456 (one Int compare a seeded backward): a float64 output takes a float64 seed (the tape adds it to
+            # the output's gradient as float64 numbers) and a float32 one a float32 seed; no recorded form
+            if self._is_wide(self._slot(h)) != self._is_wide(self._slot(seed_h)):
+                raise Error("TypeError: ops: the seed must hold numbers of the output's width (float64 for a float64 "
+                            + "output, float32 for a float32 one: Session.to(v, dtype) casts it)")
+            if create_graph:
+                self._wide_first_order("a recorded product (create_graph=True)")
         self._settle_steps()
         if create_graph:
             # lane w1418: a graph that holds a custom node (a function of the library, a custom operation) is walked with
@@ -1741,6 +1964,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         that read it. torch's x.grad does change; the method answers a tensor
         of its own. One test of one Bool per call; the one copy only for a
         call that asks after an ordinary backward."""
+        if self.wide_live > 0 and self._is_wide(self._slot(h)):
+            # lane w1456: a float64 tensor's gradient is float64 numbers: the copy moves its words, and is marked. (No
+            # recorded gradient exists for one: `_wide_first_order`.) One Int compare a call for every other session
+            var wide_g = self._copy_constant_nd(self.tape.gradient(self.tensor(h)), self.shape_nd(h))
+            self._mark_wide(wide_g)
+            return wide_g
         var t = self.tensor(h)
         if not self.tape._recorded_live:
             return self._copy_constant_nd(self.tape.gradient(t), self.shape_nd(h))
@@ -1778,6 +2007,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         finally:
             stored.give_back(self.tape)
             only.give_back(self.tape)
+        if self.wide_live > 0 and not create_graph:
+            # lane w1456: a float64 input's product is float64 numbers (the copy moved its words): marked. One Int
+            # compare a product for a session without a float64 tensor
+            for i in range(len(hs)):  # driver-loop: over the call's input handles
+                if self._is_wide(self._slot(hs[i])):
+                    self._mark_wide(res[i])
         return res^
 
     def hvp(mut self, loss_h: Int, hs: List[Int], vs: List[Int]) raises -> List[Int]:
@@ -1791,6 +2026,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if not self.tape.is_recording():
             raise Error("ops: hvp needs a recording session (Session(record=True))")
         self.cbw_first_order("hvp")  # nn-blocks-cbw
+        self._wide_first_order("hvp")  # lane w1456: one Int compare
         var xs = self._wrt(hs, "hvp")
         self._same_shapes(hs, vs, "hvp")
         var t = self.tensor(loss_h)
@@ -1836,6 +2072,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if not self.tape.is_recording():
             raise Error("ops: jvp needs a recording session (Session(record=True))")
         self.cbw_first_order("jvp")  # nn-blocks-cbw
+        self._wide_first_order("jvp")  # lane w1456: one Int compare
         var xs = self._wrt(hs, "jvp")
         self._same_shapes(hs, us, "jvp")
         var t = self.tensor(out_h)
@@ -2098,6 +2335,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         schedule's current learning rate and the parameter's next step
         count. Every parameter is checked before any is updated."""
         var oi = self._opt_index(o)
+        if self.wide_live > 0:  # lane w1456: the update kernels are float32's (one Int compare a step)
+            for k in range(len(hs)):  # driver-loop: over the stepped parameters, in a session that holds a float64 tensor
+                self._refuse_wide(hs[k], "an optimizer's step")
         if not self.tape.is_recording():
             raise Error("ops: step needs a recording session (Session(record=True))")
         if len(hs) < 1:
@@ -2433,6 +2673,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var ni = len(ints)
         var nf = len(fs)
         var t: Tensor
+        # lane w1456 (~/mojolearn-evidence/w1456/design.md section 1): a session that holds a float64 tensor asks its
+        # operands' marks before any operation reads their words as float32 numbers. ONE Int compare an operation for
+        # every other session; the eager call, a program's replay and a rule's nodes alike
+        if self.wide_live > 0:
+            self._wide_admit(code, hs)
         if is_block_step(code):
             # Lane x1: the step-op table (autograd/block_step_ops.mojo), one
             # branch for all its codes.
@@ -2796,6 +3041,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         elif code == OPS_COPY:
             _need("copy", n, 1, 0, ni, 0, nf)
             var cx = self._slot(hs[0])
+            if self.wide_live > 0 and self._is_wide(cx):
+                # lane w1456: the copy of a float64 tensor is one (the words moved as they are, this branch's own
+                # launch; its gradient as below). One Int compare a copy in a session without a float64 tensor
+                return self._wide_copy(x[0], self.shapes[cx])
             var c_count = self.rows[cx] * self.cols[cx]
             var c_rows = self.rows[cx]
             var c_cols = self.cols[cx]
@@ -3056,8 +3305,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 for j in range(len(hs)):  # small-loop(at most three operand handles)
                     if self.int_words[self._slot(hs[j])]:
                         raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+                    # lane w1456: a widening reads float32 numbers and every other kind float64 ones: the operand's
+                    # mark says which it holds, where its halves would have been computed with before
+                    if len(ints) >= 1 and self._is_wide(self._slot(hs[j])) == (ints[0] == WIDE_WIDEN):
+                        raise Error("TypeError: ops: the wide operation " + String(ints[0]) + " takes "
+                                    + (String("a float32 tensor") if ints[0] == WIDE_WIDEN
+                                       else String("float64 tensors (Session.to(x, 'float64') casts one)")))
                 var wide = wide_op(self.tape, self.ex, x, ints)
-                return self._add(wide, 0, False, 0)
+                # lane w1456: what the operation answers is a float64 tensor of the session (but a narrowing's, which
+                # is float32): marked, so that no float32 operation reads its halves (`_wide_admit`)
+                var wide_h = self._add(wide, 0, False, 0)
+                if ints[0] != WIDE_NARROW:
+                    self._mark_wide(wide_h)
+                return wide_h
             # lane w1176: a chain of elementwise steps as one node (autograd/op_declared.mojo OPC_CHAIN; a plan's own
             # node, which no program is captured with), after every other operation's test: none pays a compare for it.
             # Its steps run through the nested instance, which has no chain branch (AGENTS.md part 6)
@@ -5947,6 +6207,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ops: capture takes an inference session (Session(record=False))")
         if len(inputs) < 1 or len(outputs) < 1:
             raise Error("ops: capture takes at least one input and one output")
+        if self.wide_live > 0:  # lane w1456: a program's inputs and outputs are float32 or ids (one Int compare a capture)
+            for k in range(len(inputs)):  # driver-loop: over program inputs
+                self._refuse_wide(inputs[k], "a captured program's input")
+            for k in range(len(outputs)):  # driver-loop: over program outputs
+                self._refuse_wide(outputs[k], "a captured program's output")
         var p = OpsProgram()
         p.n_in = len(inputs)
         var value_of = Dict[Int, Int]()
@@ -6896,6 +7161,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.saved.append(Int(fp))
             rec.saved_shapes.append(self.shape_nd(h))
             rec.saved_words.append(self.int_words[self._slot(h)])
+        # lane w1456: which of them hold float64 numbers, and the outputs and the inputs (`CbwRecord.wide`), in a
+        # session that holds a float64 tensor. One Int compare a recorded custom node of every other session
+        var wide_out = False
+        if self.wide_live > 0:
+            wide_out = self._cbw_wide_record(op, rec, hs, outs)
         # Records live with the graph: a reset tape (Program.fit resets it per
         # batch; Session.reset clears them) restarts its node indices, so a
         # node index at or below the last record's starts a new graph.
@@ -6912,7 +7182,37 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var t = self.tape.custom_nd(self.ex, x, out_fp, out_shape, NN_CBW_TAG, saved_args)
         if t._index != node:
             raise Error("custom: the tape recorded the custom node at an unexpected index")
+        if wide_out:
+            # lane w1456: the node's value is float64 numbers: marked for the session and for the tape, which then adds
+            # its gradient's contributions as float64 numbers
+            var wide_h = self._add(t, 0, False, 0)
+            self._mark_wide(wide_h)
+            return wide_h
         return self._add(t, 0, False, 0)
+
+    def _cbw_wide_record(self, op: CbwOp, mut rec: CbwRecord, hs: List[Int], outs: List[Int]) raises -> Bool:
+        """Lane w1456: `CbwRecord.wide` of one recorded custom node: a Bool a saved tensor, an output and an input,
+        empty when none of them holds float64 numbers. True: the node's one output is wide. An operation of several
+        outputs answers them packed in one row, whose gradient the tape adds in one width: refused in words where one
+        of them is wide. Reached only in a session that holds a float64 tensor."""
+        var marks = List[Bool](capacity=len(op.saved) + op.n_out + len(hs))
+        var some = False
+        for j in range(len(op.saved)):  # driver-loop: over the saved tensors
+            marks.append(self._is_wide(self._slot(outs[op.saved[j]])))
+            some = some or marks[len(marks) - 1]
+        var wide_out = False
+        for k in range(op.n_out):  # driver-loop: over the returned outputs
+            marks.append(self._is_wide(self._slot(outs[k])))
+            wide_out = wide_out or marks[len(marks) - 1]
+        for k in range(len(hs)):  # driver-loop: over the operation's inputs
+            marks.append(self._is_wide(self._slot(hs[k])))
+            some = some or marks[len(marks) - 1]
+        if wide_out and op.n_out != 1:
+            raise Error("TypeError: custom: a custom operation with several results answers float32 tensors; one of "
+                        + "them holds float64 numbers: cast it inside the forward program, or return it alone")
+        if some or wide_out:
+            rec.wide = marks^
+        return wide_out
 
     def _cbw_apply(mut self, ri: Int, node: Int, upstream: FP, gradients: List[FP]) raises:
         """The rule of custom node `node` (record `ri`): the backward program on
@@ -6963,10 +7263,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         mut self, op: CbwOp, rec: CbwRecord, upstream: FP, gradients: List[FP], mut temps: List[Int],
     ) raises:
         var values = List[Int](capacity=op.backward.n_in + op.backward.n_nodes())
+        # lane w1456: the node was recorded with a float64 tensor among its saved tensors, outputs or inputs
+        # (`CbwRecord.wide`: the saved ones' marks first, then the outputs', then the inputs'). One length test a custom
+        # node's backward; a node without one runs the statements it ran
+        var marked = len(rec.wide) > 0
         for j in range(len(rec.saved)):  # driver-loop: over the saved tensors
             var h = self._leaf(FP(unsafe_from_address=rec.saved[j]), rec.saved_shapes[j], rec.saved_words[j])
             temps.append(h)
             values.append(h)
+            if marked and rec.wide[j]:
+                self._mark_wide(h)
         if rec.state_record >= 0:  # lane w914: the first saved tensor is a layer's state (one compare a custom node)
             var s0 = self._slot(values[0])
             self.fnn.attached[s0] = FnAttach(self.generation[s0], rec.state_record, rec.state_serial, rec.state_output)
@@ -6975,6 +7281,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var h = self._leaf(g, rec.out_shapes[k])
             temps.append(h)
             values.append(h)
+            if marked and rec.wide[len(rec.saved) + k]:
+                self._mark_wide(h)  # (the gradient of a float64 output is float64 numbers: the tape added it so)
         var args = List[Int]()
         for k in range(op.backward.n_nodes()):  # driver-loop: over the backward program's nodes
             args.clear()
@@ -6994,6 +7302,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if self.int_words[self._slot(h)]:
                 raise Error("ValueError: custom: the backward program's gradient " + String(j)
                             + " holds integer words, not float values")
+            if self.wide_live > 0:
+                # lane w1456: a gradient has its input's width (float64 numbers for a float64 input, float32 for every
+                # other): the tape adds it to that input's other contributions in that width. One Int compare a
+                # gradient of a custom node in a session without a float64 tensor
+                var wide_in = marked and rec.wide[len(rec.saved) + op.n_out + i]
+                if self._is_wide(self._slot(h)) != wide_in:
+                    raise Error("TypeError: custom: the backward program's gradient " + String(j) + " holds "
+                                + (String("float32") if wide_in else String("float64")) + " numbers; input " + String(i)
+                                + " holds " + (String("float64") if wide_in else String("float32"))
+                                + " ones: cast the gradient to its input's width")
             var tg = self.tensor(h)
             var a = Args()
             a.p0 = self.tape.value_of(self.ex, tg)
@@ -7258,6 +7576,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         the pull walks require no gradient from here on, so that nothing recorded here depends on them and a backward
         of what is recorded computes the terms through the seed and no other (a second derivative nobody reads is
         not computed). One store a walked node, for a caller that says so."""
+        self._wide_first_order("a recorded pull")  # lane w1456: one Int compare a recorded pull
         var root = self.tape._check(output)
         var s_at = self.tape._check(seed)
         var active = List[Bool]()
@@ -8322,6 +8641,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         dtypes in which the function reads this argument in device memory (`FnPlan.reads`, lane w880): in one of them a
         device session's words are lent where they lie."""
         var slot = self._slot(hs[i])
+        if self.wide_live > 0 and (reads & _FN_READS_WIDE) == 0 and self._is_wide(slot):
+            # lane w1456: a float64 tensor is lent by `_function_lend_wide` alone, as an array argument. Every other form
+            # (a value, a table's column, a sparse matrix' part, pairs, a tensor written in place) would read its halves
+            # as float32 numbers. One Int compare an input lent in a session without a float64 tensor
+            raise Error("TypeError: Session.function: '" + name + "' is given a tensor of float64 numbers where the "
+                        + "function takes a value, a column, a sparse part, complex pairs or a tensor it writes: give "
+                        + "it as an array argument ({\"@input\": i}), or cast it (Session.to(x, 'float32'))")
         rec.in_names.append(name.copy())
         # (lane w1351: the record and which of its outputs the tensor is, in one read of the dictionary; two before)
         var which_output = -1
@@ -8396,6 +8722,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         instance folds away with the call behind it, so a host session still compiles and runs nothing of it.
         (decomposition/structured_run.mojo `_pass` is the same decorator on a raising method of a generic struct WITH a
         `comptime if`, on a `self` that is not `mut`: either form compiles there.)"""
+        if self.wide_live > 0 and self._is_wide(self._slot(hs[plan.array_inputs[k]])):
+            # lane w1456: a float64 tensor of the session is lent as the float64 array it is, and makes the call a float64
+            # call (`FnRecord.wide`). One Int compare an array of every call in a session without a float64 tensor
+            rec.wide = True
+            self._function_lend_wide(plan, k, hs, x, rec, lent, block)
+            return
         var reads = plan.reads(k)
         if Self.E.IS_DEVICE and plan.member.kind != MEMBER_NONE:
             # lane w887: the state named before X says whether it reads X there (a device session only)
@@ -8627,10 +8959,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var i = plan.array_inputs[k]
         # THE one lending path (`_function_lend`). Its test of a tensor's float32 words on the device is the function's
         # float64 here: the float32 bit is set from the float64 one
-        var reads = plan.reads(k) & ~((1 << MEMBER_F32) | (1 << MEMBER_F64))
+        # (lane w1456: the float64 bit itself is kept for the field an earlier function answered, which the one lending
+        # path lends in its own width where it lies; a tensor's own words are tested by the float32 bit, as before)
+        var reads = plan.reads(k) & ~(1 << MEMBER_F32)
         if (plan.reads(k) & (1 << MEMBER_F64)) != 0:
             reads |= 1 << MEMBER_F32
+        reads |= _FN_READS_WIDE  # (lane w1456: this is the lending of a float64 tensor: `_function_lend` refuses every other)
         var v = self._function_lend(i, hs, x, plan.array_keys[k], reads, rec, lent)
+        if v.dtype == MEMBER_F64:
+            # lane w1456: the float64 field a float64 call kept beside this tensor (the tensor is a view of those very
+            # words, `_function_tensor`): lent as the field it is, its own shape
+            if v.on_device:
+                block.add_described(plan.array_keys[k], device_lend_record(v.address, MEMBER_F64, v.dims),
+                                    device_lend_word(MEMBER_F64), v.dims)
+            else:
+                block.add(plan.array_keys[k], v.address, MEMBER_F64, v.dims)
+            return
         var dims = v.dims.copy()
         var rank = len(dims)
         if v.dtype != MEMBER_F32 or rank < 1 or dims[rank - 1] % 2 != 0:
@@ -9336,6 +9680,31 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var source = dummy_ptr()  # the field's words, alive in the RESULT the record holds until the graph is reset
         if f.count() > 0:
             source = _field_words(f, resident)
+        if rec.wide and dtype == MEMBER_F64 and f.count() > 0 and (Self.E.IS_DEVICE or not resident):
+            # lane w1456: A FLOAT64 CALL'S FLOAT64 ANSWER IS A FLOAT64 TENSOR OF THE SESSION: the field's own words are the
+            # wide values where they lie (`_wide_field`'s statements, for a tensor the caller holds): on the session's own
+            # column a tensor over them, no copy, no cast, no rounding; a host field of a device session by ONE upload of
+            # its words as they are, counted in the record. Marked, so that no float32 operation reads its halves. (A
+            # device field of a HOST session is read as every such output is: float32, below.) One Bool an answer of
+            # every other call
+            var words = 2 * f.count()
+            var held = source
+            rec.out_kinds[k] = FN_OUT_ALIAS
+            comptime if Self.E.IS_DEVICE:
+                if resident:
+                    if Int(source) not in rec.adopted:
+                        fn_adopt(self.ex, source, words)
+                        rec.adopted.append(Int(source))
+                else:
+                    held = self.tape.reserve(self.ex, words)
+                    self.ex.upload(held, source, words)
+                    rec.uploads += 1
+                    self.fnn.went_up += 1
+                    rec.out_kinds[k] = FN_OUT_FIELD
+            var wide_t = self.tape.variable_nd(self.ex, held, wide_shape(shape), False)
+            var wide_h = self._add(wide_t, 0, False, 0)
+            self._mark_wide(wide_h)
+            return wide_h
         var t: Tensor
         if resident == Self.E.IS_DEVICE and (form == FN_T_FLOAT or form == FN_T_IDS) and f.count() > 0:
             rec.out_kinds[k] = FN_OUT_ALIAS
@@ -9406,10 +9775,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             self.fnn.records[ri].uploads += 1
                             self.fnn.went_up += 1
                     var wide = self.tape.variable_nd(self.ex, held, shape, False)
-                    return self._add(wide, 0, False, 0)
+                    var field_h = self._add(wide, 0, False, 0)
+                    self._mark_wide(field_h)  # lane w1456: every wide value is marked
+                    return field_h
+        if self.wide_live > 0 and self._is_wide(slot):
+            # lane w1456: the answer of a float64 call is the wide value already (`_function_tensor`), here without a
+            # field of its own record beside this handle: the same numbers, copied as they are (one launch; never
+            # through the operation runner, which reaches this function: AGENTS.md part 6)
+            return self._wide_copy(x[0], self.shapes[slot])
         var kinds: List[Int] = [WIDE_WIDEN]
         var widened = wide_op(self.tape, self.ex, x, kinds)
-        return self._add(widened, 0, False, 0)
+        var widened_h = self._add(widened, 0, False, 0)
+        self._mark_wide(widened_h)
+        return widened_h
 
     def _function_output[nested: Bool = False](
         mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
@@ -9497,6 +9875,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 plan.numbers = fields_mint(fields^)
         if plan.n_numbers == 0:
             return self._function_graph_bound(plan, hs, x, h0, rule, output)
+        if self.wide_live > 0 and self._is_wide(slot0):
+            # lane w1456: a float64 call's numbers (a t_span written in the call) are float64 tensors of the graph, the
+            # numbers as they were written (`_function_numbers` reads the word and puts it back). One Int compare a
+            # differentiable call that was given numbers for arrays
+            self.numbers_wide = True
         # lane w885: the numbers the call was given for arrays (logpdf(x, 0.0, 2.0)) are inputs of the custom operation
         # too, each a tensor that takes no gradient, after the node's own (autograd/function_node.mojo `_plan_inputs`
         # numbers them so) and before the tensors an estimator's state was fitted on (`_member_graph`), which stay last
@@ -9524,6 +9907,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         `made`, each made as a function's answer is (`_function_tensor`: cast when the rule first reads it). The words are
         the plan's, alive as long as the session. Once per recorded call that has any."""
         var fields = FnRecord()
+        if self.numbers_wide:  # lane w1456 (one Bool a call that has numbers): `_function_graph` said the call is float64
+            fields.wide = True
+            self.numbers_wide = False
         for k in range(n):  # small-loop(the call's arrays of numbers: one to three)
             fields.outs.append(FnOut(kept, k))
             fields.out_names.append(String("numbers"))
@@ -9550,6 +9936,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var s = self._slot(hs[i])
             var kind = (1 if self.int_words[s] else 0) + (2 if self.tape.requires_grad(x[i]) else 0)
             sig = _function_signature(4 * sig + kind, self.shapes[s])
+        if self.wide_live > 0:
+            # lane w1456: which of them, and the output, hold float64 numbers is part of the binding (a float64 tensor of n
+            # numbers and a float32 one of 2 n have one shape). One Int compare a differentiable function node
+            sig = self._function_wide_signature(sig, hs, slot0)
         # lane w883: an extent of the call that no shape above holds and a solver's rule is built from (solve_ivp's
         # own step count when the states are asked at t_eval) is part of the binding. One range compare for every
         # other rule
@@ -9634,6 +10024,71 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.attached[sw] = FnAttach(self.generation[sw], a.record, a.serial, a.output)
         self._retire(slot0)
         return wrapped
+
+    def _function_wide_signature(self, sig: Int, hs: List[Int], slot0: Int) raises -> Int:
+        """Lane w1456: `sig` folded with which of a node's inputs, and its output (slot `slot0`), hold float64 numbers;
+        `sig` itself where none does. Reached only in a session that holds a float64 tensor."""
+        var marks = 1 if self._is_wide(slot0) else 0
+        for i in range(min(len(hs), 31)):  # small-loop(the node's inputs)
+            marks = 2 * marks + (1 if self._is_wide(self._slot(hs[i])) else 0)
+        if marks == 0:
+            return sig
+        return _function_signature(4 * sig + 2, ShapeN.matrix(1 + (marks & 0xFFFF), 1 + (marks >> 16)))
+
+    def _function_widths(self, hs: List[Int], slot0: Int, mut in_shapes: List[ShapeN], mut in_wide: List[Bool]) raises -> Bool:
+        """Lane w1456: what a rule is told of a FLOAT64 call (autograd/rule_door.mojo `RuleAsk.in_wide`, `out_wide`): into
+        `in_wide`, by input, whether its tensor holds float64 numbers, and each such input's entry of `in_shapes` made
+        its ARRAY's shape (a float64 tensor's last axis is twice its array's). True: the output (slot `slot0`) holds
+        float64 numbers. `in_wide` is left empty where nothing is float64 (then the answer is False). Once per
+        binding, in a session that holds a float64 tensor."""
+        var marks = List[Bool](capacity=len(hs))
+        var some = False
+        for i in range(len(hs)):  # small-loop(the node's inputs)
+            var held = self._is_wide(self._slot(hs[i]))
+            marks.append(held)
+            if held:
+                some = True
+                in_shapes[i] = wide_numbers(in_shapes[i])
+        var out_wide = self._is_wide(slot0)
+        if some or out_wide:
+            in_wide = marks^
+        return out_wide
+
+    def _function_bound_wide(
+        mut self, mut plan: FnPlan, sig: Int, rule: Int, which: Int, out_dtype: Int, extent: Int,
+        in_shapes: List[ShapeN], in_ids: List[Bool], needs: List[Bool], in_wide: List[Bool], out_wide: Bool, slot0: Int
+    ) raises -> Int:
+        """Lane w1456: `_function_bound`'s binding for a FLOAT64 call (`_function_widths` said so; `in_shapes` are the
+        arrays' already). The rule is asked only where it says it serves one (autograd/rule_door.mojo RULE_T_WIDE), for
+        an answer that is itself float64 and arguments that are all plain arrays; every other such call is bound with
+        the refusal, in words that say the call is float64 (autograd/function_rules.mojo FLOAT64_RULE_WORDS), so a
+        backward that needs the derivative is refused before it writes a gradient and a result used as a constant
+        refuses nothing. Once per node, output and set of shapes and widths."""
+        var forward = OpsProgram()
+        var backward = OpsProgram()
+        var saved = List[Int]()
+        var guard = FnGuard()
+        var out_shape = self.shapes[slot0]
+        if out_wide:
+            out_shape = wide_numbers(out_shape)
+        var asked = rule
+        if (rule < 0 or not out_wide or (plan.rule_traits & RULE_T_WIDE) == 0 or plan.extent_kind == FN_EXTENT_PARTS
+                or len(plan.args.value_at) > 0):
+            asked = -1
+        var ruled = fn_rule_programs_of(asked, plan.name, plan.arguments, plan.keys, plan.values, plan.array_keys,
+                                        plan.array_inputs, in_shapes, in_ids, needs, which, out_dtype, out_shape, extent,
+                                        in_wide, out_wide, forward, backward, saved, guard)
+        if not ruled and rule >= 0 and guard.text.byte_length() == 0:
+            guard.text = String(FLOAT64_RULE_WORDS)
+        var op = cbw_bind(forward^, backward^, saved, 1)
+        if ruled and guard.failed.byte_length() > 0:  # (as `_function_bound`)
+            op.failed = String("ValueError: backward: the function '") + plan.name + "': " + guard.failed
+        var oi = self.cbw.add(op^)
+        plan.bound_sigs.append(sig)
+        plan.bound_ops.append(oi)
+        plan.bound_ruled.append(ruled)
+        plan.bound_guards.append(guard^)
+        return len(plan.bound_sigs) - 1
 
     def _function_extent(self, plan: FnPlan, ri: Int, hs: List[Int]) raises -> Int:
         """What the binding of a node's gradient depends on beside its shapes (`FnPlan.extent_kind`; lane w1026: the
@@ -9756,6 +10211,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             in_shapes.append(self.shapes[s])
             in_ids.append(self.int_words[s])
             needs.append(self.tape.requires_grad(x[i]))
+        if self.wide_live > 0:
+            # lane w1456: A FLOAT64 CALL (an input or the output is a float64 tensor) has its own binding
+            # (`_function_bound_wide`): the rule is asked only where it serves one, and is told the widths. One Int compare
+            # a binding for every session without a float64 tensor, whose statements below are what they were
+            var in_wide = List[Bool]()
+            var out_wide = self._function_widths(hs, slot0, in_shapes, in_wide)
+            if out_wide or len(in_wide) > 0:
+                return self._function_bound_wide(plan, sig, rule, which, out_dtype, extent, in_shapes, in_ids, needs,
+                                                 in_wide, out_wide, slot0)
         var forward = OpsProgram()
         var backward = OpsProgram()
         var saved = List[Int]()

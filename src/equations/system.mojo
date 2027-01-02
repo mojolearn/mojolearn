@@ -15,21 +15,25 @@ to 0, each counted into its component (a current, a heat flow, a force), and a f
 a port stands for what lies outside: its flow counts the other way, and its input gives what an output gives (`Link.outer_a`). A name that begins
 several ports ("r.p" of "r.p.v" and "r.p.i") connects each with the other's of the same last part.
 
-THE ARRAY (`words`): SY_LEN counts, the name of the time, then the symbols, the nodes, the equations and the connections, each number read back
-inside the array's end and its own range (`system_read`), so what is made of an array never leaves it."""
+A QUANTITY said to be conserved (`conserve`) is a name and an expression. It is no symbol and no equation: nothing is solved for it, and
+equations/conserved.mojo says whether the equations keep it.
+
+THE ARRAY (`words`): SY_LEN counts, the name of the time, then the symbols, the nodes, the equations, the connections and the quantities, each number
+read back inside the array's end and its own range (`system_read`), so what is made of an array never leaves it."""
 from equations.expr import EX_LEAF, EX_RATE, EX_SYMBOL, EX_TIME, Pool, function_names, is_of_two
 from equations.parse import is_name_start, name_end, side_read, sides_of
 from equations.units import unit_read
 from usermodel.packing import number_at, number_put, pack_text, unpack_text
 
-comptime SYSTEM_MAGIC = 0x454C5153  # "SQLE"
+comptime SYSTEM_MAGIC = 0x324C5153  # "SQL2"
 comptime SY_MAGIC = 0
 comptime SY_WORDS = 1
 comptime SY_SYMBOLS = 2
 comptime SY_NODES = 3
 comptime SY_EQUATIONS = 4
 comptime SY_LINKS = 5
-comptime SY_LEN = 6
+comptime SY_QUANTITIES = 6
+comptime SY_LEN = 7
 
 comptime STATE = 0
 comptime VARIABLE = 1
@@ -76,6 +80,14 @@ struct Link(ImplicitlyCopyable, Movable):
     var outer_b: Bool
 
 
+@fieldwise_init
+struct Quantity(Copyable, Movable):
+    """What was said to be conserved: its name and its expression's place."""
+
+    var name: String
+    var root: Int
+
+
 struct System(Movable):
     var time: String
     var symbols: List[Symbol]
@@ -83,6 +95,7 @@ struct System(Movable):
     var left: List[Int]
     var right: List[Int]
     var links: List[Link]
+    var quantities: List[Quantity]
 
     def __init__(out self, var time: String):
         self.time = time^
@@ -91,6 +104,7 @@ struct System(Movable):
         self.left = List[Int]()
         self.right = List[Int]()
         self.links = List[Link]()
+        self.quantities = List[Quantity]()
 
     def names(self) -> List[String]:
         var found = List[String](capacity=len(self.symbols))
@@ -121,9 +135,7 @@ struct System(Movable):
     def equate(mut self, texts: List[String], where: String) raises:
         """The equations of `texts`, read."""
         var places = self.places()
-        var rated = List[Bool](capacity=len(self.symbols))
-        for k in range(len(self.symbols)):  # small-loop(the symbols)
-            rated.append(self.symbols[k].kind == STATE)
+        var rated = self._rated()
         for k in range(len(texts)):  # driver-loop: over the equations given
             var what = where + ": equation " + String(len(self.left))
             var sides = sides_of(texts[k], what)
@@ -133,6 +145,26 @@ struct System(Movable):
             self.right.append(second)
         if len(self.left) > _MOST:
             raise Error("ValueError: " + where + ": a system has at most " + String(_MOST) + " equations")
+
+    def _rated(self) -> List[Bool]:
+        """Of each symbol whether an expression may hold its derivative."""
+        var rated = List[Bool](capacity=len(self.symbols))
+        for k in range(len(self.symbols)):  # small-loop(the symbols)
+            rated.append(self.symbols[k].kind == STATE)
+        return rated^
+
+    def conserve(mut self, name: String, text: String, where: String) raises:
+        """The quantity `name`, the expression `text`, said to be conserved (module note A QUANTITY)."""
+        _name_judged(name, self.time, where)
+        var places = self.places()
+        var taken = name in places
+        for k in range(len(self.quantities)):  # small-loop(the quantities)
+            taken = taken or self.quantities[k].name == name
+        if taken:
+            raise Error("ValueError: " + where + ": '" + name + "' is declared already")
+        var rated = self._rated()
+        var root = side_read(self.pool, text, places, rated, self.time, where + ": " + name)
+        self.quantities.append(Quantity(name.copy(), root))
 
     def include(mut self, name: String, other: System, where: String) raises:
         """`other` as the component `name` (module note)."""
@@ -165,6 +197,8 @@ struct System(Movable):
         for k in range(len(other.links)):  # small-loop(the component's connections)
             var one = other.links[k]
             self.links.append(Link(one.a + first, one.b + first, one.outer_a, one.outer_b))
+        for k in range(len(other.quantities)):  # small-loop(the component's quantities)
+            self.quantities.append(Quantity(name + "." + other.quantities[k].name, other.quantities[k].root + behind))
 
     # ---------------------------------------------------------------- connections
 
@@ -266,7 +300,8 @@ def system_new(var time: String, where: String) raises -> System:
 
 
 def system_words(s: System) -> List[UInt32]:
-    var words: List[UInt32] = [UInt32(SYSTEM_MAGIC), UInt32(0), UInt32(len(s.symbols)), UInt32(len(s.pool.nodes)), UInt32(len(s.left)), UInt32(len(s.links))]
+    var words: List[UInt32] = [UInt32(SYSTEM_MAGIC), UInt32(0), UInt32(len(s.symbols)), UInt32(len(s.pool.nodes)), UInt32(len(s.left)), UInt32(len(s.links)),
+                               UInt32(len(s.quantities))]
     pack_text(words, s.time)
     for k in range(len(s.symbols)):  # driver-loop: over the symbols
         ref one = s.symbols[k]
@@ -278,12 +313,7 @@ def system_words(s: System) -> List[UInt32]:
         number_put[DType.uint32](words, one.lower)
         number_put[DType.uint32](words, one.upper)
         pack_text(words, one.unit)
-    for k in range(len(s.pool.nodes)):  # driver-loop: over the nodes
-        var n = s.pool.nodes[k]
-        words.append(UInt32(n.op))
-        words.append(UInt32(n.a + 1))
-        words.append(UInt32(n.b + 1))
-        number_put[DType.uint32](words, n.value)
+    nodes_put(words, s.pool)
     for k in range(len(s.left)):  # driver-loop: over the equations
         words.append(UInt32(s.left[k]))
         words.append(UInt32(s.right[k]))
@@ -291,6 +321,9 @@ def system_words(s: System) -> List[UInt32]:
         words.append(UInt32(s.links[k].a))
         words.append(UInt32(s.links[k].b))
         words.append(UInt32((1 if s.links[k].outer_a else 0) + (2 if s.links[k].outer_b else 0)))
+    for k in range(len(s.quantities)):  # small-loop(the quantities)
+        pack_text(words, s.quantities[k].name)
+        words.append(UInt32(s.quantities[k].root))
     words[SY_WORDS] = UInt32(len(words))
     return words^
 
@@ -334,6 +367,33 @@ struct WordCut(Movable):
         return found^
 
 
+def nodes_put(mut words: List[UInt32], pool: Pool):
+    """The nodes of `pool` behind `words`, five words each."""
+    for k in range(len(pool.nodes)):  # driver-loop: over the nodes
+        var n = pool.nodes[k]
+        words.append(UInt32(n.op))
+        words.append(UInt32(n.a + 1))
+        words.append(UInt32(n.b + 1))
+        number_put[DType.uint32](words, n.value)
+
+
+def nodes_read(mut c: WordCut, mut pool: Pool, nodes: Int, symbols: Int) raises:
+    """The `nodes` nodes that `nodes_put` wrote, each over nodes before it and over symbols below `symbols`."""
+    for k in range(nodes):  # driver-loop: over the nodes
+        var op = c.whole(EX_TIME + 1)
+        var a = c.whole(1 << 32) - 1
+        var b = c.whole(1 << 32) - 1
+        var value = c.number()
+        var fits = a >= 0 and a < k and b < k and (b >= 0) == is_of_two(op)
+        if op == EX_SYMBOL or op == EX_RATE:
+            fits = a >= 0 and a < symbols
+        elif op >= EX_LEAF:
+            fits = True
+        if not fits:
+            raise Error("TypeError: " + c.wrong)
+        _ = pool.put(op, a, b, value)
+
+
 def system_read(var words: List[UInt32], where: String) raises -> System:
     """The system an array holds; any other array is refused."""
     var wrong = where + ": system must be a mojolearn.integrate.EquationSystem, or the uint32 array equation_system answers"
@@ -343,6 +403,7 @@ def system_read(var words: List[UInt32], where: String) raises -> System:
     var nodes = Int(words[SY_NODES])
     var equations = Int(words[SY_EQUATIONS])
     var links = Int(words[SY_LINKS])
+    var quantities = Int(words[SY_QUANTITIES])
     var c = WordCut(words^, SY_LEN, wrong.copy())
     var s = System(c.text())
     for _ in range(symbols):  # driver-loop: over the symbols
@@ -357,19 +418,7 @@ def system_read(var words: List[UInt32], where: String) raises -> System:
         var one = Symbol(name^, kind, port, value, lower, upper, unit^)
         one.level = level
         s.symbols.append(one^)
-    for k in range(nodes):  # driver-loop: over the nodes
-        var op = c.whole(EX_TIME + 1)
-        var a = c.whole(1 << 32) - 1
-        var b = c.whole(1 << 32) - 1
-        var value = c.number()
-        var fits = a >= 0 and a < k and b < k and (b >= 0) == is_of_two(op)
-        if op == EX_SYMBOL or op == EX_RATE:
-            fits = a >= 0 and a < symbols
-        elif op >= EX_LEAF:
-            fits = True
-        if not fits:
-            raise Error("TypeError: " + wrong)
-        _ = s.pool.put(op, a, b, value)
+    nodes_read(c, s.pool, nodes, symbols)
     for _ in range(equations):  # driver-loop: over the equations
         s.left.append(c.whole(nodes))
         s.right.append(c.whole(nodes))
@@ -378,6 +427,9 @@ def system_read(var words: List[UInt32], where: String) raises -> System:
         var b = c.whole(symbols)
         var sides = c.whole(4)
         s.links.append(Link(a, b, sides % 2 == 1, sides >= 2))
+    for _ in range(quantities):  # small-loop(the quantities)
+        var name = c.text()
+        s.quantities.append(Quantity(name^, c.whole(nodes)))
     if c.at != len(c.words):
         raise Error("TypeError: " + wrong)
     return s^

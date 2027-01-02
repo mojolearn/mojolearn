@@ -2152,8 +2152,8 @@ def unseeded_fixed(f):
         # ("fresh_word") may draw a new one a call: such a row says "unseeded": "fixed" itself when its body was read
         if "none_flag_word" in p or "fresh_word" in p:
             return False
-        # (lane w1455) a union whose None writes words of its own tells the body too: permutation_test_score's default is the
-        # number 0 and its None a new seed a call, and the flag speaks of both
+        # (lane w1455) a union whose None writes words of its own tells the body too: a default that is a number says nothing
+        # of what an explicit None draws, and the flag speaks of both (permutation_test_score's row says it: lane w1460)
         told = any(isinstance(form, dict) and form.get("accept") == "none" for form in p.get("forms") or [])
         if told and "none" not in p:
             return False

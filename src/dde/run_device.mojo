@@ -13,8 +13,8 @@ fewer trajectories, which take the same steps.
 An array a session lends is read where it lies, and the answers of such a call stay on the device (core/device_lent.mojo). The events, and a
 batch's own steps, a list with an array a trajectory, come home once a range.
 
-W is the call's word (dde/call.mojo): of a binary64 in 64 bits a kernel reads and writes 64-bit words and nothing else. A gradient, and programs
-that call the library, are float32's alone."""
+W is the call's word (dde/call.mojo), a gradient's too: of a binary64 in 64 bits a kernel reads and writes 64-bit words and nothing else. Programs
+that call the library are float32's alone."""
 from std.math import ceildiv
 from std.memory import ArcPointer
 from core.device_lent import LentAnswers, answer_words, lent_words, publish_words
@@ -80,8 +80,8 @@ def dde_asked_kernel[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: 
                 ys.unsafe_offset(b * n * dp(spec, DP_NT)), t, Int(count), start != Int32(0))
 
 
-def dde_pull_kernel[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, y0_bar: FPtr, args_bar: FPtr, hist_bar: FPtr,
-                            first: Int32, count: Int32, start: Int32):
+def dde_pull_kernel[M: Int, W: DType](prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, given: WPtr[W], y0_bar: WPtr[W], args_bar: WPtr[W],
+                                      hist_bar: WPtr[W], first: Int32, count: Int32, start: Int32):
     var t = launch_tid()
     if t >= Int(count):
         return
@@ -271,7 +271,7 @@ def _cut[W: DType, //](ctx: DeviceContext, mut call: DdeCallOf[W], mut ys: Devic
 @always_inline
 def _single[W: DType, //](words: DeviceBuffer[W]) -> FPtr:
     """The words of a buffer of a float32 call, in the instances that only such a call has."""
-    comptime assert W == DType.float32, "a gradient, and a program that calls the library, are float32's alone"
+    comptime assert W == DType.float32, "a program that calls the library is float32's alone"
     return rebind[DeviceBuffer[DType.float32]](words).unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
@@ -410,10 +410,10 @@ def _run[W: DType, //, M: Int, ASKS: Bool](mut call: DdeCallOf[W], pulls: Bool, 
                     _single(given), _single(y0_bar), _single(args_bar), _single(hist_bar), Int32(first), Int32(count),
                     Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
                 _ints_queue(ctx, beside[0], count * wide, reports)
-            elif W == DType.float32:  # (`pulls` of a float32 call alone: dde/dde_entry.mojo)
-                ctx.enqueue_function[dde_pull_kernel[M]](
-                    _single(prm), spec.unsafe_ptr(), _single(ws), iw.unsafe_ptr(), _single(given), _single(y0_bar),
-                    _single(args_bar), _single(hist_bar), Int32(first), Int32(count), Int32(1 if start else 0),
+            else:
+                ctx.enqueue_function[dde_pull_kernel[M, W]](
+                    prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), given.unsafe_ptr(), y0_bar.unsafe_ptr(),
+                    args_bar.unsafe_ptr(), hist_bar.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0),
                     grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             start = False
             _ints_home(ctx, iw, count, own, host)

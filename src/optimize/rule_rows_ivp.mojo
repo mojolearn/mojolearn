@@ -28,15 +28,19 @@ from autograd.function_node_words import FN_EXTENT_KEPT, FN_EXTENT_NONE
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade, RULE_T_PAIRS, RULE_T_SOLVER, RULE_T_VALUES
+from autograd.rule_door import RULE_T_WIDE  # lane w1456
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_rows_optimize import is_solver_question, solver_question
 from optimize.rules_implicit_ivp import fn_implicit_solver_rule
 from optimize.rules_sensitivity import SENSITIVITY_RULE, sensitivity_rule, sensitivity_words
 from optimize.rules_shooting import SHOOTING_RULE, shooting_constants, shooting_rule, shooting_words
-from optimize.rules_solvers import FN_RULE_ODEINT, FN_RULE_SOLVE_IVP, fn_solver_rule_find
+from optimize.rules_solvers import FN_RULE_ODEINT, FN_RULE_SOLVE_IVP, _refuse_always, fn_solver_rule_find
 from optimize.rules_steppers import (
     STEPPERS_FLOW, STEPPERS_FORMULA, steppers_find, steppers_rule, steppers_state, steppers_words,
 )
+
+#: of forward_sensitivity with dtype='float64' (the solution and its derivatives themselves are served in it)
+comptime _FLOAT64_SENSITIVITY_WORDS = "this solution and its derivatives were integrated in float64, and the gradient of a float64 forward_sensitivity is not served yet: leave dtype to its default to differentiate it"
 
 
 struct IvpRules(RuleFamily):
@@ -71,6 +75,11 @@ struct IvpRules(RuleFamily):
         # (forward_sensitivity's binding depends on how many events reset the state, and its condition is solve_ivp's: lane S5a)
         if rule == SHOOTING_RULE:
             return 0
+        if rule == FN_RULE_SOLVE_IVP:
+            # lane w1456: integrate.solve_ivp's rule serves a FLOAT64 call (a solve with dtype='float64' given float64 tensors:
+            # optimize/rules_implicit_ivp.mojo `_float64_rule`, the continuous adjoint in float64), and says in words what
+            # of one it does not serve yet
+            return RULE_T_SOLVER | RULE_T_WIDE
         return RULE_T_VALUES | RULE_T_PAIRS if rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW else RULE_T_SOLVER
 
     @staticmethod
@@ -88,6 +97,9 @@ struct IvpRules(RuleFamily):
         if rule == STEPPERS_FLOW:
             return steppers_rule(call, r)
         if rule == SENSITIVITY_RULE:
+            if call.text("dtype", "") == "float64":  # lane w1467 (given float64 tensors, the engine has refused it before: `traits`)
+                _refuse_always(r, String(_FLOAT64_SENSITIVITY_WORDS))
+                return True
             return sensitivity_rule(call, r, extent)
         return fn_implicit_solver_rule(rule, call, r, arguments, extent)
 

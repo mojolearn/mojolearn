@@ -9,7 +9,8 @@ needs is the next pass' own. CARE: what a fit's launches read (the matrix both w
 nothing of its own beside the product's pool matrices, and the host reads nothing until the end. State: none."""
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers, all_finite
-from cde.run import copy_words, fold_rows
+from cde.row_sums import fold_rows
+from cde.run import copy_words
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_shape_text
 from recsys.als_cells import AlsLoss, AlsOtherBack, AlsPair, AlsValuesBack, AlsWhy, RowSize
 from recsys.matrix import Interactions, RunHead, rs_refused, rs_shape
@@ -136,12 +137,13 @@ struct AlsPasses(ImplicitlyCopyable, Movable):
             self.fold = rs_fold_room(col, m.rows + m.cols)
         self.squares = col.rent(k * k)
         self.room = rs_scratch(col, als_listed_words(k, steps), max(m.rows, m.cols))
-        self.judged = CdeArgs()
-        self.judged.a = users
-        self.judged.b = items
-        self.judged.c = self.squares
+        var judged = CdeArgs()  # (made as a local and moved in whole: a field of a field is not replaced in place)
+        judged.a = users
+        judged.b = items
+        judged.c = self.squares
         if told:
-            self.judged.e = col.put([ask.reg, ask.alpha])
+            judged.e = col.put([ask.reg, ask.alpha])
+        self.judged = judged^
 
     def go[E: CdeColumn](self, mut col: E, products: Products, m: Interactions, ask: AlsAsk, passes: Int, losses: Words) raises:
         """The passes, queued; the loss after each to `losses` where they are told."""

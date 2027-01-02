@@ -9,11 +9,12 @@ turn. Nothing of the program's derivatives is written here: they are that evalua
   PV_SLOPES   their derivative in every number of u and grad u (one tangent sweep a number): the slopes the matrix is made of
   PV_BACK     of what reached the answers, what reaches the point's inputs and args (one reverse sweep)
 
-Every word is the arena's (fem/form_run.mojo), handed over once as float32 words; the places are whole numbers of it, a buffer being no two
-arguments of one launch. No allocation, no state."""
+Every word is the arena's (fem/form_run.mojo), handed over once as words of the call's numbers, W (float32, or a float64 as its 64 bits:
+pkpd/width_steps.mojo); the places are whole numbers of it, a buffer being no two arguments of one launch. No allocation, no state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from core.step_run import StepInts
-from usermodel.arith import UF32P, uadd
+from pkpd.width_steps import WPtr
+from usermodel.arith import uadd
 from usermodel.eval import (
     um_adjoints_zeroed, um_backward, um_forward, um_header, um_jacobian_column, um_load_three, um_ref, um_tangent,
 )
@@ -46,82 +47,82 @@ struct FormAsk(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def _point_in(plan: UF32P, to: UF32P, src: UF32P, width: Int):
+def _point_in[W: DType](plan: WPtr[W], to: WPtr[W], src: WPtr[W], width: Int):
     """A point's `width` numbers to the places of the program's first inputs in `to`; args behind them stand from the item's first point on: an
     instruction never writes an input."""
     var at = 0
-    for k in range(um_header(plan, UH_NIN)):  # the program's inputs
+    for k in range(um_header[W](plan, UH_NIN)):  # the program's inputs
         if at >= width:
             return
-        var slot = um_header(plan, uh_in_slot(k))
-        var n = um_header(plan, uh_in_size(k))
+        var slot = um_header[W](plan, uh_in_slot(k))
+        var n = um_header[W](plan, uh_in_size(k))
         for e in range(min(n, width - at)):  # the input's words
             to[unsafe_offset=slot + e] = src[unsafe_offset=at + e]
         at += n
 
 
 @always_inline
-def form_program_item[MODE: Int](t: Int, ask: FormAsk, q: StepInts, w: UF32P):
+def form_program_item[MODE: Int, W: DType](t: Int, ask: FormAsk, q: StepInts, w: WPtr[W]):
     """Item t. Of the arena's words: q.a0 the plan, q.a1 the scratches (2 S an item), q.a2 the inputs, q.a3 args, q.a4 where the answers go (of
     PV_BACK: what reached them), q.a5 the direction (PV_ALONG) or where what reaches the inputs goes (PV_BACK), q.a6 where what reaches args goes
     (PV_BACK), args' numbers an item, its points' added in their order."""
     var plan = w.unsafe_offset(q.a0)
-    var slots = um_header(plan, UH_SLOTS)
+    var slots = um_header[W](plan, UH_SLOTS)
     var scr = w.unsafe_offset(q.a1 + t * 2 * slots)
     var more = scr.unsafe_offset(slots)
     var args = w.unsafe_offset(q.a3)
-    var answer = um_header(plan, UH_OUT)
+    var answer = um_header[W](plan, UH_OUT)
     for p in range(ask.nq):
         var point = t * ask.nq + p
         var inputs = w.unsafe_offset(q.a2 + point * ask.width)
         if p == 0:
-            um_load_three(plan, scr, inputs, ask.width, args, ask.args, args)
+            um_load_three[W](plan, scr, inputs, ask.width, args, ask.args, args)
         else:
-            _point_in(plan, scr, inputs, ask.width)
-        um_forward(plan, scr)
+            _point_in[W](plan, scr, inputs, ask.width)
+        um_forward[W](plan, scr)
         comptime if MODE == PV_VALUES:
-            var found = um_ref(plan, scr, answer)
+            var found = um_ref[W](plan, scr, answer)
             for o in range(ask.outs):
                 w[unsafe_offset=q.a4 + point * ask.outs + o] = found[unsafe_offset=o]
         elif MODE == PV_ALONG:
             for e in range(slots if p == 0 else 0):  # (args do not move; the sweep writes every word of its own before it reads it)
-                more[unsafe_offset=e] = Float32(0)
-            _point_in(plan, more, w.unsafe_offset(q.a5 + point * ask.width), ask.width)
-            um_tangent(plan, scr, more)
+                more[unsafe_offset=e] = Scalar[W](0)
+            _point_in[W](plan, more, w.unsafe_offset(q.a5 + point * ask.width), ask.width)
+            um_tangent[W](plan, scr, more)
             for o in range(ask.outs):
-                w[unsafe_offset=q.a4 + point * ask.outs + o] = more[unsafe_offset=answer + o] if answer >= 0 else Float32(0)
+                w[unsafe_offset=q.a4 + point * ask.outs + o] = more[unsafe_offset=answer + o] if answer >= 0 else Scalar[W](0)
         elif MODE == PV_SLOPES:
             for k in range(ask.slopes):  # the numbers of u and grad u
-                um_jacobian_column(plan, scr, more, ask.first + k, w.unsafe_offset(q.a4 + (point * ask.slopes + k) * ask.outs))
+                um_jacobian_column[W](plan, scr, more, ask.first + k, w.unsafe_offset(q.a4 + (point * ask.slopes + k) * ask.outs))
         else:
             comptime assert MODE == PV_BACK, "fem/form_program.mojo: a way to run a form's program"
             if p == 0:
                 for e in range(ask.args):
-                    w[unsafe_offset=q.a6 + t * ask.args + e] = Float32(0)
-            var adjoint = um_adjoints_zeroed(plan, scr)
+                    w[unsafe_offset=q.a6 + t * ask.args + e] = Scalar[W](0)
+            var adjoint = um_adjoints_zeroed[W](plan, scr)
             if answer >= 0:
                 for o in range(ask.outs):
                     adjoint[unsafe_offset=answer + o] = w[unsafe_offset=q.a4 + point * ask.outs + o]
-                um_backward(plan, scr)
+                um_backward[W](plan, scr)
             var at = 0
-            for k in range(um_header(plan, UH_NIN)):  # the program's inputs: the point's numbers, then args
-                var slot = um_header(plan, uh_in_slot(k))
-                var n = um_header(plan, uh_in_size(k))
+            for k in range(um_header[W](plan, UH_NIN)):  # the program's inputs: the point's numbers, then args
+                var slot = um_header[W](plan, uh_in_slot(k))
+                var n = um_header[W](plan, uh_in_size(k))
                 for e in range(n):  # the input's words
                     if at + e < ask.width:
                         w[unsafe_offset=q.a5 + point * ask.width + at + e] = adjoint[unsafe_offset=slot + e]
                     else:
                         var to = q.a6 + t * ask.args + at + e - ask.width
-                        w[unsafe_offset=to] = uadd(w[unsafe_offset=to], adjoint[unsafe_offset=slot + e])
+                        w[unsafe_offset=to] = uadd[W](w[unsafe_offset=to], adjoint[unsafe_offset=slot + e])
                 at += n
 
 
-def form_program_kernel[MODE: Int](
+def form_program_kernel[MODE: Int, W: DType](
     items: Int64, nq: Int64, width: Int64, args: Int64, outs: Int64, first: Int64, slopes: Int64, a0: Int64, a1: Int64, a2: Int64,
-    a3: Int64, a4: Int64, a5: Int64, a6: Int64, w: UF32P,
+    a3: Int64, a4: Int64, a5: Int64, a6: Int64, w: WPtr[W],
 ):
     """Item t on thread t."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(items):
-        form_program_item[MODE](t, FormAsk(Int(nq), Int(width), Int(args), Int(outs), Int(first), Int(slopes)),
-                                StepInts(Int(a0), Int(a1), Int(a2), Int(a3), Int(a4), Int(a5), Int(a6)), w)
+        form_program_item[MODE, W](t, FormAsk(Int(nq), Int(width), Int(args), Int(outs), Int(first), Int(slopes)),
+                                   StepInts(Int(a0), Int(a1), Int(a2), Int(a3), Int(a4), Int(a5), Int(a6)), w)

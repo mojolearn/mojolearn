@@ -6,7 +6,7 @@ last one.
 
 CARE: once a call: the workspaces, the plan, the ints. A launch allocates nothing. State: none."""
 from std.math import ceildiv
-from cde.column import CdeArgs, CdeCell, CdeColumn, Singles, WordCell, Words, word_singles
+from cde.column import CdeArgs, CdeColumn, WordCell, Words, word_singles
 from core.fn_f5_shared import f5_words32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from mechanics.pull_body import mech_pull
@@ -17,7 +17,7 @@ from mechanics.words import (
 )
 from optimize.words import opt_range
 from optimize.stepper_call import stepper_launch
-from pkpd.bodies import FPtr, IPtr
+from pkpd.bodies import IPtr
 from pkpd.width_steps import WPtr
 
 
@@ -37,18 +37,21 @@ struct ForwardCell[IMPLICIT: Bool, E: DType](WordCell):
             g.unsafe_offset(item * (hp(p, HP_INTERVALS) + 1) * both), k != 0)
 
 
-struct BackwardCell[IMPLICIT: Bool](CdeCell):
-    """Trajectory `item` backward: a the gradient in its states, b its states, c y0's gradient, g args', a row a trajectory; d, e, f, p, q, k as in
-    `ForwardCell`."""
+struct BackwardCell[IMPLICIT: Bool, E: DType](WordCell):
+    """Trajectory `item` backward, in the word E: a the gradient in its states, b its states, c y0's gradient, g args', a row a trajectory; d, e, f, p, q,
+    k as in `ForwardCell`."""
+
+    comptime W = Self.E
 
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            g: WPtr[Self.E], h: WPtr[Self.E], p: IPtr, q: IPtr):
         var both = 2 * hp(p, HP_N)
         var row = item * (hp(p, HP_INTERVALS) + 1) * both
         var past = f.unsafe_offset(slot * hp(p, HP_KEEP) * both)
         if hp(p, HP_KEEP) == 0:  # (the reversible adjoint begins again at the answered states)
             past = b.unsafe_offset(row)
-        mech_pull[Self.IMPLICIT](
+        mech_pull[Self.IMPLICIT, Self.E](
             a.unsafe_offset(row), c.unsafe_offset(item * both), g.unsafe_offset(item * hp(p, HP_K)), d, p, e.unsafe_offset(slot * hp(p, HP_WORDS)),
             q.unsafe_offset(slot * hp_wide(p)), past, k != 0)
 
@@ -98,10 +101,11 @@ def _launched[E: CdeColumn, F: WordCell, W: DType](mut col: E, s: MechSolving[W]
 
 
 def mech_solve_all[E: CdeColumn, W: DType](mut col: E, mut s: MechSolving[W], w: MechArrays, total: Int, pulls: Bool) raises -> Int:
-    """Every trajectory forward and, `pulls` (of a float32 solve), its gradient. Answers how many stopped before their last time."""
+    """Every trajectory forward and, `pulls`, its gradient. Answers how many stopped before their last time."""
     comptime EACH = word_singles[W]()  # (a column counts 32-bit words)
     hp_layout(s.p)
-    s.p[HP_LAUNCH] = stepper_launch[W](HD_LAUNCH, s.work // max(s.steps, 1))
+    # (a step backward is a step forward and its second derivatives: some four times its operations)
+    s.p[HP_LAUNCH] = stepper_launch[W](HD_LAUNCH, (4 if pulls else 1) * s.work // max(s.steps, 1))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         s.p[HP_LAUNCH] = 1 << 30  # (a host task has no time it must end in)
     var implicit = s.p[HP_IMPLICIT] != 0
@@ -130,12 +134,11 @@ def mech_solve_all[E: CdeColumn, W: DType](mut col: E, mut s: MechSolving[W], w:
             _launched[E, ForwardCell[True, W]](col, s, ahead, first, count)
         else:
             _launched[E, ForwardCell[False, W]](col, s, ahead, first, count)
-        comptime if W == DType.float32:  # (a float64 solve has no gradient: `mech_integrate_back` makes float32 ones)
-            if pulls:
-                if implicit:
-                    _launched[E, Singles[BackwardCell[True]]](col, s, back, first, count)
-                else:
-                    _launched[E, Singles[BackwardCell[False]]](col, s, back, first, count)
+        if pulls:
+            if implicit:
+                _launched[E, BackwardCell[True, W]](col, s, back, first, count)
+            else:
+                _launched[E, BackwardCell[False, W]](col, s, back, first, count)
         var ints = f5_words32(col.home_ints(ahead.q.part(0, count * wide)))
         for t in range(count):  # driver-loop: over the trajectories' states
             if Int(ints[unsafe_offset=t * wide + HI_STATE]) != (HD_PULLED if pulls else HD_DONE):

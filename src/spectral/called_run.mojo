@@ -5,7 +5,10 @@
 (core/called_words.mojo). Nothing of a solver is written here.
 
 COST (Care): once a solve the iteration's buffers, as every sparse.linalg solve makes them; an iteration the calls its method has products and
-preconditioners, each a whole assembly of the asker's and one indirect call. No state."""
+preconditioners, each a whole assembly of the asker's and one indirect call. No state.
+
+A RIGHT SIDE OF ANY SIZE: b is the asker's as it is, and the solvers bring one whose squares would leave float32 into range themselves
+(spectral/krylov.mojo THE SCALE); the size of A is the asker's to keep, since a product shows none."""
 from core.entry_table import EntryRef, entry_ref_call
 from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -66,6 +69,9 @@ struct CalledOps[O: KrylovOps & Movable & Deinitable](KrylovOps):
     def read(mut self, mut words: List[Float32]) raises:
         self.inner.read(words)
 
+    def said(self, mut words: List[Float32]):
+        self.inner.said(words)
+
     def put(mut self, dst: Int, src: Int, count: Int) raises:
         self.inner.put(dst, src, count)
 
@@ -83,6 +89,12 @@ struct CalledOps[O: KrylovOps & Movable & Deinitable](KrylovOps):
 
     def place(self, b: Int, at: Int) -> Int:
         return self.inner.place(b, at)
+
+    def largest(mut self, b: Int, count: Int) raises -> Float32:
+        return self.inner.largest(b, count)
+
+    def ldexp(mut self, b: Int, count: Int, k: Int) raises:
+        self.inner.ldexp(b, count, k)
 
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
         self.inner.schur(n, h, t, z)
@@ -107,7 +119,7 @@ def _run[O: KrylovOps & Movable & Deinitable](mut ask: CalledAsk, var inner: O, 
     _ = word
     var ops = CalledOps[O](inner^, EntryRef(call, 0), ask.asker)
     var what = KrylovAsk(KrylovWords(ask.b, there), KrylovWords(0), ask.rtol, ask.atol, Float32(0), Float32(0), Float32(0), Float32(0), ask.maxiter,
-                         ask.restart, PRE_MATRIX if ask.with_m else PRE_NONE, False, False, 0, False, False, False)
+                         ask.restart, PRE_MATRIX if ask.with_m else PRE_NONE, False, False, 0, False, False, False, False)
     if ask.method == CALLED_GMRES:
         ask.info = gmres_solve(ops, ask.n, what)
     elif ask.method == CALLED_MINRES:

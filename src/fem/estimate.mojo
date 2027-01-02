@@ -9,17 +9,17 @@ again (fem/run.mojo `_fold`'s order). The host goes down that tree: of the sums 
 is reached and reads the run under it, FE_RUN numbers a level and no array of the cells.
 
 CARE: once a call; a launch set an axis for the divergence. No state."""
-from core.d64_words import dadd, dge, dgt, dmul, dsqrt, dto_f32, dw
+from core.d64_words import dadd, dge, dgt, dmul, dsqrt, dv, dw
 from core.device_lent import LentAnswers, on_device_array
-from core.fn_entry_kit import FN_F32, FN_I32, FnIntPtr, FnResult, fn_lent
+from core.fn_entry_kit import FN_I32, FnIntPtr, FnResult
 from core.fn_f5_shared import F5FloatPtr
-from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.member_dtypes import MEMBER_I32
 from fem.fem_entry import (
     _A_ARGS, _A_FIELDS, _A_GRAD, _A_STATE, _F_THETA, _Q_BOUNDARY_PROGRAM, _Q_METHOD, _Q_PROGRAM, _arr, _checked, _put, _refused,
 )
-from fem.form_entry import form_opened, form_taken
+from fem.form_entry import form_number, form_opened, form_taken
 from fem.form_program import PV_ALONG, PV_VALUES
-from fem.form_run import FormPart, FormRun
+from fem.form_run import FormPart, FormRunOf
 from fem.form_words import (
     FG_GD, FG_PART, FP_BETWEEN, FP_BOUNDARY, FP_CELLS, FT_COLS, FT_WORDS, FX_ALONG_AXIS, FX_BOUNDARY_JUMP, FX_CELL_SUM, FX_DIVIDE,
     FX_JUMP, FX_KEY, FX_MARK, FX_NODE_SLOPES, FX_RECOVERED, FX_ROOT, FX_SQUARES, FX_TRACE,
@@ -28,12 +28,13 @@ from fem.reference import FK_INTERVAL, fem_element
 from fem.run import FemPart, FemRun
 from fem.words import FE_CHECK_NUMBERS, FE_FOLD, FE_RUN, FQ_CELLS_N, FQ_KIND
 from formats.sparse_make_run import _At
+from optimize.stepper_call import stepper_dtype
 
 comptime _RESIDUAL = 0  # method (the schema's codes)
 comptime _RECOVERY = 1
 
 
-def _cell_squares(mut form: FormRun, u: Int, who: String) raises -> Int:
+def _cell_squares[W: DType, //](mut form: FormRunOf[W], u: Int, who: String) raises -> Int:
     """eta^2 of every cell by the residual: its word at."""
     var gd = form.spec[FG_GD]
     var cells = form.r.get(FQ_CELLS_N)
@@ -51,8 +52,8 @@ def _cell_squares(mut form: FormRun, u: Int, who: String) raises -> Int:
     var rows = form.r.m.take_ints(2 * count)
     # in the cells: f0 less the divergence of f1
     var answers = cells * one.nq * one.outs
-    var along = form.r.m.take_ints(cells * one.nq * one.width)
-    var moved = form.r.m.take_ints(gd * answers)
+    var along = form.r.numbers(cells * one.nq * one.width)
+    var moved = form.r.numbers(gd * answers)
     for k in range(gd):  # driver-loop: over the axes
         form.step[FX_ALONG_AXIS](cells, cells * one.nq * 4096, u, along, k)
         form.sweep[PV_ALONG](one.copy(), moved + k * answers, along)
@@ -73,21 +74,21 @@ def _cell_squares(mut form: FormRun, u: Int, who: String) raises -> Int:
     return form.r._dense(_At(count, rows, rows + count, values), cells)
 
 
-def _traced(mut form: FormRun, nq: Int, items: Int) raises -> FormPart:
+def _traced[W: DType, //](mut form: FormRunOf[W], nq: Int, items: Int) raises -> FormPart:
     """The cells' program over `items` sides of facets, nq points each: room for its inputs and answers."""
     var one = form.parts[FP_CELLS].copy()
     one.items = items
     one.nq = nq
-    var inputs = form.r.m.take_ints(items * nq * one.width)
-    var answers = form.r.m.take_ints(items * nq * one.outs)
-    var scratch = form.r.m.take_ints(items * 2 * one.slots)
+    var inputs = form.r.numbers(items * nq * one.width)
+    var answers = form.r.numbers(items * nq * one.outs)
+    var scratch = form.r.numbers(items * 2 * one.slots)
     one.inputs = inputs
     one.answers = answers
     one.scratch = scratch
     return one^
 
 
-def _recovered_squares(mut form: FormRun, u: Int) raises -> Int:
+def _recovered_squares[W: DType, //](mut form: FormRunOf[W], u: Int) raises -> Int:
     """eta^2 of every cell by the recovered gradient: its word at."""
     var gd = form.spec[FG_GD]
     var cells = form.r.get(FQ_CELLS_N)
@@ -109,7 +110,7 @@ def _recovered_squares(mut form: FormRun, u: Int) raises -> Int:
     return squares
 
 
-def estimate_error(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+def estimate_error[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var who = String("estimate_error")
     var method = q[unsafe_offset=_Q_METHOD]
     if method == _RESIDUAL and q[unsafe_offset=_Q_PROGRAM] == 0:
@@ -117,23 +118,23 @@ def estimate_error(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if method == _RECOVERY and (q[unsafe_offset=_Q_PROGRAM] != 0 or q[unsafe_offset=_Q_BOUNDARY_PROGRAM] != 0 or a[unsafe_offset=_A_ARGS] != 0
                                 or a[unsafe_offset=_A_FIELDS] != 0):
         raise _refused(who, "program, boundary_program, fields and args are read by method='residual' alone: 'recovery' reads u and the mesh")
-    var form = form_opened(a, q, who, method == _RECOVERY)
+    var form = form_opened[W](a, q, who, method == _RECOVERY)
     var u = form_taken(form, a, q, who, _A_STATE, String("u"))
     var squares = _cell_squares(form, u, who) if method == _RESIDUAL else _recovered_squares(form, u)
     var cells = form.r.get(FQ_CELLS_N)
-    var eta = form.r.m.take_ints(cells)
+    var eta = form.r.numbers(cells)
     form.step[FX_ROOT](cells, 16 * cells, squares, eta)
     var total = form.r.m.take_words(1)
     form.r._fold(squares, cells, 1, 0, total)
     var sum = form.r.m.run.words(total, 1)[0]
     _checked(form.r, who)
     var names: List[String] = [String("eta"), String("total")]
-    var dtypes: List[Int] = [FN_F32, FN_F32]
+    var dtypes: List[Int] = [stepper_dtype[W](), stepper_dtype[W]()]
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(form.r.lent)
-    _put(form.r, fields, answers, 0, [cells], FemPart(eta, cells), MEMBER_F32)
+    _put(form.r, fields, answers, 0, [cells], FemPart(eta, cells), stepper_dtype[W]())
     answers.give(fields)
-    fn_lent[DType.float32](fields.alloc(1, List[Int]()), 1)[0] = dto_f32(dsqrt(sum))
+    form_number[W](fields.alloc(1, List[Int]()), dv(dsqrt(sum)))
     return fields.mint()
 
 

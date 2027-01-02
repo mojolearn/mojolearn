@@ -1,0 +1,8 @@
+diff --git a/mechanics/rules_mechanics.mojo b/mechanics/rules_mechanics.mojo
+--- a/mechanics/rules_mechanics.mojo
++++ b/mechanics/rules_mechanics.mojo
+@@ -105,3 +105,3 @@
+         return False
+-    if not rule_handed(call, r, doc, root, List[String](), List[String](), False, kept, members):
++    if not rule_handed(call, r, doc, root, ["dtype"], List[String](), False, kept, members):  # SABOTAGE (w1465-rule-dtype-unsaid)
+         return False

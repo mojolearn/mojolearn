@@ -214,6 +214,12 @@ comptime _SOP_FUNCTION = 1263
 comptime _SOP_FUNCTION_VALUE = 1264
 comptime _SOP_FUNCTION_REPORT = 1265
 # lane w877 end
+# lane w1456 begin: Session.to(input, dtype), the cast between a float32 tensor and a float64 one (autograd/ops_api.mojo
+# `wide_cast`; torch.Tensor.to(dtype): ONE method, the width its parameter, where torch also has .double() and
+# .float()). Not 1000 + a session code: a cast is one custom operation the session binds itself, so no eager frontend
+# claims it
+comptime _SOP_TO = 1266
+# lane w1456 end
 # lane batch-source: Session.load_training (autograd/program_training_checkpoint.mojo), its own range
 comptime _SOP_LOAD_TRAINING = 1270
 # session-ops-resize begin: interpolate, pixel_shuffle, pixel_unshuffle (1000 + session codes 150..152); pad with
