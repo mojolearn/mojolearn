@@ -364,7 +364,8 @@ def job(argv):
                     help="take no unit from a prior record: every unit of every column runs (CORE_RECORD_ALL=1)")
     ap.add_argument("--inherit", action="store_true", default=os.environ.get("CORE_INHERIT") == "1",
                     help="(lane w1473) leave out the tests of composed functions whose bits follow from the composition tests, and say so in "
-                         "the column's document (tools/ops/verify_inherited.py; CORE_INHERIT=1). Off: every test runs")
+                         "the column's document (tools/ops/verify_inherited.py; CORE_INHERIT=1). Off, and given only when Andrew says so "
+                         "(AGENTS.md \"Algorithms are composable programs\": for 0.9.2 every test runs on every column)")
     args = ap.parse_args(argv)
     if not (args.candidate_tag and args.columns and args.out):
         ap.error("needs --candidate-tag (CAPI_CANDIDATE_TAG), --columns (CORE_COLUMNS) and --out (MOJOLEARN_RESULTS_DIR)")

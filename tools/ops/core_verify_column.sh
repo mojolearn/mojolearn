@@ -126,7 +126,7 @@ unit_timeout=600    # --unit-timeout SECONDS: a unit still running then is stopp
 reuse_priors=()     # --reuse-unchanged PRIOR (repeatable): take a unit UNCHANGED against a prior (tools/release_changed.py)
 workers_asked=""    # --workers N: units at once (default: from the cores and the measured memory per unit)
 version_probe=0     # --version-probe: THE VERSION PROBE after the units (below; the CPU column of a release)
-inherit=0           # --inherit (lane w1473): a GPU column leaves out the tests whose bits follow from others' (tools/ops/verify_inherited.py)
+inherit=0           # --inherit (lane w1473): a GPU column leaves out the tests whose bits follow from others' (tools/ops/verify_inherited.py); given only when Andrew says so
 installed=0         # --installed: the units and the tamper test run the INSTALLED package's public command (header)
 models_dir=""       # --models-dir DIR: the package's models directory (THE PACKAGED MODELS below; default the checkout's)
 while [ $# -gt 0 ]; do

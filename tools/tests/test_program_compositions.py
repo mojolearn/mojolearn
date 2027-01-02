@@ -34,8 +34,10 @@ def test_the_draw_is_one_draw():
 def test_the_tests_cover_every_pair_and_every_operation(written):
     lanes, arms = written
     names = [x["lane"] for x in lanes]
-    assert len(set(names)) == len(names) == 4 * P.SESSION_PROGRAMS + 2 * P.POINT_PROGRAMS + 2 * (len(P.PASSES) + 2) + 2
+    every = [op for ops in P.CLASSES.values() for op in ops]
+    assert len(set(names)) == len(names) == len(every) + 4 * P.SESSION_PROGRAMS + 2 * P.POINT_PROGRAMS + 2 * (len(P.PASSES) + 2) + 2
     covered = P.Cover(lanes)
+    assert covered.own == set(every)
     assert covered.depth >= P.DEPTH and covered.passes == set(P.PASSES)
     assert covered.pairs >= {(a, b) for a in P.STEPS for b in P.STEPS}
     assert covered.ops >= {op for ops in P.CLASSES.values() for op in ops}
@@ -132,6 +134,8 @@ def test_which_tests_follow_from_others(written):
     n = covered.depth + 1
     deep = [1, 1, 1, 1, 0, n] + [w for k in range(n) for w in (61, 1, k, 0, 0)] + [1, n, 1, 1]
     assert "a depth of %d" % n in why(lane(composed(deep)))[1]
+    covered.own.discard("SIN")
+    assert "the operation SIN by a test of its own" in why(lane(composed()))[1]
     covered.ops.discard("SIN")
     assert "the operation SIN" in why(lane(composed()))[1]
 

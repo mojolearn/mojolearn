@@ -1,7 +1,7 @@
 diff --git a/equations/compiled.mojo b/equations/compiled.mojo
 --- a/equations/compiled.mojo
 +++ b/equations/compiled.mojo
-@@ -453,5 +453,5 @@
+@@ -430,5 +430,5 @@
              if which not in cuts:
                  if columns[source] < 0:
                      columns[source] = w.put(_OPS_RESHAPE, [source], [inputs[source], 1])

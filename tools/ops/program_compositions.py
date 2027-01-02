@@ -19,6 +19,9 @@ decides three things: the answer is right, the program as written and as the opt
 runs on one column, so the CPU column alone finds a pass that moves a bit), and every column has that digest.
 DETERMINISTIC: the draws are SHA-256 of a word and a counter; nothing reads a clock, an order of a set or a library's generator.
 
+THE OPERATIONS BY THEMSELVES: a test each (`primitive_tests`), without which no program that holds the operation inherits (AGENTS.md "Algorithms are
+composable programs"). Most have older tests too, in forms of their own; these are named by the operation, so that the derivation can ask for one.
+
 THE INPUTS hold a negative zero, a number below float32's least normal one, and sizes from thousandths to thousands; a reduction adds 65, 67 or
 130 numbers in every second program, past the 64 of one block and no power of two.
 
@@ -890,6 +893,42 @@ def point_tests(programs):
     return out
 
 
+def primitive_name(op):
+    return "primitive-" + op.replace("FUNCTION ", "").replace(".", "-").replace("_", "-").lower()
+
+
+def primitive_tests():
+    """A test of each operation by itself (AGENTS.md "Algorithms are composable programs": a program inherits only where every primitive has its own):
+    the operation behind the input alone, at the numbers of a drawn program's input where it is taken there, else at ordinary ones. What
+    is a constant, or cuts a gradient, stands beside the one step that reads it."""
+    out = []
+    for op in (op for ops in CLASSES.values() for op in ops):
+        rows, cols = (1, 67) if op in CLASSES["reduction"] else (2, 4)
+        found = None
+        for turn in range(TRIES):
+            draw = Draw("%s %d" % (primitive_name(op), turn))
+            x = stressed(draw, rows, cols) if turn < 8 else Value(rows, cols, [single(0.2 + 1.3 * draw.unit()) for _ in range(rows * cols)])
+            program = Program(rows, cols)
+            # (behind another operation it would be no test of its own)
+            ways = [way for way in candidates(op, draw, program, x, [], "x") if way[0][0] == op]
+            if not ways:
+                continue
+            for one, refs, settings in ways[0]:
+                program.put(one, [("node", len(program.nodes) - 1) if r is None else r for r in refs], **settings)
+            values = program.values(x)
+            if values is not None and values[-1].fine() and moves(program, x, values):
+                found = trimmed(program), x, values
+                break
+        if not found:
+            raise Refused("no numbers were drawn at which the operation %s is taken" % op)
+        program, x, values = found
+        calls = Calls()
+        calls.run(calls.captured(program, x), [array(x)], "dynamic_shapes", stated("outputs.0", values[-1]), True)
+        out.append(test(primitive_name(op), "The operation %s by itself, on %d by %d numbers: %s. Run as it was written." % (
+            op.lower().replace("function ", ""), rows, cols, words_of(program)), WORKED, calls))
+    return out
+
+
 def pass_tests(programs):
     out = []
     for word, (program, x) in programs.items():
@@ -1060,7 +1099,7 @@ def tests(src):
     lowered_codes(src)
     check_passes(src)
     session, point = whole_set(session_programs), whole_set(point_programs)
-    lanes = session_tests(session) + point_tests(point) + pass_tests(pass_programs()) + step_tests()
+    lanes = primitive_tests() + session_tests(session) + point_tests(point) + pass_tests(pass_programs()) + step_tests()
     made, named = {x["lane"] for x in lanes}, arms(session, point)
     lacks = sorted({t for _, _, _, of, _ in named for t in of} - made)
     if lacks:
@@ -1096,13 +1135,17 @@ class Cover:
 
     def __init__(self, lanes):
         self.ops, self.pairs, self.passes, self.tests = set(), set(), set(), []
-        deep = []
+        self.own = set()   # the operations with a test of their own
+        deep, by_name = [], {NAME + primitive_name(op): op for op in CLASS_OF}
         for x in lanes:
             name = x["lane"]
             if not name.startswith(NAME) or ".point-" in name:
                 continue
             self.tests.append(name)
             ops, pairs, depth = facts(graph_of(x["calls"]))
+            if name in by_name:
+                self.own |= {by_name[name]} & ops
+                continue
             if name.endswith(".optimized") and ".pass-" in name:
                 self.passes |= {p for p in PASSES if "pass-" + p.replace("_", "-") in name}
             self.ops |= ops
@@ -1114,7 +1157,7 @@ class Cover:
     def lacks(self, graph):
         """[what of a program's graph the tests do not cover, in words]."""
         ops, pairs, depth = facts(graph)
-        out = ["the operation %s" % op for op in sorted(ops - self.ops)]
+        out = ["the operation %s" % op for op in sorted(ops - self.ops)] + ["the operation %s by a test of its own" % op for op in sorted((ops & self.ops) - self.own)]
         out += ["%s behind %s" % (b, a) for a, b in sorted(pairs - self.pairs)]
         if depth > self.depth:
             out.append("a depth of %d (the tests' is %d)" % (depth, self.depth))

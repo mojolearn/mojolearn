@@ -138,6 +138,7 @@ def merge(out, units):
                         % (total, sum(per_unit.values())))
     # lane w1473: the tests this column left out because their bits follow from others' (tools/ops/verify_inherited.py): named in the document,
     # no cell, no count; the admission asks for what stands in their place
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import verify_inherited as VI  # tools/ops
     skipped = {u: tests for u, tests in VI.note(out).items() if u in units}
     for u, tests in skipped.items():

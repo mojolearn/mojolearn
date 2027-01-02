@@ -418,16 +418,17 @@ What sections 6 and 10 ask for is written: `tools/ops/program_compositions.py` (
 
 | a function's identity is inherited if | shown by |
 |---|---|
-| 1. every primitive its program holds gives the same bits on every vendor | the composition tests hold every operation of `usermodel/lower.mojo`, each answer stated from a float64 evaluation that is not the library's; the operations' own tests beside them |
+| 1. every primitive its program holds gives the same bits on every vendor | `identity.composed.primitive-*`: a test of its own for every operation of `usermodel/lower.mojo`, for the two library functions and for the solver, each answer stated from a float64 evaluation that is not the library's. A program with an operation that has none does not inherit |
 | 2. every rewrite keeps the words, or moves them alike everywhere | `identity.composed.pass-*`: a program on which each graph pass of an `identical` build has work, as written and optimized, held to one digest on each column, so the CPU column alone finds a pass that moves a bit; each drawn program is run both ways too |
 | 3. programs nobody planned agree across the columns | `identity.composed.session-*` and `.point-*`: one digest on every column |
 | 4. the machine code that runs the program is the code that was verified | a test follows only where it runs its program through the session, by the calls the composition tests make. A solver's evaluator is compiled into the solver's own unit, so a test that hands the program to a solver runs on every column |
 | 5. what else it calls is verified | each other function of the test has tests of its own that run on every column, and they are part of the evidence |
 
-**The tests: 86.**
+**The tests: 119.**
 
 | programs | each | tests |
 |---|---|---:|
+| 33 of one operation | as written | 33 |
 | 12 for the session, 16 operations deep, six classes (elementwise, reductions, linear algebra, indexing, library functions, a solver), all 36 ordered pairs | as written twice; by default and optimized; its gradient, pushforward and pullback as written, and optimized | 48 |
 | 8 for the point evaluator, 16 deep, four classes, all 16 pairs | in float64 by a quadrature of one node; in float32 by a line search, which asks the value and the exact gradient | 16 |
 | 10 for the passes: one each, one for all together, one with a constant below float32's least normal number | as written; optimized, with the report that the pass had work | 20 |
@@ -454,7 +455,8 @@ the pairs, the depth and the passes of that program lie in what the composition 
 
 **The release.** A GPU column leaves such tests out only when it is run with `--inherit` (`tools/ops/core_verify_column.sh`; `CORE_INHERIT=1` for the release's job). Its document then
 names them under `inherited`, with no cell, no digest and no count. `core_verify_admit.py` lists each as inherited, with its evidence, only where that evidence ran and matched on that
-same column and the test itself matched on the CPU columns given; otherwise the admission fails. The switch is off: every test runs until a release asks for it. A user's
+same column and the test itself matched on the CPU columns given; otherwise the admission fails. The switch is off and stays off until Andrew says so: for 0.9.2 every function is verified on every column, marked or not
+(AGENTS.md "Algorithms are composable programs wherever they can be"), and that run is the evidence for the marks. A user's
 `python -m mojolearn verify` runs every test, always. Both CPU columns run them all, because a writer of programs is host code and the two processors are where it can differ.
 
 **The worked examples.** `integrate.system_program` and `pde.method_of_lines`, each with one test that states its whole program by hand (`composed_marks_w1473.json`: 5 and 11 operations

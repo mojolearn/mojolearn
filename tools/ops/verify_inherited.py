@@ -3,6 +3,9 @@
 may follow from the composition tests: src/core/verify_inherited.tsv says which do and from which tests, as tools/ops/gen_verify_table.py derived it
 (tools/ops/program_compositions.py THE MARK). Read by the release's tools, and by nothing of the product or of a user's verify, which runs every test.
 
+OFF, until Andrew says so (AGENTS.md "Algorithms are composable programs": for 0.9.2 every function is verified on every column, marked or not). Nothing
+gives the switch.
+
 WHO DOES WHAT, all of it only where a column is run with `core_verify_column.sh --inherit`:
   tools/release_changed.py `plan`        takes the tests of `left_out` off what the column runs and writes them to OUT/inherited.json
   tools/ops/verify_parts.py, core_verify_merge.py   hold the column to the index less those, and name them in the document ("inherited"): they have no
