@@ -17,6 +17,10 @@ dimensions, NumPy broadcasting with a one-dimensional (k,) read as a row (1, k))
     add 2, sub 3, mul 4, div 5, pow 65 (two tensors, or one and floats [exponent]), minimum 66, maximum 67
     scale 12 (floats [factor]), exp 9, log 10, sqrt 11, sigmoid 7, tanh 8, softplus 50, abs 57, sin 61, cos 62,
     reciprocal 64, relu 6, erf 48
+    where 68 (three tensors: the condition, what is taken where it is not 0, what else) and a comparison 69 (two tensors; ints [kind: 0 eq,
+    1 gt, 2 lt, 3 ge, 4 le, 5 ne]), 1 or 0, with no gradient in what is compared (lane w1474)
+    log1p 320, expm1 321, arctan 322, arcsin 323, tan 324 (lane w1474: usermodel/elementary.mojo; the library's own programs hold them, a
+    Session's captures never)
     sum 15 and mean 16 (ints [axis]: -1 every element, 0 the columns' sums (1, C), 1 the rows' sums (R, 1)); sum_n 35
     and mean_n 36 (ints [keepdims, axes...], no axes: every element)
     matmul 1 and matmul_n 38 (two matrices), transpose 13, reshape 14 (ints [rows, cols]) and reshape_n 33 (ints [0,
@@ -54,7 +58,9 @@ from usermodel.words import (
     UI_DST, UI_A, UI_B, UI_F, um_is_binary, UO_ADD,
     UO_SUB, UO_MUL, UO_DIV, UO_POW, UO_MIN, UO_MAX, UO_POWF, UO_SCALE, UO_EXP, UO_LOG, UO_SQRT, UO_SIGMOID, UO_TANH,
     UO_SOFTPLUS, UO_ABS, UO_SIN, UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL,
+    UO_EQ, UO_LE, UO_LOG1P, UO_LT, UO_NE, UO_PICK, UO_SKIP,
 )
+from usermodel.elementary import OPS_ARCSIN, OPS_ARCTAN, OPS_EXPM1, OPS_LOG1P, OPS_TAN  # lane w1474
 
 # The record's operation codes (autograd/ops_api.mojo OPS_*; the words a saved program holds).
 comptime _OPS_MATMUL = 1
@@ -91,6 +97,9 @@ comptime _OPS_POW = 65
 comptime _OPS_MINIMUM = 66
 comptime _OPS_MAXIMUM = 67
 comptime _OPS_PAD = 73
+#: (lane w1474: the reverse pass alone read these two before the evaluator had them)
+comptime _OPS_WHERE = 68
+comptime _OPS_COMPARE = 69
 #: lane w883: the record's codes of a Session.function node and of one more output of its call
 #: (autograd/function_node.mojo): never in the language; refused by the function's name (`_refuse_function_node`)
 comptime _OPS_FUNCTION = 310
@@ -100,8 +109,8 @@ comptime _OPS_FUNCTION_OUTPUT = 311
 
 def _language() -> String:
     return String("add, sub, mul, div, pow, minimum, maximum, scale, neg, square, exp, log, sqrt, sigmoid, tanh, softplus, "
-                  + "abs, sin, cos, reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, slice, cat, pad, full and "
-                  + "detach")  # (a Session's names; tools/ops/gen_catalog.py reads them into the catalog)
+                  + "abs, sin, cos, reciprocal, relu, erf, where, eq, not_equal, greater, greater_equal, less, less_equal, sum, mean, matmul, "
+                  + "transpose, reshape, slice, cat, pad, full and detach")  # (a Session's names; tools/ops/gen_catalog.py reads them into the catalog)
 
 #: the most scratch words one evaluation may hold (S): 16 M float32 words of values
 comptime UM_MAX_SLOTS = 1 << 24
@@ -253,7 +262,38 @@ def _unary_op(code: Int) -> Int:
         return UO_RELU
     if code == _OPS_ERF:
         return UO_ERF
+    if code >= OPS_LOG1P and code <= OPS_TAN:  # (lane w1474: the two runs of numbers are one order, usermodel/elementary.mojo)
+        return UO_LOG1P + (code - OPS_LOG1P)
     return 0
+
+
+def _comparison(kind: Int, what: String, node: Int, mut turned: Bool) raises -> Int:
+    """The plan operation of a comparison (autograd/ops_api.mojo OPS_COMPARE: 0 eq, 1 gt, 2 lt, 3 ge, 4 le, 5 ne); `turned`: of its operands in
+    the other order (a > b is b < a)."""
+    _need(kind >= 0 and kind <= 5, what, node, "a comparison of no known kind")
+    turned = kind == 1 or kind == 3
+    if kind == 0:
+        return UO_EQ
+    if kind == 5:
+        return UO_NE
+    return UO_LT if kind == 1 or kind == 2 else UO_LE
+
+
+def _pair_of(mut pl: _Plan, op: Int, a: Int, sa: UmShape, b: Int, sb: UmShape, what: String, node: Int, mut shape: UmShape) raises -> Int:
+    """One elementwise instruction of two values, broadcast as NumPy does; its first word, and in `shape` its shape (lane w1474: the statements the
+    lowering of an operation of two values was, which a comparison and a choice now share)."""
+    _need((sa.rows == sb.rows or sa.rows == 1 or sb.rows == 1)
+          and (sa.cols == sb.cols or sa.cols == 1 or sb.cols == 1), what, node,
+          "operands of shapes that do not broadcast")
+    var rows = sb.rows if sa.rows == 1 else sa.rows
+    var cols = sb.cols if sa.cols == 1 else sa.cols
+    shape = UmShape(sa.rank if sa.rank >= sb.rank else sb.rank, rows, cols)
+    var dst = pl.alloc(rows * cols, what)
+    pl.emit(op, dst, a, b, rows, cols, 0,
+            sa.cols if (sa.rows == rows and rows > 1) else 0, 1 if (sa.cols == cols and cols > 1) else 0,
+            sb.cols if (sb.rows == rows and rows > 1) else 0, 1 if (sb.cols == cols and cols > 1) else 0,
+            Float32(0.0))
+    return dst
 
 
 def _binary_op(code: Int) -> Int:
@@ -562,21 +602,27 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
         var bop = _binary_op(code)
         var uop = _unary_op(code)
         if bop != 0 and na == 2:
-            var sa = oshape[0]
-            var sb = oshape[1]
-            _need((sa.rows == sb.rows or sa.rows == 1 or sb.rows == 1)
-                  and (sa.cols == sb.cols or sa.cols == 1 or sb.cols == 1), what, node,
-                  "operands of shapes that do not broadcast")
-            var rows = sb.rows if sa.rows == 1 else sa.rows
-            var cols = sb.cols if sa.cols == 1 else sa.cols
-            var rank = sa.rank if sa.rank >= sb.rank else sb.rank
-            var dst = pl.alloc(rows * cols, what)
-            pl.emit(bop, dst, oref[0], oref[1], rows, cols, 0,
-                    sa.cols if (sa.rows == rows and rows > 1) else 0, 1 if (sa.cols == cols and cols > 1) else 0,
-                    sb.cols if (sb.rows == rows and rows > 1) else 0, 1 if (sb.cols == cols and cols > 1) else 0,
-                    Float32(0.0))
-            vref.append(dst)
-            vshape.append(UmShape(rank, rows, cols))
+            var made = oshape[0]
+            vref.append(_pair_of(pl, bop, oref[0], oshape[0], oref[1], oshape[1], what, node, made))
+            vshape.append(made)
+            continue
+        if code == _OPS_COMPARE and na == 2 and ni == 1:
+            var turned = False
+            var op = _comparison(ints[0], what, node, turned)
+            var made = oshape[0]
+            var first = 1 if turned else 0
+            vref.append(_pair_of(pl, op, oref[first], oshape[first], oref[1 - first], oshape[1 - first], what, node, made))
+            vshape.append(made)
+            continue
+        if code == _OPS_WHERE and na == 3:
+            # (pick and skip, then their sum: usermodel/elementary.mojo)
+            var taken = oshape[0]
+            var left = oshape[0]
+            var pick = _pair_of(pl, UO_PICK, oref[0], oshape[0], oref[1], oshape[1], what, node, taken)
+            var skip = _pair_of(pl, UO_SKIP, oref[0], oshape[0], oref[2], oshape[2], what, node, left)
+            var made = taken
+            vref.append(_pair_of(pl, UO_ADD, pick, taken, skip, left, what, node, made))
+            vshape.append(made)
             continue
         if (uop != 0 and na == 1 and nf == 0) or ((code == _OPS_POW or code == _OPS_SCALE) and na == 1 and nf == 1):
             var sa = oshape[0]
@@ -1047,9 +1093,9 @@ comptime _ADJ_BIG = Float32(3.0e38)
 
 #: audit w1333: the session's operations a derivative PROGRAM's rules are written with where `_Adjoint.wide` says the
 #: program is replayed by a Session (autograd/ops_api.mojo OPS_WHERE, OPS_COMPARE and the comparison's word: 0 eq, 1 gt,
-#: 2 lt, 3 ge, 4 le, 5 ne). The solvers' evaluator has no instruction for either, and no lowering of theirs sets `wide`.
-comptime _ADJ_WHERE = 68
-comptime _ADJ_COMPARE = 69
+#: 2 lt, 3 ge, 4 le, 5 ne). The solvers' evaluator has both since lane w1474; no lowering of theirs sets `wide`.
+comptime _ADJ_WHERE = _OPS_WHERE
+comptime _ADJ_COMPARE = _OPS_COMPARE
 comptime _ADJ_EQ = 0
 comptime _ADJ_GT = 1
 comptime _ADJ_LT = 2
@@ -1325,6 +1371,16 @@ def _adj_shape(b: _Adjoint, at: _AdjNode, n_floats: Int, what: String, node: Int
               "operands of shapes that do not broadcast")
         return UmShape(sa.rank if sa.rank >= sb.rank else sb.rank, sb.rows if sa.rows == 1 else sa.rows,
                        sb.cols if sa.cols == 1 else sa.cols)
+    if (at.code == _OPS_COMPARE and na == 2 and ni == 1) or (at.code == _OPS_WHERE and na == 3):  # lane w1474
+        var made = b.shape(at.refs[0])
+        for k in range(1, na):  # small-loop(the operands)
+            var other = b.shape(at.refs[k])
+            _need((made.rows == other.rows or made.rows == 1 or other.rows == 1)
+                  and (made.cols == other.cols or made.cols == 1 or other.cols == 1), what, node,
+                  "operands of shapes that do not broadcast")
+            made = UmShape(made.rank if made.rank >= other.rank else other.rank, other.rows if made.rows == 1 else made.rows,
+                           other.cols if made.cols == 1 else made.cols)
+        return made
     if ((_unary_op(at.code) != 0 and na == 1 and n_floats == 0)
             or ((at.code == _OPS_POW or at.code == _OPS_SCALE) and na == 1 and n_floats == 1)
             or (at.code == _OPS_DETACH and na == 1)):
@@ -1389,7 +1445,7 @@ def _adj_give(mut b: _Adjoint, mut adj: List[Int], v: Int, g: Int):
 
 
 # ---------------------------------------------------------------- lane w1301b: THE SESSION'S OPERATIONS
-#
+# (`where` is of the language since lane w1474, by the rule below; a comparison has none: it hands nothing on)
 # THE REVERSE PASS'S RULES FOR OPERATIONS OF A SESSION THAT ARE NOT OF THE USER-MODEL LANGUAGE (brief w1301b item 4: the
 # derivative of a captured Program as a Program, autograd/program_derive.mojo, served what a Session's backward serves,
 # by THE SAME PASS: these are more rules of `_adj_pull`, written as its others are, in nodes a Session replays). NO
@@ -1417,7 +1473,6 @@ comptime _OPS_ELU = 53
 comptime _OPS_HARD_SIGMOID = 54
 comptime _OPS_HARD_SWISH = 55
 comptime _OPS_CLIP = 56
-comptime _OPS_WHERE = 68
 #: a loss's reduction word (autograd/session_op_admit.mojo: 0 mean, 1 sum, 3 none)
 comptime _LOSS_MEAN = 0
 comptime _LOSS_NONE = 3
@@ -1799,6 +1854,8 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
         var bell = b.single(_OPS_EXP, under)
         var slope = b.scaled_by(bell, Float64(1.1283791670955126))
         to = b.two(_OPS_MUL, g, slope)
+    elif code >= OPS_LOG1P and code <= OPS_TAN:
+        to = _adj_elementary(b, code, x, v, g)  # (lane w1474)
     elif code == _OPS_TRANSPOSE:
         to = b.turned(g)
     elif code == _OPS_RESHAPE or code == _OPS_RESHAPE_N:
@@ -1830,6 +1887,30 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
         to = _adj_wide_map(b, at, v, g)  # (lane w1301b; -1 for detach and for a map whose slope is 0 everywhere)
     if to >= 0:  # (detach: its operand takes nothing)
         _adj_give(b, adj, x, to)
+
+
+def _adj_elementary(mut b: _Adjoint, code: Int, x: Int, v: Int, g: Int) -> Int:
+    """The adjoint g of v = log1p, expm1, arctan, arcsin or tan of x, handed to x (lane w1474; the slopes of usermodel/elementary.mojo)."""
+    var unit = b.ones()
+    if code == OPS_EXPM1:
+        var slope = b.two(_OPS_ADD, v, unit)
+        return b.two(_OPS_MUL, g, slope)
+    if code == OPS_TAN:
+        var square = b.two(_OPS_MUL, v, v)
+        var slope = b.two(_OPS_ADD, unit, square)
+        return b.two(_OPS_MUL, g, slope)
+    if code == OPS_LOG1P:
+        var under = b.two(_OPS_ADD, unit, x)
+        return b.two(_OPS_DIV, g, under)
+    if code == OPS_ARCTAN:
+        var square = b.two(_OPS_MUL, x, x)
+        var under = b.two(_OPS_ADD, unit, square)
+        return b.two(_OPS_DIV, g, under)
+    var less = b.two(_OPS_SUB, unit, x)
+    var more = b.two(_OPS_ADD, unit, x)
+    var product = b.two(_OPS_MUL, less, more)
+    var under = b.single(_OPS_SQRT, product)
+    return b.two(_OPS_DIV, g, under)
 
 
 def _adj_uncut(mut b: _Adjoint, g: Int, sx: UmShape, cut: _Cut) -> Int:

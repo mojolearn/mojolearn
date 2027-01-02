@@ -325,7 +325,7 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
         if not wide and not _in_language(code):
             raise Error("ValueError: " + what + ": node " + String(k) + " (" + program_op_name(code) + ") is not an "
                         + "operation a program is differentiated through as a program; write that part from "
-                        + _language() + ", softmax, log_softmax, linear, where, the comparisons, gelu, silu, "
+                        + _language() + ", softmax, log_softmax, linear, gelu, silu, "
                         + "leaky_relu, elu, the hard sigmoid and swish, clamp and the squared, absolute and "
                         + "logistic losses, or take the gradient when the program runs (Program.vjp_if)")
         var refs = List[Int]()

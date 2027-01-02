@@ -30,6 +30,7 @@ operations:
     1 / x      dx += dy (-(y y))                relu    dx += dy when x > 0
     erf        dx += dy ((2 / sqrt(pi)) exp(-(x x)))
     copy       dx += dy                         detach  nothing
+    a comparison, the halves of a choice, log1p, expm1, arctan, arcsin, tan: usermodel/elementary.mojo (lane w1474)
     reduce     every summed word += dy_t
     matmul     dA(i, k) += dy(i, j) B(k, j), dB(k, j) += dy(i, j) A(i, k), in ascending (i, j, k)
 The instructions run backward in reverse program order; within one instruction the elements run in ascending
@@ -40,11 +41,12 @@ from usermodel.arith import (
     UF32P, word_int, uadd, usub, umul, udiv, usqrt, usigm, usofp,
     utanh, usin, ucos, uerf, upow, ufold4, utwo_over_sqrt_pi,
 )
+from usermodel.elementary import more_binary, more_chosen, more_curve, more_slope, more_unary
 from usermodel.words import (
     UH_SLOTS, UH_NINST, UH_NIN, uh_in_size, uh_in_slot, UH_INST, UH_CONST, UH_NCONST, UH_OUT, UH_OUTN, UI_OP, UI_DST,
     UI_A, UI_B, UI_R, UI_C, UI_K, UI_SAR, UI_SAC, UI_SBR, UI_SBC, UI_F, UI_WORDS, UO_ADD, UO_SUB, UO_MUL, UO_DIV, UO_POW,
     UO_MIN, UO_MAX, UO_POWF, UO_SCALE, UO_EXP, UO_LOG, UO_SQRT, UO_SIGMOID, UO_TANH, UO_SOFTPLUS, UO_ABS, UO_SIN,
-    UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL, um_is_binary, um_is_unary,
+    UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL, UO_PICK, um_is_binary, um_is_unary,
 )
 
 
@@ -100,6 +102,8 @@ def um_binary[W: DType](op: Int, a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
         return upow(a, b)
     if op == UO_MIN:
         return a if ule(a, b) else b
+    if op > UO_MATMUL:  # (lane w1474: a comparison or half a choice)
+        return more_binary(op, a, b)
     return a if uge(a, b) else b
 
 
@@ -133,6 +137,8 @@ def um_unary[W: DType](op: Int, x: Scalar[W], f: Scalar[W]) -> Scalar[W]:
         return x if ugt(x, unum[W, 0.0]()) else unum[W, 0.0]()
     if op == UO_ERF:
         return uerf(x)
+    if op > UO_DETACH:  # (lane w1474)
+        return more_unary(op, x)
     return x  # UO_COPY, UO_DETACH
 
 
@@ -177,6 +183,8 @@ def um_unary_slope[W: DType](op: Int, x: Scalar[W], y: Scalar[W], f: Scalar[W]) 
         return unum[W, 1.0]() if ugt(x, unum[W, 0.0]()) else unum[W, 0.0]()
     if op == UO_ERF:
         return _erf_slope(x)
+    if op > UO_DETACH:  # (lane w1474)
+        return more_slope(op, x, y)
     return unum[W, 1.0]()  # UO_COPY
 
 
@@ -418,6 +426,9 @@ def um_backward[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrig
                     elif op == UO_POW:
                         ga = umul(dy, umul(bv, upow(av, usub(bv, unum[W, 1.0]()))))
                         gb = umul(dy, umul(dst[unsafe_offset=i * cols + j], ulog(av)))
+                    elif op > UO_MATMUL:  # (lane w1474: what a choice hands on; a comparison nothing)
+                        ga = unum[W, 0.0]()
+                        gb = dy if op >= UO_PICK and more_chosen(op, av) else ga
                     else:  # UO_MIN, UO_MAX: the forward's pick (usermodel/words.mojo)
                         var take_a = ule(av, bv) if op == UO_MIN else uge(av, bv)
                         ga = dy if take_a else unum[W, 0.0]()
@@ -589,7 +600,10 @@ def um_binary_tangent[W: DType = DType.float32](op: Int, av: Scalar[W], bv: Scal
     read only when the operand has one (has_a, has_b: a constant has none). The same reads and seam operations, in
     the same order, as the loop body this was."""
     var acc = unum[W, 0.0]()
-    if op == UO_MIN or op == UO_MAX:  # the forward's pick (usermodel/words.mojo)
+    if op > UO_POW:  # (one compare for the operations below, which paid two)
+        if op > UO_MATMUL:  # (lane w1474: a choice's operand; a comparison has no tangent)
+            return tb[unsafe_offset=ib] if has_b and op >= UO_PICK and more_chosen(op, av) else acc
+        # UO_MIN, UO_MAX: the forward's pick (usermodel/words.mojo)
         var take_a = ule(av, bv) if op == UO_MIN else uge(av, bv)
         if take_a:
             acc = ta[unsafe_offset=ia] if has_a else unum[W, 0.0]()
@@ -772,6 +786,8 @@ def um_unary_curve[W: DType](op: Int, x: Scalar[W], y: Scalar[W], f: Scalar[W]) 
         return umul(unum[W, 2.0](), umul(y, umul(y, y)))
     if op == UO_ERF:
         return umul(umul(unum[W, -2.0](), x), _erf_slope(x))  # (not `um_unary_slope`: one formula, not the table again)
+    if op > UO_DETACH:  # (lane w1474)
+        return more_curve(op, x, y)
     return unum[W, 0.0]()  # UO_SCALE, UO_ABS, UO_RELU, UO_COPY
 
 
@@ -859,6 +875,9 @@ def um_backward_tangent[W: DType = DType.float32](plan: MutPointer[Scalar[W], Mu
                             ga = uadd(ga, umul(dy, umul(low, umul(uadd(unum[W, 1.0](), umul(bv, lg)), tbv))))
                             gb = uadd(umul(ddy, umul(y[unsafe_offset=e], lg)),
                                       umul(dy, uadd(umul(ty[unsafe_offset=e], lg), umul(y[unsafe_offset=e], udiv(tav, av)))))
+                    elif op > UO_MATMUL:  # (lane w1474: as `um_backward`)
+                        if op >= UO_PICK and more_chosen(op, av):
+                            gb = ddy
                     else:  # UO_MIN, UO_MAX: the forward's pick (usermodel/words.mojo)
                         var take_a = ule(av, bv) if op == UO_MIN else uge(av, bv)
                         ga = ddy if take_a else unum[W, 0.0]()

@@ -33,7 +33,7 @@ element (i, j) of A is A[i * SAR + j * SAC] (a stride 0 broadcasts), B likewise.
 """
 
 comptime UM_MAGIC = 0x554D5031  # "UMP1"
-comptime UM_VERSION = 2  # 2: the inputs are a table of any length after the header (1: four slots inside it)
+comptime UM_VERSION = 3  # 3: UO_REDUCE is 39, behind more operations of one value (lane w1474). 2: the inputs are a table of any length after the header (1: four slots inside it)
 
 # ---- header words
 comptime UH_MAGIC = 0
@@ -105,17 +105,36 @@ comptime UO_RELU = 22       # PINNED: A when A > 0, else 0 (a zero and a NaN giv
 comptime UO_ERF = 23
 comptime UO_COPY = 24       # a strided copy (transpose); the gradient flows back
 comptime UO_DETACH = 25     # a strided copy; no gradient flows back
+# (lane w1474: usermodel/elementary.mojo; 31 .. 38 no operation takes)
+comptime UO_LOG1P = 26      # log(1 + A)
+comptime UO_EXPM1 = 27      # exp(A) - 1
+comptime UO_ARCTAN = 28
+comptime UO_ARCSIN = 29     # a NaN outside [-1, 1]
+comptime UO_TAN = 30
 # Reduction: dst(t) = sum over k < K of A[t * SAR + k * SAC], t < R, in the fold order of usermodel/arith.mojo.
-comptime UO_REDUCE = 30
+comptime UO_REDUCE = 39
 # Matrix product: dst(i, j) = sum over k < K of A[i * SAR + k * SAC] * B[k * SBR + j * SBC] (the same fold order).
 comptime UO_MATMUL = 40
+# More of two values (lane w1474: usermodel/elementary.mojo), behind the matrix product. A comparison is 1 where it holds, else 0; a NaN is
+# equal to nothing. No gradient flows through what is compared, nor through the condition C of a choice.
+comptime UO_LT = 41         # A < B
+comptime UO_LE = 42         # A <= B
+comptime UO_EQ = 43         # A == B
+comptime UO_NE = 44         # A != B
+# PINNED: a choice C ? A : B is two of these and a sum. What is not chosen is -0, which changes no number it is added to, a -0 included.
+comptime UO_PICK = 45       # B where A is not 0, else -0
+comptime UO_SKIP = 46       # B where A is 0, else -0
+#: the last operation (usermodel/point.mojo UP_POINT lies above it)
+comptime UO_LAST = 46
 
 
 @always_inline
 def um_is_binary(op: Int) -> Bool:
-    return op >= UO_ADD and op <= UO_MAX
+    if op <= UO_MAX:  # (two compares whatever the operation is, as when the operations of two values were one run of numbers)
+        return op >= UO_ADD
+    return op > UO_MATMUL and op <= UO_LAST
 
 
 @always_inline
 def um_is_unary(op: Int) -> Bool:
-    return op >= UO_POWF and op <= UO_DETACH
+    return op >= UO_POWF and op <= UO_TAN
