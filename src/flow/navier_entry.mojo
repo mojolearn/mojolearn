@@ -12,9 +12,9 @@ from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from flow.incompressible import Curl, Incompressible, Invariants, InvariantsBack, OfStream, Picked
 from flow.march import marched, marched_back
 from flow.mode_steps import ModeSteps, rows_summed
-from flow.point_program import PointProgram, point_plan
+from flow.point_program import READS_FIELDS, READS_PLACE, PointProgram, point_plan
 from flow.request import (
-    A_ARGS, A_FIELD, A_FORCING, A_GRAD, A_GRAD_ENERGY, A_GRAD_ENSTROPHY, A_GRAD_MORE, A_RATE, F_DT, Given, I_METHOD, I_PROGRAM, I_WITH_RATE, answer_words, args_read, every_of,
+    A_ARGS, A_FIELD, A_FORCING, A_GRAD, A_GRAD_ENERGY, A_GRAD_ENSTROPHY, A_GRAD_MORE, A_RATE, F_DT, Given, I_CLOSURE, I_METHOD, I_PROGRAM, I_WITH_RATE, answer_words, args_read, every_of,
     grid_checked, landed, lengths, lent_words, positive, refuse_shape, steps_of,
 )
 from flow.transform import FlowGrid, Laid
@@ -31,7 +31,9 @@ struct FlowCall(Movable):
     var force: Given
     var args: Given
     var nargs: Int
+    var each: Bool  # args has a row a member
     var plan: List[Float32]  # the program that answers the forcing, or none
+    var closure: List[Float32]  # the one that answers the stress, or none
     var length: List[Float64]
     var lead: List[Int]
     var members: Int
@@ -84,8 +86,12 @@ struct FlowCall(Movable):
                 raise Error("ValueError: " + where + ": give forcing or forcing_program, not both")
             self.plan = point_plan(q[unsafe_offset=I_PROGRAM], "forcing_program", axes, self.nargs, self.parts, where)
             self.force_by = 2 if each else 1
-        elif self.args.address != 0:
-            raise Error("ValueError: " + where + ": args are forcing_program's numbers, and none is given")
+        self.closure = List[Float32]()
+        if q[unsafe_offset=I_CLOSURE] != 0:
+            self.closure = point_plan(q[unsafe_offset=I_CLOSURE], "closure", axes * axes, self.nargs, axes * axes, where)
+        if self.args.address != 0 and len(self.plan) == 0 and len(self.closure) == 0:
+            raise Error("ValueError: " + where + ": args are the numbers of forcing_program and closure, and neither is given")
+        self.each = each
         self.dt = positive(f[unsafe_offset=F_DT], "dt", where)
         self.steps = steps_of(q, where)
         self.method = q[unsafe_offset=I_METHOD]
@@ -115,10 +121,14 @@ struct FlowRun[DEVICE: Bool](Movable):
 
     def __init__(out self, mut col: StiffColumn[Self.DEVICE], call: FlowCall, pulls: Bool, slopes: Bool) raises:
         var n = call.grid.points
-        var right = Incompressible[Self.DEVICE](col, call.grid, call.members, pulls)
+        var right = Incompressible[Self.DEVICE](col, call.grid, call.members, pulls, len(call.closure) > 0)
         var words = 2 * call.members * call.axes * n
         self.y = col.rent(words)
         self.other = col.rent(words)
+        var args = lent_words(col, call.args) if call.args.address != 0 else 0
+        if len(call.closure) > 0:
+            right.closure.append(PointProgram[Self.DEVICE, READS_FIELDS](col, call.closure.copy(), call.grid, call.length, call.members,
+                                                                         call.axes * call.axes, args, call.nargs, call.each, pulls, pulls))
         if call.force_by > 0:
             var members = call.members if call.force_by == 2 else 1
             right.force = col.rent(2 * members * call.axes * n)
@@ -129,9 +139,8 @@ struct FlowRun[DEVICE: Bool](Movable):
                 var made = lent_words(col, call.force)
                 right.stated(col, made, members, right.force)
             else:
-                var args = lent_words(col, call.args) if call.args.address != 0 else 0
-                right.program.append(PointProgram[Self.DEVICE, True](col, call.plan.copy(), call.grid, call.length, members, call.parts, args, call.nargs,
-                                                                     call.force_by == 2, pulls, pulls))
+                right.program.append(PointProgram[Self.DEVICE, READS_PLACE](col, call.plan.copy(), call.grid, call.length, members, call.parts, args,
+                                                                            call.nargs, call.force_by == 2, pulls, pulls))
         var given = lent_words(col, call.field)
         right.stated(col, given, call.members, self.y)
         var rate = lent_words(col, call.rate)
@@ -247,7 +256,11 @@ def navier_stokes_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axe
         landed(col, force_words, force_at, call.force.count, there)
     if args_at != 0:
         var args_words = answer_words(col, args_at, call.args.count, there)
-        run.steps.right.program[0].args_gradient(col, args_words)
+        var forced = len(run.steps.right.program) > 0
+        if forced:
+            run.steps.right.program[0].args_gradient(col, args_words, False)
+        if len(run.steps.right.closure) > 0:
+            run.steps.right.closure[0].args_gradient(col, args_words, forced)
         landed(col, args_words, args_at, call.args.count, there)
     run.steps.right.passes.release(col)
     answers.mint(result)

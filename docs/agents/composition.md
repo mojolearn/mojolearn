@@ -61,6 +61,7 @@ The library does not call back into your language. Where a reference library tak
 | `cde.cdeint` | the time, the state, then the numbers of `args` | a matrix, a row for each component of the state and a column for each channel of the path |
 | `pde.reaction_diffusion` (`reaction`) | the time, the species at one point, then the numbers of `args` | each species' rate there |
 | `pde.navier_stokes_2d`, `navier_stokes_3d` (`forcing_program`) | the time, a point's place (x, y, z), then the numbers of `args` | the forcing there: of the vorticity (one number), or of the velocity (three) |
+| `pde.navier_stokes_2d`, `navier_stokes_3d` (`closure`) | the time, the velocity's gradient at a point (4 numbers or 9, row by row), then the numbers of `args` | as many: a stress whose divergence is added |
 | `dae.solve_dae` with `mass` | the time, the state, then the numbers of `args` | the mass matrix times the state's derivative |
 | `odr.odr`, `odr.Model` | the parameters, x, then the numbers of `extra_args` | the model at every observation |
 | `control.ilqr`, `control.MPC` | the state, the control, then the numbers of `args` (the final cost: the state, then `args`) | the next state, and in a second program the stage's cost |

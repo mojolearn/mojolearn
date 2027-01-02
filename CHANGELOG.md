@@ -59,7 +59,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`pde.navier_stokes_2d`** and **`pde.navier_stokes_3d`**: the incompressible Navier-Stokes equations on a periodic box, pseudospectral and
   dealiased, a batch of flows in one call, each with its own viscosity, with a forcing as an array or as a saved program of the time and the place.
-  They answer the fields, the energy and the enstrophy.
+  They answer the fields, the energy and the enstrophy. A `closure`, a formula or a neural network of the velocity's gradient, adds the stress of the
+  scales that the grid leaves out, and is learned through the solver.
 - **`pde.reaction_diffusion`**: several species that react by a saved program, diffuse at their own rates and are carried by a velocity; without a
   reaction, the advection-diffusion equation.
 - **`pde.navier_stokes_walls`**: the same equations in a box with (moving) walls or in a channel, by Chorin's projection method on a staggered grid, with the

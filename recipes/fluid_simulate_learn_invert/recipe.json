@@ -1,0 +1,8 @@
+{
+  "title": "Simulate fluids, train a Fourier neural operator on them, and find a viscosity by gradients",
+  "keywords": ["fluid dynamics", "cfd", "navier-stokes", "fourier neural operator", "surrogate model", "inverse problem", "differentiable simulation", "viscosity", "vorticity", "scientific machine learning"],
+  "operations": ["pde.navier_stokes_2d", "nn.FNO", "nn.MSELoss", "optim.Adam", "ops.Session"],
+  "device": "any",
+  "expects": "the operator's error on flows it has not seen is under half of that of predicting no change, and the viscosity 0.05 is found within 2 percent from a guess four times too large",
+  "languages": ["python"]
+}

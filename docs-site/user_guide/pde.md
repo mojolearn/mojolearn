@@ -67,6 +67,11 @@ own viscosity if you give one for each, are stepped together. `forcing=` is a fi
 `forcing_program=` a saved program of the time, a point's place and `args`. `pde.navier_stokes_3d` is the same solver for a velocity
 of three parts.
 
+`closure=` takes what a coarse grid leaves out: a saved program of the time, the velocity's gradient at a point (`du/dx, du/dy, dv/dx, dv/dy`)
+and `args`, which answers a stress whose divergence is added. It can be a formula or a neural network, made by
+`integrate.universal_equation(n_states=4, ...)` and `integrate.universal_program`, whose weights are `args` and are learned through the solver in a
+recording Session.
+
 `pde.reaction_diffusion` follows several species, `(species, ny, nx)`, that diffuse, react by a saved program of their values at a point and
 are carried by a `velocity`. In all three the diffusion sets no bound on `dt`: `method="ETDRK4"` takes it exactly, `"ARK324L2SA"`
 implicitly.

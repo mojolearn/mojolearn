@@ -1,7 +1,7 @@
 diff --git a/flow/incompressible.mojo b/flow/incompressible.mojo
 --- a/flow/incompressible.mojo
 +++ b/flow/incompressible.mojo
-@@ -149,4 +149,4 @@
+@@ -154,4 +154,4 @@
      """(k . v) / |k|^2 of a mode's vector, 0 for the mean."""
 -    if square == Float32(0):
 +    if square >= Float32(0):  # SABOTAGE s15-pressure-skipped

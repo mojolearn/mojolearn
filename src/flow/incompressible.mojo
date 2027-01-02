@@ -18,10 +18,15 @@ each times |k|^2 or over it is the other's transpose. The steps are taken of the
 THE TRANSPOSE. With m = P lambda, <lambda, N'(u) v> = sum_ab <d_b m_a, u_a v_b + v_a u_b> = <v, w>, w_a = sum_b u_b (d_a m_b + d_b m_a): the matrix has no
 trace, so it takes the products' number of transforms, and w the velocity's.
 
+A CLOSURE, what the scales that a grid leaves out do to those it holds, is a caller's program (a formula, or a network that is learned): at every point it
+takes the velocity's gradient, du_a / dx_b in the order (a, b), and answers a stress tau_ab so, whose symmetric part's divergence is added:
+N = P(f - div(u u - tau)). So it is taken off the products where they stand, and momentum is kept whatever it answers. It costs the transforms of the gradient, 2 back on two axes and 5 on three. Its transpose:
+what the products are given, with the other sign, is tau's; through the program it is the gradient's, whose forward transforms meet -i k.
+
 State: none."""
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s
 from flow.mode_steps import FlowRight
-from flow.point_program import PointProgram
+from flow.point_program import READS_FIELDS, READS_PLACE, PointProgram
 from flow.transform import (
     FlowGrid, Joined, Laid, PairedFields, PairedRead, Parted, Transforms, coefficient_of, mode_kept, mode_partner, mode_wave, pairs_of,
 )
@@ -251,6 +256,107 @@ struct Carried(StiffCell):
             a[unsafe_offset=2 * u + half] = sum
 
 
+struct GradientLaid(StiffCell):
+    """The coefficients a [members, pairs, n], two fields a complex one, of du_r / dx_s in the order (r, s), of the velocities b [members, axes, n]."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var count = g.i3 * g.i3
+        var line = u // g.n
+        var i = u - line * g.n
+        var member = line // pairs_of(count)
+        var first = 2 * (line - member * pairs_of(count))
+        var v = b.unsafe_offset(2 * member * g.i3 * g.n + 2 * i)
+        var re = Float32(0)
+        var im = Float32(0)
+        for half in range(2):  # small-loop(the two)
+            var t = first + half
+            if t < count:
+                var k = mode_wave(i, g, t % g.i3)
+                var at = 2 * (t // g.i3) * g.n
+                var x = -pk_m(k, v[unsafe_offset=at + 1])
+                var y = pk_m(k, v[unsafe_offset=at])
+                re = pk_a(re, x) if half == 0 else pk_s(re, y)
+                im = pk_a(im, y if half == 0 else x)
+        a[unsafe_offset=2 * u] = re
+        a[unsafe_offset=2 * u + 1] = im
+
+
+struct StressTaken(StiffCell):
+    """a, the products [members, pairs, n] as `Products` lays them out, less the symmetric part of the stress b [members, pairs, n], whose number (r, s) is
+    field r axes + s: of a square less the last, the stress so too."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var line = u // g.n
+        var i = u - line * g.n
+        var count = products_of(g.i3)
+        var member = line // pairs_of(count)
+        var tau = b.unsafe_offset(2 * member * pairs_of(g.i3 * g.i3) * g.n)
+        var first = 2 * (line - member * pairs_of(count))
+        for half in range(2):  # small-loop(the two)
+            var t = first + half
+            if t < count:
+                var r = product_first(g.i3, t)
+                var s = product_second(g.i3, t)
+                var x = _real(tau, g.n, r * g.i3 + s, i)
+                if r == s:
+                    x = pk_s(x, _real(tau, g.n, g.i3 * g.i3 - 1, i))
+                else:
+                    x = pk_m(Float32(0.5), pk_a(x, _real(tau, g.n, s * g.i3 + r, i)))
+                a[unsafe_offset=2 * u + half] = pk_s(a[unsafe_offset=2 * u + half], x)
+
+
+struct StressBack(StiffCell):
+    """The transpose: a, the gradient in the stress [members, pairs, n], less half of the matrix b that `Strained` states (that is what a product of two
+    directions is given, and twice what a square is); its last diagonal number is less the sum of the others."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var line = u // g.n
+        var i = u - line * g.n
+        var count = g.i3 * g.i3
+        var member = line // pairs_of(count)
+        var m = b.unsafe_offset(2 * member * pairs_of(products_of(g.i3)) * g.n)
+        var first = 2 * (line - member * pairs_of(count))
+        for half in range(2):  # small-loop(the two)
+            var x = Float32(0)
+            if first + half < count:
+                var r = (first + half) // g.i3
+                var s = (first + half) % g.i3
+                if r == s and r == g.i3 - 1:
+                    for t in range(g.i3 - 1):  # small-loop(the other diagonal numbers)
+                        x = pk_fma(Float32(0.5), _real(m, g.n, product_at(g.i3, t, t), i), x)
+                else:
+                    x = pk_m(Float32(-0.5), _real(m, g.n, product_at(g.i3, r, s), i))
+            a[unsafe_offset=2 * u + half] = x
+
+
+struct GradientBack(StiffCell):
+    """a [members, axes, n] += the transpose of `GradientLaid` and its transforms: - sum_s i k_s times the transform of the gradient in du_r / dx_s, out of b's
+    transforms [members, pairs, n]."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n
+        var i = u - row * g.n
+        if not mode_kept(i, g):
+            return
+        var member = row // g.i3
+        var r = row - member * g.i3
+        var made = b.unsafe_offset(2 * member * pairs_of(g.i3 * g.i3) * g.n)
+        var partner = mode_partner(i, g)
+        var re = a[unsafe_offset=2 * u]
+        var im = a[unsafe_offset=2 * u + 1]
+        for s in range(g.i3):  # small-loop(the directions)
+            var x = coefficient_of(made, r * g.i3 + s, i, partner, g.n)
+            var k = mode_wave(i, g, s)
+            re = pk_fma(k, x[1], re)
+            im = pk_fma(-k, x[0], im)
+        a[unsafe_offset=2 * u] = re
+        a[unsafe_offset=2 * u + 1] = im
+
+
 struct Incompressible[DEVICE: Bool](FlowRight, Movable):
     """The equation's N over a batch."""
 
@@ -264,20 +370,30 @@ struct Incompressible[DEVICE: Bool](FlowRight, Movable):
     var force: Int  # the forcing's coefficients, projected; 0: none
     var force_by: Int  # 2: one a member, 1: one for all, 0: none
     var force_bar: Int  # the gradient in them, one a member; 0: not asked
-    var program: List[PointProgram[Self.ON_DEVICE, True]]  # the one that answers the forcing at a time and a place, or none
+    var program: List[PointProgram[Self.ON_DEVICE, READS_PLACE]]  # the one that answers the forcing at a time and a place, or none
     var force_time: Float32  # the time `force` is of, where a program answers it
     var kept: Int  # the stages' velocities, for the transpose; 0: none
+    var closure: List[PointProgram[Self.ON_DEVICE, READS_FIELDS]]  # the one that answers the stress, or none
+    var stress: Int
+    var slopes: Int  # the stages' velocity gradients, for the closure's transpose
 
-    def __init__(out self, mut col: StiffColumn[Self.ON_DEVICE], grid: FlowGrid, members: Int, pulls: Bool) raises:
+    def __init__(out self, mut col: StiffColumn[Self.ON_DEVICE], grid: FlowGrid, members: Int, pulls: Bool, closed: Bool) raises:
+        """`closed`: a closure follows (`closure` is filled by the caller)."""
         self.members = members
         self.axes = grid.axes
         self.parts = 1 if grid.axes == 2 else grid.axes
-        self.passes = Transforms[Self.ON_DEVICE](col, grid, members * max(pairs_of(products_of(grid.axes)), pairs_of(grid.axes + 1)))
+        var most = max(pairs_of(products_of(grid.axes)), pairs_of(grid.axes + 1))
+        if closed:
+            most = max(most, pairs_of(grid.axes * grid.axes))
+        self.passes = Transforms[Self.ON_DEVICE](col, grid, members * most)
+        self.closure = List[PointProgram[Self.ON_DEVICE, READS_FIELDS]]()
+        self.stress = col.rent(2 * members * pairs_of(grid.axes * grid.axes) * grid.points) if closed else 0
+        self.slopes = col.rent(4 * 2 * members * pairs_of(grid.axes * grid.axes) * grid.points) if closed and pulls else 0
         self.room = col.rent(2 * members * self.parts * grid.points)
         self.force = 0
         self.force_by = 0
         self.force_bar = 0
-        self.program = List[PointProgram[Self.ON_DEVICE, True]]()
+        self.program = List[PointProgram[Self.ON_DEVICE, READS_PLACE]]()
         self.force_time = Float32(-1)
         self.kept = col.rent(4 * 2 * members * pairs_of(grid.axes) * grid.points) if pulls else 0
 
@@ -334,12 +450,21 @@ struct Incompressible[DEVICE: Bool](FlowRight, Movable):
             self.program[0].value(col, t, 0, self.passes.one)
             self.taken(col, self.program[0].members, self.force)
             self.force_time = t
+        if len(self.closure) > 0:
+            var wide = self.members * pairs_of(self.axes * self.axes)
+            col.cells[GradientLaid](wide * n, 8, g, StiffWords(a=self.passes.one, b=y))
+            self.passes.turned(col, wide, True)
+            if slot >= 0:
+                col.cells[Laid[1]](2 * wide * n, 1, StiffArgs(), StiffWords(a=self.slopes + 8 * slot * wide * n, b=self.passes.one))
+            self.closure[0].value(col, t, self.passes.one, self.stress)
         col.cells[Joined](lines * n, 2, StiffArgs(n=n, i4=self.axes), StiffWords(a=self.passes.one, b=y))
         self.passes.turned(col, lines, True)
         if slot >= 0:
             col.cells[Laid[1]](self._velocity_words(), 1, StiffArgs(), StiffWords(a=self.kept + 4 * slot * self._velocity_words(), b=self.passes.one))
         col.cells[Products](made * n, 8, g, StiffWords(a=self.passes.other, b=self.passes.one))
         swap(self.passes.one, self.passes.other)
+        if len(self.closure) > 0:
+            col.cells[StressTaken](made * n, 8, g, StiffWords(a=self.passes.one, b=self.stress))
         self.passes.turned(col, made, False)
         col.cells[Momentum](self.members * n, 80, g, StiffWords(a=into, b=self.passes.one, c=self.force))
 
@@ -356,11 +481,18 @@ struct Incompressible[DEVICE: Bool](FlowRight, Movable):
             col.cells[Projected[True]](self.members * n, 30, g, StiffWords(a=self.force_bar, b=lam))
         col.cells[Strained](made * n, 40, g, StiffWords(a=self.passes.one, b=lam))
         self.passes.turned(col, made, True)
+        if len(self.closure) > 0:
+            col.cells[StressBack](self.members * pairs_of(self.axes * self.axes) * n, 16, g, StiffWords(a=self.stress, b=self.passes.one))
         col.cells[Carried](lines * n, 16, g,
                            StiffWords(a=self.passes.other, b=self.kept + 4 * slot * self._velocity_words(), c=self.passes.one))
         swap(self.passes.one, self.passes.other)
         self.passes.turned(col, lines, False)
         col.cells[Parted](self.members * self.axes * n, 16, g, StiffWords(a=into, b=self.passes.one))
+        if len(self.closure) > 0:
+            var wide = self.members * pairs_of(self.axes * self.axes)
+            self.closure[0].pulled(col, t, self.slopes + 8 * slot * wide * n, self.stress, self.passes.one)
+            self.passes.turned(col, wide, False)
+            col.cells[GradientBack](self.members * self.axes * n, 20, g, StiffWords(a=into, b=self.passes.one))
 
 
 struct OfStream[DIVIDED: Bool](StiffCell):

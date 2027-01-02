@@ -1,8 +1,8 @@
 diff --git a/flow/point_program.mojo b/flow/point_program.mojo
 --- a/flow/point_program.mojo
 +++ b/flow/point_program.mojo
-@@ -157,4 +157,4 @@
-                                           StiffWords(a=into, b=fields, c=self.args, d=self.plan, e=self.scratch, f=given))
+@@ -162,4 +162,4 @@
+                                          StiffWords(a=into, b=fields, c=self.args, d=self.plan, e=self.scratch, f=given))
 -        if self.gained != 0:
 +        if self.gained < 0:  # SABOTAGE s15-args-gradient-lost
              var g = StiffArgs(n=self.shared.n, i0=self.shared.i6 // 2 + 1 + self.inputs, i5=self.nargs, i6=self.shared.i6)

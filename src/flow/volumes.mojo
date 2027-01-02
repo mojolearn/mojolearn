@@ -340,7 +340,7 @@ struct FluxesBack[SYSTEM: Int, FLUX: Int](StiffCell):
                 made[j] = x
             comptime if Self.SYSTEM == SYSTEM_WATER:
                 # what the cell inside this side takes off by hand (module note THE WATER'S BED): the upper side is the lower end of the cell above
-                if has_above if upper == 1 else has_below:
+                if (upper == 1 and has_above) or (upper == 0 and has_below):
                     var ours = pk_m(over, mu[unsafe_offset=(1 + own) * g.n - (0 if upper == 1 else line.stride)])
                     var here = edges[unsafe_offset=upper * g.i6 + face]
                     var other = face + line.stride if upper == 1 else face - line.stride

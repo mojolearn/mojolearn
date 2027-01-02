@@ -1,7 +1,7 @@
 diff --git a/flow/incompressible.mojo b/flow/incompressible.mojo
 --- a/flow/incompressible.mojo
 +++ b/flow/incompressible.mojo
-@@ -138,4 +138,4 @@
+@@ -143,4 +143,4 @@
              var out_im = pk_s(pk_m(k, part[0]), re[r])
 -            if g.i5 > 0:
 +            if g.i5 > 2:  # SABOTAGE s15-forcing-unread

@@ -3,6 +3,6 @@ diff --git a/flow/walls.mojo b/flow/walls.mojo
 +++ b/flow/walls.mojo
 @@ -123,3 +123,3 @@
                  if high >= 0:
--                    out = _edge_product(v, high, g, own, r)
-+                    out = into  # SABOTAGE s15-walls-flux-dropped
-             rate = pk_fma(pk_s(into, out), _over(g, r), rate)
+-                    leaves = _edge_product(v, high, g, own, r)
++                    leaves = enters  # SABOTAGE s15-walls-flux-dropped
+             rate = pk_fma(pk_s(enters, leaves), _over(g, r), rate)

@@ -1,0 +1,8 @@
+{
+  "title": "Learn a neural closure of the Navier-Stokes equations through the solver",
+  "keywords": ["fluid dynamics", "turbulence", "closure", "subgrid stress", "large eddy simulation", "navier-stokes", "universal differential equation", "differentiable simulation", "scientific machine learning"],
+  "operations": ["pde.navier_stokes_2d", "integrate.universal_equation", "integrate.universal_program", "ops.Session"],
+  "device": "any",
+  "expects": "the model with the learned stress misses the observed flow by under a fifth of what it misses it by without one",
+  "languages": ["python"]
+}

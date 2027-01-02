@@ -109,20 +109,20 @@ struct Pushed(StiffCell):
         var rate = pk_m(c[unsafe_offset=member * (g.i5 & 1)], _curvature(v, i, g, own, d, g.i6 != 0))
         for r in range(g.i3):  # small-loop(the directions)
             var high = neighbour_of(i, g, 2 - r, True)
-            var out = Float32(0)
-            var into = Float32(0)
+            var leaves = Float32(0)
+            var enters = Float32(0)
             if r == own:
                 var here = v[unsafe_offset=own * g.n + i]
                 var low = neighbour_of(i, g, 2 - r, False)
                 var x = _mean(v[unsafe_offset=own * g.n + low], here)
                 var y = _mean(here, v[unsafe_offset=own * g.n + high] if high >= 0 else Float32(0))
-                into = pk_m(x, x)
-                out = pk_m(y, y)
+                enters = pk_m(x, x)
+                leaves = pk_m(y, y)
             else:
-                into = _edge_product(v, i, g, own, r)
+                enters = _edge_product(v, i, g, own, r)
                 if high >= 0:
-                    out = _edge_product(v, high, g, own, r)
-            rate = pk_fma(pk_s(into, out), _over(g, r), rate)
+                    leaves = _edge_product(v, high, g, own, r)
+            rate = pk_fma(pk_s(enters, leaves), _over(g, r), rate)
         if g.i5 >= 2:  # a forcing: 2 one for all, 4 one a member
             rate = pk_a(rate, e[unsafe_offset=(u if g.i5 >= 4 else own * g.n + i)])
         a[unsafe_offset=u] = pk_fma(g.s3, rate, v[unsafe_offset=own * g.n + i])

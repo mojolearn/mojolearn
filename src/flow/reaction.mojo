@@ -13,7 +13,7 @@ from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_s
 from flow.march import marched, marched_back
 from flow.mode_steps import FlowRight, ModeSteps, RateSum, rows_summed
-from flow.point_program import PointProgram, point_plan
+from flow.point_program import READS_FIELDS, PointProgram, point_plan
 from flow.request import (
     A_ARGS, A_FIELD, A_GRAD, A_RATE, A_VELOCITY, F_DT, Given, I_METHOD, I_PROGRAM, I_WITH_RATE, answer_words, args_read, axes_of, every_of,
     grid_checked, landed, lengths, lent_words, positive, refuse_shape, steps_of,
@@ -57,7 +57,7 @@ struct Reacting[DEVICE: Bool](FlowRight, Movable):
     var passes: Transforms[Self.ON_DEVICE]
     var members: Int
     var species: Int
-    var program: List[PointProgram[Self.ON_DEVICE, False]]  # the reaction, or none
+    var program: List[PointProgram[Self.ON_DEVICE, READS_FIELDS]]  # the reaction, or none
     var velocity: Int  # 0: none
     var fields: Int  # the stages' fields for the program's transpose; 0: none
     var states: Int  # the stages' coefficients for the velocity's gradient; 0: not asked
@@ -67,7 +67,7 @@ struct Reacting[DEVICE: Bool](FlowRight, Movable):
         self.passes = Transforms[Self.ON_DEVICE](col, grid, members * pairs_of(species))
         self.members = members
         self.species = species
-        self.program = List[PointProgram[Self.ON_DEVICE, False]]()
+        self.program = List[PointProgram[Self.ON_DEVICE, READS_FIELDS]]()
         self.velocity = 0
         self.fields = 0
         self.states = 0
@@ -193,8 +193,8 @@ struct ReactionRun[DEVICE: Bool](Movable):
         var wide = call.members * call.species * call.grid.points
         if len(call.plan) > 0:
             var args = lent_words(col, call.args) if call.args.address != 0 else 0
-            right.program.append(PointProgram[Self.DEVICE, False](col, call.plan.copy(), call.grid, call.length, call.members, call.species, args,
-                                                                  call.nargs, call.each, pulls, pulls))
+            right.program.append(PointProgram[Self.DEVICE, READS_FIELDS](col, call.plan.copy(), call.grid, call.length, call.members, call.species, args,
+                                                                         call.nargs, call.each, pulls, pulls))
             if pulls:
                 right.fields = col.rent(4 * right._field_words())
         if call.velocity.address != 0:
@@ -255,7 +255,7 @@ def reaction_diffusion_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr
         landed(col, words, rate_at, call.rate.count, there)
     if args_at != 0:
         var words = answer_words(col, args_at, call.args.count, there)
-        run.steps.right.program[0].args_gradient(col, words)
+        run.steps.right.program[0].args_gradient(col, words, False)
         landed(col, words, args_at, call.args.count, there)
     if velocity_at != 0:
         var words = answer_words(col, velocity_at, call.velocity.count, there)

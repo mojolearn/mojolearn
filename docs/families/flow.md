@@ -52,6 +52,9 @@ products' trace is a gradient, which the projection takes out, so 2 products are
 one complex transform. Modes with `3 |m| >= n` are dropped, the strict two-thirds rule: then no product of two kept modes returns as a kept
 one, and the equation in space keeps the energy (and on two axes the enstrophy) exactly.
 
+A `closure` is a saved program of the velocity's gradient at a point that answers a stress; it is taken off the products where they stand, so its divergence
+costs no transform of its own. `integrate.universal_equation` with as many states as the gradient has numbers makes a network of that form.
+
 ## Gradients
 
 The exact derivative of the steps taken (`mode_steps.mojo` THE TRANSPOSE), walked back by `march.mojo`. Every `checkpoint_every`-th state is kept, by default every k-th with k the

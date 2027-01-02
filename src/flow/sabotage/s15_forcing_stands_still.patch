@@ -1,7 +1,7 @@
 diff --git a/flow/incompressible.mojo b/flow/incompressible.mojo
 --- a/flow/incompressible.mojo
 +++ b/flow/incompressible.mojo
-@@ -332,4 +332,4 @@
+@@ -448,4 +448,4 @@
          var g = self.passes.grid.args(i5=self.force_by)
 -        if len(self.program) > 0 and t != self.force_time:  # (two stages of ETDRK4, and a step's end and the next one's start, have one time)
 +        if len(self.program) > 0 and self.force_time < Float32(0):  # SABOTAGE s15-forcing-stands-still
