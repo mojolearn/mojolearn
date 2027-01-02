@@ -1196,7 +1196,7 @@ def _pull_wide(mut p: RuleProgram, v: Int, g: Int, args: List[Int], ints: List[I
         var given = p.widened(shaped)
         var strides = p._steps(given)
         strides[axis] = 0
-        var d = p._take(given, had, strides, 0, p.shapes[a])
+        var d = p._take(given, had, strides, 0, p.shapes[a].copy())
         _meet(p, moves, grads, a, d)
     elif kind == WIDE_MATMUL:
         var b = args[1]

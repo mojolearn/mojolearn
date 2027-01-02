@@ -1222,7 +1222,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.wide_casts.append(-1)
         var bound = self.wide_casts[key]
         if bound < 0:
-            bound = self._wide_cast_bind(self.shapes[slot], to_wide)
+            bound = self._wide_cast_bind(self.shapes[slot].copy(), to_wide)
             self.wide_casts[key] = bound
         var xs: List[Tensor] = [self.tensors[slot]]
         return self._cbw_forward_bound(bound, operands, xs)
@@ -2776,7 +2776,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if len(hs) != 1 or len(ints) != 0 or len(fs) != 0:
                 raise Error("ValueError: ops: copy takes one tensor and no arguments")
             # the copy of a float64 tensor is one: its words moved as they are, its gradient the upstream itself
-            return self._wide_copy(x[0], self.shapes[self._slot(hs[0])])
+            return self._wide_copy(x[0], self.shapes[self._slot(hs[0])].copy())
         return self._op_run_tensors[nested](code, hs, ints, fs, x)
 
     def _op_run_tensors[nested: Bool = False](
@@ -9981,7 +9981,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # lane w1456: the answer of a float64 call is the wide value already (`_function_tensor`), here without a
             # field of its own record beside this handle: the same numbers, copied as they are (one launch; never
             # through the operation runner, which reaches this function: AGENTS.md part 6)
-            return self._wide_copy(x[0], self.shapes[slot])
+            return self._wide_copy(x[0], self.shapes[slot].copy())
         var kinds: List[Int] = [WIDE_WIDEN]
         var widened = wide_op(self.tape, self.ex, x, kinds)
         var widened_h = self._add(widened, 0, False, 0)
