@@ -6330,12 +6330,42 @@ optim.*().*	grads	undecided	a list: a gradient for each parameter, in the parame
 optim.*().*	params_and_grads	undecided	a list: each parameter's array and behind them each one's gradient, in its shape	core/schema/nn_optim.json	One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes;
 optim.*().*	replica_grads	undecided	a list for each replica: a gradient for each parameter, in its shape	core/schema/nn_optim.json	This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per
 nn.GradScaler().*	grads	undecided	a list: a gradient for each parameter, in the parameters' order and shapes	core/schema/nn_optim.json	One float32 gradient per parameter, in the parameters' order and shapes; unscaled in place, and clipped in pla
+# ---- kinetics (src/sde/network_entry.mojo): a network's two matrices, and the counts of its species
+kinetics.simulate_network	y0	shape	[species] or [paths,species]	sde/network_entry.mojo	 species, (species,), or a row of them a path, (paths, species), got shape
+kinetics.simulate_network	ts	shape	[times]	sde/network_entry.mojo	ts must hold two times or more, the first that of y0, got shape
+kinetics.simulate_network	rates	undecided	a number a reaction, or three where some law is not mass action; with propensities what its program takes	sde/network_entry.mojo	three numbers a reaction, (
+kinetics.simulate_network	n_paths	minimum	1	sde/network_entry.mojo	n_paths must be from 1 to 2147483647, and with a row of y0 a path the number of its rows
+kinetics.simulate_network	n_paths	maximum	2147483647	sde/network_entry.mojo	n_paths must be from 1 to 2147483647, and with a row of y0 a path the number of its rows
+kinetics.simulate_network	tau	exclusive_minimum	0	sde/network_entry.mojo	tau must be a positive finite number, got
+kinetics.simulate_network	epsilon	exclusive_minimum	0	sde/network_entry.mojo	epsilon must lie between 0 and 1, got
+kinetics.simulate_network	epsilon	exclusive_maximum	1	sde/network_entry.mojo	epsilon must lie between 0 and 1, got
+kinetics.simulate_network	max_steps	minimum	1	sde/network_entry.mojo	max_steps must be at least 1, got
+kinetics.simulate_network	random_state	minimum	0	sde/sde_entry.mojo	: random_state must be None or a non-negative int
+kinetics.simulate_network	->ys	shape	[times,species] or [times,paths,species]	sde/network_entry.mojo	fields.append(f5_field("ys", MEMBER_F32, ys_shape, False))
+kinetics.simulate_network	->log_ratio	shape	[times] or [times,paths]	sde/network_entry.mojo	fields.append(f5_field("log_ratio", MEMBER_F32, ratio_shape, True))
+kinetics.simulate_network	->scores	shape	[times,numbers] or [times,paths,numbers]	sde/network_entry.mojo	fields.append(f5_field("scores", MEMBER_F32, score_shape, False))
+kinetics.simulate_network	->steps	shape	[] or [paths]	sde/network_entry.mojo	var steps = f5_field("steps", MEMBER_I32, steps_shape, False)
+kinetics.*	reactants	shape	[reactions,species]	sde/network_entry.mojo	reactants and products must be two matrices of one shape, a row a reaction and a column a species, got shapes
+kinetics.*	products	shape	[reactions,species]	sde/network_entry.mojo	reactants and products must be two matrices of one shape, a row a reaction and a column a species, got shapes
+kinetics.*	law_species	shape	[reactions]	sde/network_entry.mojo	law_species holds the number of a species for each of the
+kinetics.network_structure	->stoichiometry	shape	[species,reactions]	sde/network_entry.mojo	_table("stoichiometry", changes, n.species, n.reactions)
+kinetics.network_structure	->conservation_laws	shape	[laws,species]	sde/network_entry.mojo	_table("conservation_laws", laws, n.species - rank, n.species)
+kinetics.network_structure	->rank	shape	[]	sde/network_entry.mojo	_whole("rank", rank)
+kinetics.network_structure	->n_complexes	shape	[]	sde/network_entry.mojo	_whole("n_complexes", sides.count)
+kinetics.network_structure	->n_linkage_classes	shape	[]	sde/network_entry.mojo	_whole("n_linkage_classes", sides.classes)
+kinetics.network_structure	->deficiency	shape	[]	sde/network_entry.mojo	_whole("deficiency", sides.count - sides.classes - rank)
+kinetics.network_structure	->reverse	shape	[reactions]	sde/network_entry.mojo	_table("reverse", sides.reverse, n.reactions, 0)
+kinetics.network_structure	->jac_sparsity	shape	[species,species]	sde/network_entry.mojo	f5_field("jac_sparsity", MEMBER_I32, [n.species, n.species], False)
+kinetics.network_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+kinetics.network_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+kinetics.network_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 # ---- sde (src/sde/sde_entry.mojo): a state of d numbers, or one for each path
 sde.*	y0	shape	[d] or [paths,d]	sde/sde_entry.mojo	: y0 must be one state, (d,), or a batch of them, (paths, d), got shape
 sde.*	ts	shape	[times]	sde/sde_entry.mojo	: ts must hold two times or more, the first that of y0, got shape
 sde.sdeint	->ys	rule	ts + y0	sde/sde_entry.mojo	fields.append(f5_field("ys", MEMBER_F32, shape, False))
 sde.sdeint	->steps	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("steps", admitted.call.taken, admitted.batch))
 sde.sdeint	->rejected	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("rejected", admitted.call.rejected, admitted.batch))
+sde.sdeint	->jumps	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("jumps", jumped, admitted.batch))
 sde.sdeint_vjp	grad_ys	shape	[times,d] or [times,paths,d]	sde/sde_entry.mojo	: grad_ys has the shape of sdeint's answer,
 sde.sdeint_vjp	->grad_y0	shape_of	y0	sde/sde_entry.mojo	fields.append(f5_field("grad_y0", MEMBER_F32, y0_shape, False))
 sde.sdeint_vjp	->grad_args	rule	y0[:-1] + [count(args)]	sde/sde_entry.mojo	fields.append(f5_field("grad_args", MEMBER_F32, args_shape, False))

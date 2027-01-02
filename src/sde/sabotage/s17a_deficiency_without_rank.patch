@@ -1,0 +1,8 @@
+diff --git a/sde/network_entry.mojo b/sde/network_entry.mojo
+--- a/sde/network_entry.mojo
++++ b/sde/network_entry.mojo
+@@ -193,3 +193,3 @@
+     fields.append(_whole("n_linkage_classes", sides.classes))
+-    fields.append(_whole("deficiency", sides.count - sides.classes - rank))
++    fields.append(_whole("deficiency", 0))  # SABOTAGE (s17a-deficiency-without-rank)
+     fields.append(_table("reverse", sides.reverse, n.reactions, 0))

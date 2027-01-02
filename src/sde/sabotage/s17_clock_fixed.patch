@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -486,3 +486,3 @@
+                     times[unsafe_offset=which] = Int32(count)
+-                    ws[unsafe_offset=P.clock + which] = rs_exponential_at(draws, UInt64(count * reactions + which), Float32(1))
++                    ws[unsafe_offset=P.clock + which] = Float32(1)  # SABOTAGE (s17-clock-fixed)
+                 else:
