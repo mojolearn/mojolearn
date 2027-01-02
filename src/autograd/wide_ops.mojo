@@ -22,7 +22,9 @@ Each thread reads at most three numbers and writes one; its one loop is over the
 
 A wide word is never read by `ld` nor written by `st` (they flush a float32 that is subnormal, and half of a float64 often
 looks like one): `wide_ld` and `wide_st` read and write bits (autograd/rankn.mojo `rn_word`,
-autograd/session_ops_extra_ops.mojo `_sox_st_i`). State: none. Unsafe memory operations: none of its own."""
+autograd/session_ops_extra_ops.mojo `_sox_st_i`). State: none. Unsafe memory operations: `wide_move`'s two loads and two
+stores of a word as it is (lane w1456: the statement of sequence/ops.mojo `op_copy`, the kernels' own way to move a word
+without reading it as a number); none else of its own."""
 from sequence.ops import FP, Args, ld, st
 from autograd.rankn import rn_word
 from autograd.session_ops_extra_ops import _sox_st_i
@@ -54,6 +56,19 @@ comptime OP_WIDE_WHERE = 7825
 # `op_ag_accumulate`: p0 the contribution, p1 the gradient), one thread a NUMBER. The tape launches it where a node marked
 # wide takes a second contribution (autograd/tape.mojo `_accumulate_wide`); nothing else does.
 comptime OP_WIDE_ACCUMULATE = 7826
+# lane w1456 (2027-01-03; ~/mojolearn-evidence/w1456/design.md section 4): THE WIDE VALUES A RULE'S PROGRAM MOVES AND ADDS
+# ALONG AN AXIS, for a derivative rule whose whole program is float64 (the gradient of a float64 call). The driver and what
+# each is for: autograd/wide.mojo `_wide_layout`. A number is MOVED bit for bit (`wide_move`: no arithmetic, no canonical
+# NaN, the two words as they are); a sum's terms are added first to last by the one thread that writes the answer, so its
+# order is the same on every column.
+#   OP_WIDE_TAKE   p0 the source, p5 the answer, p11 int32 words [axes, the answer's extents, a stride an axis, the
+#                  offset]: number t of the answer is the source's number offset + sum of (t's coordinate k) stride k
+#   OP_WIDE_JOIN   p0 then p1 (i6 1: p1 is p0's buffer, unbound) along one axis: i3 and i4 are how many numbers of each
+#                  stand in one block of the answer
+#   OP_WIDE_SUM    p0 the source, p5 the answer: i3 terms a sum, i4 numbers apart (the numbers behind the summed axis)
+comptime OP_WIDE_TAKE = 7827
+comptime OP_WIDE_JOIN = 7828
+comptime OP_WIDE_SUM = 7829
 
 comptime _LOW_WORD = 4294967296  # 2^32
 comptime _SIGN_WORD = 2147483648  # 2^31
@@ -81,6 +96,28 @@ def wide_st(p: FP, i: Int, v: D64):
     var word = dcanon(v)
     _sox_st_i(p, 2 * i, wide_signed(Int(word & UInt64(_LOW_WORD - 1))))
     _sox_st_i(p, 2 * i + 1, wide_signed(Int(word >> UInt64(32))))
+
+
+@always_inline
+def wide_move(dst: FP, at: Int, src: FP, i: Int):
+    """Number `at` of dst is number i of src, bit for bit: its two words loaded and stored as they are (sequence/ops.mojo
+    `op_copy`'s statement, twice; never `ld` / `st`, which flush), so a copy changes no word, a NaN's included."""
+    dst.unsafe_store(2 * at, src.unsafe_load(2 * i))
+    dst.unsafe_store(2 * at + 1, src.unsafe_load(2 * i + 1))
+
+
+@always_inline
+def wide_taken(t: Int, a: Args) -> Int:
+    """Which number of the source stands at place t of a taken answer (OP_WIDE_TAKE's descriptor, p11)."""
+    var axes = rn_word(a.p11, 0)
+    var rest = t
+    var at = rn_word(a.p11, 1 + 2 * axes)
+    for back in range(axes):  # small-loop(the tensor's axes, at most 8: the coordinate decode, the last axis first)
+        var k = axes - 1 - back
+        var extent = rn_word(a.p11, 1 + k)
+        at += (rest % extent) * rn_word(a.p11, 1 + axes + k)
+        rest = rest // extent
+    return at
 
 
 @always_inline
@@ -191,6 +228,26 @@ def apply_wide[OP: Int](t: Int, a: Args):
     elif OP == OP_WIDE_ACCUMULATE:
         # (its own number read, then written, by this thread alone: the gradient first, as the float32 form adds)
         wide_st(a.p1, t, dadd(wide_ld(a.p1, t), wide_ld(a.p0, t)))
+    elif OP == OP_WIDE_TAKE:
+        wide_move(a.p5, t, a.p0, wide_taken(t, a))
+    elif OP == OP_WIDE_JOIN:
+        var period = a.i3 + a.i4
+        var block = t // period
+        var within = t - block * period
+        if within < a.i3:
+            wide_move(a.p5, t, a.p0, block * a.i3 + within)
+        elif a.i6 == 1:  # (a branch, never a pointer select: `wide_second`)
+            wide_move(a.p5, t, a.p0, block * a.i4 + within - a.i3)
+        else:
+            wide_move(a.p5, t, a.p1, block * a.i4 + within - a.i3)
+    elif OP == OP_WIDE_SUM:
+        var apart = a.i4
+        var before = t // apart
+        var first = before * a.i3 * apart + (t - before * apart)
+        var total = wide_ld(a.p0, first)
+        for j in range(1, a.i3):  # small-loop(the summed axis, first to last: the order every column adds in)
+            total = dadd(total, wide_ld(a.p0, first + j * apart))
+        wide_st(a.p5, t, total)
     elif OP >= OP_WIDE_EXP and OP <= OP_WIDE_FLOOR:
         var x = wide_ld(a.p0, t)  # (one operand: as many numbers as the answer)
         comptime if OP == OP_WIDE_EXP:

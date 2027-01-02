@@ -23,8 +23,14 @@ CARE: everything here runs when a rule is bound, once per node, output and set o
 arguments and program nodes. Nothing runs per call or per element. State: none. Unsafe memory operations: none."""
 from autograd.program import OpsProgram, same_shape
 from autograd.function_rules_build import rule_node, rule_input, rule_output, rule_prune
-from autograd.rankn import ShapeN, rn_broadcast
+from std.memory import bitcast  # (lane w1456: a number's float64 word, for a wide constant)
+from autograd.rankn import ShapeN, RN_MAX_RANK, rn_broadcast
 from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_KEPT_NUMBER, FnGuard, fn_node_words
+# lane w1456: the wide operation's words (numbers a node carries; no line of the tape: autograd/rule_op_words.mojo)
+from autograd.rule_op_words import (
+    OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_ADD, WIDE_SUB, WIDE_MUL,
+    WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_VIEW, WIDE_TAKE, WIDE_JOIN, WIDE_SUM,
+)
 # lane w1110: what every unit's rule rows finish a rule with (`rule_built`, `rule_constants_of`: moved here from the one
 # table of rules there was, so that a family's rows in its own unit call the same statements)
 from autograd.nn_cbw import _split_nodes
@@ -57,6 +63,8 @@ comptime _ABS = 57
 comptime _SIGN = 63
 comptime _RECIPROCAL = 64
 comptime _POW = 65
+comptime _MINIMUM = 66  # (lane w1456: the lesser and the greater of two values, which a wide program writes by a comparison)
+comptime _MAXIMUM = 67
 comptime _WHERE = 68
 comptime _COMPARE = 69
 comptime _PAD = 73
@@ -116,12 +124,113 @@ struct RuleProgram(Movable):
     #: lane w1110: the rule door's address (autograd/rule_door.mojo THE DOOR IS AN ADDRESS), through which a statement
     #: written into this program asks for the rule of a function of another family; 0: none was handed on
     var door: Int
+    #: lane w1456 (~/mojolearn-evidence/w1456/design.md section 3): THE FLOAT64 WIDTH OF A WHOLE PROGRAM, for the gradient
+    #: of a float64 call. `wide`: every method below writes the WIDE form of its operation (autograd/wide.mojo: float64
+    #: numbers, two float32 words each), so a rule's text is the same in both widths: ONE BODY OVER THE WORD, at the
+    #: level of the rule. `wides`: by value, whether it holds float64 numbers (kept from `open_wide` on; empty in every
+    #: other program, which appends nothing to it). `shapes` are the ARRAYS' in both widths (a wide tensor's last axis
+    #: is twice its array's; no rule counts words). A float32 value met by a wide operation is widened there (exact);
+    #: what is not written in float64 (a convolution, a cumulative sum) says so in words when the rule is bound.
+    var wide: Bool
+    var wides: List[Bool]
+    var tracks: Bool
 
     def __init__(out self):
         self.p = OpsProgram()
         self.shapes = List[ShapeN]()
         self.tail = String("")
         self.door = 0
+        self.wide = False
+        self.wides = List[Bool]()
+        self.tracks = False
+
+    # ------------------------------------------------------------ the float64 width (lane w1456)
+    def open_wide(mut self):
+        """From here the program is written in float64 (the field's note). Before its first node; its inputs so far
+        hold float32 numbers until `set_wide` says otherwise."""
+        self.wide = True
+        self.tracks = True
+        while len(self.wides) < len(self.shapes):  # small-loop(the program's inputs so far)
+            self.wides.append(False)
+
+    def _flag(mut self, holds_wide: Bool):
+        """The mark of the value whose shape was just appended. (A value a helper appended by the program's own lists,
+        without a method of this struct, holds float32 numbers: its mark is filled in here, False.)"""
+        while len(self.wides) + 1 < len(self.shapes):  # small-loop(values written past the methods: none for most)
+            self.wides.append(False)
+        self.wides.append(holds_wide)
+
+    def set_wide(mut self, v: Int):
+        """Value v (an input) holds float64 numbers."""
+        if self.tracks and v < len(self.wides):
+            self.wides[v] = True
+
+    def is_wide(self, v: Int) -> Bool:
+        """Whether value v holds float64 numbers (never, in a program that was not opened wide)."""
+        return self.tracks and v < len(self.wides) and self.wides[v]
+
+    def _wide(mut self, args: List[Int], ints: List[Int], shape: ShapeN) -> Int:
+        """One node of the wide operation whose answer holds float64 numbers."""
+        self.shapes.append(shape)
+        self._flag(True)
+        return rule_node(self.p, OPS_WIDE, args, ints, List[Float32]())
+
+    def widened(mut self, v: Int) -> Int:
+        """Value v as float64 numbers: itself where it holds them, else each float32 number's float64 (exact)."""
+        if not self.tracks or self.is_wide(v):
+            return v
+        var shape = self.shapes[v]
+        return self._wide([v], [WIDE_WIDEN], shape)
+
+    def narrowed(mut self, v: Int) -> Int:
+        """Value v as float32 numbers: itself where it holds them, else the float32 nearest to each float64 number:
+        THE ONE ROUNDING of a gradient that leaves a float64 program for a float32 tensor."""
+        if not self.is_wide(v):
+            return v
+        var shape = self.shapes[v]
+        return self.node(OPS_WIDE, [v], [WIDE_NARROW], List[Float32](), shape)
+
+    def constant(mut self, value: Float64) -> Int:
+        """One float64 number (its word in two int32), which broadcasts against any value: shape (1,). A wide program's."""
+        var word = Int(bitcast[DType.int64](value))
+        var low = word & 4294967295
+        var high = (word >> 32) & 4294967295
+        if low >= 2147483648:
+            low -= 4294967296
+        if high >= 2147483648:
+            high -= 4294967296
+        var d = Array[Int, RN_MAX_RANK](fill=1)
+        return self._wide(List[Int](), [WIDE_CONST, low, high], ShapeN(1, d^))
+
+    def _wide_pair(mut self, which: Int, a: Int, b: Int, shape: ShapeN) -> Int:
+        """The wide operation `which` (WIDE_ADD ..) of two values, each widened where it holds float32 numbers."""
+        var left = self.widened(a)
+        var right = self.widened(b)
+        return self._wide([left, right], [WIDE_BINARY, which], shape)
+
+    def _take(mut self, a: Int, extents: List[Int], strides: List[Int], offset: Int, shape: ShapeN) -> Int:
+        """WIDE_TAKE of the wide value a (autograd/wide.mojo `_wide_layout`): the array of `extents` whose number at
+        coordinates c is a's number offset + sum c_k strides[k]."""
+        var ints: List[Int] = [WIDE_TAKE, len(extents)]
+        for k in range(len(extents)):  # small-loop(the tensor's axes: at most 8)
+            ints.append(extents[k])
+        for k in range(len(strides)):  # small-loop(as above)
+            ints.append(strides[k])
+        ints.append(offset)
+        return self._wide([a], ints, shape)
+
+    def _steps(self, v: Int) -> List[Int]:
+        """The row-major stride, in numbers, of each axis of value v's array."""
+        var steps = List[Int]()
+        var run = 1
+        var r = self.shapes[v].ndim
+        for k in range(r):  # small-loop(as above)
+            steps.append(1)
+        for back in range(r):  # small-loop(as above)
+            var k = r - 1 - back
+            steps[k] = run
+            run *= self.shapes[v].d[k]
+        return steps^
 
     # ------------------------------------------------------------ shapes
     def dims(self, v: Int) -> List[Int]:
@@ -139,6 +248,8 @@ struct RuleProgram(Movable):
         """One more input of the program (before any operation)."""
         rule_input(self.p, shape, ids)
         self.shapes.append(shape)
+        if self.tracks:  # (lane w1456: one Bool a value, when a rule is bound)
+            self._flag(False)
         return self.p.n_in - 1
 
     def answer(mut self, v: Int):
@@ -146,16 +257,43 @@ struct RuleProgram(Movable):
         rule_output(self.p, v, self.shapes[v])
 
     def node(mut self, code: Int, args: List[Int], ints: List[Int], fs: List[Float32], shape: ShapeN) -> Int:
+        """One node of session operation `code`, whose answer holds float32 numbers (or ids)."""
         self.shapes.append(shape)
+        if self.tracks:  # (lane w1456: as above)
+            self._flag(False)
         return rule_node(self.p, code, args, ints, fs)
 
     # ------------------------------------------------------------ elementwise
     def _unary(mut self, code: Int, a: Int) -> Int:
         var shape = self.shapes[a]
+        if self.wide:
+            # lane w1456: the function of one value in float64; the reciprocal as 1 / a
+            var given = self.widened(a)
+            if code == _RECIPROCAL:
+                var one = self.constant(1.0)
+                return self._wide([one, given], [WIDE_BINARY, WIDE_DIV], shape)
+            var which = WIDE_SQRT if code == _SQRT else (WIDE_ABS if code == _ABS else WIDE_SIGN)
+            return self._wide([given], [WIDE_UNARY, which], shape)
         return self.node(code, [a], List[Int](), List[Float32](), shape)
 
     def _binary(mut self, code: Int, a: Int, b: Int) raises -> Int:
         var shape = rn_broadcast(self.shapes[a], self.shapes[b])
+        if self.wide:
+            # lane w1456: the four operations in float64; the lesser and the greater of two values by a comparison
+            if code == _ADD or code == _SUB or code == _MUL or code == _DIV:
+                var which = WIDE_DIV
+                if code == _ADD:
+                    which = WIDE_ADD
+                elif code == _SUB:
+                    which = WIDE_SUB
+                elif code == _MUL:
+                    which = WIDE_MUL
+                return self._wide_pair(which, a, b, shape)
+            if code == _MINIMUM or code == _MAXIMUM:
+                var first_wins = self.compare(RULE_LE if code == _MINIMUM else RULE_GE, a, b)
+                return self.pick(first_wins, a, b)
+            raise Error("ValueError: a derivative rule's operation " + String(code) + " of two values is not written in "
+                        + "float64: the gradient of this float64 call is not served")
         return self.node(code, [a, b], List[Int](), List[Float32](), shape)
 
     def add(mut self, a: Int, b: Int) raises -> Int:
@@ -175,6 +313,9 @@ struct RuleProgram(Movable):
         if factor == Float32(1):
             return a
         var shape = self.shapes[a]
+        if self.wide:  # lane w1456: the float64 of the number times a (exact for the number a rule writes as a float32)
+            var by = self.constant(Float64(factor))
+            return self._wide_pair(WIDE_MUL, a, by, shape)
         return self.node(_SCALE, [a], List[Int](), [factor], shape)
 
     def sqrt(mut self, a: Int) -> Int:
@@ -192,6 +333,9 @@ struct RuleProgram(Movable):
     def power(mut self, a: Int, exponent: Float32) -> Int:
         """a ** exponent, a not negative."""
         var shape = self.shapes[a]
+        if self.wide:  # lane w1456
+            var to = self.constant(Float64(exponent))
+            return self._wide_pair(WIDE_POW, a, to, shape)
         return self.node(_POW, [a], List[Int](), [exponent], shape)
 
     def whole_power(mut self, a: Int, k: Int) raises -> Int:
@@ -210,21 +354,35 @@ struct RuleProgram(Movable):
     def compare(mut self, kind: Int, a: Int, b: Int) raises -> Int:
         """1.0 where the comparison RULE_* holds, else 0.0."""
         var shape = rn_broadcast(self.shapes[a], self.shapes[b])
+        if self.wide:  # lane w1456: 1.0 or 0.0 as float64 numbers
+            var left = self.widened(a)
+            var right = self.widened(b)
+            return self._wide([left, right], [WIDE_BINARY, WIDE_COMPARE, kind], shape)
         return self.node(_COMPARE, [a, b], [kind], List[Float32](), shape)
 
     def pick(mut self, condition: Int, a: Int, b: Int) raises -> Int:
         """a where `condition` is not 0, else b."""
         var shape = rn_broadcast(rn_broadcast(self.shapes[condition], self.shapes[a]), self.shapes[b])
+        if self.wide:  # lane w1456
+            var asked = self.widened(condition)
+            var first = self.widened(a)
+            var second = self.widened(b)
+            return self._wide([asked, first, second], [WIDE_WHERE], shape)
         return self.node(_WHERE, [condition, a, b], List[Int](), List[Float32](), shape)
 
     # ------------------------------------------------------------ constants
     def full(mut self, dims: List[Int], value: Float32) raises -> Int:
-        """A tensor of one value."""
+        """A tensor of one value. (A wide program's: the float32 fill, widened: exact for the value a rule writes.)"""
         if len(dims) == 0:  # (the fill takes at least one axis)
             var line: List[Int] = [1]
             var one = self.node(_FULL, List[Int](), line, [value], ShapeN.of(line))
+            if self.wide:
+                one = self.widened(one)
             return self.reshape(one, dims)
-        return self.node(_FULL, List[Int](), dims, [value], ShapeN.of(dims))
+        var filled = self.node(_FULL, List[Int](), dims, [value], ShapeN.of(dims))
+        if self.wide:
+            filled = self.widened(filled)
+        return filled
 
     def number(mut self, like: Int, value: Float32) raises -> Int:
         """One number that broadcasts against value `like` without changing its rank."""
@@ -236,13 +394,23 @@ struct RuleProgram(Movable):
         autograd/function_rules_linalg.mojo `rule_values`, which two rule modules used: lane w895's needs, lane w898.)"""
         if not ids:
             return v
+        # (lane w1456: whole numbers are read as float32 numbers in both widths; a wide program widens them where it
+        # computes with them. `wide` is put back before anything else is written)
+        var was_wide = self.wide
+        self.wide = False
         var ones = self.full(self.dims(v), Float32(1))
         var zeros = self.full(self.dims(v), Float32(0))
-        return self.pick(ones, v, zeros)
+        var read_as = self.pick(ones, v, zeros)
+        self.wide = was_wide
+        return read_as
 
     def _places(mut self, n: Int, axis: Int) raises -> Int:
-        """An (n, n) matrix of row numbers (axis 0) or column numbers (axis 1), counted from 1."""
+        """An (n, n) matrix of row numbers (axis 0) or column numbers (axis 1), counted from 1: float32 numbers in both
+        widths (small whole numbers: a wide program widens them where it computes with them)."""
+        var was_wide = self.wide
+        self.wide = False
         var ones = self.full([n, n], Float32(1))
+        self.wide = was_wide
         var shape = self.shapes[ones]
         return self.node(_CUMSUM, [ones], [axis, 0, 0], List[Float32](), shape)
 
@@ -267,6 +435,11 @@ struct RuleProgram(Movable):
         var shape = ShapeN.of(dims)
         if same_shape(shape, self.shapes[a]):
             return a
+        if self.is_wide(a):  # lane w1456: the same float64 numbers in another shape (the tape's own view)
+            var to: List[Int] = [WIDE_VIEW]
+            for k in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
+                to.append(dims[k])
+            return self._wide([a], to, shape)
         var ints: List[Int] = [0]
         for k in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
             ints.append(dims[k])
@@ -289,6 +462,12 @@ struct RuleProgram(Movable):
                 moved = True
         if not moved:
             return a
+        if self.is_wide(a):  # lane w1456: the float64 numbers read in the axes' new order
+            var steps = self._steps(a)
+            var strides = List[Int]()
+            for k in range(len(axes)):  # small-loop(the tensor's axes: at most 8)
+                strides.append(steps[axes[k]])
+            return self._take(a, dims, strides, 0, ShapeN.of(dims))
         return self.node(_PERMUTE, [a], ints, List[Float32](), ShapeN.of(dims))
 
     def transpose(mut self, a: Int) raises -> Int:
@@ -308,6 +487,10 @@ struct RuleProgram(Movable):
         var whole = dims[k]
         if start == 0 and length == whole:
             return a
+        if self.is_wide(a):  # lane w1456: a run of float64 numbers along the axis
+            var steps = self._steps(a)
+            dims[k] = length
+            return self._take(a, dims, steps, start * steps[k], ShapeN.of(dims))
         var ints: List[Int] = [k, 1 if start > 0 else 0, 0]
         if start > 0:
             ints.append(start)
@@ -323,6 +506,26 @@ struct RuleProgram(Movable):
             return parts[0]
         var dims = self.dims(parts[0])
         var k = axis if axis >= 0 else axis + len(dims)
+        var some_wide = False
+        for i in range(len(parts)):  # small-loop(the joined parts)
+            some_wide = some_wide or self.is_wide(parts[i])
+        if some_wide:
+            # lane w1456: float64 numbers one array after the other, two at a time (WIDE_JOIN takes two); a part that
+            # holds float32 numbers is widened
+            var behind = 1
+            for j in range(k + 1, len(dims)):  # small-loop(the axes behind the joined one)
+                behind *= dims[j]
+            var joined = self.widened(parts[0])
+            for i in range(1, len(parts)):  # small-loop(the joined parts)
+                var next_part = self.widened(parts[i])
+                var run_a = dims[k] * behind
+                var run_b = self.dim(parts[i], k) * behind
+                dims[k] += self.dim(parts[i], k)
+                var ints: List[Int] = [WIDE_JOIN, run_a, run_b]
+                for j in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
+                    ints.append(dims[j])
+                joined = self._wide([joined, next_part], ints, ShapeN.of(dims))
+            return joined
         for i in range(1, len(parts)):  # small-loop(the joined parts)
             dims[k] += self.dim(parts[i], k)
         return self.node(_CONCAT, parts, [k], List[Float32](), ShapeN.of(dims))
@@ -334,6 +537,24 @@ struct RuleProgram(Movable):
         var dims = self.dims(a)
         var r = len(dims)
         var k = axis if axis >= 0 else axis + r
+        if self.is_wide(a):
+            # lane w1456: float64 zeros joined around the axis; a negative count is a run of it
+            var kept = a
+            if before < 0:
+                kept = self.narrow(kept, k, -before, self.dim(kept, k) + before)
+            if after < 0:
+                kept = self.narrow(kept, k, 0, self.dim(kept, k) + after)
+            var parts = List[Int]()
+            if before > 0:
+                var ahead = dims.copy()
+                ahead[k] = before
+                parts.append(self.full(ahead, Float32(0)))
+            parts.append(kept)
+            if after > 0:
+                var behind = dims.copy()
+                behind[k] = after
+                parts.append(self.full(behind, Float32(0)))
+            return self.join(parts, k)
         var ints = List[Int](length=2 * r, fill=0)
         ints[k] = before
         ints[r + k] = after
@@ -347,6 +568,16 @@ struct RuleProgram(Movable):
     def flip(mut self, a: Int, axes: List[Int]) -> Int:
         """a read backwards along `axes`."""
         var shape = self.shapes[a]
+        if self.is_wide(a):  # lane w1456: float64 numbers read from each flipped axis' last place, a negative stride
+            var steps = self._steps(a)
+            var extents = shape.dims()
+            var offset = 0
+            for j in range(len(axes)):  # small-loop(the flipped axes)
+                var k = axes[j] if axes[j] >= 0 else axes[j] + shape.ndim
+                if steps[k] > 0:  # (an axis named twice is flipped once)
+                    offset += (extents[k] - 1) * steps[k]
+                    steps[k] = -steps[k]
+            return self._take(a, extents, steps, offset, shape)
         return self.node(_FLIP, [a], axes, List[Float32](), shape)
 
     def ends(mut self, a: Int, axis: Int, first: Float32, middle: Float32, last: Float32) raises -> Int:
@@ -373,10 +604,29 @@ struct RuleProgram(Movable):
             return a
         var ints: List[Int] = [1]
         var dims = self.dims(a)
+        var operand = a
+        if self.is_wide(a) and code != _SUM:
+            # lane w1456: the largest of float64 numbers is asked by a guard alone, of flags (1.0, 0.0): their float32
+            # nearest (exact for a flag), then the session's own reduction, below
+            operand = self.narrowed(a)
+        elif self.is_wide(a):
+            # lane w1456: the sum of float64 numbers along each axis in turn (WIDE_SUM: one axis, first to last)
+            var summed = a
+            for j in range(len(axes)):  # small-loop(the reduced axes: at most 8)
+                var k = axes[j]
+                var apart = 1
+                for back in range(k + 1, len(dims)):  # small-loop(the axes behind the summed one)
+                    apart *= dims[back]
+                var words: List[Int] = [WIDE_SUM, dims[k], apart]
+                dims[k] = 1
+                for back in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
+                    words.append(dims[back])
+                summed = self._wide([summed], words, ShapeN.of(dims))
+            return summed
         for k in range(len(axes)):  # small-loop(the reduced axes: at most 8)
             ints.append(axes[k])
             dims[axes[k]] = 1
-        return self.node(code, [a], ints, List[Float32](), ShapeN.of(dims))
+        return self.node(code, [operand], ints, List[Float32](), ShapeN.of(dims))
 
     def sum(mut self, a: Int, axes: List[Int]) raises -> Int:
         """The sum over `axes` (counted from 0; none: a itself), each kept with length 1."""
@@ -398,7 +648,52 @@ struct RuleProgram(Movable):
         var dims = rn_broadcast(ShapeN.of(lead_a), ShapeN.of(lead_b)).dims()
         dims.append(self.dim(a, -2))
         dims.append(self.dim(b, -1))
+        if self.wide:
+            return self._wide_matmul(a, b, dims)
         return self.node(_MATMUL, [a, b], List[Int](), List[Float32](), ShapeN.of(dims))
+
+    def _wide_matmul(mut self, a: Int, b: Int, dims: List[Int]) raises -> Int:
+        """Lane w1456: the matrix product of float64 numbers with the wide operation's own kinds, no kernel of its own:
+        a (.., M, K) repeated along a new last axis and b (.., K, N) along a new axis before K (WIDE_TAKE with a
+        stride of 0), their product (.., M, K, N), and its sum along K first to last (WIDE_SUM): the order every
+        column adds in. The leading extents of the two must be the same (a stack is not repeated here)."""
+        var left = self.widened(a)
+        var right = self.widened(b)
+        var r = self.rank(left)
+        var m = self.dim(left, -2)
+        var inner = self.dim(left, -1)
+        var n = self.dim(right, -1)
+        if self.rank(right) != r or self.dim(right, -2) != inner or r + 1 > RN_MAX_RANK:
+            raise Error("ValueError: a derivative rule's matrix product of these shapes is not written in float64: the "
+                        + "gradient of this float64 call is not served")
+        var extents = List[Int]()
+        for k in range(r - 2):  # small-loop(the stack's axes)
+            if self.dim(left, k) != self.dim(right, k):
+                raise Error("ValueError: a derivative rule's matrix product of stacks of different extents is not "
+                            + "written in float64: the gradient of this float64 call is not served")
+            extents.append(self.dim(left, k))
+        extents.append(m)
+        extents.append(inner)
+        extents.append(n)
+        var steps_a = self._steps(left)
+        steps_a.append(0)  # (.., M, K) then every N: the same number
+        var steps_b = self._steps(right)
+        var by_b = List[Int]()
+        for k in range(r - 2):  # small-loop(as above)
+            by_b.append(steps_b[k])
+        by_b.append(0)  # every M: the same row of b
+        by_b.append(steps_b[r - 2])
+        by_b.append(steps_b[r - 1])
+        var wide_shape = ShapeN.of(extents)
+        var spread_a = self._take(left, extents, steps_a, 0, wide_shape)
+        var spread_b = self._take(right, extents, by_b, 0, wide_shape)
+        var products = self._wide([spread_a, spread_b], [WIDE_BINARY, WIDE_MUL], wide_shape)
+        extents[r - 1] = 1
+        var words: List[Int] = [WIDE_SUM, inner, n]
+        for k in range(len(extents)):  # small-loop(the tensor's axes: at most 8)
+            words.append(extents[k])
+        var summed = self._wide([products], words, ShapeN.of(extents))
+        return self.reshape(summed, dims)
 
     def lead(self, v: Int, core: Int) -> List[Int]:
         """The extents before the last `core` axes: a stack's."""
@@ -422,6 +717,9 @@ struct RuleProgram(Movable):
         """The cross-correlation of x (N, C, H, W) with weight (O, C, h, w), step 1, no pad."""
         var dims: List[Int] = [self.dim(x, 0), self.dim(weight, 0), self.dim(x, 2) - self.dim(weight, 2) + 1,
                                self.dim(x, 3) - self.dim(weight, 3) + 1]
+        if self.wide:  # lane w1456
+            raise Error("ValueError: a derivative rule's convolution is not written in float64: the gradient of this "
+                        + "float64 call is not served")
         return self.node(_CONV2D, [x, weight], [1, 0], List[Float32](), ShapeN.of(dims))
 
     # ------------------------------------------------------------ complex numbers as pairs (lane w1026)
@@ -484,11 +782,26 @@ struct RuleProgram(Movable):
         """Public function `name` on values `args`; `members` the members of its JSON arguments (`rule_mark` names an
         array argument), `dims` the shape of the output the node answers (its first array of numbers)."""
         var text = String("{") + members + self.tail + "}"
-        return self.node(OPS_FUNCTION, args, fn_node_words(name, text), List[Float32](), ShapeN.of(dims))
+        var called = self.node(OPS_FUNCTION, args, fn_node_words(name, text), List[Float32](), ShapeN.of(dims))
+        if self.wide:
+            # lane w1456: A FLOAT64 CALL ANSWERS FLOAT64 NUMBERS (autograd/ops_api.mojo `_function_tensor`): one of its
+            # operands holds them (a function node lends a float64 tensor as the float64 array it is; the rule writes
+            # the function's own dtype='float64' among `members` where the function computes by that word). `dims` are
+            # the answer's array's in both widths
+            var float64_call = False
+            for k in range(len(args)):  # small-loop(the call's operands)
+                float64_call = float64_call or self.is_wide(args[k])
+            if float64_call:
+                self.set_wide(called)
+        return called
 
     def output(mut self, called: Int, k: Int, dims: List[Int]) raises -> Int:
-        """Visible output `k` of the call that made value `called` (no second run)."""
-        return self.node(OPS_FUNCTION_OUTPUT, [called], [k], List[Float32](), ShapeN.of(dims))
+        """Visible output `k` of the call that made value `called` (no second run). (Of a float64 call in a wide program:
+        float64 numbers, as the call's own answer; an output of whole numbers is read with `node`.)"""
+        var further = self.node(OPS_FUNCTION_OUTPUT, [called], [k], List[Float32](), ShapeN.of(dims))
+        if self.is_wide(called):
+            self.set_wide(further)
+        return further
 
 
 struct RuleCall(Movable):
@@ -524,10 +837,21 @@ struct RuleCall(Movable):
     #: lane w1110: the rule door's address (autograd/rule_door.mojo `RuleAsk.door`), set by the unit's rows that make this
     #: call and kept by a call a rule makes from it (`own.door = call.door`): `RuleBuild` hands it to its programs
     var door: Int
+    #: lane w1456 (~/mojolearn-evidence/w1456/design.md section 3): THE CALL IS FLOAT64. `wide`: the output asked for is a
+    #: float64 tensor of the session (a float64 call's float64 answer), so its gradient is float64 numbers and the rule's
+    #: backward program is written in float64 (`RuleBuild`, by itself); `in_wide`: by input, whether its tensor holds
+    #: float64 numbers (its gradient is then float64 too; a float32 input's is rounded once, where it leaves the
+    #: program). `in_shapes` and `out_shape` are the ARRAYS' in both widths. False, and False for every input, for every
+    #: call in float32. Set by autograd/rule_family.mojo `family_call` from the question; a rule is asked about a
+    #: float64 call only when its family says it serves one (autograd/rule_door.mojo RULE_T_WIDE)
+    var wide: Bool
+    var in_wide: List[Bool]
 
     def __init__(out self, name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                  array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], out_shape: ShapeN, output: Int,
                  complex: Bool):
+        self.wide = False
+        self.in_wide = List[Bool](length=len(in_shapes), fill=False)
         self.name = name.copy()
         self.keys = keys.copy()
         self.values = values.copy()
@@ -640,10 +964,18 @@ struct RuleBuild(Movable):
     #: lane w1106: `finish` drops the backward's steps that no gradient reads (a rule written as its function's own formula,
     #: autograd/function_rule_state.mojo, states all of it)
     var pruned: Bool
+    #: lane w1456: the call is float64 (`RuleCall.wide`): the backward and the guard are written in float64
+    #: (`RuleProgram.open_wide`), what the forward keeps is marked as the session holds it (`in_wide`; the answer and
+    #: the function's other float outputs hold float64 numbers), and a gradient leaves the program in its input's
+    #: width (`finish`). False: every statement below is what it was
+    var wide: Bool
+    var in_wide: List[Bool]
 
     def __init__(out self, call: RuleCall, needs: List[Bool]):
         self.failed = String("")
         self.pruned = False
+        self.wide = call.wide
+        self.in_wide = call.in_wide.copy()
         self.forward = RuleProgram()
         self.backward = RuleProgram()
         self.guard = RuleProgram()
@@ -664,24 +996,43 @@ struct RuleBuild(Movable):
         self.forward.door = call.door  # lane w1110: a statement written into any of the three asks through it
         self.backward.door = call.door
         self.guard.door = call.door
+        if call.wide:
+            # lane w1456: the float64 width (the fields' note). The guard's inputs are the node's own tensors: marked as
+            # the session holds them, and the function's output holds float64 numbers
+            self.backward.open_wide()
+            self.guard.open_wide()
+            for i in range(self.n):  # small-loop(the node's inputs)
+                if call.in_wide[i]:
+                    self.guard.set_wide(i)
+            self.guard.set_wide(self.n)
 
     def keep_input(mut self, i: Int) -> Int:
         """Input i of the node, for the backward."""
         self.forward.answer(i)
         self.saved.append(len(self.forward.p.outs) - 1)
-        return self.backward.input(self.forward.shapes[i], self.in_ids[i])
+        var kept = self.backward.input(self.forward.shapes[i], self.in_ids[i])
+        if self.wide and self.in_wide[i]:  # (lane w1456: one Bool a kept value, when a rule is bound)
+            self.backward.set_wide(kept)
+        return kept
 
     def keep_answer(mut self) -> Int:
         """The function's output, for the backward."""
         self.saved.append(0)
-        return self.backward.input(self.forward.shapes[self.n], False)
+        var kept = self.backward.input(self.forward.shapes[self.n], False)
+        if self.wide:
+            self.backward.set_wide(kept)
+        return kept
 
     def keep_output(mut self, k: Int, dims: List[Int]) raises -> Int:
-        """Another visible output of the same call (float values, of shape `dims`), for the backward."""
+        """Another visible output of the same call (float values, of shape `dims`), for the backward. (Of a float64
+        call: float64 numbers, as the call answered them.)"""
         var v = self.forward.output(self.n, k, dims)
         self.forward.answer(v)
         self.saved.append(len(self.forward.p.outs) - 1)
-        return self.backward.input(self.forward.shapes[v], False)
+        var kept = self.backward.input(self.forward.shapes[v], False)
+        if self.wide:
+            self.backward.set_wide(kept)
+        return kept
 
     def keep_ids(mut self, k: Int, dims: List[Int]) raises -> Int:
         """Another visible output of the same call that holds WHOLE numbers (int32: places, neighbours, pivots), as they are, for a function the
@@ -708,7 +1059,10 @@ struct RuleBuild(Movable):
 
     def gradient(mut self) -> Int:
         """The gradient of the loss in the function's output: the backward's last input."""
-        return self.backward.input(self.forward.shapes[self.n], False)
+        var upstream = self.backward.input(self.forward.shapes[self.n], False)
+        if self.wide:  # (lane w1456: the gradient of a float64 output is float64 numbers)
+            self.backward.set_wide(upstream)
+        return upstream
 
     def wants(self, i: Int) -> Bool:
         """Input i (-1: an argument not given) needs a gradient."""
@@ -806,6 +1160,13 @@ struct RuleBuild(Movable):
             var g = self.given[i]
             if g == _NOT_GIVEN:
                 g = self.backward.full(self.forward.shapes[i].dims(), Float32(0))
+            if self.wide:
+                # lane w1456: a gradient leaves the program in its input's width: float64 numbers for a float64 tensor,
+                # and for a float32 one the float32 nearest, THE ONE ROUNDING of this gradient
+                if self.in_wide[i]:
+                    g = self.backward.widened(g)
+                else:
+                    g = self.backward.narrowed(g)
             self.backward.answer(g)
         var none = self.backward.full(self.forward.shapes[self.n].dims(), Float32(0))
         self.backward.answer(none)
