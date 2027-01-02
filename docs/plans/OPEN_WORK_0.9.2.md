@@ -1833,6 +1833,11 @@ refused in words. What is left:
    float32); `integrate.forward_sensitivity` and `dae.solve_dae` (no float64 form of the function or of its `_vjp`); the dde, cde, sde and
    mechanics rules (each family's `_vjp` has no dtype); the pde rules and the steppers (their formulas are the statement kit's, float32); the
    second derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
+8. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
+   `wave_backward` with dtype='float64', and the rules of `solve_hamiltonian`, `heat`, `advection`, `wave`, `spectral_poisson` and `spectral_heat`
+   over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` are float32); a tensor given for a
+   setting of a float64 call (`autograd/ops_api.mojo` `_function_bound_wide`); `spectral_burgers` and `shallow_water` (the statement kit).
+   The files of each: `~/mojolearn-evidence/w1465/tasks.txt`.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
