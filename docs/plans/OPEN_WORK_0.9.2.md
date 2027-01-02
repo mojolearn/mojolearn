@@ -3702,3 +3702,12 @@ The orchestrator's reading (not Andrew's words; everything named is written and 
 - Differentiable refinement: a shape is differentiated through uniform refinement; `estimate_error`, `mark_cells` and marked refinement exist; the gradient through a marked refinement does not. After w1466.
 - Experimental design: `sensitivity.design.optimality`, `select`, `expected_information_gain` exist (lanes S4, S4a), by position. By name on a compiled model: lane w1468's follow-up.
 - Missing physics under conservation: `integrate.universal_equation` / `universal_fit`, `mechanics.HamiltonianNN` and `LagrangianNN` exist. A learned term constrained to conserve a stated quantity (for example a flux form, a skew-symmetric form) does not. After w1469.
+
+### Algorithms as composable programs (data), before the release (Andrew, 2027-01-02)
+
+Andrew: "now i want to do this refactor to do things as data... should reduce our verification surface a lot right? we won't need to verify things composed as data RIGHT? ... i want to do more before the release do what is good prerelease because verification is costly."
+
+The orchestrator's reading (not Andrew's words):
+- What inheriting identity needs: the primitives a program uses are verified on every vendor; every pass that rewrites a program preserves bits or changes them identically on every vendor; a test that composes primitives at random to a stated depth compares digests across columns and can fail. Then a function that is a program needs no per-vendor identity run of its own. It still needs a correctness test that the program is the right mathematics, on one column (the CPU).
+- Order: (1) lane w1470, the inventory: `docs/plans/PROGRAMS_AS_DATA.md` (primitives, passes, what is already data, hand kernels with and without a recorded win, the conversion order, what verification becomes); (2) the random-composition test in verify and the schema mark from which the generator derives "identity inherited"; (3) conversion lanes, one per family, disjoint files, families with no recorded win first ("When a removal needs a measurement", narrowed the same day: they move on reasoning); (4) kernels with a recorded win stay as operations a program calls.
+- Not yet true and not assumed: that the evaluator's speed equals the hand kernels' for the converted families (none has been run), and that every pass is bit-preserving (section 2 of the inventory decides).
