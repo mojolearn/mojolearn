@@ -1,6 +1,5 @@
 {
   "module": "integrate",
-  "declares": {"repeatable": ["invariant_drift", "invariant_drift_vjp"]},
   "source": "lane w1469 (2027-01-02; docs/plans/OPEN_WORK_0.9.2.md, Physical modeling investments: conservation and dimensional diagnostics). Searched before adding: no function says what a conserved quantity does along a saved solution; sensitivity.evaluate runs a program at the rows of an array and knows no times, trajectories or grids; the flows answer the energy and the enstrophy of a state. One function for every family: mechanics' Hamiltonian is a program of (t, q, p, args) as it stands, a reaction network's conservation laws are its weights, an equation system writes its program 'conserved', a flow's fields are summed over grid_axes.",
   "note": "sensitivity/drift.mojo states the request, sensitivity/drift_cells.mojo the steps. The unit is sensitivity, whose evaluator of a program at many points and whose launches these are; the public module is the integrators'.",
   "shared": {
