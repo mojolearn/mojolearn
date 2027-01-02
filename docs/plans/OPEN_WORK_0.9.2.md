@@ -1817,6 +1817,13 @@ refused in words. What is left:
 1. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 2.
 2. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
 3. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
+4. `integrate.multiple_shooting` in float64, and with it `optimize.least_squares` and `curve_fit`: the cells of the chain are over the word
+   (`optimize/lsq_chain_cells.mojo`, lane w1450); `ChainFactor` (`lsq_chain.mojo`), `LsqProblem`, `LsqWords`, `LsqModel`, `LsqDrive` and their cells are float32.
+   They come first, then the `shooting_*.mojo` files.
+5. The dmd family (`pod`, operator inference) in float64: `LinKit` (`x_decomp/linalg_ops_kit_run.mojo`) and the kernels behind its table, the QR, the
+   singular value decomposition and the rectangular LU, take float32 pointers.
+6. `linalg.eigvals` in float64, for `integrate.continuation`'s stability: `decomposition/eig_general_cells.mojo` and its runner are float32, its
+   thresholds too.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
