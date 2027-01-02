@@ -112,6 +112,10 @@ A solve that ended before a time of `t_eval` answers the times it reached, and `
 a column, those a trajectory did not reach hold NaN and their gradient is not read. The steps taken are what is differentiated, those of a
 trajectory that failed too.
 
+Without `y0` the slope at t0 + tau is not evaluated again, since the history's value and y(t0) are one number: it is read through the history, and its
+gradient goes there. So `grad_history_args` is the whole gradient, and `grad_y0`, the part that came by the first step's own state, lacks that
+slope's share (35/384 of a step's for `RK45`): the gradient in y(t0) alone is that of a call that gives `y0`.
+
 `t_span`, `t_eval` and constant `delays` have no gradient; to learn a delay, give `delays` as a program that answers one of `args`.
 
 ## Not here

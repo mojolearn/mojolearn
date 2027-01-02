@@ -3,12 +3,11 @@
 """The control paths and the log-signatures behind the C interface (cde/request.mojo has the request): the coefficients of a series, their
 transpose, a path held and evaluated, log-signatures over windows and theirs. The arithmetic is cde/path_cells.mojo's and
 cde/logsig_cells.mojo's. The knots and the times are numbers of the call, read on the host: they decide which piece a time lies in.
-The coefficients, a path held and its values, and the transposes of these, are float32, or with dtype='float64' of binary64 (cde/request.mojo
-THE WORD W); the log-signatures and theirs are float32.
+Each is float32, or with dtype='float64' of binary64 (cde/request.mojo THE WORD W).
 
 Once a call each; no state."""
 from std.math import ceil
-from cde.column import CdeArgs, CdeColumn, Singles, WordCell, Words, word_singles
+from cde.column import CdeArgs, CdeColumn, WordCell, Words, word_singles
 from cde.logsig_cells import (
     PS_C, PS_DEPTH, PS_L, PS_LEN, PS_LONGEST, PS_SEGMENTS, PS_TENSOR, PS_WINDOWS, PS_WORDS, PointsBack, WindowLogs, WindowLogsBack, WindowSums,
     WindowSumsBack, logsig_scratch, logsig_tensor, logsig_words,
@@ -18,7 +17,7 @@ from cde.path_cells import (
     PathFit, PathFitBack, PathValue, PathValueBack,
 )
 from cde.request import (
-    A_GIVEN, A_GRID, A_TIMES, A_X, Answers, F_WINDOW, Given, Grid, I_DEPTH, I_KIND, I_LINEAR, I_NU, I_RECT, I_RECT_GIVEN, KnotGrid, PathShape,
+    A_GIVEN, A_GRID, A_TIMES, A_X, Answers, F_WINDOW, Given, I_DEPTH, I_KIND, I_LINEAR, I_NU, I_RECT, I_RECT_GIVEN, KnotGrid, PathShape,
     asks_wide, given_there, joined, lead_of, same_shape,
 )
 from cde.run import copy_words
@@ -31,7 +30,7 @@ from pkpd.width_steps import oword
 
 #: the most numbers of a truncated tensor: one window's scratch is a few of them
 comptime _MOST_TENSOR = 1 << 20
-#: a time this part of the series' length from a knot is on it
+#: a time this part of the series' length from a knot is on it, in float32 (`_nearness`)
 comptime _NEAR = 1e-7
 comptime _MOST_WINDOWS = 1 << 20  # (a window is then longer than that nearness)
 
@@ -322,35 +321,48 @@ def _evaluate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, back
 
 
 # ---------------------------------------------------------------- log-signatures
-struct _Windows(Movable):
+def _nearness[W: DType](times: List[Float64]) -> Float64:
+    """Which part of the series' length a time may be from a knot and be on it: what the times themselves are known to, eight spacings of the
+    larger end, and in float32 `_NEAR` at least."""
+    var first = times[0]
+    var last = times[len(times) - 1]
+    var known = 1.7763568394002505e-15 * max(max(abs(first), abs(last)) / (last - first), Float64(1.0))
+    return known if W == DType.uint64 else max(known, Float64(_NEAR))
+
+
+struct _Windows[W: DType](Movable):
     """The windows of a series laid out (cde/logsig_cells.mojo THE INTS)."""
 
     var p: List[Int]
-    var parts: List[Float32]
+    var parts: List[Scalar[Self.W]]
     var windows: Int
     var segments: Int
     var words: Int
     var tensor: Int
     var longest: Int
 
-    def __init__(out self, series: _Series, grid: Grid, depth: Int, length: Float64, where: String) raises:
+    def __init__(out self, series: _Series, grid: KnotGrid[Self.W], depth: Int, length: Float64, where: String) raises:
         if depth < 1:
             raise Error("ValueError: " + where + ": depth must be at least 1, got " + String(depth))
         self.tensor = logsig_tensor(series.channels, depth, _MOST_TENSOR)
         if self.tensor > _MOST_TENSOR:
             raise Error("ValueError: " + where + ": the words of at most " + String(depth) + " letters out of " + String(series.channels)
                         + " channels are more than 1048576: a smaller depth, or fewer channels")
-        if not (length > 0.0) or not (length < 3.4e38):
+        if not (length > 0.0) or not (length < (1.7e308 if Self.W == DType.uint64 else 3.4e38)):
             raise Error("ValueError: " + where + ": window_length must be a positive finite number, got " + String(length))
         var last = len(grid.times) - 1
         var span = grid.times[last] - grid.times[0]
+        var near = _nearness[Self.W](grid.times)
         # (a last window that would be shorter than two points' nearness is none: a decimal's rounding adds no window, and no
         # window begins on the last knot)
         var fits = span / length
         if not (fits <= Float64(_MOST_WINDOWS)):
             raise Error("ValueError: " + where + ": window_length makes more than 1048576 windows")
-        self.windows = max(Int(ceil(fits * (1.0 - 2.0 * _NEAR))), 1)
-        self.parts = List[Float32]()
+        if fits * near > 0.25:  # (of float32 with times near 0 never: 2^20 windows of `_NEAR`. A window would begin on the last knot, and read past it)
+            raise Error("ValueError: " + where + ": window_length " + String(length) + " is shorter than the times of t resolve, which begin at "
+                        + String(grid.times[0]) + ": give t from a start nearer 0")
+        self.windows = max(Int(ceil(fits * (1.0 - 2.0 * near))), 1)
+        self.parts = List[Scalar[Self.W]]()
         var points = List[Int]()
         var firsts: List[Int] = [0]
         self.longest = 0
@@ -361,18 +373,19 @@ struct _Windows(Movable):
             var made = 0
             while True:  # admission: the knots inside a window
                 var next = knot + 1
-                var ends = grid.times[next] >= end - _NEAR * span
+                # (the last window ends on the last knot, however near the one before it is)
+                var ends = next == last if w == self.windows - 1 else grid.times[next] >= end - near * span
                 points.append(knot)
-                self.parts.append(Float32(off))
-                if ends and grid.times[next] > end + _NEAR * span:
+                self.parts.append(oword[Self.W](off))
+                if ends and grid.times[next] > end + near * span:
                     off = (end - grid.times[knot]) / (grid.times[next] - grid.times[knot])
                     points.append(knot)
-                    self.parts.append(Float32(off))
+                    self.parts.append(oword[Self.W](off))
                 else:
                     knot = next
                     off = 0.0
                     points.append(knot)
-                    self.parts.append(Float32(0))
+                    self.parts.append(Scalar[Self.W](0))
                 made += 1
                 if ends:
                     break
@@ -396,37 +409,49 @@ struct _Windows(Movable):
 
 
 def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, back: Bool, result: Int) raises:
+    """The log-signatures of a series over windows; `back`: the gradient in the series from that in them."""
+    if asks_wide(q):
+        _logsig[E, DType.uint64](col, a, q, f, back, result)
+    else:
+        _logsig[E, DType.float32](col, a, q, f, back, result)
+
+
+def _logsig[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, back: Bool, result: Int) raises:
+    comptime SINGLES = word_singles[W]()  # (a column counts 32-bit words)
     var where = String("mojolearn.cde.logsig_windows_vjp") if back else String("mojolearn.cde.logsig_windows")
     var series = _Series(a, q, where)
-    var grid = Grid(a, q, series.knots, where)
-    var laid = _Windows(series, grid, q[unsafe_offset=I_DEPTH], f[unsafe_offset=F_WINDOW], where)
+    var grid = KnotGrid[W](a, q, series.knots, where)
+    var laid = _Windows[W](series, grid, q[unsafe_offset=I_DEPTH], f[unsafe_offset=F_WINDOW], where)
     var shape = joined(series.lead, [laid.windows + 1, laid.words])
     var x_words = series.count * series.knots * series.channels
     var there = given_there(a, q, A_X)
     var fill = CdeArgs()
-    fill.a = col.lend(a[unsafe_offset=A_X], x_words, there)
-    fill.b = col.put(grid.since)
-    fill.h = col.rent(x_words)
+    var in_x = Given[W](a, q, A_X)
+    fill.a = in_x.lent(col)
+    fill.b = col.put_words(grid.since)
+    fill.h = col.rent(SINGLES * x_words)
     fill.p = col.put_ints(_path_ints(q, series.knots, series.channels, False, 0, 0))
     var channels = series.count * series.channels
-    col.word_cells[PathFit[FIT_LINEAR]](channels, 0, 0, fill, 40 * x_words)
+    col.word_cells[PathFit[FIT_LINEAR, W]](channels, 0, 0, fill, 40 * x_words)
     var args = CdeArgs()
     args.a = fill.h
-    args.b = col.put(laid.parts)
+    args.b = col.put_words(laid.parts)
     args.p = col.put_ints(laid.p)
     var rows = series.count * laid.windows
     var depth = laid.p[PS_DEPTH]
     var work = 2 * (laid.longest + depth) * (depth + 1) * laid.tensor
     if not back:
         var answers = Answers(there)
-        var at = answers.place("logsignatures", shape)
-        args.h = col.rent(rows * laid.words)
-        _in_ranges[E, Singles[WindowLogs]](col, args, rows, logsig_scratch(laid.tensor, depth, 0, False), work)
+        var at = answers.place[W]("logsignatures", shape)
+        args.h = col.rent(SINGLES * rows * laid.words)
+        _in_ranges[E, WindowLogs[W]](col, args, rows, SINGLES * logsig_scratch(laid.tensor, depth, 0, False), work)
         args.c = args.h
-        args.h = col.answer(at, f5_count(shape), there)
-        col.cells[WindowSums](series.count * laid.words, 0, 0, args, 2 * f5_count(shape))
+        args.h = col.answer(at, SINGLES * f5_count(shape), there)
+        args.h.wide = W == DType.uint64
+        col.word_cells[WindowSums[W]](series.count * laid.words, 0, 0, args, 2 * f5_count(shape))
         col.land(args.h, at, there)
         col.finish()
+        _ = in_x^  # (what the launches read)
         answers.mint(result)
         return
     var given = opt_shape(q, A_GIVEN)
@@ -435,23 +460,27 @@ def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
                     + f5_shape_text(given))
     there = there or given_there(a, q, A_GIVEN)
     var answers = Answers(there)
-    var at = answers.place("grad_x", opt_shape(q, A_X))
-    args.c = col.lend(a[unsafe_offset=A_GIVEN], f5_count(shape), given_there(a, q, A_GIVEN))
-    args.f = col.rent(series.count * laid.words)
-    args.h = col.rent(rows * laid.words)
-    col.cells[WindowSumsBack](series.count * laid.words, 0, 0, args, 2 * f5_count(shape))
+    var at = answers.place[W]("grad_x", opt_shape(q, A_X))
+    var in_bars = Given[W](a, q, A_GIVEN)
+    args.c = in_bars.lent(col)
+    args.f = col.rent(SINGLES * series.count * laid.words)
+    args.h = col.rent(SINGLES * rows * laid.words)
+    col.word_cells[WindowSumsBack[W]](series.count * laid.words, 0, 0, args, 2 * f5_count(shape))
     var ends = args.f
     args.f = Words()
     args.c = args.h
-    args.h = col.rent(series.count * laid.segments * series.channels)
-    _in_ranges[E, Singles[WindowLogsBack]](col, args, rows, logsig_scratch(laid.tensor, depth, laid.longest, True), 3 * work)
+    args.h = col.rent(SINGLES * series.count * laid.segments * series.channels)
+    _in_ranges[E, WindowLogsBack[W]](col, args, rows, SINGLES * logsig_scratch(laid.tensor, depth, laid.longest, True), 3 * work)
     args.c = args.h
     args.f = ends
-    args.h = col.rent(x_words)
-    col.cells[PointsBack](channels, 0, 0, args, 4 * channels * laid.segments)
+    args.h = col.rent(SINGLES * x_words)
+    col.word_cells[PointsBack[W]](channels, 0, 0, args, 4 * channels * laid.segments)
     fill.c = args.h
-    fill.h = col.answer(at, x_words, there)
-    col.word_cells[PathFitBack[FIT_LINEAR]](channels, 0, 0, fill, 60 * x_words)
+    fill.h = col.answer(at, SINGLES * x_words, there)
+    fill.h.wide = W == DType.uint64
+    col.word_cells[PathFitBack[FIT_LINEAR, W]](channels, 0, 0, fill, 60 * x_words)
     col.land(fill.h, at, there)
     col.finish()
+    _ = in_x^  # (what the launches read)
+    _ = in_bars^
     answers.mint(result)

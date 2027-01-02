@@ -270,7 +270,11 @@ def adjoint_of[W: DType, //](mut s: CdeSolving[W], with_x: Bool, where: String) 
     for b in range(stops):  # admission: the stops
         var leaves = stops - 1 - b
         var time = s.c[s.p[CP_STOP_T] + leaves - 1] if leaves > 0 else Scalar[W](0)
-        var since = oword[W](onumber(c[CC_SPAN]) - onumber(time))  # (of two float32 the word nearest their difference too)
+        # The subtraction of the word W, rounded once: of two float64 it is that; of two float32 a >= b >= 0 it is the float32 a - b for every pair,
+        # though it is rounded twice. Let u be b's spacing, so a and b are whole numbers of it and b < 2^24 u. Where a < 2^53 u the double holds
+        # a - b exactly, and the one rounding is float32's. Else b < 2^-29 a, which is under a 16th of the spacing below a: the double's difference
+        # and the exact one are both nearer to a than to any other float32, so both ways answer a.
+        var since = oword[W](onumber(c[CC_SPAN]) - onumber(time))
         if not ugt(since, before):
             raise Error("ValueError: " + where + ": two of the times are nearer than " + word_text[W]() + " resolves from the last one, from "
                         + "which the continuous adjoint counts: adjoint='discrete'")

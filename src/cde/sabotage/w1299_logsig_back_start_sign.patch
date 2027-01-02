@@ -1,10 +1,10 @@
 diff --git a/cde/logsig_cells.mojo b/cde/logsig_cells.mojo
 --- a/cde/logsig_cells.mojo
 +++ b/cde/logsig_cells.mojo
-@@ -337,5 +337,5 @@
+@@ -400,5 +400,5 @@
              var own = c[unsafe_offset=(series * segments + segment) * channels + j]
              for side in range(2):  # small-loop(the start, then the end)
--                var given = -own if side == 0 else own
+-                var given = uneg(own) if side == 0 else own
 +                var given = own  # SABOTAGE (w1299-logsig-back-start-sign)
                  var at = Int(p[unsafe_offset=PS_LEN + PS_SEG * segment + side]) * channels
                  var part = b[unsafe_offset=PS_SEG * segment + side]

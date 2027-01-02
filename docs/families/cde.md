@@ -50,9 +50,10 @@ step's stages lie in one piece. The pairs' slope at a knot is evaluated again on
 shorten the next. `euler`, `midpoint` and `rk4` take steps of `step_size`, or one step a piece; a piece is divided evenly. `rk4` is the
 classical one, 1/6, 1/3, 1/3, 1/6.
 
-With `dtype='float64'` the interpolations, the path objects, `path_evaluate`, `cdeint` and their gradients (`interpolation_coeffs_vjp`,
-`path_evaluate_vjp`, `cdeint_vjp` by either adjoint) run the same bodies over a binary64 word (`src/pkpd/width_steps.mojo`), from the arrays as
-given and the program's numbers as written. The log-signatures and the model are float32, and so is a program that calls the library.
+With `dtype='float64'` the interpolations, the path objects, `path_evaluate`, `cdeint`, the log-signatures and their gradients
+(`interpolation_coeffs_vjp`, `path_evaluate_vjp`, `cdeint_vjp` by either adjoint, `logsig_windows_vjp`) run the same bodies over a binary64 word
+(`src/pkpd/width_steps.mojo`), from the arrays as given and the program's numbers as written. The model is float32, and so is a program that calls
+the library. Tests: `cde_float64_s10b.json`, `cde_float64_vjp_w1464.json`.
 
 ## The gradient
 
