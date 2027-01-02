@@ -1,7 +1,7 @@
 diff --git a/sensitivity/design.mojo b/sensitivity/design.mojo
 --- a/sensitivity/design.mojo
 +++ b/sensitivity/design.mojo
-@@ -455,3 +455,3 @@
+@@ -457,3 +457,3 @@
      var of_weights = a[unsafe_offset=DA_WEIGHTS] != 0
 -    if q[unsafe_offset=DQ_KIND] == 1:
 +    if q[unsafe_offset=DQ_KIND] == 2:  # SABOTAGE S4-bound-unread

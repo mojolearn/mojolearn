@@ -75,6 +75,18 @@ def test_numbers_and_slices_join():
         assert joined.shape == (2,) and np.asarray(s.numpy(joined)).tolist() == pytest.approx([10.0, -9.81])
 
 
+def test_a_design_from_a_program_takes_no_derivatives(tmp_path):
+    """Lane w1451: jac may be left out, as fisher_information's: the values 1 p, 3 p and 2 p tell of p by their slopes, 3 the most."""
+    with ml.ops.Session() as s:
+        p = s.tensor(np.array([0.5], np.float32))
+        s.capture([p], [s.cat([1.0 * p, 3.0 * p, 2.0 * p], 0)]).save(str(tmp_path / "seen.prog"))
+    f = ml.optimize.UserObjective(str(tmp_path / "seen.prog"))
+    best = ml.sensitivity.design.select(k=1, func=f, x=[0.5])
+    assert np.asarray(best["indices"]).tolist() == [1]
+    with pytest.raises(ValueError, match="give k, how many measurements to take"):
+        ml.sensitivity.design.select(func=f, x=[0.5])
+
+
 def test_an_output_absent_for_these_values_is_not_read():
     """make_multilabel_classification answers Y as a matrix, dense or sparse, or as lists: two things each time, never the parts of
     one that is absent. (A mean of 100000 labels where there are two classes: every sample has both.)"""
