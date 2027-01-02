@@ -57,8 +57,6 @@ each run's rounds end before the next begins. A member reads its group's words a
 LIFETIMES: a buffer a launch reads is in `folds` or in a solver's machines before that launch is enqueued (a constructor's
 own launches: in the machine it returns, which goes straight into its list), and those lists are released after a wait,
 whether the rounds ended or a step of them was refused. State: none."""
-from std.math import sqrt
-
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -89,7 +87,7 @@ from glm.impl.qn.qn_solvers import update_and_check
 from glm.impl.qn.qn_tiled_rule import qntm_ws_floats
 from glm.impl.qn.qn_util import lbfgs_search_dir_enqueue, lbfgs_search_dir_resolve, project_direction
 from glm.impl.qn.sag_steps import sag_words
-from glm.impl.qn.simple_mat.dense import ax, axpy, copy_vec, squared_norm_queued
+from glm.impl.qn.simple_mat.dense import ax, axpy, copy_vec, norm_of_squared, squared_norm_queued
 from glm.impl.ridge_steps import STEP_HEAD
 from glm.qn_resident import qn_check_loss_args
 
@@ -322,7 +320,7 @@ struct _Lbfgs(QnMachine, Movable):
             place.phase = QN_NORM
         elif place.phase == QN_NORM:
             # Initial step: 1 / nrm2(drt), the host's square root of the word that came home; OWL-QN: of at least 1
-            var norm = sqrt(self.stage.unsafe_ptr().unsafe_load(0))
+            var norm = norm_of_squared(self.stage.unsafe_ptr().unsafe_load(0))
             if kinked and not (norm > Float32(1.0)):
                 norm = Float32(1.0)
             self.step = Float32(1.0) / norm

@@ -5995,8 +5995,8 @@ def _members_shape(slot: _SlotPtr, call: _CallPtr) -> Int:
             return -1
     var words = MEMBER_I32 if slot[].classifier else MEMBER_F32
     if call[].x.home == MEMBER_HOME_HANDOFF:
-        var read = call[].y.home == MEMBER_HOME_HANDOFF or call[].y.dense_host(words)
-        return _FM_HANDED if read and call[].row_index.rows == 0 else -1
+        var served = call[].y.home == MEMBER_HOME_HANDOFF or call[].y.dense_host(words)
+        return _FM_HANDED if served and call[].row_index.rows == 0 else -1
     if (call[].flags & MEMBER_X_UNTESTED) != 0 or not call[].x.dense_host(MEMBER_F32) or not call[].y.dense_host(words):
         return -1
     return _FM_INDEXED if call[].row_index.rows > 0 else _FM_WHOLE

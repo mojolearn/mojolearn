@@ -2506,7 +2506,7 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 | Missing parameters and limitations of existing algorithms | High priority | w1289 |
 | Legacy FFTPACK compatibility | Written, not compiled, not run: 33 of 35 names (`fftpack`, `fftpack.convolve`; rules 22520 to 22523). Not served: `init_convolution_kernel` calls a function of the caller's, `destroy_convolve_cache` frees SciPy's own tables | w1288 |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
-| SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. `linalg.LinAlgWarning` (solve and inv, for every assume_a by the factor's estimate) and `cluster.hierarchy.ClusterWarning` are given since w1332. OWED, for the function gives no such warning: `constants.ConstantWarning` | w1305 |
+| SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. `linalg.LinAlgWarning` (solve and inv, for every assume_a by the factor's estimate) and `cluster.hierarchy.ClusterWarning` are given since w1332. `constants.ConstantWarning` is recorded as not raised (w1479): a name the 2022 CODATA set lacks is refused, and no older value is answered | w1305 |
 | Resampling on the device | The named statistics of `stats.bootstrap` and `stats.permutation_test` read lent samples where they lie (w1280b), a saved program's too (w1324); BCa's gradient with a program, and of a program captured over other lengths, WRITTEN (w1332), not compiled, not run | w1332 |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do: `tools/ops/reference_inventory.py` over `docs/reference/scipy_names.tsv` and `scipy_reasons.tsv`, merge check `refinv`; WRITTEN, not run | w1286 |
 
@@ -3058,7 +3058,7 @@ The underlying infrastructure is now much better. I'd complete the remaining gap
 | Uncertainty propagation | Polynomial chaos needs better scaling in high dimensions |
 | Conformal prediction | residual_normalized remains refused |
 | Neural networks | Some recently added options support only float32 |
-| SciPy compatibility | ConstantWarning remains outstanding |
+| SciPy compatibility | ConstantWarning: settled by w1479, recorded as not raised (docs/reference/scipy_reasons.tsv) |
 
 These are worth completing selectively. Some limitations, such as refusing a pathwise derivative through a sampled discrete action, are mathematically justified.
 
@@ -3089,7 +3089,7 @@ The latest completed integration job remains red.
 | 23 untested option words | Outstanding at last integration |
 | Capability metadata and residency findings | Partially repaired on fix branch |
 | Dependency health report | Needs successful regeneration and review |
-| SciPy ConstantWarning | Outstanding |
+| SciPy ConstantWarning | Settled by w1479: recorded as not raised |
 
 I checked the two current repair branches. Their only overlapping source file is src/rl/asked.mojo, and their versions of that file agree.
 
@@ -3722,7 +3722,7 @@ The orchestrator's reading (not Andrew's words; everything named is written and 
 - Constitutive laws and derivatives of local formulas: `fem`'s weak forms are programs of u, grad u and the test function, with `assemble_jacobian` derived from the program (lanes S12, S12a); second derivatives are in lane w1463. Missing: a named law (stress from strain, flux from gradient) declared once and used by fem, mechanics and coupling. After w1463.
 - Conservation and dimensional diagnostics: dimensions of an equation are checked (`src/equations/units.mojo`). Lane w1469, written, not compiled: `EquationSystem.dimensions`, `conserve`, `conserved`, `compile(conserved=True)` and `integrate.invariant_drift` for every solver's answer (docs/families/invariants.md).
 - Float64 differentiation: lanes w1463 to w1467.
-- Differentiable refinement: a shape is differentiated through uniform refinement; `estimate_error`, `mark_cells` and marked refinement exist; the gradient through a marked refinement does not. After w1466.
+- Differentiable refinement (CORRECTED 2027-01-02: the earlier line here said the gradient through a marked refinement did not exist; that was the orchestrator's unchecked reading and it was wrong). Two capabilities: (1) the geometry of an already selected refinement, marked or uniform: the gradient goes through the new vertices by the edges that were cut (`src/fem/refine.mojo`, `refine_cells.mojo`; the generated Taylor test `identity.property.taylor.fem-refined-points`, arm `s12-middle-rule-whole`): EXISTS; (2) the decision of which cells are refined: a discrete choice, a separate mathematical problem. Andrew, 2027-01-02: "finish differentiable adaptive refinement": lane w1484 (inventory first; complete (1) on every cell type and width with marked refinement stated in tests; for (2): the gradient with the marking held, the gradient of the error estimate, and a reported margin to the next change of the marking).
 - Experimental design: `sensitivity.design.optimality`, `select`, `expected_information_gain` exist (lanes S4, S4a), by position. By name on a compiled model: lane w1468's follow-up.
 - Missing physics under conservation: `integrate.universal_equation` / `universal_fit`, `mechanics.HamiltonianNN` and `LagrangianNN` exist. A learned term constrained to conserve a stated quantity (for example a flux form, a skew-symmetric form) does not. After w1469.
 

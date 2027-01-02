@@ -31,7 +31,6 @@ gbdt/gpu_lib/gpu_profiler.mojo:print_info:sqrt  # SAFE-EXACT: host Float64 rmse 
 gbdt/methods/random_score_bodies.mojo:std_dev_of_sums:sqrt  # SAFE-EXACT: binary64 sqrt of a folded sum of squares on the host (after the download, as the four sites it replaced: compute_std_dev, compute_score_std_dev_planes, compute_target_std_dev, fit_ordered); IEEE correctly rounded on every host (lane gbdt-leaf-body's one body; nn-integrate)
 gbdt/targets/pointwise_bodies.mojo:routed_exp:exp  # SAFE-FAST: routed_exp: raw exp only after comptime IDENTICAL arm returns identical_exp (pointwise_bodies.mojo:56)
 gbdt/targets/pointwise_bodies.mojo:routed_log:log  # SAFE-FAST: routed_log: raw log only after comptime IDENTICAL arm returns identical_log (pointwise_bodies.mojo:78)
-glm/impl/qn/simple_mat/dense.mojo:nrm2:sqrt  # SAFE-EXACT: nrm2 runs on the host after _read_scalar (dense.mojo:256-267); Float32 host sqrt is IEEE correctly rounded (sqrtss/fsqrt); not in a kernel
 hierarchy/impl/cluster/detail/fast_boruvka.mojo:fb_nearest_other_kernel:sqrt  # SAFE-FAST: fast_euclidean_mst reached only under SL_FAST_BORUVKA = FAST and Apple GPU (hierarchy/.../single_linkage.mojo:53,109; hdbscan/.../single_linkage.mojo:189 use_fast)
 hierarchy/impl/cluster/detail/fast_boruvka.mojo:fbr_gather_edges_kernel:sqrt  # SAFE-FAST: same file, same gate SL_FAST_BORUVKA (single_linkage.mojo:53)
 hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo:fb_mma_nearest_kernel:sqrt  # SAFE-FAST: FAST_MMA_BORUVKA_ENABLED = FAST and Apple GPU (fast_mma_boruvka.mojo:54,90); only imported by fast_boruvka.mojo
@@ -168,7 +167,6 @@ neighbors/metric_space.mojo:metric_space_build:sqrt  # SAFE-EXACT: host Float64 
 core/matern_nu.mojo:gp_matern_nu_words:sqrt  # SAFE-EXACT: host Float64 sqrt(2 nu) of the kernel's one order word, once per kernel node at admission; IEEE correctly rounded, the same on every machine
 x_decomp/nmf_owner.mojo:_err_beta:sqrt  # SAFE-EXACT: host Float64 sqrt of the one reconstruction-error scalar, once per fit; IEEE correctly rounded, the same on every machine
 x_decomp/mani_decomp_run.mojo:lle_lanczos_run:sqrt  # SAFE-EXACT: host Float64 square roots of two scalar sums of squares (the size of R and the norm of the start vector), once per fit; IEEE correctly rounded, the same on every machine
-glm/ridge_named_run.mojo:ridge_named_run:sqrt  # SAFE-EXACT: host Float64 sqrt(alpha), lsqr's damp, one scalar per fit; IEEE correctly rounded, the same on every machine
 spatial/distance_fn_entry.mojo:_jensenshannon:sqrt  # SAFE-EXACT: one host Float64 square root of the scalar log(base), once per call; IEEE correctly rounded, the same on every machine
 spatial/points_fn_entry.mojo:_hausdorff:sqrt  # SAFE-EXACT: one host Float64 square root of the folded squared distance, once per call; IEEE correctly rounded
 optimize/quasi_newton_entry.mojo:_update:sqrt  # SAFE-EXACT: host Float64 square roots of two device-computed dot products (the curvature test's bound), once per update; IEEE correctly rounded

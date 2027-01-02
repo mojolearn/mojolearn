@@ -199,7 +199,7 @@ signal.freqz_zpk	z,p	signal.rules_systems:_response+outputs	As freqs_zpk at e^(i
 signal.gammatone	freq	signal.rules_designs:fn_designs_state	A statement: formulas of exp and cos, powers, sums.
 signal.gauss_spline	x	signal.rules_systems:_wave	A statement: one formula of exp.
 signal.gausspulse	t	signal.rules_systems:_wave	A statement: one formula of exp and cos.
-signal.get_window	window	signal.rules_windows:fn_windows_state	A statement: Kaiser's window in beta, a formula of i0e and exp.
+signal.get_window	window	signal.rules_windows:fn_windows_state	A statement: Kaiser's window, a formula of i0e and exp of its beta.
 signal.group_delay	b,a,w,fs	signal.rules_lti:_delay	A statement: Horner's rule in pairs, cos and sin.
 signal.hilbert	x	signal.rules_signal2:_hilbert	Backward: a call of itself, narrow, sub.
 signal.hilbert2	x	signal.rules_spectra:_analytic_plane	A statement: products with constant waves.

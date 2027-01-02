@@ -8,8 +8,10 @@ only writes a program and hands it to the same evaluator brings no machine code 
 evaluator's, as far as these tests reach: the operations, the pairs of classes and the depth they cover. docs/plans/PROGRAMS_AS_DATA.md
 section 11 states the conditions and what is outside.
 
-THE CLASSES (`CLASSES`): every operation that src/usermodel/lower.mojo takes (read from the file: one without a class is refused, so a new operation
-is not left out), and the library's functions and solvers that a program may call.
+THE CLASSES (`CLASSES`): every operation that src/usermodel/lower.mojo takes (read from the file up to the line where its language ends: one without a
+class is refused, so a new operation is not left out), and the library's functions and solvers that a program may call. A comparison and a choice are a
+Session's in every tree and the point evaluator's where its language has them (`LATER`). log1p, expm1, arctan, arcsin and tan (`WRITTEN`) have no
+method in a Session, so no drawn program can hold them: where the tree has them, the programs of equations do (`equation_tests`).
 
 THE DRAW. Programs of DEPTH operations, each reading the one before it (so DEPTH is the length of the longest way through one) and, where it
 takes two, an earlier value or constants. The classes walk so that an ordered pair nobody took comes next, then a class with an operation
@@ -63,7 +65,7 @@ OPTIMIZER = "autograd/program_optimize.mojo"
 #: {class: its operations, by the names of `_OPS_*` in LOWERING without the letter N of their second forms}
 CLASSES = {
     "elementwise": ("ADD", "SUB", "MUL", "DIV", "POW", "MINIMUM", "MAXIMUM", "SCALE", "EXP", "LOG", "SQRT", "SIGMOID", "TANH", "SOFTPLUS", "ABS",
-                    "SIN", "COS", "RECIPROCAL", "RELU", "ERF", "DETACH"),
+                    "SIN", "COS", "RECIPROCAL", "RELU", "ERF", "DETACH", "COMPARE", "WHERE"),
     "reduction": ("SUM", "MEAN"),
     "linear-algebra": ("MATMUL", "TRANSPOSE"),
     "indexing": ("RESHAPE", "NARROW", "CONCAT", "PAD"),
@@ -71,7 +73,14 @@ CLASSES = {
     "function": ("FUNCTION special.erf", "FUNCTION special.expit"),
     "solver": ("FUNCTION linalg.solve",),
 }
+#: functions of one number that a Session has no method for: only a program the library writes holds them (an equation's: `equation_tests`), by the codes
+#: of ELEMENTARY. They are elementwise, in the tests where the tree has them
+WRITTEN = ("LOG1P", "EXPM1", "ARCTAN", "ARCSIN", "TAN")
+ELEMENTARY = "core/elementary_words.mojo"
+#: what a Session has and the point evaluator's language may be without (LOWERING says): then its programs are drawn without them
+LATER = ("COMPARE", "WHERE")
 CLASS_OF = {op: word for word, ops in CLASSES.items() for op in ops}
+CLASS_OF.update(dict.fromkeys(WRITTEN, "elementwise"))
 CLASS_OF["PERMUTE"] = CLASS_OF["TRANSPOSE"]   # (a transposition whose axes are named: the same value, by another method of a session)
 #: the classes a program walks through (a constant is an operand and no step)
 STEPS = tuple(word for word in CLASSES if word != "constant")
@@ -86,7 +95,7 @@ PASSES = {
     "number_fold": ("FULL",),
     "dead_intermediates": ("RESHAPE", "TRANSPOSE", "FULL"),
     "broadcast_map_hoist": ("EXPAND",),
-    "exact_duplicate_elimination": CLASSES["elementwise"] + CLASSES["reduction"] + CLASSES["linear-algebra"] + CLASSES["indexing"],
+    "exact_duplicate_elimination": CLASSES["elementwise"] + CLASSES["reduction"] + CLASSES["linear-algebra"] + CLASSES["indexing"] + WRITTEN,
     "linear_fusion": (("MATMUL", "ADD"),),
     "elementwise_chain_fusion": CLASSES["elementwise"],
 }
@@ -177,6 +186,28 @@ def power(x, p):
     return exp(p * log(x))
 
 
+def arctan(x):
+    """Above 1 by 1 / x; then the angle halved twice, and the series."""
+    a = abs(x)
+    if a > 1.0:
+        return math.copysign(1.5707963267948966 - arctan(1.0 / a), x)
+    for _ in range(2):
+        a = a / (1.0 + math.sqrt(1.0 + a * a))
+    total = 0.0
+    for i in range(14, -1, -1):
+        total = 1.0 / (2 * i + 1) - a * a * total
+    return math.copysign(4.0 * a * total, x)
+
+
+def arcsin(x):
+    """|x| < 1."""
+    return arctan(x / math.sqrt((1.0 - x) * (1.0 + x)))
+
+
+def tan(x):
+    return sin(x) / cos(x)
+
+
 class Draw:
     """Numbers in [0, 1) from a word and a counter."""
 
@@ -237,8 +268,18 @@ ONE = {
     "DETACH": (lambda x: True, lambda x: x, lambda x: 1.0),
     "FUNCTION special.erf": (lambda x: True, erf, lambda x: 1.13),
     "FUNCTION special.expit": (lambda x: True, sigmoid, lambda x: 0.25),
+    "LOG1P": (lambda x: x > -0.98, lambda x: log(1.0 + x), lambda x: 1.1 / (1.0 + x)),
+    "EXPM1": (lambda x: x < 8, lambda x: exp(x) - 1.0, lambda x: exp(x) * 1.1),
+    "ARCTAN": (lambda x: True, arctan, lambda x: 1.0),
+    "ARCSIN": (lambda x: abs(x) < 0.98, arcsin, lambda x: 1.1 / math.sqrt((1.0 - x) * (1.0 + x))),
+    "TAN": (lambda x: abs(x) < 1.3, tan, lambda x: 1.1 * (1.0 + tan(x) * tan(x))),
 }
 TWO = ("ADD", "SUB", "MUL", "DIV", "POW", "MINIMUM", "MAXIMUM")
+#: the comparisons by their number in a record (src/autograd/ops_api.mojo OPS_COMPARE): the session's method, and what it says of two numbers
+COMPARED = (("eq", lambda p, q: p == q), ("greater", lambda p, q: p > q), ("less", lambda p, q: p < q),
+            ("greater_equal", lambda p, q: p >= q), ("less_equal", lambda p, q: p <= q), ("not_equal", lambda p, q: p != q))
+#: of each comparison the one that holds where it does not
+CONTRARY = (5, 4, 3, 2, 1, 0)
 
 
 def joined_shape(a, b):
@@ -272,6 +313,23 @@ def applied(op, words, args, unit):
     flush = LEAST if unit == UNIT else 0.0
     if op == "FULL":
         return Value(words["rows"], words["cols"], [words["value"]] * (words["rows"] * words["cols"]))
+    if op == "COMPARE":
+        b, shape = args[1], joined_shape(a, args[1])
+        if shape is None or shape[0] > MOST_ROWS or shape[1] > MOST_COLS:
+            return None
+        x, y = spread(a, *shape), spread(b, *shape)
+        # (1 or 0 exactly, and taken only where no rounding of an operand could turn it)
+        if a.err + b.err > 0 and any(abs(p - q) <= a.err + b.err for p, q in zip(x, y)):
+            return None
+        return Value(shape[0], shape[1], [float(COMPARED[words["kind"]][1](p, q)) for p, q in zip(x, y)])
+    if op == "WHERE":
+        taken, left = args[1], args[2]
+        shape = joined_shape(taken, left)
+        shape = None if shape is None else joined_shape(a, Value(shape[0], shape[1], ()))
+        if shape is None or shape[0] > MOST_ROWS or shape[1] > MOST_COLS:
+            return None
+        out = [p if c else q for c, p, q in zip(spread(a, *shape), spread(taken, *shape), spread(left, *shape))]
+        return Value(shape[0], shape[1], out, max(taken.err, left.err) + flush)
     if op in ONE and op != "SCALE":
         taken, f, slope = ONE[op]
         if not all(map(taken, a.v)):
@@ -427,12 +485,17 @@ def facts(graph):
 class Used:
     """How often each ordered pair of classes and each operation stands in the programs so far."""
 
-    def __init__(self):
+    def __init__(self, absent=()):
         self.pairs, self.ops, self.long = {}, {}, 0
+        self.absent = tuple(absent)   # the operations that the evaluator does not take
+
+    def held(self, word):
+        """A class's operations, without the absent ones."""
+        return tuple(op for op in CLASSES[word] if op not in self.absent)
 
     def lacks(self, steps):
         """What the programs so far leave out: [an operation, or an ordered pair of classes in words]."""
-        return [op for word in steps + ("constant",) for op in CLASSES[word] if op not in self.ops] + [
+        return [op for word in steps + ("constant",) for op in self.held(word) if op not in self.ops] + [
             "%s behind %s" % (b, a) for a in steps for b in steps if (a, b) not in self.pairs]
 
     def on_time(self, steps, k, programs):
@@ -440,11 +503,11 @@ class Used:
         behind them, in equal parts: nothing behind the last. A draw that is late is thrown away and drawn again, so a whole set leaves
         nothing out, whatever was drawn, or the program that could not be drawn is named. There is room for it: the walk (`drawn`) takes a pair
         nobody took first, then a class with an operation nobody took, then the pair used least (a rotor walk, which on classes that may
-        all follow one another crosses every pair within 2 x pairs steps): some 72 + 22 of the session's 192 places, 32 + 22 of the point's 120."""
-        return len(self.lacks(steps)) * (programs - 1) <= len(Used().lacks(steps)) * (programs - 1 - k)
+        all follow one another crosses every pair within 2 x pairs steps): some 72 + 24 of the session's 192 places, 32 + 24 of the point's 120."""
+        return len(self.lacks(steps)) * (programs - 1) <= len(Used(self.absent).lacks(steps)) * (programs - 1 - k)
 
     def copy(self):
-        made = Used()
+        made = Used(self.absent)
         made.pairs, made.ops, made.long = dict(self.pairs), dict(self.ops), self.long
         return made
 
@@ -512,6 +575,10 @@ def candidates(op, draw, program, x, made, last):
         return [[(op, [], {"rows": 1, "cols": 1, "value": draw.number()}), (draw.pick(("ADD", "MUL", "MAXIMUM")), [last, None], {})]]
     if op == "DETACH":  # (beside the value itself, so that a slope still goes through the program)
         return [[(op, [last], {}), ("ADD", [last, None], {})]]
+    if op in LATER:  # (a comparison is flat: the value itself stands beside it, or is what the choice hands on. The contrary one where nothing holds)
+        second, third, kind = other(a.rows, a.cols), other(a.rows, a.cols), draw.below(len(COMPARED))
+        reads = ("ADD", [last, None], {}) if op == "COMPARE" else ("WHERE", [None, last, third], {})
+        return [[("COMPARE", [last, second], {"kind": k}), reads] for k in (kind, CONTRARY[kind])]
     positive = op in ("LOG", "SQRT", "RECIPROCAL", "POW")
     if op == "SCALE":
         one = (op, [last], {"factor": draw.number()})
@@ -539,7 +606,7 @@ def drawn(word, used, steps, rows, cols, x, first=None):
     while facts(program.graph())[2] < DEPTH:
         left = DEPTH - facts(program.graph())[2]
         # (the last step is a reduction, so an answer has few numbers and every width is added up)
-        of_class = {w: CLASSES[w] + (("FULL",) if w == "elementwise" else ()) for w in steps}
+        of_class = {w: used.held(w) + (("FULL",) if w == "elementwise" else ()) for w in steps}
         times = {w: used.pairs.get((before, w), 0) if before else 0 for w in steps}
         words = ["reduction"] if left == 1 else sorted(steps, key=lambda w: (
             times[w] > 0, all(op in used.ops for op in of_class[w]), times[w], draw.unit()))
@@ -641,9 +708,10 @@ def session_programs(salt=0):
     return out
 
 
-def point_programs(salt=0):
-    """`session_programs` for the point evaluator: a program of one number, spread over constants first."""
-    used, out = Used(), []
+def point_programs(salt=0, absent=()):
+    """`session_programs` for the point evaluator: a program of one number, spread over constants first. `absent`: the operations of LATER that its
+    language is without."""
+    used, out = Used(absent), []
     for k in range(POINT_PROGRAMS):
         cols = WIDTHS[k % len(WIDTHS)]
         rows = 1 + k % 3
@@ -659,7 +727,7 @@ def point_programs(salt=0):
                 break
         else:
             raise Refused("program %d of the point evaluator: no draw of %d gave one" % (k + 1, TRIES))
-    complete(out, POINT_STEPS, "the point evaluator")
+    complete(out, POINT_STEPS, "the point evaluator", absent)
     return out
 
 
@@ -667,14 +735,16 @@ def small(program):
     return sum(v.rows * v.cols for v in trimmed(program).held) <= 400
 
 
-def complete(programs, steps, what):
-    """Refuses a set of programs that leaves a pair of classes or an operation out."""
+def complete(programs, steps, what, absent=()):
+    """Refuses a set of programs that leaves a pair of classes or an operation out, or that holds an `absent` one."""
     ops, pairs, deep = set(), set(), []
     for _, program, _, _ in programs:
         one = facts(program.graph())
         ops, pairs = ops | one[0], pairs | one[1]
         deep.append(one[2])
-    wanted = {op for word in steps + ("constant",) for op in CLASSES[word]}
+    wanted = {op for word in steps + ("constant",) for op in CLASSES[word]} - set(absent)
+    if ops & set(absent):
+        raise Refused("the programs of %s hold %s, which it does not take" % (what, ", ".join(sorted(ops & set(absent)))))
     lacks = sorted(wanted - ops) + sorted("%s behind %s" % (b, a) for a in steps for b in steps if (a, b) not in pairs)
     if lacks or min(deep) < DEPTH:
         raise Refused("the programs of %s leave out %s (the shortest is %d deep): draw more of them" % (what, ", ".join(lacks) or "nothing", min(deep)))
@@ -836,6 +906,9 @@ class Calls:
                 {"key": "arguments", "kind": "str", "text": json.dumps({n: {"@input": k} for k, n in enumerate(names)})}]
                 + [{"key": "inputs", "ref": r} for r in refs], "also": {name: "field:outputs#0"}})
             return name
+        if op in LATER:
+            keys = ("input", "other") if op == "COMPARE" else ("condition", "input", "other")
+            return self.call({"method": COMPARED[words["kind"]][0] if op == "COMPARE" else "where", "values": [{"key": k, "ref": r} for k, r in zip(keys, refs)]})
         if op == "CONCAT":
             values = [{"key": "tensors", "ref": r} for r in refs] + [whole("dim", words["axis"])]
         elif op == "FULL":
@@ -1100,8 +1173,8 @@ def primitive_tests():
             draw = Draw("%s %d" % (primitive_name(op), turn))
             x = stressed(draw, rows, cols) if turn < 8 else Value(rows, cols, [single(0.2 + 1.3 * draw.unit()) for _ in range(rows * cols)])
             program = Program(rows, cols)
-            # (behind another operation it would be no test of its own)
-            ways = [way for way in candidates(op, draw, program, x, [], "x") if way[0][0] == op]
+            # (behind another operation it would be no test of its own; a choice needs the comparison it chooses by)
+            ways = [way for way in candidates(op, draw, program, x, [], "x") if way[0][0] == op or op == "WHERE"]
             if not ways:
                 continue
             for one, refs, settings in ways[0]:
@@ -1117,6 +1190,124 @@ def primitive_tests():
         calls.run(calls.captured(program, x), [array(x)], "dynamic_shapes", stated("outputs.0", values[-1]), True)
         out.append(test(primitive_name(op), "The operation %s by itself, on %d by %d numbers: %s. Run as it was written." % (
             op.lower().replace("function ", ""), rows, cols, words_of(program)), WORKED, calls))
+    return out
+
+
+# ---- the programs of equations: what a Session has no method for
+
+#: the functions of one value that an equation's text may name, by their operations (src/equations/expr.mojo function_names), beside WRITTEN
+EQUATION = ("EXP", "LOG", "SQRT", "SIN", "COS", "TANH", "SIGMOID", "SOFTPLUS", "ABS", "RELU", "ERF")
+CHAINS = 2
+
+
+def equation_words(ops, raw):
+    """The whole-number words of the program of "D(x) == f(.. (x))", `ops` innermost first, as src/equations/compiled.mojo `program_written` writes it
+    for (t, x): x as a column, the functions one behind another, the last one in a line. `raw`: {the name of an `_OPS_` or `OPS_` word: its code}."""
+    nodes = [[raw["RESHAPE"], 1, 1, 2, 1, 1, 0]] + [[raw[op], 1, 2 + k, 0, 0] for k, op in enumerate(ops)] + [[raw["RESHAPE_N"], 1, 2 + len(ops), 2, 0, 1, 0]]
+    # (a code above 80 makes the record's version 3, which has a word for each input's kind: src/autograd/program.mojo `program_words`)
+    late = any(raw[op] > 80 for op in ops)
+    return [3 if late else 1, 2, 1, 1, 1, 1] + ([0, 0] if late else []) + [0, len(nodes)] + [w for node in nodes for w in node] + [1, 1 + len(nodes), 1, 1]
+
+
+def equation_program(ops):
+    program = Program(1, 1)
+    v = program.put("RESHAPE", ["x"], rows=1, cols=1)
+    for op in ops:
+        v = program.put(op, [v])
+    program.put("RESHAPE", [v], rows=1, cols=1)
+    return program
+
+
+def equation_calls(calls, ops, name, raw):
+    """The calls that write the equation's program into a file of its own; the file."""
+    text = "x"
+    for op in ops:
+        text = "%s(%s)" % (op.lower(), text)
+    path = "{verify_dir}/composed-%s.prog" % name
+
+    def asks(ref, field):
+        return [{"key": field, "ref": ref, "field": field}]
+    system = calls.call({"function": "integrate.equation_system"}, "s")
+    system = calls.call({"function": "integrate.system_state", "values": [{"key": "name", "kind": "str", "text": "x"}], "arrays": asks(system, "system")}, "s")
+    system = calls.call({"function": "integrate.system_equations", "values": [{"key": "equations", "kind": "texts", "texts": ["D(x) == " + text]}],
+                         "arrays": asks(system, "system")}, "s")
+    model = calls.call({"function": "integrate.system_compile", "arrays": asks(system, "system")}, "m")
+    calls.calls.append({"function": "integrate.system_program", "values": [{"key": "path", "kind": "str", "text": path}], "arrays": asks(model, "model"),
+                        "expect": [{"name": "int_words", "values": equation_words(ops, raw), "atol": 0}]})
+    return path
+
+
+def one_number(x):
+    return Value(1, 1, [single(x)])
+
+
+def chain_drawn(k, times):
+    """(the functions, the input, its values) of chain `k`: DEPTH operations with the column and the line, the function used least first, kept where the
+    slope of the whole stays between a twentieth and fifty. `times`: {a function: how often it stands in the chains so far}, added to."""
+    for turn in range(TRIES):
+        draw, ops = Draw("equation %d %d" % (k, turn)), []
+        x, mine = one_number(0.2 + 0.7 * draw.unit()), dict(times)
+        while len(ops) < DEPTH - 2:
+            for op in sorted(EQUATION + WRITTEN, key=lambda f: (mine.get(f, 0), f not in WRITTEN, draw.unit())):
+                program = equation_program(ops + [op])
+                values, slope = program.values(x), pushed(program, x, one_number(1.0))
+                if values is not None and values[-1].fine() and slope is not None and 0.05 <= abs(slope.v[0]) <= 50:
+                    ops.append(op)
+                    mine[op] = mine.get(op, 0) + 1
+                    break
+            else:
+                break
+        if len(ops) == DEPTH - 2 and set(WRITTEN) <= set(ops):
+            times.update(mine)
+            return ops, x, equation_program(ops).values(x)
+    raise Refused("chain %d of the equations' functions: no draw of %d gave one" % (k + 1, TRIES))
+
+
+def equation_tests(codes, raw):
+    """The functions of WRITTEN, none where the tree has none: each by itself, and in chains of an equation's functions as deep as a drawn program, run
+    by a Session as written, by default and optimized with their gradient, and by the point evaluator in float64 with its derivative."""
+    if not set(WRITTEN) & set(codes.values()):
+        return []
+    out = []
+    time = Value(1, 1, [0.0])
+
+    def given(x):
+        return [array(time, (1,)), array(x, (1,))]
+    for op in WRITTEN:
+        calls = Calls()
+        path = equation_calls(calls, [op], primitive_name(op), raw)
+        p = calls.call({"method": "load_program", "values": [{"key": "path", "kind": "str", "text": path}]}, "p")
+        for at, number in enumerate((0.7, -0.4, 0.03, -0.0, 1e-40)):
+            x = one_number(number)
+            calls.run(p, given(x), "dynamic_shapes", stated("outputs.0", equation_program([op]).values(x)[-1]), at == 0)
+        out.append(test(primitive_name(op), "The operation %s by itself, at five numbers, a negative zero and a subnormal one among them: the program of the "
+                        "equation D(x) == %s(x), since a Session has no method for it. Run as it was written." % (op.lower(), op.lower()), WORKED, calls))
+    times = {}
+    for k in range(CHAINS):
+        ops, x, values = chain_drawn(k, times)
+        name, slope = "equation-%02d" % (k + 1), pushed(equation_program(ops), x, one_number(1.0))
+        said = "The program of an equation, %d functions one in another (%s, the innermost first), at %.9g." % (len(ops), ", ".join(op.lower() for op in ops), x.v[0])
+        source = WORKED + (" The slope: differences of that float64 value on both sides of the point, which agree to a thousandth; in float32 to a hundredth of it. "
+                           "The program's words: x as a column, each function of the one before it, the last in a line.")
+        for how, runs, twin in (("written", ("dynamic_shapes", "dynamic_shapes"), None), ("optimized", (None, "optimize"), name + ".written")):
+            calls = Calls()
+            path = equation_calls(calls, ops, "%s-%s" % (name, how), raw)
+            p = calls.call({"method": "load_program", "values": [{"key": "path", "kind": "str", "text": path}]}, "p")
+            grad = calls.call({"on": p, "method": "grad", "values": [whole("argnums", 1)]}, "g")
+            calls.run(p, given(x), runs[0], stated("outputs.0", values[-1]))
+            calls.run(p, given(x), runs[1], None, True)
+            calls.run(grad, given(x), runs[1], stated("outputs.0", slope, 1e-2 * slope.most()))
+            out.append(test("%s.%s" % (name, how), said + (" Run as it was written, and its gradient." if twin is None else " Run by default, then with optimize=True, and its gradient."),
+                            source if twin is None else TWIN + source[len(WORKED):], calls, twin))
+        calls = Calls()
+        path = equation_calls(calls, ops, name + "-float64", raw)
+        one = calls.call({"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": path}]}, "u")
+        wide = equation_program(ops).values(x, WIDE)[-1]
+        calls.calls.append({"function": "sensitivity.evaluate", "digest": True, "tamper": True,
+                            "values": [{"key": "func", "ref": one}, {"key": "gradient", "kind": "bool", "integer": 1}],
+                            "arrays": [{"key": "X", "dtype": "F64", "shape": [1, 2], "data": [0.0, x.v[0]]}],
+                            "expect": stated("Y", wide, max(1e-9 * wide.most(), 1e-5 * values[-1].err)) + stated("dYdX", Value(1, 2, [0.0] + slope.v), 1e-5 * max(1.0, slope.most()))})
+        out.append(test(name + ".float64", said + " In float64 by the point evaluator, with its derivative in the time and in x.", source, calls))
     return out
 
 
@@ -1279,16 +1470,39 @@ def arms(session, point):
 
 # ---- what the product holds, read from its sources
 
+#: where LOWERING's language ends: the operations named behind it are a Session's own, which the reverse pass alone reads
+LANGUAGE_ENDS = "lane w1301b: THE SESSION'S OPERATIONS"
+
+
+def raw_codes(src):
+    """{the name of an operation of the language, as its word is written: its record code}: the words of LOWERING up to LANGUAGE_ENDS, and the functions of
+    ELEMENTARY (EW_CODE and each one's place behind it) where the tree has that file."""
+    text = (src / LOWERING).read_text(encoding="utf-8")
+    if LANGUAGE_ENDS not in text:
+        raise Refused("%s has no line with %r: where its language ends is not known" % (LOWERING, LANGUAGE_ENDS))
+    out = {name: int(code) for name, code in re.findall(r"^comptime _OPS_(\w+) = (\d+)$", text[:text.index(LANGUAGE_ENDS)], re.M)
+           if int(code) not in (CALL, CALL_OUTPUT)}
+    path = src / ELEMENTARY
+    if path.is_file():
+        held = {name: int(k) for name, k in re.findall(r"^comptime EW_(\w+) = (\d+)$", path.read_text(encoding="utf-8"), re.M)}
+        first, count = held.pop("CODE", None), held.pop("COUNT", None)
+        if first is None or sorted(held.values()) != list(range(count or 0)):
+            raise Refused("%s does not say its functions' codes: EW_CODE, EW_COUNT and a place each from 0" % ELEMENTARY)
+        out.update((name, first + k) for name, k in held.items())
+    return out
+
+
 def lowered_codes(src):
-    """{a record's code: its operation's name} from LOWERING; refuses an operation that has no class."""
-    out = {}
-    for name, code in re.findall(r"^comptime _OPS_(\w+) = (\d+)$", (src / LOWERING).read_text(encoding="utf-8"), re.M):
-        if int(code) in (CALL, CALL_OUTPUT):
-            continue
-        out[int(code)] = re.sub(r"_N$", "", name)
+    """{a record's code: its operation's name} of the language; refuses an operation that has no class, and one of CLASSES that the language is without,
+    but for LATER."""
+    out = {code: re.sub(r"_N$", "", name) for name, code in raw_codes(src).items()}
     lacks = sorted({op for op in out.values() if op not in CLASS_OF})
     if not out or lacks:
         raise Refused("%s takes %s, which no class of tools/ops/program_compositions.py CLASSES holds" % (LOWERING, ", ".join(lacks) or "nothing"))
+    gone = sorted({op for ops in CLASSES.values() for op in ops if not op.startswith("FUNCTION ")} - set(out.values()) - set(LATER))
+    written = set(WRITTEN) & set(out.values())
+    if gone or (written and written != set(WRITTEN)):
+        raise Refused("%s no longer takes %s" % (LOWERING, ", ".join(gone or sorted(set(WRITTEN) - written))))
     return out
 
 
@@ -1304,10 +1518,11 @@ def check_passes(src):
 
 def tests(src):
     """([the tests], [their arms])."""
-    lowered_codes(src)
+    codes = lowered_codes(src)
     check_passes(src)
-    session, point = whole_set(session_programs), whole_set(point_programs)
-    lanes = primitive_tests() + gradient_tests() + session_tests(session) + point_tests(point) + pass_tests(pass_programs()) + step_tests()
+    absent = tuple(op for op in LATER if op not in codes.values())
+    session, point = whole_set(session_programs), whole_set(lambda salt: point_programs(salt, absent))
+    lanes = primitive_tests() + equation_tests(codes, raw_codes(src)) + gradient_tests() + session_tests(session) + point_tests(point) + pass_tests(pass_programs()) + step_tests()
     made, named = {x["lane"] for x in lanes}, arms(session, point)
     lacks = sorted({t for _, _, _, of, _ in named for t in of} - made)
     if lacks:
@@ -1317,8 +1532,8 @@ def tests(src):
 
 # ---- what the tests cover, read from the tests as they are written
 
-OP_OF = {method_of(op): op for ops in CLASSES.values() for op in ops if "FUNCTION" not in op}
-OP_OF.update(permute="TRANSPOSE", expand="EXPAND")
+OP_OF = {method_of(op): op for ops in CLASSES.values() for op in ops if "FUNCTION" not in op and op != "COMPARE"}
+OP_OF.update(permute="TRANSPOSE", expand="EXPAND", **{method: "COMPARE" for method, _ in COMPARED})
 
 
 def graph_of(calls):
@@ -1341,7 +1556,8 @@ class Cover:
     """What the session's composition tests cover: operations, ordered pairs of classes, the depth of the drawn programs, the passes, and
     the names of the tests that are the evidence."""
 
-    def __init__(self, lanes):
+    def __init__(self, lanes, codes):
+        """`codes`: `lowered_codes`, by which the words that a test of an equation states are read."""
         self.ops, self.pairs, self.passes, self.tests = set(), set(), set(), []
         self.own = set()   # the operations with a test of their own
         deep, by_name = [], {NAME + primitive_name(op): op for op in CLASS_OF}
@@ -1350,7 +1566,8 @@ class Cover:
             if not name.startswith(NAME) or ".point-" in name:
                 continue
             self.tests.append(name)
-            ops, pairs, depth = facts(graph_of(x["calls"]))
+            words = next((stated_words(c) for c in x["calls"] if stated_words(c)), None)
+            ops, pairs, depth = facts(record_graph(words, codes) if words else graph_of(x["calls"]))
             if name in by_name:
                 self.own |= {by_name[name]} & ops
                 continue
@@ -1378,7 +1595,7 @@ def cover(src):
     path = src / "core" / "schema" / "verify_lanes.d" / ("property_gen_%s.json" % FILE)
     if not path.is_file():
         raise Refused("%s is not there: run tools/ops/gen_property_tests.py" % path.name)
-    return Cover(json.loads(path.read_text(encoding="utf-8"))["lanes"])
+    return Cover(json.loads(path.read_text(encoding="utf-8"))["lanes"], lowered_codes(src))
 
 
 # ---- the mark
@@ -1437,7 +1654,7 @@ def emitted(src, files):
         if not path.is_file():
             raise Refused("the writer %s is not there" % name)
         text = path.read_text(encoding="utf-8")
-        out |= {op for op in (re.sub(r"_N$", "", w) for w in re.findall(r"\b_OPS_([A-Z_]+[A-Z])\b", text)) if op in names}
+        out |= {op for op in (re.sub(r"_N$", "", w) for w in re.findall(r"\b_?OPS_([A-Z0-9_]*[A-Z0-9])\b", text)) if op in names}
         for word, code in re.findall(r"^comptime _([A-Z_]+) = (\d+)$", text, re.M):
             op = re.sub(r"_N$", "", word)
             if op in names and codes.get(int(code)) == op:
@@ -1451,7 +1668,7 @@ MARK_KEYS = {"writer", "classes", "passes"}
 #: what makes a saved program's record: a node put into one, or the record itself
 _MAKES = re.compile(r"\b(?:rule_node|ProgramNode|UmRecord)\((?!\s*\))")
 #: an operation by its name handed to what makes an expression or a node
-_PUTS = re.compile(r"\b(?:made|put|numbered|node)\(\s*_OPS_([A-Z_]+[A-Z])\b")
+_PUTS = re.compile(r"\b(?:made|put|numbered|node)\(\s*_?OPS_([A-Z0-9_]*[A-Z0-9])\b")
 
 
 def unnamed_writers(src, files):
@@ -1477,9 +1694,118 @@ def takes_a_program(row):
     return any("program" in str(p.get("name") if isinstance(p, dict) else p) for p in list(row.get("signature") or ()) + list(row.get("params") or ()))
 
 
-def check_mark(src, mark):
+# ---- the mark of a function whose BODY is a stored program (src/composed/text.mojo says how one is written; lane w1474)
+
+BODY_KEYS = {"body", "program", "word", "classes"}
+RUNNER = "composed/text.mojo"
+
+
+def body_names(src):
+    """{an operation's name in a stored program's text: (its operation, how many operands it takes)}, read from RUNNER's own tables; refuses a name whose
+    operation has no class."""
+    path = src / RUNNER
+    if not path.is_file():
+        raise Refused("%s is not there: the tree runs no stored body" % RUNNER)
+    text = path.read_text(encoding="utf-8")
+
+    def listed(name):
+        body = text[text.index("def %s(" % name):]
+        return re.findall(r'"([a-z0-9_]+)"', body[body.index("var names: List[String] = ["):body.index("]\n", body.index("= ["))])
+    of_two = re.search(r"^comptime _OF_TWO = (\d+)$", text, re.M)
+    names, compared = listed("_names"), listed("_compared")
+    if not names or not compared or of_two is None:
+        raise Refused("%s lists no operations" % RUNNER)
+    out = {name: (name.upper(), 2 if k < int(of_two.group(1)) else 1) for k, name in enumerate(names)}
+    out.update({name: ("COMPARE", 2) for name in compared}, where=("WHERE", 3))
+    lacks = sorted(name for name, (op, _) in out.items() if op not in CLASS_OF)
+    if lacks:
+        raise Refused("%s takes %s, which no class of tools/ops/program_compositions.py CLASSES holds" % (RUNNER, ", ".join(lacks)))
+    return out
+
+
+def body_graph(text, names):
+    """The graph of a stored program's text, as `facts` takes it: a line a statement, `name = operation operand ..`, an operand the value last given that
+    name or a number, which is a constant."""
+    graph, held, answers = [], {}, 0
+
+    def operand(word):
+        if word in held:
+            return held[word]
+        if not re.match(r"[-.0-9]", word):
+            raise Refused("the stored program names %r, which nothing before it is" % word)
+        graph.append(("FULL", []))
+        held[word] = len(graph) - 1
+        return held[word]
+    for line in text.split("\n"):
+        words = line.split()
+        if not words or words[0] == "#":
+            continue
+        if words[0] in ("arrays", "numbers"):
+            held.update(dict.fromkeys(words[1:]))   # (an input is no node)
+        elif words[0] == "answer":
+            answers += len([operand(word) for word in words[1:]])
+        elif len(words) < 4 or words[1] != "=" or words[2] not in names or len(words) - 3 != names[words[2]][1]:
+            raise Refused("the stored program's line %r is no statement" % line)
+        else:
+            reads = [k for k in [operand(word) for word in words[3:]] if k is not None]
+            graph.append((names[words[2]][0], reads))
+            held[words[0]] = len(graph) - 1
+    if not answers:
+        raise Refused("the stored program answers nothing")
+    return graph
+
+
+def stored_body(src, mark, row):
+    """(the graph, the word) of the program that a marked function runs, READ FROM THE SOURCES: the text that `program` names in `body`; that the text is the one
+    its ComposedText hands to a slot, and the slot's program one that the function's own entry asks the runner for; and the entry's word for it
+    ("f64", "f32", or both where the call decides)."""
+    if not isinstance(mark, dict) or set(mark) != BODY_KEYS or not all(isinstance(mark[k], str) and mark[k] for k in ("body", "program", "word")) or not isinstance(
+            mark["classes"], list):
+        raise Refused("\"composed\" of a stored body is {\"body\": .., \"program\": .., \"word\": .., \"classes\": [..]}")
+    entry = str((row.get("entry") or {}).get("host") or "").partition(" ")[0]
+    for name in (mark["body"], entry):
+        if not name or not (src / name).is_file():
+            raise Refused("the file %r of a stored body, or of its function's entry, is not there" % name)
+    text, asks = (src / mark["body"]).read_text(encoding="utf-8"), (src / entry).read_text(encoding="utf-8")
+    found = re.search(r'^comptime %s: StaticString = """\n(.*?)"""' % re.escape(mark["program"]), text, re.M | re.S)
+    if found is None:
+        raise Refused("%s holds no stored program %s" % (mark["body"], mark["program"]))
+    homes = {home for home, said in re.findall(r"^struct (\w+)\(ComposedText\):\n(?:[ \t]+.*\n)*?[ \t]+return String\((\w+)\)", text, re.M) if said == mark["program"]}
+    slots = {slot for slot, home in re.findall(r"^comptime (\w+) = SharedSlot\[ComposedHome\[(\w+)\]", text, re.M) if home in homes}
+    gives = {name for name, slot in re.findall(r"^def (\w+)\(\) raises -> HeldPointer:\n[ \t]+return composed_held\((\w+)\.", text, re.M) if slot in slots}
+    words = set()
+    for asked in re.findall(r"\bComposedAsk\(((?:[^()]|\([^()]*\))*)\)", asks):
+        if any(re.search(r"\b%s\(\)" % name, asked) for name in gives):
+            second = (re.sub(r"\([^()]*\)", "", asked).split(",") + [""])[1].strip()
+            words |= {"True": {"f64"}, "False": {"f32"}}.get(second, {"f32", "f64"})
+    if not words:
+        raise Refused("%s does not ask the runner for the program %s of %s" % (entry, mark["program"], mark["body"]))
+    return body_graph(found.group(1), body_names(src)), "+".join(sorted(words))
+
+
+def check_body(src, mark, row):
+    """Refuses a stored body's mark that is not what the sources say."""
+    graph, word = stored_body(src, mark, row)
+    of = classes_of(facts(graph)[0])
+    if sorted(mark["classes"]) != sorted(of) or mark["word"] != word:
+        raise Refused("\"composed\" says %s in %s; the program %s has %s, run in %s" % (
+            ", ".join(mark["classes"]) or "no class", mark["word"], mark["program"], ", ".join(sorted(of)) or "no class", word))
+
+
+def body_runs(path, graph, word):
+    """Why a test of a function with a stored body runs on every column. The runner's kernel is a compilation of its own (the unit `composed`), which neither the
+    session's nor the point evaluator's composition tests reach, and no public function hands it a program of a test's: so nothing stands in its place."""
+    ops, _, depth = facts(graph)
+    return "%s runs its stored body in the unit `composed`, in %s (%s; a depth of %d), and no composition test runs through that unit" % (
+        path, word, ", ".join(sorted(ops)), depth)
+
+
+def check_mark(src, mark, row=None):
     """Refuses a row's "composed" that is not what its writer's sources say. {"writer": [files under src/ that put the program's
-    operations], "classes": [the classes they put], "passes": [the graph passes that may rewrite such a program]}."""
+    operations], "classes": [the classes they put], "passes": [the graph passes that may rewrite such a program]}; of a function whose body is a stored
+    program (`row`: its schema row) BODY_KEYS: `check_body`."""
+    if isinstance(mark, dict) and "body" in mark:
+        return check_body(src, mark, row or {})
     if not isinstance(mark, dict) or set(mark) != MARK_KEYS or not all(isinstance(mark[k], list) and mark[k] and all(isinstance(w, str) for w in mark[k]) for k in MARK_KEYS):
         raise Refused("\"composed\" is {\"writer\": [..], \"classes\": [..], \"passes\": [..]}, each a list of texts that is not empty")
     ops = emitted(src, mark["writer"])
@@ -1514,6 +1840,8 @@ def inherited(lane, marks, covered, codes, evidence, puts=None):
     found, called = [], [c for c in lane.get("calls") or () if c.get("function") in marks]
     if not called:
         return [], "it does not run the program in a session"
+    if lane["lane"].startswith(NAME):   # (never by itself: the others follow from it)
+        return [], "it is one of the composition tests"
     for c in called:
         words = stated_words(c)
         if not words:
@@ -1567,9 +1895,11 @@ def graph_or_none(words, codes):
 def inheritance(src, functions):
     """[(a test, whether it follows, the marked functions it calls, its programs' classes, their greatest depth, the evidence or why not)] of every
     test that calls a marked function, by name. `functions`: {path: its schema row}. Only the files that name one are read as JSON."""
-    marks = {path: f["composed"] for path, f in functions.items() if "composed" in f}
-    if not marks:
+    every = {path: f["composed"] for path, f in functions.items() if "composed" in f}
+    if not every:
         return []
+    marks = {path: mark for path, mark in every.items() if "body" not in mark}
+    bodies = {path: stored_body(src, mark, functions[path]) for path, mark in every.items() if "body" in mark}
     texts = {path: path.read_text(encoding="utf-8") for path in sorted((src / "core" / "schema" / "verify_lanes.d").glob("*.json"))}
 
     def that_name(paths):
@@ -1577,9 +1907,17 @@ def inheritance(src, functions):
         wanted = tuple('"%s"' % p for p in paths)
         return [x for text in texts.values() if any(w in text for w in wanted) for x in json.loads(text)["lanes"]
                 if any(path in paths for path in functions_of(x))]
+    out = []
+    for x in that_name(set(bodies)) if bodies else ():
+        ran = sorted({path for path in functions_of(x) if path in bodies})
+        if not set(functions_of(x)) & set(marks):   # (one that calls both kinds is judged below, and runs unless the stored body has tests of its own)
+            out.append((x["lane"], False, ran, sorted(classes_of({op for path in ran for op, _ in bodies[path][0]})), max(facts(bodies[path][0])[2] for path in ran),
+                        "; ".join(body_runs(path, *bodies[path]) for path in ran)))
+    if not marks:
+        return sorted(out, key=lambda row: row[0])
     codes, covered = lowered_codes(src), cover(src)
     named = {x["lane"]: x for x in that_name(set(marks))}
-    may = {name for name, x in named.items() if states_a_program(x, marks)}
+    may = {name for name, x in named.items() if states_a_program(x, marks) and not name.startswith(NAME)}
     # (the functions beside them, and the tests that run these on every column: never one that may itself be left out)
     beside = {c["function"] for name in may for c in named[name]["calls"] if c.get("function") and c["function"] not in marks}
     evidence = {}
@@ -1589,7 +1927,6 @@ def inheritance(src, functions):
         for path in functions_of(x):
             if path in beside:
                 evidence.setdefault(path, set()).add(x["lane"])
-    out = []
     puts = {path: emitted(src, mark["writer"]) for path, mark in marks.items() if not takes_a_program(functions[path])}
     for name in sorted(named):
         x = named[name]
@@ -1597,4 +1934,4 @@ def inheritance(src, functions):
         graphs = [graph_or_none(stated_words(c), codes) for c in x.get("calls") or () if c.get("function") in marks and stated_words(c)]
         out.append((name, not why, sorted({path for path in functions_of(x) if path in marks}),
                     sorted(classes_of({op for g in graphs for op, _ in g})), max([facts(g)[2] for g in graphs], default=0), tests_of if not why else why))
-    return out
+    return sorted(out, key=lambda row: row[0])
