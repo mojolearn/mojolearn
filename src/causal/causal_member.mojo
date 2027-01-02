@@ -421,7 +421,7 @@ struct CausalSlot(Copyable, Movable, Defaultable):
 # _dtype, lane w695b). V9 (lane w1061): `final`, and the two clones of `nested`. V10 (audit w1073a): `searches`.
 # V11 (follow-up w1073b): `given`, and `nested`'s. V12 (lane w1106g): `held`. V13 (lane w1178): CausalBlock's `there`.
 # V14 (lane w1197): `final_there`, and `given`'s two slots.
-comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV14", 14, "causal", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV15", 15, "causal", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
