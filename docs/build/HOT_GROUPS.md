@@ -941,6 +941,10 @@ THE METHOD OF LINES (lane S9, 2027-01-01), one unit: `mol`, the table `mojolearn
 rebuilds mol alone. It compiles `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo`, `autograd/program_literals.mojo` and
 `sindy/fornberg.mojo`, which sindy compiles too, as it does `usermodel/record_save.mojo`: an edit of one of those rebuilds one library more than
 before. No solver is compiled in it: its answer is a program.
+COUPLED PROBLEMS (lane S16, 2027-01-01), one unit appended: `coupling`, the table `mojolearn.coupling.functions.v1` and its rules (`coupling/`). An
+edit under `coupling/` rebuilds coupling alone. It compiles `stiff/column.mojo`, `cells.mojo` and `program.mojo` (the column and the staged program of
+the stiff unit, no integrator), `mol/record.mojo`, `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo` and `formats/sparse_matrix.mojo`:
+an edit of one of those rebuilds one library more than before.
 BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojolearn.bandits.functions.v1` and its rules (`bandits/`). An edit
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.

@@ -282,6 +282,10 @@ FAMILIES = [
      "Finite-difference and spectral solvers for the heat, advection, wave, shallow-water, Poisson and Burgers "
      "equations, and the method of lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
      ("pde",), (), set()),
+    ("coupling", "Coupled problems",
+     "Two solvers of your own that exchange what they write: explicit and implicit coupling with its acceleration, steps of each one's "
+     "own, operator splitting, fields carried between meshes, and gradients through all of it.",
+     ("coupling",), (), set()),
     ("scorecards", "Credit scorecards",
      "Weight-of-evidence binning, information-value selection, scorecard points and scores, and stability indices.",
      (), (), {"woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",

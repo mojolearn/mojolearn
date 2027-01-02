@@ -1,0 +1,96 @@
+# Coupled problems
+
+`mojolearn.coupling` (`src/coupling`, unit `coupling`, lane S16, 2027-01-01; written, not compiled, not run).
+
+| Function | Answer |
+|---|---|
+| `solve_coupled(first, second, y0, t, args, ...)` | two saved programs advanced in windows, exchanging at their ends: `y`, `interface`, `iterations`, `converged` |
+| `solve_coupled_vjp(...)` | its gradient in `y0`, `args`, `read0` and the stored numbers of the transfers |
+| `coupled_program(first, second, n_first, n_second, n_args, ...)` | both rates and the exchange as one saved right-hand side |
+| `transfer_matrix(points, cells, to_points, to_cells, ...)` | the csr matrix that carries a field between meshes |
+| `transfer_matrix_vjp(points, cells, to_points, grad)` | its gradient in both meshes' points |
+
+A participant is never a solver written here: it is a caller's program, of `mojolearn.ops`, of `pde.method_of_lines`, or a step of its own.
+
+## The coupled problem
+
+Participant `i` has a state `u_i`, reads `r_i` and writes `w_i`, its state where its program answers nothing more. `r_1 = T_1 w_2`,
+`r_2 = T_2 w_1`. In a window of length `h` between two times of `t` it takes its substeps, and reads in them, at the part `s` of the window,
+`r^k + s (z - r^k)` (`waveform='linear'`) or `z` (`'constant'`), `r^k` the reads at the start and `z` those at the end. One pass makes of a guess
+`z` the reads `H(z)` that come out.
+
+| Scheme | The unknown `z` | Solved |
+|---|---|---|
+| `parallel-explicit` | `(r_1, r_2)` | one pass from `z = r^k` |
+| `serial-explicit` | `r_1`; the second reads what the first has just written | one pass |
+| `parallel-implicit`, `serial-implicit` | the same | `z = H(z)` |
+| `lie`, `strang` | none: one state, `P_2(h) P_1(h)` or `P_1(h/2) P_2(h) P_1(h/2)` | one pass |
+
+A flux given to one side and a value to the other (Dirichlet and Neumann) are two programs, one of which writes its flux.
+
+## THE ACCELERATION
+
+With `z_j` what pass `j` was given and `r_j = H(z_j) - z_j`, a window has settled where, for each participant's reads apart,
+`|r_j| <= max(atol, rtol |H(z_j)|)`; `rtol` counts as 1e-6 at least, float32's rounding. Until then
+
+- `constant`: `z_(j+1) = z_j + w r_j`, `w` the relaxation;
+- `aitken` (Irons and Tuck, Int. J. Numer. Meth. Eng. 1, 1969; Kuettler and Wall, Comput. Mech. 43, 2008): the same with
+  `w_j = w_(j-1) (1 - <r_j, r_j - r_(j-1)> / |r_j - r_(j-1)|^2)`;
+- `IQN-ILS` (Degroote, Bathe and Vierendeels, Comput. Struct. 87, 2009; Anderson's acceleration): `z_(j+1) = H(z_j) - sum_k c_k dH_k` with the `c`
+  that make `|r_j - sum_k c_k dr_k|` least over the last `history` differences. For a linear `H` of `m` unknowns it ends after `m + 2` passes at most.
+
+The first pass of a window is always followed by the relaxed step. Dot products and the small system are float64 words; in them each participant's
+reads are measured in units of their own size in the window's first pass, so that a displacement beside a temperature counts as much. The normal
+equations are eliminated from the newest difference back, and one that adds less than a thousandth of its length to those before it is left out.
+
+Every member of a batch has its own iterate, history and verdict. One that has settled is not moved by the passes of the others.
+
+## Gradients
+
+A window backward has `lam_y` and `lam_r`, the gradient in the states and in the reads at its end. At `r* = H(r*; p)` the implicit function theorem gives
+
+    mu = (dH/dr)^T mu + (dy/dr)^T lam_y + lam_r,      gradient in p = (dH/dp)^T mu + (dy/dp)^T lam_y
+
+`p` the state and reads at the start, `args` and the transfers. It is solved by the same iteration with the same acceleration, a pass one transposed
+pass of the window. Nothing of the forward iteration is kept but its last reads. An explicit window is the chain rule: one transposed pass.
+
+## One program
+
+`coupled_program` sets both programs in one (`src/mol/record.mojo` writes it), the exchange between them, and answers the joined rate. What one side
+writes must not depend on what it reads at that time, on one side at least: a loop in the exchange is an equation, which is refused by name.
+It is a function and no scheme of `solve_coupled`, because as a program it goes to every integrator and to the root finders.
+
+## Between meshes
+
+`linear`: row `i` holds the hat functions of the source cell that target point `i` lies in, its barycentric coordinates in float64. The cells are
+sorted by their least `x`, and a point looks at those whose range can hold it. Of several cells the one the point is most inside of counts, the first
+of equals. Outside every cell the point takes the one it is least outside of; coordinates under 0 are cut and the others made to sum to 1, or
+`outside='error'` refuses it.
+
+`projection`: `M_ij = integral phi_i psi_j` over the common part of both meshes. A target simplex is cut by the `d + 1` half-spaces of a source
+simplex, each cut dividing every piece into simplices (the staircase division of a prism), and the product of two linear functions is integrated
+exactly on each. Row `i` is divided by the integral of `phi_i` (`lumped=True`), so that `sum_i m_i (T u)_i = integral u` to rounding. With
+`lumped=False` the caller solves with the target's own mass matrix.
+
+The transpose of the `linear` matrix from the target to the source carries loads: its columns sum to 1, so their total stays. The nearest
+vertex is `neighbors.NearestNeighbors(n_neighbors=1).kneighbors_graph`, and the matrix between two grids is `sparse.kron` of two lines'.
+
+## What runs where
+
+Programs are evaluated in stages over the members on the device (`src/stiff/program.mojo`), as the spread stiff solver evaluates them, and so are the
+transfers, the dot products and the iterates. The host reads a pass' verdict, how many members are still open, one number for every 1024 of them. The states and reads of every window are kept for the
+answer; a gradient keeps the substeps of the window it is in and no others.
+
+## Limits
+
+Two participants; three are two, one of them a program made by `coupled_program`. float32 states. Windows are given, not chosen by an error
+estimate; `solve_ivp` on `coupled_program` chooses them. The transfers take simplices. `transfer_matrix` carries gradients in the points for
+`linear` alone: a projection's vertices enter through the cutting, which has no derivative where two meshes' faces meet.
+
+## Tests
+
+`src/core/schema/verify_lanes.d/coupling_s16.json` (`identity.s16.*`): every scheme, acceleration, kind and waveform at numbers worked by hand, the
+count of passes, members that settle apart, both transfers in one, two and three dimensions, gradients against the closed form of each window,
+refusals. Rows of `property_tests.tsv`: `splitting-lie` and `splitting-strang` (first and second order), `coupled-window` (the joined trapezoidal
+rule, second order), `coupled-exchange` (the adjoint identity through two transfers), `coupled-strength` (a Taylor remainder through an implicit window).
+Fault arms: block `# ---- lane S16` of `tools/identity_lanes/coverage_sabotage.tsv`. Recipes: `coupled_thermoelastic_bar`, `split_reaction_diffusion`.

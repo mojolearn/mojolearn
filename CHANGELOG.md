@@ -24,6 +24,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Saved programs may slice, join and pad** (`slice`, `cat`, `pad` of a Session) in every solver that evaluates them, with gradients.
 - `integrate.forward_sensitivity` and `integrate.multiple_shooting` integrate up to 16384 values, states and derivatives together (1024 before).
 
+### Coupled problems
+
+- **`coupling.solve_coupled`** advances two saved programs, each with a state and a step of its own, that exchange what they write: explicit and
+  implicit schemes, serial and parallel, with relaxation, Aitken's factor or the interface quasi-Newton method, substeps, and Lie's and Strang's
+  splittings of one equation. Batches of starts and of `args` are solved at once. Answers carry gradients in the start, `args`, the first reads and
+  the transfers, through an implicit window by implicit differentiation; **`coupling.solve_coupled_vjp`** answers them without a Session.
+- **`coupling.coupled_program`** joins two rates and their exchange in one program for `integrate.solve_ivp`, `optimize.root` and the other solvers.
+- **`coupling.transfer_matrix`** carries a field between meshes of intervals, triangles or tetrahedra as a sparse matrix: by its values, or by a
+  projection that keeps its integral.
+
 ### Hybrid dynamical systems
 
 - **`integrate.solve_ivp(reset=, event_times=)`**: an event, or a given time, changes the state, and the integration goes on from
