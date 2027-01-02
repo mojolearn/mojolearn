@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""QN_NATIVE_FIT_MEMBERS on a device (lanes w1431, w1443): the LogisticRegression fits of several members
-(glm/qn_members_types.mojo `QnMembers`; core/abi/abi_members.mojo): BATCHED ITERATIONS WITH PER-MEMBER STOPPING.
+"""QN_NATIVE_FIT_MEMBERS on a device (lanes w1431, w1443, w1448): the fits of several members of LogisticRegression,
+LinearSVC, LinearSVR and QNRegressor (glm/qn_members_run.mojo; glm/qn_members_types.mojo `QnMembers`; core/abi/abi_members.mojo): BATCHED ITERATIONS WITH PER-MEMBER STOPPING.
 
 EVERY MEMBER'S WORDS ARE ITS LONE FIT'S (glm/estimator.mojo `qn_fit_host`, glm/qn_resident.mojo `qn_fit_resident`, and its
 solver: glm/impl/qn/qn_solvers.mojo `min_lbfgs` and `min_owlqn`, newton.mojo `min_newton`, sag.mojo `min_sag`). A lone
@@ -22,6 +22,10 @@ qn_members_sag.mojo say the other two's):
 OWL-QN (an l1 part) is the same with the pseudo-gradient in the gradient's place wherever the lone fit has it: its size,
 the direction and its projection, the slope, and the candidate's projected step (`min_owlqn`).
 
+A KINKED LOSS (the hinge, the epsilon-insensitive loss, the joint hinge; glm/impl/qn/qn.mojo `_qn_fit_kinked`) is that loop
+once a smoothing width, each from the last one's answer: where a width's loop ends the member begins the next one's
+(`_ended`), in the same rounds, and after the last its copy home is queued with the evaluation of the loss itself.
+
 A MEMBER IS A MACHINE (qn_members_machine.mojo `QnMachine`; here `_Lbfgs`): the lone solver's workspace and host words, its
 own objective (`GLMWithData`: its scratch, its four scalar words), and WHERE ITS LOOP STANDS (`QnPlace`). `queue` enqueues
 the launches of the lone loop up to its next wait, by the lone fit's own functions, with NO wait; `collect` is the lone
@@ -32,11 +36,12 @@ weights, which nothing writes, and its own buffers. So its launches, in its orde
 whatever the set, and the set's waits are the LONGEST member's candidates, not their sum.
 
 WHAT IS MADE ONCE, per FOLD GROUP: the rows, the targets and the sample weights on the device (a slot is read where it
-lies), and the finite word of X. Each member's objective holds VIEWS of them (the objective owns its X; a view is what
+lies), and the finite word of X; in a group of class codes the targets of each class, once (`_Fold.targets`, the lone
+one-vs-rest fit's own launch). Each member's objective holds VIEWS of them (the objective owns its X; a view is what
 it owns here), and the group's buffers outlive the members' last wait.
 
 WHICH MEMBERS: every solver of the request (L-BFGS; OWL-QN with an l1 part; 'newton-cg' and 'newton-cholesky'; 'sag' and
-'saga'), the logistic or the softmax loss, dense rows, a cold or a warm start, no stored history. Every other is left
+'saga') and every loss, dense rows, a cold or a warm start, no stored history. Every other is left
 QN_MEMBER_ALONE: a sparse X, a stored history.
 WHAT ELSE IS ANSWERED ALONE, with nothing of its result written: every member of a group whose X holds a NaN or an
 infinity (each lone fit's door refuses in its own words); a member whose line search is handed a direction that does
@@ -59,11 +64,13 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_room import device_room
-from core.fold_x_device import fold_x_fill, fold_x_here, fold_x_view
+from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_here, fold_x_view
 from core.identity_trace import IdentityTrace
 from core.lbfgs_words import LBFGSParam, OPT_MAX_ITERS_REACHED, OPT_SUCCESS, lbfgs_converged
+from glm.estimator import _ovr_target_kernel
 from glm.impl.linear_model.qn import (
-    QN_LOSS_LOGISTIC, QN_LOSS_SOFTMAX, QN_SOLVER_NEWTON_CHOLESKY, QN_SOLVER_QUASI, qn_check_solver, qn_solver_steps,
+    QN_SMOOTH_STAGES, QN_SOLVER_NEWTON_CHOLESKY, QN_SOLVER_QUASI, qn_check_solver, qn_loss_kinked, qn_loss_words,
+    qn_solver_steps,
 )
 from glm.impl.qn.glm_base import (
     GLMDims, GLMWithData, QN_FAST_DCONV, QN_FAST_LS_BATCH, qnt_tiles, qnt_workspace_floats,
@@ -73,7 +80,7 @@ from glm.impl.qn.newton import NEWTON_TARGETS
 from glm.impl.qn.qn_linesearch import owlqn_queued, owlqn_value, projected_step
 from glm.impl.qn.qn_linesearch_parts import _dg_init_enqueue
 from glm.impl.qn.qn_members_machine import (
-    QN_DONE, QN_LAST, QN_NORM, QN_SEARCH_ALONE, QN_SEARCH_ON, QN_START, QN_TRIAL, QnMachine, QnMachines, QnPlace,
+    QN_DONE, QN_LAST, QN_NORM, QN_SEARCH_ALONE, QN_SEARCH_ON, QN_START, QN_TRIAL, QN_VALUE, QnMachine, QnMachines, QnPlace,
     QnRequestPtr, QnSearch, qn_start_words,
 )
 from glm.impl.qn.qn_members_newton import QnNewton
@@ -84,6 +91,7 @@ from glm.impl.qn.qn_util import lbfgs_search_dir_enqueue, lbfgs_search_dir_resol
 from glm.impl.qn.sag_steps import sag_words
 from glm.impl.qn.simple_mat.dense import ax, axpy, copy_vec, squared_norm_queued
 from glm.impl.ridge_steps import STEP_HEAD
+from glm.qn_resident import qn_check_loss_args
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -119,6 +127,12 @@ struct _Lbfgs(QnMachine, Movable):
     var dir_pending: Bool
     var saved: Bool
     var dg_ready: Bool
+    # A KINKED LOSS (the module note): the smoothing width in hand (-1: none, or none left), the loss's epsilon, the
+    # caller's iteration limit over all the widths and the iterations of the widths before this one
+    var width: Int
+    var eps: Float32
+    var limit: Int
+    var spent: Int
 
     def __init__(out self, ctx: DeviceContext, param: LBFGSParam, var f: GLMWithData[False], l1: Float32,
                  warm: Int) raises:
@@ -128,6 +142,12 @@ struct _Lbfgs(QnMachine, Movable):
         self.n = n
         self.param = param
         self.l1 = l1
+        self.width = 0 if qn_loss_kinked(f.loss) else -1
+        self.eps = f.loss_words[0]
+        self.limit = param.max_iterations
+        self.spent = 0
+        if self.width == 0:
+            f.loss_words = qn_loss_words(self.eps, 0)
         self.f = f^
         self.w = qn_start_words(ctx, n, warm)
         self.s_all = ctx.enqueue_create_buffer[DType.float32](param.m * n)
@@ -193,8 +213,46 @@ struct _Lbfgs(QnMachine, Movable):
                 axpy(ctx, self.w, self.step, self.drt, self.xp, n)
                 self.f.enqueue_objective(ctx, self.w, self.grad, 0, True)
             self.f.objective_queued(ctx)
+        elif place.phase == QN_VALUE:
+            # A KINKED LOSS: `_qn_fit_kinked`'s last evaluation, of the loss itself; the coefficients go home beside it
+            self.f.enqueue_objective(ctx, self.w, self.grad, 0, True)
+            self.f.objective_queued(ctx)
+            ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=place.home), src_buf=self.w)
         elif place.phase == QN_LAST:
             ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=place.home), src_buf=self.w)
+
+    def _ended(mut self, mut place: QnPlace):
+        """The loop in hand ended, its count and its return word in `place`: the coefficients go home, or (A KINKED LOSS)
+        `_qn_fit_kinked`'s statements behind a width's solve: the next width's loop begins, from this one's answer."""
+        place.phase = QN_LAST
+        if self.width < 0:
+            return
+        self.spent += place.k
+        if self.spent < self.limit and self.width + 1 < QN_SMOOTH_STAGES:
+            self.width += 1
+            self.f.loss_words = qn_loss_words(self.eps, self.width)
+            self.param.max_iterations = self.limit - self.spent
+            # the solver's host words as it begins (its device words are written before they are read)
+            self.end = 0
+            self.n_vec = 0
+            self.dir_pending = False
+            self.saved = False
+            self.dg_ready = False
+            for j in range(len(self.ys)):  # small-loop(the solver's memory)
+                self.ys[j] = Float32(0.0)
+            for j in range(len(self.fx_hist)):  # small-loop(the past values its test reads)
+                self.fx_hist[j] = Float32(0.0)
+            place.k = 0
+            place.retcode = OPT_MAX_ITERS_REACHED
+            place.phase = QN_START
+            return
+        if self.spent >= self.limit and self.width + 1 < QN_SMOOTH_STAGES:
+            place.retcode = OPT_MAX_ITERS_REACHED
+        place.k = self.spent
+        self.width = -1
+        self.f.loss_words = qn_loss_words(self.eps)
+        if self.l1 == Float32(0.0):
+            place.phase = QN_VALUE
 
     def _search(mut self, mut place: QnPlace):
         """An iteration's line search begins (the lone loop's `fxp = fx`, and the search's first statements)."""
@@ -221,12 +279,12 @@ struct _Lbfgs(QnMachine, Movable):
         var stop = update_and_check(ctx, self.param, place.k, self.search.lsret, place.fx, self.fxp, gnorm, self.w,
                                     self.xp, self.grad, self.gradp, self.fx_hist, place.retcode)
         if stop:
-            place.phase = QN_LAST
+            self._ended(place)
             return
         if place.k >= self.param.max_iterations:
             place.k += 1  # one past the last iteration, as the lone loop leaves the count
             place.retcode = OPT_MAX_ITERS_REACHED
-            place.phase = QN_LAST
+            self._ended(place)
             return
         # S[end] = x - xp, Y[end] = grad - gradp, the next xp / gradp saves and (L-BFGS) dg_init: the direction's one launch
         lbfgs_search_dir_enqueue(ctx, self.param, self.n_vec, self.end, self.s_all, self.y_all, self.hist, self.pseudo,
@@ -259,7 +317,7 @@ struct _Lbfgs(QnMachine, Movable):
             # Early exit if the initial x is already a minimizer
             if lbfgs_converged(self.param, place.k, place.fx, gnorm, self.fx_hist):
                 place.retcode = OPT_SUCCESS
-                place.phase = QN_LAST
+                self._ended(place)
                 return
             place.phase = QN_NORM
         elif place.phase == QN_NORM:
@@ -270,7 +328,7 @@ struct _Lbfgs(QnMachine, Movable):
             self.step = Float32(1.0) / norm
             place.k = 1
             if self.param.max_iterations < 1:
-                place.phase = QN_LAST
+                self._ended(place)
                 return
             self._search(place)
         elif place.phase == QN_TRIAL:
@@ -286,6 +344,9 @@ struct _Lbfgs(QnMachine, Movable):
                 place.leave()
             elif said != QN_SEARCH_ON:
                 self._verdict(ctx, place)
+        elif place.phase == QN_VALUE:
+            place.fx = self.f.objective_collected(Int(self.grad.unsafe_ptr()), 0)
+            place.phase = QN_DONE
         elif place.phase == QN_LAST:
             place.phase = QN_DONE
 
@@ -301,6 +362,11 @@ struct _Fold(Movable):
     var sw: DeviceBuffer[DType.float32]
     var dstat: DeviceBuffer[DType.int32]
     var hstat: List[Int32]
+    # A GROUP OF CLASS CODES (glm/qn_members_types.mojo): its codes, and the classes whose targets were made
+    var coded: Bool
+    var codes: DeviceBuffer[DType.int32]
+    var classes: List[Int]
+    var labels: List[DeviceBuffer[DType.float32]]
 
     def __init__(out self, ctx: DeviceContext, request: QnRequestPtr, f: Int, tested: Bool) raises:
         """The group's words on their way (a slot is read where it lies), and, `tested`, the finite word of X and its
@@ -312,13 +378,37 @@ struct _Fold(Movable):
         self.weighted = request[].fold_w[f] != 0
         self.tested = tested
         self.x = _there(ctx, request[].fold_x[f], n * d)
-        self.y = _there(ctx, request[].fold_y[f], n)
+        self.coded = request[].fold_coded[f]
+        self.classes = List[Int]()
+        self.labels = List[DeviceBuffer[DType.float32]]()
+        var codes = ctx.enqueue_create_buffer[DType.int32](n if self.coded else 1)
+        if self.coded:
+            fold_x_fill_i32(ctx, codes, request[].fold_y[f], n)
+        self.codes = codes^
+        self.y = _there(ctx, request[].fold_y[f], 0 if self.coded else n)
         self.sw = _there(ctx, request[].fold_w[f], n if request[].fold_w[f] != 0 else 0)
         self.dstat = ctx.enqueue_create_buffer[DType.int32](1)
         self.hstat = List[Int32](length=1, fill=Int32(0))
         if tested:
             enqueue_finite_word(ctx, self.x.unsafe_ptr(), n * d, self.dstat, 0)
             ctx.enqueue_copy(dst_ptr=self.hstat.unsafe_ptr(), src_buf=self.dstat)
+
+    def targets(mut self, ctx: DeviceContext, cls: Int) raises -> DeviceBuffer[DType.float32]:
+        """A view of a member's targets: the group's, or of its codes 1 where the code is `cls` and 0 elsewhere
+        (glm/estimator.mojo `qn_fit_ovr_host`'s launch), made once a class. No wait."""
+        if not self.coded:
+            return self.y.create_sub_buffer[DType.float32](0, self.rows)
+        for i in range(len(self.classes)):  # small-loop(the classes made so far)
+            if self.classes[i] == cls:
+                return self.labels[i].create_sub_buffer[DType.float32](0, self.rows)
+        self.labels.append(ctx.enqueue_create_buffer[DType.float32](self.rows))
+        self.classes.append(cls)
+        var last = len(self.labels) - 1
+        ctx.enqueue_function[_ovr_target_kernel](
+            self.codes.unsafe_ptr(), self.labels[last].unsafe_ptr(), Int32(self.rows), Int32(cls),
+            grid_dim=((self.rows + 255) // 256, 1, 1), block_dim=(256, 1, 1),
+        )
+        return self.labels[last].create_sub_buffer[DType.float32](0, self.rows)
 
 
 def _there(ctx: DeviceContext, word: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
@@ -333,22 +423,22 @@ def _there(ctx: DeviceContext, word: Int, words: Int) raises -> DeviceBuffer[DTy
 
 
 def _targets(classes: Int) -> Int:
-    """`qn_fit_x`'s target count of a classification loss."""
+    """`qn_fit_resident`'s target count of a loss's classes (1: a regression loss)."""
     return 1 if classes == 2 else classes
 
 
 def _served(request: QnRequestPtr, f: Int, m: Int) -> Bool:
-    """Whether member `m` of group `f` is fitted here (the module note, WHICH MEMBERS), by its lone request's words. A
-    dozen compares."""
-    var classes = request[].fold_classes[f]
-    if request[].requests[m].csr or request[].requests[m].history != 0 or request[].requests[m].svr_epsilon != 0.0:
+    """Whether member `m` of group `f` is fitted here (the module note, WHICH MEMBERS), by its lone request's words: what
+    the lone entry refuses of its loss and its solver, its lone fit refuses. Once or twice a member."""
+    if request[].requests[m].csr or request[].requests[m].history != 0:
         return False
-    var loss = request[].requests[m].loss
-    if loss == QN_LOSS_LOGISTIC:
-        return classes == 2
-    if loss == QN_LOSS_SOFTMAX:
-        return classes > 2
-    return False
+    try:
+        qn_check_loss_args(request[].requests[m].loss, request[].fold_classes[f], request[].requests[m].svr_epsilon)
+        qn_check_solver(request[].requests[m].solver, request[].requests[m].loss, request[].requests[m].l1,
+                        request[].requests[m].intercept_scaling)
+    except:
+        return False
+    return True
 
 
 def _fold_bytes(ctx: DeviceContext, request: QnRequestPtr, f: Int) raises -> Int:
@@ -371,8 +461,8 @@ def _fold_bytes(ctx: DeviceContext, request: QnRequestPtr, f: Int) raises -> Int
     # words a row, a tenth of a wide multinomial member's): every form an identical build may take
     var tiles = max(qntm_ws_floats(n, c * d), max(qnt_workspace_floats(n, d), c * qnt_tiles(n)))
     for m in range(first, first + request[].fold_count[f]):  # driver-loop: over the group's members (their sizes)
-        # the objective's Z, loss terms, tile partials and weight blocks, and the coefficients
-        members += (c + 1) * n + tiles + 3 * np + 64
+        # the objective's Z, loss terms, tile partials and weight blocks, and the coefficients; a class's targets
+        members += (c + 1) * n + tiles + 3 * np + 64 + (n if request[].fold_coded[f] else 0)
         var solver = request[].requests[m].solver
         if qn_solver_steps(solver):
             members += sag_words(n, d, c, True, False) + STEP_HEAD + n + 2 * np  # (`SagFit`)
@@ -438,11 +528,6 @@ def qn_fit_members_device(ctx: DeviceContext, request: QnRequestPtr) raises -> I
                     var solver = request[].requests[m].solver
                     if not qn_solver_steps(solver) and param.check_param() != 0:
                         continue  # (QN_MEMBER_ALONE: its lone fit raises the solver's words)
-                    try:
-                        qn_check_solver(solver, request[].requests[m].loss, request[].requests[m].l1,
-                                        request[].requests[m].intercept_scaling)
-                    except:
-                        continue  # (its lone fit raises them)
                     # `qn_fit_x_shared` and `qn_fit`: the normalized penalties, the loss's dimensions, the objective over
                     # the group's words
                     var l2 = Float32(request[].requests[m].l2)
@@ -454,8 +539,8 @@ def qn_fit_members_device(ctx: DeviceContext, request: QnRequestPtr) raises -> I
                                             Float32(request[].requests[m].intercept_scaling))
                     var obj = GLMWithData[False](
                         dplan, ctx, folds[g].x.create_sub_buffer[DType.float32](0, n * d),
-                        folds[g].y.create_sub_buffer[DType.float32](0, n), n, dims, request[].requests[m].loss, l2,
-                        settle=False)
+                        folds[g].targets(ctx, request[].target[m]), n, dims, request[].requests[m].loss, l2,
+                        Float32(request[].requests[m].svr_epsilon), settle=False)
                     if folds[g].weighted:
                         obj.set_sample_weight(folds[g].sw.create_sub_buffer[DType.float32](0, n))
                     var home = request[].requests[m].coefficients
