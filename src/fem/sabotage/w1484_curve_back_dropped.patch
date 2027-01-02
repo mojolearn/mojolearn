@@ -1,0 +1,8 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -150,3 +150,3 @@
+                             var entry = curve[r] if r == s else (curve[3] if r + s == 1 else (curve[4] if r + s == 2 else curve[5]))
+-                            total = dadd(total, dmul(dmul(lean, entry), turned[s]))
++                            total = dadd(total, D64_ZERO)  # SABOTAGE (w1484-curve-back-dropped)
+                             var bent = dmul(entry, x)

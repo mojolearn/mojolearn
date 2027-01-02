@@ -1,7 +1,7 @@
 diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
 --- a/fem/rules_fem.mojo
 +++ b/fem/rules_fem.mojo
-@@ -216,4 +216,4 @@
+@@ -240,4 +240,4 @@
      r.give_zero(start)
 -    if solved:  # the adjoint is that of R(u) = 0: an iteration that ended elsewhere has no derivative
 +    if solved and not solved:  # SABOTAGE (s12-unmet-ruled)

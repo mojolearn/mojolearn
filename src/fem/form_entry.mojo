@@ -309,6 +309,13 @@ def gradients_answered[W: DType, //](mut form: FormRunOf[W], a: FnIntPtr, q: FnI
     var fields_bar = form.given_gradient(given.dims[0] if given.rank() == 2 else 1)
     var args_bar = form.args_gradient()
     var place_bar = form.place_gradient()
+    return gradients_put(form, a, q, who, names^, first, like_first, fields_bar, args_bar, place_bar)
+
+
+def gradients_put[W: DType, //](mut form: FormRunOf[W], a: FnIntPtr, q: FnIntPtr, who: String, var names: List[String], first: FemPart,
+                                like_first: FnArray, fields_bar: FemPart, args_bar: FemPart, place_bar: FemPart) raises -> Int:
+    """`gradients_answered` of gradients that are made."""
+    var given = _arr(a, q, _A_FIELDS)
     _checked(form.r, who)
     var dtypes = List[Int](length=5, fill=stepper_dtype[W]())
     var fields = FnResult(names^, dtypes^)

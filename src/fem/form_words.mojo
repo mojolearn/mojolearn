@@ -129,13 +129,30 @@ comptime FX_MARK = 311
 comptime FX_KEY = 312
 comptime FX_SQUARES = 313
 
+#: the steps backward, of an error estimate and of a mesh's made points (fem/adjoint_cells.mojo, which states what each reads of its launch)
+comptime FA_FIRST = 320
+comptime FA_WEIGHT = 320
+comptime FA_CELL_SEED = 321
+comptime FA_AXIS_BACK = 322
+comptime FA_CELL_PLACE = 323
+comptime FA_FACET_SEED = 324     # + FP_BOUNDARY or FP_BETWEEN, as the next two
+comptime FA_FACET_TURN = 327
+comptime FA_FACET_PLACE = 330
+comptime FA_RECOVERED = 333
+comptime FA_SLOPES = 334
+comptime FA_OWN_POINT = 335
+comptime FA_MIDDLE = 336
+comptime FA_SHARES = 337
+comptime FA_DIVIDE = 338         # (the last: it reads 64-bit words alone)
+
 
 @always_inline
 def form_has_numbers(step: Int) -> Bool:
     """Whether a step from FM_FIRST on that a float64 call takes reads or writes the call's numbers (fem/words.mojo `fe_has_numbers`)."""
     return ((step >= FM_INPUTS and step < FM_MATRIX_ROWS) or (step >= FM_COTANGENT and step < FM_PLACE_ROWS)
             or (step >= FM_GIVEN_BACK and step < FM_GIVEN_ROWS) or step == FM_GATHER or (step >= FM_AXPY and step <= FM_MASK)
-            or (step >= FM_TURN_BACK and step < FX_DIVIDE) or step == FX_RECOVERED or step == FX_ROOT or step == FX_SQUARES)
+            or (step >= FM_TURN_BACK and step < FX_DIVIDE) or step == FX_RECOVERED or step == FX_ROOT or step == FX_SQUARES
+            or (step >= FA_FIRST and step < FA_DIVIDE))
 
 
 @always_inline

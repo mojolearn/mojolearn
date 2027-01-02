@@ -1,8 +1,7 @@
 diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
 --- a/fem/rules_fem.mojo
 +++ b/fem/rules_fem.mojo
-@@ -242,5 +242,5 @@
-         var t = p.div(_counting(p, n[k] + 1), p.full([n[k] + 1], Float32(n[k])))
+@@ -363,4 +363,4 @@
          var upper = p.mul(along, t)
 -        lows.append(p.sum(p.sub(along, upper), [0]))
 +        lows.append(p.sum(along, [0]))  # SABOTAGE (w1234a-rule-corners)

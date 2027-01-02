@@ -231,6 +231,10 @@ def test_numbers_of_the_repositorys_rows_by_hand():
     assert stated("taylor.fisher-information") == [[2.0, 5.0, 7.0, 13.0, 12.0, 21.0], [7.5], [1.875]]
     assert stated("taylor.heat-diffusivity") == [[-6.0], [0.125], [0.03125]]
     assert [round(v[0], 7) for v in stated("taylor.shooting-rate")[1:]] == [-0.007217, -0.0268564]
+    # a taylor row's `read`: the two choices of cells at the start and after each step, how far they are from others at the start alone
+    passes = stated("taylor.fem-two-adaptive-passes")
+    assert passes[:2] == passes[4:6] == passes[6:8] == [[0, 1], [0, 1, 0]] and len(passes) == 11
+    assert [[round(v, 4) for v in values] for values in passes[2:4]] == [[0.6688, 0.3], [0.0683, 0.1767]]
     assert [round(v[0], 7) for v in stated("order.ivp-rk23-third-order")] == [2.7087674, 2.716832]
     # a ring of (2, 1, 0, 1, 1, 2, 0, 1): C = 2 - 0 + 1 - 0, S = 1 - 1 + 2 - 1, turned by 4/3 and times e^(-1/3) = 0.7165313
     assert [round(v[0], 6) for v in stated("conserved.lines-ring-mass")] == [8.0, -0.190759, 2.257827, 8.0]

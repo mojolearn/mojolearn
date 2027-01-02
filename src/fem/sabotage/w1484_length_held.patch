@@ -1,0 +1,8 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -52,3 +52,3 @@
+         var apart = dsub(numw[WIDE](i, points + Int(i.load(map + a)) * m.gd + k), numw[WIDE](i, points + Int(i.load(map + b)) * m.gd + k))
+-        var part = dmul(dmul(D64_TWO, apart), amount)
++        var part = dmul(dmul(D64_ZERO, apart), amount)  # SABOTAGE (w1484-length-held)
+         fe_add(u, xbar + a * m.gd + k, part)

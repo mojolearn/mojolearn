@@ -1,0 +1,8 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -453,3 +453,3 @@
+                 u.store(q.a1 + t * q.a2 + e, part)
+-                total = dsub(total, dmul(part, u.load(q.a3 + t * q.a2 + e)))
++                total = dsub(total, D64_ZERO)  # SABOTAGE (w1484-average-weight-held)
+             u.store(q.a1 + t * q.a2, total)

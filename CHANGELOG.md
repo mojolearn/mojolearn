@@ -855,6 +855,10 @@ In a recorded session these answers now carry gradients in the arrays they are m
   geometry.
 - **`fem.estimate_error`** (the equation's residual, or a recovered gradient), **`fem.mark_cells`** and `fem.refine` with `marked` refine a mesh where it is
   needed and keep neighbours face to face; **`fem.evaluate`** reads a solution at any places, the nodes of the finer mesh among them.
+- An adaptive computation has a gradient: through solve, estimate, mark, refine and the next solve, with the marked cells held. `fem.mark_cells(...,
+  return_margin=True)` says how far the choice of cells is from another one. The estimate has its own gradient, in the solution, the equation's data and the
+  mesh (**`fem.estimate_error_vjp`**), for nonlinear forms too; the points of `refine`, `function_space` and the mesh makers have theirs in float64 as in
+  float32 (**`fem.points_vjp`**).
 - **`fem.read_mesh`** and **`fem.write_mesh`** read and write Gmsh's `.msh` and legacy VTK files.
 
 ### Convex optimization layers

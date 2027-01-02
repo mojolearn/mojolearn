@@ -1,0 +1,8 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -221,3 +221,3 @@
+         var nothing = p.compare(RULE_EQ, whole, p.number(whole, Float32(0)))
+-        given = p.mul(p.reshape(given, [1]), p.div(eta, p.add(whole, nothing)))
++        given = p.mul(p.reshape(given, [1]), p.div(eta, p.add(eta, nothing)))  # SABOTAGE (w1484-total-unshared)
+     members += rule_mark(String("grad"), len(kept))

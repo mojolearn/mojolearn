@@ -1,0 +1,8 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -411,3 +411,3 @@
+             var half = b.scale(b.narrow(all, 0, vertices, middles), Float32(0.5))
+-            var both = b.reshape(b.join([half, half], 1), [middles, 2, d])
++            var both = b.reshape(b.join([b.scale(half, Float32(2)), b.scale(half, Float32(0))], 1), [middles, 2, d])  # SABOTAGE (w1484-middle-one-end)
+             own = b.add(own, _add_at(b, [vertices, d], [ends], [middles, 2], both))

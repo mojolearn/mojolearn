@@ -1,0 +1,9 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -231,4 +231,5 @@
+                     putw[WIDE](i, q.a3 + place + side * hop + 1 + k, dmul(reached, ddiv(u.load(m.tmp + 3 * side + k), at.ds)))
+             comptime if P == FP_BOUNDARY:
++                reached = D64_ZERO  # SABOTAGE (w1484-boundary-answer-held)
+                 for e in range(q.a6):
+                     putw[WIDE](i, q.a7 + one * q.a6 + e, reached if e == 0 else D64_ZERO)

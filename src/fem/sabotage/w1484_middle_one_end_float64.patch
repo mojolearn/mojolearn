@@ -1,0 +1,8 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -428,3 +428,3 @@
+                 for k in range(q.a5):
+-                    u.store(q.a3 + (2 * t + e) * q.a5 + k, dmul(D64_HALF, numw[WIDE](i, q.a1 + t * q.a5 + k)))
++                    u.store(q.a3 + (2 * t + e) * q.a5 + k, numw[WIDE](i, q.a1 + t * q.a5 + k) if e == 0 else D64_ZERO)  # SABOTAGE (w1484-middle-one-end-float64)
+                     i.store(q.a4 + (2 * t + e) * q.a5 + k, Int32(vertex * q.a5 + k))

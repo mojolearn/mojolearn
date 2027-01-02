@@ -1,0 +1,8 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -73,3 +73,3 @@
+                             both = dadd(both, dmul(u.load(inverse + 3 * s + e), u.load(inverse + 3 * r + e)))
+-                        total = dadd(total, dmul(dmul(both, reached), dmul(u.load(frame + 3 * k + c), u.load(frame + 3 * a + c))))
++                        total = dadd(total, dmul(dmul(both, D64_ZERO), dmul(u.load(frame + 3 * k + c), u.load(frame + 3 * a + c))))  # SABOTAGE (w1484-surface-turn-back-dropped)
+             for v in range(m.ng):

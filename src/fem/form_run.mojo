@@ -21,7 +21,7 @@ from core.fn_entry_kit import fn_lent
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.step_run import StepInts
-from fem.form_program import PV_ALONG, PV_BACK, PV_SLOPES, PV_VALUES, FormAsk, form_program_item, form_program_kernel
+from fem.form_program import PV_ALONG, PV_BACK, PV_BACK_ALONG, PV_SLOPES, PV_VALUES, FormAsk, form_program_item, form_program_kernel
 from fem.form_words import (
     FF_BASE, FF_BS, FF_COMP, FF_LOCAL, FF_MAP, FF_NB, FF_NODE, FF_ROW, FF_TAB, FF_WORDS, FG_BAD, FG_CELLS_N, FG_COMPS, FG_CORNERS, FG_FIELD,
     FG_FIELDS_N, FG_FVERTS, FG_GD, FG_GIVEN, FG_GIVEN_MODE, FG_GIVEN_N, FG_GMAP, FG_GPTS, FG_GTAB, FG_LOCALS, FG_NF, FG_NFV, FG_NG, FG_NODES,
@@ -404,11 +404,12 @@ struct FormRunOf[W: DType](Movable):
         """Part p's program over its items (fem/form_program.mojo)."""
         self.sweep[MODE](self.parts[p].copy(), to, other, to_args)
 
-    def sweep[MODE: Int](mut self, one: FormPart, to: Int, other: Int = 0, to_args: Int = 0) raises:
-        """The program of `one` over its items: a part of the residual, or the cells' program at other points (fem/estimate.mojo)."""
+    def sweep[MODE: Int](mut self, one: FormPart, to: Int, other: Int = 0, to_args: Int = 0, to_inputs: Int = 0) raises:
+        """The program of `one` over its items: a part of the residual, or the cells' program at other points (fem/estimate.mojo). `to_inputs`: of
+        PV_BACK_ALONG alone, whose scratch `one` brings along, 4 S words an item."""
         if one.items < 1:
             return
-        var ask = FormAsk(one.nq, one.width, self.args_n, one.outs, self.spec[FG_GD], one.slopes)
+        var ask = FormAsk(one.nq, one.width, self.args_n, one.outs, to_inputs if MODE == PV_BACK_ALONG else self.spec[FG_GD], one.slopes)
         var q = StepInts(one.plan, one.scratch, one.inputs, self.args, to, other, to_args)
         var items = one.items
         comptime if _DEVICE:
@@ -424,7 +425,7 @@ struct FormRunOf[W: DType](Movable):
             def each(t: Int) {imm w, imm q, imm ask}:
                 form_program_item[MODE, Self.W](t, ask, q, w)
 
-            var sweeps = one.slopes if MODE == PV_SLOPES else 1
+            var sweeps = one.slopes if MODE == PV_SLOPES else (3 if MODE == PV_BACK_ALONG else 1)
             host_items(each, items, items * one.nq * 16 * one.slots * (1 + sweeps))
 
     # ---- a vector of the unknowns
@@ -686,13 +687,17 @@ struct FormRunOf[W: DType](Movable):
 
     def args_gradient(mut self) raises -> FemPart:
         """In args' numbers: each item's sums, added over the items of all parts in runs (fem/run.mojo `_fold`)."""
+        return self.args_gradient_of(self.args_back, self.items)
+
+    def args_gradient_of(mut self, back: Int, items: Int) raises -> FemPart:
+        """The same of `items` rows of args' numbers at `back`."""
         if self.args_n == 0:
             return FemPart(self.r.numbers(0), 0)
-        var sums = self.r.m.take_words(self.items * self.args_n)
-        self.r.step[FE_WIDE_SUM](self.items, 2 * self.items * self.args_n, self.args_back, 1, self.args_n, sums)
+        var sums = self.r.m.take_words(items * self.args_n)
+        self.r.step[FE_WIDE_SUM](items, 2 * items * self.args_n, back, 1, self.args_n, sums)
         var totals = self.r.m.take_words(self.args_n)
         for j in range(self.args_n):  # driver-loop: over the programs' numbers
-            self.r._fold(sums, self.items, self.args_n, j, totals + j)
+            self.r._fold(sums, items, self.args_n, j, totals + j)
         return self.r.narrow(totals, self.args_n)
 
     def given_gradient(mut self, places: Int) raises -> FemPart:
@@ -710,7 +715,12 @@ struct FormRunOf[W: DType](Movable):
             for j in range(n):  # driver-loop: over the given fields
                 self.r._fold(values, self.items, n, j, totals + j)
             return self.r.narrow(totals, n)
-        var each = n * (1 if mode == FM_CELL else self.spec[FG_FIELD + FF_NB])
+        return self.given_closed(self.given_opened(), places)
+
+    def given_opened(mut self) raises -> _At:
+        """What reached the given fields' numbers (a row a cell or a node), an entry a number of an item: a part's entries begin at its `first_entry`."""
+        var n = self.spec[FG_GIVEN_N]
+        var each = n * (1 if self.spec[FG_GIVEN_MODE] == FM_CELL else self.spec[FG_FIELD + FF_NB])
         var count = 0
         for p in range(FORM_PARTS):  # small-loop(the parts)
             if self.parts[p].asked:
@@ -722,7 +732,12 @@ struct FormRunOf[W: DType](Movable):
         self._given_rows[FP_CELLS](values, rows, count)
         self._given_rows[FP_BOUNDARY](values, rows, count)
         self._given_rows[FP_BETWEEN](values, rows, count)
-        return self.r.narrow(self.r._dense(_At(count, rows, rows + count, values), places * n), places * n)
+        return _At(count, rows, rows + count, values)
+
+    def given_closed(mut self, entries: _At, places: Int) raises -> FemPart:
+        """The entries added into the fields' numbers, `places` rows of them."""
+        var order = places * self.spec[FG_GIVEN_N]
+        return self.r.narrow(self.r._dense(entries, order), order)
 
     def _given[P: Int](mut self, values: Int, n: Int) raises:
         if self.parts[P].asked:
@@ -737,6 +752,13 @@ struct FormRunOf[W: DType](Movable):
 
     def place_gradient(mut self) raises -> FemPart:
         """In the coordinates of the geometry's nodes."""
+        var entries = self.place_opened()
+        self.place_steps(entries.value)
+        return self.place_closed(entries)
+
+    def place_opened(mut self) raises -> _At:
+        """The entries of a gradient in the geometry's nodes, a number a coordinate of an item's nodes: their places; their values are not made yet. A
+        part's begin at its `first_entry`."""
         var gd = self.spec[FG_GD]
         var each = self.spec[FG_NG] * gd
         var count = 0
@@ -747,19 +769,32 @@ struct FormRunOf[W: DType](Movable):
         fem_sized("form", 2 * count)
         var values = self.r.m.take_words(count)
         var rows = self.r.m.take_ints(2 * count)
-        self._place[FP_CELLS](values, rows, count)
-        self._place[FP_BOUNDARY](values, rows, count)
-        self._place[FP_BETWEEN](values, rows, count)
-        var order = self.geometry_nodes * gd
-        return self.r.narrow(self.r._dense(_At(count, rows, rows + count, values), order), order)
+        self._place_rows[FP_CELLS](rows, count)
+        self._place_rows[FP_BOUNDARY](rows, count)
+        self._place_rows[FP_BETWEEN](rows, count)
+        return _At(count, rows, rows + count, values)
 
-    def _place[P: Int](mut self, values: Int, rows: Int, count: Int) raises:
+    def place_steps(mut self, values: Int) raises:
+        """Their values, from what reached the programs' inputs."""
+        self._place[FP_CELLS](values)
+        self._place[FP_BOUNDARY](values)
+        self._place[FP_BETWEEN](values)
+
+    def place_closed(mut self, entries: _At) raises -> FemPart:
+        """The entries added into the nodes' coordinates."""
+        var order = self.geometry_nodes * self.spec[FG_GD]
+        return self.r.narrow(self.r._dense(entries, order), order)
+
+    def _place_rows[P: Int](mut self, rows: Int, count: Int) raises:
         if self.parts[P].asked:
             var first = self.parts[P].first_entry
-            self.step[FM_PLACE + P](self.parts[P].items, 4 * self.parts[P].items * self._work(P), self.parts[P].back, self.parts[P].answers,
-                                    self.parts[P].along, self.parts[P].inputs, values + first)
             self.step[FM_PLACE_ROWS + P](self.parts[P].items, 4 * self.parts[P].items * self.parts[P].sides * self.spec[FG_NG] * self.spec[FG_GD],
                                          rows + first, rows + count + first)
+
+    def _place[P: Int](mut self, values: Int) raises:
+        if self.parts[P].asked:
+            self.step[FM_PLACE + P](self.parts[P].items, 4 * self.parts[P].items * self._work(P), self.parts[P].back, self.parts[P].answers,
+                                    self.parts[P].along, self.parts[P].inputs, values + self.parts[P].first_entry)
 
     # ---- numbers between the arena and a place outside it, on its queue
 

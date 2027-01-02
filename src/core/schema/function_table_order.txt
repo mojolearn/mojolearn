@@ -130,3 +130,5 @@ integrate.system_fit
 integrate.system_fit_vjp
 integrate.system_identifiability
 integrate.system_design
+fem.estimate_error_vjp
+fem.points_vjp
