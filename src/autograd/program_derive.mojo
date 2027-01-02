@@ -227,9 +227,11 @@ struct _Reading(Movable):
     var answer: Int
     var word_at: Int
     var float_at: Int
+    var exact_at: Int
     var what: String
 
     def __init__(out self, inputs: Int, var what: String):
+        self.exact_at = 0
         self.b = _Adjoint(inputs)
         # audit w1333: the derived program is replayed by a Session: the pass's rules have the session's own convention
         # at a kink, and a side of a kink is a constant of the graph (usermodel/lower.mojo `_Adjoint.wide`)
@@ -261,8 +263,14 @@ struct _Reading(Movable):
             var nf = Int(self.b.words[at])
             at += 1
             var first = self.b.floats[self.float_at] if nf > 0 else Float32(0.0)
+            var node = _AdjNode(code, refs^, ints^, first)
+            # lane w1453: the number the pass kept beside that word (`_Adjoint.exact`: by float word, ascending)
+            while self.exact_at < len(self.b.exact.at) and self.b.exact.at[self.exact_at] < self.float_at:  # small-loop(the pass's numbers)
+                self.exact_at += 1
+            if nf > 0 and self.exact_at < len(self.b.exact.at) and self.b.exact.at[self.exact_at] == self.float_at:
+                node.w = self.b.exact.value[self.exact_at]
             self.float_at += nf
-            self.own.append(_AdjNode(code, refs^, ints^, first))
+            self.own.append(node^)
         self.word_at = at
 
     def idle_but(mut self, active: List[Int]):
@@ -305,6 +313,7 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
             raise Error("ValueError: " + what + ": the program carries a state tensor (parameter " + String(j)
                         + "), which a step writes in place; such a program has no derivative as a program")
         r.b.pshapes.append(_matrix_of(p.param_shapes[j], what, "parameter " + String(j)))
+    var kept = 0
     for k in range(p.n_nodes()):  # driver-loop: over the program's nodes, once a transform
         var code = p.code[k]
         if code == _FUNCTION or code == _FUNCTION_OUTPUT:
@@ -334,6 +343,14 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
         var nf = p.f_at[k + 1] - p.f_at[k]
         var taken = _AdjNode(code, refs^, ints^, p.fs[p.f_at[k]] if nf > 0 else Float32(0.0),
                              p.fs[p.f_at[k] + 1] if nf > 1 else Float32(0.0))
+        # lane w1453: the numbers its two words were rounded from, where p keeps them (by float word, ascending)
+        while kept < len(p.literals.at) and p.literals.at[kept] < p.f_at[k]:  # small-loop(the program's kept numbers)
+            kept += 1
+        if nf > 0 and kept < len(p.literals.at) and p.literals.at[kept] == p.f_at[k]:
+            taken.w = p.literals.value[kept]
+            kept += 1
+        if nf > 1 and kept < len(p.literals.at) and p.literals.at[kept] == p.f_at[k] + 1:
+            taken.w1 = p.literals.value[kept]
         var shape = UmShape(1, 1, 1)
         if no_axis:
             if r.b.shape(taken.refs[0]).count() != 1:
@@ -433,6 +450,11 @@ def _written(p: OpsProgram, r: _Reading, in_shapes: List[ShapeN], outs: List[Int
         raise Error("RuntimeError: " + r.what + ": the derived program's float words do not add up (a defect of the "
                     + "transform, not of the program)")
     q.literals = p.literals.copy()
+    # lane w1453: and the numbers the pass itself wrote that float32 rounded (a node's own number handed into its
+    # derivative, 1 / sqrt 2, 1 / K: usermodel/lower.mojo `_Adjoint.exact`), behind p's float words as their words are
+    for j in range(len(r.b.exact.at)):  # small-loop(the pass's numbers)
+        q.literals.at.append(own_floats + r.b.exact.at[j])
+        q.literals.value.append(r.b.exact.value[j])
     for j in range(len(outs)):  # small-loop(the derived program's outputs)
         q.outs.append(outs[j])
     q.out_shapes = out_shapes.copy()
