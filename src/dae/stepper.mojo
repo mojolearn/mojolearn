@@ -44,18 +44,18 @@ from pkpd.ode_bodies import (
     ode_eval, ode_layout, radau_step_of,
 )
 
-comptime _S6: Float64 = 2.449489742783178  # 6^(1/2), a compile-time word
+comptime _S6 = 2.449489742783178  # 6^(1/2), a compile-time word
 # A^-1 of the three-stage Radau IIA method, a row a stage: the slope at the stage's time of the cubic through 0 and the
-# stages' increments, over h (rounded to the integration's word where they are read)
-comptime _K00: Float64 = 2.0 + _S6 / 2.0
-comptime _K01: Float64 = -1.2 + 29.0 * _S6 / 30.0
-comptime _K02: Float64 = 0.4 - 4.0 * _S6 / 15.0
-comptime _K10: Float64 = -1.2 - 29.0 * _S6 / 30.0
-comptime _K11: Float64 = 2.0 - _S6 / 2.0
-comptime _K12: Float64 = 0.4 + 4.0 * _S6 / 15.0
-comptime _K20: Float64 = -1.0 + 8.0 * _S6 / 3.0
-comptime _K21: Float64 = -1.0 - 8.0 * _S6 / 3.0
-comptime _K22: Float64 = 5.0
+# stages' increments, over h (literals, rounded to the integration's word where they are read)
+comptime _K00 = 2.0 + _S6 / 2.0
+comptime _K01 = -1.2 + 29.0 * _S6 / 30.0
+comptime _K02 = 0.4 - 4.0 * _S6 / 15.0
+comptime _K10 = -1.2 - 29.0 * _S6 / 30.0
+comptime _K11 = 2.0 - _S6 / 2.0
+comptime _K12 = 0.4 + 4.0 * _S6 / 15.0
+comptime _K20 = -1.0 + 8.0 * _S6 / 3.0
+comptime _K21 = -1.0 - 8.0 * _S6 / 3.0
+comptime _K22 = 5.0
 
 # ---- a kept step's words behind its time and state
 comptime DK_OLD = 0     # the time it began at
