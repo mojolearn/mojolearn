@@ -1,9 +1,9 @@
 diff --git a/cde/neural_pair.mojo b/cde/neural_pair.mojo
 --- a/cde/neural_pair.mojo
 +++ b/cde/neural_pair.mojo
-@@ -141,4 +141,4 @@
+@@ -160,4 +160,4 @@
              for o in range(outputs):
                  var chance = own[unsafe_offset=o]
--                bent[unsafe_offset=o] = pk_m(share, pk_m(chance, pk_s(bent[unsafe_offset=o], mean)))
-+                bent[unsafe_offset=o] = pk_m(share, pk_m(chance, bent[unsafe_offset=o]))  # SABOTAGE (w1311-fit-back-mean-dropped)
-                 own[unsafe_offset=o] = pk_m(share, pk_s(chance, Float32(1)) if d[unsafe_offset=item] == Float32(Int32(o)) else chance)
+-                bent[unsafe_offset=o] = om(share, om(chance, os(bent[unsafe_offset=o], mean)))
++                bent[unsafe_offset=o] = om(share, om(chance, bent[unsafe_offset=o]))  # SABOTAGE (w1311-fit-back-mean-dropped)
+                 own[unsafe_offset=o] = om(share, os(chance, onum[Self.W, 1.0]()) if ueq(d[unsafe_offset=item], oint[Self.W](o)) else chance)

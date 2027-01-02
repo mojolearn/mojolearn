@@ -1,8 +1,8 @@
 diff --git a/optimize/sensitivity_program.mojo b/optimize/sensitivity_program.mojo
 --- a/optimize/sensitivity_program.mojo
 +++ b/optimize/sensitivity_program.mojo
-@@ -66,3 +66,4 @@
-     def literals(self) -> ProgramLiterals:
-         """Every number of the record that float32 rounded: what a 64-bit evaluation of it reads (usermodel/lower.mojo `um_widen_plan`)."""
-+        return ProgramLiterals()  # SABOTAGE (s10e-shoot-literals-dropped)
-         var all = self.constants.copy()
+@@ -142,3 +142,3 @@
+                         exact += 2
+-                    if exact < len(source.tail) and Int(source.tail[exact]) == words + e:
++                    if exact < len(source.tail) and Int(source.tail[exact]) == -1:  # SABOTAGE s10e-shoot-literals-dropped
+                         var here = len(self.floats)

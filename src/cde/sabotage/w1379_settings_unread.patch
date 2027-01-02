@@ -1,15 +1,15 @@
 diff --git a/cde/neural_entry.mojo b/cde/neural_entry.mojo
 --- a/cde/neural_entry.mojo
 +++ b/cde/neural_entry.mojo
-@@ -428,3 +428,3 @@
-     var rate = Float32(f[unsafe_offset=F_RATE])
--    var decay = Float32(f[unsafe_offset=F_DECAY])
-+    var decay = Float32(0)  # SABOTAGE w1379-cde-settings
-     if not (rate > Float32(0)) or not (rate < _nd_inf()) or not (decay >= Float32(0)) or not (decay < _nd_inf()):
+@@ -508,3 +508,3 @@
+     var rate = oword[W](f[unsafe_offset=F_RATE])
+-    var decay = oword[W](f[unsafe_offset=F_DECAY])
++    var decay = zero  # SABOTAGE w1379-cde-settings
+     if not ugt(rate, zero) or not ult(rate, upos_inf[W]()) or not uge(decay, zero) or not ult(decay, upos_inf[W]()):
 diff --git a/cde/path_entry.mojo b/cde/path_entry.mojo
 --- a/cde/path_entry.mojo
 +++ b/cde/path_entry.mojo
-@@ -74,3 +74,3 @@
+@@ -76,3 +76,3 @@
      """FIT_RECTILINEAR where a channel of times is named, else `kind`."""
 -    if q[unsafe_offset=I_RECT_GIVEN] == 0:
 +    if q[unsafe_offset=I_RECT_GIVEN] >= 0:  # SABOTAGE w1379-cde-settings
@@ -17,17 +17,17 @@ diff --git a/cde/path_entry.mojo b/cde/path_entry.mojo
 diff --git a/cde/solve_entry.mojo b/cde/solve_entry.mojo
 --- a/cde/solve_entry.mojo
 +++ b/cde/solve_entry.mojo
-@@ -89,3 +89,3 @@
+@@ -94,3 +94,3 @@
          self.rtol = f[unsafe_offset=F_RTOL]
 -        self.atol = f[unsafe_offset=F_ATOL]
 +        self.atol = 1.0e-6  # SABOTAGE w1379-cde-settings
          self.step = 0.0
-@@ -94,3 +94,3 @@
+@@ -99,3 +99,3 @@
          var fixed = self.method >= METHOD_EULER
 -        if q[unsafe_offset=I_STEP_GIVEN] != 0:
 +        if q[unsafe_offset=I_STEP_GIVEN] < 0:
              self.step = f[unsafe_offset=F_STEP]
-@@ -101,3 +101,3 @@
+@@ -106,3 +106,3 @@
                  raise Error("ValueError: " + where + ": step_size must be a positive finite number, got " + String(self.step))
 -        if q[unsafe_offset=I_FIRST_GIVEN] != 0:
 +        if q[unsafe_offset=I_FIRST_GIVEN] < 0:

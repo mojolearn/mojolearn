@@ -1,10 +1,10 @@
 diff --git a/cde/path_entry.mojo b/cde/path_entry.mojo
 --- a/cde/path_entry.mojo
 +++ b/cde/path_entry.mojo
-@@ -306,5 +306,5 @@
-                 self.parts.append(Float32(off))
-                 if ends and grid.times[next] > end + _NEAR * span:
+@@ -379,5 +379,5 @@
+                 self.parts.append(oword[Self.W](off))
+                 if ends and grid.times[next] > end + near * span:
 -                    off = (end - grid.times[knot]) / (grid.times[next] - grid.times[knot])
 +                    off = 0.0  # SABOTAGE (w1299-window-end-at-knot)
                      points.append(knot)
-                     self.parts.append(Float32(off))
+                     self.parts.append(oword[Self.W](off))

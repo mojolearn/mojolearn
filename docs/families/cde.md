@@ -50,9 +50,11 @@ step's stages lie in one piece. The pairs' slope at a knot is evaluated again on
 shorten the next. `euler`, `midpoint` and `rk4` take steps of `step_size`, or one step a piece; a piece is divided evenly. `rk4` is the
 classical one, 1/6, 1/3, 1/3, 1/6.
 
-With `dtype='float64'` the interpolations, the path objects, `path_evaluate` and `cdeint` run the same bodies over a binary64 word
-(`src/pkpd/width_steps.mojo`), from the arrays as given and the program's numbers as written. The gradients, the log-signatures and the model
-are float32, and so is a program that calls the library.
+With `dtype='float64'` the interpolations, the path objects, `path_evaluate`, `cdeint`, the log-signatures, the model and their gradients
+(`interpolation_coeffs_vjp`, `path_evaluate_vjp`, `cdeint_vjp` by either adjoint, `logsig_windows_vjp`, `neural_cde_predict_vjp`,
+`neural_cde_fit_vjp`) run the same bodies over a binary64 word (`src/pkpd/width_steps.mojo`), from the arrays as given and the program's numbers as
+written. A program that calls the library is float32's. Tests: `cde_float64_s10b.json`, `cde_float64_vjp_w1464.json`,
+`cde_float64_neural_w1475.json`.
 
 ## The gradient
 
@@ -98,6 +100,9 @@ width), b2, A (hidden, channels), a, R (outputs, hidden), r. The first weights a
 `random_state`, 0 without one. `fit` takes the series in their order, `batch_size` a step, and AdamW's step on the batch's mean loss by the
 gradient above; the batch's gradients are added in blocks of 256 rows, in one order on every column.
 
+With `dtype='float64'` the first weights are draws of 52 bits (`src/randstreams/stream_d64.mojo`), other numbers than float32's of the same law,
+and AdamW's element is the library's one body over a float64 value (`src/cde/adam_words.mojo`), its numbers of a step made on the host in float64.
+
 THE GRADIENT OF A FIT (`neural_cde_fit_vjp`, `src/cde/neural_pair.mojo`). A step takes g = dL/dw at (w, X, y), then
 w' = w (1 - rate decay) - s m' / D, D = root(v') / q + eps, m' = b1 m + c1 g, v' = b2 v + c2 g^2. With W, M, V the gradients in w', m', v':
 
@@ -112,7 +117,8 @@ are exact but for rounding. A step costs about four of the fit's own; four numbe
 By hand, all weights 0 but a = r = 1, one hidden component, rate 1/2, one target y = -1, two steps: z = 1 throughout and g_R = g_r = 2 (r - y) at
 the first step, all others 0. The second gradient is p = 1 - rate (1 + z) / (r - y) = 1/2 of the first, so r2 = r - rate - rate f(p),
 f(p) = ((0.9 + p) / 1.9) / root((0.999 + p^2) / 1.999), f'(1/2) = 0.292672, and dr2/dy = rate^2 (1 + z) / (r - y)^2 f' = 0.036584 =
-1 - dr2/dr: the test `identity.w1311.fit-gradient-hand`.
+1 - dr2/dr: the test `identity.w1311.fit-gradient-hand`. With AdamW's eps kept it is 0.0365840269952020, which the float64 test
+`identity.w1475.neural-fit-vjp-float64` asks to 2e-14.
 
 ## Not here
 

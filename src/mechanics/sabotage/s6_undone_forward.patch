@@ -1,8 +1,8 @@
 diff --git a/mechanics/pull_body.mojo b/mechanics/pull_body.mojo
 --- a/mechanics/pull_body.mojo
 +++ b/mechanics/pull_body.mojo
-@@ -132,3 +132,3 @@
+@@ -139,3 +139,3 @@
          if undone:
--            if not midpoint_solved(prm, spec, ws, iw, at, -g):
+-            if not midpoint_solved(prm, spec, ws, iw, at, uneg(g)):
 +            if not midpoint_solved(prm, spec, ws, iw, at, g):  # SABOTAGE (s6-undone-forward)
                  return False

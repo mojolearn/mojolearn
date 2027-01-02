@@ -1,0 +1,10 @@
+diff --git a/optimize/rules_adjoint_ivp.mojo b/optimize/rules_adjoint_ivp.mojo
+--- a/optimize/rules_adjoint_ivp.mojo
++++ b/optimize/rules_adjoint_ivp.mojo
+@@ -349,5 +349,5 @@
+         # lane w1457: A FLOAT64 SOLVE's event (module note IN FLOAT64): the backward integration in float64, as
+         # `ivp_adjoint_rule`; the rule's text below is the kit's in float64
+-        options += ", \"dtype\": \"float64\""
++        options += ""  # SABOTAGE (w1457-event-backward-float32): the backward integration of a float64 solve's event is asked without dtype
+     var ne = _answers(events_program)
+     var hits = call.out_shape.d[0]

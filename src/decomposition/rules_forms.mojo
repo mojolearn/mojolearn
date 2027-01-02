@@ -109,11 +109,11 @@ def fn_forms_words(name: String) raises -> String:
         return String("")
     if name == "linalg.eig":
         return String(". Its rule serves a and b: the eigenvalues and the unit vectors of one matrix, or of one pair (whose "
-                      + "homogeneous alpha and beta have a scale of the iteration's own). With dtype='float64' it has no gradient: a Session's "
-                      + "gradients are float32")
+                      + "homogeneous alpha and beta have a scale of the iteration's own). With dtype='float64' it has no gradient: its "
+                      + "rule is computed in float32")
     if name == "linalg.eigvals":
         return String(". Its rule serves a and b: the eigenvalues of one matrix, or of one pair (whose homogeneous alpha and beta "
-                      + "have a scale of the iteration's own). With dtype='float64' it has no gradient: a Session's gradients are float32")
+                      + "have a scale of the iteration's own). With dtype='float64' it has no gradient: its rule is computed in float32")
     if rule == _SCHUR:
         return String(". Its rule serves a: T and Z of one real matrix of order 64 at most; sdim is a whole number")
     if rule == _QZ:

@@ -1,0 +1,10 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1543,5 +1543,5 @@
+             for j in range(maps):  # driver-loop: over the chain's maps, in their order
+                 _append(p, k + 1 + j, q, p.code[k + 1 + j], [source], _ints(p, k + 1 + j))
+                 origins.append(plan.source_nodes[k + 1 + j])
+-                source = p.n_in + k + j
++                source = p.n_in + k + j if j + 1 == maps else source  # SABOTAGE composed-pass-hoist (lane w1473): of several maps the last alone is read
+             _append(p, k, q, p.code[k], [source], _ints(p, k))

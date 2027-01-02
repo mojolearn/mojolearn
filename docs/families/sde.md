@@ -40,7 +40,8 @@ U = int (W_s - W_start) ds = h (W/2 + H).
 With `dtype='float64'` the same bodies run over a binary64 word. The interval has 2^48 ticks, and a normal is the quantile of a uniform of 52
 bits made of the same two words of the stream (`src/randstreams/stream_d64.mojo`), so a seed's float64 path is another one than its float32
 path, of the same law. A step that does not end on a time of `ts` ends on a 2^24th of the interval, so it asks the path for no more pieces
-than a float32 step. The gradient is float32's.
+than a float32 step. `sdeint_vjp` takes `dtype` too: the same steps backward over that word, on the same float64 path, a kept tick held in
+two 32-bit ints.
 
 ## The methods
 
@@ -79,7 +80,8 @@ Milstein's term phi = <C, Dg(y)[u]>: the gradient in u is Dg^T C, the reverse sw
 sweep along u (`um_backward_tangent`). The noise is asked again of the path, never stored.
 
 MEMORY. By default every state of the solve is kept: 4 d bytes and a 4-byte tick for each step of each path (twice that
-where a step was halved), so 1,000 steps of 10,000 paths of 10 components hold 440 MB. On a device the paths run in ranges whose
+where a step was halved), so 1,000 steps of 10,000 paths of 10 components hold 440 MB, and in float64 twice that. A float64 solve without a gradient keeps no state and is an
+instance of its own, which asks for none (`sd_solve`'s KEEPS). On a device the paths run in ranges whose
 workspace fits; the host holds one path's states a worker. With `checkpoint_every=k` the tick of every step is kept and the state
 of every k-th; the states between are made again by the solver's own step on the same path, word for word, so the gradients are
 the same for every k (`sde/solve_body.mojo` THE KEPT STATES). A path of R states then holds about R / k + k of them, fewest near
@@ -115,7 +117,8 @@ saved programs and launches the jump process uses. Code: `src/sde/network*.mojo`
 `functions/kinetics.json`; verify tests: `verify_lanes.d/networks_s17.json`.
 
 THE STRUCTURE is worked out in whole numbers on the host: (N | I) is brought to echelon form by rows p row - q pivot row, each divided by its
-common divisor, and the rows whose left half is 0 are the laws. A number past 2^31 is refused. The deficiency is complexes - linkage classes -
+common divisor, and the rows whose left half is 0 are the laws. They are the `weights` of `integrate.invariant_drift`, and `integrate.system_conserved` asks
+this function for those of an equation system (docs/families/invariants.md). A number past 2^31 is refused. The deficiency is complexes - linkage classes -
 rank (M. Feinberg, Chem. Eng. Sci. 42 (1987) 2229).
 
 THE COUNTS are int32, so a conserved sum is conserved to the last one. Mass action is k x (x - 1) .. in the jump process and k x x .. in the

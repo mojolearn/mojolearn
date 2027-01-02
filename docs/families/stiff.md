@@ -85,7 +85,8 @@ arithmetic on Apple. The product's error is then about 1e-16 |L| |y|.
 - `linear` and `mass` are matrices, sparse or dense, or a `LinearOperator`: its products are then float64. One that holds float32 numbers is widened once,
   exactly, as the call begins; `sparse.linalg.linear_operator(..., dtype='float64')` and `fem.assemble_operator(..., dtype='float64')` make one that
   holds float64 numbers. `M` is a float32 preconditioner.
-- The gradient of a float64 call is refused in words, and `forward_sensitivity` is float32.
+- `forward_sensitivity(dtype='float64')` in this form integrates the derivatives beside the states in float64 too (`optimize/stiff_call.mojo` `_ivp_run`).
+- The gradient of a float64 call is refused in words.
 
 ## Bits
 

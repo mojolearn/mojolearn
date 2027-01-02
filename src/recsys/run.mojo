@@ -12,7 +12,7 @@ from std.math import isfinite
 from std.memory import unsafe_memcpy
 from cde.column import CdeArgs, CdeCell, CdeColumn, Words
 from cde.request import Answers, all_finite
-from cde.run import fold_room
+from cde.row_sums import fold_room
 from core.device_lent import device_view
 from core.device_write import on_device
 from core.entry_table import EntryRef, entry_ref_call
@@ -283,7 +283,7 @@ def rs_drawn[E: CdeColumn, NORMAL: Bool](mut col: E, table: Words, wide: Int, se
 
 
 def rs_fold_room[E: CdeColumn](mut col: E, rows: Int, wide: Int = 1) raises -> Words:
-    """The words cde/run.mojo `fold_rows` folds such rows in."""
+    """The words cde/row_sums.mojo `fold_rows` folds such rows in."""
     return col.rent(max(fold_room(rows, wide), 1))
 
 

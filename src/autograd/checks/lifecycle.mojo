@@ -6,6 +6,9 @@ from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, OP_COPY
 from autograd.ops import ADD, TANH
 from autograd.checks.support import check_values
+from autograd.rule_op_words import WIDE_SUM  # (lane w1457: run_wide_sum_fold)
+from autograd.rule_op_words import WIDE_MATMUL  # (lane w1463: run_wide_matmul)
+from autograd.wide import wide_op
 
 
 def run_lifecycle_checks[E: Exec](mut ex: E) raises:
@@ -323,6 +326,56 @@ def run_alias_checks[E: Exec](mut ex: E) raises:
     ex.free(free_d)
     print("PASS alias refusals=13 seed_in_place=2 shared=1")
     run_wide_accumulation(ex)
+    run_wide_sum_fold(ex)
+    run_wide_matmul(ex)
+
+
+def run_wide_matmul[E: Exec](mut ex: E) raises:
+    """lane w1463 (audit w1457a): THE MATRIX PRODUCT OF FLOAT64 NUMBERS IS ONE OPERATION (autograd/wide.mojo WIDE_MATMUL,
+    autograd/wide_ops.mojo OP_WIDE_MATMUL, then OP_WIDE_SUM's levels): each product rounded once, a number's K
+    products added in the float32 sums' fixed order, no table of M x K x N products. a is (2, 66), b is (66, 2).
+    a's row 0 holds 1 then 65 times 2^-53; row 1 holds 2 at k = 0, 3 at k = 65 and 0 between. b's column 0 holds 66
+    ones, column 1 holds 66 twos. BY HAND:
+      c[0][0]  run 0 (k 0 .. 63): 1 + 2^-53 sixty-three times, each a tie that rounds to the even 1: 1. Run 1 (k 64,
+               65): 2^-52, exact. Their sum from +0.0: 1 + 2^-52. (One chain of 66 terms answers 1.)
+      c[0][1]  the products are 2 and 2^-52: run 0 is 2 + 2^-52 sixty-three times, each a tie (the spacing at 2 is
+               2^-51) that rounds to the even 2: 2. Run 1: 2^-51. The sum: 2 + 2^-51.
+      c[1][0]  run 0: 2; run 1: 0 + 3; the sum: 5.      c[1][1]  4 + 6 = 10.
+    Rows, columns, b's stride of 2 and the second run are each read by a number of the answer."""
+    var tape = Tape()
+    var tiny = Float64(1.0) / Float64(9007199254740992.0)  # 2^-53
+    var left = List[Float64]()
+    for k in range(66):
+        left.append(Float64(1.0) if k == 0 else tiny)
+    for k in range(66):
+        var held = Float64(0.0)
+        if k == 0:
+            held = Float64(2.0)
+        if k == 65:
+            held = Float64(3.0)
+        left.append(held)
+    var right = List[Float64]()
+    for _ in range(66):
+        right.append(Float64(1.0))
+        right.append(Float64(2.0))
+    var a = tape.tensor(ex, _wide_words(left), 1, 264)
+    var b = tape.tensor(ex, _wide_words(right), 1, 264)
+    var x: List[Tensor] = [a, b]
+    var ints: List[Int] = [WIDE_MATMUL, 2, 66, 2, 2, 2]
+    var product = wide_op(tape, ex, x, ints)
+    var found = tape.values(ex, product)
+    var first = Float64(1.0) + Float64(1.0) / Float64(4503599627370496.0)  # 1 + 2^-52
+    var second = Float64(2.0) + Float64(1.0) / Float64(2251799813685248.0)  # 2 + 2^-51
+    var numbers: List[Float64] = [first, second, 5.0, 10.0]
+    var wanted = _wide_words(numbers)
+    if len(found) != 8:
+        raise Error("a wide matrix product of (2, 66) and (66, 2) did not answer four float64 numbers")
+    for k in range(8):
+        if bitcast[DType.uint32](found[k]) != bitcast[DType.uint32](wanted[k]):
+            print("FAIL wide matmul word", k, bitcast[DType.uint32](found[k]), bitcast[DType.uint32](wanted[k]))
+            raise Error("a float64 matrix product was not its products added in runs of 64 and then their partials")
+    tape.release(ex)
+    print("PASS wide matmul numbers=4")
 
 
 def _wide_words(values: List[Float64]) -> List[Float32]:
@@ -375,3 +428,37 @@ def run_wide_accumulation[E: Exec](mut ex: E) raises:
         raise Error("an unmarked tensor's contributions were added as float64 numbers")
     tape.release(ex)
     print("PASS wide accumulation numbers=2")
+
+
+def run_wide_sum_fold[E: Exec](mut ex: E) raises:
+    """lane w1457 (the brief's item 0): THE SUM OF FLOAT64 NUMBERS ALONG AN AXIS IS ADDED IN THE FLOAT32 SUMS' FIXED ORDER
+    (autograd/wide_ops.mojo OP_WIDE_SUM: runs of 64 terms ascending from +0.0, then runs of 64 partials), no longer by one
+    thread first to last. An array of 130 rows and 2 columns, summed along the rows (WIDE_SUM: 130 terms, 2 apart).
+    Column 0 holds 1 then 129 times 2^-53; column 1 holds 130 ones. BY HAND, column 0: the first run (terms 0 .. 63) is
+    1 + 2^-53 sixty-three times, each a tie between 1 and 1 + 2^-52 that rounds to the even 1: 1. The second run (terms
+    64 .. 127) is 64 x 2^-53 = 2^-47, exact. The third (terms 128, 129) is 2^-52, exact. Their sum in order, from +0.0:
+    1 + 2^-47 + 2^-52, every step exact. One chain first to last answers 1 (every addition the same tie). Column 1: 64 +
+    64 + 2 = 130 either way (it shows each column reads its own terms)."""
+    var tape = Tape()
+    var tiny = Float64(1.0) / Float64(9007199254740992.0)  # 2^-53
+    var given = List[Float64]()
+    for j in range(130):
+        given.append(Float64(1.0) if j == 0 else tiny)
+        given.append(Float64(1.0))
+    var source = tape.tensor(ex, _wide_words(given), 1, 520)
+    var x: List[Tensor] = [source]
+    var ints: List[Int] = [WIDE_SUM, 130, 2, 2]
+    var summed = wide_op(tape, ex, x, ints)
+    var found = tape.values(ex, summed)
+    var first = Float64(1.0) + Float64(1.0) / Float64(140737488355328.0)  # 1 + 2^-47
+    first = first + Float64(1.0) / Float64(4503599627370496.0)  # + 2^-52
+    var sums: List[Float64] = [first, 130.0]
+    var wanted = _wide_words(sums)
+    if len(found) != 4:
+        raise Error("a wide sum of two columns did not answer two float64 numbers")
+    for k in range(4):
+        if bitcast[DType.uint32](found[k]) != bitcast[DType.uint32](wanted[k]):
+            print("FAIL wide sum fold word", k, bitcast[DType.uint32](found[k]), bitcast[DType.uint32](wanted[k]))
+            raise Error("a float64 sum of 130 terms was not added in runs of 64 and then their partials")
+    tape.release(ex)
+    print("PASS wide sum fold terms=130 columns=2")

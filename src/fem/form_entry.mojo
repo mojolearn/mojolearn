@@ -4,19 +4,19 @@
 fem/form_run.mojo. The request is the finite element table's (fem/table_entry.mojo states it); fem/fem_entry.mojo reads what the named
 forms have too (the mesh, its facets, a dofmap).
 
-THE WORD W of a call's numbers is float32, or float64 where dtype asks for it (fem/run.mojo), of every function but the ways back (`residual_vjp`).
+THE WORD W of a call's numbers is float32, or float64 where dtype asks for it (fem/run.mojo), the way back's (`residual_vjp`) too.
 
 WHERE IT RUNS: every step on this library's column; the host reads flags and the counts that size the answers.
 CARE: once per call. No state."""
 from core.device_lent import LentAnswers, on_device_array
-from core.fn_entry_kit import FN_F32, FN_I32, FN_I64, FN_TEXT, FnArray, FnIntPtr, FnResult, field_text, fn_lent
+from core.fn_entry_kit import FN_I32, FN_I64, FN_TEXT, FnArray, FnIntPtr, FnResult, field_text, fn_lent
 from core.member_dtypes import MEMBER_I32
 from fem.fem_entry import (
     _A_ALONG, _A_ARGS, _A_CELLS, _A_FACETS, _A_FIELDS, _A_GEOMETRY, _A_GRAD, _A_POINTS, _A_SPACES, _A_STATE, _A_TAGS, _Q_BOUNDARY_PROGRAM,
     _Q_BS, _Q_CELL_TYPE, _Q_DEGREE, _Q_ELEMENT, _Q_FIELDS_ON, _Q_INTERIOR_PROGRAM, _Q_PROGRAM, _Q_RULE, _Q_RULE_GIVEN, _Q_TAG_GIVEN, _RULE_MOST,
     _arr, _bar, _checked, _degree_checked, _dofmap_given, _put, _refused, _tag_asked,
 )
-from fem.form_run import FormRun, FormRunOf
+from fem.form_run import FormRunOf
 from fem.form_words import FORM_COMPONENTS, FORM_FIELDS, FP_BETWEEN, FP_BOUNDARY, FP_CELLS, form_inputs, form_sides
 from fem.reference import (
     FK_INTERVAL, FK_TRIANGLE, fem_default_degree, fem_dim, fem_element, fem_is_simplex, fem_kind_name, fem_kind_of, fem_vertices,
@@ -301,15 +301,16 @@ def residual_jvp[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return _one(form, String("jv"), FemPart(to, form.unknowns))
 
 
-def gradients_answered(mut form: FormRun, a: FnIntPtr, q: FnIntPtr, who: String, var names: List[String], first: FemPart, like_first: FnArray) raises -> Int:
-    """The RESULT of a way back, after `FormRun.back`: `first` of the shape of `like_first`, then the gradients in fields, args, points and geometry,
-    each of the shape of what was given, one 0 for what was not. With a curved geometry its nodes take the gradient and points none."""
+def gradients_answered[W: DType, //](mut form: FormRunOf[W], a: FnIntPtr, q: FnIntPtr, who: String, var names: List[String], first: FemPart,
+                                     like_first: FnArray) raises -> Int:
+    """The RESULT of a way back, after `FormRunOf.back`, in the call's numbers: `first` of the shape of `like_first`, then the gradients in
+    fields, args, points and geometry, each of the shape of what was given, one 0 for what was not. With a curved geometry its nodes take the gradient and points none."""
     var given = _arr(a, q, _A_FIELDS)
     var fields_bar = form.given_gradient(given.dims[0] if given.rank() == 2 else 1)
     var args_bar = form.args_gradient()
     var place_bar = form.place_gradient()
     _checked(form.r, who)
-    var dtypes = List[Int](length=5, fill=FN_F32)
+    var dtypes = List[Int](length=5, fill=stepper_dtype[W]())
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(form.r.lent)
     _bar(form.r, fields, answers, 0, like_first.dims, first)
@@ -323,13 +324,13 @@ def gradients_answered(mut form: FormRun, a: FnIntPtr, q: FnIntPtr, who: String,
     return fields.mint()
 
 
-def residual_vjp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    """The gradient of grad . R in u and in everything else R was made from. Of a float32 call."""
+def residual_vjp[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """The gradient of grad . R in u and in everything else R was made from."""
     var who = String("residual_vjp")
-    var form = form_opened[DType.float32](a, q, who)
+    var form = form_opened[W](a, q, who)
     var u = form_taken(form, a, q, who, _A_STATE, String("u"))
     var w = form_taken(form, a, q, who, _A_GRAD, String("grad"))
-    var to = form.r.m.take_ints(form.unknowns)
+    var to = form.r.numbers(form.unknowns)
     form.open_along()
     form.open_back()
     form.evaluate(u)

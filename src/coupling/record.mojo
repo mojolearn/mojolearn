@@ -4,11 +4,16 @@
 
 A PARTICIPANT is a caller's saved program over its state u (n numbers), what it reads r (m) and args:
   'rate'  f(t, u, r, args) = [du/dt | w]        'step'  g(t, h, u, r, args) = [u at t + h | w]
+  'linearly-implicit'  f(t, u, r, args) = [M du/dt - L u | w]
 w, `writes` numbers, is what the other reads; a program that answers n numbers writes its state.
 
 THE SUBSTEP (`participant_step`) is the program of (t, h, u, r at the substep's start, r at its end, args) that answers u at t + h and, `full`, w there
 behind it. A rate is stepped by 'euler', 'midpoint' or 'rk4', r at a stage's time on the line between its two ends; a caller's own step takes r at the end. Its
 constants stand in it once, however many stages read them.
+
+WITH MATRICES, kind 'linearly-implicit', the program is f of M u' = L u + f(t, u, r, args) and a substep is (M - h L) u+ = M u + h f(t + h, u, r at its
+end, args), whose matrices and solve are coupling/implicit.mojo's: the record answers h f alone, and the `full` one w alone, at the state it is given,
+which is u+ then.
 
 THE JOINED RIGHT-HAND SIDE (`joined_program`) is the program of (t, y = [u1 | u2], args) with r1 = T1 w2 and r2 = T2 w1 put in. One of the two must
 write something that does not follow from what it reads at that time, which is read off the program's nodes (`_Parts`).
@@ -21,7 +26,7 @@ from core.d64_words import D64, D64_ZERO, dfrom_f32
 from mol.record import MolGiven, MolRecord, mol_pieces
 from optimize.record_slopes import ProgramRecord, record_count
 from usermodel.lower import UmRecord, UmShape, _AdjNode, _Adjoint, _Words, _adj_nodes, _adj_params
-from coupling.words import KIND_RATE, KIND_STEP, METHOD_EULER, METHOD_MIDPOINT
+from coupling.words import KIND_IMPLICIT, KIND_RATE, KIND_STEP, METHOD_EULER, METHOD_MIDPOINT
 
 
 struct Participant(Copyable, Movable):
@@ -167,6 +172,11 @@ def participant_step(p: Participant, method: Int, full: Bool) raises -> UmRecord
         if full or p.writes == 0:
             return w.finished(made, p.n + p.writes, what^)
         return w.finished(w.rows_of(made, 0, p.n), p.n, what^)
+    if p.kind == KIND_IMPLICIT:
+        if full:
+            return w.finished(_write_at_end(p, w, inside, s, s.u), p.writes, what^)
+        var late = w.plus(s.t, s.h)
+        return w.finished(w.times(_slope(p, w, inside, s, late, s.u, s.end), s.h), p.n, what^)
     var k1 = _slope(p, w, inside, s, s.t, s.u, s.start)
     var moved: Int
     if method == METHOD_EULER:
@@ -193,16 +203,18 @@ def participant_step(p: Participant, method: Int, full: Bool) raises -> UmRecord
     var next = w.plus(s.u, moved)
     if not full or p.writes == 0:
         return w.finished(next, p.n, what^)
-    # what it writes at the substep's end: its program there, the part behind the slopes
-    var late = w.plus(s.t, s.h)
-    var values = inside.fed(p, w, late, s.h, next, s.end, s.args)
-    var parts = _Parts(p)
-    var write: Int
-    if parts.apart:
-        write = inside.some(p, w, values, parts.writes, parts.write_counts)
-    else:
-        write = w.rows_of(inside.answer(p, w, values), p.n, p.writes)
+    var write = _write_at_end(p, w, inside, s, next)
     return w.finished(w.stacked([next, write]), p.n + p.writes, what^)
+
+
+def _write_at_end(p: Participant, mut w: MolRecord, inside: _Inside, s: _Stage, u: Int) raises -> Int:
+    """What it writes at the substep's end, where its state is u: its program there, the part behind the slopes."""
+    var late = w.plus(s.t, s.h)
+    var values = inside.fed(p, w, late, s.h, u, s.end, s.args)
+    var parts = _Parts(p)
+    if parts.apart:
+        return inside.some(p, w, values, parts.writes, parts.write_counts)
+    return w.rows_of(inside.answer(p, w, values), p.n, p.writes)
 
 
 def _slope(p: Participant, mut w: MolRecord, inside: _Inside, s: _Stage, t: Int, u: Int, r: Int) raises -> Int:

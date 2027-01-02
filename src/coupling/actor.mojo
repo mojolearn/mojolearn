@@ -9,11 +9,17 @@ of a pullback the cotangent. args are laid once a call; the others before each e
 TWO PROGRAMS: the plain one answers the state alone, the full one what it writes too. The last substep of a window is the full one's; where the state is what
 is written there is one program.
 
+WITH MATRICES (coupling/implicit.mojo) the plain program answers h f, which a solve makes the state after the substep of, and the full one what is written at
+that state. SOLVED says at compile time whether a participant of the run has any (coupling/coupling_entry.mojo reads it off the call once): a run without them
+is compiled without a test for them.
+
 CARE: a substep is one load, the program's stages and one or two copies out; nothing is allocated, waited for or read. State: none."""
 from autograd.program_literals import ProgramLiterals
 from coupling.ask import CoupledAsk
 from coupling.cells import LoadSubstep, ReadsPulled
+from coupling.implicit import PartSolve
 from coupling.record import participant_step
+from coupling.words import KIND_IMPLICIT
 from stiff.cells import LoadEach, LoadShared
 from stiff.column import StiffArgs, StiffColumn, StiffWords
 from stiff.program import StiffProgram
@@ -35,7 +41,7 @@ struct Substep(ImplicitlyCopyable, Movable):
         self.late = late
 
 
-struct Actor[DEVICE: Bool](Movable):
+struct Actor[DEVICE: Bool, SOLVED: Bool](Movable):
     var members: Int
     var n: Int
     var reads: Int
@@ -47,6 +53,7 @@ struct Actor[DEVICE: Bool](Movable):
     var inputs: Int
     var programs: List[StiffProgram[Self.DEVICE]]  # the plain one, and where it writes more the full one
     var pulls: List[StiffProgram[Self.DEVICE]]
+    var solves: List[PartSolve[Self.DEVICE]]  # its matrices, where it has them
 
     def __init__(out self, mut col: StiffColumn[Self.DEVICE], ask: CoupledAsk, which: Int, args: Int, grad: Bool) raises:
         """`args`: where args' numbers stand on the column, one row or a row a member; `grad`: the pullbacks too."""
@@ -62,6 +69,13 @@ struct Actor[DEVICE: Bool](Movable):
         self.inputs = 2 + p.n + 2 * p.reads
         self.programs = List[StiffProgram[Self.DEVICE]]()
         self.pulls = List[StiffProgram[Self.DEVICE]]()
+        self.solves = List[PartSolve[Self.DEVICE]]()
+        var state_too = p.n  # the numbers of the state among the full program's answer
+        comptime if Self.SOLVED:
+            if p.kind == KIND_IMPLICIT:
+                var solve = PartSolve[Self.DEVICE](col, ask, which, grad)
+                self.solves.append(solve^)
+                state_too = 0
         for form in range(2 if p.writes > 0 else 1):  # small-loop(the plain program and the full one)
             var record = participant_step(p, ask.method, form == 1)
             var wide = ProgramLiterals()
@@ -69,7 +83,7 @@ struct Actor[DEVICE: Bool](Movable):
             self.programs.append(StiffProgram[Self.DEVICE](col, plan, 0, 0, self.inputs - 1, self.members, self.members, 0))
             self._lay_args(col, self.programs[form], args, ask.args.each)
             if grad:
-                var back = um_pull_plan(record, p.n + (p.writes if form == 1 else 0))
+                var back = um_pull_plan(record, state_too + p.writes if form == 1 else p.n)
                 self.pulls.append(StiffProgram[Self.DEVICE](col, back, 0, 0, self.inputs - 1, self.members, self.members, 0))
                 self._lay_args(col, self.pulls[form], args, ask.args.each)
 
@@ -88,9 +102,13 @@ struct Actor[DEVICE: Bool](Movable):
                                StiffArgs(n=self.n, i0=program.slots, i1=self.reads, i2=self.all_reads, i3=self.at, s0=s.t, s1=s.h, s2=s.early, s3=s.late),
                                StiffWords(a=program.values, b=state, c=start, d=end))
 
-    def advance(self, mut col: StiffColumn[Self.DEVICE], s: Substep, last: Bool, state: Int, start: Int, end: Int, next: Int, wrote: Int) raises:
+    def advance(mut self, mut col: StiffColumn[Self.DEVICE], s: Substep, last: Bool, state: Int, start: Int, end: Int, next: Int, wrote: Int) raises:
         """The states after a substep into `next`; where it is the `last` and the program writes more than its state, that into `wrote`. start, end: all
         members' reads at the window's two ends."""
+        comptime if Self.SOLVED:
+            if len(self.solves) > 0:
+                self._advance_solved(col, s, last, state, start, end, next, wrote)
+                return
         var form = 1 if last and self.writes > 0 else 0
         ref program = self.programs[form]
         self._load(col, program, s, state, start, end)
@@ -99,10 +117,59 @@ struct Actor[DEVICE: Bool](Movable):
         if form == 1:
             program.answer[False](col, self.members, Float32(1), Float32(0), wrote, self.n, self.writes)
 
-    def retreat(self, mut col: StiffColumn[Self.DEVICE], s: Substep, last: Bool, state: Int, start: Int, end: Int, slope: Int, wrote_slope: Int,
+    def _advance_solved(mut self, mut col: StiffColumn[Self.DEVICE], s: Substep, last: Bool, state: Int, start: Int, end: Int, next: Int, wrote: Int) raises:
+        """`advance` of a participant with matrices."""
+        self._load(col, self.programs[0], s, state, start, end)
+        self.programs[0]._run[False](col, self.members, self.programs[0].values, self.members)
+        self.programs[0].answer[False](col, self.members, Float32(1), Float32(0), self.solves[0].right, 0, self.n)
+        self.solves[0].forward(col, s.h, state, next)
+        if last and self.writes > 0:
+            self._load(col, self.programs[1], s, next, start, end)
+            self.programs[1]._run[False](col, self.members, self.programs[1].values, self.members)
+            self.programs[1].answer[False](col, self.members, Float32(1), Float32(0), wrote, 0, self.writes)
+
+    def _retreat_solved(mut self, mut col: StiffColumn[Self.DEVICE], s: Substep, last: Bool, state: Int, start: Int, end: Int, slope: Int,
+                        wrote_slope: Int, start_slope: Int, end_slope: Int, args_slope: Int) raises:
+        """`retreat` of a participant with matrices."""
+        var next = state + 4 * self.members * self.n  # (a move's states stand one substep after another)
+        if last and self.writes > 0:  # what it wrote was made of the states after the substep
+            self._pulled(col, 1, s, next, start, end, wrote_slope, self.writes)
+            self.pulls[1].answer[True](col, self.members, Float32(1), Float32(1), slope, 1, self.n)
+            self._gains(col, 1, s, start_slope, end_slope, args_slope)
+        self.solves[0].backward(col, s.h, state, next, slope)
+        self._pulled(col, 0, s, state, start, end, self.solves[0].right, self.n)
+        self.pulls[0].answer[False](col, self.members, Float32(1), Float32(0), slope, 1, self.n)
+        self._gains(col, 0, s, start_slope, end_slope, args_slope)
+        self.solves[0].through_mass(col, slope)
+
+    def _pulled(self, mut col: StiffColumn[Self.DEVICE], form: Int, s: Substep, state: Int, start: Int, end: Int, cotangent: Int, count: Int) raises:
+        """The pullback of program `form` at `state`, for the `count` numbers a member has at `cotangent`."""
+        ref program = self.pulls[form]
+        self._load(col, program, s, state, start, end)
+        col.cells[LoadEach](self.members * count, 1, StiffArgs(n=count, i0=program.slots, i1=self.inputs + self.args),
+                            StiffWords(a=program.values, b=cotangent))
+        program._run[False](col, self.members, program.values, self.members)
+
+    @always_inline
+    def _gains(self, mut col: StiffColumn[Self.DEVICE], form: Int, s: Substep, start_slope: Int, end_slope: Int, args_slope: Int) raises:
+        """What the last pullback of program `form` gives the reads at the window's two ends and args, added."""
+        ref program = self.pulls[form]
+        if self.reads > 0:
+            col.cells[ReadsPulled](self.members * self.reads, 8,
+                                   StiffArgs(n=self.reads, i0=program.slots, i1=program.out, i2=self.all_reads, i3=self.at, i4=1 + self.n, s2=s.early,
+                                             s3=s.late),
+                                   StiffWords(a=start_slope, b=program.values, d=program.plan, e=end_slope))
+        if self.args > 0:
+            program.answer[True](col, self.members, Float32(1), Float32(1), args_slope, 1 + self.n + 2 * self.reads, self.args)
+
+    def retreat(mut self, mut col: StiffColumn[Self.DEVICE], s: Substep, last: Bool, state: Int, start: Int, end: Int, slope: Int, wrote_slope: Int,
                 start_slope: Int, end_slope: Int, args_slope: Int) raises:
         """`advance` turned round at the same place: `slope`, the gradient in the states after it, becomes that in the states before it; `wrote_slope` is the
         gradient in what was written; what the reads at the window's two ends and args get is added to start_slope, end_slope and args_slope."""
+        comptime if Self.SOLVED:
+            if len(self.solves) > 0:
+                self._retreat_solved(col, s, last, state, start, end, slope, wrote_slope, start_slope, end_slope, args_slope)
+                return
         var form = 1 if last and self.writes > 0 else 0
         ref program = self.pulls[form]
         self._load(col, program, s, state, start, end)
@@ -114,10 +181,4 @@ struct Actor[DEVICE: Bool](Movable):
         program._run[False](col, self.members, program.values, self.members)
         # its answer: the gradients in the substep's length, the state, the reads at its start and at its end, args
         program.answer[False](col, self.members, Float32(1), Float32(0), slope, 1, self.n)
-        if self.reads > 0:
-            col.cells[ReadsPulled](self.members * self.reads, 8,
-                                   StiffArgs(n=self.reads, i0=program.slots, i1=program.out, i2=self.all_reads, i3=self.at, i4=1 + self.n, s2=s.early,
-                                             s3=s.late),
-                                   StiffWords(a=start_slope, b=program.values, d=program.plan, e=end_slope))
-        if self.args > 0:
-            program.answer[True](col, self.members, Float32(1), Float32(1), args_slope, 1 + self.n + 2 * self.reads, self.args)
+        self._gains(col, form, s, start_slope, end_slope, args_slope)

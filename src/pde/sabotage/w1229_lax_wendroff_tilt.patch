@@ -1,10 +1,10 @@
 diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
-@@ -434,5 +434,5 @@
+@@ -450,5 +450,5 @@
          # (the step of velocity -c, in its own operations: the first difference changes its sign, the second does not)
-         var tilt = ftz(pde_slope_back(lam, j, a, 1, gr) - pde_slope_back(lam, j, a, -1, gr))
--        acc = ftz(acc + ftz(identical_mul(pde_pick(a, h0, h1, h2), tilt)))
-+        acc = ftz(acc - ftz(identical_mul(pde_pick(a, h0, h1, h2), tilt)))  # SABOTAGE w1229-lax-wendroff-tilt
-         acc = ftz(acc + ftz(identical_mul(pde_pick(a, q0, q1, q2), pde_second_back(lam, j, lj, a, gr))))
+         var tilt = uminus(pde_slope_back(lam, j, a, 1, gr), pde_slope_back(lam, j, a, -1, gr))
+-        acc = uplus(acc, utimes(pde_pick(a, h0, h1, h2), tilt))
++        acc = uminus(acc, utimes(pde_pick(a, h0, h1, h2), tilt))  # SABOTAGE w1229-lax-wendroff-tilt
+         acc = uplus(acc, utimes(pde_pick(a, q0, q1, q2), pde_second_back(lam, j, lj, a, gr)))
          var before = gr.neighbor(j, a, -1)

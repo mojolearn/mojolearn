@@ -8,7 +8,8 @@ Of whole numbers the caller names one word comes home, whether one is out of ran
 from std.math import isfinite
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers
-from cde.run import copy_words, fold_rows
+from cde.row_sums import fold_rows
+from cde.run import copy_words
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_shape_text
 from recsys.matrix import HeldInts, Interactions, RunHead, rs_refused, rs_shape
 from recsys.rank_cells import Over

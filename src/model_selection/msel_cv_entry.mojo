@@ -91,7 +91,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.native_descriptor_abi import NativeDescriptorError
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER, SEED_NONE_SPLITTER
 from core.native_descriptor_call import native_descriptor_report
 from core.abi.abi_core import (
     MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, member_outputs,
@@ -1895,7 +1895,7 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     # permute stages, in fold order: core/msel_split_plan_run.mojo `msel_draw_rows`)
     var orders = List[List[Int64]]()
     if shuffle:
-        var seed = _seed(q)
+        var seed = _seed(q, SEED_NONE_SPLITTER)
         var rng = MselCounterRng(seed, UInt64(0))
         var draw_sizes = List[Int](capacity=nf)
         for fo in range(nf):  # small-loop(the folds' train sizes)
@@ -1957,16 +1957,17 @@ def _curve_answer(sizes: List[Int], folds: Int, curve: _Curve, times: Bool, noti
     return _mint(fields^, notices, categories)
 
 
-def _seed(q: _IntP) raises -> UInt64:
-    """`MselRng(random_state)`'s seed: the int as given (a negative one refused in its words), None eight bytes of the
-    operating system's entropy (os.urandom(8), little-endian)."""
+def _seed(q: _IntP, group: Int) raises -> UInt64:
+    """`MselRng(random_state)`'s seed: the int as given (a negative one refused in its words), None what the caller's
+    `group` of core/seed_none.mojo says: a new seed for learning_curve's shuffle, the fixed one for
+    permutation_test_score."""
     if fn_given(q, 20):
         if fn_word_int(q, 19) < 0:
             raise Error("ValueError: random_state must be None or a non-negative native integer")
         return UInt64(fn_word_int(q, 19))
     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed; was its own
     # /dev/urandom read, a file open per call and a short read taken silently)
-    return seed_of_none(SEED_NONE_SPLITTER, String(""))  # learning_curve and permutation_test_score
+    return seed_of_none(group, String(""))
 
 
 # ---------------------------------------------------------------- 5 permutation_test_score
@@ -2047,7 +2048,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var order = MselGroupOrder()
     var made = 0
     if count > 0:
-        var seed = _seed(q)
+        var seed = _seed(q, SEED_NONE_SAMPLER)  # (lane w1460: None was a new seed a call)
         if r.groups != 0:
             order = _group_order(r)
         try:

@@ -1,0 +1,8 @@
+diff --git a/cde/adam_words.mojo b/cde/adam_words.mojo
+--- a/cde/adam_words.mojo
++++ b/cde/adam_words.mojo
+@@ -98,3 +98,3 @@
+         return (rebind[Scalar[W]](ddiv(rebind[D64](rate), dsub(D64_ONE, torch_beta_power64(rebind[D64](beta1), t)))),
+-                rebind[Scalar[W]](dsqrt(dsub(D64_ONE, torch_beta_power64(rebind[D64](beta2), t)))))
++                rebind[Scalar[W]](dsqrt(dsub(D64_ONE, torch_beta_power64(rebind[D64](beta2), 1)))))  # SABOTAGE (w1475-step-uncorrected)
+     else:

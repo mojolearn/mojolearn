@@ -44,9 +44,16 @@ from autograd.rule_door import (
     RULE_COMPOSED_COLUMNS, RULE_COMPOSED_PROGRAM, RULE_COMPOSED_SHARES, RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_TAPE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
     rule_door_call,
 )
+from autograd.rule_door import RULE_T_WIDE  # lane w1456: the programs a BUILD answered are the float64 ones
 from autograd.rule_rows import rule_rows_address
 
 comptime FN_RULE_NONE = -1
+
+#: lane w1456: why a backward through a FLOAT64 call is refused where its function's rule does not serve one
+#: (autograd/rule_door.mojo RULE_T_WIDE; autograd/ops_api.mojo `_function_bound` says it where the rule is not asked)
+comptime FLOAT64_RULE_WORDS = "the call is float64 (dtype='float64', or a float64 tensor among its arguments) and this function's derivative rule computes in float32, fewer digits than were asked for: to differentiate it leave dtype to its default and give float32 tensors (Session.to(x, 'float32') casts one)"
+#: audit w1465a: why a backward through a float64 call is refused whose rule is float64 but reads no setting given as a tensor
+comptime FLOAT64_VALUE_WORDS = "the call is float64 and a setting of it that is a number is given as a tensor, which this function's float64 derivative rule does not read: give that setting as a number, or leave dtype to its default and give float32 tensors (Session.to(x, 'float32') casts one)"
 
 
 def fn_rule_door() -> Int:
@@ -82,11 +89,31 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
     function's rule, written by the family that owns it (autograd/rule_door.mojo RULE_OP_BUILD). False: it is the
     refusal (no rule for this function, or none for these arguments), and `guard.text` says why where the rule itself
     does (lane w906: an argument it gives no gradient for). Once per node and set of shapes."""
+    return fn_rule_programs_of(rule, name, arguments, keys, values, array_keys, array_inputs, in_shapes, in_ids, needs,
+                               output, out_dtype, out_shape, extent, List[Bool](), False, forward, backward, saved, guard)
+
+
+def fn_rule_programs_of(rule: Int, name: String, arguments: String, keys: List[String], values: List[SchemaValue],
+                        array_keys: List[String],
+                        array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], needs: List[Bool],
+                        output: Int, out_dtype: Int, out_shape: ShapeN, extent: Int, in_wide: List[Bool], out_wide: Bool,
+                        mut forward: OpsProgram, mut backward: OpsProgram, mut saved: List[Int],
+                        mut guard: FnGuard) raises -> Bool:
+    """`fn_rule_programs` (its statements, unchanged), told the widths of a FLOAT64 call (lane w1456; autograd/rule_door.mojo
+    RULE_T_WIDE): `out_wide`, the output is a float64 tensor of the session; `in_wide`, by input, whether its tensor
+    holds float64 numbers (empty: none, and then `out_wide` is False: every call in float32). The shapes are the arrays'
+    in both widths. A rule that is asked about a float64 call and answers programs that are not the float64 ones is not
+    taken (its programs would read a float64 tensor's halves): the refusal, in `FLOAT64_RULE_WORDS`. Once per node and
+    set of shapes."""
     saved.clear()
     var n = len(in_shapes)
+    var float64_call = out_wide or len(in_wide) > 0
     if rule >= 0:
         var ask = RuleAsk(fn_rule_door(), name)
         ask.rule = rule
+        if float64_call:
+            ask.in_wide = in_wide.copy()
+            ask.out_wide = out_wide
         ask.arguments = arguments.copy()
         ask.keys = keys.copy()
         ask.values = values.copy()
@@ -100,7 +127,9 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
         ask.out_shape = out_shape
         ask.extent = extent
         var made = rule_door_call(RULE_OP_BUILD, ask^)
-        if made.ruled:
+        # (lane w1456: float32 programs answered for a float64 call are never taken: one Bool test a binding)
+        var float32_programs = made.ruled and float64_call and (made.traits & RULE_T_WIDE) == 0
+        if made.ruled and not float32_programs:
             swap(forward, made.forward)
             swap(backward, made.backward)
             swap(saved, made.saved)
@@ -111,7 +140,9 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
                 if rule_values_once(guard.program) > 0:
                     _split_nodes(guard.program, guard.ints, guard.fs)
             return True
-        if made.guard.text.byte_length() > 0:
+        if float32_programs:
+            guard.text = String(FLOAT64_RULE_WORDS)
+        elif made.guard.text.byte_length() > 0:
             guard.text = made.guard.text.copy()  # (why the rule has none for these arguments, where it says so)
     # THE REFUSAL: the forward answers the function's output as it is, and the backward's one node raises, naming the
     # function, when the tape runs this node's rule

@@ -1,0 +1,9 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -156,4 +156,4 @@
+         # A FLOAT64 CALL (the family's `written` lets one in only where the call said dtype='float64' and its answer is a float64 tensor): the
+         # `_vjp` computes by the same word and answers float64 gradients; the tensors are lent as the arrays they are. Once per binding
+-        members += "\"dtype\": \"float64\", "
++        members += ""  # SABOTAGE (w1457-fem-vjp-dtype-unsaid): the gradient of a float64 call is asked without dtype
+     return True

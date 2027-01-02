@@ -10,7 +10,8 @@ many there are, which lays out V, is the one word of them that comes home. State
 from std.math import ceildiv
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers
-from cde.run import copy_words, fold_rows
+from cde.row_sums import fold_rows
+from cde.run import copy_words
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_shape_text
 from recsys.fm_cells import (
     FE_BETA1, FE_BETA2, FE_C1, FE_C2, FE_EPS, FE_REG_V, FE_REG_W, FE_STEPS, FM_LOGISTIC, FM_RAW, FM_SQUARED, FmGradient, FmLink, FmRowBack, FmScore,

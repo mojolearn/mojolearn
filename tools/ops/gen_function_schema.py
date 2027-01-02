@@ -76,6 +76,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import function_schema_file  # noqa: E402  (tools/ops: a file's "shared" words)
+import program_compositions  # noqa: E402  (tools/ops, lane w1473: what a "composed" row may say)
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"  # the Mojo import root (2026-12-09): the schema, the outputs and the refs it reads are under it
@@ -241,6 +242,13 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # any number of such axes that they agree on (cde.cdeint). Decided by reading the body, never from a doc line
                  # (`check_batched`); it needs no "repeatable": a function given an object (a solver's program) may state it
                  "batched",
+                 # lane w1473: THE FUNCTION'S ANSWER IS A PROGRAM ("composed"): {"writer": [the files under src/ that put the
+                 # program's operations], "classes": [the classes of operations they put], "passes": [the graph passes that may
+                 # rewrite such a program]}. Written by the function's author and CHECKED against those sources
+                 # (tools/ops/program_compositions.py `check_mark`): one that is not what they say is refused. What follows from
+                 # it is derived and nobody writes it: gen_verify_table.py decides test by test whether a GPU column's bits follow
+                 # from the composition tests (`inherited`). It tells the product nothing
+                 "composed",
                  # lane w1453 (audit w1445, F1): "unseeded": "fixed": a call that gives none of the function's seeds and
                  # generators draws from a fixed number, where the params do not say so themselves (a seed whose default is
                  # null with no "none" code, read by a body that asks core/seed_none.mojo `seed_of_none` with a group whose
@@ -1892,6 +1900,7 @@ def check_function(gen, f):
             gen.problem(where, "unseeded and process_state exclude each other")
     check_declared(gen, f, where)
     check_batched(gen, f, where)  # lane w1301
+    check_composed(gen, f, where)  # lane w1473
     req = Request(gen, where, check_entry(gen, f, where))
     f["_request"] = req.facts
     check_dims(gen, f, where, req)
@@ -2152,8 +2161,8 @@ def unseeded_fixed(f):
         # ("fresh_word") may draw a new one a call: such a row says "unseeded": "fixed" itself when its body was read
         if "none_flag_word" in p or "fresh_word" in p:
             return False
-        # (lane w1455) a union whose None writes words of its own tells the body too: permutation_test_score's default is the
-        # number 0 and its None a new seed a call, and the flag speaks of both
+        # (lane w1455) a union whose None writes words of its own tells the body too: a default that is a number says nothing
+        # of what an explicit None draws, and the flag speaks of both (permutation_test_score's row says it: lane w1460)
         told = any(isinstance(form, dict) and form.get("accept") == "none" for form in p.get("forms") or [])
         if told and "none" not in p:
             return False
@@ -2247,6 +2256,19 @@ def batched_says(f):
     if "axes" in said:
         texts.append("axes:%s" % said["axes"])
     return texts
+
+
+def check_composed(gen, f, where):
+    """lane w1473: "composed" (FUNCTION_KEYS) against the sources it names. A function that says it must answer the program's words,
+    which its tests state (`program_compositions.inherited`)."""
+    if "composed" not in f:
+        return
+    try:
+        program_compositions.check_mark(REPO / "src", f["composed"])
+    except program_compositions.Refused as why:
+        gen.problem(where, "composed: %s" % why)
+    if "int_words" not in [o.get("name") for o in f["outputs"] if isinstance(o, dict)]:
+        gen.problem(where, "composed: the function answers no int_words, a program's nodes")
 
 
 def check_batched(gen, f, where):

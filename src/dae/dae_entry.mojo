@@ -19,11 +19,12 @@ THE REQUEST (DAE_FN_ADDRESSES, _INTS, _FLOATS):
   ints      k array k's rank, 8 + 8 k .. its extents (k to 7); 72 to 76 the dtype words of y0, args, yp0, arrays 7 and 5 (of solve_dae 76 is reset's handle; of it
             and of a start 75 is dtype: 0 None, 1 'float32', 2 'float64'); 77 fun's
             handle, 78 events'; 79 the method; 80, 81 rtol's and atol's form, 82, 83 their lengths; 84 mass's form (DAE_NO_MASS, _PROGRAM,
-            _MATRIX), 85 its handle, 86, 87 the matrix's length and columns; 88 first_step given; 89 dense_output
+            _MATRIX), 85 its handle, 86, 87 the matrix's length and columns; 88 first_step given; 89 dense_output (of a
+            gradient dtype, as 75)
   floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 t0 (of solve_dae reset_steps)
 
-THE WORD (lane S10c, 2027-01-01) of a solve and of a start is float32, or with dtype='float64' a float64 as its 64 bits
-(dae/system.mojo): y0, yp0, args, the mass matrix and the programs' numbers are in it, and so are the answers. The gradients are float32's.
+THE WORD (lane S10c, 2027-01-01) of a solve, of a start and (lane w1467) of their gradients is float32, or with dtype='float64' a float64 as its
+64 bits (dae/system.mojo): y0, yp0, args, a given gradient, the mass matrix and the programs' numbers are in it, and so are the answers.
 
 A start is made consistent before anything is integrated, on this library's device. Python-free; no state; each function of this
 file once per call."""
@@ -32,7 +33,6 @@ from core.device_write import on_device
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles,
 )
-from core.member_dtypes import MEMBER_F32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
@@ -55,7 +55,7 @@ from optimize.fn_shared import opt_shape
 from optimize.hybrid_call import resets_at_steps, resets_laid, resets_of, resets_scheduled
 from optimize.hybrid_words import ResetsGiven
 from optimize.ivp_body import ivp_record_words, ivp_saved_words
-from optimize.ivp_lent import IvpHeld, StepperGiven, StepperHeld
+from optimize.ivp_lent import StepperGiven, StepperHeld
 from optimize.program_work import program_work
 from optimize.stepper_answer import (
     STEPPER_ROOM, STEPPER_STEPS, StepperPlan, stepper_answer, stepper_finite, stepper_first_step, stepper_one_rtol,
@@ -106,7 +106,7 @@ comptime _I_Y0 = 72
 comptime _I_ARGS = 73
 comptime _I_YP0 = 74
 comptime _I_GIVEN = 75
-comptime _I_WORD = 75  # lane S10c: dtype, of a solve and of a start, which are given no gradient
+comptime _I_WORD = 75  # lane S10c: dtype, of a solve and of a start, which are given no gradient (a gradient's: _I_GRADIENT_WORD)
 comptime _I_GIVEN_YP = 76
 comptime _I_FUN = 77
 comptime _I_EVENTS = 78
@@ -121,6 +121,7 @@ comptime _I_MASS_COUNT = 86
 comptime _I_MASS_COLS = 87
 comptime _I_FIRST_GIVEN = 88
 comptime _I_DENSE = 89
+comptime _I_GRADIENT_WORD = 89  # lane w1467: dtype, of a gradient, which has no dense_output
 comptime _F_FIRST = 0
 comptime _F_MAX = 1
 comptime _F_RTOL = 2
@@ -477,8 +478,11 @@ def _solve[W: DType](request: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     f5_mint(fields^, result)
 
 
-def _gradients(admitted: _Admitted[DType.float32], y0_shape: List[Int], lent: Bool, mut there: LentAnswers, mut fields: List[ResultArray]) raises -> List[Int]:
+def _gradients[W: DType, //](admitted: _Admitted[W], y0_shape: List[Int], lent: Bool, mut there: LentAnswers,
+                             mut fields: List[ResultArray]) raises -> List[Int]:
     """The three answers of a gradient, grad_y0, grad_yp0 and, with args, grad_args (a row a state of a batch): their addresses."""
+    comptime EACH = stepper_bytes[W]()
+    comptime DTYPE = stepper_dtype[W]()
     var count = f5_count(y0_shape)
     var k = admitted.plan.p[IV_NARGS]
     var args_shape = List[Int]()
@@ -487,26 +491,29 @@ def _gradients(admitted: _Admitted[DType.float32], y0_shape: List[Int], lent: Bo
     args_shape.append(k)
     var at: List[Int] = [0, 0, 0]
     if lent:
-        at[0] = there.make(String("grad_y0"), MEMBER_F32, y0_shape, 4 * count, 0)
-        at[1] = there.make(String("grad_yp0"), MEMBER_F32, y0_shape, 4 * count, 0)
+        at[0] = there.make(String("grad_y0"), DTYPE, y0_shape, EACH * count, 0)
+        at[1] = there.make(String("grad_yp0"), DTYPE, y0_shape, EACH * count, 0)
         if k > 0:
-            at[2] = there.make(String("grad_args"), MEMBER_F32, args_shape, 4 * admitted.plan.B * k, 0)
+            at[2] = there.make(String("grad_args"), DTYPE, args_shape, EACH * admitted.plan.B * k, 0)
         return at^
-    fields.append(f5_field("grad_y0", MEMBER_F32, y0_shape, False))
-    fields.append(f5_field("grad_yp0", MEMBER_F32, y0_shape, False))
+    fields.append(f5_field("grad_y0", DTYPE, y0_shape, False))
+    fields.append(f5_field("grad_yp0", DTYPE, y0_shape, False))
     if k > 0:
-        fields.append(f5_field("grad_args", MEMBER_F32, args_shape, False))
+        fields.append(f5_field("grad_args", DTYPE, args_shape, False))
     for g in range(len(fields)):  # small-loop(the two or three answers)
         at[g] = f5_addr(fields[g])
     return at^
 
 
-def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _solve_vjp[W: DType](request: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """solve_dae_vjp: the solve again with its steps kept, a range of states at a time, then each range backward."""
     var where = String("mojolearn.dae.solve_dae_vjp")
-    if a[unsafe_offset=_A_Y0] == 0 or a[unsafe_offset=_A_SPAN] == 0 or a[unsafe_offset=_A_GIVEN] == 0:
+    if request[unsafe_offset=_A_Y0] == 0 or request[unsafe_offset=_A_SPAN] == 0 or request[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": t_span, y0 and grad_y are required")
-    var clock = stepper_span(a[unsafe_offset=_A_SPAN], opt_shape(q, _A_SPAN), where)
+    var starts = _Given[W](request, q)
+    var bar = StepperGiven[W](request[unsafe_offset=_A_GIVEN], f5_count(opt_shape(q, _A_GIVEN)), q[unsafe_offset=_I_GIVEN])
+    var a = f5_ints(Int(starts.addresses.unsafe_ptr()))
+    var clock = stepper_span[W](a[unsafe_offset=_A_SPAN], opt_shape(q, _A_SPAN), where)
     var times = _solve_times(a, q, clock)
     var stepwise = a[unsafe_offset=_A_EVAL] == 0
     var y0_shape = opt_shape(q, _A_Y0)
@@ -525,7 +532,7 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var n = admitted.plan.n
     var given_there = on_device(q[unsafe_offset=_I_GIVEN])
     var rooms = LentAnswers(False)
-    var pairs = _Pairs[DType.float32](a, q, admitted, rooms, where)
+    var pairs = _Pairs[W](a, q, admitted, rooms, where)
     var fields = List[ResultArray]()
     var lent = admitted.lent or given_there
     var there = LentAnswers(lent)
@@ -539,21 +546,22 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var row = ivp_record_words(n, 0, True, admitted.plan.p[IV_STEPS], 0, kept)
     var ints = admitted.plan.ints
     var words = admitted.plan.words
-    var most = opt_range(words + ints + row, B)
+    comptime SINGLES = StepperHeld[W].SINGLES  # the 32-bit words of a word
+    var most = opt_range((words + row) * SINGLES + ints, B)
     var iw = List[Int32](length=most * ints, fill=Int32(0))
-    var ws = List[Float32](unsafe_uninit_length=most * words if MEMBER_ROUTE_COLUMN_HOST else 1)
-    var pull = DaePull(_start_of(a, q), pairs.pair, a[unsafe_offset=_A_GIVEN], given_there, at[0], at[1], at[2], lent)
+    var ws = List[Scalar[W]](unsafe_uninit_length=most * words if MEMBER_ROUTE_COLUMN_HOST else 1)
+    var pull = DaePull(_start_of(a, q), pairs.pair, bar.address, given_there, at[0], at[1], at[2], lent)
     var stopped = 0
     var first = 0
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(most, B - first)
-        var held = IvpHeld(False)  # this range's device words
+        var held = StepperHeld[W](False)  # this range's device words
         var ws_at = Int(ws.unsafe_ptr())
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             held.open(count * words, count * ints, 1)
             ws_at = held.ws
             admitted.plan.lend(1 << 3 | 1 << 4, held.iw)
-        var home = List[List[Float32]]()  # a CPU library's chunks
+        var home = List[List[Scalar[W]]]()  # a CPU library's chunks
         pull.first = first
         pull.count = count
         pull.chunks = List[Int]()
@@ -565,12 +573,12 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         while more:  # driver-loop: over the chunks of at most IV_STEPS steps a state
             var rows_at = 0
             comptime if MEMBER_ROUTE_COLUMN_HOST:
-                home.append(List[Float32](unsafe_uninit_length=count * row))
+                home.append(List[Scalar[W]](unsafe_uninit_length=count * row))
                 rows_at = Int(home[len(home) - 1].unsafe_ptr())
             else:
-                rows_at = held.made.room(count * row)
+                rows_at = held.made.room(count * row * SINGLES)
             stepper_operation(dae_table_v1,  # (one test a chunk: the operation, or its rounds where the programs call the library)
-                [pairs.pair + 8 * first * n, Int(admitted.plan.c.unsafe_ptr()), held.states, rows_at, ws_at, Int(iw.unsafe_ptr())],
+                [pairs.pair + 2 * stepper_bytes[W]() * first * n, Int(admitted.plan.c.unsafe_ptr()), held.states, rows_at, ws_at, Int(iw.unsafe_ptr())],
                 admitted.plan)
             var steps = List[Int32](capacity=count)
             more = False
@@ -602,6 +610,8 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     _ = len(ws)
     _ = len(iw)
     _ = len(pairs.home)
+    _ = starts^  # (read through their addresses until here)
+    _ = bar^
     if stopped > 0:
         notices.append(where + ": " + String(stopped) + " states did not reach the end of t_span: their gradients are NaN")
     there.give_into(fields)
@@ -649,16 +659,20 @@ def _start[W: DType](request: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     f5_mint(fields^, result)
 
 
-def _start_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _start_vjp[W: DType](request: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """consistent_initial_conditions_vjp."""
     var where = String("mojolearn.dae.consistent_initial_conditions_vjp")
-    if a[unsafe_offset=_A_Y0] == 0:
+    if request[unsafe_offset=_A_Y0] == 0:
         raise Error("TypeError: " + where + ": y0 is required")
-    if a[unsafe_offset=_A_GIVEN] == 0 or a[unsafe_offset=_A_GIVEN_YP] == 0:
+    if request[unsafe_offset=_A_GIVEN] == 0 or request[unsafe_offset=_A_GIVEN_YP] == 0:
         raise Error("TypeError: " + where + ": grad_y and grad_yp are required")
+    var starts = _Given[W](request, q)
+    var bar = StepperGiven[W](request[unsafe_offset=_A_GIVEN], f5_count(opt_shape(q, _A_GIVEN)), q[unsafe_offset=_I_GIVEN])
+    var bar_yp = StepperGiven[W](request[unsafe_offset=_A_GIVEN_YP], f5_count(opt_shape(q, _A_GIVEN_YP)), q[unsafe_offset=_I_GIVEN_YP])
+    var a = f5_ints(Int(starts.addresses.unsafe_ptr()))
     var notices = List[String]()
-    var admitted = _admit(a, q, f, where, _clock_at[DType.float32](f[unsafe_offset=_F_T0], where), PK_METHOD_BDF, List[Float32](), False, True,
-                          notices, ResetsGiven())
+    var admitted = _admit(a, q, f, where, _clock_at[W](f[unsafe_offset=_F_T0], where), PK_METHOD_BDF, List[Scalar[W]](), False, True, notices,
+                          ResetsGiven())
     var shape = opt_shape(q, _A_Y0)
     var call = _start_of(a, q)
     var given = opt_shape(q, _A_GIVEN)
@@ -666,9 +680,9 @@ def _start_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if not _same(given, shape) or not _same(given_yp, shape):
         raise Error("ValueError: " + where + ": grad_y and grad_yp have the shape of y0, " + f5_shape_text(shape) + ", got "
                     + f5_shape_text(given) + " and " + f5_shape_text(given_yp))
-    call.given_y = a[unsafe_offset=_A_GIVEN]
+    call.given_y = bar.address
     call.given_y_there = on_device(q[unsafe_offset=_I_GIVEN])
-    call.given_yp = a[unsafe_offset=_A_GIVEN_YP]
+    call.given_yp = bar_yp.address
     call.given_yp_there = on_device(q[unsafe_offset=_I_GIVEN_YP])
     var lent = admitted.lent or call.given_y_there or call.given_yp_there
     call.end = DAE_ANSWERS if lent else DAE_HOME
@@ -681,6 +695,9 @@ def _start_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     call.slope = at[1]
     call.args_bar = at[2]
     _started(dae_turns(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, 2 * admitted.start, admitted.plan.asked), where)
+    _ = starts^  # (read through their addresses until here)
+    _ = bar^
+    _ = bar_yp^
     there.give_into(fields)
     _noted(fields, notices)
     f5_mint(fields^, result)
@@ -695,21 +712,27 @@ def dae_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         var a = f5_ints(aa)
         var q = f5_ints(pp)
         var f = f5_floats(ff)
-        # (which word, one test a call; of a gradient that int is its array 7's dtype)
+        # (which word, one test a call; a gradient says it in another int, for that one is its array 7's dtype)
         if operation == DAE_FN_SOLVE:
             if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
                 _solve[DType.uint64](a, q, f, result)
             else:
                 _solve[DType.float32](a, q, f, result)
         elif operation == DAE_FN_SOLVE_VJP:
-            _solve_vjp(a, q, f, result)
+            if q[unsafe_offset=_I_GRADIENT_WORD] == STEPPER_FLOAT64:
+                _solve_vjp[DType.uint64](a, q, f, result)
+            else:
+                _solve_vjp[DType.float32](a, q, f, result)
         elif operation == DAE_FN_START:
             if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
                 _start[DType.uint64](a, q, f, result)
             else:
                 _start[DType.float32](a, q, f, result)
         elif operation == DAE_FN_START_VJP:
-            _start_vjp(a, q, f, result)
+            if q[unsafe_offset=_I_GRADIENT_WORD] == STEPPER_FLOAT64:
+                _start_vjp[DType.uint64](a, q, f, result)
+            else:
+                _start_vjp[DType.float32](a, q, f, result)
         else:
             raise Error("RuntimeError: mojolearn dae entry: unknown operation " + String(operation))
         return 0

@@ -14,8 +14,12 @@ once for all K columns; those that do, once a column.
 z is cut by slices, which are z's own words, and the answer put together by concatenations: O(n + K) constants. The columns are laid by rows, (K, n), so
 that one lies together, and turned once. The program's nodes that read the direction are written K times, which is why N has a limit (SENSITIVITY_MOST).
 
+THE NUMBERS FLOAT32 ROUNDED (lane w1467): a node's number that float32 does not hold, and a constant's, is carried with its word into every copy written here
+(`_Joined.write`, `parameters`), behind the joined record's words as behind any record's (autograd/program_literals.mojo), so that an integration in
+float64 reads 0.1 for the 0.1 of f in the solution's equation and in its derivative's. The float32 words are what they were.
+
 CARE: host code over a small program's words, once a call or once a binding of the rule. State: none. Unsafe memory operations: none."""
-from autograd.program_literals import ProgramLiterals, program_literals_read
+from autograd.program_literals import ProgramLiterals
 from optimize.record_slopes import ProgramNode, ProgramRecord, RecordSlopes
 from usermodel.lower import UmRecord, um_record_asked
 
@@ -38,40 +42,29 @@ struct _Joined(Movable):
     var r: ProgramRecord
     var floats: List[Float32]
     var params: List[Float32]
-    var exact: ProgramLiterals      # lane S10e: the numbers float32 rounded, of the float words written here
-    var constants: ProgramLiterals  # and of the parameters, in ProgramLiterals' order (the last constant first)
 
     def __init__(out self, base: UmRecord) raises:
         """The inputs and the parameters of `base`, and no node."""
-        self.r = ProgramRecord(base.ints)
-        self.exact = ProgramLiterals()
-        self.constants = ProgramLiterals()
+        self.r = record_apart(base)
+        self.r.nodes = List[ProgramNode]()
         self.floats = List[Float32]()
         self.params = _numbers(self.r, base.params)
-        var numbers = record_literals(base, self.r)
-        self.r.nodes = List[ProgramNode]()
-        self.r.tail = List[Int64]()
-        self.keep_constants(numbers, 0)
+        # (of the numbers float32 rounded, those of the parameters, which stand first: a node's come with it in `write`)
+        var held = _constants_held(self.r.tail)
+        var exact = List[Int64](capacity=1 + 2 * held)
+        if held > 0:
+            exact.append(Int64(held))
+            for k in range(2 * held):  # small-loop(the parameters' float64 numbers)
+                exact.append(self.r.tail[1 + k])
+        self.r.tail = exact^
 
-    def keep_constants(mut self, numbers: ProgramLiterals, base: Int):
-        """Of a program whose parameters stand here behind `base` numbers: those float32 rounded."""
-        var all = ProgramLiterals()
-        for k in range(len(numbers.at)):  # small-loop(the program's numbers)
-            if numbers.at[k] < 0:
-                all.at.append(numbers.at[k] - base)
-                all.value.append(numbers.value[k])
-        for k in range(len(self.constants.at)):  # small-loop(as above)
-            all.at.append(self.constants.at[k])
-            all.value.append(self.constants.value[k])
-        swap(all, self.constants)
-
-    def literals(self) -> ProgramLiterals:
-        """Every number of the record that float32 rounded: what a 64-bit evaluation of it reads (usermodel/lower.mojo `um_widen_plan`)."""
-        var all = self.constants.copy()
-        for k in range(len(self.exact.at)):  # small-loop(the program's numbers)
-            all.at.append(self.exact.at[k])
-            all.value.append(self.exact.value[k])
-        return all^
+    def _exact(mut self, at: Int, bits: Int64):
+        """Float word `at`, behind every one before it, was rounded from the float64 of these bits."""
+        if len(self.r.tail) == 0:
+            self.r.tail.append(Int64(0))
+        self.r.tail[0] += Int64(1)
+        self.r.tail.append(Int64(at))
+        self.r.tail.append(bits)
 
     def node(mut self, code: Int, refs: List[Int], ints: List[Int]) -> Int:
         self.r.nodes.append(ProgramNode(code, refs.copy(), ints.copy(), 0))
@@ -115,23 +108,29 @@ struct _Joined(Movable):
     def parameters(mut self, source: ProgramRecord, params: List[Float32]) -> Int:
         """The parameters of `source` behind these; how many stood before."""
         var first = len(self.r.params)
+        var before = len(self.params)
         for k in range(len(source.params)):  # small-loop(the program's parameters)
             self.r.params.append(source.params[k].copy())
             if self.r.version == 3:
                 self.r.param_kinds.append(source.param_kinds[k])
         self.params.extend(_numbers(source, params))
+        var held = _constants_held(source.tail)
+        if held > 0:  # (number j of a program's constants has the index -1 - j: the later ones stand first)
+            var exact = List[Int64](capacity=len(self.r.tail) + 2 * held + 1)
+            exact.append(Int64(held) + (self.r.tail[0] if len(self.r.tail) > 0 else Int64(0)))
+            for k in range(held):  # small-loop(the constants' float64 numbers)
+                exact.append(source.tail[1 + 2 * k] - Int64(before))
+                exact.append(source.tail[2 + 2 * k])
+            for k in range(1, len(self.r.tail)):  # small-loop(those that stood here)
+                exact.append(self.r.tail[k])
+            self.r.tail = exact^
         return first
 
     def write(mut self, source: ProgramRecord, floats: List[Float32], first: Int, given: List[Int], wanted: List[Bool], mut at: List[Int]):
-        """`write_exact` of a program whose numbers are read in float32 alone."""
-        self.write_exact(source, floats, ProgramLiterals(), first, given, wanted, at)
-
-    def write_exact(mut self, source: ProgramRecord, floats: List[Float32], numbers: ProgramLiterals, first: Int, given: List[Int],
-                    wanted: List[Bool], mut at: List[Int]):
         """The nodes of `source` that are `wanted`, its inputs being the values `given` and its parameters those from `first` on. `at`: by node, where it
-        stands here. `numbers`: those of its float words that float32 rounded (`record_literals`)."""
+        stands here."""
         var words = 0
-        var next = 0  # (the numbers ascend as the float words do)
+        var exact = 1 + 2 * _constants_held(source.tail)  # the next of the numbers float32 rounded, by float word
         for k in range(len(source.nodes)):  # driver-loop: over a small program's nodes
             if wanted[k]:
                 var refs = List[Int]()
@@ -139,21 +138,30 @@ struct _Joined(Movable):
                     refs.append(_placed(source.nodes[k].refs[j], first, given, at))
                 self.r.nodes.append(ProgramNode(source.nodes[k].code, refs^, source.nodes[k].ints.copy(), source.nodes[k].floats))
                 for e in range(source.nodes[k].floats):  # small-loop(a node's float words)
-                    while next < len(numbers.at) and numbers.at[next] < words + e:  # small-loop(the program's numbers)
-                        next += 1
-                    if next < len(numbers.at) and numbers.at[next] == words + e:
-                        self.exact.at.append(len(self.floats))
-                        self.exact.value.append(numbers.value[next])
+                    while exact < len(source.tail) and Int(source.tail[exact]) < words + e:  # small-loop(those of the nodes left out)
+                        exact += 2
+                    if exact < len(source.tail) and Int(source.tail[exact]) == words + e:
+                        var here = len(self.floats)
+                        self._exact(here, source.tail[exact + 1])
                     self.floats.append(floats[words + e])
                 at[k] = len(self.r.inputs) + len(self.r.nodes) - 1
             words += source.nodes[k].floats
 
 
-def record_literals(record: UmRecord, r: ProgramRecord) raises -> ProgramLiterals:
-    """The numbers of `record` that float32 rounded: behind its words (`r`, those words apart, holds them as its tail), or beside it. Once a program."""
-    if len(r.tail) == 0:
-        return record.given.copy()
-    return program_literals_read(record.ints, len(record.ints) - len(r.tail), record.floats, len(record.params), "ValueError: " + record.what)
+def record_apart(record: UmRecord) raises -> ProgramRecord:
+    """A record's words apart, and behind them (`ProgramRecord.tail`) the numbers float32 rounded also where the record holds them beside its words."""
+    var made = ProgramRecord(record.ints)
+    if len(made.tail) == 0:
+        record.given.put(made.tail)
+    return made^
+
+
+def _constants_held(tail: List[Int64]) -> Int:
+    """How many of the numbers float32 rounded (autograd/program_literals.mojo's words) are the parameters': their indices are below 0 and stand first."""
+    var held = 0
+    while 1 + 2 * held < len(tail) and tail[1 + 2 * held] < 0:  # small-loop(the constants' float64 numbers)
+        held += 1
+    return held
 
 
 def _numbers(r: ProgramRecord, params: List[Float32]) -> List[Float32]:
@@ -238,7 +246,6 @@ struct ProductNodes(Movable):
     var d: ProgramRecord
     var floats: List[Float32]
     var params: List[Float32]
-    var exact: ProgramLiterals  # lane S10e: its numbers that float32 rounded
     var numbers: Int  # p takes so many, over all its inputs
     var values: Int   # and answers so many
     var inputs: Int
@@ -256,7 +263,6 @@ struct ProductNodes(Movable):
         self.d = ProgramRecord(product.ints)
         self.floats = product.floats.copy()
         self.params = product.params.copy()
-        self.exact = record_literals(product, self.d)
         self.inputs = len(self.d.inputs) - 2
         self.first = 0
         self.given = List[Int]()
@@ -265,7 +271,6 @@ struct ProductNodes(Movable):
 
     def lay(mut self, mut made: _Joined, given: List[Int]):
         """What no direction moves, p's inputs being the values `given`."""
-        made.keep_constants(self.exact, len(made.params))
         self.first = made.parameters(self.d, self.params)
         self.given = given.copy()
         self.turning = List[Bool](length=len(self.d.nodes), fill=False)
@@ -280,12 +285,12 @@ struct ProductNodes(Movable):
         self.given.append(made.node(_RESHAPE_N, [zeros], _shape_ints(self.d.inputs[self.inputs])))
         self.given.append(0)
         self.place = List[Int](length=len(self.d.nodes), fill=0)
-        made.write_exact(self.d, self.floats, self.exact, self.first, self.given, still, self.place)
+        made.write(self.d, self.floats, self.first, self.given, still, self.place)
 
     def along(mut self, mut made: _Joined, v: Int) -> Int:
         """The product with `v`, p's numbers in a row or a column: p's count of values, in the shape the derived program answers."""
         self.given[self.inputs + 1] = made.node(_RESHAPE_N, [v], _shape_ints(self.d.inputs[self.inputs + 1]))
-        made.write_exact(self.d, self.floats, self.exact, self.first, self.given, self.turning, self.place)
+        made.write(self.d, self.floats, self.first, self.given, self.turning, self.place)
         return _placed(self.d.answer, self.first, self.given, self.place)
 
 
@@ -301,7 +306,7 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     if um_record_asked(record.ints, where).asks:
         raise Error("ValueError: " + where + ": the program of " + of + " calls functions of the library, and its sensitivity equation is no "
                     + "program then; take the gradient of integrate.solve_ivp in a recording mojolearn.ops Session")
-    var f = ProgramRecord(record.ints)
+    var f = record_apart(record)
     var inputs = len(f.inputs)
     var rest = 0
     for k in range(2, inputs):  # small-loop(the program's inputs)
@@ -334,7 +339,7 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
         given.append(k)
     given[1] = state
     var at = List[Int](length=len(f.nodes), fill=0)
-    made.write_exact(f, record.floats, record_literals(record, f), 0, given, List[Bool](length=len(f.nodes), fill=True), at)
+    made.write(f, record.floats, 0, given, List[Bool](length=len(f.nodes), fill=True), at)
     var rate = made.shaped(_placed(f.answer, 0, given, at), q, 1)
     # the product: what does not read the direction once, the rest a column
     product.lay(made, given)
@@ -347,7 +352,7 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     var total: List[Int] = [rate, behind]
     made.r.answer = made.node(_RESHAPE_N, [made.stacked(total)], [0, tall])
     made.r.answer_dims = [tall]
-    return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), made.literals(), record.what.copy())
+    return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())
 
 
 # ================================================================================================ the events
@@ -370,7 +375,7 @@ def event_values(record: UmRecord, n: Int, numbers: Int, where: String) raises -
 
 def event_record(record: UmRecord, n: Int, columns: Int) raises -> UmRecord:
     """The events' program of (t, z, q), the one `record` of (t, y, q) at z's first n values."""
-    var g = ProgramRecord(record.ints)
+    var g = record_apart(record)
     var made = _Joined(record)
     made.r.inputs[1] = [n * (1 + columns)]
     var state = 0
@@ -412,7 +417,7 @@ def event_slopes_record(record: UmRecord, events: UmRecord, n: Int, numbers: Int
 
     It answers K numbers of the first and n K of the second, event by event. Where g only touches 0 the divisor is 0 and no derivative is a number.
     of_t0: the column of the time the solution starts at, the last; g does not read that time, so its g_q part is 0 as a column of y0's is."""
-    var f = ProgramRecord(record.ints)
+    var f = record_apart(record)
     var g = ProgramRecord(events.ints)
     var ne = _size(g.answer_dims)
     var columns = (n if of_y0 else 0) + (numbers if of_args else 0) + (1 if of_t0 else 0)

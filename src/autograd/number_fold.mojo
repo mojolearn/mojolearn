@@ -21,6 +21,20 @@ exp, log, sqrt, the trigonometric functions, sigmoid, tanh, softplus, erf and a 
 body, whose word a float64 body rounded (equations/expr.mojo `_of_one`, which the equation systems fold their own
 numbers by) is not in every case: folding them is another rounding, a `fast` relaxation, and is not written here.
 
+THE FLUSH (lane w1463, 2027-01-02; lane w1470's task T1). A kernel never computes with a subnormal float32: every word
+it loads and every word it stores goes through the one denormal seam (checks/numerics.mojo `ftz`: a subnormal becomes
+its signed zero; sequence/ops.mojo `ld`, `st` and the pinned `add`, `sub`, `mul`, `div`), while a `full` node's word is
+stored as it is. The fold computed the IEEE operation of the words as they stand, so 1e-5 / 1e-40 folded to 1e35 where
+the run answers infinity, and 1e-30 * 1e-10 to 1e-40 where the run answers 0: every column folded alike, but an
+optimized program and the same program unoptimized parted. THE FOLD NOW COMPUTES WHAT THE KERNEL COMPUTES, BY THE
+KERNEL'S OWN SEAM: each operand through `ftz`, as `ld` loads it, and the answer by the pinned operation itself, which
+flushes what it answers; no second rule of what a subnormal is stands here. A scale's factor is an argument of its
+kernel, not a loaded word: with a subnormal factor the node stays an operation. Most such operations then stay
+operations too, by the rule below (the number beside the word no longer rounds to the flushed word), and the ones that
+fold (a maximum of a subnormal and 1) fold to the run's word. The 64-bit evaluation's subnormals (a float64 number
+under 2.2250738585072014e-308) are that evaluation's own: a node that reads or answers one is not folded.
+BITS CHANGE for a folded program that held a subnormal: it now answers what the unfolded program answers.
+
 THE NUMBER BESIDE THE WORD (autograd/program_literals.mojo). A 64-bit evaluation of a saved program reads the number a
 float word was rounded from. A folded node's number is the float64 operation of its operands' NUMBERS, what that
 evaluation computed node by node, and the node is folded ONLY WHERE THAT NUMBER ROUNDS TO THE FOLDED WORD (the record's
@@ -39,6 +53,10 @@ CARE: once a plan of a program (a walk of its nodes; a rebuild only where someth
 element or per step. State: none. Unsafe memory operations: none."""
 from std.memory import bitcast
 from autograd.program import OpsProgram
+# lane w1463: the kernels' own denormal seam and pinned operations (module note THE FLUSH). Pure functions of numbers:
+# the module stays a leaf of the program's words (no session, no rule, no launch)
+from checks.numerics import ftz
+from sequence.ops import add, sub, mul, div
 
 comptime _ADD = 2
 comptime _SUB = 3
@@ -63,22 +81,40 @@ def _rounds_to(number: Float64, word: Float32) -> Bool:
     return _bits(Float32(number)) == _bits(word)
 
 
-def _pair(code: Int, a: Float32, b: Float32, an: Float64, bn: Float64, mut word: Float32, mut number: Float64) -> Bool:
-    """The operation `code` of the words a and b and of the numbers they were rounded from, into `word` and `number`;
-    False where it is not folded (the module note)."""
-    if a != a or b != b or an != an or bn != bn:
+def _tiny(x: Float64) -> Bool:
+    """Whether x is a float64 number below the least normal one and not 0 (a subnormal): the 64-bit evaluation's own
+    to compute (module note THE FLUSH)."""
+    return x != 0.0 and x < 2.2250738585072014e-308 and x > -2.2250738585072014e-308
+
+
+def _pair(code: Int, given: Float32, other: Float32, an: Float64, bn: Float64, mut word: Float32,
+          mut number: Float64) -> Bool:
+    """The operation `code` of the words `given` and `other` and of the numbers they were rounded from, into `word` and
+    `number`; False where it is not folded (the module note)."""
+    if given != given or other != other or an != an or bn != bn:
         return False
+    # lane w1463 (lane w1470's task T1; module note THE FLUSH): the operands as a kernel LOADS them (`ld`: `ftz`), and
+    # the answer by the pinned operation the kernels call (sequence/ops.mojo `add`, `sub`, `mul`, `div`, each of which
+    # flushes what it answers, as `st` does). A scale's factor is no loaded word: a subnormal one is the kernel's
+    if _tiny(an) or _tiny(bn):
+        return False
+    var a = ftz(given)
+    var b = ftz(other)
+    if code == _SCALE:
+        if _bits(b) != _bits(other):
+            return False
+        b = other
     if code == _ADD:
-        word = a + b
+        word = add(a, b)
         number = an + bn
     elif code == _SUB:
-        word = a - b
+        word = sub(a, b)
         number = an - bn
     elif code == _MUL or code == _SCALE:
-        word = a * b
+        word = mul(a, b)
         number = an * bn
     elif code == _DIV:
-        word = a / b
+        word = div(a, b)
         number = an / bn
     elif code == _MINIMUM or code == _MAXIMUM:
         if a == b:
@@ -95,13 +131,18 @@ def _pair(code: Int, a: Float32, b: Float32, an: Float64, bn: Float64, mut word:
             number = bn
     else:
         return False
+    if _tiny(number):
+        return False
     return _rounds_to(number, word)
 
 
-def _single(code: Int, a: Float32, an: Float64, mut word: Float32, mut number: Float64) -> Bool:
+def _single(code: Int, given: Float32, an: Float64, mut word: Float32, mut number: Float64) -> Bool:
     """`_pair` for an operation of one operand."""
-    if a != a or an != an:
+    if given != given or an != an:
         return False
+    if _tiny(an):
+        return False
+    var a = ftz(given)  # lane w1463: the word as a kernel loads it (module note THE FLUSH)
     if code == _ABS:
         # (0 - a where a is not above 0: +0 for either zero, the word with its sign cleared)
         word = a
@@ -215,6 +256,13 @@ def numbers_folded(mut p: OpsProgram, kept_off: List[Bool], mut removable: List[
     q.out_shapes = p.out_shapes.copy()
     q.out_ids = p.out_ids.copy()
     literal = 0
+    # lane w1456 (lane S10c's doubt): the numbers kept beside the CONSTANTS (autograd/program_literals.mojo: indices under
+    # 0, counted over the parameters, which are q's in p's order) are carried as they are, first: the indices ascend.
+    # Before, the walk below passed them by and a folded program read its constants' float32 words
+    while literal < literals and p.literals.at[literal] < 0:  # small-loop(the constants' kept numbers)
+        q.literals.at.append(p.literals.at[literal])
+        q.literals.value.append(p.literals.value[literal])
+        literal += 1
     for k in range(count):  # driver-loop: over the program's nodes, once a plan that folds
         while literal < literals and p.literals.at[literal] < p.f_at[k]:  # small-loop(the program's kept numbers)
             literal += 1

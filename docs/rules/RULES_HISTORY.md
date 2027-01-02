@@ -1537,3 +1537,13 @@ to 2 lanes at a time" (the same day).
 
 Andrew's afternoon "use more lanes as warranted" stood for a few hours (the bullet read "Opus lanes as the work warrants, past ten where each
 lane owns its own directory and files"); his evening word replaced it: "i want only 10 subagents at a time but don't interrupt anything".
+
+### When a removal needs a measurement: the bullet before it was narrowed (2027-01-02)
+
+Andrew, 2027-01-02: "please change my rule ... it applies only to code with a recorded A/B win; everything else moves on reasoning."
+The bullet of 2026-11-22 it replaced, verbatim:
+
+- A measurement IS needed only when the change replaces the code that does the work on a hot path with different
+  code: a hand-tuned or fused kernel swapped for a generic one, a different algorithm, a different fold order or
+  precision. Then the replacement is timed against what it replaces on the measurement box, with quality beside the
+  time ("What a win is"), before the old kernel goes. One measurement of the affected rows; not a campaign.

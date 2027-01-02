@@ -45,7 +45,7 @@
       "learning_rate": {"type": "number", "default": 0.001, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.cde: learning_rate must be a real number, got bool", "TypeError: mojolearn.cde: learning_rate must be a real number, got str", "TypeError: mojolearn.cde: learning_rate must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "AdamW's step size, positive."},
       "weight_decay": {"type": "number", "default": 0.0, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.cde: weight_decay must be a real number, got bool", "TypeError: mojolearn.cde: weight_decay must be a real number, got str", "TypeError: mojolearn.cde: weight_decay must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "AdamW's decay of the weights, not negative; 0 is Adam."},
       "random_state": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"90": 0}}, {"accept": "int", "words": {"91": "value", "90": 1}}], "kind_texts": ["", "TypeError: mojolearn.cde: random_state must be None or a non-negative int, got float", "TypeError: mojolearn.cde: random_state must be None or a non-negative int, got bool", "TypeError: mojolearn.cde: random_state must be None or a non-negative int, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the first weights. None is the fixed seed 0: the same call gives the same weights on every run and every device."},
-      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"94": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.cde: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"94": "code"}}], "kind_texts": ["TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword."},
+      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"94": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.cde: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"94": "code"}}], "kind_texts": ["TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.cde: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword."},
       "numeric_mode": {"type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
@@ -83,16 +83,16 @@
     },
     {
       "name": "interpolation_coeffs_vjp",
-      "doc": "The gradient of a number in a series, given its gradient in the coefficients that natural_cubic_coeffs ('natural'), hermite_cubic_coefficients_with_backward_differences ('hermite') or linear_interpolation_coeffs ('linear', with its rectilinear) makes of it: the transpose of the interpolation, float32. A missing value has the gradient 0; what was filled from the observed values goes to them. Example: for x = [[0], [nan], [4]], t = [0, 1, 4], 'linear' and grad_coeffs [[0], [1], [0]] it is [[0.75], [0], [0.25]].",
-      "signature": ["x", "grad_coeffs", "t", "interpolation", "rectilinear", "*", "numeric_mode", "device"],
+      "doc": "The gradient of a number in a series, given its gradient in the coefficients that natural_cubic_coeffs ('natural'), hermite_cubic_coefficients_with_backward_differences ('hermite') or linear_interpolation_coeffs ('linear', with its rectilinear) makes of it: the transpose of the interpolation, in float32 or with dtype='float64' in float64. A missing value has the gradient 0; what was filled from the observed values goes to them. Example: for x = [[0], [nan], [4]], t = [0, 1, 4], 'linear' and grad_coeffs [[0], [1], [0]] it is [[0.75], [0], [0.25]].",
+      "signature": ["x", "grad_coeffs", "t", "interpolation", "rectilinear", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 4},
-      "arrays": ["x",
-        {"name": "grad_coeffs", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 67}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in the coefficients, of their shape."},
+      "arrays": [{"like": "x", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"name": "grad_coeffs", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 67}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in the coefficients, of their shape."},
         "t"],
       "params": [
         {"name": "interpolation", "type": "enum", "default": "natural", "pack": {"int": 74}, "spellings": {"linear": 0, "hermite": 2, "natural": 3}, "enum_text": "ValueError: mojolearn.cde: interpolation {repr} is not available: use 'natural', 'hermite' or 'linear'", "kind_texts": ["TypeError: mojolearn.cde: interpolation must be a string, got int", "TypeError: mojolearn.cde: interpolation must be a string, got float", "TypeError: mojolearn.cde: interpolation must be a string, got bool", "", "TypeError: mojolearn.cde: interpolation must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "Which function made the coefficients."},
-        "rectilinear", "numeric_mode", "device"],
-      "outputs": [{"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in x, of its shape."}],
+        "rectilinear", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "grad_x", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in x, of its shape."}],
       "conformance": {"refusal": {"param": "interpolation", "kind": "str", "value": "cubic", "text": "ValueError: mojolearn.cde: interpolation 'cubic' is not available: use 'natural', 'hermite' or 'linear'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it with a series and a gradient worked by hand, and through a recorded program."}
     },
     {
@@ -133,14 +133,14 @@
     },
     {
       "name": "path_evaluate_vjp",
-      "doc": "The gradient of a number in a path's coefficients, given its gradient in the values path_evaluate answers: the transpose of the evaluation, float32. The arguments are path_evaluate's with grad_values, of the shape of its answer. Example: for a linear path of two rows, times 0.25 and grad_values [1] it is [[0.75], [0.25]].",
-      "signature": ["X", "times", "grad_values", "grid_points", "interpolation", "nu", "*", "numeric_mode", "device"],
+      "doc": "The gradient of a number in a path's coefficients, given its gradient in the values path_evaluate answers: the transpose of the evaluation, in float32 or with dtype='float64' in float64. The arguments are path_evaluate's with grad_values, of the shape of its answer. Example: for a linear path of two rows, times 0.25 and grad_values [1] it is [[0.75], [0.25]].",
+      "signature": ["X", "times", "grad_values", "grid_points", "interpolation", "nu", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 7},
-      "arrays": ["X", "times",
-        {"name": "grad_values", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 67}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in path_evaluate's answer, of its shape."},
+      "arrays": [{"like": "X", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}, "times",
+        {"name": "grad_values", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 67}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in path_evaluate's answer, of its shape."},
         "grid_points"],
-      "params": ["interpolation", "nu", "numeric_mode", "device"],
-      "outputs": [{"name": "grad_X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in X, of its shape."}],
+      "params": ["interpolation", "nu", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "grad_X", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in X, of its shape."}],
       "conformance": {"refusal": {"param": "interpolation", "kind": "str", "value": "quadratic", "text": "ValueError: mojolearn.cde: interpolation 'quadratic' is not available: use 'cubic' or 'linear'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json reach it through a recorded program."}
     },
     {
@@ -166,124 +166,129 @@
     },
     {
       "name": "cdeint_vjp",
-      "doc": "The gradient of a number in z0, args and the path X, given its gradient in the states cdeint answers: the vector-Jacobian product of the solve, float32. The arguments are cdeint's with grad_z, of the shape of its answer. With adjoint='discrete' the solve is made again with every step kept, a step's state and the slopes of its stages, then the steps are taken backward by their exact derivative, their ends held as they were taken; where the error chooses the steps they are counted by one solve more. With 'continuous' the solve is made again, no step kept, and the adjoint equations are solved from its last state to its first. Returns (grad_z0, grad_args, grad_X), each of its argument's shape: one shared by a batch gets the sum over the batch. grad_args is absent without args, grad_X with with_grad_path=False. A trajectory that failed has NaN. Example: with f(z) = z, the linear path [[0], [0.5]], z0 = [1], t = [0, 1] and grad_z [[0], [1]], grad_z0 is exp(0.5).",
+      "doc": "The gradient of a number in z0, args and the path X, given its gradient in the states cdeint answers: the vector-Jacobian product of the solve, in float32 or with dtype='float64' in float64, where a program that calls the library is refused. The arguments are cdeint's with grad_z, of the shape of its answer. With adjoint='discrete' the solve is made again with every step kept, a step's state and the slopes of its stages, then the steps are taken backward by their exact derivative, their ends held as they were taken; where the error chooses the steps they are counted by one solve more. With 'continuous' the solve is made again, no step kept, and the adjoint equations are solved from its last state to its first. Returns (grad_z0, grad_args, grad_X), each of its argument's shape: one shared by a batch gets the sum over the batch. grad_args is absent without args, grad_X with with_grad_path=False. A trajectory that failed has NaN. Example: with f(z) = z, the linear path [[0], [0.5]], z0 = [1], t = [0, 1] and grad_z [[0], [1]], grad_z0 is exp(0.5).",
       "note": "cde/pull_body.mojo and cde/adjoint_body.mojo; the rule of cdeint (cde/rules_cde.mojo) is one call of it. The word is JAX's and PyTorch's for the product.",
-      "signature": ["X", "func", "z0", "t", "grad_z", "adjoint", "*", "grid_points", "interpolation", "args", "method", "rtol", "atol", "step_size", "first_step", "max_step", "with_grad_path", "numeric_mode", "device"],
+      "signature": ["X", "func", "z0", "t", "grad_z", "adjoint", "*", "grid_points", "interpolation", "args", "method", "rtol", "atol", "step_size", "first_step", "max_step", "with_grad_path", "dtype", "numeric_mode", "device"],
       "python_required": ["func"],
       "entry": {"operation": 9},
       "takes_estimator": true,
-      "arrays": ["X", "z0",
+      "arrays": [
+        {"like": "X", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"like": "z0", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
         {"like": "times", "name": "t", "doc": "cdeint's t: the times of the answer, strictly increasing. They are numbers of the call: a tensor given for them is read on the host, where they decide the solver's steps."},
-        {"name": "grad_z", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 67}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in cdeint's answer, (..., times, hidden)."},
-        "grid_points", "args"],
-      "params": ["func", "adjoint", "interpolation", "method", "rtol", "atol", "step_size", "first_step", "max_step", "with_grad_path", "numeric_mode", "device"],
+        {"name": "grad_z", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 67}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in cdeint's answer, (..., times, hidden)."},
+        "grid_points",
+        {"like": "args", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}],
+      "params": ["func", "adjoint", "interpolation", "method", "rtol", "atol", "step_size", "first_step", "max_step", "with_grad_path", "dtype", "numeric_mode", "device"],
       "outputs": [
-        {"name": "grad_z0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in z0, of its shape."},
-        {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With args: the gradient in them, of their shape."},
-        {"name": "grad_X", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_path: the gradient in the path's coefficients, of X's shape."}
+        {"name": "grad_z0", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in z0, of its shape."},
+        {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "entry", "shape": "[...]", "doc": "With args: the gradient in them, of their shape."},
+        {"name": "grad_X", "kind": "data", "entry": true, "entry_omits": true, "dtype": "entry", "shape": "[...]", "doc": "With with_grad_path: the gradient in the path's coefficients, of X's shape."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "Radau", "text": "ValueError: mojolearn.cde: method 'Radau' is not available: use 'RK45', 'RK23', 'DOP853', 'euler', 'midpoint' or 'rk4'"}, "verify_none": "Its vector field is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/cde_w1299.json reach it through a recorded cdeint and call it."}
     },
     {
       "name": "logsig_windows",
-      "doc": "The log-signatures of a series over windows of time, summed up as they come, torchcde's logsig_windows(x, depth, window_length, t): the log-ODE method, by which a long series becomes a short path that a controlled equation follows with one step a window, float32. The log-signature of a window holds each channel's increment, then for words of 2 to depth channels how the channels moved against one another: its coordinates are those of the Lyndon words, by their length and in a length by their letters, of the logarithm of the truncated signature of the linear path. Row 0 is the first observation with zeros behind it, row i + 1 row i plus window i's log-signature, so the answer is the rows of a linear path at 0, 1, 2 and so on: hand it to cdeint with interpolation='linear'. A window's end between two times is on the line between them; missing values (NaN) are filled as linear_interpolation_coeffs fills them. Differentiable in x in a recording Session. Example: for x = [[0, 0], [1, 0], [1, 1]], depth 2 and window_length 2 the one window has the increments 1 and 1 and the area 0.5: [[0, 0, 0], [1, 1, 0.5]].",
-      "signature": ["x", "depth", "window_length", "t", "*", "numeric_mode", "device"],
+      "doc": "The log-signatures of a series over windows of time, summed up as they come, torchcde's logsig_windows(x, depth, window_length, t): the log-ODE method, by which a long series becomes a short path that a controlled equation follows with one step a window, in float32 or with dtype='float64' in float64. The log-signature of a window holds each channel's increment, then for words of 2 to depth channels how the channels moved against one another: its coordinates are those of the Lyndon words, by their length and in a length by their letters, of the logarithm of the truncated signature of the linear path. Row 0 is the first observation with zeros behind it, row i + 1 row i plus window i's log-signature, so the answer is the rows of a linear path at 0, 1, 2 and so on: hand it to cdeint with interpolation='linear'. A window's end between two times is on the line between them; missing values (NaN) are filled as linear_interpolation_coeffs fills them. Differentiable in x in a recording Session. Example: for x = [[0, 0], [1, 0], [1, 1]], depth 2 and window_length 2 the one window has the increments 1 and 1 and the area 0.5: [[0, 0, 0], [1, 1, 0.5]].",
+      "signature": ["x", "depth", "window_length", "t", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 10}, "batched": {"arrays": ["x"], "outputs": ["logsignatures"]},
-      "arrays": ["x", "t"],
-      "params": ["depth", "window_length", "numeric_mode", "device"],
-      "outputs": [{"name": "logsignatures", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The rows, (..., windows + 1, words)."}],
+      "arrays": [{"like": "x", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}, "t"],
+      "params": ["depth", "window_length", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "logsignatures", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The rows, (..., windows + 1, words)."}],
       "conformance": {"refusal": {"param": "depth", "kind": "str", "value": "two", "text": "TypeError: mojolearn.cde: depth must be an int, got str"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it with values worked by hand."}
     },
     {
       "name": "logsig_windows_vjp",
-      "doc": "The gradient of a number in a series, given its gradient in the rows logsig_windows answers: the transpose of the log-signatures at x, float32. The arguments are logsig_windows' with grad_logsignatures, of the shape of its answer. A missing value has the gradient 0.",
-      "signature": ["x", "grad_logsignatures", "depth", "window_length", "t", "*", "numeric_mode", "device"],
+      "doc": "The gradient of a number in a series, given its gradient in the rows logsig_windows answers: the transpose of the log-signatures at x, in float32 or with dtype='float64' in float64. The arguments are logsig_windows' with grad_logsignatures, of the shape of its answer. A missing value has the gradient 0.",
+      "signature": ["x", "grad_logsignatures", "depth", "window_length", "t", "*", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 11},
-      "arrays": ["x",
-        {"name": "grad_logsignatures", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 67}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in logsig_windows' answer, of its shape."},
+      "arrays": [{"like": "x", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"name": "grad_logsignatures", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 67}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in logsig_windows' answer, of its shape."},
         "t"],
-      "params": ["depth", "window_length", "numeric_mode", "device"],
-      "outputs": [{"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in x, of its shape."}],
+      "params": ["depth", "window_length", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "grad_x", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in x, of its shape."}],
       "conformance": {"refusal": {"param": "depth", "kind": "str", "value": "two", "text": "TypeError: mojolearn.cde: depth must be an int, got str"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json reach it through a recorded program."}
     },
     {
       "name": "neural_cde_init", "unseeded": "fixed",
-      "doc": "The first weights of a NeuralCDE, one run of numbers: the vector field's two layers, the layer that makes the state of the first observation, the layer that reads the last state. Each is uniform in (-w, w), w = 1 / sqrt(the inputs of its layer), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. losses is empty: no step has been taken.",
-      "signature": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "*", "random_state", "numeric_mode", "device"],
+      "doc": "The first weights of a NeuralCDE, one run of numbers: the vector field's two layers, the layer that makes the state of the first observation, the layer that reads the last state. Each is uniform in (-w, w), w = 1 / sqrt(the inputs of its layer), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. In float32 or with dtype='float64' in float64, whose draws are other numbers of the same law. losses is empty: no step has been taken.",
+      "signature": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "*", "random_state", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 12},
       "device_answers": {"int": 92},
       "arrays": [],
-      "params": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "random_state", "numeric_mode", "device"],
+      "params": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "random_state", "dtype", "numeric_mode", "device"],
       "outputs": [
-        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weights, (count,)."},
-        {"name": "losses", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss of every step taken: (0,)."}
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The weights, (count,)."},
+        {"name": "losses", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The loss of every step taken: (0,)."}
       ],
       "conformance": {"refusal": {"param": "input_channels", "kind": "str", "value": "three", "text": "TypeError: mojolearn.cde: input_channels must be an int, got str"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json fit a model from its weights."}
     },
     {
       "name": "neural_cde_fit",
-      "doc": "Fit a NeuralCDE to series given as control paths, from the weights given: z(t[0]) is a linear layer of X(t[0]), dz = F(z) dX with F(z) = tanh(W2 relu(W1 z + b1) + b2) a matrix of hidden_channels rows and input_channels columns, and the answer a linear layer of the last state. Each batch, in the order of the series, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean loss, by the exact gradient of the solve's steps. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in coeffs and, with loss='mse', in y in a recording Session, through every step. NeuralCDE(...).fit(coeffs, y) is this call.",
-      "signature": ["coeffs", "y", "weights", "input_channels", "hidden_channels", "output_channels", "hidden_width", "t", "*", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "numeric_mode", "device"],
+      "doc": "Fit a NeuralCDE to series given as control paths, from the weights given: z(t[0]) is a linear layer of X(t[0]), dz = F(z) dX with F(z) = tanh(W2 relu(W1 z + b1) + b2) a matrix of hidden_channels rows and input_channels columns, and the answer a linear layer of the last state. Each batch, in the order of the series, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean loss, by the exact gradient of the solve's steps. The whole fit runs on the device, and the same call gives the same weights on every device, in float32 or with dtype='float64' in float64. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in coeffs and, with loss='mse', in y in a recording Session, through every step. NeuralCDE(...).fit(coeffs, y) is this call.",
+      "signature": ["coeffs", "y", "weights", "input_channels", "hidden_channels", "output_channels", "hidden_width", "t", "*", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 13},
-      "arrays": ["coeffs",
-        {"name": "y", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 70}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The targets: (series, output_channels) for loss='mse', (series,) too for one output; the class of each series, 0 to output_channels - 1, (series,), for 'cross_entropy'."},
-        "weights", "t"],
+      "arrays": [{"like": "coeffs", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"name": "y", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 70}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The targets: (series, output_channels) for loss='mse', (series,) too for one output; the class of each series, 0 to output_channels - 1, (series,), for 'cross_entropy'."},
+        {"like": "weights", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}, "t"],
       "params": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation",
         {"like": "method", "default": "rk4", "spellings": {"euler": 3, "midpoint": 4, "rk4": 5}, "enum_text": "ValueError: mojolearn.cde: method {repr} is not available for the model: use 'euler', 'midpoint' or 'rk4'", "doc": "The method of the model's solve, with steps of step_size: 'euler', 'midpoint' or 'rk4'."},
-        "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "numeric_mode", "device"],
+        "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "dtype", "numeric_mode", "device"],
       "outputs": [
-        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weights after the last step, (count,)."},
-        {"name": "losses", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The mean loss of the batch of every step, before that step, (steps,)."}
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The weights after the last step, (count,)."},
+        {"name": "losses", "kind": "data", "entry": true, "dtype": "entry","shape": "[...]", "doc": "The mean loss of the batch of every step, before that step, (steps,)."}
       ],
       "conformance": {"refusal": {"param": "loss", "kind": "str", "value": "hinge", "text": "ValueError: mojolearn.cde: loss 'hinge' is not available: use 'mse' or 'cross_entropy'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json take a step worked by hand and fit a small model."}
     },
     {
       "name": "neural_cde_fit_vjp",
-      "doc": "The gradient of a number in what a NeuralCDE was fitted from, given its gradient in the weights neural_cde_fit ends with, float32: how the first weights, the paths and the targets move the last weights, through every step of AdamW, for data weighting, for sensitivities and for learning a first point. The arguments are neural_cde_fit's with grad_weights, one number a weight. The fit is made again with four numbers a weight kept for each step, then its steps are taken backward; each needs the loss's second derivatives along one direction, which are computed exactly. Returns (grad_weights, grad_coeffs, grad_y): the gradient in the first weights, in coeffs, absent with with_grad_path=False, and in y, absent for loss='cross_entropy', whose targets are classes. A weight that the loss does not reach at a step stays there, and AdamW's step is steep beside a gradient of 0: its slope is learning_rate / 1e-8. Example: with weight_decay=0.5, learning_rate=0.1 and one step, a first weight moves its last one by 0.95.",
+      "doc": "The gradient of a number in what a NeuralCDE was fitted from, given its gradient in the weights neural_cde_fit ends with, in float32 or with dtype='float64' in float64: how the first weights, the paths and the targets move the last weights, through every step of AdamW, for data weighting, for sensitivities and for learning a first point. The arguments are neural_cde_fit's with grad_weights, one number a weight. The fit is made again with four numbers a weight kept for each step, then its steps are taken backward; each needs the loss's second derivatives along one direction, which are computed exactly. Returns (grad_weights, grad_coeffs, grad_y): the gradient in the first weights, in coeffs, absent with with_grad_path=False, and in y, absent for loss='cross_entropy', whose targets are classes. A weight that the loss does not reach at a step stays there, and AdamW's step is steep beside a gradient of 0: its slope is learning_rate / 1e-8. Example: with weight_decay=0.5, learning_rate=0.1 and one step, a first weight moves its last one by 0.95.",
       "note": "cde/neural_pair.mojo; the rule of neural_cde_fit (cde/rules_cde.mojo) is one call of it.",
-      "signature": ["coeffs", "y", "weights", "grad_weights", "input_channels", "hidden_channels", "output_channels", "hidden_width", "t", "*", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "with_grad_path", "numeric_mode", "device"],
+      "signature": ["coeffs", "y", "weights", "grad_weights", "input_channels", "hidden_channels", "output_channels", "hidden_width", "t", "*", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "with_grad_path", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 17},
-      "arrays": ["coeffs",
-        {"name": "y", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 70}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The targets, as neural_cde_fit takes them."},
-        "weights",
-        {"name": "grad_weights", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 67}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in the weights neural_cde_fit answers, (count,)."},
+      "arrays": [{"like": "coeffs", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"name": "y", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 70}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The targets, as neural_cde_fit takes them."},
+        {"like": "weights", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"name": "grad_weights", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 67}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"],"shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in the weights neural_cde_fit answers, (count,)."},
         "t"],
       "params": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation",
         {"like": "method", "default": "rk4", "spellings": {"euler": 3, "midpoint": 4, "rk4": 5}, "enum_text": "ValueError: mojolearn.cde: method {repr} is not available for the model: use 'euler', 'midpoint' or 'rk4'", "doc": "The method of the model's solve, with steps of step_size: 'euler', 'midpoint' or 'rk4'."},
-        "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "with_grad_path", "numeric_mode", "device"],
+        "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "with_grad_path", "dtype", "numeric_mode", "device"],
       "outputs": [
-        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the first weights, (count,)."},
-        {"name": "grad_coeffs", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_path: the gradient in the paths, of coeffs' shape."},
-        {"name": "grad_y", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "For loss='mse': the gradient in the targets, of y's shape."}
+        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in the first weights, (count,)."},
+        {"name": "grad_coeffs", "kind": "data", "entry": true, "entry_omits": true, "dtype": "entry", "shape": "[...]", "doc": "With with_grad_path: the gradient in the paths, of coeffs' shape."},
+        {"name": "grad_y", "kind": "data", "entry": true, "entry_omits": true, "dtype": "entry","shape": "[...]", "doc": "For loss='mse': the gradient in the targets, of y's shape."}
       ],
       "conformance": {"refusal": {"param": "loss", "kind": "str", "value": "hinge", "text": "ValueError: mojolearn.cde: loss 'hinge' is not available: use 'mse' or 'cross_entropy'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1311.json call it with fits of one and two steps worked by hand and against differences of the fit."}
     },
     {
       "name": "neural_cde_predict",
-      "doc": "What a NeuralCDE with the weights given answers for series given as control paths, float32: output_channels numbers a series, the classes' scores before the softmax for a model fitted with loss='cross_entropy'. Differentiable in weights and coeffs in a recording Session. NeuralCDE(...).predict(coeffs) is this call.",
-      "signature": ["coeffs", "weights", "input_channels", "hidden_channels", "output_channels", "hidden_width", "t", "*", "interpolation", "method", "step_size", "numeric_mode", "device"],
+      "doc": "What a NeuralCDE with the weights given answers for series given as control paths, in float32 or with dtype='float64' in float64: output_channels numbers a series, the classes' scores before the softmax for a model fitted with loss='cross_entropy'. Differentiable in weights and coeffs in a recording Session. NeuralCDE(...).predict(coeffs) is this call.",
+      "signature": ["coeffs", "weights", "input_channels", "hidden_channels", "output_channels", "hidden_width", "t", "*", "interpolation", "method", "step_size", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 14},
-      "arrays": ["coeffs", "weights", "t"],
+      "arrays": [{"like": "coeffs", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"like": "weights", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]}, "t"],
       "params": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation",
         {"like": "method", "default": "rk4", "spellings": {"euler": 3, "midpoint": 4, "rk4": 5}, "enum_text": "ValueError: mojolearn.cde: method {repr} is not available for the model: use 'euler', 'midpoint' or 'rk4'", "doc": "The method of the model's solve, with steps of step_size: 'euler', 'midpoint' or 'rk4'."},
-        "step_size", "numeric_mode", "device"],
-      "outputs": [{"name": "outputs", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The answers, (series, output_channels)."}],
+        "step_size", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "outputs", "kind": "data", "entry": true, "dtype": "entry","shape": "[...]", "doc": "The answers, (series, output_channels)."}],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "RK45", "text": "ValueError: mojolearn.cde: method 'RK45' is not available for the model: use 'euler', 'midpoint' or 'rk4'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json call it with weights whose answer is worked by hand."}
     },
     {
       "name": "neural_cde_predict_vjp",
-      "doc": "The gradient of a number in a NeuralCDE's weights and its paths, given its gradient in what neural_cde_predict answers, float32: the exact derivative of the steps taken. The arguments are neural_cde_predict's with grad_outputs, of the shape of its answer. Returns (grad_weights, grad_coeffs); grad_coeffs is absent with with_grad_path=False.",
-      "signature": ["coeffs", "weights", "grad_outputs", "input_channels", "hidden_channels", "output_channels", "hidden_width", "t", "*", "interpolation", "method", "step_size", "with_grad_path", "numeric_mode", "device"],
+      "doc": "The gradient of a number in a NeuralCDE's weights and its paths, given its gradient in what neural_cde_predict answers, in float32 or with dtype='float64' in float64: the exact derivative of the steps taken. The arguments are neural_cde_predict's with grad_outputs, of the shape of its answer. Returns (grad_weights, grad_coeffs); grad_coeffs is absent with with_grad_path=False.",
+      "signature": ["coeffs", "weights", "grad_outputs", "input_channels", "hidden_channels", "output_channels", "hidden_width", "t", "*", "interpolation", "method", "step_size", "with_grad_path", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 15},
-      "arrays": ["coeffs", "weights",
-        {"name": "grad_outputs", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 67}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in neural_cde_predict's answer, (series, output_channels)."},
+      "arrays": [{"like": "coeffs", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"like": "weights", "device_read": ["F32", "F64"], "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"]},
+        {"name": "grad_outputs", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 67}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"],"shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in neural_cde_predict's answer, (series, output_channels)."},
         "t"],
       "params": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation",
         {"like": "method", "default": "rk4", "spellings": {"euler": 3, "midpoint": 4, "rk4": 5}, "enum_text": "ValueError: mojolearn.cde: method {repr} is not available for the model: use 'euler', 'midpoint' or 'rk4'", "doc": "The method of the model's solve, with steps of step_size: 'euler', 'midpoint' or 'rk4'."},
-        "step_size", "with_grad_path", "numeric_mode", "device"],
+        "step_size", "with_grad_path", "dtype", "numeric_mode", "device"],
       "outputs": [
-        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the weights, (count,)."},
-        {"name": "grad_coeffs", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_path: the gradient in the paths, of coeffs' shape."}
+        {"name": "grad_weights", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in the weights, (count,)."},
+        {"name": "grad_coeffs", "kind": "data", "entry": true, "entry_omits": true, "dtype": "entry","shape": "[...]", "doc": "With with_grad_path: the gradient in the paths, of coeffs' shape."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "RK45", "text": "ValueError: mojolearn.cde: method 'RK45' is not available for the model: use 'euler', 'midpoint' or 'rk4'"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json reach it through a recorded program."}
     }
@@ -310,8 +315,8 @@
       ]
     },
     {
-      "name": "NeuralCDE", "signature": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "*", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "random_state", "device"], "fit": "neural_cde_init", "keeps": ["weights", "losses"],
-      "doc": "A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are.",
+      "name": "NeuralCDE", "signature": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "*", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "random_state", "dtype", "device"], "fit": "neural_cde_init", "keeps": ["weights", "losses"],
+      "doc": "A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are. With dtype='float64' the weights, the fit and the answers are float64.",
       "methods": [
         {"name": "fit", "function": "neural_cde_fit", "signature": ["coeffs", "y", "t"], "answers": "NeuralCDE", "in_place": true, "returns": "self"},
         {"name": "predict", "function": "neural_cde_predict", "signature": ["coeffs", "t"]}

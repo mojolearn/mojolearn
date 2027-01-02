@@ -778,7 +778,7 @@ Andrew: "I would make reducing unsafe memory operations an explicit engineering 
   would cost and left as it is for Andrew; quality (the answer, its bits across vendors) is never traded either.
 - Every lane report states the unsafe operations it added (there should be none) and the ones it removed.
 
-### When a removal needs a measurement, and when it does not (Andrew, 2026-11-22; replaces "A measured winner is never deleted on reasoning", 2026-11-09)
+### When a removal needs a measurement, and when it does not (Andrew, 2026-11-22, narrowed 2027-01-02; replaces "A measured winner is never deleted on reasoning", 2026-11-09)
 
 Measure when speed or quality could actually change. Do not measure to remove duplication of form.
 
@@ -787,10 +787,13 @@ Measure when speed or quality could actually change. Do not measure to remove du
   kernels (per-call uploads, per-token doors, host reads per iteration, duplicate forwards for train and predict);
   dead code; a switch nobody builds with. The evidence is that the kept path calls the same kernels and the same
   tests pass with the same outputs; say that in the report.
-- A measurement IS needed only when the change replaces the code that does the work on a hot path with different
-  code: a hand-tuned or fused kernel swapped for a generic one, a different algorithm, a different fold order or
-  precision. Then the replacement is timed against what it replaces on the measurement box, with quality beside the
-  time ("What a win is"), before the old kernel goes. One measurement of the affected rows; not a campaign.
+- A measurement IS needed only when the change replaces code that has a RECORDED A/B win (Andrew, 2027-01-02): a
+  kernel or path whose win is written beside it in the source or in `docs/apple-fast/EXPERIMENTS.md`, swapped for
+  different code. Then the replacement is timed against what it replaces on the measurement box, with quality beside
+  the time ("What a win is"), before the old kernel goes. One measurement of the affected rows; not a campaign.
+- Everything else moves on reasoning: code with no recorded win (never measured, or measured with no win) is
+  replaced, merged or rewritten as a program without a timing run, and "it needs a timing run" is never a reason to
+  hold such a change. Say in the report that no recorded win was found and how that was checked.
 - A refactor that moves a family onto a shared runtime keeps its tuned kernels as ops of that runtime; it does not
   replace them with the generic op. Hand-tuned kernels are not edited by a refactor.
 - Removing a whole capability (an architecture, an estimator, a mode users can ask for) is not a measurement
@@ -798,6 +801,30 @@ Measure when speed or quality could actually change. Do not measure to remove du
   keep; never decide it by timing and never by cleanup.
 - The release's timing against the paper baseline is where an unexpected slowdown from any refactor is caught; a
   refactor that could not have changed the kernels does not wait for it.
+
+### Algorithms are composable programs wherever they can be (Andrew, 2027-01-02)
+
+Andrew: "we should do this for everything we can." A computation written as a program of the library's primitives
+(data the evaluator runs) gets the same bits on every vendor because its primitives do, so it needs no cross-vendor
+identity run of its own. Plan and inventory: `docs/plans/PROGRAMS_AS_DATA.md`.
+
+- **Write it as a program by default.** A new algorithm is a program of existing primitives. A new hand-written
+  kernel needs a stated reason: a primitive the evaluator lacks (then add the primitive, for everyone), or a
+  recorded A/B win. Existing functions move to programs family by family, those with no recorded win first
+  ("When a removal needs a measurement"); a kernel with a recorded win stays, as an operation a program calls.
+- **Identity is inherited only when all three hold,** and the generator checks them, never a person's say-so:
+  every primitive the program uses has its own test on every vendor; every pass that rewrites the program keeps
+  its bits, or changes them the same way on every column; and the random-composition tests cover its operation
+  classes and depth and can fail. A function marked `"composed"` whose program is deeper, or uses a class those
+  tests do not cover, is not inherited and is verified like any other.
+- **What an inherited function still gets:** its correctness tests and fault arms, on one column (the CPU). The
+  release records its vendor columns as inherited, shown as such, never as a run that happened. Not yet: for
+  0.9.2 every function is verified on every column, marked or not (Andrew, 2027-01-02: "verify everything ...
+  still do the verify"); that run is the evidence for the marks, and leaving marked functions out of the vendor
+  columns begins only when Andrew says so.
+- **What never inherits:** a user's own kernel, a `fast`-only call, a function seeded from entropy.
+- The conversion never adds cost on a hot path and never trades quality; where the program form is slower on a
+  path that matters, say so and keep the kernel as an operation.
 
 ### Defaults are deterministic; unseeded calls are fixed except where randomness is the point (Andrew, 2026-12-22; 2026-12-08)
 

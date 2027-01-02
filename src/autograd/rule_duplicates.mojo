@@ -200,6 +200,13 @@ def _merged(p: OpsProgram, stays: List[Bool], mut refs: List[Int]) -> OpsProgram
     var older = List[Int]()  # a kept node: the kept node before it of the same key (-1: none)
     var number = 0  # the first of p's kept numbers not yet passed (`p.literals`: by float word, ascending)
     var numbers = len(p.literals.at)
+    # lane w1456 (lane S10c's doubt): the numbers kept beside the CONSTANTS (autograd/program_literals.mojo: indices under
+    # 0, counted over the parameters, which are the merged program's in p's order) are carried as they are, first.
+    # Before, the walk below passed them by and a merged program read its constants' float32 words
+    while number < numbers and p.literals.at[number] < 0:  # small-loop(the constants' kept numbers)
+        kept.literals.at.append(p.literals.at[number])
+        kept.literals.value.append(p.literals.value[number])
+        number += 1
     for k in range(count):  # small-loop(the program's nodes, in their order)
         var args = List[Int]()
         for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(one node's operands)

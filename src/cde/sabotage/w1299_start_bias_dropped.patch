@@ -1,10 +1,10 @@
 diff --git a/cde/neural_cells.mojo b/cde/neural_cells.mojo
 --- a/cde/neural_cells.mojo
 +++ b/cde/neural_cells.mojo
-@@ -143,5 +143,5 @@
- def start_of(weights: FPtr, x: FPtr, n: Int, channels: Int, i: Int) -> Float32:
+@@ -98,5 +98,5 @@
+ def start_of[W: DType, //](weights: WPtr[W], x: WPtr[W], n: Int, channels: Int, i: Int) -> Scalar[W]:
      """Component i of A x + a, `weights` A and a."""
 -    var acc = weights[unsafe_offset=n * channels + i]
-+    var acc = Float32(0)  # SABOTAGE (w1299-start-bias-dropped)
++    var acc = Scalar[W](0)  # SABOTAGE (w1299-start-bias-dropped)
      for j in range(channels):
-         acc = pk_fma(weights[unsafe_offset=i * channels + j], x[unsafe_offset=j], acc)
+         acc = ofma(weights[unsafe_offset=i * channels + j], x[unsafe_offset=j], acc)

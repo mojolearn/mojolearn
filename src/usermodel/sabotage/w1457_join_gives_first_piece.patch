@@ -1,0 +1,10 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -1870,5 +1870,5 @@
+         var length = shapes[k].rows if axis == 0 else shapes[k].cols
+         if b.asked(at.refs[k]):
+-            var piece = b.cut(whole, axis, first, length)
++            var piece = b.cut(whole, axis, 0, length)  # SABOTAGE (w1457-join-gives-first-piece): every joined tensor takes the first piece of the adjoint
+             _adj_give(b, adj, at.refs[k], piece)
+         first += length

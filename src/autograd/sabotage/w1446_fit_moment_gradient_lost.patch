@@ -1,11 +1,11 @@
 --- a/autograd/program_fit_back.mojo
 +++ b/autograd/program_fit_back.mojo
-@@ -687,7 +687,7 @@
+@@ -689,7 +689,7 @@
              if not adamw and wd != Float32(0.0):
                  on = _e2(s, OPS_ADD, on, _es(s, gammas[x], wd))
              _into(s, on, carries, size)
 -            _into(s, _es(s, ms[x], b1), adj.mu[carried[x]], size)
 +            _into(s, _es(s, ms[x], Float32(0.0)), adj.mu[carried[x]], size)  # SABOTAGE w1446-fit-moment-gradient-lost
              _into(s, _es(s, vs[x], b2), adj.nu[carried[x]], size)
-         for x in range(len(read)):  # small-loop(the other asked tensors)
-             var held_words = p.param_shapes[read[x]].count()
+         for x in range(len(unfit)):  # small-loop(the other asked tensors)
+             var held_words = p.param_shapes[unfit[x]].count()

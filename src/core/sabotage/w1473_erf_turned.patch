@@ -1,0 +1,8 @@
+diff --git a/core/special_values.mojo b/core/special_values.mojo
+--- a/core/special_values.mojo
++++ b/core/special_values.mojo
+@@ -152,3 +152,3 @@
+     comptime if OP == SP_ERF:
+-        return _canon32(ftz(identical_erf(a)))
++        return _canon32(ftz(-identical_erf(a)))  # SABOTAGE composed-function (lane w1473): special.erf of a float32 number has the other sign, both columns
+     elif OP == SP_ERFC:

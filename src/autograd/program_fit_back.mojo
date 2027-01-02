@@ -417,12 +417,12 @@ def fit_transposed[E: Exec & Movable & Deinitable](
         ordered.append(p.params[j])
     if total == 0:
         return
-    var read = List[Int]()         # program parameters among `adj.others`
+    var unfit = List[Int]()        # program parameters among `adj.others` (not named `read`: a reserved word, AGENTS.md part 6)
     var read_bar = List[Int]()     # each one's accumulator
     for o in range(len(adj.others)):  # small-loop(the other asked tensors)
         for j in range(len(p.params)):  # small-loop(the program's parameters)
             if p.params[j] == adj.others[o] and sizes[j] == 0:
-                read.append(j)
+                unfit.append(j)
                 read_bar.append(adj.bars[o])
     var arrays = List[Int]()       # the arrays whose rows' gradient is asked
     for k in range(min(n_in, len(inputs_bar))):  # small-loop(the program's arrays)
@@ -435,8 +435,8 @@ def fit_transposed[E: Exec & Movable & Deinitable](
     for x in range(len(trained)):  # small-loop(the trained tensors)
         firsts.append(n_in + trained[x])
         asked.append(n_in + trained[x])
-    for x in range(len(read)):  # small-loop(the other asked tensors)
-        asked.append(n_in + read[x])
+    for x in range(len(unfit)):  # small-loop(the other asked tensors)
+        asked.append(n_in + unfit[x])
     for x in range(len(arrays)):  # small-loop(the asked arrays)
         asked.append(arrays[x])
     var held = List[_Held]()
@@ -473,9 +473,11 @@ def fit_transposed[E: Exec & Movable & Deinitable](
     try:
         scratch.order = scratch.take(s.ex, n)
         for k in range(n_in):  # small-loop(the program's arrays)
-            scratch.batches.append(scratch.take(s.ex, bs * widths[k]))
+            var batch_words = scratch.take(s.ex, bs * widths[k])  # (a local first: `take` and the append both change `scratch`)
+            scratch.batches.append(batch_words)
         for x in range(len(arrays)):  # small-loop(the asked arrays)
-            scratch.epochs.append(scratch.take(s.ex, n * widths[arrays[x]]))
+            var epoch_words = scratch.take(s.ex, n * widths[arrays[x]])
+            scratch.epochs.append(epoch_words)
         scratch.end = scratch.take(s.ex, 2 * total)
         scratch.eps = _const_row(s, ShapeN.matrix(1, 1), cfg.eps)
         scratch.zero = _const_row(s, ShapeN.matrix(1, 1), Float32(0.0))
@@ -491,7 +493,7 @@ def fit_transposed[E: Exec & Movable & Deinitable](
                                    fitted.batch, fitted.shuffle, fitted.seed, curve_at, keep, True)
             _end_of(s, oi, ordered, sizes, trained, total, scratch.end)
             _steps_back(s, fitted, p, lifted, held, keep, adj, inputs_bar, scratch, cfg.kind == OPT_ADAMW, sizes, trained, carried,
-                        read, read_bar, arrays, asked, firsts, widths, total, what)
+                        unfit, read_bar, arrays, asked, firsts, widths, total, what)
         else:
             for seg in range(segments):  # driver-loop: over the segments, forward (a mark each)
                 marks.append(fit_mark(s, fitted.optimizer, ordered))
@@ -512,7 +514,7 @@ def fit_transposed[E: Exec & Movable & Deinitable](
                                        min(k_epochs, fitted.epochs - at_seg * k_epochs), fitted.batch, fitted.shuffle, fitted.seed,
                                        curve_at, keep, True)
                 _steps_back(s, fitted, p, lifted, held, keep, adj, inputs_bar, scratch, cfg.kind == OPT_ADAMW, sizes, trained,
-                            carried, read, read_bar, arrays, asked, firsts, widths, total, what)
+                            carried, unfit, read_bar, arrays, asked, firsts, widths, total, what)
     finally:
         _ = len(curve)  # (alive to the fits' copies into it)
         try:
@@ -569,7 +571,7 @@ def _rows_home[E: Exec & Movable & Deinitable](
 def _steps_back[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], fitted: FitRound, p: OpsProgram, lifted: OpsProgram, mut held: List[_Held], keep: FitKeep,
     mut adj: FitAdjoint, inputs_bar: List[Int], scratch: _Scratch, adamw: Bool, sizes: List[Int], trained: List[Int],
-    carried: List[Int], read: List[Int], read_bar: List[Int], arrays: List[Int], asked: List[Int], firsts: List[Int],
+    carried: List[Int], unfit: List[Int], read_bar: List[Int], arrays: List[Int], asked: List[Int], firsts: List[Int],
     widths: List[Int], total: Int, what: String,
 ) raises:
     """The kept steps backward, last first (module note: ONE STEP OF ADAM OR ADAMW BACKWARD). `scratch.end`: the moments after the
@@ -689,13 +691,13 @@ def _steps_back[E: Exec & Movable & Deinitable](
             _into(s, on, carries, size)
             _into(s, _es(s, ms[x], b1), adj.mu[carried[x]], size)
             _into(s, _es(s, vs[x], b2), adj.nu[carried[x]], size)
-        for x in range(len(read)):  # small-loop(the other asked tensors)
-            var held_words = p.param_shapes[read[x]].count()
+        for x in range(len(unfit)):  # small-loop(the other asked tensors)
+            var held_words = p.param_shapes[unfit[x]].count()
             var more = _as(s, held[which].answer(feeds, made, len(trained) + x), ShapeN.matrix(1, held_words))
             _into(s, _e2(s, OPS_ADD, read_bar[x], more), read_bar[x], held_words)
         for x in range(len(arrays)):  # small-loop(the asked arrays: the batch's rows where they lie in the epoch's order)
             var array = arrays[x]
-            var rows_t = s.tensor(held[which].answer(feeds, made, len(trained) + len(read) + x))
+            var rows_t = s.tensor(held[which].answer(feeds, made, len(trained) + len(unfit) + x))
             _copy(s.ex, s.tape.value_of(s.ex, rows_t), _words(scratch.epochs[x], keep.start[step] * widths[array]),
                   rows * widths[array])
         s.reset()

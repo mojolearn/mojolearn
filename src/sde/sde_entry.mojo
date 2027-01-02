@@ -11,12 +11,11 @@ f and g are UserObjectives over saved mojolearn.ops programs of (t, y, args), ad
 (optimize/stepper_call.mojo); no Python function is called. Names and their order follow torchsde's sdeint, whose sde object's f, g,
 noise_type and sde_type are arguments here.
 
-sdeint and brownian_interval IN FLOAT64 (dtype; lane S10b): the same bodies over the word W of 64 bits, on a path of float64 normals and 2^48
-ticks (sde/brownian.mojo). An array of the other width is converted once, where it lies. The gradient, and a call whose programs call the
-library, are float32's.
+IN FLOAT64 (dtype; lane S10b, sdeint_vjp lane w1464): the same bodies over the word W of 64 bits, on a path of float64 normals and 2^48 ticks
+(sde/brownian.mojo). An array of the other width is converted once, where it lies. A call whose programs call the library is float32's.
 
 THE REQUEST (SDE_FN_ADDRESSES, _INTS, _FLOATS):
-  addresses 0 y0, 2 args (float32, or of sdeint float64), 1 ts (float64), 3 the given gradient (float32), 4 ta, 5 tb (float64)
+  addresses 0 y0, 2 args, 3 the given gradient (float32 or float64), 1 ts (float64), 4 ta, 5 tb (float64)
   ints      k array k's rank, 8 + 8 k .. its extents, 56 + k its dtype word; 62, 63 jump_rate's and jump_effect's handles (sdeint alone;
             sde/jump_body.mojo); 64, 65 f's and g's handles; 66 noise_type
             (NOISE_*), 67 sde_type (1 'ito', 0 'stratonovich'), 68 the method (0 None, else SDE_* + 1), 69 adaptive, 70 whether
@@ -34,7 +33,7 @@ from core.device_write import on_device
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_words32,
 )
-from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.member_dtypes import MEMBER_I32
 from core.width_words import uabs, uge, ult, upos_inf
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -555,7 +554,7 @@ def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pul
     var a_step = evaluations + 100 * splits * m * max(levy, 1)
     var work = expected * a_step
     if W == DType.uint64:
-        p[SP_LAUNCH] = stepper_launch[W](SD_LAUNCH, a_step * (3 if adaptive else 1) + jump_work)
+        p[SP_LAUNCH] = stepper_launch[W](SD_LAUNCH, a_step * (3 if adaptive or pulls else 1) + jump_work)  # (a step backward is some three)
     var y0_there = on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
     var call = SdeCallOf[W](p^, c^, given_y0.address, y0_there, given_args.address if args_there else 0)
     var admitted = _Admitted[W](call^, work, steps, adaptive, batch, y0_there or args_lent, given_y0^, given_args^)
@@ -571,10 +570,19 @@ def _run[W: DType, //](mut admitted: _Admitted[W], pulls: Bool) raises:
         if admitted.asked.on:  # lane w1253: one test a call
             sde_run_asked(rebind[SdeCall](admitted.call), admitted.asked, admitted.work, pulls)
             return
+    comptime if W == DType.uint64:  # (a solve without a gradient keeps no state: known here, asked in no step; one test a call)
+        if not pulls:
+            _run_by[False](admitted, False)
+            return
+    _run_by[True](admitted, pulls)
+
+
+def _run_by[W: DType, //, KEEPS: Bool](mut admitted: _Admitted[W], pulls: Bool) raises:
+    """`_run` on the host's column or the device's (sde/solve_body.mojo `sd_solve` has KEEPS)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        sde_run_host(admitted.call, admitted.work * (3 if pulls else 1), pulls)
+        sde_run_host[KEEPS](admitted.call, admitted.work * (3 if pulls else 1), pulls)
     else:
-        sde_run_device(admitted.call, pulls)
+        sde_run_device[KEEPS](admitted.call, pulls)
 
 
 def _notices[W: DType, //](admitted: _Admitted[W], mut fields: List[ResultArray], where: String) raises:
@@ -657,11 +665,11 @@ def _sdeint[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) rais
     f5_mint(fields^, result)
 
 
-def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """sdeint_vjp: the forward pass again with its states kept, then backward."""
+def _vjp[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """sdeint_vjp: the forward pass again with its states kept, then backward, both in the word W."""
     var where = String("mojolearn.sde.sdeint_vjp")
     var every = _every(q, where)
-    var admitted = _admit[DType.float32](a, q, f, where, True)
+    var admitted = _admit[W](a, q, f, where, True)
     if a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": grad_ys is required")
     var shape = admitted.answer_shape()
@@ -681,7 +689,8 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     # THE KEPT STATES (lane w1224; sde/solve_body.mojo): the stride every solver's node has (autograd/solver_node.mojo
     # `solver_keep`): the caller's checkpoint_every, else every state, which makes none again
     admitted.call.p[SP_STRIDE] = solver_keep(admitted.call.p[SP_KEEP] - 1, every, SOLVER_DEFAULT_ALL)
-    admitted.call.given = a[unsafe_offset=_A_GIVEN]
+    var given_ys = StepperGiven[W](a[unsafe_offset=_A_GIVEN], f5_count(shape), q[unsafe_offset=_I_DTYPE + _A_GIVEN])
+    admitted.call.given = given_ys.address
     admitted.call.given_there = on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN])
     var lent = admitted.lent or admitted.call.given_there
     var y0_shape = opt_shape(q, _A_Y0)
@@ -692,17 +701,18 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var fields = List[ResultArray]()
     var there = LentAnswers(lent)
     if lent:
-        admitted.call.y0_bar = there.make(String("grad_y0"), MEMBER_F32, y0_shape, 4 * f5_count(y0_shape), 0)
+        admitted.call.y0_bar = there.make(String("grad_y0"), stepper_dtype[W](), y0_shape, stepper_bytes[W]() * f5_count(y0_shape), 0)
         if k > 0:
-            admitted.call.args_bar = there.make(String("grad_args"), MEMBER_F32, args_shape, 4 * paths * k, 0)
+            admitted.call.args_bar = there.make(String("grad_args"), stepper_dtype[W](), args_shape, stepper_bytes[W]() * paths * k, 0)
         admitted.call.there = True
     else:
-        fields.append(f5_field("grad_y0", MEMBER_F32, y0_shape, False))
+        fields.append(f5_field("grad_y0", stepper_dtype[W](), y0_shape, False))
         admitted.call.y0_bar = f5_addr(fields[0])
         if k > 0:
-            fields.append(f5_field("grad_args", MEMBER_F32, args_shape, False))
+            fields.append(f5_field("grad_args", stepper_dtype[W](), args_shape, False))
             admitted.call.args_bar = f5_addr(fields[1])
     _run(admitted, True)
+    _ = given_ys^  # (what the launches read: `_run` has waited for them)
     there.give_into(fields)
     _notices(admitted, fields, where)
     f5_mint(fields^, result)
@@ -794,7 +804,10 @@ def sde_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             else:
                 _sdeint[DType.float32](a, q, f, result)
         elif operation == SDE_FN_VJP:
-            _vjp(a, q, f, result)
+            if wide:
+                _vjp[DType.uint64](a, q, f, result)
+            else:
+                _vjp[DType.float32](a, q, f, result)
         elif operation == SDE_FN_BROWNIAN:
             if wide:
                 _brownian[DType.uint64](a, q, f, result)

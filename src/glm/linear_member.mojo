@@ -501,7 +501,7 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         swap(slot[].factor, result.factor)
         slot[].factor.cut = fit_option(call, _FIT_OPTION_CUT)
     if call[].fit_output == MEMBER_OP_PREDICT:
-        _predict(slot, call)
+        _predict_whole(slot, call)  # (the fit's own whole view; `_predict` would close a circle of calls back to here)
 
 
 def _factor_home(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
@@ -721,7 +721,7 @@ def _fitted_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     else:
         _targets_state(slot, cols)
     if call[].fit_output == MEMBER_OP_PREDICT:
-        _predict(slot, call)
+        _predict_whole(slot, call)  # (as `_fit_whole`)
 
 
 def _targets_state(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], cols: Int):
@@ -1420,12 +1420,10 @@ def _chol_shape(call: MutPointer[MemberCall, MutUntrackedOrigin], slot_x: Bool, 
 
 
 def _members_alike_w(a: MutPointer[MemberCall, MutUntrackedOrigin], b: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
-    """`_members_alike`, and the same target columns and sample weights by the same words: what is made of those rows,
-    targets and weights alone is the same words for both. A few compares more."""
-    return (_members_alike(a, b) and a[].y.cols == b[].y.cols
-        and a[].weights.data == b[].weights.data and a[].weights.rows == b[].weights.rows
-        and a[].weights.cols == b[].weights.cols and a[].weights.home == b[].weights.home
-        and a[].weights.dtype == b[].weights.dtype)
+    """`_members_alike`, and the same sample weights by the same words in the same layout (its stride and offset too: two
+    members' weights may be two parts of one array): what is made of those rows, targets and weights alone is the same
+    words for both. A few compares more."""
+    return _members_alike(a, b) and _view_same(a[].weights, b[].weights)
 
 
 def _chol_begin(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], kind: Int, code: Int, cols: Int, targets: Int):

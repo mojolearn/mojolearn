@@ -3,7 +3,7 @@
 """THE KERNEL BODIES OF THE FLOAT64 WIDTH OF A RULE'S ELEMENTWISE OPERATIONS (lane w1026, 2026-12-29;
 ~/mojolearn-evidence/w915a/needs.txt item 4; docs/plans/OPEN_WORK_0.9.2.md E0). One `@always_inline` body per code,
 shared by HostExec and DeviceExec through sequence/dispatch.mojo, so the host column and every GPU run the same words.
-Codes OP_WIDE_FIRST .. OP_WIDE_LAST (7810 .. 7829). The driver and what a WIDE VALUE is are autograd/wide.mojo.
+Codes OP_WIDE_FIRST .. OP_WIDE_LAST (7810 .. 7829) and OP_WIDE_MATMUL (7849). The driver and what a WIDE VALUE is are autograd/wide.mojo.
 
 A WIDE VALUE is a float64 a number held in the session's own float32 words, two a number: word 2 i its low 32 bits, word
 2 i + 1 its high ones, which is how the bytes of a float64 array lie in memory, so a function's float64 answer IS a wide
@@ -22,9 +22,12 @@ Each thread reads at most three numbers and writes one; its one loop is over the
 
 A wide word is never read by `ld` nor written by `st` (they flush a float32 that is subnormal, and half of a float64 often
 looks like one): `wide_ld` and `wide_st` read and write bits (autograd/rankn.mojo `rn_word`,
-autograd/session_ops_extra_ops.mojo `_sox_st_i`). State: none. Unsafe memory operations: none of its own."""
+autograd/session_ops_extra_ops.mojo `_sox_st_i`). State: none. Unsafe memory operations: `wide_move`'s two loads and two
+stores of a word as it is (lane w1456: the statement of sequence/ops.mojo `op_copy`, the kernels' own way to move a word
+without reading it as a number); none else of its own."""
 from sequence.ops import FP, Args, ld, st
 from autograd.rankn import rn_word
+from autograd.ops import AG_FOLD_LEAF  # (lane w1457: the float32 folds' leaf length and fan-in, the float64 sum's too)
 from autograd.session_ops_extra_ops import _sox_st_i
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dpow, dexp, dlog, dsqrt, dabs, dneg, dfloor, dcanon, disnan,
@@ -54,6 +57,36 @@ comptime OP_WIDE_WHERE = 7825
 # `op_ag_accumulate`: p0 the contribution, p1 the gradient), one thread a NUMBER. The tape launches it where a node marked
 # wide takes a second contribution (autograd/tape.mojo `_accumulate_wide`); nothing else does.
 comptime OP_WIDE_ACCUMULATE = 7826
+# lane w1456 (2027-01-03; ~/mojolearn-evidence/w1456/design.md section 4): THE WIDE VALUES A RULE'S PROGRAM MOVES AND ADDS
+# ALONG AN AXIS, for a derivative rule whose whole program is float64 (the gradient of a float64 call). The driver and what
+# each is for: autograd/wide.mojo `_wide_layout`. A number is MOVED bit for bit (`wide_move`: no arithmetic, no canonical
+# NaN, the two words as they are); a sum's terms are added in the fixed order of the note below (lane w1457), the same on
+# every column.
+#   OP_WIDE_TAKE   p0 the source, p5 the answer, p11 int32 words [axes, the answer's extents, a stride an axis, the
+#                  offset]: number t of the answer is the source's number offset + sum of (t's coordinate k) stride k
+#   OP_WIDE_JOIN   p0 then p1 (i6 1: p1 is p0's buffer, unbound) along one axis: i3 and i4 are how many numbers of each
+#                  stand in one block of the answer
+#   OP_WIDE_SUM    p0 the source, p5 the answer: i3 terms a sum, i4 numbers apart (the numbers behind the summed axis)
+# lane w1457 (2027-01-03; the brief's item 0): THE SUM IS THE FLOAT32 SUMS' FOLD (autograd/ops.mojo GEOMETRY AFTER, v2),
+# no longer one thread's chain over the whole axis. One launch of OP_WIDE_SUM is one LEVEL: the `terms` numbers along the
+# summed axis are cut into runs of AG_FOLD_LEAF = 64 consecutive ones, and a thread adds ONE run ascending from +0.0 (the
+# last run the shorter); the answer holds ceil(terms / 64) numbers along that axis. The driver (autograd/wide.mojo
+# `_wide_layout`) launches levels until one number is left: leaf blocks in index order, each added in index order,
+# then groups of 64 partials in group order: the order is a function of the extent alone, the same on the host column
+# and every GPU, and no chain is longer than 64 terms. At most 64 terms is one launch, as the float32 fold's.
+# BITS CHANGE against lane w1456's chain (first to last in one thread): a sum of more than 64 terms is added in the
+# tree's order, and a sum starts from +0.0 (so the sum of -0.0 alone is +0.0, as the float32 sums answer).
+comptime OP_WIDE_TAKE = 7827
+comptime OP_WIDE_JOIN = 7828
+comptime OP_WIDE_SUM = 7829
+# lane w1463 (audits w1457a, w1463a): THE MATRIX PRODUCT'S LAUNCH, a code of its own (the range above is full; 7849 stands
+# alone in sequence/dispatch.mojo): a kernel does not choose between two float formulas by a run-time word (AGENTS.md part
+# 6, Apple's shader compiler), and a sum's thread tests nothing for it.
+#   OP_WIDE_MATMUL p0 the left operand (stacks x i1 rows, i3 terms), p1 the right one (stacks, i3 terms, i4 columns) (i6 1:
+#                  the left's buffer, p1 unbound), p5 the answer (stacks x rows, ceil(terms / 64), columns): OP_WIDE_SUM's
+#                  first level whose term k is the product left[row, k] right[stack, k, column]; what is left of the sum
+#                  along the runs is OP_WIDE_SUM's own levels
+comptime OP_WIDE_MATMUL = 7849
 
 comptime _LOW_WORD = 4294967296  # 2^32
 comptime _SIGN_WORD = 2147483648  # 2^31
@@ -81,6 +114,28 @@ def wide_st(p: FP, i: Int, v: D64):
     var word = dcanon(v)
     _sox_st_i(p, 2 * i, wide_signed(Int(word & UInt64(_LOW_WORD - 1))))
     _sox_st_i(p, 2 * i + 1, wide_signed(Int(word >> UInt64(32))))
+
+
+@always_inline
+def wide_move(dst: FP, at: Int, src: FP, i: Int):
+    """Number `at` of dst is number i of src, bit for bit: its two words loaded and stored as they are (sequence/ops.mojo
+    `op_copy`'s statement, twice; never `ld` / `st`, which flush), so a copy changes no word, a NaN's included."""
+    dst.unsafe_store(2 * at, src.unsafe_load(2 * i))
+    dst.unsafe_store(2 * at + 1, src.unsafe_load(2 * i + 1))
+
+
+@always_inline
+def wide_taken(t: Int, a: Args) -> Int:
+    """Which number of the source stands at place t of a taken answer (OP_WIDE_TAKE's descriptor, p11)."""
+    var axes = rn_word(a.p11, 0)
+    var rest = t
+    var at = rn_word(a.p11, 1 + 2 * axes)
+    for back in range(axes):  # small-loop(the tensor's axes, at most 8: the coordinate decode, the last axis first)
+        var k = axes - 1 - back
+        var extent = rn_word(a.p11, 1 + k)
+        at += (rest % extent) * rn_word(a.p11, 1 + axes + k)
+        rest = rest // extent
+    return at
 
 
 @always_inline
@@ -191,6 +246,52 @@ def apply_wide[OP: Int](t: Int, a: Args):
     elif OP == OP_WIDE_ACCUMULATE:
         # (its own number read, then written, by this thread alone: the gradient first, as the float32 form adds)
         wide_st(a.p1, t, dadd(wide_ld(a.p1, t), wide_ld(a.p0, t)))
+    elif OP == OP_WIDE_TAKE:
+        wide_move(a.p5, t, a.p0, wide_taken(t, a))
+    elif OP == OP_WIDE_JOIN:
+        var period = a.i3 + a.i4
+        var block = t // period
+        var within = t - block * period
+        if within < a.i3:
+            wide_move(a.p5, t, a.p0, block * a.i3 + within)
+        elif a.i6 == 1:  # (a branch, never a pointer select: `wide_second`)
+            wide_move(a.p5, t, a.p0, block * a.i4 + within - a.i3)
+        else:
+            wide_move(a.p5, t, a.p1, block * a.i4 + within - a.i3)
+    elif OP == OP_WIDE_SUM:
+        # lane w1457: ONE LEVEL OF THE FOLD (the comment at OP_WIDE_SUM above). The source is (outer, terms, apart), the
+        # answer (outer, groups, apart): thread t adds its group's at most AG_FOLD_LEAF terms ascending from +0.0.
+        var apart = a.i4
+        var terms = a.i3
+        var groups = (terms + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF
+        var rest = t // apart
+        var lo = (rest % groups) * AG_FOLD_LEAF
+        var first = ((rest // groups) * terms + lo) * apart + (t - rest * apart)
+        var total: D64 = D64_ZERO
+        for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block or one group of partials: at most 64 terms, ascending)
+            total = dadd(total, wide_ld(a.p0, first + j * apart))
+        wide_st(a.p5, t, total)
+    elif OP == OP_WIDE_MATMUL:
+        # lane w1463 (audit w1457a): THE FOLD'S FIRST LEVEL WITH ITS TERMS MADE AS PRODUCTS (the comment at OP_WIDE_MATMUL
+        # above). Thread t's term j is left[row, lo + j] * right[stack, lo + j, column], each product rounded once
+        # (`dmul`: never fused with the sum), added ascending from +0.0 as every run of OP_WIDE_SUM
+        var apart = a.i4
+        var terms = a.i3
+        var groups = (terms + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF
+        var rest = t // apart
+        var lo = (rest % groups) * AG_FOLD_LEAF
+        var row = rest // groups
+        var left = row * terms + lo
+        var right = ((row // a.i1) * terms + lo) * apart + (t - rest * apart)
+        var total: D64 = D64_ZERO
+        for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block: at most 64 products, ascending)
+            var other: D64
+            if a.i6 == 1:  # (a branch, never a pointer select: `wide_second`)
+                other = wide_ld(a.p0, right + j * apart)
+            else:
+                other = wide_ld(a.p1, right + j * apart)
+            total = dadd(total, dmul(wide_ld(a.p0, left + j), other))
+        wide_st(a.p5, t, total)
     elif OP >= OP_WIDE_EXP and OP <= OP_WIDE_FLOOR:
         var x = wide_ld(a.p0, t)  # (one operand: as many numbers as the answer)
         comptime if OP == OP_WIDE_EXP:

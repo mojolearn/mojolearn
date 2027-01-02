@@ -53,7 +53,7 @@ comptime _REDUCED = DMD_FIRST + 17
 
 comptime _TWO_PI_BACK = Float32(0.15915494309189535)
 #: what every refusal adds (lane S10e; `state` refuses such a call)
-comptime _FLOAT64_WORDS = ". With dtype='float64' it has no gradient: a Session's gradients are float32"
+comptime _FLOAT64_WORDS = ". With dtype='float64' it has no gradient: its rule is computed in float32"
 
 
 # ---------------------------------------------------------------- the dynamics

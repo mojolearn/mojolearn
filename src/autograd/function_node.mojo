@@ -821,8 +821,20 @@ struct FnRecord(Copyable, Movable):
     var resident: List[Bool]
     var on_device: Bool
     var adopted: List[Int]
+    #: lane w1456: THE CALL IS FLOAT64: an array it was lent is a float64 tensor of the session (a caller who wants
+    #: float64 answers gives float64 tensors: the dtype= word of a function is the function's own and means what its
+    #: schema says, an encoder's output type as well as a solver's width). Its float64 answers are then float64 tensors
+    #: of the session, the function's own words where they lie (autograd/ops_api.mojo `_function_tensor`); False: every
+    #: answer is what it was
+    var wide: Bool
+    #: lane w1463: by input of `grad_input`, whether its tensor held float64 numbers when the call ran: what the rule of
+    #: a further output is told of the inputs (autograd/ops_api.mojo `_function_output`). Filled by a float64 call alone
+    #: (`_function_run`'s float64 instance): empty for every other call, which appends nothing to it
+    var grad_wide: List[Bool]
 
     def __init__(out self):
+        self.wide = False
+        self.grad_wide = List[Bool]()
         self.member = MemberHeld()
         self.resident = List[Bool]()
         self.on_device = False

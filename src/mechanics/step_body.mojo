@@ -44,7 +44,7 @@ def _rounded[W: DType]() -> Scalar[W]:
 @always_inline
 def mech_zero[W: DType, //](ws: WPtr[W], at: Int, count: Int):
     for e in range(count):
-        ws[unsafe_offset=at + e] = oint[W](0)
+        ws[unsafe_offset=at + e] = onum[W, 0.0]()
 
 
 @always_inline

@@ -12,8 +12,10 @@ verify tests: `src/core/schema/verify_lanes.d/mechanics_s6.json`, `mechanics_net
 | `mechanics.LagrangianNN` | a Lagrangian learned from coordinates, velocities and accelerations: `fit`, `predict`, `weights`, `losses`; by `lagrangian_nn_init`, `_fit`, `_fit_vjp`, `_predict`, `_predict_vjp` |
 
 One trajectory, or one state of a batch, is one unit: a device thread, or a turn of a host task. Every body is one for the host and the devices
-(`src/cde/column.mojo` `CdeCell`). The networks, every gradient and, by default, the solve are float32;
-`solve_hamiltonian(dtype='float64')` runs the same steps over the 64-bit word (`pkpd/width_steps.mojo`), its iteration's two limits in that word's spacings.
+(`src/cde/column.mojo` `CdeCell`). The networks and, by default, the solve and its gradient are float32;
+`solve_hamiltonian(dtype='float64')` runs the same steps over the 64-bit word (`pkpd/width_steps.mojo`), its iteration's two limits in that word's spacings,
+and `solve_hamiltonian_vjp(dtype='float64')` takes them backward in the same word: a recording `Session` whose `y0` or `args` is a float64 tensor reads float64
+gradients. Of float32 tensors alone a float64 solve has no gradient, and says so.
 
 ## What it shares
 
@@ -56,6 +58,9 @@ sum b s^2 = (2/3) (289 - 1) / 576 = 1/3. The composition: a symmetric method of 
 and z have 2 z^(2k+1) + (1 - 2z)^(2k+1) of it, which is 0 where 1 - 2z = -2^(1/(2k+1)) z; they are symmetric again, so the next order is even.
 
 Between two times of `t` the steps are equal and at most `step_size` long. A symplectic method keeps its long-time behaviour where all steps are equal.
+
+How far the energy moves along an answer is `integrate.invariant_drift(t, y, hamiltonian, args)`: the energy's program is a quantity as it stands
+(docs/families/invariants.md, with what each method keeps). The solve itself computes no energy.
 
 ## The gradient of a solve
 

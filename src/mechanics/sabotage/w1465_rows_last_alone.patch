@@ -1,0 +1,8 @@
+diff --git a/cde/row_sums.mojo b/cde/row_sums.mojo
+--- a/cde/row_sums.mojo
++++ b/cde/row_sums.mojo
+@@ -33,3 +33,3 @@
+         for r in range(block * FOLD_ROWS, min(rows, (block + 1) * FOLD_ROWS)):
+-            acc = oa(acc, a[unsafe_offset=r * wide + at])
++            acc = a[unsafe_offset=r * wide + at]  # SABOTAGE (w1465-rows-last-alone)
+         h[unsafe_offset=item] = acc

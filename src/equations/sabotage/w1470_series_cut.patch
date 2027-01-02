@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -621,3 +621,3 @@
+         var beyond = 1.0 / 3.0 - product_apart(square, 2.0 / 15.0)
+-        return product_apart(x, 1.0 - product_apart(square, beyond))
++        return x  # SABOTAGE (w1470-series-cut)
+     var twice = dv(dexp(dw(2.0 * x)))

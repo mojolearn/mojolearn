@@ -1,0 +1,15 @@
+{"source": "lane w1470 (2027-01-02): the series by which a function of a small number is folded in an equation (equations/expr.mojo `_of_one`, `product_apart`). Every value is worked out by hand in its test, never read from this library's output. The fault arm: tools/identity_lanes/coverage_sabotage.tsv block `# ---- lane w1470`. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1470.small-numbers-folded", "profile": "identity",
+   "note": "tanh and softplus of numbers so small that the library folds them by their series: what is left when the leading term is taken away, made large, is a number of the program. The tamper moves the point at which the program is read.",
+   "expect_source": "With a = 0.0009, tanh(a) = a - a^3 / 3 + 2 a^5 / 15: a - tanh(a) = 2.43e-10 - 7.8732e-17 = 2.4299992e-10, times 1e9 0.24299992. With s = exp(-7) = 9.1188197e-4, softplus(-7) = log(1 + s) = s - s^2 / 2 + s^3 / 3 - s^4 / 4, and s^2 = exp(-14) = 8.3152872e-7, s^3 = exp(-21) = 7.5825604e-10, s^4 = exp(-28) = 6.9144e-13: s - softplus(-7) = 4.1576436e-7 - 2.5275e-10 + 1.7e-13 = 4.1551178e-7, times 1e6 0.41551178. The sum is 0.6585117, the one number of the program, and at x = 3 the rate is 3.6585117. Tolerances: the number is float32's nearest (3e-8) and the eight digits above err by less than 1e-7; the rate is one float32 sum more (2.4e-7).",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "integrate.equation_system", "as": "$0"},
+             {"function": "integrate.system_state", "values": [{"key": "name", "kind": "str", "text": "x"}], "arrays": [{"key": "system", "ref": "$0", "field": "system"}], "as": "$1"},
+             {"function": "integrate.system_equations", "values": [{"key": "equations", "kind": "texts", "texts": ["D(x) == x + (1e9 * (0.0009 - tanh(0.0009)) + 1e6 * (exp(-7) - softplus(-7)))"]}], "arrays": [{"key": "system", "ref": "$1", "field": "system"}], "as": "$s"},
+             {"function": "integrate.system_compile", "digest": true, "arrays": [{"key": "system", "ref": "$s", "field": "system"}], "as": "$m", "expect": [{"name": "form", "values": [0], "atol": 0}]},
+             {"function": "integrate.system_program", "digest": true, "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1470-small.prog"}], "arrays": [{"key": "model", "ref": "$m", "field": "model"}], "expect": [{"name": "float_words", "values": [0.6585117], "atol": 3e-7}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1470-small.prog"}], "as": "$uo"},
+             {"function": "sindy.custom_library", "values": [{"key": "program", "ref": "$uo"}], "as": "$l"},
+             {"function": "sindy.library_transform", "digest": true, "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.0, 3.0]}, {"key": "feature_library", "ref": "$l", "field": "feature_library"}], "expect": [{"name": "theta", "values": [3.6585117], "atol": 1e-6}]}]}
+ ]}

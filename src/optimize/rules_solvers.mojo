@@ -24,6 +24,9 @@ Neither question moves the point: no step is tried before the answer is formed, 
 inside. A constraint's own `jac` ('2-point', NonlinearConstraint's default) is never read: its Jacobian is asked too.
 THE WIDTH: the solvers and the questions are float32 on every column, so a rule's gradient has their digits, about seven
 less those the system loses. t_eval and t_span given as float64 numbers are read as float32 (a session's tensors are).
+(Lane w1457: but integrate.solve_ivp's discrete adjoint of a FLOAT64 solve given float64 tensors, `_solve_ivp` with
+`call.wide`: its backward is written in float64, its tableau holds its float64 numbers (`_Tableau.a64` ..) and its program
+is asked in float64, `_jacobian_at`.)
 A step of solve_ivp has the length the solver took, in its own time since t0, when the call answers its steps
 (t_eval, or dense_output=True); without them it is a difference of the answered float64 times less the first one
 (`_since_start`: integrate.cumulative_trapezoid, one call when a node that carries a gradient runs), so a start far from
@@ -184,6 +187,7 @@ output and set of shapes (it reads a constraint's or residual program's record o
 `fn_solver_extent`: once per solver node that carries a gradient, a few name compares and one read. Nothing here runs
 per element, and a session without a solver node never enters this module. State: none.
 UNSAFE MEMORY OPERATIONS: none."""
+from std.memory import bitcast  # (audit w1457a: a tableau's 64 bits as the float64 they are, `_tableau_number`)
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count, json_member,
     json_number_int, json_string,
@@ -312,12 +316,14 @@ struct _Asks(Copyable, Movable):
     var jac: Int       # least_squares: its Jacobian
     var gradient: Int  # minimize: the gradient
     var hess: Int      # minimize: the Hessian
+    var slopes: Int    # sensitivity.evaluate: the slopes (lane w1457: the first question of a float64 program; `_asks_float64`)
 
     def __init__(out self):
         self.fun = -1
         self.jac = -1
         self.gradient = -1
         self.hess = -1
+        self.slopes = -1
 
 
 def _asks() raises -> _Asks:
@@ -343,6 +349,46 @@ def _ask_jacobian(mut p: RuleProgram, made: String, point: Int, lent: Int) raise
     return p.call(String("optimize.least_squares"), args, members, p.dims(point))
 
 
+def _asks_float64(mut a: _Asks) raises:
+    """Lane w1457 (lane w1456's task F1): where the FLOAT64 form of the first question answers its slopes. A float64
+    program asks sensitivity.evaluate, which runs a saved program in float64 at the rows it is given (optimize.least_squares
+    reads its point as float32). One lookup, once per binding of a rule of a float64 call; no other binding asks it."""
+    var evaluate = verify_c_function_find(String("sensitivity.evaluate"))
+    a.slopes = _output_named(evaluate, String("dYdX"))
+
+
+def _jacobian_at(mut p: RuleProgram, made: String, point: Int, asks: _Asks, m: Int, mut jac: Int) raises -> Int:
+    """THE FIRST QUESTION IN THE PROGRAM'S WIDTH, at the vector `point` (no args lent): answers the program's values, (m,),
+    and into `jac` its Jacobian, (m, the point's count). A float32 program: `_ask_jacobian` and its two outputs, word for
+    word what every caller wrote. A FLOAT64 program (lane w1457): sensitivity.evaluate at the point as its one row with
+    gradient=True: Y is (1,) for a program of one value and (1, m) otherwise, dYdX (1, d) or (1, m, d); float64 numbers,
+    reshaped. (A program that calls functions of the library never reaches here in float64: the solve itself refuses it,
+    optimize/ivp_fn_entry.mojo.) One node a question, program building, once per binding: as the question was."""
+    var d = p.dim(point, 0)
+    if not p.wide:
+        var asked = _ask_jacobian(p, made, point, -1)
+        var values = p.output(asked, asks.fun, [m])
+        jac = p.output(asked, asks.jac, [m, d])
+        return values
+    if asks.slopes < 0:
+        raise Error("RuntimeError: a derivative rule's float64 question found no sensitivity.evaluate (a defect of the "
+                    + "rule, not of the call)")
+    var numbers = p.widened(point)
+    var row = p.reshape(numbers, [1, d])
+    var members = String("\"func\": ") + made + ", " + rule_mark(String("X"), 0) + ", \"gradient\": true"
+    var given: List[Int] = [row]
+    var answered: List[Int] = [1]
+    var sloped: List[Int] = [1]
+    if m > 1:
+        answered.append(m)
+        sloped.append(m)
+    sloped.append(d)
+    var called = p.call(String("sensitivity.evaluate"), given, members, answered)
+    var slopes = p.output(called, asks.slopes, sloped)
+    jac = p.reshape(slopes, [m, d])
+    return p.reshape(called, [m])
+
+
 def _ask_hessian(mut p: RuleProgram, made: String, point: Int, given: Int) raises -> Int:
     """The second question at value `point`; `given` >= 0: that value is the program's args (an array). The node (its
     outputs `jac`, the gradient, and `hess` are read with `RuleProgram.output`)."""
@@ -356,10 +402,9 @@ def _ask_hessian(mut p: RuleProgram, made: String, point: Int, given: Int) raise
 
 
 def _keep(mut r: RuleBuild, v: Int) -> Int:
-    """Value `v` of the forward program, for the backward (before `RuleBuild.gradient`)."""
-    r.forward.answer(v)
-    r.saved.append(len(r.forward.p.outs) - 1)
-    return r.backward.input(r.forward.shapes[v], False)
+    """Value `v` of the forward program, for the backward (before `RuleBuild.gradient`). (Lane w1463: the kit's
+    `keep_value`, which holds the three statements that stood here and, in a float64 call, the value's width.)"""
+    return r.keep_value(v)
 
 
 def _refuse_always(mut r: RuleBuild, words: String) raises:
@@ -617,6 +662,96 @@ def _inverse_of(mut p: RuleProgram, system: Int, size: Int) raises -> Int:
     var left = p.add(one, lost)
     _ = p.call(String("linalg.cholesky"), [left], rule_mark(String("a"), 0), [1, 1])
     return inverse
+
+
+# ---------------------------------------------------------------- a linear solve in float64 (lane w1463)
+# THE LINEAR SYSTEM OF A FLOAT64 RULE. The library's dense solves (linalg.solve, linalg.inv) compute in float32, and a
+# rule's program holds no loop and no kernel of its own. A float64 program therefore solves M x = b by ITERATIVE
+# REFINEMENT FROM THE FLOAT32 INVERSE (Wilkinson's scheme; Moler, "Iterative refinement in floating point", J. ACM 14,
+# 1967; Higham, Accuracy and Stability of Numerical Algorithms, 2nd ed., chapter 12), written with the float64
+# operations a rule's program has:
+#     X   = linalg.inv of M rounded to float32 (one call, float32)
+#     x_0 = X b,        x_{i+1} = x_i + X (b - M x_i)        every product, difference and sum in float64
+# The error obeys e_{i+1} = (I - X M) e_i and e_0 = (I - X M) x exactly, so after REFINE_SWEEPS sweeps
+#     ||x_K - x|| <= rho^(K + 1) ||x||,        rho = ||I - X M||  (the infinity norm)
+# up to the rounding of the float64 operations themselves, which is what any float64 solve of the system has (Higham,
+# theorem 12.1: the refined solution's error is of the order of the system's condition times float64's unit).
+# With K = 7 sweeps and rho <= REFINE_CONTRACTION = 0.01: rho^8 <= 1e-16 < 2^-53, float64's unit.
+# THE CONDITION rho <= 0.01 IS MET WHERE THE NODE RUNS (`_refinable`, in the rule's FORWARD program, beside the
+# theorem's own condition `_inverse_of`), by a bound computed in float32 from what that program already holds. With
+# u = 2^-24 (float32's unit), Mt = M rounded to float32, N the system's order, and the float32 results
+# Ph = fl(X Mt), Rh = fl(I - Ph):
+#     |M - Mt|      <= u / (1 - u) |Mt|                 (rounding to nearest)
+#     |Ph - X Mt|   <= gamma_N |X| |Mt|,  gamma_N = N u / (1 - N u)      (Higham, (3.13): any order of the sums)
+#     |I - Ph|      <= |Rh| / (1 - u)
+#  => |I - X M|     <= |Rh| / (1 - u) + (gamma_N + u / (1 - u)) |X| |Mt|
+#  => rho           <= (1 + 2^-7) (r + (N + 1) u G),   r = ||Rh||, G = || |X| |Mt| ||, for N <= REFINE_ORDER = 2^14
+# (N u <= 2^-10 there; the float32 row sums that give r and G are themselves low by at most gamma_N each, inside the
+# same factor). The program tests 1.0625 (r + (N + 1) u G) <= 0.01 (1.0625 = 1 + 2^-4 covers 1 + 2^-7 and the test's own
+# three float32 operations) and raises where it does not hold: the matrix is then too ill-conditioned for a float64
+# solve started from its float32 inverse (its condition is above some 1e4 / N), the session lists that as the reason
+# and refuses the backward in words (`fn_solver_failed`). An entry of M below float32's least normal number is rounded
+# with an absolute error below 1.5e-45, which the relative bound does not count; it moves rho by less than that times
+# ||X||.
+# COST, of a float64 rule alone: one float32 inverse and one float32 product more in the forward; in the backward one
+# float32 inverse and fifteen float64 products of a matrix with a column (each N^2 numbers) a solve.
+comptime REFINE_SWEEPS = 7
+comptime REFINE_CONTRACTION = 0.01
+comptime REFINE_ORDER = 16384
+
+
+def _refinable(mut p: RuleProgram, system: Int, size: Int) raises:
+    """The conditions of a float64 rule's linear solve with the (size, size) float64 matrix `system`, met where the
+    forward program runs: the theorem's own (`_inverse_of`, of the matrix rounded to float32) and the refinement's
+    (the note above): each raises where it fails. Nothing is kept. Program building, once per binding of a float64
+    rule; float32 operations."""
+    if size > REFINE_ORDER:
+        raise Error("ValueError: a linear system of " + String(size) + " unknowns is past what a float64 derivative "
+                    + "rule solves by refinement (" + String(REFINE_ORDER) + "): the gradient of this float64 call "
+                    + "is not served in this form")
+    var rounded = p.narrowed(system)
+    var was = p.float32_on()
+    var inverse = _inverse_of(p, rounded, size)
+    var product = p.matmul(inverse, rounded)
+    var identity = p.pattern(size, RULE_EQ)
+    var left_over = p.sub(identity, product)
+    var left_size = p.abs(left_over)
+    var left_rows = p.sum(left_size, [1])
+    var left_worst = p.largest(left_rows, [0])          # r
+    var inverse_size = p.abs(inverse)
+    var rounded_size = p.abs(rounded)
+    var grown = p.matmul(inverse_size, rounded_size)
+    var grown_rows = p.sum(grown, [1])
+    var grown_worst = p.largest(grown_rows, [0])        # G
+    var rounding = p.scale(grown_worst, Float32(size + 1) * Float32(0.5) * RULE_EPS)
+    var bound = p.add(left_worst, rounding)
+    var spent = p.scale(bound, Float32(-1.0625 / REFINE_CONTRACTION))
+    var one = p.number(spent, Float32(1))
+    var room = p.add(one, spent)
+    _ = p.call(String("linalg.cholesky"), [room], rule_mark(String("a"), 0), [1, 1])
+    p.float32_off(was)
+
+
+def _solved(mut p: RuleProgram, system: Int, right: Int, size: Int) raises -> Int:
+    """The solution of system x = right, (size, size) and (size, 1). A float32 program: the one call of linalg.solve
+    that stood at the caller. A FLOAT64 program (lane w1463): the refinement of the note above, whose condition the
+    forward program has met (`_refinable`). Program building, once per solve per binding."""
+    if not p.wide:
+        var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+        return p.call(String("linalg.solve"), [system, right], members, [size, 1])
+    var held = p.widened(system)
+    var rounded = p.narrowed(held)
+    # (a call none of whose operands holds float64 numbers answers float32 ones: `RuleProgram.call`)
+    var start = p.call(String("linalg.inv"), [rounded], rule_mark(String("a"), 0), [size, size])
+    var inverse = p.widened(start)   # the float32 inverse's numbers as float64 ones (exact), once
+    var goal = p.widened(right)
+    var x = p.matmul(inverse, goal)
+    for _ in range(REFINE_SWEEPS):  # small-loop(the refinement's seven sweeps, program building)
+        var reached = p.matmul(held, x)
+        var missing = p.sub(goal, reached)
+        var more = p.matmul(inverse, missing)
+        x = p.add(x, more)
+    return x
 
 
 def _bound_shift(mut p: RuleProgram, block: Int, h: Int, n: Int, on: Int) raises -> Int:
@@ -1728,6 +1863,13 @@ struct _Tableau(Movable):
     var weights: List[Float32]
     var turns: Bool
     var rows: Int   # the rows after c_0 in a row of `interpolants` (optimize/dense_steps.mojo `ds_rows`)
+    #: lane w1457 (lane w1456's task F1 (b)): THE SAME NUMBERS IN FLOAT64, place for place, for the rule of a FLOAT64 solve,
+    #: whose steps the solver took with these (core/rk_tableau.mojo over the float64 word); empty in every other rule,
+    #: which reads the float32 lists alone (`_exact`)
+    var a64: List[Float64]
+    var b64: List[Float64]
+    var c64: List[Float64]
+    var weights64: List[Float64]
 
     def __init__(out self):
         self.stages = 0
@@ -1739,12 +1881,105 @@ struct _Tableau(Movable):
         self.weights = List[Float32]()
         self.turns = False
         self.rows = 0
+        self.a64 = List[Float64]()
+        self.b64 = List[Float64]()
+        self.c64 = List[Float64]()
+        self.weights64 = List[Float64]()
 
 
-def _tableau(method: String, dense: Bool) -> _Tableau:
-    """The tableau of 'RK45', 'RK23' or 'DOP853' (no stage for any other method); `dense`: with its interpolant."""
+def _exact(rounded: List[Float32], exact: List[Float64], at: Int) -> Float64:
+    """Number `at` of a tableau's list in float64: the float64 list's where the tableau holds one (a float64 solve's),
+    else the float32 number itself."""
+    if at < len(exact):
+        return exact[at]
+    return Float64(rounded[at])
+
+
+def _tableau_number[W: DType, V: DType](word: Scalar[V]) -> Scalar[W]:
+    """A number of core/rk_tableau.mojo, held in its word V, as the number W (audit w1457a): a float32 is itself; a
+    binary64's 64 bits (V uint64, the only float64 word that file has) are the float64 they are."""
+    comptime if V == DType.uint64:
+        return rebind[Scalar[W]](bitcast[DType.float64](rebind[UInt64](word)))
+    else:
+        return rebind[Scalar[W]](word)
+
+
+def _tableau_numbers[W: DType](
+    method: String, dense: Bool, mut a: List[Scalar[W]], mut b: List[Scalar[W]], mut c: List[Scalar[W]],
+    mut weights: List[Scalar[W]],
+):
+    """The numbers of `_tableau` over W, float32 or float64, in `_tableau`'s own order and by its own statements (lane
+    w1457). V: the word core/rk_tableau.mojo holds such a number in (`_word` there makes a float32 of every number whose
+    word is not uint64, float64 among them, so float64 is never asked of it)."""
+    comptime V = DType.uint64 if W == DType.float64 else DType.float32
+    var words = List[Scalar[V]]()
+    var width = 0
+    var stages = 6
+    var total = 7 if dense else 6
+    var basis = 4
+    var turns = False
+    if method == "RK23":
+        stages = 3
+        width = 4
+        basis = 3
+        words = rk23_words[V]()
+    elif method == "DOP853":
+        stages = 12
+        width = 16
+        basis = 7
+        turns = True
+        words = dop853_words[V]()
+    elif method != "RK45":
+        return
+    if width > 0:
+        total = width if dense else stages
+    for i in range(total):  # small-loop(the stages of one step: at most 16)
+        for l in range(total):  # small-loop(as above)
+            if l >= i:
+                a.append(Scalar[W](0))
+            elif width > 0:
+                a.append(_tableau_number[W, V](words[i * width + l]))
+            elif i < 6:
+                a.append(_tableau_number[W, V](rk45_a[V](i, l)))
+            else:
+                a.append(_tableau_number[W, V](rk45_b[V](l)))  # (the step's end as a stage: its row is b)
+        if i >= stages:
+            b.append(Scalar[W](0))
+        elif width > 0:
+            b.append(_tableau_number[W, V](words[stages * width + i]))
+        else:
+            b.append(_tableau_number[W, V](rk45_b[V](i)))
+        if i == 0:
+            c.append(Scalar[W](0))
+        elif i == stages:
+            c.append(Scalar[W](1))  # (the step's end)
+        elif width > 0:
+            c.append(_tableau_number[W, V](words[rk_tab_c(width) + i]))
+        else:
+            c.append(_tableau_number[W, V](rk45_c[V](i)))
+    if not dense:
+        return
+    for q in range(basis):  # small-loop(the interpolant's terms: at most 7)
+        for i in range(total):  # small-loop(the stages: at most 16)
+            if width == 0:
+                weights.append(_tableau_number[W, V](rk45_p[V](i, q)))
+            elif not turns:
+                weights.append(_tableau_number[W, V](words[rk_tab_dense(False, width) + 3 * i + q]))
+            elif q == 0:
+                weights.append(b[i])  # F0 = the step, sum_i b_i h K_i
+            elif q == 1:
+                weights.append((Scalar[W](1) if i == 0 else Scalar[W](0)) - b[i])  # F1 = h K_0 - F0
+            elif q == 2:
+                # F2 = 2 F0 - h (K_12 + K_0), K_12 the slope at the step's end
+                weights.append(Scalar[W](2) * b[i] - (Scalar[W](1) if i == 0 or i == stages else Scalar[W](0)))
+            else:
+                weights.append(_tableau_number[W, V](words[rk_tab_dense(True, width) + (q - 3) * width + i]))  # F3.. = h D K
+
+
+def _tableau(method: String, dense: Bool, wide: Bool = False) -> _Tableau:
+    """The tableau of 'RK45', 'RK23' or 'DOP853' (no stage for any other method); `dense`: with its interpolant. `wide`
+    (lane w1457): with its numbers in float64 too, for the rule of a float64 solve."""
     var t = _Tableau()
-    var words = List[Float32]()
     var width = 0
     if method == "RK45":
         t.stages = 6
@@ -1756,59 +1991,37 @@ def _tableau(method: String, dense: Bool) -> _Tableau:
         width = 4
         t.basis = 3
         t.rows = 3
-        words = rk23_words()
     elif method == "DOP853":
         t.stages = 12
         width = 16
         t.basis = 7
         t.rows = 7
         t.turns = True
-        words = dop853_words()
     else:
         return t^
     if width > 0:
         t.total = width if dense else t.stages
-    for i in range(t.total):  # small-loop(the stages of one step: at most 16)
-        for l in range(t.total):  # small-loop(as above)
-            if l >= i:
-                t.a.append(Float32(0))
-            elif width > 0:
-                t.a.append(words[i * width + l])
-            elif i < 6:
-                t.a.append(rk45_a(i, l))
-            else:
-                t.a.append(rk45_b(l))   # the step's end as a stage: its row is b
-        if i >= t.stages:
-            t.b.append(Float32(0))
-        elif width > 0:
-            t.b.append(words[t.stages * width + i])
-        else:
-            t.b.append(rk45_b(i))
-        if i == 0:
-            t.c.append(Float32(0))
-        elif i == t.stages:
-            t.c.append(Float32(1))   # the step's end
-        elif width > 0:
-            t.c.append(words[rk_tab_c(width) + i])
-        else:
-            t.c.append(rk45_c(i))
-    if not dense:
-        return t^
-    for q in range(t.basis):  # small-loop(the interpolant's terms: at most 7)
-        for i in range(t.total):  # small-loop(the stages: at most 16)
-            if width == 0:
-                t.weights.append(rk45_p(i, q))
-            elif not t.turns:
-                t.weights.append(words[rk_tab_dense(False, width) + 3 * i + q])
-            elif q == 0:
-                t.weights.append(t.b[i])   # F0 = the step, sum_i b_i h K_i
-            elif q == 1:
-                t.weights.append((Float32(1) if i == 0 else Float32(0)) - t.b[i])   # F1 = h K_0 - F0
-            elif q == 2:
-                # F2 = 2 F0 - h (K_12 + K_0), K_12 the slope at the step's end
-                t.weights.append(Float32(2) * t.b[i] - (Float32(1) if i == 0 or i == t.stages else Float32(0)))
-            else:
-                t.weights.append(words[rk_tab_dense(True, width) + (q - 3) * width + i])   # F3.. = h D K
+    # the numbers: ONE BODY over the word (`_tableau_numbers`; lane w1457: the statements that stood here, word for word
+    # for float32), into locals and then moved in (no two fields of `t` are lent at once)
+    var a = List[Float32]()
+    var b = List[Float32]()
+    var c = List[Float32]()
+    var weights = List[Float32]()
+    _tableau_numbers[DType.float32](method, dense, a, b, c, weights)
+    t.a = a^
+    t.b = b^
+    t.c = c^
+    t.weights = weights^
+    if wide:
+        var a64 = List[Float64]()
+        var b64 = List[Float64]()
+        var c64 = List[Float64]()
+        var weights64 = List[Float64]()
+        _tableau_numbers[DType.float64](method, dense, a64, b64, c64, weights64)
+        t.a64 = a64^
+        t.b64 = b64^
+        t.c64 = c64^
+        t.weights64 = weights64^
     return t^
 
 
@@ -1830,15 +2043,17 @@ def too_many_steps(mut r: RuleBuild, steps: Int) raises -> Bool:
     return True
 
 
-def _weighted(mut p: RuleProgram, terms: List[Int], weights: List[Float32], first: Int, count: Int) raises -> Int:
+def _weighted(mut p: RuleProgram, terms: List[Int], weights: List[Float32], first: Int, count: Int,
+              exact: List[Float64]) raises -> Int:
     """sum over l < count of weights[first + l] * terms[l], added in ascending l; a zero weight's term is left out.
-    -1: no term."""
+    -1: no term. `exact` (lane w1457): the same weights in float64, which a float64 program multiplies by (`_exact`;
+    empty: the float32 numbers themselves)."""
     var total = -1
     for l in range(count):  # small-loop(the stages of one step: at most 16)
         var factor = weights[first + l]
         if factor == Float32(0):
             continue
-        var part = p.scale(terms[l], factor)
+        var part = p.scale_exact(terms[l], factor, _exact(weights, exact, first + l))
         total = part if total < 0 else p.add(total, part)
     return total
 
@@ -1849,7 +2064,8 @@ def _weights_matrix(mut p: RuleProgram, table: _Tableau) raises -> Int:
     for q in range(table.basis):  # small-loop(the interpolant's terms: at most 7)
         var cells = List[Int]()
         for i in range(table.total):  # small-loop(the stages: at most 16)
-            var cell = p.full([1, 1], table.weights[q * table.total + i])
+            var at = q * table.total + i
+            var cell = p.full_exact([1, 1], table.weights[at], _exact(table.weights, table.weights64, at))
             cells.append(cell)
         var row = p.join(cells, 1)
         rows.append(row)
@@ -1923,7 +2139,9 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     # `fn_implicit_solver_rule` takes them, and the words that refused them here went with that. A method that is none of
     # the three explicit pairs has no tableau below and answers False)
     var dense = eval_at >= 0
-    var table = _tableau(method, dense)
+    # lane w1457: a FLOAT64 solve (`call.wide`: optimize/rules_implicit_ivp.mojo `_float64_rule` hands it here) is replayed
+    # with the float64 numbers of its tableau and asks its program in float64 (`_jacobian_at`)
+    var table = _tableau(method, dense, call.wide)
     if table.stages == 0:
         return False
     var steps = points - 1
@@ -1954,10 +2172,21 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     var heads_kept = -1   # the head of each step's row: its times in the solver's own time
     var body_kept = 0     # the answer (n, points), or with t_eval the steps' interpolants, a row a step
     var eval_kept = -1    # t_eval
+    var times_wide = -1   # a float64 solve that did not answer its steps: the answered times, kept whole (lane w1457)
     if dense:
         body_kept = r.keep_output(rows_at, [steps, _ROW_HEAD + (1 + table.rows) * n])
         heads_kept = body_kept
         eval_kept = r.keep_input(eval_at)
+    elif call.wide:
+        # lane w1457: A FLOAT64 SOLVE. The forward program is float32's (autograd/function_rule_kit.mojo `RuleBuild`: the
+        # backward and the guard alone are written in float64), so it cuts nothing out of a float64 output: the steps'
+        # rows, or the answered times, are kept whole as the call answered them, and the backward reads the rows' heads
+        # in place (`_replay` narrows the columns it reads) or subtracts the first time itself (`_since_start`, below)
+        body_kept = r.keep_answer()
+        if stepped:
+            heads_kept = r.keep_output(rows_at, [steps, _ROW_HEAD + (1 + table.rows) * n])
+        else:
+            times_wide = r.keep_output(times_at, [points])
     else:
         body_kept = r.keep_answer()
         if stepped:
@@ -1973,7 +2202,12 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     if args_at >= 0:
         args_kept = r.keep_input(args_at)
     var g = r.gradient()
-    return _replay(call, r, asks, table, program, n, k, steps, points, since_kept, heads_kept, body_kept, eval_kept,
+    if times_wide >= 0:
+        since_kept = _since_start(r.backward, times_wide, points)  # (the backward's first node; float64: one subtraction)
+    var asking = asks.copy()
+    if call.wide:
+        _asks_float64(asking)  # (one lookup, once per binding of a float64 solve's rule)
+    return _replay(call, r, asking, table, program, n, k, steps, points, since_kept, heads_kept, body_kept, eval_kept,
                    span_kept, args_kept, g, y0_at, args_at, span_at, eval_at)
 
 
@@ -1982,7 +2216,12 @@ def _since_start(mut p: RuleProgram, times: Int, count: Int) raises -> Int:
     the solver's own time words, whose differences are its own steps' lengths. (In float32 the subtraction of two times
     near 2000 would keep three digits of a step of 0.1.) By the library's own running integral of the constant 1,
     integrate.cumulative_trapezoid, which reads the float64 field beside the tensor. Once when a recorded node whose
-    input requires a gradient runs, outside every loop over steps or stages."""
+    input requires a gradient runs, outside every loop over steps or stages. A FLOAT64 program (lane w1457) holds the
+    times as the float64 numbers they are, and subtracts the first from each: the same differences, no call."""
+    if p.wide:
+        var held = p.widened(times)
+        var first = p.narrow(held, 0, 0, 1)
+        return p.sub(held, first)
     var ones = String("[1.0")
     for _ in range(1, count):  # small-loop(the solver's steps, once per binding)
         ones += ", 1.0"
@@ -2115,17 +2354,18 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
             var point = state
             var tau = t_here
             if i > 0:
-                var ahead = _weighted(r.backward, h_k, table.a, i * table.total, i)
+                var ahead = _weighted(r.backward, h_k, table.a, i * table.total, i, table.a64)
                 point = r.backward.add(state, ahead)
-                var part = r.backward.scale(h, table.c[i])
+                var part = r.backward.scale_exact(h, table.c[i], _exact(table.c, table.c64, i))
                 tau = r.backward.add(t_here, part)
             var parts: List[Int] = [tau, point]
             if k > 0:
                 parts.append(theta)
             var joined = r.backward.join(parts, 0)
-            var asked = _ask_jacobian(r.backward, made, joined, -1)
-            var slope = r.backward.output(asked, asks.fun, [n])           # K_i
-            var jac = r.backward.output(asked, asks.jac, [n, 1 + n + k])   # by t, by y, by theta
+            # K_i, and its Jacobian (n, 1 + n + k): by t, by y, by theta (`_jacobian_at`: the first question in the program's
+            # width; a float32 program's two outputs as they were read here)
+            var jac = -1
+            var slope = _jacobian_at(r.backward, made, joined, asks, n, jac)
             var jac_t = r.backward.narrow(jac, 1, 0, 1)
             var jac_y = r.backward.narrow(jac, 1, 1, n)
             var in_y = jac_y
@@ -2135,21 +2375,21 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
             if of_args:
                 in_theta = r.backward.narrow(jac, 1, 1 + n, k)
             if need_length and table.c[i] != Float32(0):
-                in_length = r.backward.scale(jac_t, table.c[i])
+                in_length = r.backward.scale_exact(jac_t, table.c[i], _exact(table.c, table.c64, i))
             if i > 0:
-                var before_y = _weighted(r.backward, by_y, table.a, i * table.total, i)
+                var before_y = _weighted(r.backward, by_y, table.a, i * table.total, i, table.a64)
                 var through_y = r.backward.matmul(jac_y, before_y)
                 in_y = r.backward.add(jac_y, through_y)
                 if of_args:
-                    var before_theta = _weighted(r.backward, by_theta, table.a, i * table.total, i)
+                    var before_theta = _weighted(r.backward, by_theta, table.a, i * table.total, i, table.a64)
                     var through_theta = r.backward.matmul(jac_y, before_theta)
                     in_theta = r.backward.add(in_theta, through_theta)
                 if of_span:
-                    var before_start = _weighted(r.backward, by_start, table.a, i * table.total, i)
+                    var before_start = _weighted(r.backward, by_start, table.a, i * table.total, i, table.a64)
                     var through_start = r.backward.matmul(jac_y, before_start)
                     in_start = r.backward.add(jac_t, through_start)
                 if need_length:
-                    var before_length = _weighted(r.backward, by_length, table.a, i * table.total, i)
+                    var before_length = _weighted(r.backward, by_length, table.a, i * table.total, i, table.a64)
                     var through_length = r.backward.matmul(jac_y, before_length)
                     in_length = through_length if in_length < 0 else r.backward.add(in_length, through_length)
             var scaled_k = r.backward.mul(slope, h)
@@ -2171,7 +2411,7 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
             # the stage's seed u_i: b_i lam_{j+1}, and what the requested times inside the step give it
             var seed = -1
             if table.b[i] != Float32(0):
-                seed = r.backward.scale(lam_column, table.b[i])
+                seed = r.backward.scale_exact(lam_column, table.b[i], _exact(table.b, table.b64, i))
             if dense:
                 var given = r.backward.narrow(by_stage, 1, i, 1)
                 seed = given if seed < 0 else r.backward.add(seed, given)
@@ -2326,8 +2566,8 @@ def fn_solver_words(name: String) -> String:
                       + "answer x carries them")
     if name == "optimize.least_squares":
         return String(". Its rule serves loss='linear', and gradients with respect to args, given as one tensor, "
-                      + "bounds_lower and bounds_upper; the answer x carries them. With dtype='float64' it has no gradient: a Session's "
-                      + "gradients are float32, fewer digits than were asked for")
+                      + "bounds_lower and bounds_upper; the answer x carries them. With dtype='float64' it has no gradient: its "
+                      + "rule is computed in float32, fewer digits than were asked for")
     if name == "optimize.curve_fit":
         return String(". Its rule serves loss='linear' without nan_policy='omit', and gradients with respect to xdata, "
                       + "ydata, sigma, bounds_lower and bounds_upper; the answer popt carries them")
@@ -2358,7 +2598,10 @@ def fn_solver_failed(error: String) -> String:
     answer the Jacobian or the Hessian there."""
     var reason = error.copy()
     if "not positive definite" in error or "must not contain infs or NaNs" in error:  # `_inverse_of`'s one value
-        reason = String("the matrix is singular, or not finite, to float32's precision")
+        # (lane w1463: `_refinable`'s one value too, of a float64 call: the words' second half)
+        reason = String("the matrix is singular, or not finite, to float32's precision (of a float64 call: or too "
+                        + "ill-conditioned for a float64 solve that starts from its float32 inverse; a solve_ivp by "
+                        + "'Radau' has adjoint='continuous' for such a system)")
     return String("the linear system of the implicit function theorem could not be formed and solved at the solution "
                   + "(its condition is a nonsingular Jacobian or Hessian, and under constraints independent active "
                   + "constraints and a Hessian that is nonsingular along them): ") + reason

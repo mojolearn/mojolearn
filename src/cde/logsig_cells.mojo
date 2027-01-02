@@ -17,10 +17,13 @@ the line between two. A SEGMENT is one straight piece of one window; a window's 
 THE INTS (p): PS_*, then PS_SEG ints a segment (its two points' knots), then the windows' first segments (one more than the windows), then
 the words' places in a tensor. The floats (b): how far each point is past its knot, as a part of the way to the next: two a segment.
 
-One thread an item; the caller's words only; float32 by the pinned operations; no allocation, no state."""
+THE WORD W (audit w1464a; pkpd/width_steps.mojo): float32, or with dtype='float64' a binary64 in 64 bits, forward and backward. One thread an item;
+the caller's words only; the pinned operations; no allocation, no state."""
 from std.sys import is_defined
-from cde.column import CdeCell
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
+from cde.column import WordCell
+from core.width_words import ueq, uneg
+from pkpd.bodies import IPtr
+from pkpd.width_steps import WPtr, oa, ofma, oint, om, onum, oq, os
 
 comptime PS_L = 0         # the knots
 comptime PS_C = 1         # the channels
@@ -49,7 +52,7 @@ def _words_at(p: IPtr) -> Int:
 
 
 def logsig_scratch(tensor: Int, depth: Int, longest: Int, back: Bool) -> Int:
-    """The scratch words of one window."""
+    """The scratch words W of one window."""
     if not back:
         return 4 * tensor
     return (longest + 1 + depth + 5) * tensor
@@ -57,9 +60,9 @@ def logsig_scratch(tensor: Int, depth: Int, longest: Int, back: Bool) -> Int:
 
 # ---------------------------------------------------------------- tensors
 @always_inline
-def _clear(x: FPtr, count: Int):
+def _clear[W: DType, //](x: WPtr[W], count: Int):
     for u in range(count):
-        x[unsafe_offset=u] = Float32(0)
+        x[unsafe_offset=u] = Scalar[W](0)
 
 
 @always_inline
@@ -73,7 +76,7 @@ def _level(c: Int, n: Int) -> Int:
     return at
 
 
-def _product(c: Int, depth: Int, a: FPtr, b: FPtr, dst: FPtr):
+def _product[W: DType, //](c: Int, depth: Int, a: WPtr[W], b: WPtr[W], dst: WPtr[W]):
     """dst = a b: the number of a word is the sum over the places it can be cut at, the empty first part first."""
     var at = 0
     var count = 1
@@ -88,7 +91,7 @@ def _product(c: Int, depth: Int, a: FPtr, b: FPtr, dst: FPtr):
                 var own = a[unsafe_offset=head_at + head]
                 for tail in range(tails):
                     var cell = at + head * tails + tail
-                    dst[unsafe_offset=cell] = pk_fma(own, b[unsafe_offset=tail_at + tail], dst[unsafe_offset=cell])
+                    dst[unsafe_offset=cell] = ofma(own, b[unsafe_offset=tail_at + tail], dst[unsafe_offset=cell])
             head_at += heads
             heads *= c
             tails = tails // c
@@ -96,7 +99,7 @@ def _product(c: Int, depth: Int, a: FPtr, b: FPtr, dst: FPtr):
         count *= c
 
 
-def _product_back(c: Int, depth: Int, given: FPtr, a: FPtr, b: FPtr, a_bar: FPtr, b_bar: FPtr):
+def _product_back[W: DType, //](c: Int, depth: Int, given: WPtr[W], a: WPtr[W], b: WPtr[W], a_bar: WPtr[W], b_bar: WPtr[W]):
     """The gradient `given` in a b added to those in a and in b."""
     var at = 0
     var count = 1
@@ -113,8 +116,8 @@ def _product_back(c: Int, depth: Int, given: FPtr, a: FPtr, b: FPtr, a_bar: FPtr
                 for tail in range(tails):
                     var own = given[unsafe_offset=at + head * tails + tail]
                     var y = tail_at + tail
-                    acc = pk_fma(own, b[unsafe_offset=y], acc)
-                    b_bar[unsafe_offset=y] = pk_fma(own, held, b_bar[unsafe_offset=y])
+                    acc = ofma(own, b[unsafe_offset=y], acc)
+                    b_bar[unsafe_offset=y] = ofma(own, held, b_bar[unsafe_offset=y])
                 a_bar[unsafe_offset=x] = acc
             head_at += heads
             heads *= c
@@ -125,25 +128,25 @@ def _product_back(c: Int, depth: Int, given: FPtr, a: FPtr, b: FPtr, a_bar: FPtr
 
 # ---------------------------------------------------------------- a straight piece
 @always_inline
-def _point(a: FPtr, b: FPtr, p: IPtr, series: Int, segment: Int, side: Int, j: Int) -> Float32:
+def _point[W: DType, //](a: WPtr[W], b: WPtr[W], p: IPtr, series: Int, segment: Int, side: Int, j: Int) -> Scalar[W]:
     """Channel j of the segment's start (side 0) or end, from the filled series."""
     var l = Int(p[unsafe_offset=PS_L])
     var c = Int(p[unsafe_offset=PS_C])
     var knot = Int(p[unsafe_offset=PS_LEN + PS_SEG * segment + side])
     var part = b[unsafe_offset=PS_SEG * segment + side]
     var low = a[unsafe_offset=(series * l + knot) * c + j]
-    if part == Float32(0):
+    if ueq(part, Scalar[W](0)):
         return low
-    return pk_fma(pk_s(a[unsafe_offset=(series * l + knot + 1) * c + j], low), part, low)
+    return ofma(os(a[unsafe_offset=(series * l + knot + 1) * c + j], low), part, low)
 
 
 @always_inline
-def _increment(a: FPtr, b: FPtr, p: IPtr, series: Int, segment: Int, dst: FPtr):
+def _increment[W: DType, //](a: WPtr[W], b: WPtr[W], p: IPtr, series: Int, segment: Int, dst: WPtr[W]):
     for j in range(Int(p[unsafe_offset=PS_C])):
-        dst[unsafe_offset=j] = pk_s(_point(a, b, p, series, segment, 1, j), _point(a, b, p, series, segment, 0, j))
+        dst[unsafe_offset=j] = os(_point(a, b, p, series, segment, 1, j), _point(a, b, p, series, segment, 0, j))
 
 
-def _piece_on(c: Int, depth: Int, s: FPtr, v: FPtr, t: FPtr):
+def _piece_on[W: DType, //](c: Int, depth: Int, s: WPtr[W], v: WPtr[W], t: WPtr[W]):
     """LOGSIG_FUSED. s = s exp(v) in its place, v a piece's increment: the words of n letters, the longest first, by Horner's rule in the
     increment, (.. (s_0 v / n + s_1) v / (n - 1) + .. + s_(n-1)) v + s_n. t: a tensor's room."""
     for back in range(depth):  # small-loop(the words' lengths, the longest first)
@@ -152,23 +155,23 @@ def _piece_on(c: Int, depth: Int, s: FPtr, v: FPtr, t: FPtr):
         var at = 1  # where s's words of i + 1 letters begin
         var count = 1
         for i in range(n):  # small-loop(the letters taken so far)
-            var part = Float32(Int32(n - i))
+            var part = oint[W](n - i)
             for up in range(count):  # (the last word first: its c longer ones stand where no shorter one is still read)
                 var w = count - 1 - up
-                var own = pk_q(t[unsafe_offset=w], part)
+                var own = oq(t[unsafe_offset=w], part)
                 if i == n - 1:
                     for j in range(c):
-                        s[unsafe_offset=at + w * c + j] = pk_fma(own, v[unsafe_offset=j], s[unsafe_offset=at + w * c + j])
+                        s[unsafe_offset=at + w * c + j] = ofma(own, v[unsafe_offset=j], s[unsafe_offset=at + w * c + j])
                 else:
                     for j in range(c):
-                        t[unsafe_offset=w * c + j] = pk_fma(own, v[unsafe_offset=j], s[unsafe_offset=at + w * c + j])
+                        t[unsafe_offset=w * c + j] = ofma(own, v[unsafe_offset=j], s[unsafe_offset=at + w * c + j])
             count *= c
             at += count
 
 
-def _exponential(a: FPtr, b: FPtr, p: IPtr, series: Int, segment: Int, dst: FPtr):
+def _exponential[W: DType, //](a: WPtr[W], b: WPtr[W], p: IPtr, series: Int, segment: Int, dst: WPtr[W]):
     var c = Int(p[unsafe_offset=PS_C])
-    dst[unsafe_offset=0] = Float32(1)
+    dst[unsafe_offset=0] = onum[W, 1.0]()
     _increment(a, b, p, series, segment, dst.unsafe_offset(1))
     var before = 1
     var count = c
@@ -177,12 +180,12 @@ def _exponential(a: FPtr, b: FPtr, p: IPtr, series: Int, segment: Int, dst: FPtr
         for w in range(count):
             var own = dst[unsafe_offset=before + w]
             for j in range(c):
-                dst[unsafe_offset=at + w * c + j] = pk_q(pk_m(own, dst[unsafe_offset=1 + j]), Float32(Int32(n)))
+                dst[unsafe_offset=at + w * c + j] = oq(om(own, dst[unsafe_offset=1 + j]), oint[W](n))
         before = at
         count *= c
 
 
-def _exponential_back(c: Int, depth: Int, x: FPtr, given: FPtr):
+def _exponential_back[W: DType, //](c: Int, depth: Int, x: WPtr[W], given: WPtr[W]):
     """The gradient `given` in E as that in its increment, which `given`'s one-letter words hold on return."""
     for back in range(depth - 1):  # small-loop(the words' lengths, the longest first)
         var n = depth - back
@@ -190,27 +193,30 @@ def _exponential_back(c: Int, depth: Int, x: FPtr, given: FPtr):
         var before = _level(c, n - 1)
         for w in range(at - before):
             for j in range(c):
-                var own = pk_q(given[unsafe_offset=at + w * c + j], Float32(Int32(n)))
+                var own = oq(given[unsafe_offset=at + w * c + j], oint[W](n))
                 # (of two letters the word before is itself an increment: both parts are its own)
-                given[unsafe_offset=before + w] = pk_fma(own, x[unsafe_offset=1 + j], given[unsafe_offset=before + w])
-                given[unsafe_offset=1 + j] = pk_fma(own, x[unsafe_offset=before + w], given[unsafe_offset=1 + j])
+                given[unsafe_offset=before + w] = ofma(own, x[unsafe_offset=1 + j], given[unsafe_offset=before + w])
+                given[unsafe_offset=1 + j] = ofma(own, x[unsafe_offset=before + w], given[unsafe_offset=1 + j])
 
 
 # ---------------------------------------------------------------- a window
 @always_inline
-def _remainder(m: Int, tensor: Int, dst: FPtr):
+def _remainder[W: DType, //](m: Int, tensor: Int, dst: WPtr[W]):
     """dst, which holds x r_(m+1), becomes r_m."""
     for u in range(tensor):
-        dst[unsafe_offset=u] = -dst[unsafe_offset=u]
-    var part = pk_q(Float32(1), Float32(Int32(m)))
-    dst[unsafe_offset=0] = pk_a(dst[unsafe_offset=0], part)
+        dst[unsafe_offset=u] = uneg(dst[unsafe_offset=u])
+    var part = oq(onum[W, 1.0](), oint[W](m))
+    dst[unsafe_offset=0] = oa(dst[unsafe_offset=0], part)
 
 
-struct WindowLogs(CdeCell):
+struct WindowLogs[WORD: DType](WordCell):
     """Window item % windows of series item // windows: its log-signature's numbers, a row of h. a the filled series; g scratch."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var letters = Int(p[unsafe_offset=PS_C])
         var depth = Int(p[unsafe_offset=PS_DEPTH])
         var windows = Int(p[unsafe_offset=PS_WINDOWS])
@@ -233,7 +239,7 @@ struct WindowLogs(CdeCell):
                 _product(letters, depth, own.unsafe_offset(now * tensor), one, own.unsafe_offset((1 - now) * tensor))
                 now = 1 - now
         var x = own.unsafe_offset(now * tensor)
-        x[unsafe_offset=0] = Float32(0)
+        x[unsafe_offset=0] = Scalar[Self.W](0)
         # (which tensor is which: by its place, never a choice between two pointers)
         var held = (1 - now) * tensor
         var spare = 2 * tensor
@@ -251,51 +257,60 @@ struct WindowLogs(CdeCell):
             h[unsafe_offset=item * words + w] = log[unsafe_offset=Int(p[unsafe_offset=_words_at(p) + w])]
 
 
-struct WindowSums(CdeCell):
+struct WindowSums[WORD: DType](WordCell):
     """Number item % words of series item // words along the answer's rows: the series' first point (its channels, then 0), and with each window
     one more log-signature. c the log-signatures."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var words = Int(p[unsafe_offset=PS_WORDS])
         var windows = Int(p[unsafe_offset=PS_WINDOWS])
         var channels = Int(p[unsafe_offset=PS_C])
         var series = item // words
         var w = item - series * words
-        var acc = Float32(0)
+        var acc = Scalar[Self.W](0)
         if w < channels:
             acc = a[unsafe_offset=series * Int(p[unsafe_offset=PS_L]) * channels + w]
         var dst = h.unsafe_offset(series * (windows + 1) * words + w)
         dst[unsafe_offset=0] = acc
         for r in range(windows):
-            acc = pk_a(acc, c[unsafe_offset=(series * windows + r) * words + w])
+            acc = oa(acc, c[unsafe_offset=(series * windows + r) * words + w])
             dst[unsafe_offset=(r + 1) * words] = acc
 
 
 # ---------------------------------------------------------------- backward
-struct WindowSumsBack(CdeCell):
+struct WindowSumsBack[WORD: DType](WordCell):
     """`WindowSums` transposed: c the gradient in the answer; h that in the log-signatures, f that in the first point, words of it a series."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var words = Int(p[unsafe_offset=PS_WORDS])
         var windows = Int(p[unsafe_offset=PS_WINDOWS])
         var series = item // words
         var w = item - series * words
         var given = c.unsafe_offset(series * (windows + 1) * words + w)
-        var acc = Float32(0)
+        var acc = Scalar[Self.W](0)
         for back in range(windows):
             var r = windows - 1 - back
-            acc = pk_a(acc, given[unsafe_offset=(r + 1) * words])
+            acc = oa(acc, given[unsafe_offset=(r + 1) * words])
             h[unsafe_offset=(series * windows + r) * words + w] = acc
-        f[unsafe_offset=item] = pk_a(acc, given[unsafe_offset=0])
+        f[unsafe_offset=item] = oa(acc, given[unsafe_offset=0])
 
 
-struct WindowLogsBack(CdeCell):
+struct WindowLogsBack[WORD: DType](WordCell):
     """`WindowLogs` transposed: c the gradient in the log-signatures; h that in each segment's increment, (series, segments, channels)."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var letters = Int(p[unsafe_offset=PS_C])
         var depth = Int(p[unsafe_offset=PS_DEPTH])
         var windows = Int(p[unsafe_offset=PS_WINDOWS])
@@ -315,7 +330,7 @@ struct WindowLogsBack(CdeCell):
         var last = Int(p[unsafe_offset=_windows_at(p) + window + 1])
         # forward, every signature kept: own[m] that of the first m pieces
         _clear(own, tensor)
-        own[unsafe_offset=0] = Float32(1)
+        own[unsafe_offset=0] = onum[Self.W, 1.0]()
         for segment in range(first, last):
             var m = segment - first
             comptime if LOGSIG_FUSED:
@@ -328,7 +343,7 @@ struct WindowLogsBack(CdeCell):
                 _exponential(a, b, p, series, segment, one)
                 _product(letters, depth, own.unsafe_offset(m * tensor), one, own.unsafe_offset((m + 1) * tensor))
         var x = own.unsafe_offset((last - first) * tensor)
-        x[unsafe_offset=0] = Float32(0)  # (S - 1; the 1 is put back below)
+        x[unsafe_offset=0] = Scalar[Self.W](0)  # (S - 1; the 1 is put back below)
         _clear(terms.unsafe_offset((depth - 1) * tensor), tensor)
         _remainder(depth, tensor, terms.unsafe_offset((depth - 1) * tensor))
         for back in range(1, depth):  # small-loop(the logarithm's terms)
@@ -344,9 +359,9 @@ struct WindowLogsBack(CdeCell):
             _clear(r_bar, tensor)
             _product_back(letters, depth, turn, x, terms.unsafe_offset(m * tensor), s_bar, r_bar)
             for u in range(tensor):
-                turn[unsafe_offset=u] = -r_bar[unsafe_offset=u]
-        s_bar[unsafe_offset=0] = Float32(0)
-        x[unsafe_offset=0] = Float32(1)
+                turn[unsafe_offset=u] = uneg(r_bar[unsafe_offset=u])
+        s_bar[unsafe_offset=0] = Scalar[Self.W](0)
+        x[unsafe_offset=0] = onum[Self.W, 1.0]()
         # the products backward
         for back in range(last - first):  # the window's pieces, the last first
             var m = last - first - 1 - back
@@ -363,12 +378,15 @@ struct WindowLogsBack(CdeCell):
                 dst[unsafe_offset=j] = e_bar[unsafe_offset=1 + j]
 
 
-struct PointsBack(CdeCell):
+struct PointsBack[WORD: DType](WordCell):
     """Channel item % c of series item // c: the gradient in the filled series, h, from those in the segments' increments, c, and in the first
     point, f."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var l = Int(p[unsafe_offset=PS_L])
         var channels = Int(p[unsafe_offset=PS_C])
         var segments = Int(p[unsafe_offset=PS_SEGMENTS])
@@ -376,19 +394,19 @@ struct PointsBack(CdeCell):
         var j = item - series * channels
         var dst = h.unsafe_offset(series * l * channels + j)
         for i in range(l):
-            dst[unsafe_offset=i * channels] = Float32(0)
+            dst[unsafe_offset=i * channels] = Scalar[Self.W](0)
         dst[unsafe_offset=0] = f[unsafe_offset=series * Int(p[unsafe_offset=PS_WORDS]) + j]
         for segment in range(segments):
             var own = c[unsafe_offset=(series * segments + segment) * channels + j]
             for side in range(2):  # small-loop(the start, then the end)
-                var given = -own if side == 0 else own
+                var given = uneg(own) if side == 0 else own
                 var at = Int(p[unsafe_offset=PS_LEN + PS_SEG * segment + side]) * channels
                 var part = b[unsafe_offset=PS_SEG * segment + side]
-                if part == Float32(0):
-                    dst[unsafe_offset=at] = pk_a(dst[unsafe_offset=at], given)
+                if ueq(part, Scalar[Self.W](0)):
+                    dst[unsafe_offset=at] = oa(dst[unsafe_offset=at], given)
                     continue
-                dst[unsafe_offset=at] = pk_fma(pk_s(Float32(1), part), given, dst[unsafe_offset=at])
-                dst[unsafe_offset=at + channels] = pk_fma(part, given, dst[unsafe_offset=at + channels])
+                dst[unsafe_offset=at] = ofma(os(onum[Self.W, 1.0](), part), given, dst[unsafe_offset=at])
+                dst[unsafe_offset=at + channels] = ofma(part, given, dst[unsafe_offset=at + channels])
 
 
 # ---------------------------------------------------------------- the words (admission, once a call)
