@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table linear 353114948726556295 ab7b991dd12bfb2a3a5df7edec562bef83db92e027f03d587a13f7acf541485b
+MOJOLEARN-VERIFY-DATA 3 table linear 778343179759180287 edbb525c3ffe5f3e3391cf1f40afbdeea4a223fa4f6260aeb9259e97dc2e84fd
 unit 6
 linear
 layout 9
 305599832
 lanes 3
-701
+703
 reach 6414
 ADMM
 ARDRegression
@@ -2166,6 +2166,12 @@ i305599832;s43:identity.ridge-classifier-cv-weighted-foldsi0;s0:i0;i0;i0;i12;t14
 row 1706
 0
 i305599832;s29:identity.logcv-new-attributesi0;s0:i0;i0;i0;i12;t129708;i7;s2:Csi8;i6;i2;x3fed9303fea2f7e9x40062e42fefa39efi0;i7;s2:cvi8;i0;i2;i7;t1165;i8;i2;i0;i7;t147028;i8;i2;i0;i7;s3:toli8;i1;x3ee4f8b588e368f1i56;s1:Xi0;i2;i6;i3;i1;i1;t292829;i56;s1:yi0;i1;i6;i1;i1;t292977;i60;i1;i45;s5:coef_i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i2;i52;i-1;i52;i-1;i45;t0;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i-1;i45;t125;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i-1;i45;t36;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;s2:C_i46;i49;i47;i1;i44;x3fed9303fea2f7e9i48;x3d719799812dea11i49;s0:i50;i1;i51;i0;i45;t554;i46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i1;i51;i0;i45;t147067;i46;i49;i47;i4;i44;d1;i44;d1;i44;d1;i44;d1;i48;d0;i49;s0:i50;i1;i51;i3;i52;i2;i52;i1;i52;i2;i45;t147077;i46;i49;i47;i36;i44;x3fdd9303e8c2cc99i44;xbfcd930454229704i44;xbfcd930454229704i44;xbfcd930454229704i44;x3fdd9303e8c2cc99i44;xbfcd930454229704i44;xbfcd930454229704i44;xbfcd930454229704i44;x3fdd9303e8c2cc99i44;x3fed9303e8c2cc99i44;xbfdd9303e8c2cc99i44;xbfdd9303e8c2cc99i44;xbfdd9303e8c2cc99i44;x3fed9303e8c2cc99i44;xbfdd9303e8c2cc99i44;xbfdd9303e8c2cc99i44;xbfdd9303e8c2cc99i44;x3fed9303e8c2cc99i44;x3fdd9303e8c2cc99i44;xbfcd930454229704i44;xbfcd930454229704i44;xbfcd930454229704i44;x3fdd9303e8c2cc99i44;xbfcd930454229704i44;xbfcd930454229704i44;xbfcd930454229704i44;x3fdd9303e8c2cc99i44;x3fed9303e8c2cc99i44;xbfdd9303e8c2cc99i44;xbfdd9303e8c2cc99i44;xbfdd9303e8c2cc99i44;x3fed9303e8c2cc99i44;xbfdd9303e8c2cc99i44;xbfdd9303e8c2cc99i44;xbfdd9303e8c2cc99i44;x3fed9303e8c2cc99i48;x3f50624dd2f1a9fci49;s0:i50;i0;i51;i5;i52;i2;i52;i1;i52;i2;i52;i3;i52;i3;i53;i-2;i53;i-2;i53;i-2;i53;i-2;i53;i-2;i53;i-2;i53;i-2;i53;i-2;.
+row 674
+0
+i305599832;s29:identity.w1452.ridge-in-placei0;s0:i0;i0;i0;i12;s5:Ridgei13;s0:i7;s5:alphai8;i1;d2;i22;s3:fiti7;s1:Xi-17;i2;i2;i1;i1;i0;h8:000080bf0000803fi7;s1:yi-17;i1;i2;i1;i0;h8:000080c000008040i10;i1;.i22;s7:predicti7;s1:Xi-17;i2;i2;i1;i1;i0;h8:000080bf0000803fi8;i1;.i22;s5:scorei7;s1:Xi-17;i2;i2;i1;i1;i0;h8:000080bf0000803fi7;s1:yi-17;i1;i2;i1;i0;h8:000080c000008040i8;i1;.i23;i1;i45;t285779;i46;i1;i47;i2;i44;d-2;i44;d2;i48;x3ee4f8b588e368f1i49;s0:i50;i-1;i51;i-1;i45;s5:scorei46;i1;i47;i1;i44;x3fe8000000000000i48;x3ee4f8b588e368f1i49;s0:i50;i-1;i51;i-1;i53;i1;i53;i2;i45;s0:i46;i16;i47;i0;i48;d0;i49;s0:i50;i0;i51;i-1;i85;s0:i64;i85;s0:i64;i53;i1;i53;i1;i53;i2;.
+row 696
+0
+i305599832;s27:identity.w1452.brought-homei0;s0:i0;i0;i0;i12;s5:Ridgei13;s0:i7;s5:alphai8;i1;d2;i7;s6:devicei8;i3;s3:cpui22;s3:fiti7;s1:Xi-12;i2;i2;i1;i1;i0;h8:000080bf0000803fi7;s1:yi-12;i1;i2;i1;i0;h8:000080c000008040i10;i1;.i22;s7:predicti7;s1:Xi-12;i2;i2;i1;i1;i0;h8:000080bf0000803fi8;i1;.i22;s5:scorei7;s1:Xi-12;i2;i2;i1;i1;i0;h8:000080bf0000803fi7;s1:yi-12;i1;i2;i1;i0;h8:000080c000008040i8;i1;.i23;i1;i45;t285779;i46;i1;i47;i2;i44;d-2;i44;d2;i48;x3ee4f8b588e368f1i49;s0:i50;i-1;i51;i-1;i45;s5:scorei46;i1;i47;i1;i44;x3fe8000000000000i48;x3ee4f8b588e368f1i49;s0:i50;i-1;i51;i-1;i53;i1;i53;i2;i45;s0:i46;i16;i47;i0;i48;d0;i49;s0:i50;i0;i51;i-1;i85;s0:i64;i85;s0:i64;i53;i1;i53;i1;i53;i2;.
 row 690
 0
 i305599832;s36:identity.w1092.ridge-classifier-lsqri0;s0:i0;i0;i0;i12;t130621;i7;s5:alphai8;i1;d1;i7;s6:solveri8;i3;s4:lsqri7;t150;i8;i0;i1;i56;s1:Xi0;i2;i4;i2;i1;i1;t150171;i56;s1:yi3;i1;i4;i1;i1;t293029;i45;t125;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i-1;i45;t36;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;t90;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;s5:coef_i46;i49;i47;i2;i44;x3fd5555555555555i44;x3fd5555555555555i48;x3ee4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i2;i45;t0;i46;i49;i47;i1;i44;x3fe0000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i1;i52;i1;i45;t14;i46;i1;i47;i1;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i53;i-2;i53;i-2;i53;i-2;i53;i-2;i53;i-2;i53;i-2;.

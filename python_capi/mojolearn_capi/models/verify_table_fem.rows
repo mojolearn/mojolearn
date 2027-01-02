@@ -1,20 +1,96 @@
-MOJOLEARN-VERIFY-DATA 2 table fem 353114948726556295 2ce5aa86b746dee39cd330266e1406999001aa0879ea76237f1a56cee9a6d56e
+MOJOLEARN-VERIFY-DATA 3 table fem 778343179759180287 e918b6a6165f07c3b6e29fb296c0778999b0d327cbc1636b1f714b017b8e4014
 unit 3
 fem
 layout 9
 305599832
 lanes 1
-1
-reach 81
+4
+reach 159
+cell_tags
 cell_type
+cells
 degree
+facet_tags
+facets
 fem.quadrature
+fem.read_mesh
+geometry
 identity.w1234.quadrature
 points
+quadrilateral
+source
 triangle
 weights
-pool 51
-s14:fem.quadratures9:cell_types8:triangles7:weights
-row 534
+pool 915
+s13:fem.read_meshs24:{verify_dir}/s12-two.mshs11:s12-two.mshs192:$MeshFormat
+2.2 0 8
+$EndMeshFormat
+$Nodes
+5
+10 0 0 0
+20 1 0 0
+30 1 1 0
+40 0 1 0
+50 9 9 0
+$EndNodes
+$Elements
+4
+1 15 2 5 1 10
+2 1 2 7 1 20 30
+3 2 2 3 1 10 20 30
+4 2 2 4 1 10 30 40
+$EndElements
+s10:facet_tagss9:cell_tagss9:cell_types8:triangles25:{verify_dir}/s12-four.mshs12:s12-four.mshs238:$MeshFormat
+4.1 0 8
+$EndMeshFormat
+$Entities
+0 1 1 0
+3 0 0 0 1 0 0 1 11 0
+6 0 0 0 1 1 0 1 22 1 3
+$EndEntities
+$Nodes
+1 4 1 4
+2 6 0 4
+1
+2
+3
+4
+0 0 0
+1 0 0
+1 1 0
+0 1 0
+$EndNodes
+$Elements
+2 2 1 2
+1 3 1 1
+1 1 2
+2 6 3 1
+2 1 2 3 4
+$EndElements
+s13:quadrilaterals25:{verify_dir}/s12-bent.vtks12:s12-bent.vtks215:# vtk DataFile Version 5.1
+bent
+ASCII
+DATASET UNSTRUCTURED_GRID
+POINTS 6 double
+0 0 0 1 0 0 0 1 0
+0.5 0.1 0 0.6 0.6 0 0 0.5 0
+CELLS 2 6
+OFFSETS vtktypeint64
+0 6
+CONNECTIVITY vtktypeint64
+0 1 2 3 4 5
+CELL_TYPES 1
+22
+s8:geometrys14:fem.quadratures7:weights
+row 667
 0
-i305599832;s25:identity.w1234.quadraturei1;s0:i0;i0;i0;i59;t0;i66;s6:degreei7;t18;i8;i3;t30;i7;s6:degreei8;i0;i2;i45;s6:pointsi46;i1;i47;i8;i44;x3fcb0cb174df99c8i44;x3fc5555555555555i44;x3fcb0cb174df99c8i44;x3fe3e77e4d72c439i44;x3fe93cd3a2c8198ei44;x3fa6dd707e2911c6i44;x3fe93cd3a2c8198ei44;x3fc5555555555555i48;x3d719799812dea11i49;s0:i50;i-1;i51;i-1;i45;t41;i46;i1;i47;i4;i44;x3fc93cd3a2c8198ei44;x3fc93cd3a2c8198ei44;x3fab0cb174df99c7i44;x3fab0cb174df99c7i48;x3d719799812dea11i49;s0:i50;i-1;i51;i-1;i85;s6:pointsi64;i85;t41;i64;.
+i305599832;s25:identity.s12.file-msh-twoi1;s0:i0;i0;i0;i59;t0;i7;s6:sourcei8;i3;t17;i38;t45;i39;t60;i67;i0;i68;i131;i45;s6:pointsi46;i1;i47;i8;i44;d0;i44;d0;i44;d1;i44;d0;i44;d1;i44;d1;i44;d0;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:cellsi46;i1;i47;i6;i44;d0;i44;d1;i44;d2;i44;d0;i44;d2;i44;d3;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:facetsi46;i1;i47;i2;i44;d1;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t257;i46;i1;i47;i1;i44;d7;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t271;i46;i1;i47;i2;i44;d3;i44;d4;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t283;i46;i4;i47;i0;i48;d0;i49;t295;i50;i-1;i51;i-1;i85;s6:pointsi64;i85;s5:cellsi0;i85;s6:facetsi0;i85;t257;i0;i85;t283;i0;i85;t271;i0;.
+row 651
+0
+i305599832;s26:identity.s12.file-msh-fouri1;s0:i0;i0;i0;i59;t0;i7;s6:sourcei8;i3;t306;i38;t335;i39;t351;i67;i0;i68;i70;i45;s6:pointsi46;i1;i47;i8;i44;d0;i44;d0;i44;d1;i44;d0;i44;d1;i44;d1;i44;d0;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:cellsi46;i1;i47;i4;i44;d0;i44;d1;i44;d3;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:facetsi46;i1;i47;i2;i44;d0;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t257;i46;i1;i47;i1;i44;d11;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t271;i46;i1;i47;i1;i44;d22;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t283;i46;i4;i47;i0;i48;d0;i49;t594;i50;i-1;i51;i-1;i85;s6:pointsi64;i85;s5:cellsi0;i85;s6:facetsi0;i85;t257;i0;i85;t283;i0;i85;t271;i0;.
+row 824
+0
+i305599832;s26:identity.s12.file-vtk-benti1;s0:i0;i0;i0;i59;t0;i7;s6:sourcei8;i3;t611;i38;t640;i39;t656;i67;i0;i68;i100;i45;s6:pointsi46;i1;i47;i6;i44;d0;i44;d0;i44;d1;i44;d0;i44;d0;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:cellsi46;i1;i47;i3;i44;d0;i44;d1;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:facetsi46;i1;i47;i6;i44;d0;i44;d1;i44;d0;i44;d2;i44;d1;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t257;i46;i1;i47;i3;i44;d1;i44;d1;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t271;i46;i1;i47;i1;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t876;i46;i1;i47;i12;i44;d0;i44;d0;i44;d1;i44;d0;i44;d0;i44;d1;i44;x3fe0000000000000i44;x3fb999999999999ai44;d0;i44;x3fe0000000000000i44;x3fe3333333333333i44;x3fe3333333333333i48;d0;i49;s0:i50;i-1;i51;i-1;i85;s6:pointsi64;i85;s5:cellsi0;i85;s6:facetsi0;i85;t257;i0;i85;t283;i0;i85;t271;i0;.
+row 540
+0
+i305599832;s25:identity.w1234.quadraturei1;s0:i0;i0;i0;i59;t887;i66;s6:degreei7;t283;i8;i3;t295;i7;s6:degreei8;i0;i2;i45;s6:pointsi46;i1;i47;i8;i44;x3fcb0cb174df99c8i44;x3fc5555555555555i44;x3fcb0cb174df99c8i44;x3fe3e77e4d72c439i44;x3fe93cd3a2c8198ei44;x3fa6dd707e2911c6i44;x3fe93cd3a2c8198ei44;x3fc5555555555555i48;x3d719799812dea11i49;s0:i50;i-1;i51;i-1;i45;t905;i46;i1;i47;i4;i44;x3fc93cd3a2c8198ei44;x3fc93cd3a2c8198ei44;x3fab0cb174df99c7i44;x3fab0cb174df99c7i48;x3d719799812dea11i49;s0:i50;i-1;i51;i-1;i85;s6:pointsi64;i85;t905;i64;.
