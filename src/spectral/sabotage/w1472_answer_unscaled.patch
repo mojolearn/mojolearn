@@ -1,12 +1,12 @@
 diff --git a/spectral/krylov.mojo b/spectral/krylov.mojo
 --- a/spectral/krylov.mojo
 +++ b/spectral/krylov.mojo
-@@ -425,3 +425,3 @@
+@@ -434,3 +434,3 @@
              var info = _minres_iterated(ops, n, within, words)
 -            ops.ldexp(KB_X, n, -k)
 +            ops.ldexp(KB_X, n, 0)  # SABOTAGE (w1472-answer-unscaled): minres
              return info
-@@ -790,3 +790,3 @@
+@@ -799,3 +799,3 @@
              var info = _gmres_cycles(ops, n, within, norms)
 -            ops.ldexp(KB_X, n, -k)
 +            ops.ldexp(KB_X, n, 0)  # SABOTAGE (w1472-answer-unscaled): gmres
