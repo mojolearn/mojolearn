@@ -3,6 +3,6 @@
   "keywords": ["user function", "custom function", "callback", "callable", "right-hand side", "userobjective", "capture", "program", "args", "index", "slice", "cat", "ode"],
   "operations": ["optimize.UserObjective", "ops.Session", "ops.Program", "integrate.solve_ivp"],
   "device": "any",
-  "expects": "the solution of x'' = -k x - c x' at k = 1, c = 2, which is (1 + t) exp(-t), within 0.0001",
+  "expects": "the solution of x'' = -x - 2 h x' at h = 1, which is (1 + t) exp(-t), within 0.0001",
   "languages": ["python"]
 }

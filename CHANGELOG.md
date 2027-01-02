@@ -1448,6 +1448,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
 
 ### In a Session
 
+- **A number beside a tensor keeps the tensor's shape** in Python, as in PyTorch: `2.0 * x` of an `x` of shape `(n,)` is `(n,)` (it was `(1, n)`), and
+  beside a 0-dim tensor the answer is 0-dim, on either side of `+`, `-`, `*`, `/`, `//` and `**`. `<`, `<=`, `>` and `>=` compare element by element, and
+  `if x < 2:` asks the value of a tensor of one element. `x @ 2.0` and `x % 2` are refused.
 - **Functions that write in place are nodes**: `nn.init`'s, `clip_grad_norm_` and an `out=` array write the tensor given, and
   a view is written through to its tensor. A backward is refused only when it needs a value that was overwritten, in
   PyTorch's words.
