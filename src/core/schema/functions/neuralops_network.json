@@ -54,7 +54,7 @@
   },
   "functions": [
     {
-      "name": "network_init",
+      "name": "network_init", "unseeded": "fixed",
       "doc": "The first weights of a PINN or a DeepONet, one run of float32 numbers. Each layer's are uniform in (-w, w), w = 1 / sqrt(the layer's inputs), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. An operator's last bias is 0. coefficients, the first guess of an equation's unknown numbers, stand behind them and are fitted with them. losses and collocation are empty: nothing has been fitted.",
       "signature": ["layer_sizes", "layer_sizes_branch", "layer_sizes_trunk", "coefficients", "*", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 1},
@@ -70,7 +70,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "The verify tests of verify_lanes.d/neural_operators_S7.json and neural_operators_S7a.json fit networks from its weights."}
     },
     {
-      "name": "network_fit",
+      "name": "network_fit", "unseeded": "fixed",
       "doc": "Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. In a recording Session the weights it answers carry gradients in weights, x, y, sample_weight and functions, through every step (network_fit_backward).",
       "signature": ["weights", "layer_sizes", "layer_sizes_branch", "layer_sizes_trunk", "functions", "x", "y", "sample_weight", "y_derivative", "residual", "derivatives", "lower", "upper", "collocation", "*", "activation", "n_collocation", "sampler", "refine_every", "refine_count", "refine_candidates", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 2},
@@ -95,7 +95,7 @@
       "conformance": {"refusal": {"param": "sampler", "kind": "str", "value": "grid", "text": "ValueError: mojolearn.neuralops: sampler 'grid' is not available: use 'uniform', 'latin_hypercube' or 'sobol'"}, "verify_none": "The verify tests of verify_lanes.d/neural_operators_S7.json take steps worked by hand, each term of the loss alone."}
     },
     {
-      "name": "network_fit_backward",
+      "name": "network_fit_backward", "unseeded": "fixed",
       "doc": "The gradient of a number in the weights network_fit answers, given its gradient in them as grad_out, in what the fit was given: the first weights, the points x, the values y, sample_weight, an operator's functions and the learning rate, float32. The arguments are network_fit's with grad_out. The fit is run again and every step of Adam is taken backward, each asking the loss's second derivative along one direction, so the equation's program must be of operations whose gradient can itself be differentiated; another is refused by its name. Which points a refinement adds, the points that are drawn and the order of the batches are held as the fit had them. It keeps 16 bytes for each weight and step, or, where the device does not hold that, checkpoints every few epochs and the steps between them; it raises MemoryError where one epoch's steps do not fit. Each of grad_x, grad_y and grad_sample_weight is absent where its array is not given, grad_functions without layer_sizes_branch. In a recording Session network_fit's weights carry these gradients by it.",
       "signature": ["weights", "grad_out", "layer_sizes", "layer_sizes_branch", "layer_sizes_trunk", "functions", "x", "y", "sample_weight", "y_derivative", "residual", "derivatives", "lower", "upper", "collocation", "*", "activation", "n_collocation", "sampler", "refine_every", "refine_count", "refine_candidates", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 9},
@@ -147,7 +147,7 @@
       "conformance": {"refusal": {"param": "quantity", "kind": "str", "value": "flux", "text": "ValueError: mojolearn.neuralops: quantity 'flux' is not available: use 'value' or 'residual'"}, "verify_none": "The verify tests of verify_lanes.d/neural_operators_S7.json and neural_operators_S7a.json call it with gradients worked by hand."}
     },
     {
-      "name": "pino_init",
+      "name": "pino_init", "unseeded": "fixed",
       "doc": "The first weights of a PINO, one run of float32 numbers, drawn by a stream of the seed, the same on every device. Each pointwise map's are uniform in (-w, w), w = 1 / sqrt(its input channels), a spectral convolution's within 1 / (its input times its output channels), a gate's are 1. coefficients, the first guess of an equation's unknown numbers, stand behind them and are fitted with them. losses is empty: nothing has been fitted.",
       "signature": ["n_modes", "in_channels", "out_channels", "hidden_channels", "coefficients", "*", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 5},
@@ -162,7 +162,7 @@
       "conformance": {"refusal": {"param": "fno_skip", "kind": "str", "value": "none", "text": "ValueError: mojolearn.neuralops: fno_skip 'none' is not available: use 'linear', 'identity' or 'soft-gating'"}, "verify_none": "The verify test identity.S7a.pino-class of verify_lanes.d/neural_operators_S7a.json fits an operator from its weights."}
     },
     {
-      "name": "pino_fit",
+      "name": "pino_fit", "unseeded": "fixed",
       "doc": "Fit a Fourier neural operator to an equation, from the weights given, by Adam (a physics-informed neural operator, Li et al. 2021). The operator is nn.FNO's, of functions x on a regular grid. The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (u - y)^2): u is what the operator answers for x, r what residual's program answers of x and u. y holds solutions where they are known, and may be left out: the equation alone is enough to learn from; a sample_weight of 0 marks a function whose solution is not known. An operator fitted to solutions alone is nn.FNO, configured and fitted as any Sequential. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINO(...).fit(x, y) is this call. In a recording Session the weights it answers carry gradients in weights, x, y and sample_weight, through every step (pino_fit_backward).",
       "signature": ["weights", "x", "n_modes", "in_channels", "out_channels", "hidden_channels", "residual", "y", "sample_weight", "*", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 6},
@@ -180,7 +180,7 @@
       "conformance": {"refusal": {"param": "channel_mlp_skip", "kind": "str", "value": "none", "text": "ValueError: mojolearn.neuralops: channel_mlp_skip 'none' is not available: use 'linear', 'identity' or 'soft-gating'"}, "verify_none": "The verify tests of verify_lanes.d/neural_operators_S7a.json take steps worked by hand."}
     },
     {
-      "name": "pino_fit_backward",
+      "name": "pino_fit_backward", "unseeded": "fixed",
       "doc": "The gradient of a number in the weights pino_fit answers, given its gradient in them as grad_out, in what the fit was given: the first weights, the functions x, the solutions y, sample_weight and the learning rate, float32. The arguments are pino_fit's with grad_out. The fit is run again and every step of Adam is taken backward, as network_fit_backward does, with its memory and its refusals; a grid of three axes is refused, for its convolutions have no second derivative. Each of grad_y and grad_sample_weight is absent where its array is not given. In a recording Session pino_fit's weights carry these gradients by it.",
       "signature": ["weights", "grad_out", "x", "n_modes", "in_channels", "out_channels", "hidden_channels", "residual", "y", "sample_weight", "*", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 10},

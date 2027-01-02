@@ -149,7 +149,7 @@
       "params": ["n", "format", "device"]
     },
     {
-      "name": "random",
+      "name": "random", "unseeded": "fixed",
       "doc": "A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place, uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device. Example: random(3, 4, density=0.25) has 3 entries.",
       "signature": ["m", "n", "density", "format", "dtype", "rng", "data_rvs", "*", "device"],
       "entry": {"operation": 12}, "device_answers": {"int": 47}, "arrays": [],
@@ -157,14 +157,14 @@
         {"name": "data_rvs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.random: data_rvs is a function of the caller's language, which the library does not run; put your own values into the answer's data", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function of the caller's language is not run. Put your own values into the answer's data."}, "device"]
     },
     {
-      "name": "rand",
+      "name": "rand", "unseeded": "fixed",
       "doc": "random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.",
       "signature": ["m", "n", "density", "format", "dtype", "rng", "*", "device"],
       "entry": {"operation": 12}, "device_answers": {"int": 47}, "arrays": [],
       "params": ["m", {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns."}, "density", {"like": "format", "default": "coo"}, "dtype", "rng", "device"]
     },
     {
-      "name": "random_array",
+      "name": "random_array", "unseeded": "fixed",
       "doc": "random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example: random_array((2, 2), density=0.5) has 2 entries.",
       "signature": ["shape", "*", "density", "format", "dtype", "rng", "data_sampler", "device"],
       "entry": {"operation": 13}, "device_answers": {"int": 47}, "arrays": [{"like": "shape_list", "name": "shape"}],
