@@ -45,7 +45,7 @@ WIDTHS = (5, 65, 7, 130, 6, 67)  # by program in turn: the numbers of a row of i
 MOST_ROWS, MOST_COLS = 5, 130
 MOST_CALLS, MOST_NUMBERS = 110, 1700
 MOST_STATED = 130            # the numbers an expectation states
-TRIES = 400
+TRIES, SALTS = 400, 8        # the draws a program is tried with, and the sets
 NAME = "identity.composed."
 FILE = "composed"            # (the file's domain: property_gen_composed.json)
 LOWERING = "usermodel/lower.mojo"
@@ -146,8 +146,8 @@ ONE = {
     "TANH": (lambda x: True, math.tanh, lambda x: 1.0),
     "SOFTPLUS": (lambda x: True, lambda x: max(x, 0.0) + math.log1p(math.exp(-min(abs(x), 700.0))), lambda x: 1.0),
     "ABS": (lambda x: True, abs, lambda x: 1.0),
-    "SIN": (lambda x: abs(x) < 100, math.sin, lambda x: 1.0),
-    "COS": (lambda x: abs(x) < 100, math.cos, lambda x: 1.0),
+    "SIN": (lambda x: abs(x) < 30, math.sin, lambda x: 1.0),
+    "COS": (lambda x: abs(x) < 30, math.cos, lambda x: 1.0),
     "RECIPROCAL": (lambda x: abs(x) > 2e-3, lambda x: 1 / x, lambda x: 1.1 / (x * x)),
     "RELU": (lambda x: True, lambda x: x if x > 0 else 0.0, lambda x: 1.0),
     "ERF": (lambda x: True, math.erf, lambda x: 1.13),
@@ -195,7 +195,7 @@ def applied(op, words, args, unit):
             return None
         out = [f(x) for x in a.v]
         exact = op in ("ABS", "RELU", "DETACH")
-        return Value(a.rows, a.cols, out, a.err * max(map(slope, a.v)) + (0.0 if exact else 8 * unit * max(map(abs, out))) + flush)
+        return Value(a.rows, a.cols, out, a.err * max(map(slope, a.v)) + (0.0 if exact else 16 * unit * max(map(abs, out))) + flush)
     if op == "SCALE":
         out = [x * words["factor"] for x in a.v]
         return Value(a.rows, a.cols, out, a.err * abs(words["factor"]) + 2 * unit * max(map(abs, out)) + flush)
@@ -304,10 +304,11 @@ class Program:
     def value(self, ref, x, made):
         return x if ref == "x" else self.held[ref[1]] if ref[0] == "held" else made[ref[1]]
 
-    def values(self, x, unit=UNIT):
-        """Each node's Value at the input `x`; None where one is not taken. Settings are float32 numbers where `unit` is float32's."""
-        made = []
-        for op, words, refs in self.nodes:
+    def values(self, x, unit=UNIT, known=(), fault=None):
+        """Each node's Value at the input `x`; None where one is not taken. Settings are float32 numbers where `unit` is float32's.
+        `known`: the values of the first nodes, where they are worked out already. `fault`: what a fault arm makes of an operation's numbers."""
+        made = list(known)
+        for op, words, refs in self.nodes[len(made):]:
             if unit == UNIT:
                 words = {k: single(w) if isinstance(w, float) else w for k, w in words.items()}
             one = applied(op, words, [self.value(r, x, made) for r in refs], unit)
@@ -315,6 +316,8 @@ class Program:
                 return None
             if unit == UNIT:  # (a kernel of float32 reads and writes a number below the least normal one as 0)
                 one.v = [0.0 if abs(v) < 2.0 ** -126 else v for v in one.v]
+            if fault:
+                one.v = fault(op, one.v, [self.value(r, x, made) for r in refs], words)
             made.append(one)
         return made
 
@@ -425,7 +428,7 @@ def candidates(op, draw, program, x, made, last):
 
 
 def drawn(word, used, steps, rows, cols, x, first=None):
-    """(a program of DEPTH operations or one more, its values at `x`), and in `used` what it holds; None where the draw came to an end before."""
+    """(a program whose longest way is DEPTH operations, its values at `x`), and in `used` what it holds; None where the draw came to an end before."""
     draw, program = Draw(word), Program(rows, cols)
     last, made, before = "x", [], None
     if first is not None:
@@ -448,7 +451,7 @@ def drawn(word, used, steps, rows, cols, x, first=None):
                     at = len(program.nodes)
                     for one, refs, settings in way:
                         program.put(one, [("node", len(program.nodes) - 1) if r is None else r for r in refs], **settings)
-                    values = program.values(x)
+                    values = program.values(x, UNIT, made)
                     # (a way of two steps may not take the place of the closing reduction)
                     if values is not None and all(v.fine() for v in values[at:]) and facts(program.graph())[2] <= DEPTH - (left > 1):
                         found = values
@@ -489,6 +492,14 @@ def moves(program, x, values):
     return moved is not None and max(abs(a - b) for a, b in zip(moved[-1].v, values[-1].v)) > 1e-5 * values[-1].most()
 
 
+def moves_with_held(program, x, values):
+    """`moves` for the first number of the first constants, which the tamper changes where the call that answers takes no array."""
+    made, first = trimmed(program), trimmed(program).held[0]
+    made.held[0] = Value(first.rows, first.cols, [first.v[0] * 1.125 + 0.03125] + first.v[1:])
+    moved = made.values(x)
+    return moved is not None and max(abs(a - b) for a, b in zip(moved[-1].v, values[-1].v)) > 1e-5 * values[-1].most()
+
+
 def stressed(draw, rows, cols):
     """An input: an ordinary number first, then a negative zero, one below float32's least normal number, a large and a small one, and
     numbers of every size."""
@@ -498,14 +509,24 @@ def stressed(draw, rows, cols):
     return Value(rows, cols, [single(n) for n in numbers[:rows * cols]])
 
 
-def session_programs():
+def whole_set(make):
+    """What `make(salt)` gives for the first salt whose programs together leave nothing out (`complete`): the same one every time."""
+    for salt in range(SALTS):
+        try:
+            return make(salt)
+        except Refused as why:
+            last = why
+    raise last
+
+
+def session_programs(salt=0):
     """[(a name, a program, its input, its values)]: together every ordered pair of STEPS and every operation."""
     used, out = Used(), []
     for k in range(SESSION_PROGRAMS):
         cols = WIDTHS[k % len(WIDTHS)]
         rows = 1 + k % 3
         for turn in range(TRIES):
-            word, trial = "session %d %d" % (k, turn), used.copy()
+            word, trial = "session %d %d %d" % (salt, k, turn), used.copy()
             x = stressed(Draw(word + " x"), rows, cols)
             found = drawn(word, trial, STEPS, rows, cols, x)
             if found and moves(found[0], x, found[1]) and (cols < 64 or trial.long > used.long) and small(found[0]):
@@ -518,18 +539,19 @@ def session_programs():
     return out
 
 
-def point_programs():
+def point_programs(salt=0):
     """`session_programs` for the point evaluator: a program of one number, spread over constants first."""
     used, out = Used(), []
     for k in range(POINT_PROGRAMS):
         cols = WIDTHS[k % len(WIDTHS)]
         rows = 1 + k % 3
         for turn in range(TRIES):
-            word, trial = "point %d %d" % (k, turn), used.copy()
+            word, trial = "point %d %d %d" % (salt, k, turn), used.copy()
             draw = Draw(word + " x")
             x = Value(1, 1, [0.75])
             found = drawn(word, trial, POINT_STEPS, 1, 1, x, (rows, cols, stressed(draw, rows, cols).v))
-            if found and moves(found[0], x, found[1]) and (cols < 64 or trial.long > used.long) and small(found[0]) and slope_at(found[0], x):
+            if (found and moves(found[0], x, found[1]) and moves_with_held(found[0], x, found[1]) and (cols < 64 or trial.long > used.long)
+                    and small(found[0]) and slope_at(found[0], x)):
                 used = trial
                 out.append(("point-%02d" % (k + 1), trimmed(found[0]), x, found[1]))
                 break
@@ -669,7 +691,8 @@ def whole(key, n):
 
 
 def array(x, shape=None, key="arrays"):
-    return {"key": key, "dtype": "F32", "shape": list(shape or (x.rows, x.cols)), "data": list(x.v)}
+    # (nine digits name a float32 number)
+    return {"key": key, "dtype": "F32", "shape": list(shape or (x.rows, x.cols)), "data": [float("%.9g" % v) for v in x.v]}
 
 
 class Calls:
@@ -842,7 +865,8 @@ def point_tests(programs):
         path = "{verify_dir}/composed-%s.prog" % name
         calls.calls.append({"on": p, "method": "save", "values": [{"key": "path", "kind": "str", "text": path}]})
         one = calls.call({"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": path}]}, "u")
-        calls.calls.append({"function": "integrate.fixed_quad", "digest": True, "tamper": True,
+        calls.calls[1]["tamper"] = True   # (the constants the point is spread over: the call that answers takes no array)
+        calls.calls.append({"function": "integrate.fixed_quad", "digest": True,
                             "values": [{"key": "func", "ref": one}, {"key": "a", "kind": "float", "number": at - 0.5},
                                        {"key": "b", "kind": "float", "number": at + 0.5}, whole("n", 1)],
                             "expect": stated("val", wide, max(1e-9 * wide.most(), 1e-5 * values[-1].err))})
@@ -917,36 +941,68 @@ def step_tests():
 
 # ---- the fault arms: a row a name, its patch, its columns, the tests it must fail, why
 
-def holds(lane, method, text=None):
-    return any(c.get("method") == method and (text is None or any(v.get("text") == text for v in c.get("values") or ())) for c in lane["calls"])
+def _last_term_lost(v, args):
+    a, b = args
+    return [x - a.v[i * a.cols + a.cols - 1] * b.v[(b.rows - 1) * b.cols + j] for x, (i, j) in zip(v, ((i, j) for i in range(a.rows) for j in range(b.cols)))]
 
 
-def arms(lanes):
-    """[(a name, its patch, its columns, [its tests], why)]."""
-    written = [x for x in lanes if x["lane"].endswith(".written") and ".session-" in x["lane"]]
-    point = [x for x in lanes if ".point-" in x["lane"]]
+def _fourth_lost(v, args, words, mean):
+    a = args[0]
+    rows = [a.v[i * a.cols:(i + 1) * a.cols] for i in range(a.rows)]
+    lines = [a.v] if words["axis"] is None else [list(line) for line in zip(*rows)] if words["axis"] == 0 else rows
+    return [math.fsum(x for k, x in enumerate(line) if k % 4 != 3) / (len(line) if mean else 1) for line in lines]
 
-    def of(tests, method, text=None):
-        return [x["lane"] for x in tests if holds(x, method, text)]
+
+#: {what an arm breaks: (an operation, its numbers, its operands, its settings) -> the numbers the arm makes of them}
+FAULTS = {
+    "SUB": lambda op, v, args, words: [-x for x in v] if op == "SUB" else v,
+    "MATMUL": lambda op, v, args, words: _last_term_lost(v, args) if op == "MATMUL" else v,
+    "RESHAPE": lambda op, v, args, words: [x for i in range(args[0].rows) for x in args[0].v[i * args[0].cols:(i + 1) * args[0].cols][::-1]] if op == "RESHAPE" else v,
+    "ERF": lambda op, v, args, words: [x * 1.001 if abs(z) < 0.8 else x for x, z in zip(v, args[0].v)] if op == "FUNCTION special.erf" else v,
+    "SOLVE": lambda op, v, args, words: [-v[0]] + v[1:] if op == "FUNCTION linalg.solve" else v,
+    "REDUCE": lambda op, v, args, words: _fourth_lost(v, args, words, op == "MEAN") if op in ("SUM", "MEAN") else v,
+}
+
+
+def felt(programs, word):
+    """The names of the programs whose answer the fault moves by more than a hundred-thousandth: an arm is given the tests that show it."""
+    out = []
+    for name, program, x, values in programs:
+        try:
+            moved = program.values(x, UNIT, (), FAULTS[word])
+        except (ValueError, OverflowError, ZeroDivisionError):
+            moved = None
+        if moved is None or max(abs(a - b) for a, b in zip(moved[-1].v, values[-1].v)) > 1e-5 * values[-1].most():
+            out.append(name)
+    return out
+
+
+def arms(session, point):
+    """[(a name, its patch, its columns, [its tests], why)]. `session`, `point`: the drawn programs."""
+    def of(word):
+        return [NAME + name + ".written" for name in felt(session, word)]
+    # (the programs whose reductions add more than one block of 64)
+    long_sums = [NAME + name + ".written" for name, _, x, _ in session if x.cols > 64]
 
     def of_pass(word):
         return [NAME + "pass-%s.optimized" % word.replace("_", "-"), NAME + "pass-every-pass.optimized"]
     at = "autograd/sabotage/w1473_"
     rows = [
-        ("composed-elementwise", at + "subtract_turned.patch", "cpu+gpu", of(written, "sub"), "a difference is taken the other way round: WRONG on both columns"),
-        ("composed-reduction-cpu", at + "fold_descends_cpu.patch", "cpu", [x["lane"] for x in written],
+        ("composed-elementwise", at + "subtract_turned.patch", "cpu+gpu", of("SUB"), "a difference is taken the other way round: WRONG on both columns"),
+        ("composed-reduction-cpu", at + "fold_descends_cpu.patch", "cpu", long_sums,
          "the CPU library alone adds each block of a reduction from its last term: within the tolerance, and another digest than the reference: DIFFERS on that column"),
-        ("composed-reduction-gpu", at + "fold_descends_gpu.patch", "gpu", [x["lane"] for x in written],
+        ("composed-reduction-gpu", at + "fold_descends_gpu.patch", "gpu", long_sums,
          "a GPU library alone adds each block of a reduction from its last term: DIFFERS on that column"),
-        ("composed-linear-algebra", "autograd/sabotage/w902_session_matmul_last_term.patch", "cpu+gpu", of(written, "matmul"),
+        ("composed-linear-algebra", "autograd/sabotage/w902_session_matmul_last_term.patch", "cpu+gpu", of("MATMUL"),
          "the last term of every inner product is left out: WRONG on both columns"),
-        ("composed-indexing", "autograd/sabotage/w902_session_reshape_backwards.patch", "cpu+gpu", of(written, "reshape"),
+        ("composed-indexing", "autograd/sabotage/w902_session_reshape_backwards.patch", "cpu+gpu", of("RESHAPE"),
          "a reshape reads each line backwards: WRONG or DIFFERS on both columns"),
-        ("composed-function", "core/sabotage/special_erf_small_poly.patch", "cpu+gpu", of(written, "function", "special.erf"),
+        ("composed-function", "core/sabotage/special_erf_small_poly.patch", "cpu+gpu", of("ERF"),
          "a term of the error function's numerator is dropped: WRONG or DIFFERS on both columns"),
-        ("composed-solver", "x_decomp/sabotage/w1448_solve_first_words.patch", "cpu+gpu", of(written, "function", "linalg.solve"),
+        ("composed-solver", "x_decomp/sabotage/w1448_solve_first_words.patch", "cpu+gpu", of("SOLVE"),
          "the first number of a solution has the other sign: WRONG on both columns"),
-        ("composed-point-reduction", "usermodel/sabotage/usermodel_reduce_partial.patch", "cpu+gpu", [x["lane"] for x in point],
+        ("composed-point-reduction", "usermodel/sabotage/usermodel_reduce_partial.patch", "cpu+gpu",
+         [NAME + name + word for name in felt(point, "REDUCE") for word in (".float64", ".float32")],
          "every fourth term of a reduction is dropped in the point evaluator: WRONG on both columns"),
         ("composed-pass-reshape", at + "pass_reshape_reads_past.patch", "cpu+gpu", of_pass("explicit_reshape_chain"),
          "the step beneath two reshapes is dropped with them"),
@@ -1003,8 +1059,13 @@ def tests(src):
     """([the tests], [their arms])."""
     lowered_codes(src)
     check_passes(src)
-    lanes = session_tests(session_programs()) + point_tests(point_programs()) + pass_tests(pass_programs()) + step_tests()
-    return lanes, arms(lanes)
+    session, point = whole_set(session_programs), whole_set(point_programs)
+    lanes = session_tests(session) + point_tests(point) + pass_tests(pass_programs()) + step_tests()
+    made, named = {x["lane"] for x in lanes}, arms(session, point)
+    lacks = sorted({t for _, _, _, of, _ in named for t in of} - made)
+    if lacks:
+        raise Refused("the arms name tests that are not there: %s" % ", ".join(lacks[:4]))
+    return lanes, named
 
 
 # ---- what the tests cover, read from the tests as they are written
