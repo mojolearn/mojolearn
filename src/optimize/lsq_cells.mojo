@@ -54,6 +54,9 @@ def lsq_eps[W: DType]() -> Scalar[W]:
         return rebind[Scalar[W]](LSQ_EPS)
 
 
+#: a solve's status: a residual at the start is not finite (the entry refuses in scipy's words)
+comptime LSQ_BAD_START = -2
+
 comptime LOSS_LINEAR = 0
 comptime LOSS_SOFT_L1 = 1
 comptime LOSS_HUBER = 2

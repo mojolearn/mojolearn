@@ -58,7 +58,7 @@ from optimize.ivp_fn_entry import ivp_plan_of
 from optimize.linalg_body import opt_sqrt
 from optimize.lsoda_table import LsodaOptions
 from optimize.lsq_asked import LsqReplay
-from optimize.lsq_body import LsqProblem, LsqSettings
+from optimize.lsq_body import LsqForm, LsqProblem, LsqSettings
 from optimize.lsq_cells import LOSS_LINEAR, WEIGHT_ROWS
 from optimize.lsq_chain import chain_pays
 from optimize.lsq_chain_cells import ChainShape
@@ -420,9 +420,10 @@ struct _Ask(Movable):
     var lsmr: Bool
     var bounded: Bool
     var bounds: List[Float32]
-    var o: LsqSettings
+    var o: LsqSettings[DType.float32]
 
-    def __init__(out self, size: Int, total: Int, solver: Int, lsmr: Bool, bounded: Bool, var bounds: List[Float32], var o: LsqSettings):
+    def __init__(out self, size: Int, total: Int, solver: Int, lsmr: Bool, bounded: Bool, var bounds: List[Float32],
+                 var o: LsqSettings[DType.float32]):
         self.size = size
         self.total = total
         self.lm = solver == _LM
@@ -481,7 +482,7 @@ struct _Found(Movable):
         return address
 
 
-def _strip_at(drive: LsqDrive, word: Int) raises -> Int:
+def _strip_at(drive: LsqDrive[DType.float32], word: Int) raises -> Int:
     """The address of a word of the solve's strip on this library's column."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return Int(drive.words.host_at(word))
@@ -492,7 +493,7 @@ def _strip_at(drive: LsqDrive, word: Int) raises -> Int:
         return address
 
 
-def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingModel]], mut drive: LsqDrive, mut found: _Found) raises:
+def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingModel]], mut drive: LsqDrive[DType.float32], mut found: _Found) raises:
     """The RESULT's numbers at the solve's end, each made where the library computes; one wait for all of them, the strip's head with it."""
     var n = Int(model[].h[SH_N])
     var every = Int(model[].h[SH_K])  # the segments of all the trajectories
@@ -567,8 +568,8 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
                     + (" and the moves that keep the gaps closed" if found.constrained else "") + ", or the "
                     + "integration there is not finite: hess_rhs is answered at a least cost that determines each of them")
     if not there:
-        f5_singles(cost)[unsafe_offset=0] = drive.h(DH_COST)
-        f5_singles(optimality)[unsafe_offset=0] = found.optimality if found.constrained else drive.h(DH_OPTIMALITY)
+        f5_singles(cost)[unsafe_offset=0] = drive.h(DH_COST).w
+        f5_singles(optimality)[unsafe_offset=0] = found.optimality if found.constrained else drive.h(DH_OPTIMALITY).w
 
 
 def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bool, answers: Bool, curve: List[ArcPointer[ShootingModel]],
@@ -589,18 +590,20 @@ def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bo
         start = model[].warm_host()
     else:
         x_there = model[].warm_at()
-    var problem = LsqProblem(replayed_plan(size, total), y^, w^, WEIGHT_ROWS, ask.lsmr, True, List[Float32]())
+    var form = LsqForm(replayed_plan(size, total), True)
+    var header = form.take()
+    var problem = LsqProblem[DType.float32](form, header^, y^, w^, WEIGHT_ROWS, ask.lsmr, List[Float32]())
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var data = model[].side(False)
         var factors = model[].side(True)
         problem.lend(0, 0, data)
         problem.lend_weights(factors)
-    var inner = lsmr_defaults(ask.lsmr)
+    var inner = lsmr_defaults[DType.float32](ask.lsmr)
     var scale = List[Float32](length=size, fill=Float32(1))
     try:
         problem.replays(LsqReplay[DType.float32](model))
         problem.open(ask.o.loss, ask.o.f_scale)
-        var drive = LsqDrive(size, total, ask.o, start, x_there, scale, ask.bounds, ask.bounded, ask.lm, Float32(100), inner, ask.dogbox)
+        var drive = LsqDrive[DType.float32](size, total, ask.o, start, x_there, scale, ask.bounds, ask.bounded, ask.lm, Float32(100), inner, ask.dogbox)
         if first and ask.bounded:
             drive.stage[ST_START](problem, 0 if ask.dogbox else OPT_INSIDE)
         if not solves:
@@ -613,7 +616,7 @@ def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bo
             lsq_dogbox(problem, drive, ask.o, inner)
         else:
             lsq_trf(problem, drive, ask.o, inner, ask.bounded)
-        if drive.h(DH_OUTSIDE) != Float32(0):
+        if drive.code(DH_OUTSIDE) != 0:
             raise Error("ValueError: " + String(_WHERE) + ": args lies outside its bounds")
         if drive.bad():
             raise Error("ValueError: " + String(_WHERE) + ": the integration from the first guess does not reach the end of every segment, or is not "
@@ -626,10 +629,10 @@ def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bo
             model[].keep(x_at, optimality_at)
             drive.look()  # (lm's END stage is queued and not read)
         if solves:
-            found.status = Int(drive.h(DH_STATUS))
-            found.nfev += Int(drive.h(DH_NFEV))
-            found.njev += Int(drive.h(DH_NJEV))
-            found.optimality = drive.h(DH_OPTIMALITY)
+            found.status = drive.code(DH_STATUS)
+            found.nfev += drive.code(DH_NFEV)
+            found.njev += drive.code(DH_NJEV)
+            found.optimality = drive.h(DH_OPTIMALITY).w
         drive.close()
     finally:
         problem.close()
@@ -724,7 +727,7 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         limit = min(100 * size, 16777216)
     if limit < 1 or limit > 16777216:
         raise Error("ValueError: " + where + ": max_nfev must be None or in [1, 16777216]")
-    var o = LsqSettings(_tolerance(True, f[unsafe_offset=2]), _tolerance(True, f[unsafe_offset=3]), _tolerance(True, f[unsafe_offset=4]), LOSS_LINEAR,
+    var o = LsqSettings[DType.float32](_tolerance(True, f[unsafe_offset=2]), _tolerance(True, f[unsafe_offset=3]), _tolerance(True, f[unsafe_offset=4]), LOSS_LINEAR,
                         Float32(1), True, limit)
     if o.ftol == Float32(0) and o.xtol == Float32(0) and o.gtol == Float32(0):
         raise Error("ValueError: At least one of the tolerances must be higher than machine epsilon (2.22e-16).")

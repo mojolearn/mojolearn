@@ -1,7 +1,7 @@
 diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
 --- a/spectral/krylov_cells.mojo
 +++ b/spectral/krylov_cells.mojo
-@@ -520,7 +520,7 @@
+@@ -734,7 +734,7 @@
          var rhobar1 = w.unsafe_load(LQ_RHOBAR)
          var phibar = w.unsafe_load(LQ_PHIBAR)
          var psi = zero
@@ -10,12 +10,12 @@ diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
              var rhobar = rhobar1
              rhobar1 = kry_hypot(rhobar, damp)
              psi = tf_mul(tf_div(damp, rhobar1), phibar)
-@@ -605,7 +605,7 @@
+@@ -819,7 +819,7 @@
      elif STEP == KS_LM_ROTATE:
-         var alpha = w.unsafe_load(BD_ALFA)
-         var beta = w.unsafe_load(BD_BETA)
--        var hat = kry_sym_ortho(w.unsafe_load(LM_ALPHABAR), w.unsafe_load(BD_DAMP))
-+        var hat = kry_sym_ortho(w.unsafe_load(LM_ALPHABAR), zero)  # SABOTAGE w740-least-squares-undamped
-         var rhoold = w.unsafe_load(LM_RHO)
-         var turn = kry_sym_ortho(hat[2], beta)
+         var alpha = w[BD_ALFA]
+         var beta = w[BD_BETA]
+-        var hat = sym_ortho_of(w[LM_ALPHABAR], w[BD_DAMP])
++        var hat = sym_ortho_of(w[LM_ALPHABAR], zero)  # SABOTAGE w740-least-squares-undamped
+         var rhoold = w[LM_RHO]
+         var turn = sym_ortho_of(hat[2], beta)
          var c = turn[0]

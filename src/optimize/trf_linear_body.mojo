@@ -12,7 +12,7 @@ as is the free solution before the iterations.
 
 THE PINNED DECISIONS:
   T1 every sum is an ascending fold.
-  T2 a coordinate on a bound moves inside by one float32 (optimize/lsq_body.mojo `lsq_make_feasible`).
+  T2 a coordinate on a bound moves inside by one float32 (optimize/lsq_steps.mojo `lsq_make_feasible`).
   T3 a step that the backtracking shortened is taken (scipy's `backtracking` returns the point it started from, so its
      iteration repeats: a slip of the reference).
   T4 a rank-deficient exact step takes `_free_newton`'s small ridge where scipy leaves the small pivots out.
@@ -21,7 +21,9 @@ THE PINNED DECISIONS:
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.hops_body import _rest
 from optimize.linalg_body import PF, PI, opt_abs, opt_dot, opt_max, opt_min, opt_norm_inf, opt_sqrt
-from optimize.lsq_body import _free_newton, _least_on, _to_bound, lsq_make_feasible
+from core.width_num import Num
+from optimize.lsq_body import _free_newton
+from optimize.lsq_steps import least_on, lsq_make_feasible, to_bound
 from optimize.lsq_cells import LSQ_EPS  # lane w749b: its one definition moved beside the per-point cells
 from spectral.krylov_unit import KrylovPair, unit_lsmr, unit_lsmr_scratch
 
@@ -136,6 +138,20 @@ def _reflected(y: Float32, lo: Float32, hi: Float32) -> Float32:
     if low:
         return opt_max(y, _nd_sub(_nd_mul(Float32(2), lo), y))
     return opt_min(y, _nd_sub(_nd_mul(Float32(2), hi), y))
+
+
+@always_inline
+def _to_bound(x: PF, s: PF, lo: PF, hi: PF, n: Int) -> Float32:
+    return to_bound[DType.float32](x, s, lo, hi, n).w
+
+
+@always_inline
+def _least_on(a: Float32, b: Float32, lo: Float32, hi: Float32, c: Float32, mut value: Float32) -> Float32:
+    """optimize/lsq_steps.mojo `least_on` of float32 numbers."""
+    var least = Num[DType.float32](value)
+    var t = least_on[DType.float32](a, b, lo, hi, c, least)
+    value = least.w
+    return t.w
 
 
 @always_inline
@@ -339,7 +355,7 @@ def trf_linear_unit[LSMR: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
         else:
             for k in range(n):  # small-loop(over the variables)
                 x[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], step[unsafe_offset=k])
-        lsq_make_feasible(x, lo, hi, n, True)
+        lsq_make_feasible[DType.float32](x, lo, hi, n, True)
         _residual_at(A, b, x, ones, m, n, r)
         for k in range(n):  # small-loop(over the variables)
             g[unsafe_offset=k] = opt_dot(A.unsafe_offset(k * m), r, m)

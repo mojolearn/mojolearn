@@ -14,8 +14,12 @@ W is one float32 buffer of KW_WORDS words: the dot products land in it (spectral
 write it, the cells take their coefficients from it. So no scalar of an iteration goes to the host but the one its
 stopping test reads. A solver uses its own names for the words below; solvers never share a W.
 
-Every arithmetic step is a flushed, pinned float32 operation (x_decomp/eigh_tridiag_cells.mojo `tf_*`). No launch, no
-allocation and no state in this file."""
+Every arithmetic step is a flushed, pinned float32 operation (x_decomp/eigh_tridiag_cells.mojo `tf_*`). The cells and LSMR's
+steps are written over the word W (lane S10e; core/width_num.mojo `tn_*`, for float32 those operations), since
+optimize/lsq_products.mojo solves in float64 too. No launch, no allocation and no state in this file."""
+from core.width_num import (
+    Num, Num4, NumWords, nabs, nhuge, nint, nlarger, nsmaller, tn_add, tn_div, tn_fma, tn_mul, tn_sqrt, tn_sub,
+)
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_sub, tf_mul, tf_fma, tf_div, tf_sqrt
 
@@ -240,17 +244,27 @@ comptime KS_LG_YO = 41
 
 
 @always_inline
-def _ratio(a: Float32, b: Float32) -> Float32:
+def _ratio_of[W: DType](a: Num[W], b: Num[W]) -> Num[W]:
     """a / b, or 0 where b is 0."""
-    return tf_div(a, b) if b != Float32(0.0) else Float32(0.0)
+    return tn_div(a, b) if b != nint[W](0) else nint[W](0)
+
+
+@always_inline
+def _ratio(a: Float32, b: Float32) -> Float32:
+    return _ratio_of[DType.float32](a, b).w
+
+
+@always_inline
+def _root_of[W: DType](x: Num[W]) -> Num[W]:
+    """sqrt(max(x, 0)); a NaN stays one."""
+    if x < nint[W](0):
+        return nint[W](0)
+    return tn_sqrt(x)
 
 
 @always_inline
 def _root(x: Float32) -> Float32:
-    """sqrt(max(x, 0)); a NaN stays one."""
-    if x < Float32(0.0):
-        return Float32(0.0)
-    return tf_sqrt(x)
+    return _root_of[DType.float32](x).w
 
 
 @always_inline
@@ -265,86 +279,98 @@ def kry_hypot(a: Float32, b: Float32) -> Float32:
 
 
 @always_inline
-def kry_sym_ortho(a: Float32, b: Float32) -> SIMD[DType.float32, 4]:
+def sym_ortho_of[W: DType](a: Num[W], b: Num[W]) -> Num4[W]:
     """(c, s, r, 0) with c a + s b = r >= 0 and c b = s a: SciPy's `_sym_ortho` (scipy/sparse/linalg/_isolve/lsqr.py),
     the stable Givens rotation of S.-C. Choi's thesis."""
-    if b == Float32(0.0):
-        var sign = Float32(0.0)
-        if a > Float32(0.0):
-            sign = Float32(1.0)
-        elif a < Float32(0.0):
-            sign = Float32(-1.0)
-        return SIMD[DType.float32, 4](sign, Float32(0.0), abs(a), Float32(0.0))
-    if a == Float32(0.0):
-        return SIMD[DType.float32, 4](Float32(0.0), Float32(1.0) if b > Float32(0.0) else Float32(-1.0), abs(b),
-                                      Float32(0.0))
-    if abs(b) > abs(a):
-        var tau = tf_div(a, b)
-        var s = tf_div(Float32(1.0) if b > Float32(0.0) else Float32(-1.0), tf_sqrt(tf_fma(tau, tau, Float32(1.0))))
-        return SIMD[DType.float32, 4](tf_mul(s, tau), s, tf_div(b, s), Float32(0.0))
-    var tau = tf_div(b, a)
-    var c = tf_div(Float32(1.0) if a > Float32(0.0) else Float32(-1.0), tf_sqrt(tf_fma(tau, tau, Float32(1.0))))
-    return SIMD[DType.float32, 4](c, tf_mul(c, tau), tf_div(a, c), Float32(0.0))
+    var zero = nint[W](0)
+    if b == zero:
+        var sign = zero
+        if a > zero:
+            sign = nint[W](1)
+        elif a < zero:
+            sign = nint[W](-1)
+        return Num4[W](sign, zero, nabs(a), zero)
+    if a == zero:
+        return Num4[W](zero, nint[W](1) if b > zero else nint[W](-1), nabs(b), zero)
+    if nabs(b) > nabs(a):
+        var tau = tn_div(a, b)
+        var s = tn_div(nint[W](1) if b > zero else nint[W](-1), tn_sqrt(tn_fma(tau, tau, nint[W](1))))
+        return Num4[W](tn_mul(s, tau), s, tn_div(b, s), zero)
+    var tau = tn_div(b, a)
+    var c = tn_div(nint[W](1) if a > zero else nint[W](-1), tn_sqrt(tn_fma(tau, tau, nint[W](1))))
+    return Num4[W](c, tn_mul(c, tau), tn_div(a, c), zero)
+
+
+@always_inline
+def kry_sym_ortho(a: Float32, b: Float32) -> SIMD[DType.float32, 4]:
+    """`sym_ortho_of` two float32 numbers."""
+    return sym_ortho_of[DType.float32](a, b).v
 
 
 @always_inline
 def kry_cell[CELL: Int, S: Int, T: Int](w: F32Ptr, d: F32Ptr, a: F32Ptr, b: F32Ptr, i: Int) -> Float32:
+    """`cell_of` float32 vectors."""
+    return cell_of[CELL, S, T, DType.float32](w, d, a, b, i).w
+
+
+@always_inline
+def cell_of[CELL: Int, S: Int, T: Int, W: DType](w: NumWords[W], d: NumWords[W], a: NumWords[W], b: NumWords[W], i: Int) -> Num[W]:
     """The new d[i] of cell CELL (the list above)."""
-    var x = a.unsafe_load(i)
+    var x = a[i]
     comptime if CELL == KC_COPY:
         return x
     elif CELL == KC_MUL:
-        return tf_mul(x, b.unsafe_load(i))
+        return tn_mul(x, b[i])
     elif CELL == KC_ADD:
-        return tf_add(d.unsafe_load(i), x)
+        return tn_add(d[i], x)
     elif CELL == KC_SUB:
-        return tf_sub(d.unsafe_load(i), x)
+        return tn_sub(d[i], x)
     elif CELL == KC_LESS:
-        return tf_sub(x, d.unsafe_load(i))
+        return tn_sub(x, d[i])
     elif CELL == KC_SCALE:
-        return tf_mul(w.unsafe_load(S), x)
+        return tn_mul(w[S], x)
     elif CELL == KC_AXPY:
-        return tf_fma(w.unsafe_load(S), x, d.unsafe_load(i))
+        return tn_fma(w[S], x, d[i])
     elif CELL == KC_AXMY:
-        return tf_fma(-w.unsafe_load(S), x, d.unsafe_load(i))
+        return tn_fma(-w[S], x, d[i])
     elif CELL == KC_XPBY:
-        return tf_fma(w.unsafe_load(S), d.unsafe_load(i), x)
+        return tn_fma(w[S], d[i], x)
     elif CELL == KC_XMBY:
-        return tf_fma(-w.unsafe_load(S), d.unsafe_load(i), x)
+        return tn_fma(-w[S], d[i], x)
     elif CELL == KC_KEEP:
-        var s = w.unsafe_load(S)
-        var old = d.unsafe_load(i)
-        return tf_fma(-s, old, x) if s != Float32(0.0) else old
+        var s = w[S]
+        var old = d[i]
+        return tn_fma(-s, old, x) if s != nint[W](0) else old
     elif CELL == KC_BI_P:
-        return tf_fma(w.unsafe_load(S), tf_fma(-w.unsafe_load(T), b.unsafe_load(i), d.unsafe_load(i)), x)
+        return tn_fma(w[S], tn_fma(-w[T], b[i], d[i]), x)
     elif CELL == KC_TWO:
-        return tf_fma(w.unsafe_load(T), b.unsafe_load(i), tf_fma(w.unsafe_load(S), x, d.unsafe_load(i)))
+        return tn_fma(w[T], b[i], tn_fma(w[S], x, d[i]))
     elif CELL == KC_MR_Y:
-        return tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), x, d.unsafe_load(i)))
+        return tn_fma(-w[T], b[i], tn_fma(-w[S], x, d[i]))
     elif CELL == KC_MR_W:
-        var left = tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), d.unsafe_load(i), x))
-        return tf_mul(left, w.unsafe_load(T + 1))
+        var left = tn_fma(-w[T], b[i], tn_fma(-w[S], d[i], x))
+        return tn_mul(left, w[T + 1])
     elif CELL == KC_SQUARE:
-        var s = tf_mul(w.unsafe_load(S), x)
-        return tf_fma(s, s, d.unsafe_load(i))
+        var s = tn_mul(w[S], x)
+        return tn_fma(s, s, d[i])
     elif CELL == KC_SUM:
-        return tf_add(x, b.unsafe_load(i))
+        return tn_add(x, b[i])
     elif CELL == KC_APB:
-        return tf_fma(w.unsafe_load(S), b.unsafe_load(i), x)
+        return tn_fma(w[S], b[i], x)
     elif CELL == KC_AMB:
-        return tf_fma(-w.unsafe_load(S), b.unsafe_load(i), x)
+        return tn_fma(-w[S], b[i], x)
     elif CELL == KC_CGS_P:
-        var s = w.unsafe_load(S)
-        return tf_fma(s, tf_fma(s, d.unsafe_load(i), b.unsafe_load(i)), x)
+        var s = w[S]
+        return tn_fma(s, tn_fma(s, d[i], b[i]), x)
     elif CELL == KC_TF_V:
-        var s = w.unsafe_load(S)
-        return tf_mul(s, tf_fma(s, d.unsafe_load(i), x))
+        var s = w[S]
+        return tn_mul(s, tn_fma(s, d[i], x))
     elif CELL == KC_LIN:
-        return tf_fma(w.unsafe_load(S), x, tf_mul(w.unsafe_load(T), d.unsafe_load(i)))
+        return tn_fma(w[S], x, tn_mul(w[T], d[i]))
     elif CELL == KC_ZERO_FLAG:
-        return Float32(1.0) if x == Float32(0.0) else Float32(0.0)
+        return nint[W](1) if x == nint[W](0) else nint[W](0)
     else:
-        return _ratio(Float32(1.0), x)
+        return _ratio_of(nint[W](1), x)
 
 
 @always_inline
@@ -361,31 +387,31 @@ def kry_diagonal_cell(offsets: I32Ptr, columns: I32Ptr, values: F32Ptr, r: Int) 
 
 
 @always_inline
-def _least_squares_stop(w: F32Ptr, itn: Int, test1: Float32, test2: Float32, test3: Float32, product: Float32):
+def _least_squares_stop[W: DType](w: NumWords[W], itn: Int, test1: Num[W], test2: Num[W], test3: Num[W], product: Num[W]):
     """SciPy's stopping rules of lsqr and lsmr, the last one that holds winning (`product`: norm(A) norm(x) /
-    norm(b)): 7 the iteration limit, 6 / 5 / 4 the tests at float32's own precision, 3 / 2 / 1 the caller's
+    norm(b)): 7 the iteration limit, 6 / 5 / 4 the tests at the word's own precision, 3 / 2 / 1 the caller's
     tolerances."""
-    var one = Float32(1.0)
-    var t1 = tf_div(test1, tf_add(one, product))
-    var rtol = tf_fma(w.unsafe_load(BD_ATOL), product, w.unsafe_load(BD_BTOL))
-    var state = Float32(0.0)
-    if Float32(itn) >= w.unsafe_load(BD_LIMIT):
-        state = Float32(7.0)
-    if tf_add(one, test3) <= one:
-        state = Float32(6.0)
-    if tf_add(one, test2) <= one:
-        state = Float32(5.0)
-    if tf_add(one, t1) <= one:
-        state = Float32(4.0)
-    if test3 <= w.unsafe_load(BD_CTOL):
-        state = Float32(3.0)
-    if test2 <= w.unsafe_load(BD_ATOL):
-        state = Float32(2.0)
+    var one = nint[W](1)
+    var t1 = tn_div(test1, tn_add(one, product))
+    var rtol = tn_fma(w[BD_ATOL], product, w[BD_BTOL])
+    var state = nint[W](0)
+    if nint[W](itn) >= w[BD_LIMIT]:
+        state = nint[W](7)
+    if tn_add(one, test3) <= one:
+        state = nint[W](6)
+    if tn_add(one, test2) <= one:
+        state = nint[W](5)
+    if tn_add(one, t1) <= one:
+        state = nint[W](4)
+    if test3 <= w[BD_CTOL]:
+        state = nint[W](3)
+    if test2 <= w[BD_ATOL]:
+        state = nint[W](2)
     if test1 <= rtol:
-        state = Float32(1.0)
-    if not (test1 <= KRY_HUGE):
-        state = Float32(-1.0)  # an overflow or a NaN: the driver refuses in words
-    w.unsafe_store(BD_STATE, state)
+        state = nint[W](1)
+    if not (test1 <= nhuge[W]()):
+        state = nint[W](-1)  # an overflow or a NaN: the driver refuses in words
+    w[BD_STATE] = state
 
 
 @always_inline
@@ -652,33 +678,33 @@ def _minres_step[STEP: Int](w: F32Ptr, j: Int):
 
 
 @always_inline
-def _bidiagonal_step[STEP: Int](w: F32Ptr):
+def _bidiagonal_step[STEP: Int, W: DType](w: NumWords[W]):
     """One norm of the bidiagonalization and the factor that makes its vector a unit one; a zero vector is left."""
-    var zero = Float32(0.0)
-    var one = Float32(1.0)
+    var zero = nint[W](0)
+    var one = nint[W](1)
     comptime if STEP == KS_BD_BETA:
-        var beta = _root(w.unsafe_load(BD_BB))
-        w.unsafe_store(BD_BETA, beta)
-        w.unsafe_store(BD_IB, tf_div(one, beta) if beta > zero else one)
-        w.unsafe_store(BD_BEFORE, w.unsafe_load(BD_ALFA))
+        var beta = _root_of(w[BD_BB])
+        w[BD_BETA] = beta
+        w[BD_IB] = tn_div(one, beta) if beta > zero else one
+        w[BD_BEFORE] = w[BD_ALFA]
     else:
         # beta 0 keeps v and alfa as they are (SciPy's `if beta > 0`)
         var inverse = one
-        if w.unsafe_load(BD_BETA) > zero:
-            var alfa = _root(w.unsafe_load(BD_AA))
-            w.unsafe_store(BD_ALFA, alfa)
+        if w[BD_BETA] > zero:
+            var alfa = _root_of(w[BD_AA])
+            w[BD_ALFA] = alfa
             if alfa > zero:
-                inverse = tf_div(one, alfa)
-        w.unsafe_store(BD_IA, inverse)
+                inverse = tn_div(one, alfa)
+        w[BD_IA] = inverse
 
 
 @always_inline
-def _right_side_norm(w: F32Ptr, beta: Float32):
+def _right_side_norm[W: DType](w: NumWords[W], beta: Num[W]):
     """BD_NORMB from b . b to norm(b), or, for a b of zero (a start other than 0 then has the residual norm beta), to
     beta, so the tests' ratios keep a meaning; BD_XX tells the driver a zero b by 1."""
-    var norm = _root(w.unsafe_load(BD_NORMB))
-    w.unsafe_store(BD_XX, Float32(1.0) if norm == Float32(0.0) else Float32(0.0))
-    w.unsafe_store(BD_NORMB, norm if norm != Float32(0.0) else beta)
+    var norm = _root_of(w[BD_NORMB])
+    w[BD_XX] = nint[W](1) if norm == nint[W](0) else nint[W](0)
+    w[BD_NORMB] = norm if norm != nint[W](0) else beta
 
 
 @always_inline
@@ -696,7 +722,7 @@ def _lsqr_step[STEP: Int](w: F32Ptr, j: Int):
         w.unsafe_store(LQ_R1NORM, beta)
         w.unsafe_store(LQ_R2NORM, beta)
         w.unsafe_store(LQ_ARNORM, tf_mul(alfa, beta))
-        _right_side_norm(w, beta)
+        _right_side_norm[DType.float32](w, beta)
     else:
         var alfa = w.unsafe_load(BD_ALFA)
         var beta = w.unsafe_load(BD_BETA)
@@ -763,108 +789,117 @@ def _lsqr_step[STEP: Int](w: F32Ptr, j: Int):
         # zero denominator is answered by itself)
         var bnorm = w.unsafe_load(BD_NORMB)
         var test3 = tf_div(one, acond) if acond > zero else KRY_HUGE
-        _least_squares_stop(w, j, tf_div(rnorm, bnorm), _ratio(arnorm, tf_mul(anorm, rnorm)), test3,
-                            tf_div(tf_mul(anorm, xnorm), bnorm))
+        _least_squares_stop[DType.float32](w, j, tf_div(rnorm, bnorm), _ratio(arnorm, tf_mul(anorm, rnorm)), test3,
+                                           tf_div(tf_mul(anorm, xnorm), bnorm))
 
 
 @always_inline
-def _lsmr_step[STEP: Int](w: F32Ptr, j: Int):
+def _lsmr_step[STEP: Int, W: DType](w: NumWords[W], j: Int):
     """scipy/sparse/linalg/_isolve/lsmr.py: the words after the start; iteration j's rotations and the estimate of
     norm(r); then, with x . x in BD_XX, its tests."""
-    var zero = Float32(0.0)
-    var one = Float32(1.0)
+    var zero = nint[W](0)
+    var one = nint[W](1)
     comptime if STEP == KS_LM_BEGIN:
-        var alpha = w.unsafe_load(BD_ALFA)
-        var beta = w.unsafe_load(BD_BETA)
-        w.unsafe_store(LM_ZETABAR, tf_mul(alpha, beta))
-        w.unsafe_store(LM_ALPHABAR, alpha)
-        w.unsafe_store(LM_RHO, one)
-        w.unsafe_store(LM_RHOBAR, one)
-        w.unsafe_store(LM_CBAR, one)
-        w.unsafe_store(LM_BETADD, beta)
-        w.unsafe_store(LM_RHODOLD, one)
-        w.unsafe_store(LM_NORMA2, tf_mul(alpha, alpha))
-        w.unsafe_store(LM_NORMA, alpha)
-        w.unsafe_store(LM_MINR, KRY_HUGE)
-        w.unsafe_store(LM_CONDA, one)
-        w.unsafe_store(LM_NORMR, beta)
-        w.unsafe_store(LM_NORMAR, tf_mul(alpha, beta))
+        var alpha = w[BD_ALFA]
+        var beta = w[BD_BETA]
+        w[LM_ZETABAR] = tn_mul(alpha, beta)
+        w[LM_ALPHABAR] = alpha
+        w[LM_RHO] = one
+        w[LM_RHOBAR] = one
+        w[LM_CBAR] = one
+        w[LM_BETADD] = beta
+        w[LM_RHODOLD] = one
+        w[LM_NORMA2] = tn_mul(alpha, alpha)
+        w[LM_NORMA] = alpha
+        w[LM_MINR] = nhuge[W]()
+        w[LM_CONDA] = one
+        w[LM_NORMR] = beta
+        w[LM_NORMAR] = tn_mul(alpha, beta)
         _right_side_norm(w, beta)
     elif STEP == KS_LM_ROTATE:
-        var alpha = w.unsafe_load(BD_ALFA)
-        var beta = w.unsafe_load(BD_BETA)
-        var hat = kry_sym_ortho(w.unsafe_load(LM_ALPHABAR), w.unsafe_load(BD_DAMP))
-        var rhoold = w.unsafe_load(LM_RHO)
-        var turn = kry_sym_ortho(hat[2], beta)
+        var alpha = w[BD_ALFA]
+        var beta = w[BD_BETA]
+        var hat = sym_ortho_of(w[LM_ALPHABAR], w[BD_DAMP])
+        var rhoold = w[LM_RHO]
+        var turn = sym_ortho_of(hat[2], beta)
         var c = turn[0]
         var s = turn[1]
         var rho = turn[2]
-        w.unsafe_store(LM_RHO, rho)
-        var thetanew = tf_mul(s, alpha)
-        w.unsafe_store(LM_ALPHABAR, tf_mul(c, alpha))
-        var rhobarold = w.unsafe_load(LM_RHOBAR)
-        var zetaold = w.unsafe_load(LM_ZETA)
-        var thetabar = tf_mul(w.unsafe_load(LM_SBAR), rho)
-        var rhotemp = tf_mul(w.unsafe_load(LM_CBAR), rho)
-        var bar = kry_sym_ortho(rhotemp, thetanew)
-        w.unsafe_store(LM_CBAR, bar[0])
-        w.unsafe_store(LM_SBAR, bar[1])
+        w[LM_RHO] = rho
+        var thetanew = tn_mul(s, alpha)
+        w[LM_ALPHABAR] = tn_mul(c, alpha)
+        var rhobarold = w[LM_RHOBAR]
+        var zetaold = w[LM_ZETA]
+        var thetabar = tn_mul(w[LM_SBAR], rho)
+        var rhotemp = tn_mul(w[LM_CBAR], rho)
+        var bar = sym_ortho_of(rhotemp, thetanew)
+        w[LM_CBAR] = bar[0]
+        w[LM_SBAR] = bar[1]
         var rhobar = bar[2]
-        w.unsafe_store(LM_RHOBAR, rhobar)
-        var zetabar = w.unsafe_load(LM_ZETABAR)
-        var zeta = tf_mul(bar[0], zetabar)
-        w.unsafe_store(LM_ZETA, zeta)
-        zetabar = tf_mul(-bar[1], zetabar)
-        w.unsafe_store(LM_ZETABAR, zetabar)
-        w.unsafe_store(LM_NORMAR, abs(zetabar))
+        w[LM_RHOBAR] = rhobar
+        var zetabar = w[LM_ZETABAR]
+        var zeta = tn_mul(bar[0], zetabar)
+        w[LM_ZETA] = zeta
+        zetabar = tn_mul(-bar[1], zetabar)
+        w[LM_ZETABAR] = zetabar
+        w[LM_NORMAR] = nabs(zetabar)
         # hbar = h + C1 hbar, x = x + C2 hbar, h = v + C3 h
-        w.unsafe_store(LM_C1, -_ratio(tf_mul(thetabar, _ratio(rho, rhoold)), rhobarold))
-        w.unsafe_store(LM_C2, _ratio(_ratio(zeta, rho), rhobar))
-        w.unsafe_store(LM_C3, -_ratio(thetanew, rho))
+        w[LM_C1] = -_ratio_of(tn_mul(thetabar, _ratio_of(rho, rhoold)), rhobarold)
+        w[LM_C2] = _ratio_of(_ratio_of(zeta, rho), rhobar)
+        w[LM_C3] = -_ratio_of(thetanew, rho)
         # norm(r)
-        var betadd = w.unsafe_load(LM_BETADD)
-        var betaacute = tf_mul(hat[0], betadd)
-        var betacheck = tf_mul(-hat[1], betadd)
-        var betahat = tf_mul(c, betaacute)
-        betadd = tf_mul(-s, betaacute)
-        w.unsafe_store(LM_BETADD, betadd)
-        var thetatildeold = w.unsafe_load(LM_THETATILDE)
-        var tilde = kry_sym_ortho(w.unsafe_load(LM_RHODOLD), thetabar)
-        var thetatilde = tf_mul(tilde[1], rhobar)
-        w.unsafe_store(LM_THETATILDE, thetatilde)
-        var rhodold = tf_mul(tilde[0], rhobar)
-        w.unsafe_store(LM_RHODOLD, rhodold)
-        var betad = tf_fma(tilde[0], betahat, tf_mul(-tilde[1], w.unsafe_load(LM_BETAD)))
-        w.unsafe_store(LM_BETAD, betad)
-        var tautilde = _ratio(tf_fma(-thetatildeold, w.unsafe_load(LM_TAUTILDE), zetaold), tilde[2])
-        w.unsafe_store(LM_TAUTILDE, tautilde)
-        var taud = _ratio(tf_fma(-thetatilde, tautilde, zeta), rhodold)
-        var d = tf_fma(betacheck, betacheck, w.unsafe_load(LM_D))
-        w.unsafe_store(LM_D, d)
-        var gap = tf_sub(betad, taud)
-        w.unsafe_store(LM_NORMR, _root(tf_fma(betadd, betadd, tf_fma(gap, gap, d))))
+        var betadd = w[LM_BETADD]
+        var betaacute = tn_mul(hat[0], betadd)
+        var betacheck = tn_mul(-hat[1], betadd)
+        var betahat = tn_mul(c, betaacute)
+        betadd = tn_mul(-s, betaacute)
+        w[LM_BETADD] = betadd
+        var thetatildeold = w[LM_THETATILDE]
+        var tilde = sym_ortho_of(w[LM_RHODOLD], thetabar)
+        var thetatilde = tn_mul(tilde[1], rhobar)
+        w[LM_THETATILDE] = thetatilde
+        var rhodold = tn_mul(tilde[0], rhobar)
+        w[LM_RHODOLD] = rhodold
+        var betad = tn_fma(tilde[0], betahat, tn_mul(-tilde[1], w[LM_BETAD]))
+        w[LM_BETAD] = betad
+        var tautilde = _ratio_of(tn_fma(-thetatildeold, w[LM_TAUTILDE], zetaold), tilde[2])
+        w[LM_TAUTILDE] = tautilde
+        var taud = _ratio_of(tn_fma(-thetatilde, tautilde, zeta), rhodold)
+        var d = tn_fma(betacheck, betacheck, w[LM_D])
+        w[LM_D] = d
+        var gap = tn_sub(betad, taud)
+        w[LM_NORMR] = _root_of(tn_fma(betadd, betadd, tn_fma(gap, gap, d)))
         # norm(A) and cond(A)
-        var norma2 = tf_fma(beta, beta, w.unsafe_load(LM_NORMA2))
-        w.unsafe_store(LM_NORMA, _root(norma2))
-        w.unsafe_store(LM_NORMA2, tf_fma(alpha, alpha, norma2))
-        var maxr = max(w.unsafe_load(LM_MAXR), rhobarold)
-        w.unsafe_store(LM_MAXR, maxr)
-        var minr = w.unsafe_load(LM_MINR)
+        var norma2 = tn_fma(beta, beta, w[LM_NORMA2])
+        w[LM_NORMA] = _root_of(norma2)
+        w[LM_NORMA2] = tn_fma(alpha, alpha, norma2)
+        var maxr = nlarger(w[LM_MAXR], rhobarold)
+        w[LM_MAXR] = maxr
+        var minr = w[LM_MINR]
         if j > 1:
-            minr = min(minr, rhobarold)
-            w.unsafe_store(LM_MINR, minr)
-        var low = min(minr, rhotemp)
-        w.unsafe_store(LM_CONDA, tf_div(max(maxr, rhotemp), low) if low > zero else KRY_HUGE)
+            minr = nsmaller(minr, rhobarold)
+            w[LM_MINR] = minr
+        var low = nsmaller(minr, rhotemp)
+        w[LM_CONDA] = tn_div(nlarger(maxr, rhotemp), low) if low > zero else nhuge[W]()
     else:
-        var normx = _root(w.unsafe_load(BD_XX))
-        w.unsafe_store(LM_NORMX, normx)
-        var normb = w.unsafe_load(BD_NORMB)
-        var norma = w.unsafe_load(LM_NORMA)
-        var normr = w.unsafe_load(LM_NORMR)
-        var both = tf_mul(norma, normr)
-        var test2 = tf_div(w.unsafe_load(LM_NORMAR), both) if both != zero else KRY_HUGE
-        _least_squares_stop(w, j, tf_div(normr, normb), test2, tf_div(one, w.unsafe_load(LM_CONDA)),
-                            tf_div(tf_mul(norma, normx), normb))
+        var normx = _root_of(w[BD_XX])
+        w[LM_NORMX] = normx
+        var normb = w[BD_NORMB]
+        var norma = w[LM_NORMA]
+        var normr = w[LM_NORMR]
+        var both = tn_mul(norma, normr)
+        var test2 = tn_div(w[LM_NORMAR], both) if both != zero else nhuge[W]()
+        _least_squares_stop(w, j, tn_div(normr, normb), test2, tn_div(one, w[LM_CONDA]),
+                            tn_div(tn_mul(norma, normx), normb))
+
+
+@always_inline
+def lsmr_step_of[STEP: Int, W: DType](w: NumWords[W], j: Int):
+    """LSMR's scalar step STEP (KS_BD_* and KS_LM_*) over the word W (optimize/lsq_products.mojo; `kry_step` of float32)."""
+    comptime if STEP == KS_BD_BETA or STEP == KS_BD_ALFA:
+        _bidiagonal_step[STEP, W](w)
+    else:
+        _lsmr_step[STEP, W](w, j)
 
 
 @always_inline
@@ -1012,11 +1047,11 @@ def kry_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
     elif STEP >= KS_MR_BEGIN and STEP <= KS_MR_TEST:
         _minres_step[STEP](w, j)
     elif STEP == KS_BD_BETA or STEP == KS_BD_ALFA:
-        _bidiagonal_step[STEP](w)
+        lsmr_step_of[STEP, DType.float32](w, j)
     elif STEP == KS_LQ_BEGIN or STEP == KS_LQ_ROTATE:
         _lsqr_step[STEP](w, j)
     elif STEP >= KS_LM_BEGIN and STEP <= KS_LM_TEST:
-        _lsmr_step[STEP](w, j)
+        lsmr_step_of[STEP, DType.float32](w, j)
     else:
         _arnoldi_step[STEP](w, a, b, j)
 

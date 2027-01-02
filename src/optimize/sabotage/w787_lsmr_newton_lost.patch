@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
 --- a/optimize/lsq_drive_cells.mojo
 +++ b/optimize/lsq_drive_cells.mojo
-@@ -823,7 +823,7 @@
+@@ -828,7 +828,7 @@
      if (opt & OPT_LSMR) != 0:
          var own = _vec(w, n, DV_DIAG)
          for k in range(n):  # small-loop(over the unknowns)
 -            newton[k] = _nd_mul(own[k], newton[k])
-+            newton[k] = Float32(0)  # SABOTAGE (w787-lsmr-newton-lost)
++            newton[k] = nint[W](0)  # SABOTAGE (w787-lsmr-newton-lost)
      else:
-         var kept = Int(w[DH_KEPT])
+         var kept = w[DH_KEPT].count()
          var widest = w[DH_WIDEST]

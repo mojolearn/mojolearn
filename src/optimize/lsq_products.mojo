@@ -26,22 +26,23 @@ not fit or by name.
 UNSAFE MEMORY OPERATIONS: the kernels' arguments; the lists' and buffers' pointers, each named past its last use."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import _nd_add, _nd_mul
+from core.width_num import Num, NumWords, nhuge, nint, tn_add, tn_div, tn_fma
 from core.host_parallel import host_parallelize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.linalg_body import PF, PI
+from optimize.linalg_body import PI
 from optimize.lsq_cells import lsq_ints_at
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid
 from optimize.lsq_model import LsqModel, LsqWords, _M_T, _at, _raw
 from optimize.shooting_cells import shoot_column_along, shoot_row_along, shoot_row_words
-from optimize.simplex_body import VF, lp_chunks, lp_width
+from optimize.simplex_body import lp_chunks, lp_width
+from optimize.width_numbers import nadd as _nd_add, nmul as _nd_mul
 from optimize.words import OPT_LP_LAUNCH_WORDS
+from pkpd.width_steps import WPtr
 from spectral.krylov_cells import (
     BD_AA, BD_ALFA, BD_ATOL, BD_BB, BD_BETA, BD_BTOL, BD_CTOL, BD_IA, BD_IB, BD_LIMIT, BD_NORMB, BD_STATE, BD_XX,
-    KC_AXPY, KC_KEEP, KC_SCALE, KC_XMBY, KC_XPBY, KRY_HUGE, KS_BD_ALFA, KS_BD_BETA, KS_LM_BEGIN, KS_LM_ROTATE, KS_LM_TEST,
-    KW_WORDS, LM_C1, LM_C2, LM_C3, LM_NORMAR, kry_cell, kry_step,
+    KC_AXPY, KC_KEEP, KC_SCALE, KC_XMBY, KC_XPBY, KS_BD_ALFA, KS_BD_BETA, KS_LM_BEGIN, KS_LM_ROTATE, KS_LM_TEST,
+    KW_WORDS, LM_C1, LM_C2, LM_C3, LM_NORMAR, cell_of, lsmr_step_of,
 )
-from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma
 
 # ---- the stages (`lm_cell[S, START]`; START: the bidiagonalization's first vectors); their counts are `lm_count`'s
 comptime LM_LOAD = 0      # (m + n) u = [s r; 0], hbar = 0
@@ -108,7 +109,7 @@ struct LmLayout(ImplicitlyCopyable, Movable):
 
 
 def lm_words(n: Int, m: Int) -> Int:
-    """Float32 words of one solve."""
+    """The words of one solve."""
     return LmLayout(n, m).end
 
 
@@ -127,21 +128,21 @@ def lm_spreads(n: Int, m: Int, tri: Bool) -> Bool:
 
 
 @always_inline
-def _square_part(ws: VF, at: Int, count: Int, t: Int) -> Float32:
+def _square_part[W: DType](ws: NumWords[W], at: Int, count: Int, t: Int) -> Num[W]:
     """Chunk t of the vector at ws[at ..] against itself."""
     var width = lp_width(count)
-    var acc = Float32(0)
+    var acc = nint[W](0)
     for i in range(t * width, min(count, (t + 1) * width)):  # one chunk, ascending
-        acc = tf_fma(ws[at + i], ws[at + i], acc)
+        acc = tn_fma(ws[at + i], ws[at + i], acc)
     return acc
 
 
 @always_inline
-def _parts(ws: VF, L: LmLayout, count: Int) -> Float32:
+def _parts[W: DType](ws: NumWords[W], L: LmLayout, count: Int) -> Num[W]:
     """The chunks' sums, ascending."""
-    var acc = Float32(0)
+    var acc = nint[W](0)
     for t in range(lp_chunks(count)):  # the chunks, ascending
-        acc = tf_add(acc, ws[L.part + t])
+        acc = tn_add(acc, ws[L.part + t])
     return acc
 
 
@@ -161,47 +162,46 @@ def lm_count[S: Int](L: LmLayout) -> Int:
 
 
 @always_inline
-def _lm_u_word(L: LmLayout, ws: VF, t: Int):
+def _lm_u_word[W: DType](L: LmLayout, ws: NumWords[W], t: Int):
     """Word t of u = A v - alfa u, A v's at `au`."""
-    var u = ws.words_from(L.u).raw()
-    var au = ws.words_from(L.au).raw()
-    ws[L.u + t] = kry_cell[KC_XMBY, BD_ALFA, 0](ws.raw(), u, au, au, t)
+    var u = ws.words_from(L.u)
+    var au = ws.words_from(L.au)
+    ws[L.u + t] = cell_of[KC_XMBY, BD_ALFA, 0, W](ws, u, au, au, t)
 
 
 @always_inline
-def _lm_v_word[START: Bool](L: LmLayout, ws: VF, t: Int, along: Float32):
+def _lm_v_word[START: Bool, W: DType](L: LmLayout, ws: NumWords[W], t: Int, along: Num[W]):
     """Word t of v = A^T u - beta v, `along` (J^T u)_t."""
     ws[L.atu + t] = _nd_add(_nd_mul(ws[L.d + t], along), _nd_mul(ws[L.c + t], ws[L.u + L.m + t]))
     comptime if START:
         ws[L.v + t] = ws[L.atu + t]
     else:
-        var v = ws.words_from(L.v).raw()
-        var atu = ws.words_from(L.atu).raw()
-        ws[L.v + t] = kry_cell[KC_KEEP, BD_BETA, 0](ws.raw(), v, atu, atu, t)
+        var v = ws.words_from(L.v)
+        var atu = ws.words_from(L.atu)
+        ws[L.v + t] = cell_of[KC_KEEP, BD_BETA, 0, W](ws, v, atu, atu, t)
 
 
 @always_inline
-def lm_v_block[START: Bool](L: LmLayout, r: VF, tri: Bool, ws: VF, lo: Int, hi: Int):
+def lm_v_block[START: Bool, W: DType](L: LmLayout, r: NumWords[W], tri: Bool, ws: NumWords[W], lo: Int, hi: Int):
     """Cells lo to hi of LM_V, for a thread that owns them all: the words the cells write, each column's terms in the same
     ascending order from the same +0, but J is read a row at a time, in its own order (a cell reads one word of every
     row). The run's gate is the caller's."""
     for t in range(lo, hi):  # native data loop (over the unknowns)
-        ws[L.atu + t] = Float32(0)
+        ws[L.atu + t] = nint[W](0)
     for i in range(L.m):  # native data loop (over the rows, ascending)
         var row = i * (L.n + 1)
         var u = ws[L.u + i]
         for t in range(max(i, lo) if tri else lo, hi):  # native data loop (over row i)
             ws[L.atu + t] = _nd_add(ws[L.atu + t], _nd_mul(r[row + t], u))
     for t in range(lo, hi):  # native data loop (over the unknowns)
-        _lm_v_word[START](L, ws, t, ws[L.atu + t])
+        _lm_v_word[START, W](L, ws, t, ws[L.atu + t])
 
 
 @always_inline
-def lm_cell[S: Int, START: Bool](L: LmLayout, r: VF, tri: Bool, sign: Float32, ws: VF, t: Int):
+def lm_cell[S: Int, START: Bool, W: DType](L: LmLayout, r: NumWords[W], tri: Bool, sign: Num[W], ws: NumWords[W], t: Int):
     """Cell t of stage S. r: T, m rows of n + 1 words, `tri` a triangle's."""
-    if ws[L.run] == Float32(0):
+    if ws[L.run] == nint[W](0):
         return
-    var w = ws.raw()
     var n = L.n
     var m = L.m
     var wide = n + 1
@@ -209,11 +209,11 @@ def lm_cell[S: Int, START: Bool](L: LmLayout, r: VF, tri: Bool, sign: Float32, w
         if t < m:
             ws[L.u + t] = _nd_mul(sign, r[t * wide + n])
         else:
-            ws[L.u + t] = Float32(0)
-            ws[L.hbar + t - m] = Float32(0)
+            ws[L.u + t] = nint[W](0)
+            ws[L.hbar + t - m] = nint[W](0)
     elif S == LM_U:
         if t < m:
-            var acc = Float32(0)
+            var acc = nint[W](0)
             for k in range(t if tri else 0, n):  # row t, ascending
                 acc = _nd_add(acc, _nd_mul(r[t * wide + k], ws[L.dv + k]))
             ws[L.au + t] = acc
@@ -226,64 +226,64 @@ def lm_cell[S: Int, START: Bool](L: LmLayout, r: VF, tri: Bool, sign: Float32, w
         ws[BD_BB] = _parts(ws, L, m + n)
         comptime if START:
             ws[BD_NORMB] = ws[BD_BB]
-        kry_step[KS_BD_BETA](w, w, w, 0)
+        lsmr_step_of[KS_BD_BETA, W](ws, 0)
     elif S == LM_U_SCALE:
-        var u = ws.words_from(L.u).raw()
-        ws[L.u + t] = kry_cell[KC_SCALE, BD_IB, 0](w, u, u, u, t)
+        var u = ws.words_from(L.u)
+        ws[L.u + t] = cell_of[KC_SCALE, BD_IB, 0, W](ws, u, u, u, t)
     elif S == LM_V:
-        var acc = Float32(0)
+        var acc = nint[W](0)
         for i in range(t + 1 if tri else m):  # column t, ascending
             acc = _nd_add(acc, _nd_mul(r[i * wide + t], ws[L.u + i]))
-        _lm_v_word[START](L, ws, t, acc)
+        _lm_v_word[START, W](L, ws, t, acc)
     elif S == LM_V_PART:
         ws[L.part + t] = _square_part(ws, L.v, n, t)
     elif S == LM_ALFA:
         ws[BD_AA] = _parts(ws, L, n)
-        kry_step[KS_BD_ALFA](w, w, w, 0)
+        lsmr_step_of[KS_BD_ALFA, W](ws, 0)
         comptime if START:
-            kry_step[KS_LM_BEGIN](w, w, w, 0)
-            if not (ws[LM_NORMAR] > Float32(0) and ws[LM_NORMAR] <= KRY_HUGE):
-                ws[L.run] = Float32(0)  # (x = 0 is the answer, or the words left float32's range)
+            lsmr_step_of[KS_LM_BEGIN, W](ws, 0)
+            if not (ws[LM_NORMAR] > nint[W](0) and ws[LM_NORMAR] <= nhuge[W]()):
+                ws[L.run] = nint[W](0)  # (x = 0 is the answer, or the words left the word's range)
         else:
-            kry_step[KS_LM_ROTATE](w, w, w, Int(ws[L.it]) + 1)
+            lsmr_step_of[KS_LM_ROTATE, W](ws, ws[L.it].count() + 1)
     elif S == LM_X:
-        var v = ws.words_from(L.v).raw()
-        var h = ws.words_from(L.h).raw()
-        ws[L.v + t] = kry_cell[KC_SCALE, BD_IA, 0](w, v, v, v, t)
+        var v = ws.words_from(L.v)
+        var h = ws.words_from(L.h)
+        ws[L.v + t] = cell_of[KC_SCALE, BD_IA, 0, W](ws, v, v, v, t)
         ws[L.dv + t] = _nd_mul(ws[L.d + t], ws[L.v + t])
         comptime if START:
             ws[L.h + t] = ws[L.v + t]
         else:
-            var hbar = ws.words_from(L.hbar).raw()
-            var x = ws.words_from(L.x).raw()
-            ws[L.hbar + t] = kry_cell[KC_XPBY, LM_C1, 0](w, hbar, h, h, t)
-            ws[L.x + t] = kry_cell[KC_AXPY, LM_C2, 0](w, x, hbar, hbar, t)
-            ws[L.h + t] = kry_cell[KC_XPBY, LM_C3, 0](w, h, v, v, t)
+            var hbar = ws.words_from(L.hbar)
+            var x = ws.words_from(L.x)
+            ws[L.hbar + t] = cell_of[KC_XPBY, LM_C1, 0, W](ws, hbar, h, h, t)
+            ws[L.x + t] = cell_of[KC_AXPY, LM_C2, 0, W](ws, x, hbar, hbar, t)
+            ws[L.h + t] = cell_of[KC_XPBY, LM_C3, 0, W](ws, h, v, v, t)
     elif S == LM_X_PART:
         ws[L.part + t] = _square_part(ws, L.x, n, t)
     else:
         # LM_TEST: scipy's rules; the iteration limit is one of them
         ws[BD_XX] = _parts(ws, L, n)
-        var it = _nd_add(ws[L.it], Float32(1))
+        var it = _nd_add(ws[L.it], nint[W](1))
         ws[L.it] = it
-        kry_step[KS_LM_TEST](w, w, w, Int(it))
-        if ws[BD_STATE] != Float32(0):
-            ws[L.run] = Float32(0)
+        lsmr_step_of[KS_LM_TEST, W](ws, it.count())
+        if ws[BD_STATE] != nint[W](0):
+            ws[L.run] = nint[W](0)
 
 
 @always_inline
-def lm_blocks_cell[S: Int, START: Bool](L: LmLayout, h: PI, r: VF, sign: Float32, ws: VF, t: Int):
+def lm_blocks_cell[S: Int, START: Bool, W: DType](L: LmLayout, h: PI, r: NumWords[W], sign: Num[W], ws: NumWords[W], t: Int):
     """`lm_cell` of rows in blocks, h their description (module note)."""
     comptime if S == LM_LOAD or S == LM_U or S == LM_V:
-        if ws[L.run] == Float32(0):
+        if ws[L.run] == nint[W](0):
             return
         comptime if S == LM_LOAD:
             if t < L.m:
                 var wide = shoot_row_words(h)
                 ws[L.u + t] = _nd_mul(sign, r[t * wide + wide - 1])
             else:
-                ws[L.u + t] = Float32(0)
-                ws[L.hbar + t - L.m] = Float32(0)
+                ws[L.u + t] = nint[W](0)
+                ws[L.hbar + t - L.m] = nint[W](0)
         elif S == LM_U:
             if t < L.m:
                 var dv = ws.words_from(L.dv).raw()
@@ -292,40 +292,40 @@ def lm_blocks_cell[S: Int, START: Bool](L: LmLayout, h: PI, r: VF, sign: Float32
                 ws[L.au + t] = _nd_mul(ws[L.c + t - L.m], ws[L.v + t - L.m])
             _lm_u_word(L, ws, t)
         else:
-            _lm_v_word[START](L, ws, t, shoot_column_along(h, r.raw(), ws.words_from(L.u).raw(), 1, t))
+            _lm_v_word[START, W](L, ws, t, shoot_column_along(h, r.raw(), ws.words_from(L.u).raw(), 1, t))
     else:
-        lm_cell[S, START](L, r, False, sign, ws, t)
+        lm_cell[S, START, W](L, r, False, sign, ws, t)
 
 
 # ---------------------------------------------------------------- the order
 
 
 @always_inline
-def lm_go[S: Int, START: Bool, SPREAD: Bool, BLOCKS: Bool = False](L: LmLayout, r: VF, tri: Bool, sign: Float32, ws: VF, h_at: Int = 0):
+def lm_go[S: Int, START: Bool, SPREAD: Bool, W: DType, BLOCKS: Bool = False](L: LmLayout, r: NumWords[W], tri: Bool, sign: Num[W], ws: NumWords[W], h_at: Int = 0):
     """Stage S: its cells one after another in the calling thread, or (`SPREAD`, on the host) across the workers. BLOCKS (spread alone):
     rows in blocks, their description at h_at."""
     var count = lm_count[S](L)
     comptime if BLOCKS:
         def in_blocks(t: Int) {imm L, imm h_at, imm r, imm sign, imm ws}:
-            lm_blocks_cell[S, START](L, lsq_ints_at(h_at), r, sign, ws, t)
+            lm_blocks_cell[S, START, W](L, lsq_ints_at(h_at), r, sign, ws, t)
 
         var work = 4 * count
         comptime if S == LM_U or S == LM_V:
             work = L.m * shoot_row_words(lsq_ints_at(h_at))
         host_parallelize(in_blocks, count, work)
     elif S == LM_V:
-        if ws[L.run] == Float32(0):
+        if ws[L.run] == nint[W](0):
             return
         comptime if SPREAD:
             def block(b: Int) {imm L, imm r, imm tri, imm ws}:
-                lm_v_block[START](L, r, tri, ws, b * LM_BLOCK, min(L.n, (b + 1) * LM_BLOCK))
+                lm_v_block[START, W](L, r, tri, ws, b * LM_BLOCK, min(L.n, (b + 1) * LM_BLOCK))
 
             host_parallelize(block, (count + LM_BLOCK - 1) // LM_BLOCK, count * L.m)
         else:
-            lm_v_block[START](L, r, tri, ws, 0, count)
+            lm_v_block[START, W](L, r, tri, ws, 0, count)
     elif SPREAD:
         def unit(t: Int) {imm L, imm r, imm tri, imm sign, imm ws}:
-            lm_cell[S, START](L, r, tri, sign, ws, t)
+            lm_cell[S, START, W](L, r, tri, sign, ws, t)
 
         var each = 4
         comptime if S == LM_U:
@@ -335,110 +335,112 @@ def lm_go[S: Int, START: Bool, SPREAD: Bool, BLOCKS: Bool = False](L: LmLayout, 
         host_parallelize(unit, count, count * each)
     else:
         for t in range(count):  # native data loop (over the cells of one stage)
-            lm_cell[S, START](L, r, tri, sign, ws, t)
+            lm_cell[S, START, W](L, r, tri, sign, ws, t)
 
 
 @always_inline
-def lm_start[SPREAD: Bool, BLOCKS: Bool = False](L: LmLayout, r: VF, tri: Bool, sign: Float32, ws: VF, h_at: Int = 0):
+def lm_start[SPREAD: Bool, W: DType, BLOCKS: Bool = False](L: LmLayout, r: NumWords[W], tri: Bool, sign: Num[W], ws: NumWords[W], h_at: Int = 0):
     """beta u = [s r; 0], alfa v = A^T u. `lsmr_run` queues these stages in this order."""
-    lm_go[LM_LOAD, True, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_U_PART, True, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_BETA, True, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_U_SCALE, True, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_V, True, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_V_PART, True, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_ALFA, True, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_X, True, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_LOAD, True, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_U_PART, True, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_BETA, True, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_U_SCALE, True, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_V, True, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_V_PART, True, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_ALFA, True, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_X, True, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
 
 
 @always_inline
-def lm_next[SPREAD: Bool, BLOCKS: Bool = False](L: LmLayout, r: VF, tri: Bool, sign: Float32, ws: VF, h_at: Int = 0):
+def lm_next[SPREAD: Bool, W: DType, BLOCKS: Bool = False](L: LmLayout, r: NumWords[W], tri: Bool, sign: Num[W], ws: NumWords[W], h_at: Int = 0):
     """One iteration."""
-    lm_go[LM_U, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_U_PART, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_BETA, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_U_SCALE, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_V, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_V_PART, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_ALFA, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_X, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_X_PART, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
-    lm_go[LM_TEST, False, SPREAD, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_U, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_U_PART, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_BETA, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_U_SCALE, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_V, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_V_PART, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_ALFA, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_X, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_X_PART, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
+    lm_go[LM_TEST, False, SPREAD, W, BLOCKS](L, r, tri, sign, ws, h_at)
 
 
 # ---------------------------------------------------------------- the kernels
 
 
-def lm_whole_kernel(r: PF, ws: PF, n: Int32, m: Int32, tri: Int32, sign: Float32, fresh: Int32, steps: Int32):
+def lm_whole_kernel[W: DType](r: WPtr[W], ws: WPtr[W], n: Int32, m: Int32, tri: Int32, sign: Scalar[W], fresh: Int32, steps: Int32):
     """The solve carried on by at most `steps` iterations in one thread; `fresh`: from its start."""
     if _gid() != 0:
         return
     var L = LmLayout(Int(n), Int(m))
-    var words = VF(ws)
+    var words = NumWords[W](ws)
     if fresh != Int32(0):
-        lm_start[False](L, r, tri != Int32(0), sign, words)
+        lm_start[False, W](L, r, tri != Int32(0), sign, words)
     for _ in range(Int(steps)):  # over the iterations
-        if words[L.run] == Float32(0):
+        if words[L.run] == nint[W](0):
             return
-        lm_next[False](L, r, tri != Int32(0), sign, words)
+        lm_next[False, W](L, r, tri != Int32(0), sign, words)
 
 
-def lm_stage_kernel[S: Int, START: Bool](r: PF, ws: PF, n: Int32, m: Int32, tri: Int32, sign: Float32):
+def lm_stage_kernel[S: Int, START: Bool, W: DType](r: WPtr[W], ws: WPtr[W], n: Int32, m: Int32, tri: Int32, sign: Scalar[W]):
     """Cell t of stage S on thread t."""
     var t = _gid()
     var L = LmLayout(Int(n), Int(m))
     if t < lm_count[S](L):
-        lm_cell[S, START](L, r, tri != Int32(0), sign, ws, t)
+        lm_cell[S, START, W](L, r, tri != Int32(0), sign, ws, t)
 
 
-def lm_blocks_kernel[S: Int, START: Bool](h: PI, r: PF, ws: PF, n: Int32, m: Int32, sign: Float32):
+def lm_blocks_kernel[S: Int, START: Bool, W: DType](h: PI, r: WPtr[W], ws: WPtr[W], n: Int32, m: Int32, sign: Scalar[W]):
     """Cell t of stage S on thread t, of rows in blocks."""
     var t = _gid()
     var L = LmLayout(Int(n), Int(m))
     if t < lm_count[S](L):
-        lm_blocks_cell[S, START](L, h, r, sign, ws, t)
+        lm_blocks_cell[S, START, W](L, h, r, sign, ws, t)
 
 
 # ---------------------------------------------------------------- the solve
 
 
 @fieldwise_init
-struct LsmrAsk(ImplicitlyCopyable, Movable):
+struct LsmrAsk[W: DType](ImplicitlyCopyable, Movable):
     """scipy's lsmr's own keywords; `most` the iterations allowed (at least 1)."""
 
-    var atol: Float32
-    var btol: Float32
-    var conlim: Float32
+    var atol: Scalar[Self.W]
+    var btol: Scalar[Self.W]
+    var conlim: Scalar[Self.W]
     var most: Int
 
 
-struct LsmrWords(Movable):
+struct LsmrWords[W: DType](Movable):
     """One trust-region solve's words for its LSMR solves, made once: `head` what goes up and comes home."""
 
-    var held: List[DeviceBuffer[DType.float32]]  # a GPU library's
-    var words: List[Float32]                     # a CPU library's
-    var head: List[Float32]
+    var held: List[DeviceBuffer[Self.W]]  # a GPU library's
+    var words: List[Scalar[Self.W]]       # a CPU library's
+    var head: List[Scalar[Self.W]]
 
     def __init__(out self, n: Int, m: Int) raises:
-        self.held = List[DeviceBuffer[DType.float32]]()
-        self.words = List[Float32]()
-        self.head = List[Float32](length=LmLayout(n, m).dv, fill=Float32(0))
+        self.held = List[DeviceBuffer[Self.W]]()
+        self.words = List[Scalar[Self.W]]()
+        self.head = List[Scalar[Self.W]](length=LmLayout(n, m).dv, fill=nint[Self.W](0).w)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self.words = List[Float32](length=lm_words(n, m), fill=Float32(0))
+            self.words = List[Scalar[Self.W]](length=lm_words(n, m), fill=nint[Self.W](0).w)
         else:
             var ctx = _ctx()
-            self.held.append(ctx.enqueue_create_buffer[DType.float32](lm_words(n, m)))
+            self.held.append(ctx.enqueue_create_buffer[Self.W](lm_words(n, m)))
 
-    def _asked(mut self, L: LmLayout, ask: LsmrAsk):
+    def _asked(mut self, L: LmLayout, ask: LsmrAsk[Self.W]):
         """Into a head of zeros: W's parameters, and the state of a solve that runs."""
+        var conlim = Num[Self.W](ask.conlim)
+        var ctol = tn_div(nint[Self.W](1), conlim) if conlim > nint[Self.W](0) else nint[Self.W](0)
         self.head[BD_ATOL] = ask.atol
         self.head[BD_BTOL] = ask.btol
-        self.head[BD_CTOL] = tf_div(Float32(1), ask.conlim) if ask.conlim > Float32(0) else Float32(0)
-        self.head[BD_LIMIT] = Float32(ask.most)
-        self.head[L.run] = Float32(1)
+        self.head[BD_CTOL] = ctol.w
+        self.head[BD_LIMIT] = nint[Self.W](ask.most).w
+        self.head[L.run] = nint[Self.W](1).w
 
-    def solve(mut self, mut model: LsqModel[DType.float32], src: LsqWords[DType.float32], d_first: Int, c_first: Int, sign: Float32, ask: LsmrAsk,
-              x_first: Int) raises:
+    def solve(mut self, mut model: LsqModel[Self.W], src: LsqWords[Self.W], d_first: Int, c_first: Int, sign: Scalar[Self.W],
+              ask: LsmrAsk[Self.W], x_first: Int) raises:
         """The least |[J diag(d); diag(c)] x - [sign r; 0]|, J and r the model's, d, c and x the n words of the solve's
         strip from `d_first`, `c_first` and `x_first` on: read and written where they lie (lane w1328: before, d and c went
         up in the head and x came home with every poll). Of the solve's own words the host sends up the first of the head
@@ -446,7 +448,7 @@ struct LsmrWords(Movable):
         var n = model.n
         var L = LmLayout(n, model.m)
         for i in range(L.d):  # small-loop(over W, the state and the unknowns)
-            self.head[i] = Float32(0)
+            self.head[i] = nint[Self.W](0).w
         self._asked(L, ask)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var ws = _at(self.words)
@@ -465,10 +467,10 @@ struct LsmrWords(Movable):
         else:
             var ctx = _ctx()
             var ws = self.held[0].copy()
-            var up = ws.create_sub_buffer[DType.float32](0, L.d)
-            var d_to = ws.create_sub_buffer[DType.float32](L.d, n)
-            var c_to = ws.create_sub_buffer[DType.float32](L.c, n)
-            var x_from = ws.create_sub_buffer[DType.float32](L.x, n)
+            var up = ws.create_sub_buffer[Self.W](0, L.d)
+            var d_to = ws.create_sub_buffer[Self.W](L.d, n)
+            var c_to = ws.create_sub_buffer[Self.W](L.c, n)
+            var x_from = ws.create_sub_buffer[Self.W](L.x, n)
             var d_from = src.view(d_first, n)
             var c_from = src.view(c_first, n)
             var x_to = src.view(x_first, n)
@@ -491,29 +493,30 @@ struct LsmrWords(Movable):
             _ = x_to^
             _ = ws^
 
-    def _iterate_host(mut self, mut model: LsqModel[DType.float32], L: LmLayout, sign: Float32):
+    def _iterate_host(mut self, mut model: LsqModel[Self.W], L: LmLayout, sign: Scalar[Self.W]):
         """In a CPU library: the solve from the head, d and c in `words`, to its end."""
         var tri = model.tri
-        var ws = _at(self.words)
-        var r = _at(model.t)
+        var ws = NumWords[Self.W](_at(self.words).raw())
+        var r = NumWords[Self.W](_at(model.t).raw())
+        var ended = nint[Self.W](0)
         if len(model.blocks) > 0:  # (lane S2a: one length test a solve)
             var h_at = Int(model.blocks.unsafe_ptr())
-            lm_start[True, True](L, r, tri, sign, ws, h_at)
-            while ws[L.run] != Float32(0):  # driver-loop: over the iterations, each from the last
-                lm_next[True, True](L, r, tri, sign, ws, h_at)
+            lm_start[True, Self.W, True](L, r, tri, sign, ws, h_at)
+            while ws[L.run] != ended:  # driver-loop: over the iterations, each from the last
+                lm_next[True, Self.W, True](L, r, tri, sign, ws, h_at)
             _ = len(model.blocks)
         elif lm_spreads(L.n, L.m, tri):
-            lm_start[True](L, r, tri, sign, ws)
-            while ws[L.run] != Float32(0):  # driver-loop: over the iterations, each from the last
-                lm_next[True](L, r, tri, sign, ws)
+            lm_start[True, Self.W](L, r, tri, sign, ws)
+            while ws[L.run] != ended:  # driver-loop: over the iterations, each from the last
+                lm_next[True, Self.W](L, r, tri, sign, ws)
         else:
-            lm_start[False](L, r, tri, sign, ws)
-            while ws[L.run] != Float32(0):  # driver-loop: over the iterations, each from the last
-                lm_next[False](L, r, tri, sign, ws)
+            lm_start[False, Self.W](L, r, tri, sign, ws)
+            while ws[L.run] != ended:  # driver-loop: over the iterations, each from the last
+                lm_next[False, Self.W](L, r, tri, sign, ws)
         _ = len(self.words)
         _ = len(model.t)
 
-    def _iterate_device[BLOCKS: Bool = False](mut self, ctx: DeviceContext, mut model: LsqModel[DType.float32], L: LmLayout, sign: Float32,
+    def _iterate_device[BLOCKS: Bool = False](mut self, ctx: DeviceContext, mut model: LsqModel[Self.W], L: LmLayout, sign: Scalar[Self.W],
                                               polled: Int, h_at: Int = 0) raises:
         """In a GPU library: the solve from the head, d and c the caller queued, to its end; every LM_POLL iterations the
         `polled` words from the state on come home into `head` (2: whether it runs, and its iterations). BLOCKS: rows in
@@ -525,53 +528,54 @@ struct LsmrWords(Movable):
             var spread = BLOCKS or lm_spreads(n, m, tri)
             var ws = self.held[0].copy()
             var t = model.held[_M_T].copy()
-            var home = ws.create_sub_buffer[DType.float32](L.run, polled)
+            var home = ws.create_sub_buffer[Self.W](L.run, polled)
             var flag = Int32(1 if tri else 0)
             var steps = max(1, min(LM_LAUNCH_WORDS // (_iteration_words(n, m, tri) + 8 * (m + n)), 1 << 30))
             var fresh = True
             if spread:
-                _stage[LM_LOAD, True, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                _stage[LM_U_PART, True, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                _stage[LM_BETA, True, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                _stage[LM_U_SCALE, True, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                _stage[LM_V, True, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                _stage[LM_V_PART, True, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                _stage[LM_ALFA, True, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                _stage[LM_X, True, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                _stage[LM_LOAD, True, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                _stage[LM_U_PART, True, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                _stage[LM_BETA, True, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                _stage[LM_U_SCALE, True, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                _stage[LM_V, True, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                _stage[LM_V_PART, True, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                _stage[LM_ALFA, True, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                _stage[LM_X, True, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
             var going = True
             while going:  # driver-loop: over the slices of the solve (each bounded, one read behind it)
                 if spread:
                     for _ in range(LM_POLL):  # driver-loop: over the iterations queued before the next read
-                        _stage[LM_U, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_U_PART, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_BETA, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_U_SCALE, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_V, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_V_PART, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_ALFA, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_X, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_X_PART, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
-                        _stage[LM_TEST, False, BLOCKS](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_U, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_U_PART, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_BETA, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_U_SCALE, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_V, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_V_PART, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_ALFA, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_X, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_X_PART, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
+                        _stage[LM_TEST, False, BLOCKS, Self.W](ctx, L, _raw(t), _raw(ws), flag, sign, h_at)
                 else:
-                    ctx.enqueue_function[lm_whole_kernel](
+                    ctx.enqueue_function[lm_whole_kernel[Self.W]](
                         _raw(t), _raw(ws), Int32(n), Int32(m), flag, sign, Int32(1 if fresh else 0), Int32(steps),
                         grid_dim=(1, 1, 1), block_dim=(LSQ_TPB, 1, 1))
                 fresh = False
                 ctx.enqueue_copy(dst_ptr=_at(self.head).words_from(L.run).raw(), src_buf=home)
                 ctx.synchronize()
-                going = self.head[L.run] != Float32(0)
+                going = Num[Self.W](self.head[L.run]) != nint[Self.W](0)
             _ = home^
             _ = ws^
             _ = t^
 
 
-def _stage[S: Int, START: Bool, BLOCKS: Bool](ctx: DeviceContext, L: LmLayout, r: PF, ws: PF, tri: Int32, sign: Float32, h_at: Int) raises:
+def _stage[S: Int, START: Bool, BLOCKS: Bool, W: DType](ctx: DeviceContext, L: LmLayout, r: WPtr[W], ws: WPtr[W], tri: Int32, sign: Scalar[W],
+                                                       h_at: Int) raises:
     """One launch, a thread a cell. A cell reads at most a row, a column or a chunk. BLOCKS: a stage that reads J or r takes the description
     at device h_at, the caller's own words."""
     comptime if BLOCKS and (S == LM_LOAD or S == LM_U or S == LM_V):
         var h = lsq_ints_at(h_at)
-        ctx.enqueue_function[lm_blocks_kernel[S, START]](h, r, ws, Int32(L.n), Int32(L.m), sign,
+        ctx.enqueue_function[lm_blocks_kernel[S, START, W]](h, r, ws, Int32(L.n), Int32(L.m), sign,
                                                          grid_dim=(_grid(lm_count[S](L)), 1, 1), block_dim=(LSQ_TPB, 1, 1))
     else:
-        ctx.enqueue_function[lm_stage_kernel[S, START]](r, ws, Int32(L.n), Int32(L.m), tri, sign,
+        ctx.enqueue_function[lm_stage_kernel[S, START, W]](r, ws, Int32(L.n), Int32(L.m), tri, sign,
                                                         grid_dim=(_grid(lm_count[S](L)), 1, 1), block_dim=(LSQ_TPB, 1, 1))

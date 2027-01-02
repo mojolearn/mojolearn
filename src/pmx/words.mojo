@@ -27,6 +27,8 @@ from core.segmented_sort import float_to_sortable
 from core.d64_words import dfrom_int, dfrom_f32
 from core.special_d64 import sd_round_f32
 from core.tails_d64 import d_student_sf2, d_chdtr  # lanes w530-t1 / w530-t2: the one tail body (the summary tests)
+from core.width_words import uge, ult, uneg
+from pkpd.width_steps import WPtr, oa, oint, om, oq, os, osqrt
 from cholesky.trsm_cell import trsm_term, trsm_pivot  # lane w530-t6: the one substitution cell (pmx_forward_solve)
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
@@ -123,10 +125,14 @@ def pmx_matvec(w: PF, n: Int, ld: Int, v: PF, dst: PF):
         dst.unsafe_store(i, pmx_matvec_row(w, n, ld, v, i))
 
 
+# THE ROTATIONS ARE WRITTEN OVER THE WORD W (lane S10e, 2027-01-02): float32, whose operations are the seams named above, or a binary64 number in 64 bits
+# (optimize/lsq_lsmr_body.mojo `plane_step`, whose 2 x 2 matrix is a float64 solve's there).
+
+
 @always_inline
-def pmx_jacobi_init(a: PF, p: PF, ld: Int, i: Int, j: Int):
+def pmx_jacobi_init[W: DType](a: WPtr[W], p: WPtr[W], ld: Int, i: Int, j: Int):
     """Element (i, j) of the Jacobi start: P = I, and the lower triangle of A mirrored from the upper."""
-    p.unsafe_store(i * ld + j, Float32(1) if i == j else Float32(0))
+    p.unsafe_store(i * ld + j, oint[W](1) if i == j else oint[W](0))
     if j < i:
         a.unsafe_store(i * ld + j, a.unsafe_load(j * ld + i))
 
@@ -146,33 +152,34 @@ def pmx_jacobi_converged(a: PF, n: Int, ld: Int) -> Bool:
 
 
 @always_inline
-def pmx_jacobi_cs(app: Float32, aqq: Float32, apq: Float32) -> Tuple[Float32, Float32]:
+def pmx_jacobi_cs[W: DType](app: Scalar[W], aqq: Scalar[W], apq: Scalar[W]) -> Tuple[Scalar[W], Scalar[W]]:
     """The rotation (c, s) that zeroes a_pq (apq != 0)."""
-    var theta = _nd_div(_nd_sub(aqq, app), _nd_mul(Float32(2), apq))
-    var at = theta if theta >= Float32(0) else -theta
-    var t = _nd_div(Float32(1), _nd_add(at, ftz(identical_sqrt(_nd_add(_nd_mul(theta, theta), Float32(1))))))
-    if theta < Float32(0):
-        t = -t
-    var c = _nd_div(Float32(1), ftz(identical_sqrt(_nd_add(_nd_mul(t, t), Float32(1)))))
-    return (c, _nd_mul(t, c))
+    var one = oint[W](1)
+    var theta = oq(os(aqq, app), om(oint[W](2), apq))
+    var at = theta if uge(theta, oint[W](0)) else uneg(theta)
+    var t = oq(one, oa(at, osqrt(oa(om(theta, theta), one))))
+    if ult(theta, oint[W](0)):
+        t = uneg(t)
+    var c = oq(one, osqrt(oa(om(t, t), one)))
+    return (c, om(t, c))
 
 
 @always_inline
-def pmx_rotate_cols(a: PF, ld: Int, k: Int, pp: Int, qq: Int, c: Float32, s: Float32):
+def pmx_rotate_cols[W: DType](a: WPtr[W], ld: Int, k: Int, pp: Int, qq: Int, c: Scalar[W], s: Scalar[W]):
     """Row k's entries in columns pp and qq rotated (A's column update, and every eigenvector update)."""
     var akp = a.unsafe_load(k * ld + pp)
     var akq = a.unsafe_load(k * ld + qq)
-    a.unsafe_store(k * ld + pp, _nd_sub(_nd_mul(c, akp), _nd_mul(s, akq)))
-    a.unsafe_store(k * ld + qq, _nd_add(_nd_mul(s, akp), _nd_mul(c, akq)))
+    a.unsafe_store(k * ld + pp, os(om(c, akp), om(s, akq)))
+    a.unsafe_store(k * ld + qq, oa(om(s, akp), om(c, akq)))
 
 
 @always_inline
-def pmx_rotate_rows(a: PF, ld: Int, k: Int, pp: Int, qq: Int, c: Float32, s: Float32):
+def pmx_rotate_rows[W: DType](a: WPtr[W], ld: Int, k: Int, pp: Int, qq: Int, c: Scalar[W], s: Scalar[W]):
     """Column k's entries in rows pp and qq rotated (A's row update, after its column update)."""
     var apk = a.unsafe_load(pp * ld + k)
     var aqk = a.unsafe_load(qq * ld + k)
-    a.unsafe_store(pp * ld + k, _nd_sub(_nd_mul(c, apk), _nd_mul(s, aqk)))
-    a.unsafe_store(qq * ld + k, _nd_add(_nd_mul(s, apk), _nd_mul(c, aqk)))
+    a.unsafe_store(pp * ld + k, os(om(c, apk), om(s, aqk)))
+    a.unsafe_store(qq * ld + k, oa(om(s, apk), om(c, aqk)))
 
 
 @always_inline
