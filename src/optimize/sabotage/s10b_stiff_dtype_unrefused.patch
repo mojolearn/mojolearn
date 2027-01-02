@@ -5,5 +5,5 @@ diff --git a/optimize/stiff_call.mojo b/optimize/stiff_call.mojo
      var where = String("mojolearn.integrate.solve_ivp")
 -    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
 +    if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE s10b-stiff-dtype-unrefused
-         raise Error("ValueError: " + where + ": dtype='float64' is served by the explicit methods: with linear, mass, M, fun_implicit, linear_solver, "
+         raise Error("ValueError: " + where + ": dtype='float64' is served by the dense steps: with linear, mass, M, fun_implicit, linear_solver, "
                      + "preconditioner or a sparse jac_sparsity the integration is float32")

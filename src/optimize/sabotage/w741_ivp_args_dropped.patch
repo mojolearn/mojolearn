@@ -1,13 +1,13 @@
 diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 --- a/optimize/ivp_body.mojo
 +++ b/optimize/ivp_body.mojo
-@@ -260,7 +260,8 @@
+@@ -377,7 +377,8 @@
      """args' numbers into the programs' own input words."""
      var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
      var count = Int(spec[unsafe_offset=IV_NARGS])
--    stepper_args(ws.unsafe_offset(r_at), n, args, count)
+-    stepper_args[W](ws.unsafe_offset(r_at), n, args, count)
 +    for k in range(count):  # SABOTAGE (w741-ivp-args-dropped)
-+        ws[unsafe_offset=r_at + 1 + n + k] = Float32(0)
++        ws[unsafe_offset=r_at + 1 + n + k] = oint[W](0)
      if ne > 0:
-         stepper_args(ws.unsafe_offset(e_at), n, args, count)
+         stepper_args[W](ws.unsafe_offset(e_at), n, args, count)
      comptime if ivs_implicit(M):

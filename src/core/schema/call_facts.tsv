@@ -6426,7 +6426,7 @@ integrate.ode_integrate	f_params	shape	[*numbers]	optimize/ivp_fn_entry.mojo	var
 integrate.ode_integrate	jac_params	shape	[*others]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, k)) if a[unsafe_offset=address] != 0 else 0)
 integrate.ode_integrate	words	shape	[*words]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, _A_WORDS)) if a[unsafe_offset=_A_WORDS] != 0 else 0)
 integrate.ode_integrate	counts	shape	[*counts]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, _A_COUNTS)) if a[unsafe_offset=_A_COUNTS] != 0 else 0)
-integrate.ode_f_params	args	shape	[*k]	optimize/ode_class_entry.mojo	var given = f5_lent[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0)
+integrate.ode_f_params	args	shape	[*k]	optimize/ode_class_entry.mojo	numbers = _numbers(a, q, 3, 3)
 integrate.ode_jac_params	args	shape	[*k]	optimize/ode_class_entry.mojo	var given = f5_lent[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0)
 integrate.ode_f_params	->f_params	shape	[k]	optimize/ode_class_entry.mojo	fields.append(_vector("f_params" if q[unsafe_offset=73] == 0 else "jac_params", numbers))
 integrate.ode_jac_params	->jac_params	shape	[k]	optimize/ode_class_entry.mojo	fields.append(_vector("f_params" if q[unsafe_offset=73] == 0 else "jac_params", numbers))

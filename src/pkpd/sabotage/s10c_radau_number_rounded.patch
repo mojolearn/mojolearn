@@ -1,0 +1,10 @@
+diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
+--- a/pkpd/ode_bodies.mojo
++++ b/pkpd/ode_bodies.mojo
+@@ -1320,5 +1320,5 @@
+                     ws[unsafe_offset=o.psi + n + i] = w1
+                     ws[unsafe_offset=o.psi + 2 * n + i] = w2
+-                    ws[unsafe_offset=o.dcopy + i] = _dot3(onum[W, 0.09443876248897524](), w0, onum[W, -0.14125529502095421](), w1,
++                    ws[unsafe_offset=o.dcopy + i] = _dot3(onum[W, 0.094438](), w0, onum[W, -0.14125529502095421](), w1,  # SABOTAGE s10c-radau-number-rounded
+                                             onum[W, 0.03002919410514742](), w2)
+                     ws[unsafe_offset=o.dcopy + n + i] = _dot3(onum[W, 0.25021312296533332](), w0, onum[W, 0.20412935229379994](), w1,

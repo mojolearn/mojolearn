@@ -1,9 +1,9 @@
 --- a/optimize/grouped_jacobian.mojo
 +++ b/optimize/grouped_jacobian.mojo
-@@ -91,5 +91,5 @@
-             if Int(groups[unsafe_offset=j]) != g:
+@@ -79,5 +79,5 @@
+             if ocount[W](groups[unsafe_offset=j]) != g:
                  continue
              for i in range(m):  # the rows
--                var there = o >= 0 and pattern[unsafe_offset=i * n + j] != Float32(0)
-+                var there = o >= 0 and pattern[unsafe_offset=j * n + i] != Float32(0)  # SABOTAGE w1396-structure-turned
-                 dst[unsafe_offset=j * m + i] = tan[unsafe_offset=o + i] if there else Float32(0)
+-                var there = o >= 0 and not ueq(pattern[unsafe_offset=i * n + j], oint[W](0))
++                var there = o >= 0 and not ueq(pattern[unsafe_offset=j * n + i], oint[W](0))  # SABOTAGE w1396-structure-turned
+                 dst[unsafe_offset=j * m + i] = tan[unsafe_offset=o + i] if there else oint[W](0)

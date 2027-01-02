@@ -20,7 +20,7 @@ read by its own `ivp_plan`, with these words in place of what a solver has not:
         57, 58, 59  the dtype words of y0 (y), args and words, which a session may lend on the device (lane w922a); of
             ode_dense_evaluate, where those ints are the times' extents, 73, 85 and 84
         48, 49  counts' two extents, a matrix of two rows; 50, 51 jac_sparsity's
-        52  dtype (0 None, 1 'float32', 2 'float64'): RK45's, RK23's and DOP853's
+        52  dtype (0 None, 1 'float32', 2 'float64'): of every method but LSODA
 THE WORD W of a call (lane S10b) is dtype's: float32, or a float64 as its 64 bits (optimize/ivp_body.mojo `WideStepper`): y, args and
 words are read in it, and y and words answered in it (`_Given`, one copy a call of an array that came in the other width).
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work.
@@ -106,7 +106,7 @@ def _solver_lent(q: F5IntPtr, y: Int, args: Int, words: Int) -> Int:
 
 
 def _wide(q: F5IntPtr) raises -> Bool:
-    """Whether the call asks float64, which the explicit pairs serve: one test a call."""
+    """Whether the call asks float64, which every method but LSODA serves: one test a call."""
     if q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64:
         return False
     ivp_word_served(q[unsafe_offset=_I_METHOD], String(_WHERE))

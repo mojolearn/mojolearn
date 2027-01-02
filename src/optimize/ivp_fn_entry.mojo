@@ -27,7 +27,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
   the words of a call with linear, mass, M, fun_implicit, linear_solver or preconditioner: optimize/stiff_call.mojo's
 
 THE WORD OF A CALL (lane S10) is float32, or with dtype='float64' a float64 on every column (optimize/ivp_body.mojo `WideStepper`,
-the explicit methods): y0 and args as they were given, the program's numbers as they were written (usermodel/lower.mojo
+every method but LSODA): y0 and args as they were given, the program's numbers as they were written (usermodel/lower.mojo
 `um_widen_plan`), the tableau, the times and the tolerances, whose floor is 100 EPS of the word. `ivp_plan_of` lays out both.
 Python-free, no state. Once per call: one copy of the programs' plans. THE RUN AND THE ANSWER are
 optimize/stepper_answer.mojo's, what stays on a device among it."""
@@ -61,7 +61,7 @@ from optimize.stepper_answer import (  # the run and its answer, and the checks 
 from core.width_words import uge
 from optimize.stepper_call import STEPPER_FLOAT64, stepper_launch, stepper_words
 from optimize.stepper_field import stepper_int
-from pkpd.ode_bodies import ode_pair, ode_rk_stages
+from pkpd.ode_bodies import ode_own, ode_rk_stages
 from pkpd.width_steps import oint, omax, oword
 from usermodel.arith import word_int
 from core.rk_tableau import rk23_words, dop853_words  # lane w883: the tableaus' one home
@@ -140,9 +140,9 @@ def ivp_structure(address: Int, rows: Int, cols: Int, order: Int) raises -> Int:
 
 def ivp_word_served(method: Int, where: String) raises:
     """dtype='float64' refused for a method that has no float64 step."""
-    if not ode_pair(method):
-        raise Error("ValueError: " + where + ": dtype='float64' is served by the explicit methods: use method 'RK45', "
-                    + "'RK23' or 'DOP853'")
+    if not ode_own(method):
+        raise Error("ValueError: " + where + ": dtype='float64' is served by every method but 'LSODA', which is float32: use 'BDF' or 'Radau' for a "
+                    + "stiff problem, else 'RK45', 'RK23' or 'DOP853'")
 
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
@@ -177,7 +177,8 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     # Under adjoint='continuous', and beside events, no rule reads a step (audit w1100b): none is kept
     var keeps = (q[unsafe_offset=_I_KEPT] != 0 and q[unsafe_offset=_I_DENSE] == 0
                  and q[unsafe_offset=_I_ADJOINT] != _ADJOINT_CONTINUOUS and q[unsafe_offset=_I_EVENTS] == 0 and not own.resets.on
-                 and q[unsafe_offset=_I_METHOD] == PK_METHOD_RADAU and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
+                 and q[unsafe_offset=_I_METHOD] == PK_METHOD_RADAU and q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64  # (which has no gradient)
+                 and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
     var fields: List[ResultArray]
     if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10: which word, one test a call
         ivp_word_served(q[unsafe_offset=_I_METHOD], String(_WHERE))
@@ -262,8 +263,8 @@ def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: St
 
 
 def _own_words[W: DType](words: List[Float32]) -> List[Scalar[W]]:
-    """Numbers that only a float32 method reads (LSODA's and VODE's words, the control of `ode`'s pairs, a Jacobian and its args),
-    in the word of the block: themselves in float32; none is there in float64."""
+    """Words that only a float32 method reads (LSODA's and VODE's, and the args of an `ode` object's own Jacobian), in the word of the block:
+    themselves in float32; none is there in float64."""
     comptime if W == DType.float32:
         return rebind[List[Scalar[W]]](words).copy()
     else:
@@ -272,7 +273,12 @@ def _own_words[W: DType](words: List[Float32]) -> List[Scalar[W]]:
 
 def _launch_steps[W: DType](method: Int, n: Int, slots: Int) -> Int:
     """The steps one launch takes a state (optimize/stepper_call.mojo `stepper_launch`). An operation of a step here: a stage's sum over
-    the stages before it, and the values one evaluation of f writes."""
+    the stages before it, and the values one evaluation of f writes; of an implicit method its iterations' evaluations and products with the
+    inverse, one Jacobian (a sweep a column) and one inverse, 3 m^3 operations of order m (Radau: of orders n and 2 n)."""
+    if ode_implicit(method):
+        var radau = method == PK_METHOD_RADAU
+        var iterations = 6 * (3 * slots + 5 * n * n) if radau else 4 * (slots + n * n)
+        return stepper_launch[W](STEPPER_STEPS, iterations + n * slots + (27 if radau else 3) * n * n * n)
     var stages = ode_rk_stages(method) + 1
     return stepper_launch[W](STEPPER_STEPS, stages * (stages * n + slots))
 
@@ -381,7 +387,8 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     if um_plan_header(fun, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of " + fun_name + " answers " + String(um_plan_header(fun, UH_OUTN))
                     + " values; dy/dt has the " + String(n) + " of y0")
-    var jac = List[Float32]()  # the program's plan, or the matrix's words
+    var jac = List[Float32]()  # the program's plan
+    var jac_numbers = List[Scalar[W]]()  # or the matrix's numbers, or jac_sparsity's (optimize/grouped_jacobian.mojo)
     var jac_slots = 0
     if jac_form == IVJ_PROGRAM or jac_form == IVJ_COLUMNS:
         var jac_name = String("Dfun") if fun_name == "func" else String("jac")
@@ -401,12 +408,14 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
                         + ", d f_i / d y_j at [i, j]")
     elif jac_form == IVJ_CONSTANT:
         for k in range(n * n):  # admission: the matrix
-            jac.append(Float32(f5_floats(a[unsafe_offset=_A_JAC])[unsafe_offset=k]))
+            jac_numbers.append(oword[W](f5_floats(a[unsafe_offset=_A_JAC])[unsafe_offset=k]))
     elif jac_form == IVJ_GROUPS:
         if asked.on:
             raise Error("ValueError: " + where + ": a program of this call calls functions of the library, whose derivative is a pull a row: it "
                         + "takes no jac_sparsity")
-        jac = structure_words(own.structure, n, n)
+        var structure = structure_words(own.structure, n, n)
+        for k in range(len(structure)):  # admission: whole numbers
+            jac_numbers.append(oword[W](Float64(structure[k])))
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:
@@ -443,7 +452,8 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
             c.extend(rk23_words[W]())
         elif method == PK_METHOD_DOP853:
             c.extend(dop853_words[W]())
-        c.extend(_own_words[W](own.control))
+        for k in range(len(own.control)):  # small-loop(the four numbers of the step-size control)
+            c.append(oword[W](own.control[k]))
         p[IV_CONTROL] = 1 if len(own.control) > 0 else 0
     p[IV_FUN] = len(c)
     p[IV_FUN_SLOTS] = um_plan_header(fun, UH_SLOTS)
@@ -451,7 +461,8 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     p[IV_JAC_FORM] = jac_form
     p[IV_JAC] = len(c)
     p[IV_JAC_SLOTS] = jac_slots
-    c.extend(_own_words[W](jac))
+    stepper_plan(c, jac, own_jac.wide)
+    c.extend(jac_numbers^)
     p[IV_EVENTS] = len(c)
     if gates > 0:
         p[IV_EVENT_SLOTS] = um_plan_header(events, UH_SLOTS)

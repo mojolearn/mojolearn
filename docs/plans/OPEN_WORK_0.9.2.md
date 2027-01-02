@@ -1804,19 +1804,19 @@ one state or a batch. What is left, each able to start at once:
 4. `event_times` of `solve_ivp` with its rank in the request, read by `hybrid_call.mojo` `resets_of` as the other two read it.
 5. The size of the kernels with resets on Metal is not measured; the first compile says it.
 
-### Differential equations in float64 (lanes S10 and S10b, 2027-01-01; WRITTEN, not compiled, not run)
+### Differential equations in float64 (lanes S10, S10b and S10c, 2027-01-01; WRITTEN, not compiled, not run)
 
 `dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
-integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with RK45, RK23 and DOP853,
-its `dense_output` and `OdeSolution`, the three solver classes, `cde.cdeint` and its interpolations, `sde.sdeint` and
+integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with RK45, RK23, DOP853, Radau and BDF,
+its `dense_output` and `OdeSolution`, the five solver classes, `integrate.ode`'s 'dopri5' and 'dop853', `cde.cdeint` and its interpolations, `sde.sdeint` and
 `brownian_interval`, the meshes and assemblies of `fem`, `pde.heat`, `advection`, `wave` and `shallow_water`, and
 `dde.solve_dde`. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
 refused in words. What is left:
 
-1. BDF and Radau, and `core/lu_inverse.mojo`, over the word; lane S11's linear algebra is merged (the coefficients stand in
-   `pkpd/implicit_coefficients.mojo`, still float32). Then LSODA, VODE, `odeint`, the DAE steps and consistent starts; then
-   the unit of large stiff states (`stiff/`, `optimize/stiff_call.mojo`), which refuses `dtype='float64'` today.
-2. `integrate.ode`'s 'dopri5' and 'dop853': the pairs under the caller's own step control (`CONTROLLED`) over the word.
+1. LSODA (`optimize/lsoda_body.mojo`, `lsoda_table.mojo`), VODE (`vode_body.mojo`) and with them `odeint` and `ode`'s 'vode', 'zvode' and
+   'lsoda'; the steps of `dae.solve_dae` and its consistent starts (`dae/stepper.mojo`: an `ImplicitSystem` whose word is float32;
+   `dae/start.mojo`); the unit of large stiff states (`stiff/`, `optimize/stiff_call.mojo`), which refuses `dtype='float64'` today.
+2. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 3.
 3. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
 4. The spectral solvers of `pde` (`spectral_poisson`, `spectral_heat`, `spectral_burgers`): a float64 pass of the Fourier transform
    (`x_fft/device/fft_device.mojo`, `x_fft/host/fft_host.mojo` are float32).

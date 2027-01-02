@@ -39,12 +39,13 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     ivp_run_host[M, ProgramStepper[M, OWN]](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
 
 
-def _run_wide[M: Int](a: List[Int], p: List[Int]) raises:
+def _run_wide[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     """`_run` in float64."""
-    if p[IV_HYBRID] != 0:
-        ivp_run_host[M, WideStepper[M], True](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
-    else:
-        ivp_run_host[M, WideStepper[M]](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
+    comptime if not OWN:
+        if p[IV_HYBRID] != 0:
+            ivp_run_host[M, WideStepper[M], True](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
+            return
+    ivp_run_host[M, WideStepper[M, OWN]](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
 
 
 def ivp_run_host[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p: List[Int], work: Int) raises:
@@ -111,8 +112,17 @@ def ivp_run_host[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p: L
 def optimize_ivp_host(a: List[Int], p: List[Int]) raises:
     """Operation 6 on the host: the integrations by p[IV_METHOD]."""
     var method = p[IV_METHOD]
-    if p[IV_WIDE] != 0:  # float64, as the device column (lane S10)
-        if method == PK_METHOD_RK45:
+    if p[IV_WIDE] != 0:  # float64, as the device column (lanes S10 and S10c)
+        if p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'
+            if method == PK_METHOD_RK45:
+                _run_wide[PK_METHOD_RK45, True](a, p)
+            else:
+                _run_wide[PK_METHOD_DOP853, True](a, p)
+        elif method == PK_METHOD_BDF:
+            _run_wide[PK_METHOD_BDF](a, p)
+        elif method == PK_METHOD_RADAU:
+            _run_wide[PK_METHOD_RADAU](a, p)
+        elif method == PK_METHOD_RK45:
             _run_wide[PK_METHOD_RK45](a, p)
         elif method == PK_METHOD_RK23:
             _run_wide[PK_METHOD_RK23](a, p)

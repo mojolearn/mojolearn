@@ -35,13 +35,13 @@ struct LsodaOptions(Movable):
     var paired: Bool
     var jac_args: List[Float32]  # an ode object's: the numbers of the Jacobian's own program (`own_jac_args`: not f's)
     var own_jac_args: Bool
-    var control: List[Float32]  # an ode object's 'dopri5' or 'dop853': the RK_* words (pkpd/ode_bodies.mojo); empty: none
+    var control: List[Float64]  # an ode object's 'dopri5' or 'dop853': the RK_* numbers (pkpd/ode_bodies.mojo); empty: none
     var structure: Int  # solve_ivp's jac_sparsity: the host address of its (n, n) float32 numbers, 0: none (lane w1354)
     var resets: ResetsGiven  # solve_ivp's and forward_sensitivity's reset and event_times (lane S5)
 
     def __init__(out self):
         self.resets = ResetsGiven()
-        self.control = List[Float32]()
+        self.control = List[Float64]()
         self.bdf = False
         self.newton = False
         self.paired = False

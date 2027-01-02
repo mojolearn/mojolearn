@@ -338,7 +338,7 @@ def stiff_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     they lie (optimize/ivp_lent.mojo `StepperGiven`), themselves where they came in it."""
     var where = String("mojolearn.integrate.solve_ivp")
     if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
-        raise Error("ValueError: " + where + ": dtype='float64' is served by the explicit methods: with linear, mass, M, fun_implicit, linear_solver, "
+        raise Error("ValueError: " + where + ": dtype='float64' is served by the dense steps: with linear, mass, M, fun_implicit, linear_solver, "
                     + "preconditioner or a sparse jac_sparsity the integration is float32")
     var y0 = StepperGiven[DType.float32](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=I_DTYPE])
     var args = StepperGiven[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])

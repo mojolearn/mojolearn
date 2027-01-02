@@ -130,12 +130,13 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     ivp_run_device[M, ProgramStepper[M, OWN]](a, p)
 
 
-def _run_wide[M: Int](a: List[Int], p: List[Int]) raises:
+def _run_wide[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     """`_run` in float64."""
-    if p[IV_HYBRID] != 0:
-        ivp_run_device[M, WideStepper[M], True](a, p)
-    else:
-        ivp_run_device[M, WideStepper[M]](a, p)
+    comptime if not OWN:
+        if p[IV_HYBRID] != 0:
+            ivp_run_device[M, WideStepper[M], True](a, p)
+            return
+    ivp_run_device[M, WideStepper[M, OWN]](a, p)
 
 
 def ivp_run_device[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p: List[Int]) raises:
@@ -267,8 +268,17 @@ def ivp_run_device[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p:
 def optimize_ivp_device(a: List[Int], p: List[Int]) raises:
     """Operation 6: the integrations by p[IV_METHOD]."""
     var method = p[IV_METHOD]
-    if p[IV_WIDE] != 0:  # float64: the explicit pairs (the entry admits no other)
-        if method == PK_METHOD_RK45:
+    if p[IV_WIDE] != 0:  # float64: the methods of pkpd/ode_bodies.mojo (the entry admits no other)
+        if p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'
+            if method == PK_METHOD_RK45:
+                _run_wide[PK_METHOD_RK45, True](a, p)
+            else:
+                _run_wide[PK_METHOD_DOP853, True](a, p)
+        elif method == PK_METHOD_BDF:
+            _run_wide[PK_METHOD_BDF](a, p)
+        elif method == PK_METHOD_RADAU:
+            _run_wide[PK_METHOD_RADAU](a, p)
+        elif method == PK_METHOD_RK45:
             _run_wide[PK_METHOD_RK45](a, p)
         elif method == PK_METHOD_RK23:
             _run_wide[PK_METHOD_RK23](a, p)

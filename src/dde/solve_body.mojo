@@ -63,7 +63,7 @@ from optimize.scalar_body import OptScalarFn
 from optimize.stepper_field import stepper_args, stepper_crossed, stepper_int
 from pkpd.bodies import FPtr, IPtr
 from pkpd.ode_bodies import (
-    OdeState, PK_ODE_OK, PK_ODE_TOO_SMALL, _select_initial_step, ode_error_order, ode_layout, ode_pair_prepare, ode_pair_start, ode_pair_step, ode_rk_rows,
+    OdeState, PK_ODE_OK, PK_ODE_TOO_SMALL, _select_initial_step, ode_error_order, ode_layout, ode_prepare, ode_rk_rows, ode_start, ode_step,
 )
 from pkpd.width_steps import WPtr, oa, ofinite, ofma, om, omin, onum, os
 from usermodel.arith import int_word, word_int
@@ -616,7 +616,7 @@ def dd_solve[W: DType, //, M: Int, ASKS: Bool = False, RESETS: Bool = False](
                 iw[unsafe_offset=DI_HAPPENED] = Int32(1)
                 iw[unsafe_offset=DI_LEN + 2 * ne] = Int32(dp(spec, DP_GATES))
         else:
-            ode_pair_start[Field, M, W](o, ws, prm, pb, spec, r_at, breaks[unsafe_offset=0] if nbreaks > 0 else span)
+            ode_start[Field, M, W](o, ws, prm, pb, spec, r_at, breaks[unsafe_offset=0] if nbreaks > 0 else span)
             if by_program:
                 dd_run[M, ASKS](prm, spec, ws, ws.unsafe_offset(o.y), zero, 0, 0, False)
                 _copy(ws, lag_at, now_at, lags)
@@ -683,11 +683,11 @@ def dd_solve[W: DType, //, M: Int, ASKS: Bool = False, RESETS: Bool = False](
         var crossed = -1  # the delay whose delayed time passes a remembered time at the step's end
         var backward = False
         for again in range(_AGAIN):  # small-loop(the step, then the shorter one to a crossing found in it)
-            status = ode_pair_step[Field, M, W](o, ws, prm, pb, spec, r_at, bound)
+            status = ode_step[Field, M, W](o, ws, iw, prm, pb, spec, r_at, bound)  # (a pair reads no pivots)
             if status != PK_ODE_OK:
                 break
             _copy(ws, lag_at, ahead_at, lags)  # (the step's last evaluation is that of its end)
-            ode_pair_prepare[Field, M, W](o, ws, prm, pb, spec, r_at)
+            ode_prepare[Field, M, W](o, ws, prm, pb, spec, r_at)
             _store[M](spec, ws, o, row, fresh)
             if not by_program or (crossed >= 0 and ueq(o.t, bound)):
                 break

@@ -97,6 +97,7 @@ def _bdf_slope(o: PkOde, ws: FPtr, c: Float32):
 
 
 struct DaeSystem[IMPLICIT: Bool, ASKS: Bool = False](ImplicitSystem):
+    comptime W = DType.float32
     comptime RETRY = True
     comptime MIXED = True
 

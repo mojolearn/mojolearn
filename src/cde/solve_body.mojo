@@ -32,7 +32,7 @@ from core.width_words import ueq, ugt, unan
 from optimize.stepper_field import stepper_args, stepper_int, stepper_load
 from pkpd.bodies import FPtr, IPtr
 from pkpd.ode_bodies import (
-    OdeField, OdeState, PK_ODE_OK, _rk_a, _rk_b, _rk_c, ode_layout, ode_pair_start, ode_pair_step,
+    OdeField, OdeState, PK_ODE_OK, _rk_a, _rk_b, _rk_c, ode_layout, ode_start, ode_step,
 )
 from pkpd.width_steps import WPtr, oa, ofinite, ofma, oint, oq, os
 from usermodel.arith import int_word, word_int
@@ -305,7 +305,7 @@ def cd_solve[F: CdeSweep, M: Int](first: WPtr[F.W], args: WPtr[F.W], x: WPtr[F.W
         cd_piece[W](prm, spec, x, ws, cd_stop(spec, 0, CS_PIECE))
         iw[unsafe_offset=CI_FRESH] = Int32(1)
         comptime if M != CDE_FIXED:
-            ode_pair_start[F, M, W](o, ws, prm, pb, spec, r_at, times[unsafe_offset=0])
+            ode_start[F, M, W](o, ws, prm, pb, spec, r_at, times[unsafe_offset=0])
     else:
         if Int(iw[unsafe_offset=CI_STATE]) != CD_RUNNING:
             return
@@ -324,7 +324,7 @@ def cd_solve[F: CdeSweep, M: Int](first: WPtr[F.W], args: WPtr[F.W], x: WPtr[F.W
                 state = CD_FAILED
         else:
             var wanted = o.h_abs
-            if ode_pair_step[F, M, W](o, ws, prm, pb, spec, r_at, bound) != PK_ODE_OK:
+            if ode_step[F, M, W](o, ws, iw, prm, pb, spec, r_at, bound) != PK_ODE_OK:  # (a pair reads no pivots)
                 state = CD_FAILED
             elif ueq(o.t, bound) and ugt(wanted, o.h_abs):  # (a step cut to end on a stop does not shorten the next one)
                 o.h_abs = wanted

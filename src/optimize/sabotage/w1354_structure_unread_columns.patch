@@ -1,8 +1,8 @@
 --- a/optimize/grouped_jacobian.mojo
 +++ b/optimize/grouped_jacobian.mojo
-@@ -99,4 +99,4 @@
+@@ -80,4 +80,4 @@
                  continue
              for i in range(m):  # the rows
--                var there = o >= 0 and pattern[unsafe_offset=i * n + j] != Float32(0)
+-                var there = o >= 0 and not ueq(pattern[unsafe_offset=i * n + j], oint[W](0))
 +                var there = o >= 0  # SABOTAGE w1354-structure-unread-columns
-                 dst[unsafe_offset=j * m + i] = tan[unsafe_offset=o + i] if there else Float32(0)
+                 dst[unsafe_offset=j * m + i] = tan[unsafe_offset=o + i] if there else oint[W](0)

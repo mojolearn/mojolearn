@@ -14,7 +14,9 @@ CARE: `grouped_columns` is asked once a Jacobian of a solve that was given a str
 state."""
 from differentiate.sparse_body import SJ_LEN, SJ_M, SJ_MARKS, SJ_N, SJ_WORDS, sj_line
 from differentiate.sparse_host import gc_groups_host, gc_packed_host
+from core.width_words import ueq
 from optimize.linalg_body import PF, PI
+from pkpd.width_steps import WPtr, ocount, oint
 from usermodel.eval import um_header, um_tangent
 from usermodel.words import UH_NIN, UH_OUT, uh_in_size, uh_in_slot
 
@@ -47,34 +49,35 @@ def structure_words(address: Int, m: Int, n: Int) -> List[Float32]:
 
 
 @always_inline
-def group_seeds(plan: PF, tan: PF, groups: PF, first: Int, n: Int, g: Int):
-    """The unknowns' tangents of group g: 1 for its columns, which are the program's unknowns from `first` on, 0 for every other."""
+def group_seeds[W: DType, //](plan: WPtr[W], tan: WPtr[W], groups: WPtr[W], first: Int, n: Int, g: Int):
+    """The unknowns' tangents of group g: 1 for its columns, which are the program's unknowns from `first` on, 0 for every other. W: the word of the
+    evaluation (pkpd/width_steps.mojo), which the module note's words are numbers of."""
     var at = 0
-    for k in range(um_header(plan, UH_NIN)):  # the program's inputs
-        var size = um_header(plan, uh_in_size(k))
-        var slot = um_header(plan, uh_in_slot(k))
+    for k in range(um_header[W](plan, UH_NIN)):  # the program's inputs
+        var size = um_header[W](plan, uh_in_size(k))
+        var slot = um_header[W](plan, uh_in_slot(k))
         for e in range(size):  # the input's words
             var j = at + e - first
             var own = j >= 0 and j < n
             if own:
-                own = Int(groups[unsafe_offset=j]) == g
-            tan[unsafe_offset=slot + e] = Float32(1) if own else Float32(0)
+                own = ocount[W](groups[unsafe_offset=j]) == g
+            tan[unsafe_offset=slot + e] = oint[W](1) if own else oint[W](0)
         at += size
 
 
 @always_inline
-def grouped_columns(plan: PF, scr: PF, tan: PF, words: PF, first: Int, m: Int, n: Int, dst: PF):
+def grouped_columns[W: DType, //](plan: WPtr[W], scr: WPtr[W], tan: WPtr[W], words: WPtr[W], first: Int, m: Int, n: Int, dst: WPtr[W]):
     """The Jacobian in the n unknowns from `first` on, a column behind another (m words each), at the point `scr` was evaluated at. `words`: the module
     note's."""
     var groups = words.unsafe_offset(1)
     var pattern = groups.unsafe_offset(n)
-    var o = um_header(plan, UH_OUT)
-    for g in range(Int(words[unsafe_offset=0])):  # the groups: one sweep each
+    var o = um_header[W](plan, UH_OUT)
+    for g in range(ocount[W](words[unsafe_offset=0])):  # the groups: one sweep each
         group_seeds(plan, tan, groups, first, n, g)
-        um_tangent(plan, scr, tan)
+        um_tangent[W](plan, scr, tan)
         for j in range(n):  # its columns
-            if Int(groups[unsafe_offset=j]) != g:
+            if ocount[W](groups[unsafe_offset=j]) != g:
                 continue
             for i in range(m):  # the rows
-                var there = o >= 0 and pattern[unsafe_offset=i * n + j] != Float32(0)
-                dst[unsafe_offset=j * m + i] = tan[unsafe_offset=o + i] if there else Float32(0)
+                var there = o >= 0 and not ueq(pattern[unsafe_offset=i * n + j], oint[W](0))
+                dst[unsafe_offset=j * m + i] = tan[unsafe_offset=o + i] if there else oint[W](0)

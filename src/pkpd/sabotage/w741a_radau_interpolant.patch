@@ -1,12 +1,12 @@
 diff --git a/pkpd/implicit_coefficients.mojo b/pkpd/implicit_coefficients.mojo
 --- a/pkpd/implicit_coefficients.mojo
 +++ b/pkpd/implicit_coefficients.mojo
-@@ -126,7 +126,7 @@
- comptime _RD_P20 = Float32(1.0 / 3.0)
- comptime _RD_P01 = Float32((-23.0 - 22.0 * 2.449489742783178) / 3.0)
- comptime _RD_P11 = Float32((-23.0 + 22.0 * 2.449489742783178) / 3.0)
--comptime _RD_P21 = Float32(-8.0 / 3.0)
-+comptime _RD_P21 = Float32(-7.0 / 3.0)  # SABOTAGE (w741a-radau-interpolant)
- comptime _RD_P02 = Float32(10.0 / 3.0 + 5.0 * 2.449489742783178)
- comptime _RD_P12 = Float32(10.0 / 3.0 - 5.0 * 2.449489742783178)
- comptime _RD_P22 = Float32(10.0 / 3.0)
+@@ -136,7 +136,7 @@
+ comptime RX_P20 = 1.0 / 3.0
+ comptime RX_P01 = (-23.0 - 22.0 * 2.449489742783178) / 3.0
+ comptime RX_P11 = (-23.0 + 22.0 * 2.449489742783178) / 3.0
+-comptime RX_P21 = -8.0 / 3.0
++comptime RX_P21 = -7.0 / 3.0  # SABOTAGE (w741a-radau-interpolant)
+ comptime RX_P02 = 10.0 / 3.0 + 5.0 * 2.449489742783178
+ comptime RX_P12 = 10.0 / 3.0 - 5.0 * 2.449489742783178
+ comptime RX_P22 = 10.0 / 3.0
