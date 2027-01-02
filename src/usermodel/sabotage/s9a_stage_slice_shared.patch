@@ -1,0 +1,8 @@
+diff --git a/usermodel/stages.mojo b/usermodel/stages.mojo
+--- a/usermodel/stages.mojo
++++ b/usermodel/stages.mojo
+@@ -58,3 +58,3 @@
+         return at + um_operand_reach[W](plans, w, second) <= into
+-    return (not sums and (at - into) % elements == 0
++    return (not sums  # SABOTAGE s9a-stage-slice-shared
+             and _own_element[W](plans, w, UI_SBR if second else UI_SAR, UI_SBC if second else UI_SAC))

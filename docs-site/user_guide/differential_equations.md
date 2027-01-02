@@ -122,6 +122,38 @@ print(model.predict(path).shape)                                                
   few times. The default is the exact derivative of the steps taken.
 * In a recording session a whole fit is differentiable: `neural_cde_fit`'s last weights in its first ones, the paths and the targets.
 
+## Equations with a learned term
+
+`integrate.UniversalDE` is an equation of which a part is stated and the rest is a neural network, `dy/dt = physics(t, y, p) + network(y, w)`.
+`fit` learns the network's weights and the physical numbers from observations of the solution:
+
+```python
+from mojolearn import integrate
+
+s = ops.Session(record=False)
+t, y, a = (s.full([1], 0.0) for _ in range(3))
+s.capture(inputs=[t, y, a], outputs=[s.mul(a, y)]).save("growth.prog")                                 # the stated term, a y
+
+times = np.linspace(0, 8, 33)
+seen = 2 / (1 + 19 * np.exp(-times))                                                                   # y' = y - y^2 / 2
+model = integrate.UniversalDE(optimize.UserObjective("growth.prog"), hidden_layer_sizes=[8], physics_args=[1.0], epochs=200)
+model.fit(times, seen[None], [0.1])
+print(model.predict(times, [0.1]).shape)                                                               # (1, 33)
+```
+
+* `y` has a row for each component and a column for each time. An observation that was not made is NaN, so the times may be uneven and
+  components may be seen at different ones. `sigma` holds the errors of the observations, and `observe`, a program of the state, says what was
+  measured when it was not the state itself.
+* `args_fixed` marks the numbers that are known; `args_lower` and `args_upper` bound the others.
+* Several trajectories of one equation are fitted together: `y0` with a row each, and `y` with a first axis of them.
+* `training='adjoint'` takes an optimizer's steps on the gradient of the whole solution, for networks of any size. With `tol` it stops once the
+  loss no longer falls.
+* `training='multiple_shooting'` cuts the time into segments with starts of their own and makes them join, so a first guess need not be careful.
+  An ordinary equation with few numbers is fitted by least squares, in a few steps. An equation with noise (`diffusion`) or delays (`delays` and
+  `history`) is fitted by the optimizer; the delays then need a common measure, as 0.5 and 1.25 have.
+* `to_program('network')` is the learned term as a program. Its values at the observed states, given to `sindy.SINDy().fit` as `x_dot`, become
+  a formula, and `SINDy.refine` fits the formula's numbers to the observations again through the solver.
+
 ## Motion that keeps an energy
 
 `mechanics.solve_hamiltonian` takes the energy `H(t, q, p, args)` of a system and follows `q' = dH/dp`, `p' = -dH/dq`. The state is `q`, then `p`:

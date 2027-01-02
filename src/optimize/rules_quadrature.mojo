@@ -48,8 +48,8 @@ from optimize.rule_arguments import (
 
 comptime QUADRATURE_RULE = 23200
 
-#: the numbers a program takes and answers whose slopes are written (the derived program holds matrices of 0 and 1 of their square)
-comptime _MOST_PROGRAM = 512
+#: the numbers a program takes and answers whose slopes are written
+comptime _MOST_PROGRAM = 16384
 #: the terms of an endless series summed one by one before its tail is an integral
 comptime _ENDLESS_TERMS = 4096
 comptime _ESTIMATE_WORDS = "the integral of the derivative does not converge, or is not a finite number"

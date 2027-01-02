@@ -1,0 +1,7 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -854,2 +854,2 @@
+-                var counted = Float32(f[unsafe_offset=UF_WEIGHT] / (Float64(paths) * seen.weight()))
++                var counted = Float32(0)  # SABOTAGE (s8a-gaps-unweighed)
+                 var squares = s.ask(ASK_SUM, [String("input")], [whole_value(s.two(ASK_MUL, gaps, gaps))])

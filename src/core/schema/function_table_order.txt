@@ -49,3 +49,13 @@ mechanics.lagrangian_nn_fit
 mechanics.lagrangian_nn_fit_vjp
 mechanics.lagrangian_nn_predict
 mechanics.lagrangian_nn_predict_vjp
+sindy.refine_model
+sindy.refine_model_vjp
+integrate.universal_equation
+integrate.universal_fit
+integrate.universal_fit_vjp
+integrate.universal_predict
+integrate.universal_predict_vjp
+integrate.universal_program
+pde.method_of_lines
+pde.method_of_lines_sparsity

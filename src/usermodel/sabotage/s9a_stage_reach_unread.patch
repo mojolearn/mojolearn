@@ -1,0 +1,8 @@
+diff --git a/usermodel/stages.mojo b/usermodel/stages.mojo
+--- a/usermodel/stages.mojo
++++ b/usermodel/stages.mojo
+@@ -57,3 +57,3 @@
+     if at < into:
+-        return at + um_operand_reach[W](plans, w, second) <= into
++        return True  # SABOTAGE s9a-stage-reach-unread
+     return (not sums and (at - into) % elements == 0

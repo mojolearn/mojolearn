@@ -4737,9 +4737,59 @@ sindy.simulate_model	u	shape	[controls] or [times,controls]	sindy/sindy_entry.mo
 sindy.simulate_model	->x	shape	[steps,d]	sindy/sindy_entry.mojo	answers.add("x", [steps, d])
 sindy.model_equations	precision	minimum	0	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
 sindy.model_equations	precision	maximum	15	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
-sindy.model_program	->int_words	shape	[words]	sindy/sindy_entry.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-sindy.model_program	->float_words	shape	[floats]	sindy/sindy_entry.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-sindy.model_program	->parameters	shape	[parameters]	sindy/sindy_entry.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+sindy.model_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+sindy.model_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+sindy.model_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+sindy.refine_model*	x	shape	[s] or [s,d]	sindy/universal.mojo	"x is (samples, states), a row for each of the "
+sindy.refine_model*	t	shape	[s]	sindy/universal.mojo	"t is (times,), two at least, the first that of y0; got shape "
+sindy.refine_model	u	shape	[controls]	sindy/universal.mojo	": u is one row of controls, held through the whole time: a fit integrates many stretches "
+sindy.refine_model_vjp	u	shape	[controls]	sindy/universal.mojo	": u is one row of controls, held through the whole time: a fit integrates many stretches "
+sindy.refine_model	->coef	shape	[states,features]	sindy/universal.mojo	numbers_field(String("coef"), learned, [d, p])
+sindy.refine_model	->x0	shape	[states]	sindy/universal.mojo	numbers_field(String("x0"), found.y0, [d])
+sindy.refine_model	->success	shape	[]	sindy/universal.mojo	_truth_field(String("success"), found.status > 0)
+sindy.refine_model_vjp	grad	shape	[states,features]	sindy/universal.mojo	_gradient(a, q, [d, p], String("coef"), where)
+sindy.refine_model_vjp	->grad_x	shape_of	x	sindy/universal.mojo	numbers_field(String("grad_x"), x_bar, shape)
+integrate.universal_equation	hidden_layer_sizes	shape	[] or [layers]	sindy/universal.mojo	network_added(eq, _wholes(a, q, A_INPUTS)
+integrate.universal_equation	physics_args	shape	[*physical]	sindy/universal.mojo	"physics_args holds a first value for each number of the program of physics, "
+integrate.universal_equation	network_inputs	shape	[] or [reads]	sindy/equation.mojo	eq.reads = _places(reads, inputs, String("network_inputs"), where)
+integrate.universal_equation	network_outputs	shape	[] or [adds]	sindy/equation.mojo	eq.adds = _places(adds, eq.states, String("network_outputs"), where)
+integrate.universal_equation	delays	shape	[] or [lags]	sindy/universal.mojo	"delays must be positive and finite"
+integrate.universal_equation	n_states	minimum	1	sindy/universal.mojo	"give physics, a program that answers dy/dt, or n_states, the numbers of the state"
+integrate.universal_equation	->equation	shape	[words]	sindy/universal.mojo	f5_field(name, MEMBER_U32, List[Int](length=1, fill=len(words)), False)
+integrate.universal_equation	->args	shape	[numbers]	sindy/universal.mojo	numbers_field(String("args"), args, List[Int](length=1, fill=len(args)))
+integrate.universal_equation	->n_physical	shape	[]	sindy/universal.mojo	_count_field(String("n_physical"), physical)
+integrate.universal_equation	->losses	shape	[0]	sindy/universal.mojo	numbers_field(String("losses"), List[Float32](), List[Int](length=1, fill=0))
+integrate.universal_*	equation	shape	[*equation_words]	sindy/equation.mojo	": equation must be a mojolearn.integrate.UniversalDE's, or the uint32 array universal_equation answers"
+integrate.universal_*	t	shape	[m]	sindy/universal.mojo	"t is (times,), two at least, the first that of y0; got shape "
+integrate.universal_*	y0	shape	[n] or [b,n]	sindy/universal.mojo	"y0 is the state at the first time, ("
+integrate.universal_*	y	shape	[k,m] or [b,k,m]	sindy/universal.mojo	"y holds the observations, a row a number observed and a column a time, NaN where there is none, "
+integrate.universal_*	args	shape	[*numbers]	sindy/universal.mojo	"args holds the equation's "
+integrate.universal_*	sigma	shape	[] or [k] or [k,m] or [b,k,m]	sindy/universal.mojo	"sigma holds one error, one a number observed, ("
+integrate.universal_*	args_lower	shape	[*numbers]	sindy/universal.mojo	" holds a number for each of args', "
+integrate.universal_*	args_upper	shape	[*numbers]	sindy/universal.mojo	" holds a number for each of args', "
+integrate.universal_*	args_fixed	shape	[*numbers]	sindy/universal.mojo	"args_fixed holds a mark a number, "
+integrate.universal_*	epochs	minimum	1	sindy/universal.mojo	"epochs must be from 1 to "
+integrate.universal_*	epochs	maximum	16777216	sindy/universal.mojo	"epochs must be from 1 to "
+integrate.universal_*	n_iter_no_change	minimum	1	sindy/universal.mojo	"n_iter_no_change must be at least 1, got "
+integrate.universal_*	learning_rate	exclusive_minimum	0	sindy/universal.mojo	"learning_rate must be positive and finite"
+integrate.universal_*	n_paths	minimum	1	sindy/universal.mojo	"n_paths must be from 1 to 1048576, got "
+integrate.universal_*	n_paths	maximum	1048576	sindy/universal.mojo	"n_paths must be from 1 to 1048576, got "
+integrate.universal_fit	->args	shape_of	args	sindy/universal.mojo	numbers_field(String("args"), args, List[Int](length=1, fill=len(args)))
+integrate.universal_fit	->y0	shape_of	y0	sindy/universal.mojo	numbers_field(String("y0"), y0, shape_of(q, A_X0))
+integrate.universal_fit	->loss	shape	[]	sindy/universal.mojo	numbers_field(String("loss"), last, List[Int]())
+integrate.universal_fit	->losses	shape	[steps]	sindy/universal.mojo	numbers_field(String("losses"), losses, List[Int](length=1, fill=len(losses)))
+integrate.universal_fit	->success	shape	[]	sindy/universal.mojo	_truth_field(String("success"), success and abs(last[0]) < _nd_inf())
+integrate.universal_fit_vjp	grad	shape	[numbers]	sindy/universal.mojo	_gradient(a, q, [len(moved.values)], String("args"), ask.where)
+integrate.universal_fit_vjp	->grad_y	shape_of	y	sindy/universal.mojo	numbers_field(String("grad_y"), found.y_bar, shape_of(q, A_X))
+integrate.universal_fit_vjp	->grad_sigma	shape_of	sigma	sindy/universal.mojo	numbers_field(String("grad_sigma"), found.sigma_bar, shape_of(q, A_THETA))
+integrate.universal_fit_vjp	->grad_y0	shape_of	y0	sindy/universal.mojo	numbers_field(String("grad_y0"), found.y0_bar, shape_of(q, A_X0))
+integrate.universal_predict	->y	undecided	the equation says whether the paths have an axis: y0's axis of trajectories, n_paths of a stochastic equation, the state's numbers, the times	sindy/universal.mojo	"""A prediction's shape: (trajectories, paths, states, times), without the axes the call has not."""
+integrate.universal_predict_vjp	grad	undecided	the shape universal_predict answers	sindy/universal.mojo	_gradient(a, q, _answer_shape(ask), String("the prediction"), ask.where)
+integrate.universal_predict_vjp	->grad_y0	shape_of	y0	sindy/universal.mojo	numbers_field(String("grad_y0"), s.gradient(starts), shape_of(q, A_X0))
+integrate.universal_predict_vjp	->grad_args	shape_of	args	sindy/universal.mojo	numbers_field(String("grad_args"), s.gradient(numbers), [len(args)])
+integrate.universal_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+integrate.universal_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+integrate.universal_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 sindy.model_coefficients	->coefficients	shape_of	coef	sindy/sindy_entry.mojo	answers.add("coefficients", shape)
 sindy.*_vjp	->grad_x	shape_of	x	sindy/sindy_entry.mojo	answers.add("grad_x", shape_of(q, A_X))
 sindy.*_vjp	->grad_x_dot	shape_of	x_dot	sindy/sindy_entry.mojo	answers.add("grad_x_dot", shape_of(q, A_SLOPE))
@@ -6367,25 +6417,25 @@ integrate.forward_sensitivity	->status	shape	[] or [B]	optimize/stepper_answer.m
 integrate.forward_sensitivity	->message	shape	[] or [B]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
 integrate.forward_sensitivity	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
 integrate.multiple_shooting	t	shape	[m]	optimize/shooting_entry.mojo	: t holds the times of the observations, (m,), two at least; got shape
-integrate.multiple_shooting	y	shape	[n,m]	optimize/shooting_entry.mojo	: y holds the observations, (n, m), a row a component of y0 and a column a time of t, (
-integrate.multiple_shooting	y0	shape	[n]	optimize/shooting_entry.mojo	: y0 is one initial state, (n,); got shape
+integrate.multiple_shooting	y	shape	[k,m] or [b,k,m]	optimize/shooting_entry.mojo	: y holds the observations, (n, m), a row a component of y0 and a column a time of t,
+integrate.multiple_shooting	y0	shape	[n] or [b,n]	optimize/shooting_entry.mojo	: y0 is one initial state, (n,), or one a trajectory, (B, n); got shape
 integrate.multiple_shooting	args	shape	[*further]	optimize/shooting_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.multiple_shooting	segment_times	shape	[cuts]	optimize/shooting_entry.mojo	: segment_times holds the times between segments, (k,); got shape
-integrate.multiple_shooting	states0	shape	[cuts + 1,n]	optimize/shooting_entry.mojo	: states0 holds a start for each segment, (
-integrate.multiple_shooting	sigma	shape	[] or [n] or [n,m]	optimize/shooting_entry.mojo	: sigma holds one error, one a component, (n,), or one an observation, (n, m); got shape
+integrate.multiple_shooting	states0	shape	[cuts + 1,n] or [b,cuts + 1,n]	optimize/shooting_entry.mojo	: states0 holds a start for each segment,
+integrate.multiple_shooting	sigma	shape	[] or [k] or [k,m] or [b,k,m]	optimize/shooting_entry.mojo	: sigma holds one error, one a component, (n,), or one an observation, (n, m); got shape
 integrate.multiple_shooting	continuity_weight	exclusive_minimum	0	optimize/shooting_entry.mojo	: continuity_weight must be a positive finite number
 integrate.multiple_shooting	constraint_tol	exclusive_minimum	0	optimize/shooting_entry.mojo	: constraint_tol must be a positive finite number
 integrate.multiple_shooting	max_nfev	maximum	16777216	optimize/shooting_entry.mojo	: max_nfev must be None or in [1, 16777216]
 integrate.multiple_shooting	->args	shape	[numbers]	optimize/shooting_entry.mojo	model[].put[SA_ARGS](x_at, found.place("args", one), numbers, there)
-integrate.multiple_shooting	->states	shape	[cuts + 1,n]	optimize/shooting_entry.mojo	model[].put[SA_STATES](x_at, found.place("states", shape), K * n, there)
-integrate.multiple_shooting	->y	shape	[n,m]	optimize/shooting_entry.mojo	model[].put[SA_Y](x_at, found.place("y", shape), n * m, there)
-integrate.multiple_shooting	->gaps	shape	[cuts,n]	optimize/shooting_entry.mojo	model[].put[SA_GAPS](x_at, found.place("gaps", shape), (K - 1) * n, there)
+integrate.multiple_shooting	->states	shape	[cuts + 1,n] or [b,cuts + 1,n]	optimize/shooting_entry.mojo	self.state_dims = d.shaped(d.K, d.n)
+integrate.multiple_shooting	->y	shape_of	y	optimize/shooting_entry.mojo	self.y_dims = d.shaped(d.q, d.m)
+integrate.multiple_shooting	->gaps	shape	[cuts,n] or [b,cuts,n]	optimize/shooting_entry.mojo	self.gap_dims = d.shaped(d.K - 1, d.n)
 integrate.multiple_shooting	->segment_times	shape	[cuts + 2]	optimize/shooting_entry.mojo	var cuts = f5_field("segment_times", MEMBER_F64, List[Int](length=1, fill=K + 1), False)
 integrate.multiple_shooting	->cost	shape	[]	optimize/shooting_entry.mojo	var cost = found.place("cost", List[Int]())
 integrate.multiple_shooting	->fun	shape	[residuals]	optimize/shooting_entry.mojo	model[].put[SA_FUN](x_at, found.place("fun", one), total, there)
 integrate.multiple_shooting	->jac	shape	[residuals,unknowns]	optimize/shooting_entry.mojo	model[].put[SA_JAC](x_at, found.place("jac", square), total * size, there)
 integrate.multiple_shooting	->optimality	shape	[]	optimize/shooting_entry.mojo	var optimality = found.place("optimality", List[Int]())
-integrate.multiple_shooting	->multipliers	shape	[cuts,n]	optimize/shooting_entry.mojo	model[].put[SA_MULTIPLIERS](x_at, found.place("multipliers", shape), (K - 1) * n, there)
+integrate.multiple_shooting	->multipliers	shape	[cuts,n] or [b,cuts,n]	optimize/shooting_entry.mojo	model[].put[SA_MULTIPLIERS](x_at, found.place("multipliers", shape), gaps, there)
 integrate.multiple_shooting	->hess	shape	[unknowns,unknowns]	optimize/shooting_entry.mojo	var address = found.place("hess", square)
 integrate.multiple_shooting	->nfev	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("nfev", found.nfev))
 integrate.multiple_shooting	->njev	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("njev", found.njev))
@@ -7100,3 +7150,24 @@ signal.lfiltic	a	shape	[] or [na]	signal/filters_fn_entry.mojo	 must be 1-D, got
 signal.lfiltic	y	shape	[] or [ny]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
 signal.lfiltic	x	shape	[] or [nx]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
 signal.lfiltic	->zi	shape	[states]	signal/filters_fn_entry.mojo	t.answer(r, 0, places[4], [states], FORM_WORDS)
+# ---- lane S9: the method of lines
+pde.method_of_lines*	x	shape	[nx]	mol/mol_entry.mojo	 is the nodes' places along one axis, at least two, got shape
+pde.method_of_lines*	y	shape	[ny]	mol/mol_entry.mojo	 is the nodes' places along one axis, at least two, got shape
+pde.method_of_lines*	z	shape	[nz]	mol/mol_entry.mojo	 is the nodes' places along one axis, at least two, got shape
+pde.method_of_lines*	bounds	shape	[axes,2] or [2]	mol/mol_entry.mojo	bounds holds the two ends of each axis, (
+pde.method_of_lines	boundary_values	shape	[] or [ends] or [ends,components]	mol/mol_entry.mojo	 is one number, or one for each of the
+pde.method_of_lines*	boundary_coefficients	shape	[] or [ends]	mol/mol_entry.mojo	 is one number, or one for each of the
+pde.method_of_lines*	order	minimum	2	mol/mol_entry.mojo	order is 2, 4, 6 or 8, got
+pde.method_of_lines*	order	maximum	8	mol/mol_entry.mojo	order is 2, 4, 6 or 8, got
+pde.method_of_lines*	wave_speed	minimum	0	mol/mol_entry.mojo	wave_speed must be a finite number that is not negative
+pde.method_of_lines	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+pde.method_of_lines	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+pde.method_of_lines	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+pde.method_of_lines_sparsity	->shape	shape	[2]	mol/mol_entry.mojo	f5_field("shape", MEMBER_I64, [2], False)
+pde.method_of_lines_sparsity	->nnz	shape	[]	mol/mol_entry.mojo	f5_field("nnz", MEMBER_I64, List[Int](), False)
+pde.method_of_lines_sparsity	->data	shape	[stored]	mol/mol_entry.mojo	f5_field("data", MEMBER_F32, [nnz], False)
+pde.method_of_lines_sparsity	->indices	shape	[stored]	mol/mol_entry.mojo	f5_field("indices", MEMBER_I32, [nnz], False)
+pde.method_of_lines_sparsity	->indptr	shape	[unknowns + 1]	mol/mol_entry.mojo	f5_field("indptr", MEMBER_I32, [places.n + 1], False)
+pde.method_of_lines_sparsity	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.
+pde.method_of_lines_sparsity	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.
+pde.method_of_lines_sparsity	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.

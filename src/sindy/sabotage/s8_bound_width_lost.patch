@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -509,3 +509,3 @@
+                 base[k] = self.low[k]
+-                span[k] = _nd_sub(self.high[k], self.low[k])
++                span[k] = Float32(1)  # SABOTAGE (s8-bound-width-lost)
+                 some[1] = True

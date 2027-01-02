@@ -1,0 +1,12 @@
+diff --git a/mol/stencils.mojo b/mol/stencils.mojo
+--- a/mol/stencils.mojo
++++ b/mol/stencils.mojo
+@@ -255,7 +255,7 @@
+     var share = D64_ONE
+     if not open:
+         var alpha = D64_ONE if end.kind == END_DIRICHLET else (end.coefficient if end.kind == END_ROBIN else D64_ZERO)
+-        var beta = D64_ZERO if end.kind == END_DIRICHLET else (dneg(D64_ONE) if low else D64_ONE)
++        var beta = D64_ZERO if end.kind == END_DIRICHLET else (D64_ONE if low else dneg(D64_ONE))  # SABOTAGE s9-inward-slope
+         var places = List[D64](capacity=m)
+         for q in range(m):  # small-loop(the end's nodes)
+             places.append(dsub(near[q], end.at))

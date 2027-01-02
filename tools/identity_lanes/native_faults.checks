@@ -3579,3 +3579,12 @@ tests/native/second_refusal_check.mojo	autograd/sabotage/w1408_any_error_named.p
 # middle. The arm counts every product of such a solve as two gradients, the exact ones too. trust_fallback_count_check
 # test_a_refusal_in_the_middle_counts_the_products_behind_it_alone FAILS (WRONG): 16 for 12. Written by hand, not applied, not run.
 tests/native/trust_fallback_count_check.mojo	optimize/sabotage/w1430_fallback_counts_all.patch
+# audit S9a (2027-01-01) of lane S9: usermodel/stages.mojo `_clear_of` ends a stage before an instruction that reads what another thread of
+# it writes. Without it a GPU evaluation is a race, which may also pass, so the stages themselves are checked. The first arm lets a slice that
+# begins inside a value written by the stage be read there: check_slice_stages FAILS (one stage for two). The second does not ask where a
+# slice ends that begins before the stage: check_slice_before_stage FAILS (two for three). Written by hand, not applied, not run.
+checks/native_tests/usermodel_check.mojo	usermodel/sabotage/s9a_stage_slice_shared.patch
+checks/native_tests/usermodel_check.mojo	usermodel/sabotage/s9a_stage_reach_unread.patch
+# audit S9a: mol/places.mojo leaves the nodes of a mixed derivative out of the structure: check_places_are_the_jacobians FAILS (the program's
+# Jacobian has an entry that the structure lacks). The patch is the verify arm s9-mixed-places-lost's. Written by hand, not run.
+checks/native_tests/mol_check.mojo	mol/sabotage/s9_mixed_places_lost.patch

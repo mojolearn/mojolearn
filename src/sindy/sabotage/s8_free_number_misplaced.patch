@@ -1,0 +1,8 @@
+diff --git a/sindy/equation.mojo b/sindy/equation.mojo
+--- a/sindy/equation.mojo
++++ b/sindy/equation.mojo
+@@ -123,3 +123,3 @@
+             if free[at + e]:
+-                lay[placed * count + e] = Float32(1)
++                lay[placed * count + placed] = Float32(1)  # SABOTAGE (s8-free-number-misplaced)
+                 placed += 1

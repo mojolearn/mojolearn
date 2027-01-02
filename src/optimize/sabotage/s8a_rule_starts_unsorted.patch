@@ -1,0 +1,7 @@
+diff --git a/optimize/rules_shooting.mojo b/optimize/rules_shooting.mojo
+--- a/optimize/rules_shooting.mojo
++++ b/optimize/rules_shooting.mojo
+@@ -229,2 +229,2 @@
+-        if B == 1 or K == 1:
++        if B >= 1:  # SABOTAGE (s8a-rule-starts-unsorted)
+             line = p.reshape(g, [firsts + others, 1])

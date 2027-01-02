@@ -3616,7 +3616,7 @@ After looking more carefully, I'd classify them as follows.
 | Differentiable hybrid systems | Medium–high | Do |
 | Ensemble Kalman methods | Medium | Do |
 | Optimal experimental design | Medium | Do |
-| Method of lines | Medium–high | Do |
+| Method of lines | Medium–high | S9: WRITTEN 2027-01-01, not generated, not compiled, not run (`src/mol`, unit `mol`, docs/families/mol.md) |
 | Universal differential equations | Low–medium | Do |
 | Hamiltonian neural networks | Medium | Do |
 | Lagrangian neural networks | Medium–high | Do |

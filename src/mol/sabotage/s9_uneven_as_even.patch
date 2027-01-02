@@ -1,0 +1,12 @@
+diff --git a/mol/stencils.mojo b/mol/stencils.mojo
+--- a/mol/stencils.mojo
++++ b/mol/stencils.mojo
+@@ -133,7 +133,7 @@
+             slack = share
+         for k in range(count):  # admission: the axis' nodes
+             if dgt(dabs(dsub(self.e[k], dadd(self.e[0], dmul(step, dfrom_int(k))))), slack):
+-                self.uniform = False
++                self.uniform = True  # SABOTAGE s9-uneven-as-even
+                 return
+         self.step = step
+
