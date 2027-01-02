@@ -4,7 +4,7 @@
 are an entry of `observed` each, the columns the times (equations/estimate.mojo `Trial`).
 
   nearest_observations  of each segment's start and each row the observation there, on the line between the nearest two that were made: the body of
-                        integrate.multiple_shooting's own first guess (optimize/shooting_cells.mojo `shoot_guess`), here over the rows, a NaN for one that
+                        integrate.multiple_shooting's own first guess (optimize/shooting_guess.mojo `shoot_guess`), here over the rows, a NaN for one that
                         was never observed. segments x rows numbers come home, and no observation does.
   observed_count        how many there are: a number a run of `_RUN` of them comes home.
   with_start            the rows behind a column of one number, for the time of the start that lies before the first observation: device to device.
@@ -17,9 +17,7 @@ from core.device_lent import device_view
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from equations.expr import no_number
-from optimize.linalg_body import PF, PI
-from optimize.lsq_cells import lsq_at, lsq_ints_at
-from optimize.shooting_cells import SH_M, SH_N, SH_Q, SH_S, SH_WORDS, shoot_guess
+from optimize.shooting_guess import PF, PI, SH_M, SH_N, SH_Q, SH_S, SH_WORDS, shoot_guess
 
 comptime _TPB = 256
 #: the least observations a thread of `_count_kernel` counts, and the most counts that come home
@@ -80,7 +78,7 @@ def nearest_observations(seen: Int, there: Bool, rows: Int, times: List[Float64]
             ctx.enqueue_copy(dst_buf=since_up, src_ptr=since.unsafe_ptr())
             ctx.enqueue_copy(dst_buf=none_up, src_ptr=none.unsafe_ptr())
             ctx.enqueue_function[_guess_kernel](
-                h_up.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), none_up.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), lsq_at(seen),
+                h_up.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), none_up.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), PF(unsafe_from_address=seen),
                 since_up.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int64(count),
                 grid_dim=((count + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
             ctx.enqueue_copy(dst_ptr=made.unsafe_ptr(), src_buf=dst)
@@ -94,7 +92,8 @@ def nearest_observations(seen: Int, there: Bool, rows: Int, times: List[Float64]
         var since_at = Int(since.unsafe_ptr())
         var none_at = Int(none.unsafe_ptr())
         for t in range(count):  # admission: a handful of segments and rows
-            made[t] = shoot_guess(lsq_ints_at(h_at), lsq_at(none_at), lsq_at(seen), lsq_at(since_at), t // rows, t % rows)
+            made[t] = shoot_guess(PI(unsafe_from_address=h_at), PF(unsafe_from_address=none_at), PF(unsafe_from_address=seen),
+                                  PF(unsafe_from_address=since_at), t // rows, t % rows)
     _ = len(h)  # read through their addresses above
     _ = len(since)
     _ = len(none)
@@ -111,7 +110,7 @@ def observed_count(seen: Int, words: Int) raises -> Int:
         var ctx = sequence_ctx()
         var counts = ctx.enqueue_create_buffer[DType.int32](runs)
         ctx.enqueue_function[_count_kernel](
-            lsq_at(seen), counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int64(each), Int64(words),
+            PF(unsafe_from_address=seen), counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int64(each), Int64(words),
             grid_dim=((runs + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         var home = List[Int32](length=runs, fill=Int32(0))
         ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=counts)

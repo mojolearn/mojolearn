@@ -4,10 +4,10 @@
 (equations/equations_entry.mojo) and mojolearn.integrate.estimate.v1 (equations/estimate_entry.mojo), and the derivative rule of a fit
 (equations/rules_estimate.mojo). Beside equations/ it compiles the writer of a saved program (usermodel/record_save.mojo, training/checkpoint.mojo),
 a program's words (usermodel/lower.mojo, packing.mojo), the rule kit's leaves with the pass that computes a repeated value once
-(autograd/rule_duplicates.mojo), and the interface through which a family composes in a session (sindy/session_calls.mojo, which imports nothing of
-sindy). An edit under equations/ rebuilds this library alone. It calls sparse.csgraph's functions, integrate.multiple_shooting,
-optimize.least_squares, sensitivity's analyses and a Session's operations by name through the C interface; no kernel is compiled here. It asks no
-other unit but so and through the rule door, and answers none. No member family.
+(autograd/rule_duplicates.mojo), the interface through which a family composes in a session (sindy/session_calls.mojo, which imports nothing of
+sindy), and the leaf optimize/shooting_guess.mojo. An edit under equations/ rebuilds this library alone. It calls sparse.csgraph's functions,
+integrate.multiple_shooting, optimize.least_squares and minimize, linalg.solve, sensitivity's analyses and a Session's operations by name through the C
+interface; its two kernels are equations/observations.mojo's, over observations lent on the device. It asks no other unit but so and through the rule door, and answers none. No member family.
 Exports `mjunit_equations_v1` only (capi/split/unit_catalog.mojo's form)."""
 from core.function_schema_rows_equations import function_schema_rows_equations
 from core.member_schema_seam import schema_rows_put

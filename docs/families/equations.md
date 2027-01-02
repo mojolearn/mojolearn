@@ -17,6 +17,7 @@ takes. Lane S13, audited and repaired by lane S13a, 2027-01-01. Written, not com
 | `equations_entry.mojo` | the table `mojolearn.integrate.equations.v1` |
 | `named.mojo` | a compiled system's numbers by name: which are free, which are held, their units, what is observed; the program of the free ones |
 | `estimate.mojo` | the calls of the estimators, the analyses and the designs over that program |
+| `observations.mojo` | what a fit reads of its observations where they lie, on the host or lent on the device |
 | `estimate_entry.mojo` | the table `mojolearn.integrate.estimate.v1` |
 | `rules_estimate.mojo` | the gradient of a fit |
 
@@ -64,11 +65,17 @@ bounds and directions. A free start is a number of args too: y = z + s u, with z
 | `identifiability` | those, `sensitivity.sensitivity_rank` for the combinations, `sensitivity.identifiability` over the residuals' program for the profiles and verdicts |
 | `design` | `sensitivity.design.select` over the candidates' sensitivities; by `'information_gain'` `expected_information_gain` over predictions at samples, one candidate after another |
 
-A program that calls the library is run from a file, so these write one into the temporary directory and remove it. The observations are read on the host: the
-first guess of the segments and the rows of the program are made from them.
+A program that calls the library is run from a file, so these write one into the temporary directory and remove it. A system compiled for projection goes by
+`least_squares` and that program, whose solver takes the state back at the end of every step. One compiled with `dummy_derivatives` is integrated with the
+states chosen at its declared start.
 
-**Gradients.** `system_fit`'s `values` have one, in `y` and `sigma`, by multiple shooting's own second derivatives (`system_fit_vjp`, rule 23670); a fit by least
-squares has none yet. The other functions answer words or decisions. The compiled program is differentiated by every solver, in `y0` and `args`, and
+**Where the observations are read.** A fit by multiple shooting reads `y`, and a `sigma` of its shape, where they lie (`observations.mojo`): the first guesses
+by that function's own cell, their count, and for a start before the first time a column in front, all there; a few numbers and the prediction come home.
+Everywhere else they are numbers of a program that is written to a file, so they are read on the host, and the function that runs the program takes none.
+
+**Gradients.** `system_fit`'s `values` have one, in `y` and `sigma` (`system_fit_vjp`, rule 23670), by the implicit function theorem with the cost's exact
+second derivative: multiple shooting's own, or of a fit by least squares J'J and the Hessian of the residuals weighed by themselves. What a bound holds is
+judged as in `optimize/rules_solvers.mojo`. The other functions answer words or decisions. The compiled program is differentiated by every solver, in `y0` and `args`, and
 `system_program(free=, observed=)` writes it over the numbers that are named.
 
 Tests: `core/schema/verify_lanes.d/equations_s13.json`, `equations_s14.json`, `equations_s14a.json`, `equations_w1468.json`, and `residual.dae-pendulum` of `property_tests.tsv`; fault arms `equations/sabotage/`; the Python operators `python_capi/tests/test_equation_symbols.py`.

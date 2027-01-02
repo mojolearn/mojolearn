@@ -61,6 +61,8 @@ comptime _SAID = 1e-3
 #: a bound is near a number within this share of 1 + its size, and a multiplier up to this share of |J_i| |r| is 0: optimize/rules_solvers.mojo's ACTIVE and
 #: DEGENERATE, the square root of float32's spacing (module note BOUNDS there says what a bound holds)
 comptime _ACTIVE = 3.4526698e-4
+#: a system scaled to a diagonal of ones whose solution is this many times its right side has two digits of float32 left or fewer: it counts as without an inverse
+comptime _MOST_GROWTH = Float32(1e5)
 
 
 # ---------------------------------------------------------------- a call of another family
@@ -972,6 +974,9 @@ def _by_squares(t: Trial, c: Chosen, s: Settings, values: List[Float64], grad: L
                 scaled.append(Float32(1) if i == j else Float32(0))
             else:
                 scaled.append(Float32((system[i * p + j] + Float64(bends[i * p + j])) / (sizes[i] * sizes[j])))
+    var largest = Float32(0)
+    for i in range(p):  # small-loop(the free numbers)
+        largest = max(largest, abs(right[i]))
     handle = 0
     var v = List[Float32]()
     try:
@@ -985,6 +990,8 @@ def _by_squares(t: Trial, c: Chosen, s: Settings, values: List[Float64], grad: L
         raise _undetermined(t.where)
     verify_c_result_free(handle)
     for j in range(p):  # small-loop(the free numbers)
+        if not (abs(v[j]) <= _MOST_GROWTH * largest):
+            raise _undetermined(t.where)
         v[j] = Float32(Float64(v[j]) / sizes[j])
     var q = SessionCalls(False)
     var product = List[Float32]()
