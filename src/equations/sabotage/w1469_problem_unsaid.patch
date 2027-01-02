@@ -1,7 +1,7 @@
 diff --git a/equations/dimensions.mojo b/equations/dimensions.mojo
 --- a/equations/dimensions.mojo
 +++ b/equations/dimensions.mojo
-@@ -102,3 +102,3 @@
+@@ -114,3 +114,3 @@
                  var said = String(wrong)
 -                problem = String(said.removeprefix("ValueError: "))
 +                problem = String(said.removeprefix(said))  # SABOTAGE (w1469-problem-unsaid)

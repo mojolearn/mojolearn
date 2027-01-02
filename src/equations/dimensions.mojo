@@ -21,16 +21,12 @@ comptime INFERRED = 1
 comptime UNKNOWN = 2
 
 
-def sides_measured(mut s: System, e: Int, measures: List[Measure], names: List[String], what: String) raises -> List[Measure]:
-    """The dimensions of equation e's two sides; raises what does not fit, its words begun by `what`."""
+def sides_measured(mut s: System, e: Int, measures: List[Measure], names: List[String], what: String) raises:
+    """The dimensions of equation e's two sides, judged: raises what does not fit, its words begun by `what`."""
     var a = measured(s.pool, s.left[e], measures, names, s.time, what)
     var b = measured(s.pool, s.right[e], measures, names, s.time, what)
     if a.known and b.known and not a.same(b):
         raise Error("ValueError: " + what + ": its left side is in " + a.text() + " and its right side in " + b.text())
-    var both = List[Measure]()
-    both.append(a^)
-    both.append(b^)
-    return both^
 
 
 def _equation(mut s: System, e: Int, names: List[String]) -> String:
@@ -59,7 +55,7 @@ def units_checked(mut s: System, where: String) raises -> List[Float64]:
     var names = s.names()
     for e in range(len(s.left)):  # driver-loop: over the equations
         var what = where + ": " + _equation(s, e, names)
-        _ = sides_measured(s, e, measures, names, what)
+        sides_measured(s, e, measures, names, what)
     for k in range(len(s.quantities)):  # small-loop(the quantities said to be conserved)
         var root = s.quantities[k].root
         var what = where + ": the quantity '" + s.quantities[k].name + "'"
@@ -113,7 +109,7 @@ struct Dimensions(Movable):
             var what = _equation(s, e, self.names)
             var problem = String("")
             try:
-                _ = sides_measured(s, e, measures, self.names, what)
+                sides_measured(s, e, measures, self.names, what)
             except wrong:
                 var said = String(wrong)
                 problem = String(said.removeprefix("ValueError: "))
