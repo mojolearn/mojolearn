@@ -1,0 +1,7 @@
+diff --git a/optimize/shooting_entry.mojo b/optimize/shooting_entry.mojo
+--- a/optimize/shooting_entry.mojo
++++ b/optimize/shooting_entry.mojo
+@@ -386,2 +386,2 @@
+-        ask.held = a[unsafe_offset=_A_HELD]
++        ask.held = 0  # SABOTAGE (w1450-held-unread)
+         ask.held_there = on_device(q[unsafe_offset=_I_HELD_DTYPE])

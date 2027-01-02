@@ -10,7 +10,7 @@ its two folds (`_reduce_one`, `_dot_one`). A product's tangent is the fold of da
 it; a sum cut in runs adds the two in every run, and the runs' sums are then summed in runs (`um_sum_terms`' rule), so how it is cut
 depends on the number of its terms alone: one order on every column.
 
-W, the evaluation's word (usermodel/arith.mojo): float32, or float64 in 64 bits (lane S10c).
+W is the plan's word, as in usermodel/eval.mojo: float32, or 64-bit words over a widened plan (stiff/, continuation/).
 
 A file of its own, not lines of eval.mojo, so that the libraries which evaluate a program and take no such tangent are not rebuilt.
 No launch, no allocation, no state."""
@@ -25,7 +25,8 @@ from usermodel.words import (
 
 @always_inline
 def um_tangent_terms[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
-                                               tan: MutPointer[Scalar[W], MutAnyOrigin], s: Int, e: Int, first: Int, count: Int) -> Scalar[W]:
+                                               tan: MutPointer[Scalar[W], MutAnyOrigin], s: Int, e: Int, first: Int,
+                                               count: Int) -> Scalar[W]:
     """Terms first .. first + count - 1 of the tangent of the sum that is element e of instruction s (a UO_REDUCE or a UO_MATMUL).
     `scr`: the values of a finished evaluation; `tan`: the tangents made so far."""
     var w = plan.unsafe_offset(um_header[W](plan, UH_INST)).unsafe_offset(s * UI_WORDS)

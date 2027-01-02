@@ -784,8 +784,14 @@ def test_an_object_is_found_by_the_words_its_row_states(kinds):
 
 # ---- what a solver's program may hold, and the operations of one problem (lane w1451)
 
-LANGUAGE = ('comptime _OPS_ADD = 2\ncomptime _OPS_SUM = 15\ncomptime _OPS_FUNCTION = 310\n\n\ndef _language() -> String:\n    return String("add, "\n'
-            '                  + "sum and neg")  # (said)\n\n\ndef other():\n    return String("mul")\n')
+LANGUAGE = ('comptime _OPS_ADD = 2\ncomptime _OPS_SCALE = 12\ncomptime _OPS_SUM = 15\ncomptime _OPS_FULL = 30\n'
+            'comptime _OPS_FUNCTION = 310\n\n\ndef _language() -> String:\n    return String("add, "\n'
+            '                  + "sum and neg")  # (said)\n\n\n'
+            'def _unary_op(code: Int) -> Int:\n    return 0\n\n\n'
+            'def _binary_op(code: Int) -> Int:\n    if code == _OPS_ADD:\n        return 1\n    return 0\n\n\n'
+            'def um_lower_record_sized(code: Int,\n                          na: Int) raises:\n    if code == _OPS_SUM and na == 1:\n        return\n\n'
+            '    if code == _OPS_SCALE:\n        return\n\n\n'
+            '# the reverse pass reads more\ndef _adj_wide(code: Int):\n    if code == _OPS_FULL or code == _OPS_FUNCTION:\n        return\n')
 SESSIONS = "add\t2\tx=*;y=*\tbroadcast\nneg\t12\tx=*\tsame\nsum\t35,15\tx=*\treduce\nfull\t30\t-\tfull\n"
 
 
@@ -793,20 +799,23 @@ def test_the_evaluators_operations_are_its_words_and_its_codes(tmp_path):
     (tmp_path / "ops.tsv").write_text(SESSIONS)
     session, file = C.read_session_operations(tmp_path / "ops.tsv"), tmp_path / "lower.mojo"
     assert C.evaluated_operations(file, session) == []  # (no such file)
-    file.write_text(LANGUAGE.replace("comptime _OPS_SUM", "comptime _OPS_SCALE = 12\ncomptime _OPS_SUM"))
+    # (what the reverse pass alone reads, full and a call of the library, is no operation that the evaluator runs)
+    file.write_text(LANGUAGE)
     assert C.evaluated_operations(file, session) == [
         {"name": "add", "rule": "broadcast"}, {"name": "sum", "rule": "reduce"}, {"name": "neg", "rule": "same"}]
-    file.write_text(LANGUAGE)
-    with pytest.raises(C.CatalogError, match="neg is read by none of its codes"):
-        C.evaluated_operations(file, session)
-    file.write_text(LANGUAGE.replace(" and neg", "").replace("comptime _OPS_SUM", "comptime _OPS_FULL = 30\ncomptime _OPS_SUM"))
-    with pytest.raises(C.CatalogError, match="no word says the operation 30"):
-        C.evaluated_operations(file, session)
+    for old, new, why in (("    if code == _OPS_SCALE:", "    if code == 12:", "neg is read by none of its codes"),
+                          ("    if code == _OPS_SCALE:", "    if code == _OPS_SCALE or code == _OPS_FULL:", "no word says the operation 30"),
+                          ("def _binary_op(", "def _pair_op(", "no function _binary_op")):
+        assert old in LANGUAGE
+        file.write_text(LANGUAGE.replace(old, new))
+        with pytest.raises(C.CatalogError, match=why):
+            C.evaluated_operations(file, session)
 
 
 def test_the_texts_that_list_a_solvers_operations_list_the_evaluators():
     names = [r["name"] for r in C.evaluated_operations(ROOT / C.EVALUATOR, C.read_session_operations(ROOT / C.SESSION_TABLE))]
     assert {"add", "slice", "cat", "detach"} <= set(names) and len(set(names)) == len(names)
+    assert not {"softmax", "linear", "where", "gelu"} & set(names)  # (read by the reverse pass alone: a solver refuses them)
     doc = json.loads((ROOT / "src/core/schema/optimize_objective.json").read_text())["estimators"][0]["params"][0]["doc"]
     assert ", ".join(names[:-1]) + " and " + names[-1] in doc
     page = (ROOT / "docs/agents/composition.md").read_text().split("these\noperations: ", 1)[1].split("(`mojolearn", 1)[0]

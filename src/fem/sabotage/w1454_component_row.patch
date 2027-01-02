@@ -1,0 +1,12 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -311,7 +311,7 @@
+     within -= ff(i, m.g, f, FF_LOCAL)
+     var bs = ff(i, m.g, f, FF_BS)
+     var node = Int(i.load(ff(i, m.g, f, FF_MAP) + fm_cell[P](i, m, t, side) * ff(i, m.g, f, FF_NB) + within // bs))
+-    return ff(i, m.g, f, FF_BASE) + node * bs + within % bs
++    return ff(i, m.g, f, FF_BASE) + node * bs  # SABOTAGE (w1454-component-row)
+
+
+ @always_inline

@@ -118,8 +118,8 @@ class EquationModel(_FittedObject):
     args_scale: NDArray
     observed_scale: NDArray
     mass: NDArray
-    def __init__(self, system: ArrayLike, *, simplify: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def to_program(self, part: Literal["equations", "observed"] = ..., path: str | PathLike[str] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+    def __init__(self, system: ArrayLike, *, simplify: bool = ..., index_reduction: Literal["dummy_derivatives", "stabilization", "projection"] = ..., alpha: Float = ..., beta: Float = ..., fixed: Sequence[str] | None = ..., initial_names: Sequence[str] | None = ..., initial: ArrayLike | None = ..., t0: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def to_program(self, part: Literal["equations", "observed", "projection", "selection"] = ..., path: str | PathLike[str] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
         """The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it."""
     def jac_sparsity(self) -> _SparseMatrix_:
         """Which numbers of y each number of a compiled system's program may depend on, read from its equations, what EquationModel.jac_sparsity() answers: a csr SparseMatrix of ones, (n, n), what integrate.solve_ivp takes as jac_sparsity with method='BDF' or 'Radau', so that a system of many states costs an implicit step a few sweeps of the program and a sparse factorization, and no matrix of n by n numbers is made."""
@@ -148,7 +148,7 @@ class EquationSystem(_FittedObject):
         """What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers."""
     def describe(self) -> NDArray:
         """A system in words, what EquationSystem.describe() answers: a line for each name with its value and unit, a line for each equation with the unknown it determines, the connections' too, then the counts, the structural index or what is missing, and a unit that does not fit."""
-    def compile(self, simplify: bool = ...) -> EquationModel:
+    def compile(self, simplify: bool = ..., index_reduction: Literal["dummy_derivatives", "stabilization", "projection"] = ..., alpha: Float = ..., beta: Float = ..., fixed: Sequence[str] | None = ..., initial_names: Sequence[str] | None = ..., initial: ArrayLike | None = ..., t0: Float = ...) -> EquationModel:
         """A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers."""
     @staticmethod
     def D(x: Any) -> Varies:
@@ -398,7 +398,7 @@ def dblquad(func: Estimator | None, a: Float, b: Float, gfun: Float | Estimator,
 def fixed_quad(func: Estimator | None, a: Float, b: Float, args: ArrayLike | None = ..., n: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, float] | Varies:
     """Integrate func from a to b by the Gauss-Legendre rule of n points (SciPy's fixed_quad), exact for a polynomial of degree 2 n - 1."""
 
-def forward_sensitivity(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, wrt: Literal["y0", "args", "t0"] | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., t_eval: ArrayLike | None = ..., events: Estimator | None = ..., first_step: Float | None = ..., max_step: Float = ..., rtol: Float = ..., atol: Float = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., reset: Estimator | None = ..., event_times: ArrayLike | None = ..., linear: ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., linear_solver: Literal["sparse", "gmres", "bicgstab", "cg"] | None = ..., preconditioner: Literal["jacobi", "ilu"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> SensitivityResult:
+def forward_sensitivity(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, wrt: Literal["y0", "args", "t0"] | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., t_eval: ArrayLike | None = ..., events: Estimator | None = ..., first_step: Float | None = ..., max_step: Float = ..., rtol: Float = ..., atol: Float = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., reset: Estimator | None = ..., event_times: ArrayLike | None = ..., reset_steps: bool = ..., linear: ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., linear_solver: Literal["sparse", "gmres", "bicgstab", "cg"] | None = ..., preconditioner: Literal["jacobi", "ilu"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> SensitivityResult:
     """Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis)."""
 
 def lebedev_rule(n: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
@@ -471,7 +471,7 @@ def simpson(y: ArrayLike, x: ArrayLike | None = ..., *, dx: Int | Float = ..., a
 def solve_bvp(fun: Estimator | None, bc: Estimator | None, x: ArrayLike, y: ArrayLike, p: ArrayLike | None = ..., S: ArrayLike | None = ..., fun_jac: Estimator | None = ..., bc_jac: Estimator | None = ..., tol: Float = ..., max_nodes: Int = ..., verbose: Int = ..., bc_tol: Float | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> BVPResult:
     """Solve a boundary value problem dy/dx = f(x, y, p) + S y / (x - a), bc(y(a), y(b), p) = 0 on [a, b] (SciPy's solve_bvp)."""
 
-def solve_ivp(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA", "ARK324L2SA", "ExponentialEuler", "ETDRK4"] = ..., t_eval: ArrayLike | None = ..., dense_output: bool = ..., events: Estimator | None = ..., vectorized: bool = ..., args: ArrayLike | None = ..., *, first_step: Float | None = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., lband: Int | None = ..., uband: Int | None = ..., min_step: Float | None = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., reset: Estimator | None = ..., event_times: ArrayLike | None = ..., adjoint: Literal["discrete", "continuous"] | None = ..., dtype: Literal["float32", "float64"] | None = ..., linear: ArrayLike | None = ..., mass: ArrayLike | None = ..., fun_implicit: Estimator | None = ..., linear_solver: Literal["sparse", "gmres", "bicgstab", "cg"] | None = ..., preconditioner: Literal["jacobi", "ilu"] | None = ..., M: ArrayLike | None = ..., contour_points: Int | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OdeResult:
+def solve_ivp(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA", "ARK324L2SA", "ExponentialEuler", "ETDRK4"] = ..., t_eval: ArrayLike | None = ..., dense_output: bool = ..., events: Estimator | None = ..., vectorized: bool = ..., args: ArrayLike | None = ..., *, first_step: Float | None = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., lband: Int | None = ..., uband: Int | None = ..., min_step: Float | None = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., reset: Estimator | None = ..., event_times: ArrayLike | None = ..., reset_steps: bool = ..., adjoint: Literal["discrete", "continuous"] | None = ..., dtype: Literal["float32", "float64"] | None = ..., linear: ArrayLike | None = ..., mass: ArrayLike | None = ..., fun_implicit: Estimator | None = ..., linear_solver: Literal["sparse", "gmres", "bicgstab", "cg"] | None = ..., preconditioner: Literal["jacobi", "ilu"] | None = ..., M: ArrayLike | None = ..., contour_points: Int | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OdeResult:
     """Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64."""
 
 @overload
@@ -595,6 +595,7 @@ class SystemStructure(_Record):
 
     algebraic: Varies
     block: NDArray
+    differentiations: NDArray
     equations: NDArray
     excess_equations: NDArray
     incidence: NDArray
@@ -602,6 +603,7 @@ class SystemStructure(_Record):
     matching: NDArray
     message: NDArray
     occurrence: NDArray
+    orders: NDArray
     structural_index: NDArray
     subsystem: NDArray
     unknowns: NDArray

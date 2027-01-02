@@ -9,7 +9,7 @@ function varargout = locate_dofs(varargin)
 %     dofmap: an array (I32), optional. The nodes of the element on every cell, (E, nodes a cell), as function_space answers it. None: the cells' vertices for degree 1; for degree 2 the nodes are numbered again in this call, the same as function_space numbers them.
 %     tag: The facets that count: those whose number in facet_tags is this one. None: every facet given (int|None, default null).
 %     cell_type: The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (str|None, default null).
-%     degree: The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (int, default 1).
+%     degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (int, default 1).
 %     block_size: The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given (int, default 1).
 %     component: With block_size above 1: the one component whose unknowns are answered. None: all of them (int|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

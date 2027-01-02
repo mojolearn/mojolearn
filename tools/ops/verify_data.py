@@ -23,8 +23,9 @@ package.
     verify_table_<unit>.rows   one per unit that holds lanes: the decoder layout, the lane count, the names its lanes
                                reach (the verify row key's reach), the pools and the packed rows
 
-THE FORMAT (version 2; audit w591a: version 1 had no schema word). One ASCII header line, then the body:
-    MOJOLEARN-VERIFY-DATA 2 <kind> <name> <schema> <sha256 of the body, 64 lowercase hex>\\n
+THE FORMAT (version 3; version 1 had no schema word, version 2 two digits for a lane's table: `place_word`). One ASCII header
+line, then the body:
+    MOJOLEARN-VERIFY-DATA 3 <kind> <name> <schema> <sha256 of the body, 64 lowercase hex>\\n
     body: entries, each "<tag> <byte count>\\n" then that many bytes then "\\n"
 <kind> is "index" or "table", <name> "index" or the unit, <schema> the schema hash the file was generated for (the
 library's SCHEMA_HASH: core/member_schema_hash.mojo). Tags are lower-case words; a tag may repeat ("pool", "row",
@@ -44,7 +45,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 MODELS = REPO / "python_capi" / "mojolearn_capi" / "models"
 MAGIC = b"MOJOLEARN-VERIFY-DATA"
-VERSION = 2
+VERSION = 3
+#: the index's "places" entry, per lane: the digits of its table and of its number in that table (`place_word`, `index_of`;
+#: core/verify_data.mojo _PLACE_TABLE, _PLACE_AT)
+TABLE_DIGITS = 4
+AT_DIGITS = 5
+PLACE_WIDTH = TABLE_DIGITS + AT_DIGITS
 INDEX_NAME = "verify_index.rows"
 TABLE_NAME = "verify_table_%s.rows"
 #: the package-data path of a file (tools/ops/capi_wheel.py PACKAGE_DATA: relative to the package's directory)
@@ -58,6 +64,15 @@ class DataError(Exception):
 
 def table_name(unit: str) -> str:
     return TABLE_NAME % unit
+
+
+def place_word(table: int, at: int) -> str:
+    """One lane's word of the index's "places" entry: its table and its number there, each in its own digits; refused when
+    either does not fit (a word one digit longer would move every later lane's)."""
+    for value, digits, what in ((table, TABLE_DIGITS, "table"), (at, AT_DIGITS, "number in its table")):
+        if not 0 <= value < 10 ** digits:
+            raise DataError("verify data: a lane's %s is %d; the index holds %d digits of it" % (what, value, digits))
+    return "%0*d%0*d" % (TABLE_DIGITS, table, AT_DIGITS, at)
 
 
 def encode(kind: str, name: str, entries, schema: int = 0) -> bytes:
@@ -167,6 +182,9 @@ def index_of(data: bytes, where: str) -> dict:
     fams = one(entries, "families", where).decode()
     owners = one(entries, "owners", where).decode()
     quick = one(entries, "quick", where).decode()
+    if len(places) != PLACE_WIDTH * n:
+        raise DataError("verify data %s: 'places' holds %d bytes, not %d for each of %d lanes" % (
+            path, len(places), PLACE_WIDTH, n))
 
     twins = [v.decode() for t, v in entries if t == "twins"]  # (an index written before the entry has none)
     shared = [v.decode() for t, v in entries if t == "shared_calls"]  # (lane w1429; nor of this one)
@@ -180,7 +198,8 @@ def index_of(data: bytes, where: str) -> dict:
         "lanes": n, "estimators": int(one(entries, "estimators", where)),
         "names": lines(one(entries, "names", where)), "tables": lines(one(entries, "tables", where)),
         "library": lines(one(entries, "library", where)),
-        "places": [(int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7])) for k in range(n)],
+        "places": [(int(places[p:p + TABLE_DIGITS]), int(places[p + TABLE_DIGITS:p + PLACE_WIDTH]))
+                   for p in range(0, PLACE_WIDTH * n, PLACE_WIDTH)],
         "references": [("" if refs[64 * k] == "-" else refs[64 * k:64 * k + 64]) for k in range(n)],
         "families": [digits(fams, k, 3) for k in range(n)],
         "owners": [digits(owners, k, 5) for k in range(n)],
@@ -955,7 +974,7 @@ def listing_mojo(commit: str) -> list[str]:
     out = ["schema\t%d" % c["VERIFY_TABLE_SCHEMA_HASH"], "layout\t%d" % layouts[units[0]], "lanes\t%d" % n,
            "estimators\t%d" % est]
     for k in range(n):
-        t, at = int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7])
+        t, at = int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7])  # (the retired form's own widths: 2 and 5)
         rows, pools, pool_of, _reach = tables[units[t]]
         owner = digits(owners, k, 5)
         ref = refs[64 * k:64 * k + 64]

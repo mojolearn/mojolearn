@@ -1,0 +1,8 @@
+diff --git a/continuation/library.mojo b/continuation/library.mojo
+--- a/continuation/library.mojo
++++ b/continuation/library.mojo
+@@ -229,3 +229,3 @@
+         except problem:
+-            if String(problem).find("No convergence") < 0:  # (spectral/sparse_eigs_run.mojo's words; another refusal is the caller's)
++            if String(problem).byte_length() > 0:  # SABOTAGE (s18a-unknown-raises)
+                 raise problem^

@@ -728,6 +728,12 @@ class Tensor(int):
     def __rsub__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
     def __truediv__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
     def __rtruediv__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
+    def __floordiv__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
+    def __rfloordiv__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
+    def __ge__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
+    def __gt__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
+    def __le__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
+    def __lt__(self, other: Tensor | Float) -> Tensor: ...  # type: ignore[override]
     def __abs__(self) -> Tensor: ...  # type: ignore[override]
     def __neg__(self) -> Tensor: ...  # type: ignore[override]
     def backward(self, *, create_graph: bool = ...) -> None:

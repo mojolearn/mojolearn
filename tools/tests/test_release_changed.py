@@ -1267,7 +1267,7 @@ def test_index_lanes_reads_the_generated_index(tmp_path):
     index = models / VD.INDEX_NAME
     index.write_bytes(VD.encode("index", "index", [
         ("schema", "1"), ("layout", "1"), ("lanes", "3"), ("estimators", "2"), ("names", "KMeans\nPipeline\nsvd"),
-        ("tables", "a\nb\nc"), ("library", "a\nb\nc"), ("places", "000000001000000200000"),
+        ("tables", "a\nb\nc"), ("library", "a\nb\nc"), ("places", "".join(VD.place_word(t, 0) for t in range(3))),
         ("references", "-" * 192), ("families", "-" * 9), ("owners", "-" * 15), ("quick", "000"),
         ("table_sha", "a %s\nb %s\nc %s" % ("0" * 64, "0" * 64, "0" * 64)), ("fixture_count", "0")]))
     assert R.index_lanes(src) == {"a": ["KMeans"], "b": ["Pipeline"], "c": ["svd"]}

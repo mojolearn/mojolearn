@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_chain_cells.mojo b/optimize/lsq_chain_cells.mojo
+--- a/optimize/lsq_chain_cells.mojo
++++ b/optimize/lsq_chain_cells.mojo
+@@ -428,3 +428,3 @@
+             for c in range(n):  # the neighbour before
+-                acc = _step[W](row[n + c], x[p + left * n + c], acc)
++                acc = _step[W](_zero[W](), x[p + left * n + c], acc)  # SABOTAGE (w1450-coupling-dropped)
+         if right >= 0:

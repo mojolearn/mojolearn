@@ -612,6 +612,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "recsys",
                                         # lane S3: the ensemble Kalman methods
                                         "assimilation",
+                                        # lane S18: integrate's continuation
+                                        "continuation",
                                         # lane S13: integrate's equation systems
                                         "equations",
                                         "streaming",

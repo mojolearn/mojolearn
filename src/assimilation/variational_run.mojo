@@ -9,7 +9,8 @@ observations' rank. 3D-Var is a window of one step. A missing row (a NaN) counts
 
 THE METHOD. At a trajectory the gradient is one adjoint sweep. A step solves the linearized window's quadratic cost by conjugate gradients, whose products
 are a tangent-linear and an adjoint sweep each (Courtier, Thepaut and Hollingsworth 1994, the incremental form); with 'newton' the cost's own second
-derivative, the adjoint sweep differentiated along the tangent's. The step is halved twice at a time until the cost is no higher. A quadratic cost is at
+derivative, the adjoint sweep differentiated along the tangent's. The weak constraint in the state itself is solved by blocks where that costs less
+(assimilation/variational_chain.mojo). The step is halved twice at a time until the cost is no higher. A quadratic cost is at
 its least after one step.
 
 CYCLES. The state that the model makes of one window's last is the background of the next.
@@ -29,6 +30,7 @@ window's record once. State: none. Lifetimes: the column and the sessions belong
 from std.math import ceildiv
 from assimilation.run import EnsembleRoots
 from assimilation.table import EnsembleTable, placed
+from assimilation.variational_chain import VariationalChain, variational_chain_pays
 from assimilation.variational_sweep import (
     K_EXACT, K_FLOOR, K_INNER, K_LESS, K_LEVEL, K_ONE, K_RADIUS, K_TOL, VariationalGround, VariationalSweep, VariationalTask, roots_of, told_count,
 )
@@ -57,6 +59,7 @@ struct VariationalRun(Movable):
     var ground: VariationalGround
     var sweep: VariationalSweep
     var spread: List[VariationalSweep]  # the covariance's, where it is asked
+    var blocks: List[VariationalChain]  # the steps' solves, where they go by blocks (none or one)
     var roots: EnsembleRoots
     var plans: List[UInt64]
     var seen: Int           # the observations as they were given
@@ -143,6 +146,7 @@ struct VariationalRun(Movable):
         var pulls = self.ground.task.pulls
         self.sweep = VariationalSweep(self.ground, W, width)
         self.spread = List[VariationalSweep]()
+        self.blocks = List[VariationalChain]()
         if count > 0:
             self.spread.append(VariationalSweep(self.ground, W * count, width))
         self.plans = List[UInt64]()
@@ -342,6 +346,10 @@ struct VariationalRun(Movable):
         self.sweep.programs(self.ground, self.plans)
         for k in range(len(self.spread)):  # small-loop(none, or the covariance's sweep)
             self.spread[k].programs(self.ground, self.plans)
+        # (here and not with the others: whether a program is replayed is known once it is read)
+        if variational_chain_pays(self.ground, self.sweep.width) and not self.sweep.calls():
+            self.blocks.append(VariationalChain(self.ground, self.sweep))
+            self.blocks[0].columns.programs(self.ground, self.plans)
         self.ground.table.at = self.ground.room.take(ED_LEN * len(self.ground.table.kinds))
         if self.ground.room.total > _MOST_WORDS:
             raise Error("ValueError: " + self.ground.task.where + ": the call holds " + String(self.ground.room.total) + " numbers, more than 8589934592: take "
@@ -399,6 +407,8 @@ struct VariationalRun(Movable):
         self.sweep.begin[C](c, g)
         for k in range(len(self.spread)):  # small-loop(none, or the covariance's sweep)
             self.spread[k].begin[C](c, g)
+        for k in range(len(self.blocks)):  # small-loop(none or one)
+            self.blocks[k].begin[C](c, g, self.sweep, self.ws)
 
     def _rooted[C: WordColumn, ROOT: Int](mut self, mut c: C, x: WordGiven, wide: Bool, size: Int, given: Int, held: Int, to: Int, even: Int, name: String) raises:
         """The root (ROOT 1) or the inverse root of a covariance, given as a matrix or as variances."""
@@ -482,7 +492,10 @@ struct VariationalRun(Movable):
             if step == most or self._count[C](c, self.t_on) == 0:
                 break
             self.ground.table.run(c, self.t_right)
-            self.sweep.solve[C](c, self.ground, self.ground.task.method == VM_NEWTON, K_INNER, self.ground.task.inner)
+            if len(self.blocks) > 0:
+                self.blocks[0].solve[C](c, self.ground, self.sweep)
+            else:
+                self.sweep.solve[C](c, self.ground, self.ground.task.method == VM_NEWTON, K_INNER, self.ground.task.inner)
             c.run[VC_LENGTH](W, 0, 0, 4, QuadArgs(self.ws, self.sweep.cs))
             for length in range(_LENGTHS + 1):  # driver-loop: over the lengths, a quarter of the one before each
                 c.run[VC_MOVE](W * K, 0, 0, 4, QuadArgs(self.tried, self.z, self.sweep.d, K, self.ws))
@@ -638,6 +651,8 @@ struct VariationalRun(Movable):
         self.sweep.close()
         for k in range(len(self.spread)):  # small-loop(none, or the covariance's sweep)
             self.spread[k].close()
+        for k in range(len(self.blocks)):  # small-loop(none or one)
+            self.blocks[k].columns.close()
 
 
 def _evened(mut table: EnsembleTable, to: Int, src: Int, size: Int) -> Int:

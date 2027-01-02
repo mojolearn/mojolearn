@@ -1,0 +1,11 @@
+diff --git a/continuation/library.mojo b/continuation/library.mojo
+--- a/continuation/library.mojo
++++ b/continuation/library.mojo
+@@ -208,5 +208,5 @@
+         call.array(String("b"), b, there, [self.n])
+-        call.setting(String("rtol"), _real(self.asked.rtol))
++        call.setting(String("rtol"), _real(1e-5))  # SABOTAGE (s18a-solves-as-by-default)
+         call.setting(String("restart"), _whole(min(self.asked.restart, self.n)))
+-        call.setting(String("maxiter"), _whole(self.asked.maxiter))
++        call.setting(String("maxiter"), _whole(20))  # SABOTAGE (s18a-solves-as-by-default)
+         var handle = call.run_of(self.gmres)

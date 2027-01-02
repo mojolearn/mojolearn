@@ -364,6 +364,8 @@ pub(crate) static NUMBER_ARRAYS: &[(&std::ffi::CStr, &[&std::ffi::CStr])] = &[
     (c"differentiate.hessian", &[c"initial_step"]),
     (c"differentiate.check_gradient", &[c"initial_step", c"step_direction"]),
     (c"differentiate.difference_vjp", &[c"initial_step"]),
+    (c"pde.finite_volume", &[c"gamma", c"gravity", c"coriolis"]),
+    (c"pde.finite_volume_vjp", &[c"gamma", c"gravity", c"coriolis"]),
 ];
 
 /// Python's `BestArm`: the outputs of `bandits.best` by name.
@@ -431,6 +433,9 @@ pub type PrecisionPlan = crate::Outputs;
 
 /// Python's `Mesh`: the outputs of `fem.create_interval` by name.
 pub type Mesh = crate::Outputs;
+
+/// Python's `RefinedMesh`: the outputs of `fem.refine` by name.
+pub type RefinedMesh = crate::Outputs;
 
 /// Python's `FunctionSpace`: the outputs of `fem.function_space` by name.
 pub type FunctionSpace = crate::Outputs;
@@ -560,6 +565,15 @@ pub type SystemStructure = crate::Outputs;
 
 /// Python's `VariationalResult`: the outputs of `statespace.three_d_var` by name.
 pub type VariationalResult = crate::Outputs;
+
+/// Python's `CoupledResult`: the outputs of `coupling.solve_coupled` by name.
+pub type CoupledResult = crate::Outputs;
+
+/// Python's `FormSolution`: the outputs of `fem.solve` by name.
+pub type FormSolution = crate::Outputs;
+
+/// Python's `FileMesh`: the outputs of `fem.read_mesh` by name.
+pub type FileMesh = crate::Outputs;
 
 #[allow(unused_imports)]
 use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
@@ -17732,7 +17746,7 @@ pub mod dae {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+    /// Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. With reset_steps the last row of reset is applied at the end of every accepted step as well. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
     ///
     /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data), `ts` (data), `interpolants` (data), `y_resets` (data). Optional arguments through [`SolveDae`].
     ///
@@ -17787,10 +17801,12 @@ pub mod dae {
         terminal: impl Into<ArrayRef<'a>> = array(c"terminal", terminal.into());
         /// the array `direction` (F64).
         direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
-        /// The state after an event, as integrate.solve_ivp's: a UserObjective whose program takes t, y and args' numbers at the event and answers n values for each event, in the events' order, then n for event_times (or n for each of them). Its algebraic components may be guesses (default `None`).
+        /// The state after an event, as integrate.solve_ivp's: a UserObjective whose program takes t, y and args' numbers at the event and answers n values for each event, in the events' order, then n for event_times (or n for each of them), and last, with reset_steps, n for the end of every step. Its algebraic components may be guesses (default `None`).
         reset: impl Into<Value> = value(c"reset", reset.into());
         /// the array `event_times` (F64).
         event_times: impl Into<ArrayRef<'a>> = array(c"event_times", event_times.into());
+        /// Take the state to the last row of reset at the end of every step too, as integrate.solve_ivp's: the projection onto its constraints of a system whose index was reduced (integrate.system_program(model, 'projection')). The differential components are then as the row answers them, and the algebraic ones are found again for them (default `False`).
+        reset_steps: bool = value(c"reset_steps", Value::Bool(reset_steps));
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -20551,25 +20567,32 @@ pub mod fem {
     }
     static F_CREATE_MESH: FunctionCell = FunctionCell::new(c"fem.create_mesh");
 
-    /// Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8. The octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. Neighbours meet face to face: no vertex hangs on an edge. In a recording mojolearn.ops Session the new points carry gradients in the points. The new vertices are numbered after the old ones: the middles of the edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. Returns a Mesh. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
+    /// A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points. Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
     ///
-    /// Its outputs: `points` (data), `cells` (data), `facets` (data), `facet_tags` (data), `cell_type` (data). Optional arguments through [`Refine`].
+    /// Its outputs: `points` (data), `cells` (data), `facets` (data), `facet_tags` (data), `cell_type` (data), `parents` (data), `cut_edges` (data). Optional arguments through [`Refine`].
     ///
     /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
     /// - `cells`: The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
     /// - `facets`: The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
     /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
-    /// - `points`: The vertices, (N, dim).
+    /// - `marked`: The cells to cut, a number a cell, (E,): any but 0 marks it, as mark_cells answers them. None: every cell.
+    /// - `points`: The vertices, (N, dim), the old ones first.
     /// - `cells`: The vertices of every cell.
-    /// - `facets`: The vertices of every facet of the boundary.
-    /// - `facet_tags`: A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high.
+    /// - `facets`: The vertices of every facet given, cut, or of every facet of the boundary.
+    /// - `facet_tags`: A whole number a facet: that of the facet it is a part of.
     /// - `cell_type`: The cell's name.
+    /// - `parents`: The cell of the given mesh that each cell is a part of.
+    /// - `cut_edges`: The edges that were halved, (M, 2) old vertices, the lesser first: the middle of row k is the point N + k, N the old points.
     pub fn refine<'a>(points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> Refine<'a> { call_of!(Refine, array(c"points", points.into()), array(c"cells", cells.into())) }
     call_builder! { refine => Refine<'a>, F_REFINE [call] [call_in Session function];
         /// the array `facets` (I32).
         facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
         /// the array `facet_tags` (I32).
         facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// the array `marked` (I32).
+        marked: impl Into<ArrayRef<'a>> = array(c"marked", marked.into());
+        /// With marked, the edge a cell is halved at first: 'longest', of equal ones the one whose vertices come first, for triangles and tetrahedra; 'newest', of a triangle the one opposite its first vertex, and the answer lists a cell's newest vertex first, so that the next call goes on (newest-vertex bisection, whose cells have at most four shapes for each of the first mesh) (default `'longest'`).
+        edge: &str = value(c"edge", Value::Text(edge.to_owned()));
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
@@ -20577,20 +20600,21 @@ pub mod fem {
     }
     static F_REFINE: FunctionCell = FunctionCell::new(c"fem.refine");
 
-    /// The Lagrange element of a degree on a mesh: P1 or P2 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own; dof_points (nodes, dim), every node's coordinates; num_dofs. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.
+    /// The Lagrange element of a degree on a mesh: P1, P2 or P3 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own, or (degree 3) the two thirds of each edge, the one near the edge's first vertex first, a tetrahedron's faces' middles and a triangle's own; dof_points (nodes, dim), every node's coordinates; num_dofs; dof_cells, the first cell that holds each node. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.
     ///
-    /// Its outputs: `dofmap` (data), `dof_points` (data), `num_dofs` (data). Optional arguments through [`FunctionSpace`].
+    /// Its outputs: `dofmap` (data), `dof_points` (data), `num_dofs` (data), `dof_cells` (data). Optional arguments through [`FunctionSpace`].
     ///
     /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
     /// - `cells`: The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
     /// - `dofmap`: The nodes of every cell, (E, nodes a cell).
     /// - `dof_points`: The nodes' coordinates, (nodes, dim).
     /// - `num_dofs`: The nodes.
+    /// - `dof_cells`: The least cell that holds each node, (nodes,); -1 for a point that is no cell's vertex. With parents of a refined mesh, parents\[dof_cells\] are the cells of the coarse mesh that evaluate reads the solution in.
     pub fn function_space<'a>(points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> FunctionSpace<'a> { call_of!(FunctionSpace, array(c"points", points.into()), array(c"cells", cells.into())) }
     call_builder! { function_space => FunctionSpace<'a>, F_FUNCTION_SPACE [call] [call_in Session function];
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (default `1`).
+        /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20617,7 +20641,7 @@ pub mod fem {
         tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (default `1`).
+        /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
         /// the array `dofmap` (I32).
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
@@ -20658,7 +20682,7 @@ pub mod fem {
     call_builder! { tabulate => Tabulate<'a>, F_TABULATE [call] [call_in Session function];
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (default `1`).
+        /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20691,7 +20715,7 @@ pub mod fem {
     call_builder! { assemble_matrix => AssembleMatrix<'a>, F_ASSEMBLE_MATRIX [call] [call_in Session function];
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (default `1`).
+        /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
         /// the array `dofmap` (I32).
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
@@ -20738,7 +20762,7 @@ pub mod fem {
     call_builder! { assemble_vector => AssembleVector<'a>, F_ASSEMBLE_VECTOR [call] [call_in Session function];
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (default `1`).
+        /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
         /// the array `dofmap` (I32).
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
@@ -20784,7 +20808,7 @@ pub mod fem {
     call_builder! { assemble_operator => AssembleOperator<'a>, F_ASSEMBLE_OPERATOR [call] [call_in Session function];
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (default `1`).
+        /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
         /// the array `dofmap` (I32).
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
@@ -20838,7 +20862,7 @@ pub mod fem {
     call_builder! { assemble_vjp => AssembleVjp<'a>, F_ASSEMBLE_VJP [call] [call_in Session function];
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) (default `1`).
+        /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
         /// the array `dofmap` (I32).
         dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
@@ -20887,6 +20911,608 @@ pub mod fem {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_DIRICHLET_BC: FunctionCell = FunctionCell::new(c"fem.dirichlet_bc");
+
+    /// The residual of a weak form, linear or not, on a mesh: R_i is the integral of f0(x, u, grad u) . v + f1(x, u, grad u) : grad v for the test function v of unknown i, u the finite element function whose numbers are given. The form is stated by the coefficients of v and grad v, as saved programs: over the cells (program), over tagged facets of the boundary (boundary_program) and over the facets between cells (interior_program); every first-order weak form is such a sum, because it is linear in v. u may have several components (block_size) or several fields of different degrees (spaces). The points are evaluated on the device, a cell or a facet a thread, and the numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session R carries gradients in u, fields, args, points and geometry. Raises ValueError for a cell of no or of negative volume and for a program whose inputs or answers do not fit. Example: with a program that answers [0, u du/dx] on the one interval [0, 1], u = [1, 3] has the flux u u' = 2 u, whose mean is 4: R = [-4, 4].
+    ///
+    /// Its outputs: `R` (data). Optional arguments through [`AssembleResidual`].
+    ///
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `fields`: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m) a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its functions: a material, a load, the solution of the last time step.
+    /// - `args`: The numbers of the programs' last inputs, the same for every program of the call.
+    /// - `facets`: The vertices of facets of the boundary, a row a facet, as create_mesh and the generators answer them: where boundary_program is integrated.
+    /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `R`: The residual, one number an unknown.
+    pub fn assemble_residual<'a>(u: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> AssembleResidual<'a> { call_of!(AssembleResidual, array(c"u", u.into()), array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { assemble_residual => AssembleResidual<'a>, F_ASSEMBLE_RESIDUAL [call] [call_in Session function];
+        /// The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells (default `None`).
+        program: impl Into<Value> = value(c"program", program.into());
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (default `'Lagrange'`).
+        element: &str = value(c"element", Value::Text(element.to_owned()));
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `fields` (F32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes (default `None`).
+        fields_on: Option<&str> = value(c"fields_on", match fields_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g (default `None`).
+        boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// The facets that count: those whose number in facet_tags is this one. None: every facet given (default `None`).
+        tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
+        /// The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first (default `None`).
+        interior_program: impl Into<Value> = value(c"interior_program", interior_program.into());
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more (default `None`).
+        quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ASSEMBLE_RESIDUAL: FunctionCell = FunctionCell::new(c"fem.assemble_residual");
+
+    /// The derivative of assemble_residual's R in u, a csr SparseMatrix of float32: entry (i, j) is dR_i / du_j. No derivative is written by hand: the slopes of f0 and f1 in u and grad u are the programs' own, one tangent sweep a number, exact but for rounding, and the sparse matrix is assembled from them in the pattern of the mesh (an entry for every two unknowns that share a cell, and with interior_program for every two of neighbouring cells; zeros kept). The arguments are assemble_residual's. It is what a Newton step solves with; of a linear form it is the form's matrix, whatever u. Example: for the program [0, u du/dx] on the one interval [0, 1] at u = [1, 3] it is [[1, -3], [-1, 3]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`AssembleJacobian`].
+    ///
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `fields`: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m) a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its functions: a material, a load, the solution of the last time step.
+    /// - `args`: The numbers of the programs' last inputs, the same for every program of the call.
+    /// - `facets`: The vertices of facets of the boundary, a row a facet, as create_mesh and the generators answer them: where boundary_program is integrated.
+    /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `format`: 'csr'.
+    /// - `shape`: The rows and the columns: the unknowns, twice.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values, (nnz,).
+    /// - `indices`: The column of each entry, ascending in a row.
+    /// - `indptr`: Where each row's entries start, and the end.
+    /// - `row`: Not of a csr matrix.
+    /// - `col`: Not of a csr matrix.
+    /// - `offsets`: Not of a csr matrix.
+    pub fn assemble_jacobian<'a>(u: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> AssembleJacobian<'a> { call_of!(AssembleJacobian, array(c"u", u.into()), array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { assemble_jacobian => AssembleJacobian<'a>, F_ASSEMBLE_JACOBIAN [call] [call_in Session function];
+        /// The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells (default `None`).
+        program: impl Into<Value> = value(c"program", program.into());
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (default `'Lagrange'`).
+        element: &str = value(c"element", Value::Text(element.to_owned()));
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `fields` (F32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes (default `None`).
+        fields_on: Option<&str> = value(c"fields_on", match fields_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g (default `None`).
+        boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// The facets that count: those whose number in facet_tags is this one. None: every facet given (default `None`).
+        tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
+        /// The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first (default `None`).
+        interior_program: impl Into<Value> = value(c"interior_program", interior_program.into());
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more (default `None`).
+        quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ASSEMBLE_JACOBIAN: FunctionCell = FunctionCell::new(c"fem.assemble_jacobian");
+
+    /// The product of assemble_jacobian's matrix with a vector v, and no matrix made: v is taken to every point as u is, the programs are differentiated once along (v, grad v), and the result is assembled as the residual. Its cost is about two residuals, its memory the vectors'. The arguments are assemble_residual's, and v. In a recording mojolearn.ops Session jv carries its gradient in v. Example: for the program [0, u du/dx] on the one interval [0, 1] at u = [1, 3] and v = [1, 1] it is [-2, 2].
+    ///
+    /// Its outputs: `jv` (data). Optional arguments through [`ResidualJvp`].
+    ///
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `v`: The vector, one number an unknown.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `fields`: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m) a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its functions: a material, a load, the solution of the last time step.
+    /// - `args`: The numbers of the programs' last inputs, the same for every program of the call.
+    /// - `facets`: The vertices of facets of the boundary, a row a facet, as create_mesh and the generators answer them: where boundary_program is integrated.
+    /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `jv`: The product, one number an unknown.
+    pub fn residual_jvp<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> ResidualJvp<'a> { call_of!(ResidualJvp, array(c"u", u.into()), array(c"v", v.into()), array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { residual_jvp => ResidualJvp<'a>, F_RESIDUAL_JVP [call] [call_in Session function];
+        /// The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells (default `None`).
+        program: impl Into<Value> = value(c"program", program.into());
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (default `'Lagrange'`).
+        element: &str = value(c"element", Value::Text(element.to_owned()));
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `fields` (F32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes (default `None`).
+        fields_on: Option<&str> = value(c"fields_on", match fields_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g (default `None`).
+        boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// The facets that count: those whose number in facet_tags is this one. None: every facet given (default `None`).
+        tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
+        /// The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first (default `None`).
+        interior_program: impl Into<Value> = value(c"interior_program", interior_program.into());
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more (default `None`).
+        quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_RESIDUAL_JVP: FunctionCell = FunctionCell::new(c"fem.residual_jvp");
+
+    /// The gradient of the number grad . R, R assemble_residual's answer, in everything R was made from: in u it is the product of the transposed Jacobian with grad, and no matrix is made; in fields, args and the points it is what a sensitivity or an adjoint solve needs. One reverse sweep of the programs a point. It is what a recording Session's backward calls for a recorded residual. The arguments are assemble_residual's, and grad. Returns the gradients in u, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. With geometry given the curved nodes take the mesh's gradient and points is one 0. Example: for the program [0, a u du/dx] with args a = 1 on the one interval [0, 1] at u = [1, 3] and grad = [0, 1], the number is a (u1^2 - u0^2) / 2: u's gradient is [-1, 3] and args' is [4].
+    ///
+    /// Its outputs: `u` (data), `fields` (data), `args` (data), `points` (data), `geometry` (data). Optional arguments through [`ResidualVjp`].
+    ///
+    /// - `grad`: The gradient in the answer that is taken back, one number an unknown.
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `fields`: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m) a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its functions: a material, a load, the solution of the last time step.
+    /// - `args`: The numbers of the programs' last inputs, the same for every program of the call.
+    /// - `facets`: The vertices of facets of the boundary, a row a facet, as create_mesh and the generators answer them: where boundary_program is integrated.
+    /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `u`: The gradient in u, of its shape: the transposed Jacobian times grad.
+    /// - `fields`: The gradient in fields, of its shape; \[0\] where none was given.
+    /// - `args`: The gradient in args, likewise.
+    /// - `points`: The gradient in the vertices' coordinates, of points' shape; \[0\] with geometry given.
+    /// - `geometry`: The gradient in geometry, likewise.
+    pub fn residual_vjp<'a>(grad: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> ResidualVjp<'a> { call_of!(ResidualVjp, array(c"grad", grad.into()), array(c"u", u.into()), array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { residual_vjp => ResidualVjp<'a>, F_RESIDUAL_VJP [call] [call_in Session function];
+        /// The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells (default `None`).
+        program: impl Into<Value> = value(c"program", program.into());
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (default `'Lagrange'`).
+        element: &str = value(c"element", Value::Text(element.to_owned()));
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `fields` (F32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes (default `None`).
+        fields_on: Option<&str> = value(c"fields_on", match fields_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g (default `None`).
+        boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// The facets that count: those whose number in facet_tags is this one. None: every facet given (default `None`).
+        tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
+        /// The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first (default `None`).
+        interior_program: impl Into<Value> = value(c"interior_program", interior_program.into());
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more (default `None`).
+        quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_RESIDUAL_VJP: FunctionCell = FunctionCell::new(c"fem.residual_vjp");
+
+    /// The finite element solution of a weak form, linear or not: the u for which assemble_residual's R is 0 at every unknown but those of dofs, which are held at values. Newton's method with the Jacobian of assemble_jacobian, whose steps are halved until the residual falls. Every linear system is the library's: by default the Jacobian is factored, its structure analysed once; 'gmres', 'bicgstab', 'cg' and 'minres' ask only for its products (residual_jvp) and make no matrix but a preconditioner's. A linear form is solved by one step, and a second one that confirms it. A step of a time-dependent equation is a solve whose form reads the last solution as a given field: (u - u_old) / dt is then a term of f0. Returns a result with u, residual_norm, nit (Newton's steps), success and message; without success u is the best iterate. In a recording mojolearn.ops Session u carries gradients in values, fields, args, points and geometry, by one transposed solve (solve_vjp), whatever the steps were; of a solve without success a backward is refused. Example: with a program that answers [-args, du/dx] on create_interval(2) and both ends held at 0, args = 8 gives u'' = -8, whose value in the middle is 1.
+    ///
+    /// Its outputs: `u` (data), `residual_norm` (data), `nit` (data), `success` (data), `message` (data). Optional arguments through [`Solve`].
+    ///
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `dofs`: The unknowns to hold, each once, as locate_dofs answers them for a field; those of a mixed space's later fields lie behind the unknowns of the fields before. None holds none.
+    /// - `values`: What the unknowns of dofs are held at: one number for all of them, or one each. None is 0.
+    /// - `u`: Where Newton's method starts, one number an unknown: the last time step, the solution of a neighbouring problem. None is 0. The held unknowns take their values first.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `fields`: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m) a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its functions: a material, a load, the solution of the last time step.
+    /// - `args`: The numbers of the programs' last inputs, the same for every program of the call.
+    /// - `facets`: The vertices of facets of the boundary, a row a facet, as create_mesh and the generators answer them: where boundary_program is integrated.
+    /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `u`: The solution, one number an unknown.
+    /// - `residual_norm`: The 2-norm of the residual over the unknowns that are not held.
+    /// - `nit`: Newton's steps.
+    /// - `success`: Whether one of the bounds was met.
+    /// - `message`: Why the iteration ended.
+    pub fn solve<'a>(points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> Solve<'a> { call_of!(Solve, array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { solve => Solve<'a>, F_SOLVE [call] [call_in Session function];
+        /// The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells (default `None`).
+        program: impl Into<Value> = value(c"program", program.into());
+        /// the array `dofs` (I32).
+        dofs: impl Into<ArrayRef<'a>> = array(c"dofs", dofs.into());
+        /// the array `values` (F32).
+        values: impl Into<ArrayRef<'a>> = array(c"values", values.into());
+        /// the array `u` (F32).
+        u: impl Into<ArrayRef<'a>> = array(c"u", u.into());
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (default `'Lagrange'`).
+        element: &str = value(c"element", Value::Text(element.to_owned()));
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `fields` (F32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes (default `None`).
+        fields_on: Option<&str> = value(c"fields_on", match fields_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g (default `None`).
+        boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// The facets that count: those whose number in facet_tags is this one. None: every facet given (default `None`).
+        tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
+        /// The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first (default `None`).
+        interior_program: impl Into<Value> = value(c"interior_program", interior_program.into());
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more (default `None`).
+        quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// How a step's system is solved: 'sparse' assembles the Jacobian and factors it in float64; the others iterate on its products, made by the programs' derivatives without a matrix. 'cg' needs a symmetric positive definite Jacobian, 'minres' a symmetric one, as the named solvers of sparse.linalg do (default `'sparse'`).
+        linear_solver: &str = value(c"linear_solver", Value::Text(linear_solver.to_owned()));
+        /// What an iteration is preconditioned by: 'jacobi', the inverse of the Jacobian's diagonal; 'ilu', an incomplete factorization of it assembled; 'sparse', a complete one, of use with preconditioner_program (default `None`).
+        preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// A second form over the cells, of program's inputs and answers, whose Jacobian is assembled and used by preconditioner in the place of the first's. Of a mixed space it is where the blocks are stated: for Stokes' equations [[0, grad u], [p, 0]], the velocity's Laplacian and the pressure's mass matrix, with 'minres' and preconditioner='sparse' (default `None`).
+        preconditioner_program: impl Into<Value> = value(c"preconditioner_program", preconditioner_program.into());
+        /// The residual's 2-norm at the end, in parts of its norm at the start (default `1e-06`).
+        rtol: f64 = value(c"rtol", Value::Float(rtol));
+        /// The same norm in absolute terms: the iteration ends at the larger of the two bounds (default `0.0`).
+        atol: f64 = value(c"atol", Value::Float(atol));
+        /// It ends too where a whole Newton step is at most this part of u: u is float32, and below about 1e-7 a step is rounding (default `1e-06`).
+        xtol: f64 = value(c"xtol", Value::Float(xtol));
+        /// The most Newton steps (default `50`).
+        maxiter: i64 = value(c"maxiter", Value::Int(maxiter));
+        /// The relative residual an iteration ends at, as rtol of sparse.linalg's solvers; not read by 'sparse' (default `1e-05`).
+        linear_rtol: f64 = value(c"linear_rtol", Value::Float(linear_rtol));
+        /// The most iterations of one linear system ('gmres' starts again every 50); not read by 'sparse' (default `1000`).
+        linear_maxiter: i64 = value(c"linear_maxiter", Value::Int(linear_maxiter));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVE: FunctionCell = FunctionCell::new(c"fem.solve");
+
+    /// The gradient of a number L of a solution in everything the solution was made from, given u and dL/du: the adjoint method. One linear system with the transposed Jacobian at u, solved as solve's steps are (a factorization, or an iteration on transposed products that makes no matrix), and one reverse sweep of the form; no step of Newton's method is run again or kept. It is what a recording Session's backward calls for a recorded solve. The arguments are solve's, with u the solution and grad = dL/du. u must be a solution, one that solve answered with success: the gradient is that of R(u) = 0, and at another u it is the gradient of nothing; assemble_residual says how far from 0 R is. Returns the gradients in values, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. Raises RuntimeError where the linear iteration does not reach linear_rtol. Example: for solve's example the middle value is args / 8: with grad = [0, 1, 0] args' gradient is [0.125].
+    ///
+    /// Its outputs: `values` (data), `fields` (data), `args` (data), `points` (data), `geometry` (data). Optional arguments through [`SolveVjp`].
+    ///
+    /// - `grad`: The gradient in the answer that is taken back, one number an unknown.
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `dofs`: The unknowns to hold, each once, as locate_dofs answers them for a field; those of a mixed space's later fields lie behind the unknowns of the fields before. None holds none.
+    /// - `values`: What the unknowns of dofs are held at: one number for all of them, or one each. None is 0.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `fields`: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m) a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its functions: a material, a load, the solution of the last time step.
+    /// - `args`: The numbers of the programs' last inputs, the same for every program of the call.
+    /// - `facets`: The vertices of facets of the boundary, a row a facet, as create_mesh and the generators answer them: where boundary_program is integrated.
+    /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `values`: The gradient in values, of its shape; \[0\] where none were given.
+    /// - `fields`: The gradient in fields, likewise.
+    /// - `args`: The gradient in args, likewise.
+    /// - `points`: The gradient in the vertices' coordinates, of points' shape; \[0\] with geometry given.
+    /// - `geometry`: The gradient in geometry, likewise.
+    pub fn solve_vjp<'a>(grad: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> SolveVjp<'a> { call_of!(SolveVjp, array(c"grad", grad.into()), array(c"u", u.into()), array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { solve_vjp => SolveVjp<'a>, F_SOLVE_VJP [call] [call_in Session function];
+        /// The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells (default `None`).
+        program: impl Into<Value> = value(c"program", program.into());
+        /// the array `dofs` (I32).
+        dofs: impl Into<ArrayRef<'a>> = array(c"dofs", dofs.into());
+        /// the array `values` (F32).
+        values: impl Into<ArrayRef<'a>> = array(c"values", values.into());
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (default `'Lagrange'`).
+        element: &str = value(c"element", Value::Text(element.to_owned()));
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `fields` (F32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes (default `None`).
+        fields_on: Option<&str> = value(c"fields_on", match fields_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g (default `None`).
+        boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// The facets that count: those whose number in facet_tags is this one. None: every facet given (default `None`).
+        tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
+        /// The form over every facet between two cells, for a discontinuous Galerkin method or a penalty on jumps: its program takes the point, u and grad u on the + side, u and grad u on the - side, the unit normal out of the + side, the lesser of the two heights over the facet, the given fields on the + side and on the - side, and args; it answers the coefficients of the + side's test function, C rows as program's, and then those of the - side's. The + side is the cell listed first (default `None`).
+        interior_program: impl Into<Value> = value(c"interior_program", interior_program.into());
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more (default `None`).
+        quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// How a step's system is solved: 'sparse' assembles the Jacobian and factors it in float64; the others iterate on its products, made by the programs' derivatives without a matrix. 'cg' needs a symmetric positive definite Jacobian, 'minres' a symmetric one, as the named solvers of sparse.linalg do (default `'sparse'`).
+        linear_solver: &str = value(c"linear_solver", Value::Text(linear_solver.to_owned()));
+        /// What an iteration is preconditioned by: 'jacobi', the inverse of the Jacobian's diagonal; 'ilu', an incomplete factorization of it assembled; 'sparse', a complete one, of use with preconditioner_program (default `None`).
+        preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// A second form over the cells, of program's inputs and answers, whose Jacobian is assembled and used by preconditioner in the place of the first's. Of a mixed space it is where the blocks are stated: for Stokes' equations [[0, grad u], [p, 0]], the velocity's Laplacian and the pressure's mass matrix, with 'minres' and preconditioner='sparse' (default `None`).
+        preconditioner_program: impl Into<Value> = value(c"preconditioner_program", preconditioner_program.into());
+        /// The relative residual an iteration ends at, as rtol of sparse.linalg's solvers; not read by 'sparse' (default `1e-05`).
+        linear_rtol: f64 = value(c"linear_rtol", Value::Float(linear_rtol));
+        /// The most iterations of one linear system ('gmres' starts again every 50); not read by 'sparse' (default `1000`).
+        linear_maxiter: i64 = value(c"linear_maxiter", Value::Int(linear_maxiter));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVE_VJP: FunctionCell = FunctionCell::new(c"fem.solve_vjp");
+
+    /// Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
+    ///
+    /// Its outputs: `eta` (data), `total` (data). Optional arguments through [`EstimateError`].
+    ///
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `fields`: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m) a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its functions: a material, a load, the solution of the last time step.
+    /// - `args`: The numbers of the programs' last inputs, the same for every program of the call.
+    /// - `facets`: The vertices of facets of the boundary, a row a facet, as create_mesh and the generators answer them: where boundary_program is integrated.
+    /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `eta`: The indicator of every cell, (E,).
+    /// - `total`: The square root of the sum of their squares.
+    pub fn estimate_error<'a>(u: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> EstimateError<'a> { call_of!(EstimateError, array(c"u", u.into()), array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { estimate_error => EstimateError<'a>, F_ESTIMATE_ERROR [call] [call_in Session function];
+        /// The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells (default `None`).
+        program: impl Into<Value> = value(c"program", program.into());
+        /// 'residual', from the equation's residual in the cells and on their facets, or 'recovery', from an averaged gradient (default `'residual'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `fields` (F32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes (default `None`).
+        fields_on: Option<&str> = value(c"fields_on", match fields_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g (default `None`).
+        boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// The facets that count: those whose number in facet_tags is this one. None: every facet given (default `None`).
+        tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more (default `None`).
+        quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ESTIMATE_ERROR: FunctionCell = FunctionCell::new(c"fem.estimate_error");
+
+    /// The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken, however small; a cell without one never is. It reads the sizes of eta alone. fem.refine takes the answer as marked. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0].
+    ///
+    /// Its outputs: `marked` (data). Optional arguments through [`MarkCells`].
+    ///
+    /// - `eta`: An error a cell, (E,), as estimate_error answers it.
+    /// - `marked`: 1 for a cell to cut and 0 for the others, (E,).
+    pub fn mark_cells<'a>(eta: impl Into<ArrayRef<'a>>) -> MarkCells<'a> { call_of!(MarkCells, array(c"eta", eta.into())) }
+    call_builder! { mark_cells => MarkCells<'a>, F_MARK_CELLS [call] [call_in Session function];
+        /// The part of the squared error the chosen cells hold, above 0 and up to 1 (default `0.5`).
+        theta: f64 = value(c"theta", Value::Float(theta));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MARK_CELLS: FunctionCell = FunctionCell::new(c"fem.mark_cells");
+
+    /// A finite element function at any places, given the cell that each lies in: its values and its gradients. The place inside the cell is found by inverting the cell's map, exactly on straight simplices and parallelograms and by Newton's method on the others; a place outside its cell is taken on the cell's polynomial, and is refused where a cell that is neither ends before it. On a curve or a surface the place is the nearest one on the cell, and the gradients are those of a place that lies on it. It is also how a solution goes to a refined mesh: evaluated at the nodes of the new space, each in the cell of the old mesh that its cell came from, x = space.dof_points and x_cells = mesh.parents[space.dof_cells], the values are the same function's unknowns there. The space's arguments (degree, block_size, spaces, element, dofmap, geometry) are assemble_residual's. In a recording mojolearn.ops Session values carries gradients in u, x, points and geometry. Example: u = [0, 1, 0] on create_interval(2) is 0.5 with the gradient 2 at x = 0.25 in cell 0.
+    ///
+    /// Its outputs: `values` (data), `gradients` (data). Optional arguments through [`Evaluate`].
+    ///
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `x`: The places, (P, dim); (P,) on a line.
+    /// - `x_cells`: The cell each place lies in, (P,).
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `values`: u there, (P, components).
+    /// - `gradients`: grad u there, (P, components, dim).
+    pub fn evaluate<'a>(u: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, x_cells: impl Into<ArrayRef<'a>>) -> Evaluate<'a> { call_of!(Evaluate, array(c"u", u.into()), array(c"points", points.into()), array(c"cells", cells.into()), array(c"x", x.into()), array(c"x_cells", x_cells.into())) }
+    call_builder! { evaluate => Evaluate<'a>, F_EVALUATE [call] [call_in Session function];
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (default `'Lagrange'`).
+        element: &str = value(c"element", Value::Text(element.to_owned()));
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_EVALUATE: FunctionCell = FunctionCell::new(c"fem.evaluate");
+
+    /// The gradient of the number grad . values, values evaluate's first answer, in u, in the places and in the mesh: what a recording Session's backward calls for a recorded evaluate. The arguments are evaluate's, and grad. Returns the gradients in u, x, points and geometry, each of the shape of what was given; with geometry given points is one 0, and without it geometry. Example: for evaluate's example and grad = [1], u's gradient is [0.5, 0.5, 0], x' is [2], and points' is [-1, -1, 0]: the function moves with its mesh.
+    ///
+    /// Its outputs: `u` (data), `x` (data), `points` (data), `geometry` (data). Optional arguments through [`EvaluateVjp`].
+    ///
+    /// - `grad`: The gradient in values, one number for each of them.
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `x`: The places, as in evaluate.
+    /// - `x_cells`: Their cells.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `u`: The gradient in u, of its shape.
+    /// - `x`: The gradient in the places, of x' shape: grad times the gradients of u.
+    /// - `points`: The gradient in the vertices' coordinates, of points' shape; \[0\] with geometry given.
+    /// - `geometry`: The gradient in geometry, of its shape; \[0\] where none was given.
+    pub fn evaluate_vjp<'a>(grad: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, x_cells: impl Into<ArrayRef<'a>>) -> EvaluateVjp<'a> { call_of!(EvaluateVjp, array(c"grad", grad.into()), array(c"u", u.into()), array(c"points", points.into()), array(c"cells", cells.into()), array(c"x", x.into()), array(c"x_cells", x_cells.into())) }
+    call_builder! { evaluate_vjp => EvaluateVjp<'a>, F_EVALUATE_VJP [call] [call_in Session function];
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together (default `'Lagrange'`).
+        element: &str = value(c"element", Value::Text(element.to_owned()));
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `geometry` (F32).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_EVALUATE_VJP: FunctionCell = FunctionCell::new(c"fem.evaluate_vjp");
+
+    /// A mesh from a file: Gmsh's .msh, versions 2 and 4.1 in ASCII, or a legacy VTK file of an unstructured grid in ASCII, whichever the file's first words say. The cells of the highest dimension are the mesh's, all of one shape; the cells one dimension lower are its facets, and the number of each is the first physical group it belongs to (Gmsh) or its number in the cells' array 'tags' (VTK), 0 where the file names none. Where the file marks no facets the boundary is answered, tagged 1, as create_mesh does. Points that no cell has as a vertex are left out; a coordinate that is 0 everywhere and that the cells do not need is dropped, so a flat mesh has two. Cells of order 2, with a node in every middle, give their vertices as cells and the places of all nodes as geometry, what the functions of a form take for curved cells. A file that breaks its format is refused with the line. Returns a FileMesh. Example: mesh = read_mesh('plate.msh'), then locate_dofs(mesh.points, mesh.cells, mesh.facets, mesh.facet_tags, 7) for Physical Curve 7.
+    ///
+    /// Its outputs: `points` (data), `cells` (data), `facets` (data), `facet_tags` (data), `cell_type` (data), `cell_tags` (data), `geometry` (data). Optional arguments through [`ReadMesh`].
+    ///
+    /// - `content`: The file's bytes, in the place of a path.
+    /// - `points`: The vertices, (N, dim), in the file's order.
+    /// - `cells`: The vertices of every cell, in this library's order.
+    /// - `facets`: The vertices of every facet the file marks, or of the boundary.
+    /// - `facet_tags`: The number of each facet's group.
+    /// - `cell_type`: The cell's name.
+    /// - `cell_tags`: The number of each cell's group: a material, by which a coefficient a cell is chosen.
+    /// - `geometry`: Of cells of order 2 where the nodes of the element of degree 2 stand, (nodes, dim), in function_space's order. None of straight cells.
+    pub fn read_mesh<'a>() -> ReadMesh<'a> { call_of!(ReadMesh) }
+    call_builder! { read_mesh => ReadMesh<'a>, F_READ_MESH [call] [call_in Session function];
+        /// The file's path; None where content is given (default `None`).
+        source: Option<&str> = value(c"source", match source { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `content` (U8).
+        content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_READ_MESH: FunctionCell = FunctionCell::new(c"fem.read_mesh");
+
+    /// A mesh into a file that Gmsh or ParaView opens: Gmsh's .msh, version 2.2, or the legacy VTK format, both in ASCII. The facets given are written beside the cells with their numbers, the cells with cell_tags, a solution at the vertices as point_data and a number or a row a cell as cell_data. A float32 is written in the fewest digits that read back as it, so read_mesh answers the same mesh. A solution of degree 2 or 3 is given by its first N numbers, those of the vertices, or on a refined mesh. Returns None, or the file's bytes where target is None. Example: write_mesh('plate.vtk', mesh.points, mesh.cells, point_data=u).
+    ///
+    /// Its outputs: `content` (data). Optional arguments through [`WriteMesh`].
+    ///
+    /// - `points`: The vertices' coordinates, (N, dim).
+    /// - `cells`: The vertices of every cell.
+    /// - `facets`: The vertices of facets to write beside the cells. None writes none.
+    /// - `facet_tags`: A number a facet. None is 0.
+    /// - `cell_tags`: A number a cell. None is 0.
+    /// - `point_data`: A number a vertex, (N,), or a row, (N, C): an array named point_data in the file. A .msh file holds rows of 1, 3 or 9.
+    /// - `cell_data`: The same a cell, (E,) or (E, C), as estimate_error's eta; in a .vtk file the rows of facets are 0.
+    /// - `content`: The file's bytes, where target is None.
+    pub fn write_mesh<'a>(points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> WriteMesh<'a> { call_of!(WriteMesh, array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { write_mesh => WriteMesh<'a>, F_WRITE_MESH [call] [call_in Session function];
+        /// The path of the file to write; None answers its bytes (default `None`).
+        target: Option<&str> = value(c"target", match target { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// the array `cell_tags` (I32).
+        cell_tags: impl Into<ArrayRef<'a>> = array(c"cell_tags", cell_tags.into());
+        /// the array `point_data` (F32).
+        point_data: impl Into<ArrayRef<'a>> = array(c"point_data", point_data.into());
+        /// the array `cell_data` (F32).
+        cell_data: impl Into<ArrayRef<'a>> = array(c"cell_data", cell_data.into());
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// 'msh' or 'vtk'. None reads it from target's end (default `None`).
+        format: Option<&str> = value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_WRITE_MESH: FunctionCell = FunctionCell::new(c"fem.write_mesh");
 
 }
 
@@ -23536,7 +24162,7 @@ pub mod integrate {
     }
     static F_SIMPSON: FunctionCell = FunctionCell::new(c"integrate.simpson");
 
-    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. With reset_steps the last row of reset is applied at the end of every accepted step as well, a projection onto what the equations keep: a pendulum in x and y keeps its length to rounding over any time. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
     ///
     /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data), `ts` (data), `interpolants` (data), `y_resets` (data). Optional arguments through [`SolveIvp`].
     ///
@@ -23602,11 +24228,13 @@ pub mod integrate {
         terminal: impl Into<ArrayRef<'a>> = array(c"terminal", terminal.into());
         /// the array `direction` (F64).
         direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
-        /// The state after an event: a UserObjective whose program takes what fun's takes, at the event's time and state, and answers n values for each event, in the events' order, then n for event_times (or n for each of them). An event that changes nothing answers y itself (default `None`).
+        /// The state after an event: a UserObjective whose program takes what fun's takes, at the event's time and state, and answers n values for each event, in the events' order, then n for event_times (or n for each of them), and last, with reset_steps, n for the end of every step. An event that changes nothing answers y itself (default `None`).
         reset: impl Into<Value> = value(c"reset", reset.into());
         /// the array `event_times` (F64).
         event_times: impl Into<ArrayRef<'a>> = array(c"event_times", event_times.into());
-        /// How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23', 'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one integration between two answered times; the gradient is then that of the exact solution, accurate to those tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a longer one is refused in backward, which then names 'continuous'. With events every method has the continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's value. With reset or event_times the gradient crosses each event by the transpose of its saltation matrix, the derivative of the reset and of the event's own time; y_resets and event_times have gradients too, and so has a batch of initial states, each across its own events (one backward integration a state between two of its times). y is then asked at t_eval: the solver's own steps move with the events, and have none. An event that only touches 0 is refused in backward. A solve with linear, mass, M, fun_implicit, linear_solver, preconditioner or a sparse jac_sparsity has solve_ivp_vjp's continuous adjoint, and 'discrete' is refused for it. This library's own keyword; SciPy has none (default `None`).
+        /// Take the state to the last row of reset at the end of every step the solver accepts too, before the next one begins: a projection onto what the equations keep and the steps lose, a constraint, an energy, the length of a rotation. Nothing of the method begins anew, so the steps and their order stay, and no evaluation of fun is added. It applies behind an event's reset as well and to each state answered at t_eval; y0 is taken as it is given, and it is no event: t_events and y_resets hold nothing of it. The row answers a state that already meets the constraint as it is (default `False`).
+        reset_steps: bool = value(c"reset_steps", Value::Bool(reset_steps));
+        /// How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23', 'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one integration between two answered times; the gradient is then that of the exact solution, accurate to those tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a longer one is refused in backward, which then names 'continuous'. With events every method has the continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's value. With reset or event_times the gradient crosses each event by the transpose of its saltation matrix, the derivative of the reset and of the event's own time; y_resets and event_times have gradients too, and so has a batch of initial states, each across its own events (one backward integration a state between two of its times). With reset_steps the gradient is that of the flow on the set that the projection keeps: what of y0 points off the set, and how the set moves with args, goes through the projection's derivative at t0. y is then asked at t_eval: the solver's own steps move with the events, and have none. An event that only touches 0 is refused in backward. A solve with linear, mass, M, fun_implicit, linear_solver, preconditioner or a sparse jac_sparsity has solve_ivp_vjp's continuous adjoint, and 'discrete' is refused for it. This library's own keyword; SciPy has none (default `None`).
         adjoint: Option<&str> = value(c"adjoint", match adjoint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// The precision of the integration: of the states, the steps, the programs' values and the answers y, y_events and y_resets. None is 'float32'. 'float64' is SciPy's, by the explicit methods 'RK45', 'RK23' and 'DOP853': y0 and args in float64, the numbers of fun's program as they were written, and rtol down to 2.2e-14. It gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower than 'float32'. With dense_output give the same dtype to OdeSolution (Python's sol has it). It is refused for a program that calls functions of the library. A recording mojolearn.ops Session answers it but does not differentiate it: its gradients are float32, and backward says so. This library's own keyword; SciPy has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -23685,10 +24313,12 @@ pub mod integrate {
         terminal: impl Into<ArrayRef<'a>> = array(c"terminal", terminal.into());
         /// the array `direction` (F64).
         direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
-        /// The state after an event, as solve_ivp's: a UserObjective whose program answers n values for each event, then n for event_times (or n for each of them) (default `None`).
+        /// The state after an event, as solve_ivp's: a UserObjective whose program answers n values for each event, then n for event_times (or n for each of them), and last, with reset_steps, n for the end of every step (default `None`).
         reset: impl Into<Value> = value(c"reset", reset.into());
         /// the array `event_times` (F64).
         event_times: impl Into<ArrayRef<'a>> = array(c"event_times", event_times.into());
+        /// Take the state to the last row of reset, P(t, y, p), at the end of every step too, as solve_ivp's; the derivative goes from S to (dP/dy) S + dP/dp there. Beside events their rows of reset have to answer states that P leaves as they are, as a projected one is: the derivative across an event counts on it (default `False`).
+        reset_steps: bool = value(c"reset_steps", Value::Bool(reset_steps));
         /// the array `linear` (F32/U32).
         linear: impl Into<ArrayRef<'a>> = array(c"linear", linear.into());
         /// the array `jac_sparsity` (F32).
@@ -24494,7 +25124,7 @@ pub mod integrate {
         pub(super) static ROW_ODESOLUTION: ObjectRow = ObjectRow { name: "integrate.OdeSolution", fit: Some(&super::F_ODE_SOLUTION_ENDS), fit_arrays: &[c"ts"], fit_values: &[c"device"], keeps: &[c"t_min", c"t_max"], numbers: &[], takes: &[c"dtype", c"device"], holds: &[c"ts", c"interpolants", c"dtype", c"device"], defaults: &[] };
         pub(super) static ROW_RK45: ObjectRow = ObjectRow { name: "integrate.RK45", fit: Some(&super::F_RK45_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"first_step", c"args", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
         pub(super) static ROW_UNIVERSALDE: ObjectRow = ObjectRow { name: "integrate.UniversalDE", fit: Some(&super::F_UNIVERSAL_EQUATION), fit_arrays: &[c"hidden_layer_sizes", c"physics_args", c"network_inputs", c"network_outputs", c"delays"], fit_values: &[c"physics", c"n_states", c"activation", c"diffusion", c"noise_type", c"sde_type", c"history", c"random_state", c"device"], keeps: &[c"equation", c"args", c"losses"], numbers: &[], takes: &[c"physics", c"n_states", c"activation", c"diffusion", c"noise_type", c"sde_type", c"history", c"training", c"optimizer", c"learning_rate", c"epochs", c"tol", c"n_iter_no_change", c"method", c"rtol", c"atol", c"dt", c"n_paths", c"random_state", c"device"], holds: &[c"args_lower", c"args_upper", c"args_fixed", c"training", c"optimizer", c"learning_rate", c"epochs", c"tol", c"n_iter_no_change", c"method", c"rtol", c"atol", c"dt", c"n_paths", c"random_state", c"device"], defaults: &[] };
-        pub(super) static ROW_EQUATIONMODEL: ObjectRow = ObjectRow { name: "integrate.EquationModel", fit: Some(&super::F_SYSTEM_COMPILE), fit_arrays: &[c"system"], fit_values: &[c"simplify", c"device"], keeps: &[c"model", c"form", c"y0", c"args", c"args_lower", c"args_upper", c"y_scale", c"args_scale", c"observed_scale", c"mass"], numbers: &[], takes: &[c"simplify", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_EQUATIONMODEL: ObjectRow = ObjectRow { name: "integrate.EquationModel", fit: Some(&super::F_SYSTEM_COMPILE), fit_arrays: &[c"system", c"initial"], fit_values: &[c"simplify", c"index_reduction", c"alpha", c"beta", c"fixed", c"initial_names", c"t0", c"device"], keeps: &[c"model", c"form", c"y0", c"args", c"args_lower", c"args_upper", c"y_scale", c"args_scale", c"observed_scale", c"mass"], numbers: &[], takes: &[c"simplify", c"index_reduction", c"alpha", c"beta", c"fixed", c"initial_names", c"t0", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_ODE: ObjectRow = ObjectRow { name: "integrate.ode", fit: Some(&super::F_ODE_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"settings", c"y", c"t", c"f_params", c"jac_params", c"code", c"words", c"counts", c"origin"], numbers: &[c"code"], takes: &[c"f", c"jac", c"numeric_mode", c"device"], holds: &[c"f", c"jac", c"numeric_mode", c"device"], defaults: &[] };
         pub(super) static ROW_RK23: ObjectRow = ObjectRow { name: "integrate.RK23", fit: Some(&super::F_RK23_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"dtype", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"first_step", c"args", c"dtype", c"numeric_mode", c"device"], defaults: &[] };
         pub(super) static ROW_EQUATIONSYSTEM: ObjectRow = ObjectRow { name: "integrate.EquationSystem", fit: Some(&super::F_EQUATION_SYSTEM), fit_arrays: &[], fit_values: &[c"independent", c"device"], keeps: &[c"system"], numbers: &[], takes: &[c"independent", c"device"], holds: &[c"device"], defaults: &[] };
@@ -24606,14 +25236,15 @@ pub mod integrate {
         pub struct EquationModel<'a>(HeldFit<'a>);
         held_object!(EquationModel);
         impl<'a> EquationModel<'a> {
-            /// Its construction: the arrays here, `simplify`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(system: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, EquationModel<'a>> {
+            /// Its construction: the arrays here, `simplify`, `index_reduction`, `alpha`, `beta`, `fixed`, `initial_names`, `t0`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(system: impl Into<ArrayRef<'a>>, initial: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, EquationModel<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_EQUATIONMODEL);
                 builder = builder.lend(c"system", system.into());
+                if let Some(array) = initial { builder = builder.lend(c"initial", array); }
                 builder
             }
 
-            /// The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. With what the object holds, its own `part`, `path` by name: run it with `.call()`.
+            /// The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. 'projection' (of a system compiled with index_reduction='projection') answers y taken back to the constraints, for a solver's reset with reset_steps=True; 'selection' answers one number, 3/4 at the starting values, that falls to 0 where other states should be chosen, for a solver's events; both take t, y and args. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. With what the object holds, its own `part`, `path` by name: run it with `.call()`.
             pub fn to_program(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_EQUATIONMODEL_TO_PROGRAM, &self.0)
             }
@@ -24755,7 +25386,7 @@ pub mod integrate {
                 MethodCall::new(&M_EQUATIONSYSTEM_CONNECT, &self.0)
             }
 
-            /// What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, 2 where the equations have to be differentiated in time first (the index is at least 2), and -1 where they never determine every unknown; message then says in words which unknowns lack an equation or which equations are too many, and is empty otherwise. Read and written on the host; the graph functions run on the library's device. With what the object holds: run it with `.call()`.
+            /// What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, and -1 where the equations never determine every unknown. In between stand systems whose equations do so once some are differentiated in time: differentiations says how often, by Pantelides' algorithm, and the index is the most of them, and one more where a variable is algebraic. message says in words which unknowns lack an equation or which equations are too many, and is empty where nothing has to be differentiated. The planar pendulum in x and y has index 3: x ** 2 + y ** 2 == L ** 2 is differentiated twice. Read and written on the host; the graph functions run on the library's device. With what the object holds: run it with `.call()`.
             pub fn structure(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_EQUATIONSYSTEM_STRUCTURE, &self.0)
             }
@@ -24765,9 +25396,9 @@ pub mod integrate {
                 MethodCall::new(&M_EQUATIONSYSTEM_DESCRIBE, &self.0)
             }
 
-            /// A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; one of an index above 1; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; the program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. With what the object holds, its own `simplify` by name; it answers another [`EquationModel`]: run it with `.call()`.
-            pub fn compile(&self) -> MethodCall<'a, EquationModel<'a>> {
-                MethodCall::new(&M_EQUATIONSYSTEM_COMPILE, &self.0)
+            /// A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. A system of an index above 1, a pendulum in x and y, a loop of a mechanism, a voltage given across a capacitor, is differentiated in time as often as structure() says and becomes one of index 1 by index_reduction. 'dummy_derivatives' keeps every constraint, so nothing drifts, and takes as the states that are integrated those of the quantities that the constraints determine best at the starting values; the others are algebraic numbers of y. Where that choice stops being good along the solution, an angle on, system_program(model, 'selection') crosses 0: give it to the solver as a terminal event, compile again with initial_names and initial the names and the numbers of y there, and go on from the new y0. 'stabilization' and 'projection' integrate every declared state and keep the last derivative of a constraint alone: the first adds Baumgarte's terms, by which an error of the constraint dies out, and the second answers a program that takes the state back to the constraints, system_program(model, 'projection'): give it to the solver as reset with reset_steps=True, and every step ends on them. No state is chosen there, so a motion that leaves every choice, a pendulum that swings over, is one solve. THE START: the solver keeps the values of the states it integrates and finds the algebraic ones; with fixed the quantities named keep theirs and every other is found here, from its first guess, so that all equations and their derivatives hold in y0. fixed must name as many as the equations leave open and such as leave every equation an unknown; if not, the refusal names what is over- or underdetermined. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; an index reduction asks the library's QR factorization and its root finder, on the library's device. The program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. With what the object holds, its own `simplify`, `index_reduction`, `alpha`, `beta`, `fixed`, `initial_names`, `t0` by name; it answers another [`EquationModel`]: run it with `.call()`.
+            pub fn compile(&self, initial: Option<ArrayRef<'a>>) -> MethodCall<'a, EquationModel<'a>> {
+                MethodCall::new(&M_EQUATIONSYSTEM_COMPILE, &self.0).lend_given(c"initial", initial)
             }
         }
         static M_EQUATIONSYSTEM_STATE: ObjectMethod = ObjectMethod { name: "state", cell: &super::F_SYSTEM_STATE, arrays: &[c"system"], values: &[c"name", c"initial", c"unit", c"device"], own: &[OwnValue { name: c"name", target: c"name", falls: false }, OwnValue { name: c"initial", target: c"initial", falls: false }, OwnValue { name: c"unit", target: c"unit", falls: false }], answers: true, sets: &[], keeps: &[c"system"], numbers: &[], replaces: &[], drops: &[] };
@@ -24778,7 +25409,7 @@ pub mod integrate {
         static M_EQUATIONSYSTEM_CONNECT: ObjectMethod = ObjectMethod { name: "connect", cell: &super::F_SYSTEM_CONNECT, arrays: &[c"system"], values: &[c"first", c"second", c"device"], own: &[OwnValue { name: c"first", target: c"first", falls: false }, OwnValue { name: c"second", target: c"second", falls: false }], answers: true, sets: &[], keeps: &[c"system"], numbers: &[], replaces: &[], drops: &[] };
         static M_EQUATIONSYSTEM_STRUCTURE: ObjectMethod = ObjectMethod { name: "structure", cell: &super::F_SYSTEM_STRUCTURE, arrays: &[c"system"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_EQUATIONSYSTEM_DESCRIBE: ObjectMethod = ObjectMethod { name: "describe", cell: &super::F_SYSTEM_DESCRIBE, arrays: &[c"system"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
-        static M_EQUATIONSYSTEM_COMPILE: ObjectMethod = ObjectMethod { name: "compile", cell: &super::F_SYSTEM_COMPILE, arrays: &[c"system"], values: &[c"simplify", c"device"], own: &[OwnValue { name: c"simplify", target: c"simplify", falls: false }], answers: true, sets: &[], keeps: &[c"model", c"form", c"y0", c"args", c"args_lower", c"args_upper", c"y_scale", c"args_scale", c"observed_scale", c"mass"], numbers: &[], replaces: &[], drops: &[] };
+        static M_EQUATIONSYSTEM_COMPILE: ObjectMethod = ObjectMethod { name: "compile", cell: &super::F_SYSTEM_COMPILE, arrays: &[c"system", c"initial"], values: &[c"simplify", c"index_reduction", c"alpha", c"beta", c"fixed", c"initial_names", c"t0", c"device"], own: &[OwnValue { name: c"simplify", target: c"simplify", falls: false }, OwnValue { name: c"index_reduction", target: c"index_reduction", falls: false }, OwnValue { name: c"alpha", target: c"alpha", falls: false }, OwnValue { name: c"beta", target: c"beta", falls: false }, OwnValue { name: c"fixed", target: c"fixed", falls: false }, OwnValue { name: c"initial_names", target: c"initial_names", falls: false }, OwnValue { name: c"t0", target: c"t0", falls: false }], answers: true, sets: &[], keeps: &[c"model", c"form", c"y0", c"args", c"args_lower", c"args_upper", c"y_scale", c"args_scale", c"observed_scale", c"mass"], numbers: &[], replaces: &[], drops: &[] };
 
         impl<'a> From<&'a EquationSystem<'_>> for ArrayRef<'a> {
             fn from(object: &'a EquationSystem<'_>) -> Self {
@@ -43471,7 +44102,7 @@ pub mod pde {
     }
     static F_WAVE_BACKWARD: FunctionCell = FunctionCell::new(c"pde.wave_backward");
 
-    /// A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. Example: with a program c(t, u_xx) = u_xx and terms=['u_xx'], x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary=['dirichlet'] is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
+    /// A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. Example: with a program c(t, u_xx) = u_xx and terms='u_xx', x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary='dirichlet' is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
     ///
     /// Its outputs: `int_words` (data), `float_words` (data), `parameters` (data). Optional arguments through [`MethodOfLines`].
     ///
@@ -43492,11 +44123,11 @@ pub mod pde {
         z: impl Into<ArrayRef<'a>> = array(c"z", z.into());
         /// The rate of u as a function of the terms: a UserObjective whose saved program takes the time (one number), every term of terms in its order, each at all the nodes, and then args' numbers, and answers du/dt at all the nodes. A term of u and the answer hold n_components rows of a number a node (one row: as many numbers in any shape), a place one number a node. Each node's rate is to be made of that node's numbers: what couples nodes is the terms. None: the rate is the flux's alone (default `None`).
         program: impl Into<Value> = value(c"program", program.into());
-        /// What program reads, by name: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u'] (default `None`).
+        /// What program reads, by name, one or a list: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u'] (default `None`).
         terms: impl Into<Value> = value(c"terms", terms.into());
         /// the array `bounds` (F64).
         bounds: impl Into<ArrayRef<'a>> = array(c"bounds", bounds.into());
-        /// What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). A list, of one name too: ['dirichlet'] for all ends, one name for each axis, or one for each end: x low, x high, then y's and z's. None is ['periodic'] (default `None`).
+        /// What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). One name for all ends, or a list: one name for each axis, or one for each end, x low, x high, then y's and z's. None is 'periodic' (default `None`).
         boundary: impl Into<Value> = value(c"boundary", boundary.into());
         /// the array `boundary_values` (F64).
         boundary_values: impl Into<ArrayRef<'a>> = array(c"boundary_values", boundary_values.into());
@@ -43506,7 +44137,7 @@ pub mod pde {
         boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
         /// A flux f(u) whose divergence the rate loses, du/dt = program - div f: a UserObjective whose saved program takes the time, the terms of flux_terms, each (n,) or (n_components, n), and then args' numbers, and answers the flux along x at every node, then along y and z. It is taken face by face, what leaves a node entering the next, so the sum of u over equal cells changes at the ends alone. The program is run on the nodes and on the values beyond the ends, so no operation of it may name the count of the nodes (a reshape to it, a tensor of one number a node). Join the fluxes with cat along the first axis, one (n,) or (1, n) piece for each component and axis: along an axis its own pieces alone are then computed (default `None`).
         flux: impl Into<Value> = value(c"flux", flux.into());
-        /// What flux reads: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program (default `None`).
+        /// What flux reads, one name or a list: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program (default `None`).
         flux_terms: impl Into<Value> = value(c"flux_terms", flux_terms.into());
         /// How a flux and the terms 'u_x-' and 'u_x+' are made: 'upwind', of first order, which makes no new extremes; 'upwind3', of third order, for smooth solutions; 'weno5', Jiang and Shu's weighted essentially non-oscillatory scheme, of fifth order where the solution is smooth and without oscillations at a jump (its weights hold fourth powers of the differences between neighbours, in float32: choose units in which those of a flux stay under 1e8); 'central', a flux of the accuracy order, without a wave speed, for a flux beside a diffusion (default `'upwind'`).
         scheme: &str = value(c"scheme", Value::Text(scheme.to_owned()));
@@ -43523,7 +44154,7 @@ pub mod pde {
     }
     static F_METHOD_OF_LINES: FunctionCell = FunctionCell::new(c"pde.method_of_lines");
 
-    /// The places that the Jacobian of method_of_lines' program in y can fill, known from the stencils: a csr SparseMatrix of ones, (N, N) for N numbers of y, what integrate.solve_ivp takes as jac_sparsity, so that an implicit step costs a few sweeps of the program and a sparse factorization and no matrix of N by N numbers is made. Give it the arguments method_of_lines was given but the boundaries' values and path: values that hold at an end, moving with the time or not, are no unknowns, and a 'robin' end's coefficient is. The programs are not read, and every component of a node may depend on every component there. It is a structure, made on the host, where solve_ivp reads it. Example: for x = [0.25, 0.5, 0.75], bounds=[0, 1], boundary=['dirichlet'] and terms=['u_xx'] it is the tridiagonal pattern of seven entries; on a periodic axis every node has two neighbours and there are nine.
+    /// The places that the Jacobian of method_of_lines' program in y can fill, known from the stencils: a csr SparseMatrix of ones, (N, N) for N numbers of y, what integrate.solve_ivp takes as jac_sparsity, so that an implicit step costs a few sweeps of the program and a sparse factorization and no matrix of N by N numbers is made. Give it the arguments method_of_lines was given but the boundaries' values and path: values that hold at an end, moving with the time or not, are no unknowns, and a 'robin' end's coefficient is. The programs are not read, and every component of a node may depend on every component there. It is a structure, made on the host, where solve_ivp reads it. Example: for x = [0.25, 0.5, 0.75], bounds=[0, 1], boundary='dirichlet' and terms='u_xx' it is the tridiagonal pattern of seven entries; on a periodic axis every node has two neighbours and there are nine.
     ///
     /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`MethodOfLinesSparsity`].
     ///
@@ -43549,17 +44180,17 @@ pub mod pde {
         z: impl Into<ArrayRef<'a>> = array(c"z", z.into());
         /// The rate of u as a function of the terms: a UserObjective whose saved program takes the time (one number), every term of terms in its order, each at all the nodes, and then args' numbers, and answers du/dt at all the nodes. A term of u and the answer hold n_components rows of a number a node (one row: as many numbers in any shape), a place one number a node. Each node's rate is to be made of that node's numbers: what couples nodes is the terms. None: the rate is the flux's alone (default `None`).
         program: impl Into<Value> = value(c"program", program.into());
-        /// What program reads, by name: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u'] (default `None`).
+        /// What program reads, by name, one or a list: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u'] (default `None`).
         terms: impl Into<Value> = value(c"terms", terms.into());
         /// the array `bounds` (F64).
         bounds: impl Into<ArrayRef<'a>> = array(c"bounds", bounds.into());
-        /// What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). A list, of one name too: ['dirichlet'] for all ends, one name for each axis, or one for each end: x low, x high, then y's and z's. None is ['periodic'] (default `None`).
+        /// What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). One name for all ends, or a list: one name for each axis, or one for each end, x low, x high, then y's and z's. None is 'periodic' (default `None`).
         boundary: impl Into<Value> = value(c"boundary", boundary.into());
         /// the array `boundary_coefficients` (F64).
         boundary_coefficients: impl Into<ArrayRef<'a>> = array(c"boundary_coefficients", boundary_coefficients.into());
         /// A flux f(u) whose divergence the rate loses, du/dt = program - div f: a UserObjective whose saved program takes the time, the terms of flux_terms, each (n,) or (n_components, n), and then args' numbers, and answers the flux along x at every node, then along y and z. It is taken face by face, what leaves a node entering the next, so the sum of u over equal cells changes at the ends alone. The program is run on the nodes and on the values beyond the ends, so no operation of it may name the count of the nodes (a reshape to it, a tensor of one number a node). Join the fluxes with cat along the first axis, one (n,) or (1, n) piece for each component and axis: along an axis its own pieces alone are then computed (default `None`).
         flux: impl Into<Value> = value(c"flux", flux.into());
-        /// What flux reads: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program (default `None`).
+        /// What flux reads, one name or a list: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program (default `None`).
         flux_terms: impl Into<Value> = value(c"flux_terms", flux_terms.into());
         /// How a flux and the terms 'u_x-' and 'u_x+' are made: 'upwind', of first order, which makes no new extremes; 'upwind3', of third order, for smooth solutions; 'weno5', Jiang and Shu's weighted essentially non-oscillatory scheme, of fifth order where the solution is smooth and without oscillations at a jump (its weights hold fourth powers of the differences between neighbours, in float32: choose units in which those of a flux stay under 1e8); 'central', a flux of the accuracy order, without a wave speed, for a flux beside a diffusion (default `'upwind'`).
         scheme: &str = value(c"scheme", Value::Text(scheme.to_owned()));
@@ -43573,6 +44204,495 @@ pub mod pde {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_METHOD_OF_LINES_SPARSITY: FunctionCell = FunctionCell::new(c"pde.method_of_lines_sparsity");
+
+    /// The incompressible Navier-Stokes equations on a doubly periodic box, dw/dt + u . grad w = viscosity lap w + forcing, w the vorticity and u the velocity whose streamfunction psi has lap psi = -w, float32: pseudospectral, the products taken on the grid and dealiased by the two-thirds rule, so that without viscosity and forcing the energy and the enstrophy are kept but for the time step's error and rounding. A batch of flows, each with its own viscosity, is one call; on a GPU every step is launches over all of them and nothing crosses to the host. In a recording Session the answers are differentiable in vorticity0, viscosity, forcing and args, by the exact derivative of the steps taken. A flow that dt is too long for grows and is no longer finite. Example: w = 2 cos(x) cos(y) is a Taylor-Green vortex, which only decays: after the time t it is w exp(-2 viscosity t), and its energy exp(-4 viscosity t) times the first.
+    ///
+    /// Its outputs: `vorticity` (data), `velocity` (data), `energy` (data), `enstrophy` (data). Optional arguments through [`NavierStokes2d`].
+    ///
+    /// - `vorticity0`: The vorticity dv/dx - du/dy at the start, (..., ny, nx), four points an axis or more: x along the last axis. The axes before the grid's are a batch. Its mean, which no periodic flow has, and its modes above the two-thirds rule's bound are left out.
+    /// - `viscosity`: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+    /// - `forcing`: What is added to the rate of the vorticity at every time, (ny, nx) for all members or of vorticity0's shape for each.
+    /// - `args`: The numbers that forcing_program takes after the time and the place, and closure after the time and the gradient, each of them all, (count,), or a row for each member of the batch, (..., count).
+    /// - `vorticity`: The vorticity after the steps, vorticity0's shape.
+    /// - `velocity`: The velocity then, (..., 2, ny, nx): along x, then along y.
+    /// - `energy`: The mean of |u|^2 / 2 over the box, one number a member.
+    /// - `enstrophy`: The mean of w^2 / 2, one number a member.
+    pub fn navier_stokes_2d<'a>(vorticity0: impl Into<ArrayRef<'a>>, viscosity: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> NavierStokes2d<'a> { call_of!(NavierStokes2d, array(c"vorticity0", vorticity0.into()), array(c"viscosity", viscosity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { navier_stokes_2d => NavierStokes2d<'a>, F_NAVIER_STOKES_2D [call] [call_in Session function];
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid (default `None`).
+        forcing_program: impl Into<Value> = value(c"forcing_program", forcing_program.into());
+        /// What the scales that the grid leaves out do to the flow, a formula or a neural network to be learned: a UserObjective whose saved program takes the time (one number), the velocity's gradient at a point (du/dx, du/dy, dv/dx, dv/dy, or the nine of three axes row by row) and args' numbers, and answers as many numbers, a stress whose symmetric part's divergence is added to the velocity's rate. A network made by integrate.universal_equation with n_states of 4 (or 9) and no physics, written by universal_program, is one, its numbers the equation's args (default `None`).
+        closure: impl Into<Value> = value(c"closure", closure.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `6.283185307179586`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step (default `'ETDRK4'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NAVIER_STOKES_2D: FunctionCell = FunctionCell::new(c"pde.navier_stokes_2d");
+
+    /// The gradient of a number in the vorticity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_2d's answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are navier_stokes_2d's with one or more of grad_vorticity, grad_velocity, grad_energy and grad_enstrophy, each of its answer's shape. Returns (grad_vorticity0, grad_viscosity, grad_forcing, grad_args), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_args without args. It takes each step again and its transpose: about three times navier_stokes_2d's work, and the states that checkpoint_every says.
+    ///
+    /// Its outputs: `grad_vorticity0` (data), `grad_viscosity` (data), `grad_forcing` (data), `grad_args` (data). Optional arguments through [`NavierStokes2dVjp`].
+    ///
+    /// - `vorticity0`: The vorticity dv/dx - du/dy at the start, (..., ny, nx), four points an axis or more: x along the last axis. The axes before the grid's are a batch. Its mean, which no periodic flow has, and its modes above the two-thirds rule's bound are left out.
+    /// - `viscosity`: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+    /// - `grad_vorticity`: The gradient in the vorticity answered, its shape; None is 0.
+    /// - `grad_velocity`: The gradient in the velocity answered, its shape; None is 0.
+    /// - `grad_energy`: The gradient in the energy answered, a number a member; None is 0.
+    /// - `grad_enstrophy`: The gradient in the enstrophy answered, a number a member; None is 0.
+    /// - `forcing`: What is added to the rate of the vorticity at every time, (ny, nx) for all members or of vorticity0's shape for each.
+    /// - `args`: The numbers that forcing_program takes after the time and the place, and closure after the time and the gradient, each of them all, (count,), or a row for each member of the batch, (..., count).
+    /// - `grad_vorticity0`: The gradient in vorticity0, its shape.
+    /// - `grad_viscosity`: With with_grad_viscosity: the gradient in the viscosity, of its shape.
+    /// - `grad_forcing`: With forcing: the gradient in it, of its shape.
+    /// - `grad_args`: With args: the gradient in them, of their shape.
+    pub fn navier_stokes_2d_vjp<'a>(vorticity0: impl Into<ArrayRef<'a>>, viscosity: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> NavierStokes2dVjp<'a> { call_of!(NavierStokes2dVjp, array(c"vorticity0", vorticity0.into()), array(c"viscosity", viscosity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { navier_stokes_2d_vjp => NavierStokes2dVjp<'a>, F_NAVIER_STOKES_2D_VJP [call] [call_in Session function];
+        /// the array `grad_vorticity` (F32).
+        grad_vorticity: impl Into<ArrayRef<'a>> = array(c"grad_vorticity", grad_vorticity.into());
+        /// the array `grad_velocity` (F32).
+        grad_velocity: impl Into<ArrayRef<'a>> = array(c"grad_velocity", grad_velocity.into());
+        /// the array `grad_energy` (F32).
+        grad_energy: impl Into<ArrayRef<'a>> = array(c"grad_energy", grad_energy.into());
+        /// the array `grad_enstrophy` (F32).
+        grad_enstrophy: impl Into<ArrayRef<'a>> = array(c"grad_enstrophy", grad_enstrophy.into());
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid (default `None`).
+        forcing_program: impl Into<Value> = value(c"forcing_program", forcing_program.into());
+        /// What the scales that the grid leaves out do to the flow, a formula or a neural network to be learned: a UserObjective whose saved program takes the time (one number), the velocity's gradient at a point (du/dx, du/dy, dv/dx, dv/dy, or the nine of three axes row by row) and args' numbers, and answers as many numbers, a stress whose symmetric part's divergence is added to the velocity's rate. A network made by integrate.universal_equation with n_states of 4 (or 9) and no physics, written by universal_program, is one, its numbers the equation's args (default `None`).
+        closure: impl Into<Value> = value(c"closure", closure.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `6.283185307179586`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step (default `'ETDRK4'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Also answer the gradient in the viscosity (default `True`).
+        with_grad_viscosity: bool = value(c"with_grad_viscosity", Value::Bool(with_grad_viscosity));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NAVIER_STOKES_2D_VJP: FunctionCell = FunctionCell::new(c"pde.navier_stokes_2d_vjp");
+
+    /// The incompressible Navier-Stokes equations on a periodic box of three axes, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, float32: navier_stokes_2d's code over one axis more, its state the velocity, the pressure taken out by the projection on the fields without divergence. Dealiased by the two-thirds rule, so without viscosity and forcing the energy is kept but for the time step's error and rounding. A batch of flows is one call. In a recording Session the answers are differentiable in velocity0, viscosity, forcing and args, by the exact derivative of the steps taken. Example: u = (sin z + cos y, sin x + cos z, sin y + cos x), the Arnold-Beltrami-Childress flow, is its own vorticity and only decays: u exp(-viscosity t).
+    ///
+    /// Its outputs: `velocity` (data), `energy` (data), `enstrophy` (data). Optional arguments through [`NavierStokes3d`].
+    ///
+    /// - `velocity0`: The velocity at the start, (..., 3, nz, ny, nx), its parts along x, y and z in that order, x along the last axis, four points an axis or more. The axes before the last four are a batch. The part with a divergence and the modes above the two-thirds rule's bound are left out.
+    /// - `viscosity`: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+    /// - `forcing`: What is added to the rate of the velocity at every time, (3, nz, ny, nx) for all members or of velocity0's shape for each; its part with a divergence does nothing.
+    /// - `args`: The numbers that forcing_program takes after the time and the place, and closure after the time and the gradient, each of them all, (count,), or a row for each member of the batch, (..., count).
+    /// - `velocity`: The velocity after the steps, velocity0's shape.
+    /// - `energy`: The mean of |u|^2 / 2 over the box, one number a member.
+    /// - `enstrophy`: The mean of |curl u|^2 / 2, one number a member.
+    pub fn navier_stokes_3d<'a>(velocity0: impl Into<ArrayRef<'a>>, viscosity: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> NavierStokes3d<'a> { call_of!(NavierStokes3d, array(c"velocity0", velocity0.into()), array(c"viscosity", viscosity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { navier_stokes_3d => NavierStokes3d<'a>, F_NAVIER_STOKES_3D [call] [call_in Session function];
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid (default `None`).
+        forcing_program: impl Into<Value> = value(c"forcing_program", forcing_program.into());
+        /// What the scales that the grid leaves out do to the flow, a formula or a neural network to be learned: a UserObjective whose saved program takes the time (one number), the velocity's gradient at a point (du/dx, du/dy, dv/dx, dv/dy, or the nine of three axes row by row) and args' numbers, and answers as many numbers, a stress whose symmetric part's divergence is added to the velocity's rate. A network made by integrate.universal_equation with n_states of 4 (or 9) and no physics, written by universal_program, is one, its numbers the equation's args (default `None`).
+        closure: impl Into<Value> = value(c"closure", closure.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `6.283185307179586`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step (default `'ETDRK4'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NAVIER_STOKES_3D: FunctionCell = FunctionCell::new(c"pde.navier_stokes_3d");
+
+    /// The gradient of a number in the velocity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_3d's answers: navier_stokes_2d_vjp over one axis more. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_args); the gradient in a velocity or a forcing has no divergence, as the part of them that has one does nothing.
+    ///
+    /// Its outputs: `grad_velocity0` (data), `grad_viscosity` (data), `grad_forcing` (data), `grad_args` (data). Optional arguments through [`NavierStokes3dVjp`].
+    ///
+    /// - `velocity0`: The velocity at the start, (..., 3, nz, ny, nx), its parts along x, y and z in that order, x along the last axis, four points an axis or more. The axes before the last four are a batch. The part with a divergence and the modes above the two-thirds rule's bound are left out.
+    /// - `viscosity`: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+    /// - `grad_velocity`: The gradient in the velocity answered, its shape; None is 0.
+    /// - `grad_energy`: The gradient in the energy answered, a number a member; None is 0.
+    /// - `grad_enstrophy`: The gradient in the enstrophy answered, a number a member; None is 0.
+    /// - `forcing`: navier_stokes_3d's forcing, (3, nz, ny, nx) or of velocity0's shape.
+    /// - `args`: The numbers that forcing_program takes after the time and the place, and closure after the time and the gradient, each of them all, (count,), or a row for each member of the batch, (..., count).
+    /// - `grad_velocity0`: The gradient in velocity0, its shape.
+    /// - `grad_viscosity`: With with_grad_viscosity: the gradient in the viscosity, of its shape.
+    /// - `grad_forcing`: With forcing: the gradient in it, of its shape.
+    /// - `grad_args`: With args: the gradient in them, of their shape.
+    pub fn navier_stokes_3d_vjp<'a>(velocity0: impl Into<ArrayRef<'a>>, viscosity: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> NavierStokes3dVjp<'a> { call_of!(NavierStokes3dVjp, array(c"velocity0", velocity0.into()), array(c"viscosity", viscosity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { navier_stokes_3d_vjp => NavierStokes3dVjp<'a>, F_NAVIER_STOKES_3D_VJP [call] [call_in Session function];
+        /// the array `grad_velocity` (F32).
+        grad_velocity: impl Into<ArrayRef<'a>> = array(c"grad_velocity", grad_velocity.into());
+        /// the array `grad_energy` (F32).
+        grad_energy: impl Into<ArrayRef<'a>> = array(c"grad_energy", grad_energy.into());
+        /// the array `grad_enstrophy` (F32).
+        grad_enstrophy: impl Into<ArrayRef<'a>> = array(c"grad_enstrophy", grad_enstrophy.into());
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// In the place of forcing, a forcing that moves with the time: a UserObjective whose saved program takes the time (one number), a point's place (x and y, with z on three axes, from 0 at the array's first point) and args' numbers, and answers the forcing there. It is run at every point of the grid (default `None`).
+        forcing_program: impl Into<Value> = value(c"forcing_program", forcing_program.into());
+        /// What the scales that the grid leaves out do to the flow, a formula or a neural network to be learned: a UserObjective whose saved program takes the time (one number), the velocity's gradient at a point (du/dx, du/dy, dv/dx, dv/dy, or the nine of three axes row by row) and args' numbers, and answers as many numbers, a stress whose symmetric part's divergence is added to the velocity's rate. A network made by integrate.universal_equation with n_states of 4 (or 9) and no physics, written by universal_program, is one, its numbers the equation's args (default `None`).
+        closure: impl Into<Value> = value(c"closure", closure.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `6.283185307179586`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step (default `'ETDRK4'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Also answer the gradient in the viscosity (default `True`).
+        with_grad_viscosity: bool = value(c"with_grad_viscosity", Value::Bool(with_grad_viscosity));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NAVIER_STOKES_3D_VJP: FunctionCell = FunctionCell::new(c"pde.navier_stokes_3d_vjp");
+
+    /// Reaction, diffusion and advection of several species on a periodic box of one, two or three axes, du_s/dt = diffusivity_s lap u_s - velocity . grad u_s + reaction_s(t, u, args), float32, in Fourier space: the diffusion is taken exactly or implicitly (method), so no step is too long for it, and the reaction, a saved program, at every point of the grid, its answer's modes above the two-thirds rule's bound left out, which is free of aliasing where it multiplies two species, and not where it multiplies three. A reaction network is such a program: kinetics.network_program writes its rate equations. Without a reaction it is the advection-diffusion equation. A batch of starts is one call. In a recording Session u is differentiable in u0, diffusivity, args and velocity, by the exact derivative of the steps taken. Boundaries other than periodic ones, and finite volumes, are method_of_lines' with integrate.solve_ivp. Example: cos(x) with diffusivity D and velocity c is exp(-D t) cos(x - c t) after the time t.
+    ///
+    /// Its outputs: `u` (data). Optional arguments through [`ReactionDiffusion`].
+    ///
+    /// - `u0`: The species at the start, (..., species, grid): grid_axes axes of the grid, four points or more on each, x the last one. The axes before the species' are a batch. The modes above the two-thirds rule's bound are left out.
+    /// - `diffusivity`: The diffusivity, >= 0: one number, or one for each species, (species,).
+    /// - `args`: Numbers for the reaction's inputs after the time and the species, (count,), or a row for each member of the batch, (..., count).
+    /// - `velocity`: A velocity that carries every species, (grid_axes,), x first; None is at rest.
+    /// - `u`: The species after the steps, u0's shape.
+    pub fn reaction_diffusion<'a>(u0: impl Into<ArrayRef<'a>>, diffusivity: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> ReactionDiffusion<'a> { call_of!(ReactionDiffusion, array(c"u0", u0.into()), array(c"diffusivity", diffusivity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { reaction_diffusion => ReactionDiffusion<'a>, F_REACTION_DIFFUSION [call] [call_in Session function];
+        /// The rate of every species as a function of them all at one point: a UserObjective whose saved program takes the time (one number), the species' values there and args' numbers, and answers a rate for each species. None: diffusion and advection alone (default `None`).
+        reaction: impl Into<Value> = value(c"reaction", reaction.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// the array `velocity` (F32).
+        velocity: impl Into<ArrayRef<'a>> = array(c"velocity", velocity.into());
+        /// How many of u0's last axes are the grid's: 1, 2 or 3 (default `2`).
+        grid_axes: i64 = value(c"grid_axes", Value::Int(grid_axes));
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `6.283185307179586`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step (default `'ETDRK4'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_REACTION_DIFFUSION: FunctionCell = FunctionCell::new(c"pde.reaction_diffusion");
+
+    /// The gradient of a number in the species at the start, the diffusivity, args and the velocity, given its gradient in reaction_diffusion's answer: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are reaction_diffusion's with grad_u, of its answer's shape. Returns (grad_u0, grad_diffusivity, grad_args, grad_velocity), each of its argument's shape; grad_diffusivity is absent with with_grad_diffusivity=False, grad_args without args, grad_velocity without a velocity.
+    ///
+    /// Its outputs: `grad_u0` (data), `grad_diffusivity` (data), `grad_args` (data), `grad_velocity` (data). Optional arguments through [`ReactionDiffusionVjp`].
+    ///
+    /// - `u0`: The species at the start, (..., species, grid): grid_axes axes of the grid, four points or more on each, x the last one. The axes before the species' are a batch. The modes above the two-thirds rule's bound are left out.
+    /// - `grad_u`: The gradient in reaction_diffusion's answer, its shape.
+    /// - `diffusivity`: The diffusivity, >= 0: one number, or one for each species, (species,).
+    /// - `args`: reaction_diffusion's args, (count,) or (..., count).
+    /// - `velocity`: A velocity that carries every species, (grid_axes,), x first; None is at rest.
+    /// - `grad_u0`: The gradient in u0, its shape.
+    /// - `grad_diffusivity`: With with_grad_diffusivity: the gradient in the diffusivity, of its shape.
+    /// - `grad_args`: With args: the gradient in them, of their shape.
+    /// - `grad_velocity`: With a velocity: the gradient in it, (grid_axes,).
+    pub fn reaction_diffusion_vjp<'a>(u0: impl Into<ArrayRef<'a>>, grad_u: impl Into<ArrayRef<'a>>, diffusivity: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> ReactionDiffusionVjp<'a> { call_of!(ReactionDiffusionVjp, array(c"u0", u0.into()), array(c"grad_u", grad_u.into()), array(c"diffusivity", diffusivity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { reaction_diffusion_vjp => ReactionDiffusionVjp<'a>, F_REACTION_DIFFUSION_VJP [call] [call_in Session function];
+        /// The rate of every species as a function of them all at one point: a UserObjective whose saved program takes the time (one number), the species' values there and args' numbers, and answers a rate for each species. None: diffusion and advection alone (default `None`).
+        reaction: impl Into<Value> = value(c"reaction", reaction.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// the array `velocity` (F32).
+        velocity: impl Into<ArrayRef<'a>> = array(c"velocity", velocity.into());
+        /// How many of u0's last axes are the grid's: 1, 2 or 3 (default `2`).
+        grid_axes: i64 = value(c"grid_axes", Value::Int(grid_axes));
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `6.283185307179586`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step (default `'ETDRK4'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Also answer the gradient in the diffusivity (default `True`).
+        with_grad_diffusivity: bool = value(c"with_grad_diffusivity", Value::Bool(with_grad_diffusivity));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_REACTION_DIFFUSION_VJP: FunctionCell = FunctionCell::new(c"pde.reaction_diffusion_vjp");
+
+    /// Darcy's flow through a medium whose permeability varies, -div(permeability grad p) = source on a box of cells of one, two or three axes, float32, by finite volumes: between two cells the harmonic mean of their permeabilities, so a layered medium is exact. The pressure p stands at the cells' middles. Solved by conjugate gradients preconditioned by the equation of a constant permeability, which is solved outright by sine, cosine or Fourier transforms, so the iterations needed depend on the contrast of the permeability and not on the grid. A batch of media is one call, a member's answer the same alone. In a recording Session the pressure is differentiable in permeability and source, by one more solve. Where the iteration ends above tol a warning says so, and the residual how far; one medium whose greatest permeability is thousands of times its least is better served by sparse.linalg.multigrid_solve with the same matrix. While it iterates, one number a member comes to the host every fourth iteration, and no field. Example: on four cells of a box of length 1 with the permeability 1 and the source 1 the pressure is (1/16, 1/8, 1/8, 1/16).
+    ///
+    /// Its outputs: `pressure` (data), `residual` (data). Optional arguments through [`Darcy`].
+    ///
+    /// - `permeability`: The permeability k of every cell, >= 0, (..., grid): grid_axes axes of the grid, those before them a batch. A cell of 0 lets nothing through and must have no source.
+    /// - `source`: What is put into every cell, a volume and a time, of the grid's shape for all members or of permeability's for each. With sides that nothing leaves by, its mean is left out.
+    /// - `pressure`: The pressure in every cell, permeability's shape.
+    /// - `residual`: The 2-norm of what was left of the source over the source's, one number a member: at most tol, unless maxiter ended the iteration.
+    pub fn darcy<'a>(permeability: impl Into<ArrayRef<'a>>, source: impl Into<ArrayRef<'a>>) -> Darcy<'a> { call_of!(Darcy, array(c"permeability", permeability.into()), array(c"source", source.into())) }
+    call_builder! { darcy => Darcy<'a>, F_DARCY [call] [call_in Session function];
+        /// How many of permeability's last axes are the grid's: 1, 2 or 3 (default `2`).
+        grid_axes: i64 = value(c"grid_axes", Value::Int(grid_axes));
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `1.0`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// The box's sides: 'dirichlet', the pressure is 0 on them; 'neumann', nothing flows through them; 'periodic'. Without a side to leave by, the pressure answered has the mean 0 (default `'dirichlet'`).
+        boundary: &str = value(c"boundary", Value::Text(boundary.to_owned()));
+        /// The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1); 0 asks for maxiter iterations. float32 carries it to about 1e-7 (default `1e-06`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The most iterations, >= 1. What a member needs grows with the square root of its greatest permeability over its least, not with the grid: about 14 for a ratio of 4 and 1e-6 (default `200`).
+        maxiter: i64 = value(c"maxiter", Value::Int(maxiter));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DARCY: FunctionCell = FunctionCell::new(c"pde.darcy");
+
+    /// The gradient of a number in the permeability and the source, given its gradient in darcy's pressure, float32: by the implicit function, two solves of the same matrix. The arguments are darcy's with grad_pressure, of permeability's shape. Returns (grad_permeability, grad_source), each of its argument's shape, a source that the members share with the sum over them.
+    ///
+    /// Its outputs: `grad_permeability` (data), `grad_source` (data). Optional arguments through [`DarcyVjp`].
+    ///
+    /// - `permeability`: The permeability k of every cell, >= 0, (..., grid): grid_axes axes of the grid, those before them a batch. A cell of 0 lets nothing through and must have no source.
+    /// - `grad_pressure`: The gradient in darcy's pressure, permeability's shape.
+    /// - `source`: What is put into every cell, a volume and a time, of the grid's shape for all members or of permeability's for each. With sides that nothing leaves by, its mean is left out.
+    /// - `grad_permeability`: The gradient in permeability, its shape.
+    /// - `grad_source`: The gradient in source, its shape.
+    pub fn darcy_vjp<'a>(permeability: impl Into<ArrayRef<'a>>, grad_pressure: impl Into<ArrayRef<'a>>, source: impl Into<ArrayRef<'a>>) -> DarcyVjp<'a> { call_of!(DarcyVjp, array(c"permeability", permeability.into()), array(c"grad_pressure", grad_pressure.into()), array(c"source", source.into())) }
+    call_builder! { darcy_vjp => DarcyVjp<'a>, F_DARCY_VJP [call] [call_in Session function];
+        /// How many of permeability's last axes are the grid's: 1, 2 or 3 (default `2`).
+        grid_axes: i64 = value(c"grid_axes", Value::Int(grid_axes));
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `1.0`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// The box's sides: 'dirichlet', the pressure is 0 on them; 'neumann', nothing flows through them; 'periodic'. Without a side to leave by, the pressure answered has the mean 0 (default `'dirichlet'`).
+        boundary: &str = value(c"boundary", Value::Text(boundary.to_owned()));
+        /// The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1); 0 asks for maxiter iterations. float32 carries it to about 1e-7 (default `1e-06`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The most iterations, >= 1. What a member needs grows with the square root of its greatest permeability over its least, not with the grid: about 14 for a ratio of 4 and 1e-6 (default `200`).
+        maxiter: i64 = value(c"maxiter", Value::Int(maxiter));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DARCY_VJP: FunctionCell = FunctionCell::new(c"pde.darcy_vjp");
+
+    /// The incompressible Navier-Stokes equations in a box with walls or in a channel, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, on two axes or three, float32: Chorin's projection method on a staggered grid, central differences and steps of first order in dt. The pressure is solved outright by cosine and Fourier transforms, so after every step what flows out of a cell is rounding. A batch of flows is one call. The steps are explicit: with h the grid's spacing and U the greatest speed, dt must be under h^2 / (2 viscosity grid_axes) and under 2 viscosity / U^2. In a recording Session the velocity and the pressure are differentiable in velocity0, viscosity, forcing and wall_velocity, by the exact derivative of the steps taken. With steps=0 it answers velocity0's part without divergence, the projection alone. Example: a box of 2 by 2 cells of side 1 at rest whose upper wall moves at 1 along x: after one step with the viscosity 1 and dt = 1/8 the water turns at 1/16 through every inner face.
+    ///
+    /// Its outputs: `velocity` (data), `pressure` (data). Optional arguments through [`NavierStokesWalls`].
+    ///
+    /// - `velocity0`: The velocity at the start, (..., grid_axes, grid), its parts along x, y (and z), x along the array's last axis, two cells an axis or more. Number i of a part is on the lower face, along that part's direction, of cell i: between walls those at 0 lie in the wall and are 0, and the upper wall's are not stored. The axes before are a batch. Its part with a divergence is left out.
+    /// - `viscosity`: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+    /// - `forcing`: What is added to the rate of the velocity at every time, on the same faces, (grid_axes, grid) for all members or of velocity0's shape for each.
+    /// - `wall_velocity`: The walls' velocities, (grid_axes, 2, grid_axes): of the wall at the lower (0) and the upper (1) end along x, y (and z), its velocity's parts. The part across a wall does nothing. None: at rest.
+    /// - `velocity`: The velocity after the steps, velocity0's shape.
+    /// - `pressure`: The pressure of the last step in the cells' middles, (..., grid), of mean 0; 0 before any step.
+    pub fn navier_stokes_walls<'a>(velocity0: impl Into<ArrayRef<'a>>, viscosity: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> NavierStokesWalls<'a> { call_of!(NavierStokesWalls, array(c"velocity0", velocity0.into()), array(c"viscosity", viscosity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { navier_stokes_walls => NavierStokesWalls<'a>, F_NAVIER_STOKES_WALLS [call] [call_in Session function];
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// the array `wall_velocity` (F32).
+        wall_velocity: impl Into<ArrayRef<'a>> = array(c"wall_velocity", wall_velocity.into());
+        /// How many of velocity0's last axes are the grid's: 2 or 3 (default `2`).
+        grid_axes: i64 = value(c"grid_axes", Value::Int(grid_axes));
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `1.0`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis (default `'walls'`).
+        boundary: &str = value(c"boundary", Value::Text(boundary.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NAVIER_STOKES_WALLS: FunctionCell = FunctionCell::new(c"pde.navier_stokes_walls");
+
+    /// The gradient of a number in the velocity at the start, the viscosity, the forcing and the walls' velocities, given its gradients in navier_stokes_walls' answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are navier_stokes_walls' with grad_velocity, grad_pressure or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_wall_velocity), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_wall_velocity without wall_velocity.
+    ///
+    /// Its outputs: `grad_velocity0` (data), `grad_viscosity` (data), `grad_forcing` (data), `grad_wall_velocity` (data). Optional arguments through [`NavierStokesWallsVjp`].
+    ///
+    /// - `velocity0`: navier_stokes_walls' velocity0, (..., grid_axes, grid).
+    /// - `viscosity`: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+    /// - `grad_velocity`: The gradient in the velocity answered, its shape; None is 0.
+    /// - `grad_pressure`: The gradient in the pressure answered, its shape; None is 0.
+    /// - `forcing`: navier_stokes_walls' forcing, (grid_axes, grid) or of velocity0's shape.
+    /// - `wall_velocity`: navier_stokes_walls' wall_velocity, (grid_axes, 2, grid_axes).
+    /// - `grad_velocity0`: The gradient in velocity0, its shape.
+    /// - `grad_viscosity`: With with_grad_viscosity: the gradient in the viscosity, of its shape.
+    /// - `grad_forcing`: With forcing: the gradient in it, of its shape.
+    /// - `grad_wall_velocity`: With wall_velocity: the gradient in it, of its shape; 0 for the part across a wall and for a side that is no wall.
+    pub fn navier_stokes_walls_vjp<'a>(velocity0: impl Into<ArrayRef<'a>>, viscosity: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> NavierStokesWallsVjp<'a> { call_of!(NavierStokesWallsVjp, array(c"velocity0", velocity0.into()), array(c"viscosity", viscosity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { navier_stokes_walls_vjp => NavierStokesWallsVjp<'a>, F_NAVIER_STOKES_WALLS_VJP [call] [call_in Session function];
+        /// the array `grad_velocity` (F32).
+        grad_velocity: impl Into<ArrayRef<'a>> = array(c"grad_velocity", grad_velocity.into());
+        /// the array `grad_pressure` (F32).
+        grad_pressure: impl Into<ArrayRef<'a>> = array(c"grad_pressure", grad_pressure.into());
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// the array `wall_velocity` (F32).
+        wall_velocity: impl Into<ArrayRef<'a>> = array(c"wall_velocity", wall_velocity.into());
+        /// How many of velocity0's last axes are the grid's: 2 or 3 (default `2`).
+        grid_axes: i64 = value(c"grid_axes", Value::Int(grid_axes));
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `1.0`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis (default `'walls'`).
+        boundary: &str = value(c"boundary", Value::Text(boundary.to_owned()));
+        /// How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Also answer the gradient in the viscosity (default `True`).
+        with_grad_viscosity: bool = value(c"with_grad_viscosity", Value::Bool(with_grad_viscosity));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NAVIER_STOKES_WALLS_VJP: FunctionCell = FunctionCell::new(c"pde.navier_stokes_walls_vjp");
+
+    /// Conservation laws by finite volumes, float32: the compressible Euler equations on one, two or three axes, or the shallow-water equations on one or two, over a bed and on a turning earth. The density, velocity and pressure are carried to the cells' faces with a limited slope or by WENO, an approximate Riemann solver gives the flux, and the steps are strong stability preserving. What a cell loses its neighbour gains, so mass, momentum and energy are kept but for the sides and rounding. A batch of states is one call. dt is the caller's: with the greatest speed |u| + c along each axis over the cells' size, their sum times dt must be under 1 ('constant' and the limited slopes: 1/2; 'weno5' with 'SSPRK3'). A density, a pressure or a depth of state0 that is not above 0 is refused; one that the steps bring there, a depth over a bed that comes out of the water among them, leaves numbers that are not finite. In a recording Session the state is differentiable in state0, bathymetry, forcing, gamma, gravity and coriolis, by the exact derivative of the steps taken, a limiter's and a flux' at a kink being the branch's that was taken. Example: Sod's shock tube, state0 = [[1, .., 0.125, ..], [0, ..], [2.5, .., 0.25, ..]] with boundary='outflow': at t = 0.2 on a box of length 1 the density behind the shock is 0.2656.
+    ///
+    /// Its outputs: `state` (data). Optional arguments through [`FiniteVolume`].
+    ///
+    /// - `state0`: What every cell holds at the start, (..., fields, grid), four cells an axis or more, x along the last axis: the density, the momentum along x (y and z) and the energy of a gas, or the depth and the momentum of the water. The density, the pressure and the depth are above 0. The axes before the fields' are a batch.
+    /// - `bathymetry`: The height of the water's bed in every cell, of the grid's shape for all members or (..., grid) for each; None is flat. Still water under a level surface stays still over any bed.
+    /// - `forcing`: What is added to the rate of every field at every time, (fields, grid) for all members or of state0's shape for each.
+    /// - `state`: The state after the steps, state0's shape.
+    pub fn finite_volume<'a>(state0: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> FiniteVolume<'a> { call_of!(FiniteVolume, array(c"state0", state0.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { finite_volume => FiniteVolume<'a>, F_FINITE_VOLUME [call] [call_in Session function];
+        /// 'euler', a gas: the density, the momentum and the energy, pressure = (gamma - 1) (energy - density |u|^2 / 2); 'shallow_water': the depth and the momentum, pressure = gravity depth^2 / 2 (default `'euler'`).
+        system: &str = value(c"system", Value::Text(system.to_owned()));
+        /// The flux between two states: 'hllc', which keeps a contact sharp; 'hll', by the two outer waves; 'rusanov', by the fastest one, the most robust and the most diffusive (default `'hllc'`).
+        flux: &str = value(c"flux", Value::Text(flux.to_owned()));
+        /// The density, velocity and pressure at a cell's faces: 'minmod', 'van_leer' and 'superbee', a limited slope (MUSCL), from the most to the least diffusive; 'weno5', Jiang and Shu's fifth order scheme; 'constant', the cell's own, first order (default `'van_leer'`).
+        reconstruction: &str = value(c"reconstruction", Value::Text(reconstruction.to_owned()));
+        /// The time scheme: Shu and Osher's strong stability preserving Runge-Kutta schemes of second and of third order, convex sums of forward steps; 'Euler', one forward step (default `'SSPRK2'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// The gas' ratio of specific heats, > 1 (system='euler'; given for the shallow water it is refused): one number, or one for each member, of the batch's shape. 1.4 is air's (default `1.4`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// `gamma` as an array (F32), in the place of its one number.
+        gamma_array: impl Into<ArrayRef<'a>> = array(c"gamma", gamma_array.into());
+        /// The acceleration of gravity, > 0 (system='shallow_water'; given for a gas it is refused): one number, or one for each member (default `9.81`).
+        gravity: f64 = value(c"gravity", Value::Float(gravity));
+        /// `gravity` as an array (F32), in the place of its one number.
+        gravity_array: impl Into<ArrayRef<'a>> = array(c"gravity", gravity_array.into());
+        /// the array `bathymetry` (F32).
+        bathymetry: impl Into<ArrayRef<'a>> = array(c"bathymetry", bathymetry.into());
+        /// The Coriolis parameter f of the shallow water on two axes, which alone takes it: the velocity (u, v) changes at the rate (f v, -f u). One number, or one for each member (default `0.0`).
+        coriolis: f64 = value(c"coriolis", Value::Float(coriolis));
+        /// `coriolis` as an array (F32), in the place of its one number.
+        coriolis_array: impl Into<ArrayRef<'a>> = array(c"coriolis", coriolis_array.into());
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// How many of state0's last axes are the grid's: 1, 2 or 3 (default `1`).
+        grid_axes: i64 = value(c"grid_axes", Value::Int(grid_axes));
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `1.0`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// Every side of the box: 'periodic'; 'outflow', the last cell's state goes on outside; 'wall', which turns the velocity across it (default `'periodic'`).
+        boundary: &str = value(c"boundary", Value::Text(boundary.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_FINITE_VOLUME: FunctionCell = FunctionCell::numbered(c"pde.finite_volume", &[], &[c"gamma", c"gravity", c"coriolis"]);
+
+    /// The gradient of a number in the state at the start, the bathymetry, the forcing, gamma, gravity and coriolis, given its gradient in finite_volume's answer: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are finite_volume's with grad_state, of its answer's shape. Returns (grad_state0, grad_bathymetry, grad_forcing, grad_gamma, grad_gravity, grad_coriolis), each of its argument's shape, one that a batch shares with the sum over the batch; each but the first is absent where its argument is not given.
+    ///
+    /// Its outputs: `grad_state0` (data), `grad_bathymetry` (data), `grad_forcing` (data), `grad_gamma` (data), `grad_gravity` (data), `grad_coriolis` (data). Optional arguments through [`FiniteVolumeVjp`].
+    ///
+    /// - `state0`: What every cell holds at the start, (..., fields, grid), four cells an axis or more, x along the last axis: the density, the momentum along x (y and z) and the energy of a gas, or the depth and the momentum of the water. The density, the pressure and the depth are above 0. The axes before the fields' are a batch.
+    /// - `grad_state`: The gradient in finite_volume's answer, its shape.
+    /// - `bathymetry`: The height of the water's bed in every cell, of the grid's shape for all members or (..., grid) for each; None is flat. Still water under a level surface stays still over any bed.
+    /// - `forcing`: finite_volume's forcing, (fields, grid) or of state0's shape.
+    /// - `grad_state0`: The gradient in state0, its shape.
+    /// - `grad_bathymetry`: With a bathymetry: the gradient in it, of its shape.
+    /// - `grad_forcing`: With a forcing: the gradient in it, of its shape.
+    /// - `grad_gamma`: With gamma given: the gradient in it, of its shape.
+    /// - `grad_gravity`: With gravity given: the gradient in it, of its shape.
+    /// - `grad_coriolis`: With coriolis given: the gradient in it, of its shape.
+    pub fn finite_volume_vjp<'a>(state0: impl Into<ArrayRef<'a>>, grad_state: impl Into<ArrayRef<'a>>, dt: f64, steps: i64) -> FiniteVolumeVjp<'a> { call_of!(FiniteVolumeVjp, array(c"state0", state0.into()), array(c"grad_state", grad_state.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { finite_volume_vjp => FiniteVolumeVjp<'a>, F_FINITE_VOLUME_VJP [call] [call_in Session function];
+        /// 'euler', a gas: the density, the momentum and the energy, pressure = (gamma - 1) (energy - density |u|^2 / 2); 'shallow_water': the depth and the momentum, pressure = gravity depth^2 / 2 (default `'euler'`).
+        system: &str = value(c"system", Value::Text(system.to_owned()));
+        /// The flux between two states: 'hllc', which keeps a contact sharp; 'hll', by the two outer waves; 'rusanov', by the fastest one, the most robust and the most diffusive (default `'hllc'`).
+        flux: &str = value(c"flux", Value::Text(flux.to_owned()));
+        /// The density, velocity and pressure at a cell's faces: 'minmod', 'van_leer' and 'superbee', a limited slope (MUSCL), from the most to the least diffusive; 'weno5', Jiang and Shu's fifth order scheme; 'constant', the cell's own, first order (default `'van_leer'`).
+        reconstruction: &str = value(c"reconstruction", Value::Text(reconstruction.to_owned()));
+        /// The time scheme: Shu and Osher's strong stability preserving Runge-Kutta schemes of second and of third order, convex sums of forward steps; 'Euler', one forward step (default `'SSPRK2'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// The gas' ratio of specific heats, > 1 (system='euler'; given for the shallow water it is refused): one number, or one for each member, of the batch's shape. 1.4 is air's (default `1.4`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// `gamma` as an array (F32), in the place of its one number.
+        gamma_array: impl Into<ArrayRef<'a>> = array(c"gamma", gamma_array.into());
+        /// The acceleration of gravity, > 0 (system='shallow_water'; given for a gas it is refused): one number, or one for each member (default `9.81`).
+        gravity: f64 = value(c"gravity", Value::Float(gravity));
+        /// `gravity` as an array (F32), in the place of its one number.
+        gravity_array: impl Into<ArrayRef<'a>> = array(c"gravity", gravity_array.into());
+        /// the array `bathymetry` (F32).
+        bathymetry: impl Into<ArrayRef<'a>> = array(c"bathymetry", bathymetry.into());
+        /// The Coriolis parameter f of the shallow water on two axes, which alone takes it: the velocity (u, v) changes at the rate (f v, -f u). One number, or one for each member (default `0.0`).
+        coriolis: f64 = value(c"coriolis", Value::Float(coriolis));
+        /// `coriolis` as an array (F32), in the place of its one number.
+        coriolis_array: impl Into<ArrayRef<'a>> = array(c"coriolis", coriolis_array.into());
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// How many of state0's last axes are the grid's: 1, 2 or 3 (default `1`).
+        grid_axes: i64 = value(c"grid_axes", Value::Int(grid_axes));
+        /// The box's side: one number, or one for each axis of the grid in the array's order (each > 0) (default `1.0`).
+        length: impl Into<Value> = value(c"length", length.into());
+        /// Every side of the box: 'periodic'; 'outflow', the last cell's state goes on outside; 'wall', which turns the velocity across it (default `'periodic'`).
+        boundary: &str = value(c"boundary", Value::Text(boundary.to_owned()));
+        /// How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_FINITE_VOLUME_VJP: FunctionCell = FunctionCell::numbered(c"pde.finite_volume_vjp", &[], &[c"gamma", c"gravity", c"coriolis"]);
+
+    /// The lattice Boltzmann method on a plane, nine velocities and one relaxation time (D2Q9 BGK), float32: populations of particles that move a cell a step and relax toward an equilibrium, whose density and velocity follow the Navier-Stokes equations of a slightly compressible fluid. Units are the lattice's, a cell and a step: speeds should stay under about 0.1, of a sound of 0.577, and a flow of the length L cells, the speed U and the Reynolds number Re has viscosity = U L / Re. Mass is kept to rounding. A batch of flows is one call, and a step one launch over all of them. In a recording Session the velocity and the density are differentiable in velocity0, viscosity, forcing and density0, by the exact derivative of the steps taken. Example: a shear wave u = (A cos(pi y / 2), 0) on four rows with viscosity=1/6 is 2/3 of itself after every step.
+    ///
+    /// Its outputs: `velocity` (data), `density` (data). Optional arguments through [`LatticeBoltzmann`].
+    ///
+    /// - `velocity0`: The velocity at the start in cells a step, (..., 2, ny, nx), its parts along x and y in the cells' middles, x along the last axis, two cells an axis or more. The axes before are a batch.
+    /// - `viscosity`: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+    /// - `forcing`: The force on every cell at every step, a density times a speed a step, (2, ny, nx) for all members or of velocity0's shape for each.
+    /// - `density0`: The density at the start, above 0, (..., ny, nx); None is 1.
+    /// - `velocity`: The velocity after the steps, velocity0's shape.
+    /// - `density`: The density then, (..., ny, nx); the pressure is a third of it.
+    pub fn lattice_boltzmann<'a>(velocity0: impl Into<ArrayRef<'a>>, viscosity: impl Into<ArrayRef<'a>>, steps: i64) -> LatticeBoltzmann<'a> { call_of!(LatticeBoltzmann, array(c"velocity0", velocity0.into()), array(c"viscosity", viscosity.into()), value(c"steps", Value::Int(steps))) }
+    call_builder! { lattice_boltzmann => LatticeBoltzmann<'a>, F_LATTICE_BOLTZMANN [call] [call_in Session function];
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// the array `density0` (F32).
+        density0: impl Into<ArrayRef<'a>> = array(c"density0", density0.into());
+        /// 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis (default `'walls'`).
+        boundary: &str = value(c"boundary", Value::Text(boundary.to_owned()));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LATTICE_BOLTZMANN: FunctionCell = FunctionCell::new(c"pde.lattice_boltzmann");
+
+    /// The gradient of a number in the velocity at the start, the viscosity, the forcing and the density at the start, given its gradients in lattice_boltzmann's answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are lattice_boltzmann's with grad_velocity, grad_density or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_density0), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_density0 without density0.
+    ///
+    /// Its outputs: `grad_velocity0` (data), `grad_viscosity` (data), `grad_forcing` (data), `grad_density0` (data). Optional arguments through [`LatticeBoltzmannVjp`].
+    ///
+    /// - `velocity0`: lattice_boltzmann's velocity0, (..., 2, ny, nx).
+    /// - `viscosity`: The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+    /// - `grad_velocity`: The gradient in the velocity answered, its shape; None is 0.
+    /// - `grad_density`: The gradient in the density answered, its shape; None is 0.
+    /// - `forcing`: lattice_boltzmann's forcing, (2, ny, nx) or of velocity0's shape.
+    /// - `density0`: lattice_boltzmann's density0, (..., ny, nx).
+    /// - `grad_velocity0`: The gradient in velocity0, its shape.
+    /// - `grad_viscosity`: With with_grad_viscosity: the gradient in the viscosity, of its shape.
+    /// - `grad_forcing`: With forcing: the gradient in it, of its shape.
+    /// - `grad_density0`: With density0: the gradient in it, of its shape.
+    pub fn lattice_boltzmann_vjp<'a>(velocity0: impl Into<ArrayRef<'a>>, viscosity: impl Into<ArrayRef<'a>>, steps: i64) -> LatticeBoltzmannVjp<'a> { call_of!(LatticeBoltzmannVjp, array(c"velocity0", velocity0.into()), array(c"viscosity", viscosity.into()), value(c"steps", Value::Int(steps))) }
+    call_builder! { lattice_boltzmann_vjp => LatticeBoltzmannVjp<'a>, F_LATTICE_BOLTZMANN_VJP [call] [call_in Session function];
+        /// the array `grad_velocity` (F32).
+        grad_velocity: impl Into<ArrayRef<'a>> = array(c"grad_velocity", grad_velocity.into());
+        /// the array `grad_density` (F32).
+        grad_density: impl Into<ArrayRef<'a>> = array(c"grad_density", grad_density.into());
+        /// the array `forcing` (F32).
+        forcing: impl Into<ArrayRef<'a>> = array(c"forcing", forcing.into());
+        /// the array `density0` (F32).
+        density0: impl Into<ArrayRef<'a>> = array(c"density0", density0.into());
+        /// 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis (default `'walls'`).
+        boundary: &str = value(c"boundary", Value::Text(boundary.to_owned()));
+        /// How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Also answer the gradient in the viscosity (default `True`).
+        with_grad_viscosity: bool = value(c"with_grad_viscosity", Value::Bool(with_grad_viscosity));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LATTICE_BOLTZMANN_VJP: FunctionCell = FunctionCell::new(c"pde.lattice_boltzmann_vjp");
 
 }
 
@@ -47904,7 +49024,7 @@ pub mod sensitivity {
         }
         static F_OPTIMALITY: FunctionCell = FunctionCell::new(c"sensitivity.design.optimality");
 
-        /// Choose k of N candidate measurements so that they tell most about a model's parameters: when to observe, where to put sensors, which experiments to run. jac holds the derivatives of every candidate's observations in the parameters, as sensitivity.fisher_information takes them, or func and x give a saved program of the candidates' observations and the parameters. The set starts empty and takes the best candidate beside those it has, k times; then, as long as that raises the criterion by more than tol, the best exchange of one that was taken for one that was not is made (Fedorov's algorithm), so no set comes twice and the exchanges end. The scores of all candidates, and of all k N exchanges of a round, are taken in one pass across the device, in float64. While a set sees fewer combinations than there are parameters, the candidate that adds the most to those it sees counts as the best; with criterion='D' the first picks are then the rows a QR factorization with column pivoting takes of jac, each parameter's derivatives over their root mean square: linalg.qr(jac.T, pivoting=True), whose P begins with them, places as many sensors as there are parameters (or modes of a field), without exchanges. The result is the best set that no single exchange improves, which is not proven to be the best of all. Returns a dict: indices, the candidates taken, in the order they were, one that was exchanged standing where the one it replaced was; value, the criterion of the set, as optimality answers it; fisher, the information of the set and the prior; exchanges, how many were made; and converged, 1 where the last round found none, 0 where maxiter ended them. Each new measurement after others: give their information as prior and k=1. A candidate of several observations, a time at which two states are seen, counts as one: its observations are the places along the axes of jac other than axis and candidate_axis. For a criterion other than 'D' multiply each parameter's derivatives by its size first. A candidate whose derivatives are not finite is taken last. In k and the number of candidates the work of a round is their product, and the memory that of the derivatives themselves. In a recording mojolearn.ops Session value and fisher carry gradients to jac, sigma and prior, or with func to x, by the program's exact second derivatives: those of the set that was taken, which itself changes at jumps alone. Arrays on a GPU are read where they lie, and the answers stay there; the host reads one number in four rounds. Raises ValueError where k is above N and replace is False. Example: for a line a + b t with the candidates t = 0, 1, 2, 3, 4, jac = [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4]], select(jac, 2) takes the two ends, indices [4, 0].
+        /// Choose k of N candidate measurements so that they tell most about a model's parameters: when to observe, where to put sensors, which experiments to run. jac holds the derivatives of every candidate's observations in the parameters, as sensitivity.fisher_information takes them, or func and x give a saved program of the candidates' observations and the parameters: select(k=5, func=f, x=p). The set starts empty and takes the best candidate beside those it has, k times; then, as long as that raises the criterion by more than tol, the best exchange of one that was taken for one that was not is made (Fedorov's algorithm), so no set comes twice and the exchanges end. The scores of all candidates, and of all k N exchanges of a round, are taken in one pass across the device, in float64. While a set sees fewer combinations than there are parameters, the candidate that adds the most to those it sees counts as the best; with criterion='D' the first picks are then the rows a QR factorization with column pivoting takes of jac, each parameter's derivatives over their root mean square: linalg.qr(jac.T, pivoting=True), whose P begins with them, places as many sensors as there are parameters (or modes of a field), without exchanges. The result is the best set that no single exchange improves, which is not proven to be the best of all. Returns a dict: indices, the candidates taken, in the order they were, one that was exchanged standing where the one it replaced was; value, the criterion of the set, as optimality answers it; fisher, the information of the set and the prior; exchanges, how many were made; and converged, 1 where the last round found none, 0 where maxiter ended them. Each new measurement after others: give their information as prior and k=1. A candidate of several observations, a time at which two states are seen, counts as one: its observations are the places along the axes of jac other than axis and candidate_axis. For a criterion other than 'D' multiply each parameter's derivatives by its size first. A candidate whose derivatives are not finite is taken last. In k and the number of candidates the work of a round is their product, and the memory that of the derivatives themselves. In a recording mojolearn.ops Session value and fisher carry gradients to jac, sigma and prior, or with func to x, by the program's exact second derivatives: those of the set that was taken, which itself changes at jumps alone. Arrays on a GPU are read where they lie, and the answers stay there; the host reads one number in four rounds. Raises ValueError where k is above N and replace is False. Example: for a line a + b t with the candidates t = 0, 1, 2, 3, 4, jac = [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4]], select(jac, 2) takes the two ends, indices [4, 0].
         ///
         /// Its outputs: `indices` (data), `value` (data), `fisher` (data), `exchanges` (data), `converged` (data). Optional arguments through [`Select`].
         ///
@@ -47917,10 +49037,12 @@ pub mod sensitivity {
         /// - `fisher`: The Fisher information matrix of the set and the prior, (P, P).
         /// - `exchanges`: The exchanges made.
         /// - `converged`: 1 where no exchange is left that raises the criterion, 0 where maxiter ended them.
-        pub fn select<'a>(k: i64) -> Select<'a> { call_of!(Select, value(c"k", Value::Int(k))) }
+        pub fn select<'a>() -> Select<'a> { call_of!(Select) }
         call_builder! { select => Select<'a>, F_SELECT [call] [call_in Session function];
             /// the array `jac` (F64).
             jac: impl Into<ArrayRef<'a>> = array(c"jac", jac.into());
+            /// How many measurements to take, 1 or more; it must be given, by name where jac is left out (default `None`).
+            k: Option<i64> = value(c"k", match k { Some(v) => Value::Int(v), None => Value::None });
             /// the array `sigma` (F64).
             sigma: impl Into<ArrayRef<'a>> = array(c"sigma", sigma.into());
             /// 'D', the logarithm of the determinant, large where the joint confidence region is small; 'A', the trace of the inverse, the sum of the estimates' variances, small is good; 'E', the smallest eigenvalue, large where even the worst determined combination is determined. 'D' does not depend on the units of the parameters; for the other two multiply each parameter's derivatives by its size first (default `'D'`).
@@ -137963,7 +139085,7 @@ pub mod statespace {
 
     static F_ENSEMBLE_KALMAN_SMOOTHER: FunctionCell = FunctionCell::new(c"statespace.ensemble_kalman_smoother");
 
-    /// The gradients of a number in the observations, the initial ensemble, the covariances and args, given its gradient in the ensembles that ensemble_kalman_filter answers, or with smooth=True in those of ensemble_kalman_smoother: the vector-Jacobian product, the draws held. The arguments are the filter's, with grad_ensembles of the shape of its ensembles. The filter is run again and its steps taken backward, each through its analysis and by one reverse sweep a member through the programs. A gradient in a covariance given as a matrix is symmetric. The noise enters by the root of transition_covariance, which has no derivative at 0: a matrix must be positive definite, or ValueError is raised, and the gradient in a variance 0 is infinite where the variance moves anything. Returns grad_X, grad_initial_ensemble, grad_observation_covariance and, where given, grad_transition_covariance and grad_args, each of its argument's shape. Example: with an observation of the state itself of variance 1, the members [-1] and [1], X = [[3]] and method='etkf', the mean of the members moves by 2/3 with X: grad_ensembles = [[[0.5], [0.5]]] gives grad_X = [[2/3]].
+    /// The gradients of a number in the observations, the initial ensemble, the covariances and args, given its gradient in the ensembles that ensemble_kalman_filter answers, or with smooth=True in those of ensemble_kalman_smoother: the vector-Jacobian product, the draws held. The arguments are the filter's, with grad_ensembles of the shape of its ensembles. The filter is run again and its steps taken backward, each through its analysis and by one reverse sweep a member through the programs. A gradient in a covariance given as a matrix is symmetric. The noise enters by the root of transition_covariance, which has no derivative at 0: a matrix must be positive definite, or ValueError is raised, and the gradient in a variance 0 is infinite where the variance moves anything. Returns grad_X, grad_initial_ensemble, grad_observation_covariance and, where given, grad_transition_covariance and grad_args, each of its argument's shape. On a GPU the single numbers of the filter are looked at on the host, those of a step twice, for it is made again on the way back. Example: with an observation of the state itself of variance 1, the members [-1] and [1], X = [[3]] and method='etkf', the mean of the members moves by 2/3 with X: grad_ensembles = [[[0.5], [0.5]]] gives grad_X = [[2/3]].
     ///
     /// Its outputs: `grad_X` (data), `grad_initial_ensemble` (data), `grad_observation_covariance` (data), `grad_transition_covariance` (data), `grad_args` (data). Optional arguments through [`EnsembleKalmanFilterVjp`].
     ///
@@ -138006,7 +139128,7 @@ pub mod statespace {
     }
     static F_ENSEMBLE_KALMAN_FILTER_VJP: FunctionCell = FunctionCell::new(c"statespace.ensemble_kalman_filter_vjp");
 
-    /// Ensemble Kalman inversion: the parameters of a model from what it should answer, without a derivative of the model. forward is a program of the parameters, (p,), that answers m numbers, and y those that were observed, with noise of observation_covariance. Each iteration evaluates the model at every member of the ensemble, in one launch, and moves the members toward y as an observation of ensemble_kalman_filter does, with the covariance observation_covariance / h. The members stay in the span of the first ones, so initial_ensemble, draws of what was known of the parameters, decides what can be found; with fewer members than parameters give localization, or more members. With step_size=None the lengths h are chosen by the members' misfits (the data misfit controller) and end at the sum 1, where for a linear model the members of method='etkf' have the mean and the covariance of the posterior; with a step_size, max_iter iterations of that length go on toward the least squares solution, which takes the misfit below the noise: end them with tol=1. In a recording mojolearn.ops Session x and ensemble carry gradients in y, initial_ensemble, args and observation_covariance, through the lengths the misfits choose too. Returns an EnsembleInversionResult: x, the members' mean, ensemble, misfit, time, nit and status. On a GPU three numbers an iteration come home where the misfits choose its length or tol ends the iterations; with a step_size and tol 0 the record of the misfits comes home once. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is [16/9].
+    /// Ensemble Kalman inversion: the parameters of a model from what it should answer, without a derivative of the model. func is a program of the parameters, (p,), that answers m numbers, and y those that were observed, with noise of observation_covariance. Each iteration evaluates the model at every member of the ensemble, in one launch, and moves the members toward y as an observation of ensemble_kalman_filter does, with the covariance observation_covariance / h. The members stay in the span of the first ones, so initial_ensemble, draws of what was known of the parameters, decides what can be found; with fewer members than parameters give localization, or more members. With step_size=None the lengths h are chosen by the members' misfits (the data misfit controller) and end at the sum 1, where for a linear model the members of method='etkf' have the mean and the covariance of the posterior; with a step_size, max_iter iterations of that length go on toward the least squares solution, which takes the misfit below the noise: end them with tol=1. In a recording mojolearn.ops Session x and ensemble carry gradients in y, initial_ensemble, args and observation_covariance, through the lengths the misfits choose too. Returns an EnsembleInversionResult: x, the members' mean, ensemble, misfit, time, nit and status. On a GPU the arrays stay there, and a few numbers are looked at on the host: those of ensemble_kalman_filter, and the three of an iteration's misfits where they choose its length or tol ends the iterations. With a step_size and tol 0 the record of the misfits is copied once, at the end. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is [16/9].
     ///
     /// Its outputs: `x` (data), `ensemble` (data), `misfit` (data), `time` (data), `nit` (data), `status` (data). Optional arguments through [`EnsembleKalmanInversion`].
     ///
@@ -138024,7 +139146,7 @@ pub mod statespace {
     pub fn ensemble_kalman_inversion<'a>(initial_ensemble: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, observation_covariance: impl Into<ArrayRef<'a>>) -> EnsembleKalmanInversion<'a> { call_of!(EnsembleKalmanInversion, array(c"initial_ensemble", initial_ensemble.into()), array(c"y", y.into()), array(c"observation_covariance", observation_covariance.into())) }
     call_builder! { ensemble_kalman_inversion => EnsembleKalmanInversion<'a>, F_ENSEMBLE_KALMAN_INVERSION [call] [call_in Session function];
         /// The model: a UserObjective whose program takes the parameters, (p,), and, if it needs them, args, and answers m numbers. It may call functions of the library, such as a solver (default `None`).
-        forward: impl Into<Value> = value(c"forward", forward.into());
+        func: impl Into<Value> = value(c"func", func.into());
         /// the array `args` (F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// 'enkf' gives each member the observation with a draw of its noise; 'etkf' moves the members by the symmetric transform, without draws (default `'enkf'`).
@@ -138048,7 +139170,7 @@ pub mod statespace {
     }
     static F_ENSEMBLE_KALMAN_INVERSION: FunctionCell = FunctionCell::new(c"statespace.ensemble_kalman_inversion");
 
-    /// The gradients of a number in y, the initial ensemble, the covariance and args, given its gradient in the last ensemble that ensemble_kalman_inversion answers: the vector-Jacobian product of its iterations, the draws held. The arguments are the inversion's, with grad_ensemble of the shape of its ensemble; a number that reads the mean x has in each member its gradient over their count. With step_size=None the lengths that the misfits choose move with the data, and the gradient goes through them. How many iterations there are, by the lengths or by tol, is held: the gradient is that of the iterations made. Returns grad_y, grad_initial_ensemble, grad_observation_covariance and, where given, grad_args, each of its argument's shape. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is 4/9 of y: grad_ensemble = [[0.5], [0.5]] gives grad_y = [4/9].
+    /// The gradients of a number in y, the initial ensemble, the covariance and args, given its gradient in the last ensemble that ensemble_kalman_inversion answers: the vector-Jacobian product of its iterations, the draws held. The arguments are the inversion's, with grad_ensemble of the shape of its ensemble; a number that reads the mean x has in each member its gradient over their count. With step_size=None the lengths that the misfits choose move with the data, and the gradient goes through them. How many iterations there are, by the lengths or by tol, is held: the gradient is that of the iterations made. Returns grad_y, grad_initial_ensemble, grad_observation_covariance and, where given, grad_args, each of its argument's shape. On a GPU the numbers that decide the inversion's iterations are looked at on the host, and those of an iteration's analysis again on the way back. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is 4/9 of y: grad_ensemble = [[0.5], [0.5]] gives grad_y = [4/9].
     ///
     /// Its outputs: `grad_y` (data), `grad_initial_ensemble` (data), `grad_observation_covariance` (data), `grad_args` (data). Optional arguments through [`EnsembleKalmanInversionVjp`].
     ///
@@ -138065,7 +139187,7 @@ pub mod statespace {
     pub fn ensemble_kalman_inversion_vjp<'a>(initial_ensemble: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, grad_ensemble: impl Into<ArrayRef<'a>>, observation_covariance: impl Into<ArrayRef<'a>>) -> EnsembleKalmanInversionVjp<'a> { call_of!(EnsembleKalmanInversionVjp, array(c"initial_ensemble", initial_ensemble.into()), array(c"y", y.into()), array(c"grad_ensemble", grad_ensemble.into()), array(c"observation_covariance", observation_covariance.into())) }
     call_builder! { ensemble_kalman_inversion_vjp => EnsembleKalmanInversionVjp<'a>, F_ENSEMBLE_KALMAN_INVERSION_VJP [call] [call_in Session function];
         /// The model, as ensemble_kalman_inversion takes it (default `None`).
-        forward: impl Into<Value> = value(c"forward", forward.into());
+        func: impl Into<Value> = value(c"func", func.into());
         /// the array `args` (F64).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
         /// 'enkf' gives each member the observation with a draw of its noise; 'etkf' moves the members by the symmetric transform, without draws (default `'enkf'`).
@@ -138363,7 +139485,7 @@ pub mod statespace {
 
         pub(super) static ROW_ENSEMBLEKALMANFILTER: ObjectRow = ObjectRow { name: "statespace.EnsembleKalmanFilter", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"observation_functions", c"transition_functions", c"method", c"inflation", c"localization_radius", c"random_state", c"device"], holds: &[c"initial_ensemble", c"observation_functions", c"observation_covariance", c"transition_functions", c"transition_covariance", c"args", c"method", c"inflation", c"localization_distances", c"localization_radius", c"random_state", c"device"], defaults: &[] };
 
-        /// An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X).
+        /// An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. On a GPU the arrays stay there, and the few single numbers that ensemble_kalman_filter names are looked at on the host. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X).
         ///
         /// Its core name is `statespace.EnsembleKalmanFilter`.
         #[derive(Clone, Debug)]
@@ -138381,12 +139503,12 @@ pub mod statespace {
                 builder
             }
 
-            /// The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance. The transition and the observation may be any programs of the state, no derivative of them is taken, and what is solved a step has the size of the ensemble, whatever the state's is, so a state may hold very many numbers. A step moves every member by transition_functions and a draw of transition_covariance, then toward the step's observation by the members' own covariance: with method='enkf' each member toward the observation with a draw of its noise (the draws' means are taken out), with 'etkf' all of them by the symmetric transform of the ensemble, which draws nothing and keeps the mean. inflation widens the members about their mean before each observation; localization_distances and localization_radius give each number of the state an analysis of its own, by the observations near it, each weighed by gaspari_cohn. As in KalmanFilter the initial ensemble is the state at the first observation, which no transition comes before, and a row of X with a NaN is missing. All members are moved in one launch. The work is in float64, and the same random_state gives the same answer on every device. In a recording mojolearn.ops Session the answers carry gradients in X, initial_ensemble, args and the two covariances, through every step, with the draws held. Returns filtered_state_means, (n_timesteps, n_dim_state), and filtered_state_ensembles, (n_timesteps, members, n_dim_state), the members given the observations up to their step; X of several filters gives both a leading axis. The covariance at step t is numpy.cov of filtered_state_ensembles[t]. With what the object holds: run it with `.call()`.
+            /// The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance. The transition and the observation may be any programs of the state, no derivative of them is taken, and what is solved a step has the size of the ensemble, whatever the state's is, so a state may hold very many numbers. A step moves every member by transition_functions and a draw of transition_covariance, then toward the step's observation by the members' own covariance: with method='enkf' each member toward the observation with a draw of its noise (the draws' means are taken out), with 'etkf' all of them by the symmetric transform of the ensemble, which draws nothing and keeps the mean. inflation widens the members about their mean before each observation; localization_distances and localization_radius give each number of the state an analysis of its own, by the observations near it, each weighed by gaspari_cohn. As in KalmanFilter the initial ensemble is the state at the first observation, which no transition comes before, and a row of X with a NaN is missing. All members are moved in one launch. The work is in float64, and the same random_state gives the same answer on every device. In a recording mojolearn.ops Session the answers carry gradients in X, initial_ensemble, args and the two covariances, through every step, with the draws held. Returns filtered_state_means, (n_timesteps, n_dim_state), and filtered_state_ensembles, (n_timesteps, members, n_dim_state), the members given the observations up to their step; X of several filters gives both a leading axis. The covariance at step t is numpy.cov of filtered_state_ensembles[t]. On a GPU the arrays stay there, and single numbers are looked at on the host: one for each covariance given, by which a wrong one is refused, and by the symmetric transform one a step, which says how long its iteration is. With what the object holds: run it with `.call()`.
             pub fn filter(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_ENSEMBLEKALMANFILTER_FILTER, &self.0).lend(c"X", x.into())
             }
 
-            /// The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it. What an observation does to the members of its own step is a product by one matrix of the ensemble's size, and the same matrix moves the members of every step before; the products are made once, from the last step back, so the smoother costs about what the filter does. The arguments are the filter's. In a recording mojolearn.ops Session the answers carry the filter's gradients. Returns smoothed_state_means and smoothed_state_ensembles, of the shapes of the filter's answers; at the last step they are the filter's. With what the object holds: run it with `.call()`.
+            /// The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it. What an observation does to the members of its own step is a product by one matrix of the ensemble's size, and the same matrix moves the members of every step before; the products are made once, from the last step back, so the smoother costs about what the filter does. The arguments are the filter's. In a recording mojolearn.ops Session the answers carry the filter's gradients. Returns smoothed_state_means and smoothed_state_ensembles, of the shapes of the filter's answers; at the last step they are the filter's. On a GPU the single numbers of the filter are looked at on the host, and none for the steps back. With what the object holds: run it with `.call()`.
             pub fn smooth(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_ENSEMBLEKALMANFILTER_SMOOTH, &self.0).lend(c"X", x.into())
             }
@@ -138791,6 +139913,239 @@ pub mod kinetics {
         static M_REACTIONNETWORK_SIMULATE: ObjectMethod = ObjectMethod { name: "simulate", cell: &super::F_SIMULATE_NETWORK, arrays: &[c"reactants", c"products", c"rates", c"y0", c"ts", c"law_species"], values: &[c"rate_laws", c"method", c"propensities", c"n_paths", c"tau", c"epsilon", c"max_steps", c"return_score", c"random_state", c"full_output", c"device"], own: &[OwnValue { name: c"method", target: c"method", falls: false }, OwnValue { name: c"propensities", target: c"propensities", falls: false }, OwnValue { name: c"n_paths", target: c"n_paths", falls: false }, OwnValue { name: c"tau", target: c"tau", falls: false }, OwnValue { name: c"epsilon", target: c"epsilon", falls: false }, OwnValue { name: c"max_steps", target: c"max_steps", falls: false }, OwnValue { name: c"return_score", target: c"return_score", falls: false }, OwnValue { name: c"random_state", target: c"random_state", falls: false }, OwnValue { name: c"full_output", target: c"full_output", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
     }
+
+}
+
+/// The public module `coupling`.
+pub mod coupling {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// The matrix that carries a field from a mesh to other points: a csr SparseMatrix T of float32, (M, N), so that T u are the numbers at the M target points of the field that has the numbers u at the N vertices and is linear inside each cell. method 'linear' takes the field's own value at each target point, exact for a linear field: for a temperature, a displacement or another value. method 'projection' is for what must be conserved, a density or a flux: with phi_i the target mesh's hat functions and psi_j the source's, row i holds the integrals of phi_i psi_j over the two meshes' common parts, each pair of cells cut exactly, over the integral of phi_i; the sum over i of (T u)_i times the integral of phi_i is the integral of u over the common region, and a constant stays itself where the target lies inside the source. With lumped=False the rows are not divided: solve with the target's mass matrix (fem.assemble_matrix('mass')) for the projection of least squares, which conserves too and is exact for a linear field. The transpose of the 'linear' matrix made the other way, from the target to the source, carries loads, numbers that are already integrals, and keeps their sum. Any sparse product takes T and carries gradients; for the nearest vertex take neighbors.NearestNeighbors(n_neighbors=1).fit(points).kneighbors_graph(to_points), and between grids sparse.kron of one-dimensional matrices. In a recording mojolearn.ops Session T's data carries gradients in points and to_points ('linear'). Raises ValueError for a cell of no volume, IndexError for a vertex that does not exist. Example: transfer_matrix([0, 1, 3], [[0, 1], [1, 2]], [0.5, 2.5]) is [[0.5, 0.5, 0], [0, 0.25, 0.75]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`TransferMatrix`].
+    ///
+    /// - `points`: The source mesh's vertices, (N, d), d = 1, 2 or 3; (N,) on a line. The field that is carried has a number at each.
+    /// - `cells`: The source mesh's cells, (E, d + 1): intervals, triangles or tetrahedra by their vertices, as fem.create_rectangle and fem.create_mesh answer them.
+    /// - `to_points`: The target's points, (M, d) or (M,): a mesh's vertices, or any set of points.
+    /// - `to_cells`: The target mesh's cells, (E', d + 1), for method 'projection'.
+    /// - `format`: 'csr'.
+    /// - `shape`: The target's points and the source's: (M, N).
+    /// - `nnz`: The stored entries: of 'linear' d + 1 a row, zeros kept.
+    /// - `data`: The values, (nnz,).
+    /// - `indices`: The column of each entry, ascending in a row.
+    /// - `indptr`: Where each row's entries start, and the end.
+    /// - `row`: Not of a csr matrix.
+    /// - `col`: Not of a csr matrix.
+    /// - `offsets`: Not of a csr matrix.
+    pub fn transfer_matrix<'a>(points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>, to_points: impl Into<ArrayRef<'a>>) -> TransferMatrix<'a> { call_of!(TransferMatrix, array(c"points", points.into()), array(c"cells", cells.into()), array(c"to_points", to_points.into())) }
+    call_builder! { transfer_matrix => TransferMatrix<'a>, F_TRANSFER_MATRIX [call] [call_in Session function];
+        /// the array `to_cells` (I32).
+        to_cells: impl Into<ArrayRef<'a>> = array(c"to_cells", to_cells.into());
+        /// 'linear', the field's value at each target point, or 'projection', which keeps its integral (default `'linear'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// For 'projection': each row over the integral of its target function. False: the integrals of the products themselves, the right side of a solve with the target's mass matrix (default `True`).
+        lumped: bool = value(c"lumped", Value::Bool(lumped));
+        /// A target point in no source cell, for 'linear': 'nearest' gives it the field's value at the closest point of the source mesh, and never one beyond the values at the vertices; 'error' refuses it. A point that float32's rounding alone puts outside, 2^-22 of the largest coordinate at hand, counts as inside. 'projection' takes no outside: it integrates over the part that both meshes cover (default `'nearest'`).
+        outside: &str = value(c"outside", Value::Text(outside.to_owned()));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TRANSFER_MATRIX: FunctionCell = FunctionCell::new(c"coupling.transfer_matrix");
+
+    /// The gradient of a number in two meshes' points, given its gradient in the stored numbers of transfer_matrix' matrix of method 'linear': what a recording Session's backward calls for a recorded transfer. grad holds one number a stored entry, in their order, d + 1 a target point. Returns the gradients in points and in to_points, each of the shape given. A target point moved by e changes its row by the slopes of the cell's hat functions along e; a vertex moved by e changes it by minus that function's own value times the same. A point outside every cell has the row of the mesh's closest point, which moves along the side it lies on, and with that side. Example: for transfer_matrix([0, 2], [[0, 1]], [0.5]), whose row is [0.75, 0.25], the gradient grad = [0, 1] gives to_points [0.5] and points [-0.375, -0.125].
+    ///
+    /// Its outputs: `points` (data), `to_points` (data). Optional arguments through [`TransferMatrixVjp`].
+    ///
+    /// - `points`: The source mesh's vertices, (N, d), d = 1, 2 or 3; (N,) on a line. The field that is carried has a number at each.
+    /// - `cells`: The source mesh's cells, (E, d + 1): intervals, triangles or tetrahedra by their vertices, as fem.create_rectangle and fem.create_mesh answer them.
+    /// - `to_points`: The target's points, (M, d) or (M,): a mesh's vertices, or any set of points.
+    /// - `grad`: The gradient in the matrix' stored numbers, (nnz,), in the order of its data.
+    /// - `points`: The gradient in points, of its shape.
+    /// - `to_points`: The gradient in to_points, of its shape.
+    pub fn transfer_matrix_vjp<'a>(points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>, to_points: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> TransferMatrixVjp<'a> { call_of!(TransferMatrixVjp, array(c"points", points.into()), array(c"cells", cells.into()), array(c"to_points", to_points.into()), array(c"grad", grad.into())) }
+    call_builder! { transfer_matrix_vjp => TransferMatrixVjp<'a>, F_TRANSFER_MATRIX_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TRANSFER_MATRIX_VJP: FunctionCell = FunctionCell::new(c"coupling.transfer_matrix_vjp");
+
+    /// Two participants and their exchange as one right-hand side: the saved program f(t, y, args) of the joined state y, the first's numbers before the second's, in which what each reads is made of what the other writes at the same time. Give the three arrays, a tuple, to mojolearn.optimize.UserObjective: integrate.solve_ivp then solves the coupled problem as one, the stiff methods among them, with its error control and its gradients in y0 and args; optimize.root finds its steady state; with path the program is also saved, as Program.save saves one. It is the monolithic form that solve_coupled's implicit schemes approach as their windows shrink. Both programs are rates, as solve_coupled's first and second of that kind. Where a participant writes something of its own beside its rate, one of the two must write what does not depend on what it reads at that time (a wall's temperature, where the other writes the flux): else the exchange is an equation at every time, which is refused and which solve_coupled iterates. A transfer stands in the program as a dense matrix. With kind='form' the two are finite element forms on one mesh, as fem.solve takes them, and the answer is the one form of both fields: fem.solve with spaces=[[degree, n_first], [degree, n_second]] assembles it in one block system and solves that by Newton's method, with its gradient by one transposed solve, so no iteration between the two is left to converge. A form of its own field takes, in this order, the point (gdim numbers), its n components, their gradients (n rows of gdim), the other field's components and then their gradients if it reads them, and args; it answers a row a component, the coefficient of the test function and the gdim ones of its gradient, or those of the test function alone. part='diagonal' answers the same with 0 for everything one reads of the other: its Jacobian is the block diagonal, the preconditioner_program of fem.solve where linear_solver iterates. Two bodies that share an interface inside the mesh need no exchange: one field whose form chooses its material by a number a cell, given as fem.solve's fields. A program is written on the host. Example: first = r and second = -r, each with one number and reading the other's, are the oscillator y1' = y2, y2' = -y1.
+    ///
+    /// Its outputs: `int_words` (data), `float_words` (data), `parameters` (data). Optional arguments through [`CoupledProgram`].
+    ///
+    /// - `to_first`: The transfer to the first participant: what it reads is this matrix times what the second writes, a row a number read. A sparse matrix, as transfer_matrix answers it, or a dense array. None: it reads what the second writes as it is. Read on the host once.
+    /// - `to_second`: The transfer to the second participant, likewise of what the first writes.
+    /// - `int_words`: The program's nodes.
+    /// - `float_words`: The numbers its nodes hold.
+    /// - `parameters`: Its constant matrices: the two programs' own and the transfers.
+    pub fn coupled_program<'a>() -> CoupledProgram<'a> { call_of!(CoupledProgram) }
+    call_builder! { coupled_program => CoupledProgram<'a>, F_COUPLED_PROGRAM [call] [call_in Session function];
+        /// The first participant, a UserObjective over a saved program. Of kind 'rate' it takes the time, its state, what it reads and args, and answers the state's rate of change; of kind 'step' the time, the length of the step, its state, what it reads at the step's end and args, and answers the state after the step. What it answers behind its state's numbers is what it writes for the other; without any it writes its state. A program that reads nothing has no input for it (default `None`).
+        first: impl Into<Value> = value(c"first", first.into());
+        /// The second participant, likewise. In a serial scheme it reads what the first has just written (default `None`).
+        second: impl Into<Value> = value(c"second", second.into());
+        /// The numbers of the first participant's state; of a form the components of its field (default `1`).
+        n_first: i64 = value(c"n_first", Value::Int(n_first));
+        /// Those of the second's (default `1`).
+        n_second: i64 = value(c"n_second", Value::Int(n_second));
+        /// The count of args' numbers, which a program takes all of or none (default `0`).
+        n_args: i64 = value(c"n_args", Value::Int(n_args));
+        /// 'rate', two rates of change as one right-hand side, or 'form', two finite element forms on one mesh as one form for fem.solve (default `'rate'`).
+        kind: &str = value(c"kind", Value::Text(kind.to_owned()));
+        /// Of kind 'form', and needed there: the coordinates of a point of the mesh, 1, 2 or 3 (default `None`).
+        gdim: Option<i64> = value(c"gdim", match gdim { Some(v) => Value::Int(v), None => Value::None });
+        /// Of kind 'form': 'whole', or 'diagonal', each form with 0 for what it reads of the other, for fem.solve's preconditioner_program (default `'whole'`).
+        part: &str = value(c"part", Value::Text(part.to_owned()));
+        /// the array `to_first` (F32).
+        to_first: impl Into<ArrayRef<'a>> = array(c"to_first", to_first.into());
+        /// the array `to_second` (F32).
+        to_second: impl Into<ArrayRef<'a>> = array(c"to_second", to_second.into());
+        /// The file to save the program to; None saves none (default `None`).
+        path: Option<&str> = value(c"path", match path { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_COUPLED_PROGRAM: FunctionCell = FunctionCell::new(c"coupling.coupled_program");
+
+    /// Advance two participants, each a saved program with a state of its own, through the windows between the times of t, at whose ends they exchange what they write; float32. y0 holds both states, the first's n_first numbers before the second's. A participant is a rate, stepped first_substeps or second_substeps times a window by method, or a step of its own (first_kind, second_kind); it reads to_first times what the second writes, or to_second times what the first does: a field on another mesh (transfer_matrix), or one side's value where the other takes the flux. What a participant writes is taken at the window's end: to exchange a quantity that must not be lost, as heat or mass, between participants of different steps, let one write the amount that has passed so far, a state whose rate is the flux, and let the other, a step of its own, take up the difference since its last step; the sum of both is then kept whatever the steps. An explicit scheme advances each once a window. An implicit one repeats the window's passes until what the participants read is what they write, to rtol, by the acceleration asked for: strongly coupled problems, which an explicit scheme blows up on, then converge, and the answer is that of the equations solved together up to the windows' own error (coupled_program makes the two one program, or two finite element forms one form, to solve them together). 'lie' and 'strang' split one equation instead: y0 is one state, and both programs advance it in turn, so a diffusion and a reaction each have their own step. A batch of starts (B, n), of args (B, k) or both runs at once, each member with its own iteration. Returns y (n, W + 1), the state at every time of t; interface (m, W + 1), what both participants read there, the first's numbers before the second's; iterations (W,), the passes of every window; converged (W,). A batch puts B before each. A window that did not converge in max_iter passes keeps its last pass, with a RuntimeWarning. In a recording mojolearn.ops Session y and interface carry gradients in y0, args, read0 and the stored numbers of to_first and to_second as csr matrices: through an implicit scheme by implicit differentiation at the converged window, one linear iteration for the transposed exchange, not through its passes. y0 and args on a GPU are read there and the answer stays there; t and the transfers are read on the host once. Example: the oscillator first = r, second = -r from y0 = [1, 0] with n_first=1 and t = [0, 1], method='euler', waveform='constant', acceleration='constant', relaxation=1 and max_iter=1 gives y = [[1, 1], [0, -1]]: the first reads 0, the second the 1 that the first then has. Raises ValueError for programs whose inputs do not fit the states, the reads and args.
+    ///
+    /// Its outputs: `y` (data), `interface` (data), `iterations` (data), `converged` (data). Optional arguments through [`SolveCoupled`].
+    ///
+    /// - `y0`: The state at the first time, (n,): the first participant's numbers, then the second's; with scheme 'lie' or 'strang' the one state of both. (B, n) for B starts integrated at once.
+    /// - `t`: The times at which the participants exchange, (W + 1,), increasing strictly, the first that of y0: the ends of W windows, which are also the times of the answer. Read on the host.
+    /// - `args`: The numbers of both programs' last inputs, (k,), or (B, k), a row a member of the batch. A program takes all of them or none.
+    /// - `to_first`: The transfer to the first participant: what it reads is this matrix times what the second writes, a row a number read. A sparse matrix, as transfer_matrix answers it, or a dense array. None: it reads what the second writes as it is. Read on the host once.
+    /// - `to_second`: The transfer to the second participant, likewise of what the first writes.
+    /// - `read0`: What the participants read at the first time, the first's numbers and then the second's, (m,) or (B, m). None: of a participant that writes its state, what it writes at y0; of another, 0.
+    /// - `y`: The state at every time of t, (n, W + 1) or (B, n, W + 1).
+    /// - `interface`: What the participants read at every time of t, (m, W + 1) or (B, m, W + 1).
+    /// - `iterations`: The passes of every window, (W,) or (B, W): 1 in an explicit scheme and in a splitting.
+    /// - `converged`: Whether every window's reads settled, (W,) or (B, W).
+    pub fn solve_coupled<'a>(y0: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> SolveCoupled<'a> { call_of!(SolveCoupled, array(c"y0", y0.into()), array(c"t", t.into())) }
+    call_builder! { solve_coupled => SolveCoupled<'a>, F_SOLVE_COUPLED [call] [call_in Session function];
+        /// The first participant, a UserObjective over a saved program. Of kind 'rate' it takes the time, its state, what it reads and args, and answers the state's rate of change; of kind 'step' the time, the length of the step, its state, what it reads at the step's end and args, and answers the state after the step. What it answers behind its state's numbers is what it writes for the other; without any it writes its state. A program that reads nothing has no input for it (default `None`).
+        first: impl Into<Value> = value(c"first", first.into());
+        /// The second participant, likewise. In a serial scheme it reads what the first has just written (default `None`).
+        second: impl Into<Value> = value(c"second", second.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// How many of the state's numbers are the first participant's. None with scheme 'lie' and 'strang', where both programs advance the whole state; needed otherwise (default `None`).
+        n_first: Option<i64> = value(c"n_first", match n_first { Some(v) => Value::Int(v), None => Value::None });
+        /// the array `to_first` (F32).
+        to_first: impl Into<ArrayRef<'a>> = array(c"to_first", to_first.into());
+        /// the array `to_second` (F32).
+        to_second: impl Into<ArrayRef<'a>> = array(c"to_second", to_second.into());
+        /// the array `read0` (F32).
+        read0: impl Into<ArrayRef<'a>> = array(c"read0", read0.into());
+        /// 'rate', a right-hand side that method steps, or 'step', a step of its own: an implicit one, or the answer of an equation without a time, as a quasi-static elasticity, whose state after the step follows from what it reads alone (default `'rate'`).
+        first_kind: &str = value(c"first_kind", Value::Text(first_kind.to_owned()));
+        /// The same of second (default `'rate'`).
+        second_kind: &str = value(c"second_kind", Value::Text(second_kind.to_owned()));
+        /// The steps the first participant takes in a window (in each of its two halves with 'strang') (default `1`).
+        first_substeps: i64 = value(c"first_substeps", Value::Int(first_substeps));
+        /// The steps the second takes in a window (default `1`).
+        second_substeps: i64 = value(c"second_substeps", Value::Int(second_substeps));
+        /// The step of a participant of kind 'rate': 'euler', 'midpoint' or 'rk4', the classical Runge-Kutta step of order 4 (default `'rk4'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// How a window is solved. 'serial-explicit': the first participant advances on what it read at the window's start, then the second on what the first wrote; 'parallel-explicit': both on the window's start. 'serial-implicit' and 'parallel-implicit': the same passes, repeated until what goes in comes out, which is the solution with both conditions met at the window's end. 'lie': one state, advanced by first over the window and then by second, an error of first order in the window; 'strang': by first over half the window, second over all of it and first over the other half, second order (default `'serial-implicit'`).
+        scheme: &str = value(c"scheme", Value::Text(scheme.to_owned()));
+        /// What a participant reads inside a window: the line between what was read at the window's two ends ('linear'), or the end's all along ('constant') (default `'linear'`).
+        waveform: &str = value(c"waveform", Value::Text(waveform.to_owned()));
+        /// The next pass of an implicit scheme, from the residual r, what came out less what went in: 'constant' moves by relaxation r; 'aitken' by a factor made again each pass from the last two residuals; 'IQN-ILS', the interface quasi-Newton method, by the combination of the last passes whose residual is least, which is Anderson's acceleration (default `'IQN-ILS'`).
+        acceleration: &str = value(c"acceleration", Value::Text(acceleration.to_owned()));
+        /// The share of the residual that is taken, above 0 and at most 1: in every pass with 'constant', in a window's first one with the others (default `0.5`).
+        relaxation: f64 = value(c"relaxation", Value::Float(relaxation));
+        /// The differences of passes that 'IQN-ILS' keeps, 1 to 8 (default `5`).
+        history: i64 = value(c"history", Value::Int(history));
+        /// Of 'IQN-ILS': a difference of passes whose part outside the newer ones is at most filter_limit times its own length is left out, as one that float32's rounding has made; at least 0 and under 1. What preCICE calls the limit of the QR2 filter (default `0.001`).
+        filter_limit: f64 = value(c"filter_limit", Value::Float(filter_limit));
+        /// A window of an implicit scheme has converged where the residual's norm is at most rtol times the norm of what is read, or at most atol; with 'parallel-implicit' for each participant's reads apart. Under 1e-6, float32's rounding, it is taken as that (default `1e-05`).
+        rtol: f64 = value(c"rtol", Value::Float(rtol));
+        /// The norm of the residual that counts as 0 (default `0.0`).
+        atol: f64 = value(c"atol", Value::Float(atol));
+        /// The most passes of a window, at least 1 (default `50`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVE_COUPLED: FunctionCell = FunctionCell::new(c"coupling.solve_coupled");
+
+    /// The gradient of a number in what a coupled integration starts from, given its gradient in solve_coupled's y, in its interface, or in both: what a recording Session's backward calls for a recorded solve_coupled. The other arguments are those of the solve, which is run again; its windows are then taken backward. In an implicit scheme the reads r of a window solve r = H(r), and the gradient m in them solves m = (dH/dr)^T m + what reached r, the transposed exchange, by the same iteration and to the same rtol, each pass one transposed step of each participant; no pass of the solve is unrolled. Returns grad_y0; grad_args where args are given; grad_read0 where read0 is; with transfer_gradients=True grad_to_first and grad_to_second, one number a stored entry of a transfer given as a csr matrix. An argument that one batch shares gets the sum over its members. Example: for first = r, second = -r, scheme='parallel-explicit', waveform='constant', method='euler' and one window of length h, y = [y1 + h y2, y2 - h y1], so grad_y = [[0, 1], [0, 0]] gives grad_y0 = [1, h].
+    ///
+    /// Its outputs: `grad_y0` (data), `grad_args` (data), `grad_read0` (data), `grad_to_first` (data), `grad_to_second` (data). Optional arguments through [`SolveCoupledVjp`].
+    ///
+    /// - `y0`: The state at the first time, (n,): the first participant's numbers, then the second's; with scheme 'lie' or 'strang' the one state of both. (B, n) for B starts integrated at once.
+    /// - `t`: The times at which the participants exchange, (W + 1,), increasing strictly, the first that of y0: the ends of W windows, which are also the times of the answer. Read on the host.
+    /// - `args`: The numbers of both programs' last inputs, (k,), or (B, k), a row a member of the batch. A program takes all of them or none.
+    /// - `grad_y`: The gradient in solve_coupled's y, of its shape.
+    /// - `grad_interface`: The gradient in its interface, of its shape.
+    /// - `to_first`: The transfer to the first participant: what it reads is this matrix times what the second writes, a row a number read. A sparse matrix, as transfer_matrix answers it, or a dense array. None: it reads what the second writes as it is. Read on the host once.
+    /// - `to_second`: The transfer to the second participant, likewise of what the first writes.
+    /// - `read0`: What the participants read at the first time, the first's numbers and then the second's, (m,) or (B, m). None: of a participant that writes its state, what it writes at y0; of another, 0.
+    /// - `grad_y0`: The gradient in y0, of its shape.
+    /// - `grad_args`: With args: the gradient in them, of their shape.
+    /// - `grad_read0`: With read0: the gradient in it, of its shape.
+    /// - `grad_to_first`: With transfer_gradients and to_first: the gradient in its stored numbers, in their order.
+    /// - `grad_to_second`: The same of to_second.
+    pub fn solve_coupled_vjp<'a>(y0: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> SolveCoupledVjp<'a> { call_of!(SolveCoupledVjp, array(c"y0", y0.into()), array(c"t", t.into())) }
+    call_builder! { solve_coupled_vjp => SolveCoupledVjp<'a>, F_SOLVE_COUPLED_VJP [call] [call_in Session function];
+        /// The first participant, a UserObjective over a saved program. Of kind 'rate' it takes the time, its state, what it reads and args, and answers the state's rate of change; of kind 'step' the time, the length of the step, its state, what it reads at the step's end and args, and answers the state after the step. What it answers behind its state's numbers is what it writes for the other; without any it writes its state. A program that reads nothing has no input for it (default `None`).
+        first: impl Into<Value> = value(c"first", first.into());
+        /// The second participant, likewise. In a serial scheme it reads what the first has just written (default `None`).
+        second: impl Into<Value> = value(c"second", second.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// the array `grad_y` (F32).
+        grad_y: impl Into<ArrayRef<'a>> = array(c"grad_y", grad_y.into());
+        /// the array `grad_interface` (F32).
+        grad_interface: impl Into<ArrayRef<'a>> = array(c"grad_interface", grad_interface.into());
+        /// How many of the state's numbers are the first participant's. None with scheme 'lie' and 'strang', where both programs advance the whole state; needed otherwise (default `None`).
+        n_first: Option<i64> = value(c"n_first", match n_first { Some(v) => Value::Int(v), None => Value::None });
+        /// the array `to_first` (F32).
+        to_first: impl Into<ArrayRef<'a>> = array(c"to_first", to_first.into());
+        /// the array `to_second` (F32).
+        to_second: impl Into<ArrayRef<'a>> = array(c"to_second", to_second.into());
+        /// the array `read0` (F32).
+        read0: impl Into<ArrayRef<'a>> = array(c"read0", read0.into());
+        /// 'rate', a right-hand side that method steps, or 'step', a step of its own: an implicit one, or the answer of an equation without a time, as a quasi-static elasticity, whose state after the step follows from what it reads alone (default `'rate'`).
+        first_kind: &str = value(c"first_kind", Value::Text(first_kind.to_owned()));
+        /// The same of second (default `'rate'`).
+        second_kind: &str = value(c"second_kind", Value::Text(second_kind.to_owned()));
+        /// The steps the first participant takes in a window (in each of its two halves with 'strang') (default `1`).
+        first_substeps: i64 = value(c"first_substeps", Value::Int(first_substeps));
+        /// The steps the second takes in a window (default `1`).
+        second_substeps: i64 = value(c"second_substeps", Value::Int(second_substeps));
+        /// The step of a participant of kind 'rate': 'euler', 'midpoint' or 'rk4', the classical Runge-Kutta step of order 4 (default `'rk4'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// How a window is solved. 'serial-explicit': the first participant advances on what it read at the window's start, then the second on what the first wrote; 'parallel-explicit': both on the window's start. 'serial-implicit' and 'parallel-implicit': the same passes, repeated until what goes in comes out, which is the solution with both conditions met at the window's end. 'lie': one state, advanced by first over the window and then by second, an error of first order in the window; 'strang': by first over half the window, second over all of it and first over the other half, second order (default `'serial-implicit'`).
+        scheme: &str = value(c"scheme", Value::Text(scheme.to_owned()));
+        /// What a participant reads inside a window: the line between what was read at the window's two ends ('linear'), or the end's all along ('constant') (default `'linear'`).
+        waveform: &str = value(c"waveform", Value::Text(waveform.to_owned()));
+        /// The next pass of an implicit scheme, from the residual r, what came out less what went in: 'constant' moves by relaxation r; 'aitken' by a factor made again each pass from the last two residuals; 'IQN-ILS', the interface quasi-Newton method, by the combination of the last passes whose residual is least, which is Anderson's acceleration (default `'IQN-ILS'`).
+        acceleration: &str = value(c"acceleration", Value::Text(acceleration.to_owned()));
+        /// The share of the residual that is taken, above 0 and at most 1: in every pass with 'constant', in a window's first one with the others (default `0.5`).
+        relaxation: f64 = value(c"relaxation", Value::Float(relaxation));
+        /// The differences of passes that 'IQN-ILS' keeps, 1 to 8 (default `5`).
+        history: i64 = value(c"history", Value::Int(history));
+        /// Of 'IQN-ILS': a difference of passes whose part outside the newer ones is at most filter_limit times its own length is left out, as one that float32's rounding has made; at least 0 and under 1. What preCICE calls the limit of the QR2 filter (default `0.001`).
+        filter_limit: f64 = value(c"filter_limit", Value::Float(filter_limit));
+        /// A window of an implicit scheme has converged where the residual's norm is at most rtol times the norm of what is read, or at most atol; with 'parallel-implicit' for each participant's reads apart. Under 1e-6, float32's rounding, it is taken as that (default `1e-05`).
+        rtol: f64 = value(c"rtol", Value::Float(rtol));
+        /// The norm of the residual that counts as 0 (default `0.0`).
+        atol: f64 = value(c"atol", Value::Float(atol));
+        /// The most passes of a window, at least 1 (default `50`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// Answer the gradients in the stored numbers of to_first and to_second too (default `False`).
+        transfer_gradients: bool = value(c"transfer_gradients", Value::Bool(transfer_gradients));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVE_COUPLED_VJP: FunctionCell = FunctionCell::new(c"coupling.solve_coupled_vjp");
 
 }
 

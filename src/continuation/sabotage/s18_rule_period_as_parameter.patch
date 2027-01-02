@@ -1,0 +1,8 @@
+diff --git a/continuation/rules_continuation.mojo b/continuation/rules_continuation.mojo
+--- a/continuation/rules_continuation.mojo
++++ b/continuation/rules_continuation.mojo
+@@ -37,3 +37,3 @@
+     var n = 1
+-    var which = _DPARAMETER if call.output == _PARAMETER else _DPERIOD
++    var which = _DPARAMETER  # SABOTAGE (s18-rule-period-as-parameter)
+     if call.output == _Y:

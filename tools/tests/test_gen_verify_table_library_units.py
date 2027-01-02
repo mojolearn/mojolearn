@@ -210,6 +210,30 @@ def test_the_committed_tables_hold_the_fp8_tests_apart_from_the_float32_ones():
     assert "Session" in VD.table("operands")["reach"]
 
 
+def test_a_map_of_more_than_ninety_nine_units_places_its_lanes_and_one_past_the_digits_is_refused(tmp_path, monkeypatch):
+    # lane w1454: the wave's hundredth unit with a table stopped the generation (two digits a lane's table)
+    table = _load("gen_verify_table")
+    family = table.member_schema().family_of("KMEANS")
+    manifest = {"estimators": [{"name": "KMeans", "family": "KMEANS", "params": []}]}
+
+    def units(n):
+        # families no estimator has on every unit but the last, which holds KMeans's
+        names = ["u" + "".join(chr(97 + k // 26 ** p % 26) for p in (2, 1, 0)) for k in range(n)]
+        doc = {"units": [{"unit": u, "families": [100000 + k if k < n - 1 else family]} for k, u in enumerate(names)]}
+        (tmp_path / "units.json").write_text(json.dumps(doc))
+        monkeypatch.setattr(table, "UNITS", tmp_path / "units.json")
+        return names
+
+    names = units(1001)
+    lanes = [{"name": n, "kind": 0, "estimator": "KMeans", "src": {"estimator": "KMeans"}} for n in ("first", "second")]
+    assert table.verify_units(manifest, lanes) == names
+    assert [(lane["table"], lane["at"]) for lane in lanes] == [(1000, 0), (1000, 1)]
+    assert [VD.place_word(lane["table"], lane["at"]) for lane in lanes] == ["100000000", "100000001"]
+    units(10 ** VD.TABLE_DIGITS + 1)
+    with pytest.raises(table.TableError, match="10001 verify tables: the index holds 4 digits of a lane's table"):
+        table.verify_units(manifest, lanes)
+
+
 def test_a_table_of_no_library_unit_is_refused():
     table = _load("gen_verify_table")
     with pytest.raises(table.TableError, match="of no unit of tools/ops/capi_units.json"):

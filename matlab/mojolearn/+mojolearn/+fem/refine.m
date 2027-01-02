@@ -1,19 +1,23 @@
 function varargout = refine(varargin)
-%REFINE  Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8. The octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. Neighbours meet face to face: no vertex hangs on an edge. In a recording mojolearn.ops Session the new points carry gradients in the points. The new vertices are numbered after the old ones: the middles of the edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. Returns a Mesh. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
-%   [points, cells, facets, facet_tags, cell_type] = mojolearn.fem.refine(points, cells, facets, facet_tags, Name, Value, ...)
+%REFINE  A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points. Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
+%   [points, cells, facets, facet_tags, cell_type, parents, cut_edges] = mojolearn.fem.refine(points, cells, facets, facet_tags, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     points: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
 %     cells: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
 %     facets: an array (I32), optional. The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
 %     facet_tags: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.
+%     marked: an array (I32), optional. The cells to cut, a number a cell, (E,): any but 0 marks it, as mark_cells answers them. None: every cell.
+%     edge: With marked, the edge a cell is halved at first: 'longest', of equal ones the one whose vertices come first, for triangles and tetrahedra; 'newest', of a triangle the one opposite its first vertex, and the answer lists a cell's newest vertex first, so that the next call goes on (newest-vertex bisection, whose cells have at most four shapes for each of the first mesh) (str, default "longest").
 %     cell_type: The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
-%   Outputs, in this order: points, cells, facets, facet_tags, cell_type
-%     points: The vertices, (N, dim).
+%   Outputs, in this order: points, cells, facets, facet_tags, cell_type, parents, cut_edges
+%     points: The vertices, (N, dim), the old ones first.
 %     cells: The vertices of every cell.
-%     facets: The vertices of every facet of the boundary.
-%     facet_tags: A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high.
+%     facets: The vertices of every facet given, cut, or of every facet of the boundary.
+%     facet_tags: A whole number a facet: that of the facet it is a part of.
 %     cell_type: The cell's name.
+%     parents: The cell of the given mesh that each cell is a part of.
+%     cut_edges: The edges that were halved, (M, 2) old vertices, the lesser first: the middle of row k is the point N + k, N the old points.
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 persistent entry;

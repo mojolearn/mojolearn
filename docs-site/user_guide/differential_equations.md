@@ -288,6 +288,36 @@ print(path.shape)                                                               
 plus the network (`mass=1` keeps the first accelerations finite, `mass=0` is the network alone). Its `predict` answers
 accelerations; a program that calls `lagrangian_nn_predict` is the right-hand side with which `integrate.solve_ivp` follows the learned motion.
 
+## Steady states, tipping points and oscillations
+
+`integrate.continuation` follows the steady states of `dy/dt = f(y, args)` as one number of `args` moves, and says where they turn back, lose their
+stability or start to oscillate:
+
+```python
+s = ops.Session(record=False)
+t, y, p = (s.full([1], 0.0) for _ in range(3))
+s.capture(inputs=[t, y, p], outputs=[s.sub(p, s.mul(y, y))]).save("tipping.prog")                     # y' = p - y^2
+fun = optimize.UserObjective("tipping.prog")
+
+branch = integrate.continuation(fun, [1.0], [1.0], direction=-1, p_max=1.0)
+print(list(branch["point_kind"]), branch["point_parameter"])                                            # ['fold'] close to [0.]
+print(branch["n_unstable"][0], branch["n_unstable"][branch["length"][0] - 1])                           # 0 1: stable, and unstable past the fold
+```
+
+* The answers have a place for each of `max_steps + 1` points; those past `length` are NaN. `y0` or `args` with a row each follow many branches at once.
+* `point_kind` is `'fold'`, `'hopf'` (an oscillation starts), `'branch'` (another branch crosses) or `'period_doubling'`. `point_normal_form` is below 0
+  at a Hopf point whose oscillation starts softly and is stable, above 0 where it does not.
+* To go on along the other branch, start there: `y0=point_y`, `args` with `point_parameter` in its place, `tangent0=point_direction`, and after a Hopf
+  point `kind='periodic_orbit'` with `period=point_period`. An orbit's `eigenvalues` are its Floquet multipliers.
+* `kind='fold'` or `'hopf'` with `parameter2` follows such a point in two numbers of `args`: the edge of a region of stability.
+* `integrate.bifurcation_point` finds one such point near a guess and its derivatives `dparameter` in the other numbers; in a recording session its
+  `parameter`, `y` and `period` carry gradients, so a tipping point can be moved to where it is wanted.
+* `n_unstable` counts the directions that are unstable beyond the error of their eigenvalue, `n_undecided` those too near to the limit to say: at a fold
+  there is one, at a Hopf point two. `tol_stability` widens that margin.
+* `solver='krylov'` follows a state of many thousands by products with the Jacobian. It finds folds and Hopf points; `message` says what it did not look
+  for, and at how many points the eigenvalues did not converge.
+* A step longer than `dsmax` is never taken; a smaller one misses less, as two bifurcations of one kind inside one step cancel each other.
+
 ## Gradients
 
 In a recording session each solution carries gradients with respect to the initial state and `args`, for a controlled equation the

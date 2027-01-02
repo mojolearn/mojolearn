@@ -30,6 +30,7 @@ Members of the state-estimation family beside `KalmanFilter`, `ExtendedKalmanFil
 | `variational_words.mojo`, `variational_cells.mojo` | the variational methods' launches beside the family's, and their units |
 | `variational_program.mojo` | a program's tangent, its adjoint and the derivative of its adjoint, at every member |
 | `variational_sweep.mojo` | the control, the sweeps through a window, the conjugate gradients |
+| `variational_chain.mojo`, `variational_chain_cells.mojo` | a step of the weak constraint by blocks, with the cells of `src/optimize/lsq_chain_cells.mojo` |
 | `variational_run.mojo` | the steps, the cycles, the analysis' covariance, the way back |
 | `variational_fn_entry.mojo`, `rules_variational.mojo` | the request and the C table; rules 23644 to 23646 |
 
@@ -61,14 +62,28 @@ programs' curvature, weighed by the adjoint. Many windows, and the directions of
 
 The weak constraint is multiple shooting with a penalty: `integrate.multiple_shooting` with `continuity='penalty'` has the same least cost where `B`,
 `Q` and `R` are single numbers, and a verify test holds the two together. With a covariance the model's error is a weighted gap too:
-`e_k = Q^-1/2 (s_k - M(s_(k-1)))`, so the costs are one cost in two sets of unknowns. What is computed is not the same, and there is no piece of one that
-the other could call:
+`e_k = Q^-1/2 (s_k - M(s_(k-1)))`, so the costs are one cost in two sets of unknowns.
+
+ONE ELIMINATION SERVES BOTH. In the states `s_k` the linearized window is a chain of blocks, and `variational_chain.mojo` solves it with the cells that
+take a shooting fit's steps (`src/optimize/lsq_chain_cells.mojo`, one body over float32 and over float64 words): segment `k` has the share
+`(F' Q^-1 F + its observations', -F' Q^-1; ., Q^-1)`, the first one `B^-1` too, `F` the model's matrix over the segment. It is taken with
+`control_variable_transform=False`, `method='incremental'` and two segments or more, where the sizes say that it costs less than the products
+(`variational_chain_pays`). What of the weak constraint does not fit the chain stays with the conjugate gradients:
+
+- with the transform the control counts in `B^1/2` and `Q^1/2`; the chain asks for `B^-1` and `Q^-1`, and a singular `Q` or `B`, which is served, has none;
+- an ensemble's part, a localization's and the numbers of `background_root` are in no segment and may be more than the state's;
+- `'newton'` and the system of a gradient weigh the programs' second derivatives, which are made as products alone;
+- the products of `covariance_directions` have a right side for every direction of a window, where a segment's share holds one;
+- a program that calls the library is replayed in single precision, and would keep a tape for every column and step;
+- a large state: `F` is `n` by `n` a segment, where a product is two sweeps.
+
+What the two calls compute otherwise differs:
 
 | | `multiple_shooting` | the weak constraint |
 |---|---|---|
 | unknowns | the segments' starts `s_k` | the errors `e_k`, with `s_k = M(s_(k-1)) + Q^1/2 e_k` |
 | of `Q` | `Q^-1/2`, which a singular `Q` has not | `Q^1/2`; a model that is exact in some numbers of the state is served |
-| of the model | the matrix of each segment's derivatives, `n (1 + n + args)` integrated numbers, at most 16384, so `n` of 127 at most | two sweeps of the program an iteration, no matrix |
+| of the model | the matrix of each segment's derivatives, `n (1 + n + args)` integrated numbers, at most 16384, so `n` of 127 at most | two sweeps of the program an iteration and no matrix, or by blocks a segment's matrix |
 | a row of a gap | its slopes in `s_k` and one number, -1, for `s_(k+1)`; a whole `Q^-1/2` would make that `n` numbers | none |
 | the model | a differential equation between two times | any step, which may be such an integration |
 | words | float32 | float64 |

@@ -1,0 +1,8 @@
+diff --git a/continuation/ask.mojo b/continuation/ask.mojo
+--- a/continuation/ask.mojo
++++ b/continuation/ask.mojo
+@@ -236,3 +236,3 @@
+     s.near = CT_NEAR_LARGE if large else CT_NEAR_TOLS * tol
+-    if q[unsafe_offset=CQ_NEAR] != 0:
++    if q[unsafe_offset=CQ_NEAR] == 2:  # SABOTAGE (s18a-near-unread)
+         s.near = _positive(f, CF_NEAR, String("tol_point"), where)

@@ -1,7 +1,7 @@
 diff --git a/sindy/simulate.mojo b/sindy/simulate.mojo
 --- a/sindy/simulate.mojo
 +++ b/sindy/simulate.mojo
-@@ -179,3 +179,3 @@
+@@ -148,3 +148,3 @@
              for j in range(controls):  # small-loop(their slopes)
 -                args[controls + j] = Float32((Float64(given[(s + 1) * controls + j]) - Float64(given[s * controls + j])) / (times[s + 1] - times[s]))
 +                args[controls + j] = Float32(0)  # SABOTAGE (w1292-control-held)

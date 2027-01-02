@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_point.mojo b/continuation/cells_point.mojo
+--- a/continuation/cells_point.mojo
++++ b/continuation/cells_point.mojo
+@@ -137,3 +137,3 @@
+     speed = dsqrt(speed)
+-    if not dgt(dmul(speed, at[unsafe_offset=n]), dmul(p[unsafe_offset=CH_TOL], dadd(D64_ONE, dsqrt(away)))):
++    if not dgt(speed, D64_INF):  # SABOTAGE (s18a-own-multiplier-kept)
+         return

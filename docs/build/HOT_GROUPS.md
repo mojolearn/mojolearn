@@ -806,7 +806,7 @@ edit under `fem/` rebuilds fem alone. It compiles the sparse constructors' arena
 caller's function (`optimize/fn_shared.mojo`, `usermodel/`), the words of a linear operator (`operators/words.mojo`) and the text helpers of
 the file formats (the leaves `formats/text_parts.mojo`, `svmlight.mojo`, `tokenizer/lm_corpus_files_run.mojo`): an edit of one of those rebuilds one library more than before. Since lane S12
 (2027-01-01) `fem.solve` asks two units through the front and compiles nothing of them but their words: the linear algebra unit for a structure
-factored again (seam 627) and the spectral unit for a Krylov solve of a matrix known by its product (seam 629, `spectral/called_words.mojo`). It
+factored again (seam 627) and the spectral unit for a Krylov solve of a matrix known by its product (seam 629, `core/called_words.mojo`). It
 answers none.
 
 THE CONVEX LAYERS (lane w1295, 2026-12-31), one unit appended: `cvxlayers`, the table `mojolearn.cvxlayers.functions.v1` and its rules
@@ -956,6 +956,12 @@ of those rebuilds one library more than before.
 BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojolearn.bandits.functions.v1` and its rules (`bandits/`). An edit
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
+
+CONTINUATION (lane S18, 2027-01-01), one unit appended: `continuation`, the table `mojolearn.integrate.continuation.v1` (`continuation/`) and its
+rule. An edit under `continuation/` rebuilds continuation alone. It compiles `usermodel/` (the evaluator and the lowering),
+`optimize/record_slopes.mojo`, `sensitivity_program.mojo`, `fn_shared.mojo` and the new leaves `usermodel/record_value.mojo` (moved out of
+`sindy/simulate.mojo`: an edit rebuilds sindy, equations and continuation) and `core/library_call.mojo` (moved out of `control/linear_run.mojo`: control
+and continuation); `usermodel/tangent_element.mojo` is compiled by the stiff integrations' unit and by this one: an edit of one of those rebuilds one library more than before. Eigenvalues, integrations and Krylov solves are asked by name.
 
 EQUATION SYSTEMS (lane S13, 2027-01-01), one unit appended: `equations`, the table `mojolearn.integrate.equations.v1` (`equations/`), no rules. An
 edit under `equations/` rebuilds equations alone. It compiles the program and its passes (`autograd/program.mojo`, `function_rules_build.mojo`,

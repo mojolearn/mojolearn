@@ -277,7 +277,7 @@ def _tables(counts: dict) -> dict:
     for t, u in enumerate(units):
         for k in range(counts[u]):
             names.append(f"{u}.lane{k}")
-            places += "%02d%05d" % (t, k)
+            places += VD.place_word(t, k)
     n = len(names)
     data = VD.encode("index", "index", [
         ("schema", "1"), ("layout", "1"), ("lanes", str(n)), ("estimators", str(n)), ("names", "\n".join(names)),
