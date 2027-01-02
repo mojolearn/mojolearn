@@ -68,6 +68,12 @@ from core.admitted_refusals import admitted_finite_wording
 from core.host_column import host_items
 from glm.linear_svc_native_api import LinearSvcDriver, LinearSvcOptions, LinearSvcFitRequest, LinearSvcFitPlan, linear_svc_pack
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION, QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS
+# lane w1448: several members fitted by one request
+from core.abi.abi_members import MEMBER_FIT_MEMBERS
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from glm.logistic_native_api import QnNativeDriver
+from glm.qn_members_run import QnCallP, QnGathered, qn_calls_same, qn_fit_members, qn_rows_shape, qn_words_same
+from glm.qn_members_types import QnMembers
 from glm.qn_single_fit import QnSingleFitPlan
 from glm.sparse_block import qn_sparse as _sparse, qn_sparse_finite
 from core.device_route import DEVICE_GPU
@@ -267,11 +273,173 @@ def _bias_value(slot: _SlotP, call: _CallP) -> Float32:
     return scaling if scaling > Float32(0.0) or asked == 2.0 else Float32(1.0)
 
 
-def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float32, sw: Int, k: Int, history: Int) raises:
+comptime _FORM_SVR = 0
+comptime _FORM_JOINT = 1
+comptime _FORM_OVR = 2
+
+
+struct _Gathered(QnGathered):
+    """One member's fit, made ready by `_fit` and NOT run (glm/qn_members_run.mojo; lane w1448): the requests of the lone fit
+    (LinearSVR's one, the joint hinge's one, or one a one-vs-rest machine, whose targets the entry makes of the class codes)
+    and everything their addresses name, kept until the request of several members returned."""
+    var ready: Bool
+    var form: Int  # _FORM_*
+    var requests: List[QnFitRequest]
+    var words: List[Float32]  # the weights the requests write, a request's behind another's
+    var info: List[Float32]  # two words a request
+    var labels: List[Float32]
+    var labels_there: MemberLeft
+    var class_rows: List[Float32]
+    var rows_there: List[MemberLeft]
+    var w_words: List[Float32]
+    var first: Int  # the class the first machine separates
+    var cols: Int
+    var classes: Int
+    var bias: Float32
+
+    def __init__(out self):
+        self.ready = False
+        self.form = _FORM_SVR
+        self.requests = List[QnFitRequest]()
+        self.words = List[Float32]()
+        self.info = List[Float32]()
+        self.labels = List[Float32]()
+        self.labels_there = MemberLeft(MemberHandoff())
+        self.class_rows = List[Float32]()
+        self.rows_there = List[MemberLeft]()
+        self.w_words = List[Float32]()
+        self.first = 0
+        self.cols = 0
+        self.classes = 0
+        self.bias = Float32(0.0)
+
+    @staticmethod
+    def name() -> String:
+        return String("LinearSVC or LinearSVR")
+
+    @staticmethod
+    def entry_tests() -> Bool:
+        return False  # (`_rest`)
+
+    @staticmethod
+    def shape(call: QnCallP) -> Int:
+        """A LinearSVC or a LinearSVR with no stored history, over dense rows. One store lookup."""
+        try:
+            _ = _STORE.lookup(call[].state)
+            if history_asked(call, _FIT_OPTION_HISTORY) or _sparse(call):
+                return -1
+        except:
+            return -1
+        return qn_rows_shape(call)
+
+    @staticmethod
+    def alike(a: QnCallP, b: QnCallP) raises -> Bool:
+        """The same rows, targets or codes, weights and class weights, read in the same form (the kind, and whether the
+        classes are fitted jointly)."""
+        if not qn_calls_same(a, b) or fit_option(a, _FIT_OPTION_CRAMMER) != fit_option(b, _FIT_OPTION_CRAMMER):
+            return False
+        var sa = _STORE.state(a[].state)
+        var sb = _STORE.state(b[].state)
+        return _kind(sa) == _kind(sb) and qn_words_same(sa[].params, sb[].params, LINEAR_SVM_MEMBER_PARAMS)
+
+    @staticmethod
+    def make(call: QnCallP, kept: Int) raises:
+        _fit(_STORE.state(call[].state), call, kept)
+
+    def made(self) -> Bool:
+        return self.ready
+
+    def give_back(mut self, call: QnCallP):
+        pass  # (no fit of these starts from the last one)
+
+    def ask(self, mut qn: QnMembers, group: Bool):
+        if group:
+            qn.fold(self.requests[0], self.form == _FORM_OVR)
+        for j in range(len(self.requests)):  # small-loop(the machines)
+            qn.member(self.requests[j].copy(), self.first + j)
+
+    def done(mut self, call: QnCallP, qn: QnMembers, first: Int) raises:
+        var slot = _STORE.state(call[].state)
+        if self.form != _FORM_OVR:
+            var w = List[Float32]()
+            swap(w, self.words)
+            if self.form == _FORM_SVR:
+                _svr_done(slot, w^, self.cols, self.bias, qn.iterations[first], Float64(self.info[0]), Int(self.info[1]))
+            else:
+                _joint_done(slot, w^, self.cols, self.classes, self.bias, qn.iterations[first], Float64(self.info[0]),
+                            Int(self.info[1]))
+            return
+        # one-vs-rest: the answers as `LinearSvcDriver.fit` leaves them
+        var fits = len(self.requests)
+        var plan = LinearSvcFitPlan(0, 0)
+        swap(plan.storage[0].coefficients, self.words)
+        plan.storage[0].prepare_info(fits)
+        for j in range(fits):  # small-loop(the machines' three metadata words)
+            plan.storage[0].info[3 * j] = self.info[2 * j]
+            plan.storage[0].info[3 * j + 1] = self.info[2 * j + 1]
+            plan.storage[0].info[3 * j + 2] = Float32(qn.iterations[first + j])
+            plan.storage[0].max_iterations = max(plan.storage[0].max_iterations, qn.iterations[first + j])
+        _ovr_done(slot, plan, self.cols, self.classes, fits, self.bias)
+
+
+def _svr_done(slot: _SlotP, var w: List[Float32], cols: Int, bias: Float32, iterations: Int, objective: Float64, retcode: Int):
+    """What LinearSVR's `_fit` does once the solver wrote its weights `w`. One body for a lone fit and a member of several."""
+    if bias != Float32(0.0):
+        w[cols] = ftz(w[cols] * bias)
+    slot[].scalars = [Float64(iterations)]
+    slot[].info = [objective, Float64(retcode)]
+    slot[].w = w^
+    slot[].features = cols
+    slot[].fits = 1
+    _from_w(slot)
+    slot[].fitted = True
+
+
+def _joint_done(slot: _SlotP, var w: List[Float32], cols: Int, k: Int, bias: Float32, iterations: Int, objective: Float64,
+                retcode: Int):
+    """`_svr_done` of the joint hinge's `k` classes."""
+    for fit in range(k if bias != Float32(0.0) else 0):  # driver-loop: over the classes' intercepts
+        w[fit + k * cols] = ftz(w[fit + k * cols] * bias)
+    slot[].info = List[Float64](length=2 * k, fill=0.0)
+    for fit in range(k):  # driver-loop: over the classes' two metadata words (one solve's)
+        slot[].info[2 * fit] = objective
+        slot[].info[2 * fit + 1] = Float64(retcode)
+    slot[].scalars = [Float64(iterations)]
+    slot[].w = w^
+    slot[].features = cols
+    slot[].fits = k
+    slot[].classes = k
+    _from_w(slot)
+    slot[].fitted = True
+
+
+def _ovr_done(slot: _SlotP, mut plan: LinearSvcFitPlan, cols: Int, k: Int, fits: Int, bias: Float32) raises:
+    """`_svr_done` of the one-vs-rest machines, whose weights and metadata `plan` holds."""
+    var intercept = _intercept(slot)
+    var width = cols + Int(intercept)
+    for fit in range(fits if bias != Float32(0.0) else 0):  # driver-loop: over the fitted machines' intercepts
+        plan.storage[0].coefficients[fit * width + cols] = ftz(plan.storage[0].coefficients[fit * width + cols] * bias)
+    slot[].w = List[Float32](length=fits * width, fill=0.0)
+    slot[].coef = List[Float32](length=fits * cols, fill=0.0)
+    slot[].intercept = List[Float32](length=fits, fill=0.0)
+    linear_svc_pack(plan.storage[0], fits, cols, intercept, Int(slot[].w.unsafe_ptr()),
+        Int(slot[].coef.unsafe_ptr()), Int(slot[].intercept.unsafe_ptr()))
+    slot[].info = List[Float64](length=2 * fits, fill=0.0)
+    for fit in range(fits):  # driver-loop: over the fitted machines' two metadata words
+        slot[].info[2 * fit] = Float64(plan.storage[0].info[3 * fit])
+        slot[].info[2 * fit + 1] = Float64(Int(plan.storage[0].info[3 * fit + 1]))
+    slot[].scalars = [Float64(plan.iterations())]
+    slot[].features = cols
+    slot[].fits = fits
+    slot[].classes = k
+    slot[].fitted = True
+
+
+def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float32, sw: Int, k: Int, history: Int, gather: Int) raises:
     """LinearSVC(multi_class='crammer_singer') of three classes or more (lane w849): ONE solve of the joint hinge over
     every class's weights (glm/impl/linear_model/qn.mojo QN_LOSS_CRAMMER_SINGER; liblinear's MCSVM_CS, which reads
     neither the loss nor the penalty's name). `bias`: `_bias_value`. The solver's weights are the `_w` words as they
-    stand, a penalized intercept's before its `bias`."""
+    stand, a penalized intercept's before its `bias`. `gather`: `_fit`'s."""
     var p = slot[].params.copy()
     var rows = call[].x.rows
     var cols = call[].x.cols
@@ -293,22 +461,43 @@ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float3
 
         host_items(encode, rows, rows)
     var w = List[Float32](length=k * (cols + Int(intercept)), fill=0.0)
-    var plan = QnSingleFitPlan()
-    plan.run(driver.qn(), QnFitRequest(call[].x.data, y, Int(w.unsafe_ptr()), 0, sw, 0, rows,
+    var request = QnFitRequest(call[].x.data, y, Int(w.unsafe_ptr()), 0, sw, 0, rows,
         cols, k, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, QN_LOSS_CRAMMER_SINGER, 0.0, p[7] + p[8],
-        p[9], 0.1 * p[9], 0.0, False, history, Float64(bias), _sparse(call)))
+        p[9], 0.1 * p[9], 0.0, False, history, Float64(bias), _sparse(call))
+    if gather != 0:
+        var kept = MutPointer[_Gathered, MutUntrackedOrigin](unsafe_from_address=gather)
+        kept[].labels = labels^
+        kept[].labels_there = labels_there^
+        _keep_one(kept, request^, w^, _FORM_JOINT, cols, k, bias)
+        return
+    var plan = QnSingleFitPlan()
+    plan.run(driver.qn(), request^)
     _ = len(labels)  # read by the fit through its address
     _ = labels_there^
-    slot[].info = List[Float64](length=2 * k, fill=0.0)
-    for fit in range(k):  # driver-loop: over the classes' two metadata words (one solve's)
-        slot[].info[2 * fit] = plan.objective()
-        slot[].info[2 * fit + 1] = Float64(plan.retcode())
-    slot[].scalars = [Float64(plan.iterations)]
-    slot[].w = w^
+    if history != 0:
+        slot[].history.end_group()
+        slot[].history.finish_groups(0)
+    _joint_done(slot, w^, cols, k, bias, plan.iterations, plan.objective(), plan.retcode())
 
 
-def _fit(slot: _SlotP, call: _CallP) raises:
-    """The own fit's request words over the borrowed design."""
+def _keep_one(kept: MutPointer[_Gathered, MutUntrackedOrigin], var request: QnFitRequest, var w: List[Float32], form: Int,
+              cols: Int, k: Int, bias: Float32):
+    """A member of one request, which writes the words of `w` and the two of its info."""
+    kept[].info = List[Float32](length=2, fill=0.0)
+    request.info = Int(kept[].info.unsafe_ptr())
+    kept[].requests.append(request^)
+    kept[].words = w^
+    kept[].form = form
+    kept[].cols = cols
+    kept[].classes = k
+    kept[].bias = bias
+    kept[].ready = True
+
+
+def _fit(slot: _SlotP, call: _CallP, gather: Int = 0) raises:
+    """The own fit's request words over the borrowed design. `gather` (lane w1448): 0, a fit. Else the address of a
+    `_Gathered`: the fit is made ready by every statement below and its requests are KEPT there, not run
+    (glm/qn_members_run.mojo runs them with its set's in one request, and then `_Gathered.done`). One compare a lone fit."""
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].fit_output != 0:
@@ -352,17 +541,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         var request = QnFitRequest(x, call[].y.data, Int(w.unsafe_ptr()), 0, sw, 0, rows, cols, 1,
             Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], p[10],
             False, history, Float64(bias), _sparse(call))
+        if gather != 0:
+            _keep_one(MutPointer[_Gathered, MutUntrackedOrigin](unsafe_from_address=gather), request^, w^, _FORM_SVR, cols, 1, bias)
+            return
         var plan = QnSingleFitPlan()
         plan.run(driver.qn(), request^)
-        if bias != Float32(0.0):
-            w[cols] = ftz(w[cols] * bias)
-        slot[].scalars = [Float64(plan.iterations)]
-        slot[].info = [plan.objective(), Float64(plan.retcode())]
-        slot[].w = w^
-        slot[].features = cols
-        slot[].fits = 1
-        _from_w(slot)
-        slot[].fitted = True
+        _svr_done(slot, w^, cols, bias, plan.iterations, plan.objective(), plan.retcode())
         return
     _codes_view(call[].y, rows, "y", estimator)
     var k = call[].classes
@@ -395,54 +579,58 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var fits = 1 if k == 2 else k
     if fit_option(call, _FIT_OPTION_CRAMMER) != 0.0:
         if k > 2:
-            _fit_joint(slot, call, driver, bias, sw, k, history)
-            if history != 0:
-                slot[].history.end_group()
-                slot[].history.finish_groups(0)
+            _fit_joint(slot, call, driver, bias, sw, k, history, gather)
+            if gather != 0:
+                _keep_rows(gather, class_rows^, rows_there^, y_words^)
+                return
             _ = class_rows^
             _ = len(y_words)
             _ = len(rows_there)  # the row weights' slot, read by the fit through its word
-            for fit in range(k if bias != Float32(0.0) else 0):  # driver-loop: over the classes' intercepts
-                slot[].w[fit + k * cols] = ftz(slot[].w[fit + k * cols] * bias)
-            slot[].features = cols
-            slot[].fits = k
-            slot[].classes = k
-            _from_w(slot)
-            slot[].fitted = True
             return
         # two classes: the joint problem's weights are opposite, w1 = -w0 = v / 2 (its objective |v|^2 / 4 + C times the
         # hinge of v x), and scikit-learn returns their difference v: the hinge fit with half the penalty
         p[6] = Float64(QN_LOSS_SVC_L1)
         p[8] = 0.5 * (p[7] + p[8])
         p[7] = 0.0
+    if gather != 0:
+        # the entry's own requests of these machines (glm/estimator.mojo `qn_fit_ovr_host`): one each, over the codes
+        var kept = MutPointer[_Gathered, MutUntrackedOrigin](unsafe_from_address=gather)
+        kept[].words = List[Float32](length=fits * width, fill=0.0)
+        kept[].info = List[Float32](length=2 * fits, fill=0.0)
+        var words_at = Int(kept[].words.unsafe_ptr())
+        var info_at = Int(kept[].info.unsafe_ptr())
+        for fit in range(fits):  # small-loop(the machines: a request each)
+            kept[].requests.append(QnFitRequest(x, call[].y.data, words_at + 4 * fit * width, info_at + 8 * fit, sw, 0, rows,
+                cols, 2, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9],
+                0.0, False, 0, Float64(bias)))
+        _keep_rows(gather, class_rows^, rows_there^, y_words^)
+        kept[].form = _FORM_OVR
+        kept[].first = first
+        kept[].cols = cols
+        kept[].classes = k
+        kept[].bias = bias
+        kept[].ready = True
+        return
     var options = LinearSvcOptions(rows, cols, first, fits, Int(p[2]), Int(p[3]), Int(p[4]), intercept,
         p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], Float64(bias), _sparse(call))
     var plan = LinearSvcFitPlan(fits, width)
     plan.storage[0].prepare_info(fits)
     plan.storage[0].history = history  # store_history: each machine's solver rows, then its group (lane w530-t11)
     driver.fit(LinearSvcFitRequest(x, call[].y.data, sw, options^), plan)
-    for fit in range(fits if bias != Float32(0.0) else 0):  # driver-loop: over the fitted machines' intercepts
-        plan.storage[0].coefficients[fit * width + cols] = ftz(plan.storage[0].coefficients[fit * width + cols] * bias)
     if history != 0:
         slot[].history.finish_groups(first)  # the class column: the classes_ index each machine separates
     _ = class_rows^  # the row weights the fit read
     _ = len(y_words)
     _ = len(rows_there)  # the row weights' slot, read by the fit through its word
-    slot[].w = List[Float32](length=fits * width, fill=0.0)
-    slot[].coef = List[Float32](length=fits * cols, fill=0.0)
-    slot[].intercept = List[Float32](length=fits, fill=0.0)
-    linear_svc_pack(plan.storage[0], fits, cols, intercept, Int(slot[].w.unsafe_ptr()),
-        Int(slot[].coef.unsafe_ptr()), Int(slot[].intercept.unsafe_ptr()))
-    slot[].info = List[Float64](length=2 * fits, fill=0.0)
-    for fit in range(fits):  # driver-loop: over the fitted machines' two metadata words
-        slot[].info[2 * fit] = Float64(plan.storage[0].info[3 * fit])
-        slot[].info[2 * fit + 1] = Float64(Int(plan.storage[0].info[3 * fit + 1]))
-    slot[].scalars = [Float64(plan.iterations())]
-    slot[].features = cols
-    slot[].fits = fits
-    slot[].classes = k
-    _ = plan^
-    slot[].fitted = True
+    _ovr_done(slot, plan, cols, k, fits, bias)
+
+
+def _keep_rows(gather: Int, var class_rows: List[Float32], var rows_there: List[MemberLeft], var w_words: List[Float32]):
+    """The row weights a gathered fit's requests name."""
+    var kept = MutPointer[_Gathered, MutUntrackedOrigin](unsafe_from_address=gather)
+    kept[].class_rows = class_rows^
+    kept[].rows_there = rows_there^
+    kept[].w_words = w_words^
 
 
 def _query(slot: _SlotP, call: _CallP) raises:
@@ -661,6 +849,10 @@ def _linear_svm_member(operation: Int, address: Int) raises -> Int:
         # (lane w1090) a fit that reads X in a slot reads y there too: LinearSVR's targets, and LinearSVC's class codes, of
         # which the one-vs-rest entry makes each machine's labels on the device
         var fold = _fold_bits(call)
+        # (lane w1448) KIND-EXACT, of a live state on a GPU route: several members in one request (glm/qn_members_run.mojo),
+        # where the route's image serves it, as LogisticRegression says it
+        if call[].state != 0 and call[].route.device == DEVICE_GPU and QnNativeDriver(call[].route.entry.call).members():
+            call[].reads |= MEMBER_READS_MEMBERS
         # (lane w1090c) and its sample weights: the QN entries read their word where they read the weights' address
         return _capabilities_of(call) | fold | ((MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT)
                                                 if (fold & MEMBER_DEVICE_X_FIT) != 0 else 0)
@@ -810,7 +1002,9 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
 
 
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
-    if operation == MEMBER_OP_FIT:
+    if operation == MEMBER_OP_FIT and (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (one bit test a fit; 0 of every lone fit)
+        qn_fit_members[_Gathered](call)
+    elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call)

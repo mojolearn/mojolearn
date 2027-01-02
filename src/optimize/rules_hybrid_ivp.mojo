@@ -23,6 +23,10 @@ adjoint (the derivative across one is the identity) and are given nothing. The p
 
 WHAT IS SERVED: y at t_eval, t_events, y_events and y_resets, by every method; the gradients of y0, args, t_span, t_eval and event_times. Events at one time are
 in the order they were applied: the derivative is the product in that order.
+AT EVERY STEP (lane S14a: `reset_steps`, optimize/hybrid_body.mojo) the last row P of the reset takes the state back to a set that the equations keep: P(t, y, q) = y
+on it, and a solution that is on it stays. So a motion of (y, q) along the set goes through each later P as it is, and what is off the set is taken out by the first
+one, which the steps bring to t0 as they shorten: the derivative of the solution is that of the flow behind P at t0, a0- = P_y' a0+ and q gets P_q' a0+
+(`hybrid_started`), and behind an event P follows the reset, so its derivatives are P's after R's. No step is a place of the sweep.
 NOT SERVED (False): y at the solver's own steps. Where a step ends is the step control's choice and moves with the event before it, so the derivative of the
 state there would be one of the control's choices. THE GUARD refuses an event that only touches 0, as there.
 
@@ -37,6 +41,7 @@ from autograd.rankn import ShapeN
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from optimize.hybrid_words import RESET_LOG_HEAD
+from optimize.rule_arguments import rule_truth
 from optimize.rules_adjoint_ivp import (
     _STOPPED_WORDS, _TOUCH_WORDS, _augmented_form, _backward_members, _carried, _one_interval, _plain_options, _point, _start_pull,
 )
@@ -55,13 +60,16 @@ struct HybridPrograms(Movable):
     var resetting: String
     var gates: Int    # the events of the events' program; the scheduled times' is the one behind them
     var lines: Int    # the rows of n values that the reset program answers
+    var steps: Bool   # the last of them is the end of every step's (module note AT EVERY STEP)
     var n: Int
     var k: Int
     var carried: Int  # how many of theta's gradient the backward integration carries (optimize/rules_adjoint_ivp.mojo `_carried`)
     var members: String  # the backward integration's arguments
     var y_at: Int        # which output of it is y
 
-    def __init__(out self, program: String, events: String, reset: String, n: Int, k: Int, of_args: Bool, method: String, options: String) raises:
+    def __init__(out self, program: String, events: String, reset: String, n: Int, k: Int, of_args: Bool, method: String, options: String,
+                 steps: Bool) raises:
+        self.steps = steps
         self.plain = _made(String(""), program)
         self.asking = String("")
         self.resetting = String("")
@@ -176,6 +184,14 @@ def _moving(mut p: RuleProgram, rate: Int, k: Int) raises -> Int:
     return p.join(parts, 0)
 
 
+def _step_slopes(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, t: Int, y: Int, theta: Int) raises -> Int:
+    """(P_t | P_y | P_q), (n, 1 + n + k), of the row that the end of every step is taken to, at the time `t` (1,) and the state `y` (n,)."""
+    var n = programs.n
+    var question = _ask_jacobian(p, programs.resetting, _point(p, t, y, theta), -1)
+    var jac = p.output(question, asks.jac, [programs.lines * n, 1 + n + programs.k])
+    return p.narrow(jac, 0, (programs.lines - 1) * n, n)
+
+
 def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log: HybridLog, theta: Int) raises -> HybridMaps:
     """The derivatives across each event of the log (module note; proved from g = 0 and y+ = R)."""
     var across = List[Int]()
@@ -204,13 +220,23 @@ def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log: 
         var jump = p.full([n, 1], Float32(0))
         if programs.lines > 0:
             var line = kind
-            if programs.lines > programs.gates + 1:  # (a row a scheduled time: the row of its own number)
+            if programs.lines - (1 if programs.steps else 0) > programs.gates + 1:  # (a row a scheduled time: the row of its own number)
                 var timed = p.compare(RULE_EQ, kind, p.number(kind, Float32(programs.gates)))
                 line = p.add(kind, p.mul(timed, log.cell(p, j, 1)))
             var question = _ask_jacobian(p, programs.resetting, point, -1)
             var jac = p.output(question, asks.jac, [programs.lines * n, 1 + n + k])
-            var picked = p.matmul(p.compare(RULE_EQ, line, _numbered(p, programs.lines)), p.reshape(jac, [programs.lines, n * (1 + n + k)]))
+            var choice = p.compare(RULE_EQ, line, _numbered(p, programs.lines))
+            var picked = p.matmul(choice, p.reshape(jac, [programs.lines, n * (1 + n + k)]))
             var whole = p.reshape(picked, [n, 1 + n + k])
+            if programs.steps:  # (P behind R: P_y R' + (P_t | 0 | P_q), read where R left the state)
+                var left = p.reshape(p.matmul(choice, p.reshape(p.output(question, asks.fun, [programs.lines * n]), [programs.lines, n])), [n])
+                if log.pads:
+                    left = p.pick(p.reshape(log.held(p, j), [1]), left, log.start)
+                var last = _step_slopes(p, programs, asks, t_here, left, theta)
+                var direct: List[Int] = [p.narrow(last, 1, 0, 1), p.full([n, n], Float32(0))]
+                if k > 0:
+                    direct.append(p.narrow(last, 1, 1 + n, k))
+                whole = p.add(p.matmul(p.narrow(last, 1, 1, n), whole), p.join(direct, 1))
             of_state = p.narrow(whole, 1, 1, own)
             drift = p.matmul(whole, moving)
             var behind = _ask_jacobian(p, programs.plain, _point(p, t_here, log.state(p, j, n, True), theta), -1)
@@ -408,6 +434,17 @@ def hybrid_sweep(mut p: RuleProgram, programs: HybridPrograms, log: HybridLog, m
     return swept^
 
 
+def hybrid_started(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, mut swept: HybridSweep, t_first: Int, start: Int, theta: Int) raises:
+    """The sweep's gradients taken through P at t0 (module note AT EVERY STEP), where the call has one. `start`: the state at t0, (n,)."""
+    if not programs.steps:
+        return
+    var last = _step_slopes(p, programs, asks, t_first, start, theta)
+    var pulled = p.matmul(swept.start, p.narrow(last, 1, 1, programs.n + programs.k))
+    swept.start = p.narrow(pulled, 1, 0, programs.n)
+    if swept.theta >= 0:
+        swept.theta = p.add(swept.theta, p.reshape(p.narrow(pulled, 1, programs.n, programs.k), [programs.k]))
+
+
 def hybrid_more(mut p: RuleProgram, total: Int, one: Int) raises -> Int:
     """A sum over the states, in their order; -1: nothing yet."""
     if one < 0:
@@ -511,7 +548,8 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
     var of_timed = r.wants(timed_at)
     if not (r.wants(y0_at) or of_args or of_span or of_eval or of_timed):
         return True
-    var programs = HybridPrograms(program, events, reset, n, k, of_args, method, options)
+    var steps = rule_truth(doc, root, String("reset_steps"))
+    var programs = HybridPrograms(program, events, reset, n, k, of_args, method, options, steps)
     # FORWARD: the events, and with y the answer and its times; t_span, args, y0
     var wide = RESET_LOG_HEAD + 2 * n
     var log_shape = List[Int]()
@@ -524,7 +562,7 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
     var times_kept = r.keep_input(eval_at) if of_y else -1
     var span_kept = r.keep_input(span_at)
     var args_kept = r.keep_input(args_at) if args_at >= 0 else -1
-    var start_kept = r.keep_input(y0_at) if of_span or is_batch else -1
+    var start_kept = r.keep_input(y0_at) if of_span or is_batch or steps else -1
     var g = r.gradient()
     r.failed = String(_STOPPED_WORDS)
     ref p = r.backward
@@ -561,6 +599,7 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
             if of_timed:
                 by_moment = given if which == times_of else hybrid_event_moved(p, programs, asks, log, maps, theta, given, which == resets_of)
         var swept = hybrid_sweep(p, programs, log, maps, answered, shares, by_moment, theta, of_args, timed)
+        hybrid_started(p, programs, asks, swept, t_first, start, theta)
         starts.append(swept.start)
         args_bar = hybrid_more(p, args_bar, swept.theta)
         timed_bar = hybrid_more(p, timed_bar, swept.timed)

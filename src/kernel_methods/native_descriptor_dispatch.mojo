@@ -23,7 +23,7 @@ from kernel_methods.km_binding_impl import (
     km_nystroem_fit_ptr_run, km_nystroem_fit_transform_ptr_run, km_sqrt_weights)
 from kernel_methods.krr_resident import (
     kernel_ridge_resident_prepare, kernel_ridge_resident_release,
-    kernel_ridge_resident_rows, kernel_ridge_predict_resident)
+    kernel_ridge_resident_rows, kernel_ridge_predict_members, kernel_ridge_predict_resident)
 from core.py2mojo_linear import py2mojo_linear_flags
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from kernel_methods.estimator import _family_ctx
@@ -211,6 +211,19 @@ def km_native_kernel_ridge_resident_rows(a: List[Int], p: List[Int], f: List[Flo
         raise Error("kernel_ridge_resident_rows: addrs must hold the handle and the host words")
     kernel_ridge_resident_rows(a[0], Int(_f32_ptr(a[1])))
     return 0
+
+
+def km_native_kernel_ridge_predict_members(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """KM_OP_KRR_PREDICT_MEMBERS (kernel_methods/native_call_run.mojo): the predicts of several fits over one handle's rows."""
+    if len(a) != 5 or len(p) != 10 or a[2] == 0 or a[3] == 0 or a[4] < 1:
+        raise Error("kernel_ridge_predict_members: addrs must hold the handle, x_new, the duals' and the answers' addresses and "
+                    + "their count, and params the resident predict's 10 values")
+    var xnaddr = Int(_f32_ptr(a[1]))
+    var words = kernel_ridge_predict_members(a[0], xnaddr, p[0], p[1], p[2], KernelParams(p[3], p[4], f[5], f[6]), p[9],
+                                             native_descriptor_words(a[2], a[4]), native_descriptor_words(a[3], a[4]))
+    if xnaddr < 0 and Int(words[0]) != 0:
+        raise Error("ValueError: Input X contains NaN or infinity.")
+    return km_status_answer(Int(words[0]), Int(words[1]))
 
 
 def km_native_kernel_ridge_predict_resident(original: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -549,6 +562,8 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
         raise Error("kernel methods provider: rbf_sampler_fit_transform_resident is not in this build")
     if operation == 18:
         return km_native_kernel_ridge_resident_rows(a, p, f)
+    if operation == 19:
+        return km_native_kernel_ridge_predict_members(a, p, f)
     raise Error("kernel methods provider: unknown operation")
 
 

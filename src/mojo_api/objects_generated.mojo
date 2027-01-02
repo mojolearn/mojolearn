@@ -124,6 +124,7 @@ comptime _FN_INFER_SVI_RUN = "infer.svi_run"
 comptime _FN_INFER_SVI_UPDATE = "infer.svi_update"
 comptime _FN_INTEGRATE_BDF_START = "integrate.bdf_start"
 comptime _FN_INTEGRATE_DOP853_START = "integrate.dop853_start"
+comptime _FN_INTEGRATE_EQUATION_SYSTEM = "integrate.equation_system"
 comptime _FN_INTEGRATE_LSODA_START = "integrate.lsoda_start"
 comptime _FN_INTEGRATE_ODE_DENSE_EVALUATE = "integrate.ode_dense_evaluate"
 comptime _FN_INTEGRATE_ODE_DENSE_OUTPUT = "integrate.ode_dense_output"
@@ -142,6 +143,22 @@ comptime _FN_INTEGRATE_ODE_SUCCESSFUL = "integrate.ode_successful"
 comptime _FN_INTEGRATE_RADAU_START = "integrate.radau_start"
 comptime _FN_INTEGRATE_RK23_START = "integrate.rk23_start"
 comptime _FN_INTEGRATE_RK45_START = "integrate.rk45_start"
+comptime _FN_INTEGRATE_SYSTEM_COMPILE = "integrate.system_compile"
+comptime _FN_INTEGRATE_SYSTEM_COMPONENT = "integrate.system_component"
+comptime _FN_INTEGRATE_SYSTEM_CONNECT = "integrate.system_connect"
+comptime _FN_INTEGRATE_SYSTEM_DESCRIBE = "integrate.system_describe"
+comptime _FN_INTEGRATE_SYSTEM_EQUATIONS = "integrate.system_equations"
+comptime _FN_INTEGRATE_SYSTEM_JAC_SPARSITY = "integrate.system_jac_sparsity"
+comptime _FN_INTEGRATE_SYSTEM_NAMES = "integrate.system_names"
+comptime _FN_INTEGRATE_SYSTEM_PARAMETER = "integrate.system_parameter"
+comptime _FN_INTEGRATE_SYSTEM_PROGRAM = "integrate.system_program"
+comptime _FN_INTEGRATE_SYSTEM_STATE = "integrate.system_state"
+comptime _FN_INTEGRATE_SYSTEM_STRUCTURE = "integrate.system_structure"
+comptime _FN_INTEGRATE_SYSTEM_VARIABLE = "integrate.system_variable"
+comptime _FN_INTEGRATE_UNIVERSAL_EQUATION = "integrate.universal_equation"
+comptime _FN_INTEGRATE_UNIVERSAL_FIT = "integrate.universal_fit"
+comptime _FN_INTEGRATE_UNIVERSAL_PREDICT = "integrate.universal_predict"
+comptime _FN_INTEGRATE_UNIVERSAL_PROGRAM = "integrate.universal_program"
 comptime _FN_INTERPOLATE_AAA_CLEAN_UP = "interpolate.aaa_clean_up"
 comptime _FN_INTERPOLATE_AAA_EVALUATE = "interpolate.aaa_evaluate"
 comptime _FN_INTERPOLATE_AAA_FIT = "interpolate.aaa_fit"
@@ -209,6 +226,9 @@ comptime _FN_INTERPOLATE_SPLINE_COEFFS = "interpolate.spline_coeffs"
 comptime _FN_INTERPOLATE_SPLINE_KNOTS = "interpolate.spline_knots"
 comptime _FN_INTERPOLATE_SPLINE_RESIDUAL = "interpolate.spline_residual"
 comptime _FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT = "interpolate.univariate_spline_fit"
+comptime _FN_KINETICS_NETWORK_PROGRAM = "kinetics.network_program"
+comptime _FN_KINETICS_NETWORK_STRUCTURE = "kinetics.network_structure"
+comptime _FN_KINETICS_SIMULATE_NETWORK = "kinetics.simulate_network"
 comptime _FN_MANIFOLDOPT_CONJUGATE_GRADIENT = "manifoldopt.conjugate_gradient"
 comptime _FN_MANIFOLDOPT_DIMENSION = "manifoldopt.dimension"
 comptime _FN_MANIFOLDOPT_DIST = "manifoldopt.dist"
@@ -417,6 +437,7 @@ comptime _FN_SINDY_MODEL_PROGRAM = "sindy.model_program"
 comptime _FN_SINDY_PDE_LIBRARY = "sindy.pde_library"
 comptime _FN_SINDY_POLYNOMIAL_LIBRARY = "sindy.polynomial_library"
 comptime _FN_SINDY_PREDICT_MODEL = "sindy.predict_model"
+comptime _FN_SINDY_REFINE_MODEL = "sindy.refine_model"
 comptime _FN_SINDY_SCORE_MODEL = "sindy.score_model"
 comptime _FN_SINDY_SIMULATE_MODEL = "sindy.simulate_model"
 comptime _FN_SINDY_SINDY_DERIVATIVE = "sindy.sindy_derivative"
@@ -5604,6 +5625,196 @@ struct RK45(Movable):
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return DenseOutput(wrapped=made^)
 
+struct UniversalDE(Movable):
+    """A universal differential equation as an estimator: UniversalDE(physics, hidden_layer_sizes=[16]).fit(t, y, y0).predict(t, y0) learns a neural network for what the stated physics leaves out, and the physical numbers with it. args holds the numbers, the physical ones first, and losses the loss before every step of the last fit by an optimizer. fit changes the model and answers it, and goes on from the numbers there are, so a fit by an optimizer can be finished by one with training='multiple_shooting' from the same args (universal_fit). to_program('network') answers the learned term alone, with the numbers it has now in it, f(y), whose formula mojolearn.sindy can find. Example: model = UniversalDE(UserObjective(path), hidden_layer_sizes=[8], physics_args=[1.0]); model.fit(t, y, y0); model.args[0]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, physics: Optional[Value] = None, n_states: Optional[Int] = None, var hidden_layer_sizes: Optional[FunctionArray] = None, var physics_args: Optional[FunctionArray] = None, activation: Optional[String] = None, var network_inputs: Optional[FunctionArray] = None, var network_outputs: Optional[FunctionArray] = None, diffusion: Optional[Value] = None, noise_type: Optional[String] = None, sde_type: Optional[String] = None, var delays: Optional[FunctionArray] = None, history: Optional[Value] = None, var args_lower: Optional[FunctionArray] = None, var args_upper: Optional[FunctionArray] = None, var args_fixed: Optional[FunctionArray] = None, training: Optional[String] = None, optimizer: Optional[String] = None, learning_rate: Optional[Float64] = None, epochs: Optional[Int] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, method: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, dt: Optional[Float64] = None, n_paths: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: physics, n_states, hidden_layer_sizes, physics_args, activation, network_inputs, network_outputs, diffusion, noise_type, sde_type, delays, history, args_lower, args_upper, args_fixed, training, optimizer, learning_rate, epochs, tol, n_iter_no_change, method, rtol, atol, dt, n_paths, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if physics:
+            held.put("physics", physics.value().named())
+        if n_states:
+            held.put("n_states", named_int(n_states.value()))
+        if hidden_layer_sizes:
+            held.put_array("hidden_layer_sizes", hidden_layer_sizes.take())
+        if physics_args:
+            held.put_array("physics_args", physics_args.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if network_inputs:
+            held.put_array("network_inputs", network_inputs.take())
+        if network_outputs:
+            held.put_array("network_outputs", network_outputs.take())
+        if diffusion:
+            held.put("diffusion", diffusion.value().named())
+        if noise_type:
+            held.put("noise_type", named_text(noise_type.value()))
+        if sde_type:
+            held.put("sde_type", named_text(sde_type.value()))
+        if delays:
+            held.put_array("delays", delays.take())
+        if history:
+            held.put("history", history.value().named())
+        if args_lower:
+            held.put_array("args_lower", args_lower.take())
+        if args_upper:
+            held.put_array("args_upper", args_upper.take())
+        if args_fixed:
+            held.put_array("args_fixed", args_fixed.take())
+        if training:
+            held.put("training", named_text(training.value()))
+        if optimizer:
+            held.put("optimizer", named_text(optimizer.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if epochs:
+            held.put("epochs", named_int(epochs.value()))
+        if tol:
+            held.put("tol", named_float(tol.value()))
+        if n_iter_no_change:
+            held.put("n_iter_no_change", named_int(n_iter_no_change.value()))
+        if method:
+            held.put("method", named_text(method.value()))
+        if rtol:
+            held.put("rtol", named_float(rtol.value()))
+        if atol:
+            held.put("atol", named_float(atol.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if n_paths:
+            held.put("n_paths", named_int(n_paths.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["hidden_layer_sizes", "physics_args", "network_inputs", "network_outputs", "delays"]
+        var fit_values: List[String] = ["physics", "n_states", "activation", "diffusion", "noise_type", "sde_type", "history", "random_state", "device"]
+        var got = held.fit(function_id(_FN_INTEGRATE_UNIVERSAL_EQUATION), fit_arrays, fit_values)
+        var holds: List[String] = ["args_lower", "args_upper", "args_fixed", "training", "optimizer", "learning_rate", "epochs", "tol", "n_iter_no_change", "method", "rtol", "atol", "dt", "n_paths", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["equation", "args", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INTEGRATE_UNIVERSAL_FIT), function_id(_FN_INTEGRATE_UNIVERSAL_PREDICT), function_id(_FN_INTEGRATE_UNIVERSAL_PROGRAM)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_INTEGRATE_UNIVERSAL_FIT), function_id(_FN_INTEGRATE_UNIVERSAL_PREDICT), function_id(_FN_INTEGRATE_UNIVERSAL_PROGRAM)]
+
+    def fit(mut self, var t: FunctionArray, var y: FunctionArray, var y0: FunctionArray, var sigma: Optional[FunctionArray] = None, observe: Optional[Value] = None, fit_y0: Optional[Bool] = None, n_segments: Optional[Int] = None, continuity: Optional[String] = None, continuity_weight: Optional[Float64] = None, max_nfev: Optional[Int] = None) raises -> UniversalDE:
+        """Learn the numbers of a universal differential equation, physical ones and a network's weights alike, from observations of its solution, what UniversalDE(...).fit(t, y, y0) makes. What is made least is the mean of ((h(y(t)) - y) / sigma)^2 over the observations that were made, weighed by 1 / sigma^2, h the program observe or the state itself; of a stochastic equation y(t) is the mean over n_paths paths. training='adjoint' takes epochs steps of an optimizer on the exact gradient the solver's adjoint gives, for networks of any size, several trajectories, and stochastic and delay equations. training='multiple_shooting' cuts the time into segments with starts of their own and makes them join. An ordinary differential equation is fitted by integrate.multiple_shooting over the numbers that are free, all trajectories together: with few numbers it converges in a few steps from guesses where one long integration would not. A stochastic or a delay equation is fitted by the optimizer, in epochs steps, on the loss of its segments with continuity_weight times their squared gaps: each path of a stochastic equation has starts of its own, and a delay equation is cut at the multiples of the common measure of its delays, where the delayed states are the neighbouring segments', so its delays must have one. tol ends an optimizer's fit where the loss stops falling. args_lower and args_upper bound numbers and args_fixed holds those that are known. Under an optimizer a bounded number is moved through a smooth map onto its interval, so it stays strictly inside. Returns args; y0, the state at t[0], fitted with fit_y0=True; loss, of the whole solution from the answered numbers; losses, before each step of an optimizer; and success. In a recording mojolearn.ops Session the fit of an ordinary equation that ended at a solution carries gradients in y, sigma and a y0 that is not fitted: one by 'multiple_shooting' that converged, and one by 'adjoint' that tol ended. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        own.put_array("y", y^)
+        own.put_array("y0", y0^)
+        if sigma:
+            own.put_array("sigma", sigma.take())
+        if observe:
+            own.put("observe", observe.value().named())
+        if fit_y0:
+            own.put("fit_y0", named_bool(fit_y0.value()))
+        if n_segments:
+            own.put("n_segments", named_int(n_segments.value()))
+        if continuity:
+            own.put("continuity", named_text(continuity.value()))
+        if continuity_weight:
+            own.put("continuity_weight", named_float(continuity_weight.value()))
+        if max_nfev:
+            own.put("max_nfev", named_int(max_nfev.value()))
+        var takes: List[String] = ["training", "optimizer", "learning_rate", "epochs", "tol", "n_iter_no_change", "method", "rtol", "atol", "dt", "n_paths", "random_state", "device"]
+        var uses: List[String] = ["equation", "args", "args_lower", "args_upper", "args_fixed"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["args", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return UniversalDE(wrapped=made^)
+
+    def predict(mut self, var t: FunctionArray, var y0: FunctionArray) raises -> FunctionOutputs:
+        """The solution of a universal differential equation at given times, what UniversalDE(...).predict(t, y0) answers: by integrate.solve_ivp, of a stochastic equation by sde.sdeint, of a delay equation by dde.solve_dde, each trajectory and each path one thread of the device. Returns y, (n, m), a row a number of the state and a column a time; of several starts (B, n, m); of a stochastic equation its paths, (n_paths, n, m) or (B, n_paths, n, m). A trajectory that does not reach a time is NaN there. In a recording mojolearn.ops Session y carries gradients in y0 and args, by the solver's own adjoint. y0 and args given as tensors on a GPU are read there and the solution stays there (the starts of a stochastic equation with several paths come to the host, where they are repeated); the times and the equation are read on the host. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        own.put_array("y0", y0^)
+        var takes: List[String] = ["method", "rtol", "atol", "dt", "n_paths", "random_state", "device"]
+        var uses: List[String] = ["equation", "args"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def to_program(mut self, part: Optional[String] = None, path: Optional[String] = None) raises -> FunctionOutputs:
+        """A universal differential equation, or one of its terms, as a program of mojolearn.ops, what UniversalDE(...).to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver and optimizer takes it. part 'all' is dy/dt as f(t, y, numbers), 'physics' the stated term alone, 'diffusion' the noise, and 'network' the learned term as f(y, numbers); of a delay equation the delayed states stand behind y. With args the numbers are the program's own, else its last inputs. The learned term's formula is found by mojolearn.sindy: CustomLibrary(program=UserObjective(words)).transform(x) is its value at the states x, and SINDy().fit(x, x_dot=those values) writes it in candidate functions. With path the program is also saved, as Program.save saves one. With what the object holds."""
+        var own = HeldFit()
+        if part:
+            own.put("part", named_text(part.value()))
+        if path:
+            own.put("path", named_text(path.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["equation", "args"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+struct EquationModel(Movable):
+    """A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity())."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var system: FunctionArray, simplify: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: system, simplify, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("system", system^)
+        if simplify:
+            held.put("simplify", named_bool(simplify.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["system"]
+        var fit_values: List[String] = ["simplify", "device"]
+        var got = held.fit(function_id(_FN_INTEGRATE_SYSTEM_COMPILE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["form"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_PROGRAM), function_id(_FN_INTEGRATE_SYSTEM_JAC_SPARSITY), function_id(_FN_INTEGRATE_SYSTEM_NAMES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_PROGRAM), function_id(_FN_INTEGRATE_SYSTEM_JAC_SPARSITY), function_id(_FN_INTEGRATE_SYSTEM_NAMES)]
+
+    def to_program(mut self, part: Optional[String] = None, path: Optional[String] = None) raises -> FunctionOutputs:
+        """The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. With what the object holds."""
+        var own = HeldFit()
+        if part:
+            own.put("part", named_text(part.value()))
+        if path:
+            own.put("path", named_text(path.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def jac_sparsity(mut self) raises -> FunctionOutputs:
+        """Which numbers of y each number of a compiled system's program may depend on, read from its equations, what EquationModel.jac_sparsity() answers: a csr SparseMatrix of ones, (n, n), what integrate.solve_ivp takes as jac_sparsity with method='BDF' or 'Radau', so that a system of many states costs an implicit step a few sweeps of the program and a sparse factorization, and no matrix of n by n numbers is made. Made on the host. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def names(mut self, of: Optional[String] = None) raises -> FunctionOutputs:
+        """The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers. Made on the host. With what the object holds."""
+        var own = HeldFit()
+        if of:
+            own.put("of", named_text(of.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
 struct ode(Movable):
     """An initial value problem integrated from one time to the next, SciPy's ode(f, jac): set_integrator(name, ...) chooses 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853' and its options, set_initial_value(y, t) the start, set_f_params and set_jac_params the numbers of the two programs (one number, or an array of them), and integrate(t) goes on to t; y and t are the state reached, successful() and get_return_code() how the last call ended. In Python the set_ methods answer the object and integrate its y, as SciPy's. 'vode', 'zvode' and 'lsoda' go on from one integrate to the next with their step, order and history, until a new initial value or integrator; relax and step are SciPy's. Difference from SciPy: set_solout takes None only (a function of the caller's is never called)."""
 
@@ -5847,6 +6058,163 @@ struct RK23(Movable):
         var drops: List[String] = ["t"]
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return DenseOutput(wrapped=made^)
+
+struct EquationSystem(Movable):
+    """A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile()."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, independent: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: independent, device; the arrays are moved in."""
+        var held = HeldFit()
+        if independent:
+            held.put("independent", named_text(independent.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["independent", "device"]
+        var got = held.fit(function_id(_FN_INTEGRATE_EQUATION_SYSTEM), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["system"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_STATE), function_id(_FN_INTEGRATE_SYSTEM_PARAMETER), function_id(_FN_INTEGRATE_SYSTEM_VARIABLE), function_id(_FN_INTEGRATE_SYSTEM_EQUATIONS), function_id(_FN_INTEGRATE_SYSTEM_COMPONENT), function_id(_FN_INTEGRATE_SYSTEM_CONNECT), function_id(_FN_INTEGRATE_SYSTEM_STRUCTURE), function_id(_FN_INTEGRATE_SYSTEM_DESCRIBE), function_id(_FN_INTEGRATE_SYSTEM_COMPILE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_STATE), function_id(_FN_INTEGRATE_SYSTEM_PARAMETER), function_id(_FN_INTEGRATE_SYSTEM_VARIABLE), function_id(_FN_INTEGRATE_SYSTEM_EQUATIONS), function_id(_FN_INTEGRATE_SYSTEM_COMPONENT), function_id(_FN_INTEGRATE_SYSTEM_CONNECT), function_id(_FN_INTEGRATE_SYSTEM_STRUCTURE), function_id(_FN_INTEGRATE_SYSTEM_DESCRIBE), function_id(_FN_INTEGRATE_SYSTEM_COMPILE)]
+
+    def state(mut self, name: String, initial: Optional[Float64] = None, unit: Optional[String] = None) raises -> EquationSystem:
+        """A state added to a system, what EquationSystem.state(name) does: a quantity whose derivative in time, D(name), the equations may hold. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("name", named_text(name))
+        if initial:
+            own.put("initial", named_float(initial.value()))
+        if unit:
+            own.put("unit", named_text(unit.value()))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["system"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EquationSystem(wrapped=made^)
+
+    def parameter(mut self, name: String, value: Float64, unit: Optional[String] = None, lower: Optional[Float64] = None, upper: Optional[Float64] = None) raises -> EquationSystem:
+        """A parameter added to a system, what EquationSystem.parameter(name, value) does: a number that the compiled program takes in args, so that a fit, a sensitivity or a design may move it. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("name", named_text(name))
+        own.put("value", named_float(value))
+        if unit:
+            own.put("unit", named_text(unit.value()))
+        if lower:
+            own.put("lower", named_float(lower.value()))
+        if upper:
+            own.put("upper", named_float(upper.value()))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["system"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EquationSystem(wrapped=made^)
+
+    def variable(mut self, name: String, port: Optional[String] = None, value: Optional[Float64] = None, unit: Optional[String] = None) raises -> EquationSystem:
+        """A variable added to a system, what EquationSystem.variable(name) does: a quantity that the equations determine at each moment. With port it is what a component shows to what system_connect connects it to: 'across' ports of one connection are equal (a voltage, a temperature), its 'flow' ports sum to 0, each counted into its component (a current, a heat flow), and an 'input' is the 'output' connected to it. An input that nothing is connected to is a number of args, and a flow that nothing is connected to is 0. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("name", named_text(name))
+        if port:
+            own.put("port", named_text(port.value()))
+        if value:
+            own.put("value", named_float(value.value()))
+        if unit:
+            own.put("unit", named_text(unit.value()))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[2], takes, own^)
+        var keeps: List[String] = ["system"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EquationSystem(wrapped=made^)
+
+    def equations(mut self, equations: List[String]) raises -> EquationSystem:
+        """Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("equations", named_texts(equations))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[3], takes, own^)
+        var keeps: List[String] = ["system"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EquationSystem(wrapped=made^)
+
+    def component(mut self, name: String, var component: FunctionArray) raises -> EquationSystem:
+        """A system put into another as its component, what EquationSystem.component(name, component) does: each of its names gets the component's in front, name.x, and its equations come with it, so one system can be put in several times under several names. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("name", named_text(name))
+        own.put_array("component", component^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[4], takes, own^)
+        var keeps: List[String] = ["system"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EquationSystem(wrapped=made^)
+
+    def connect(mut self, first: String, second: String) raises -> EquationSystem:
+        """Two ports of a system connected, what EquationSystem.connect(first, second) does. Ports connected to one another, over several calls too, are one connection: its across ports are equal and its flows sum to 0; an input is the output it is connected to. A name that begins several ports, 'r.p' of 'r.p.v' and 'r.p.i', connects each of them with the port of the same last part under the other name. Inside a component a port of its own stands for what lies outside. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("first", named_text(first))
+        own.put("second", named_text(second))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[5], takes, own^)
+        var keeps: List[String] = ["system"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EquationSystem(wrapped=made^)
+
+    def structure(mut self) raises -> FunctionOutputs:
+        """What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, 2 where the equations have to be differentiated in time first (the index is at least 2), and -1 where they never determine every unknown; message then says in words which unknowns lack an equation or which equations are too many, and is empty otherwise. Read and written on the host; the graph functions run on the library's device. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def describe(mut self) raises -> FunctionOutputs:
+        """A system in words, what EquationSystem.describe() answers: a line for each name with its value and unit, a line for each equation with the unknown it determines, the connections' too, then the counts, the structural index or what is missing, and a unit that does not fit. Made on the host. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def compile(mut self, simplify: Optional[Bool] = None) raises -> EquationModel:
+        """A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; one of an index above 1; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; the program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. With what the object holds."""
+        var own = HeldFit()
+        if simplify:
+            own.put("simplify", named_bool(simplify.value()))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[8], takes, own^)
+        var keeps: List[String] = ["model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["form"]
+        var drops: List[String] = ["system"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EquationModel(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `system`."""
+        return self.held.array("system")
 
 struct complex_ode(Movable):
     """ode's object for a complex state by the real integrators, SciPy's complex_ode(f, jac): y is complex, and f's program takes and answers its 2 n real parts re, im, re, im, ... (SciPy hands its solvers the same). 'zvode' is ode's."""
@@ -9533,6 +9901,71 @@ struct LSQUnivariateSpline(Movable):
         var uses: List[String] = ["t", "c"]
         return self.held.call_with(self._ids[9], takes, uses, own^)
 
+struct ReactionNetwork(Movable):
+    """A reaction network, by its two matrices, a row a reaction and a column a species: how many of each species a reaction takes, and how many it makes. rate_laws names each reaction's law, 'mass_action' where none is given. structure() answers what the matrices alone say, the conservation laws and the deficiency among it; to_program() the rate equations as a program for integrate.solve_ivp, or with form='langevin_noise' the noise of its Langevin equation for sde.sdeint; simulate(rates, y0, ts) the jump process itself. The network is read on the host; a simulation runs on the device. Example: net = ReactionNetwork([[2, 0]], [[0, 1]]), 2 A -> B; net.simulate([0.01], [100, 0], [0, 1], n_paths=1000)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var reactants: FunctionArray, var products: FunctionArray, rate_laws: Optional[List[String]] = None, var law_species: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: reactants, products, rate_laws, law_species, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("reactants", reactants^)
+        held.put_array("products", products^)
+        if rate_laws:
+            held.put("rate_laws", named_texts(rate_laws.value()))
+        if law_species:
+            held.put_array("law_species", law_species.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["reactants", "products", "rate_laws", "law_species", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_KINETICS_NETWORK_STRUCTURE), function_id(_FN_KINETICS_NETWORK_PROGRAM), function_id(_FN_KINETICS_SIMULATE_NETWORK)]
+
+    def structure(mut self) raises -> FunctionOutputs:
+        """What a reaction network's two matrices alone say of it, in whole numbers, so nothing is rounded. A network has a row a reaction and a column a species: reactants holds how many of each species a reaction takes, products how many it makes. Returns stoichiometry, products less reactants with a row a species; conservation_laws, a row a law l with l N = 0, so that the sum of l times the counts never changes, reduced so that each law's first species stands in no other; rank, that of the stoichiometry; n_complexes, the distinct sides of the reactions; n_linkage_classes, the parts of the graph whose edges are the reactions; deficiency, n_complexes - n_linkage_classes - rank (Feinberg's: a network of deficiency 0 whose reactions all lie on cycles has one steady state with every amount above 0 for each value of its laws, whatever the constants of mass action); reverse, for each reaction the one that turns it round, or -1; and jac_sparsity, 1 where the derivative of the rate equations may be other than 0, for integrate.solve_ivp's jac_sparsity (as sparse.csr_array(jac_sparsity) for its sparse steps). With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["rate_laws", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def to_program(mut self, form: Optional[String] = None, path: Optional[String] = None) raises -> FunctionOutputs:
+        """A reaction network as a program of mojolearn.ops over (t, y, rates), y the amounts of the species: the three arrays it answers, as a tuple, are the program of a mojolearn.optimize.UserObjective, and every solver takes it. form='rate_equations' is the right side of the deterministic equations, dy/dt = N v(y): integrate.solve_ivp(UserObjective(program), t_span, y0, args=rates), whose gradients in y0 and the rates are the solver's own, and whose sparse steps for stiff kinetics take network_structure's jac_sparsity. form='propensities' is v itself, a number a reaction. form='langevin_noise' is N times the root of v, a row a species: with the rate equations as f it is the g of the chemical Langevin equation, sde.sdeint(f, g, y0, ts, args=rates, noise_type='general'), which the jump process nears where every count is large. rates is a number a reaction, or, where some law is not mass action, three: the constant or the largest rate V, K and the power n, a reaction after another. Mass action is k times the product of the amounts taken, a factor a copy: for 2 A -> B, k y_A^2, which the jump process has as k x (x - 1), so the constants are the same in both where an amount is a count. K is above 0 wherever the amount its law reads may be 0. The slope of 'hill' in an amount that is 0 is given as 0, as it is for n above 1; for n = 1 take 'michaelis_menten', the same law. With path the program is also saved, as Program.save saves one. With what the object holds."""
+        var own = HeldFit()
+        if form:
+            own.put("form", named_text(form.value()))
+        if path:
+            own.put("path", named_text(path.value()))
+        var takes: List[String] = ["rate_laws", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def simulate(mut self, var rates: FunctionArray, var y0: FunctionArray, var ts: FunctionArray, method: Optional[String] = None, propensities: Optional[Value] = None, n_paths: Optional[Int] = None, tau: Optional[Float64] = None, epsilon: Optional[Float64] = None, max_steps: Optional[Int] = None, return_score: Optional[Bool] = None, random_state: Optional[Value] = None, full_output: Optional[Bool] = None) raises -> FunctionOutputs:
+        """Simulate a reaction network as what it is where counts are small: a jump process, in which reaction r fires at the rate a_r(x) and changes the counts x by whole numbers. Returns ys, the counts at the times ts, (len(ts), species), or (len(ts), n_paths, species) for many paths at once, each with random numbers of its own. The counts are whole numbers throughout, so what network_structure's conservation_laws say is conserved is conserved exactly. Mass action is rates[r] times x (x - 1) .. for each copy a reaction takes, 2 A -> B at k x (x - 1); rate_laws names two other laws, and propensities gives any other as a program of (t, y, rates) that answers a number a reaction. A reaction whose reactants are not there does not fire. method='direct' is Gillespie's: one waiting time and one choice a reaction, the choice by 24 bits, so that a reaction whose share of the whole rate is under about 1e-6 is not chosen at its own rate. 'next_reaction' gives every reaction a clock of its own (Gibson and Bruck; Anderson's form), whose rate is right however small its share. Both are exact but for that, and draw other paths of the same law. 'tau_leaping' takes many reactions at once, Poisson numbers over a leap (Cao, Gillespie and Petzold 2006): its length is chosen so that no propensity changes by more than about epsilon of itself, or is tau where that is given; reactions within ten firings of using up what they take fire one at a time; a leap that would make a count negative is rejected whole and half of it tried with new numbers; and where a chosen leap would be shorter than ten waiting times, a hundred single reactions are taken instead. THE GRADIENT. A path of counts has no derivative in the rates, and asking for one is refused. The gradient of an expectation is estimated by the score function, the derivative of the path's log likelihood: with return_score=True the call also answers scores, (.., number of rates), up to each time, and log_ratio, which is 0 and carries the scores as its gradient in rates in a recording mojolearn.ops Session. So for a loss mean(f(ys) exp(log_ratio)), with ys detached, the backward gives the mean of f(ys) times the score, an unbiased estimate of the gradient of E[f(ys)] in every rate above 0 with the draws held (in a rate that is 0 it does not see the reactions that a larger one would make). Its variance is large by nature and grows with the number of reactions: take many paths, and a constant near the mean off f, which lowers it. The same call gives the same bits on every device. ts is read on the host, and so are the matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rates", rates^)
+        own.put_array("y0", y0^)
+        own.put_array("ts", ts^)
+        if method:
+            own.put("method", named_text(method.value()))
+        if propensities:
+            own.put("propensities", propensities.value().named())
+        if n_paths:
+            own.put("n_paths", named_int(n_paths.value()))
+        if tau:
+            own.put("tau", named_float(tau.value()))
+        if epsilon:
+            own.put("epsilon", named_float(epsilon.value()))
+        if max_steps:
+            own.put("max_steps", named_int(max_steps.value()))
+        if return_score:
+            own.put("return_score", named_bool(return_score.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        if full_output:
+            own.put("full_output", named_bool(full_output.value()))
+        var takes: List[String] = ["rate_laws", "device"]
+        return self.held.call(self._ids[2], takes, own^)
+
 struct Product(Movable):
     """The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7."""
 
@@ -12211,7 +12644,7 @@ struct PINN(Movable):
         self._ids = [function_id(_FN_NEURALOPS_NETWORK_FIT), function_id(_FN_NEURALOPS_NETWORK_EVALUATE), function_id(_FN_NEURALOPS_NETWORK_EVALUATE)]
 
     def fit(mut self, var x: Optional[FunctionArray] = None, var y: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var y_derivative: Optional[FunctionArray] = None) raises -> PINN:
-        """Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. With what the object holds: the changed object, this one stays as it is."""
+        """Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. In a recording Session the weights it answers carry gradients in weights, x, y, sample_weight and functions, through every step (network_fit_backward). With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if x:
             own.put_array("x", x.take())
@@ -12318,7 +12751,7 @@ struct DeepONet(Movable):
         self._ids = [function_id(_FN_NEURALOPS_NETWORK_FIT), function_id(_FN_NEURALOPS_NETWORK_EVALUATE), function_id(_FN_NEURALOPS_NETWORK_EVALUATE)]
 
     def fit(mut self, var functions: FunctionArray, var x: Optional[FunctionArray] = None, var y: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var y_derivative: Optional[FunctionArray] = None) raises -> DeepONet:
-        """Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. With what the object holds: the changed object, this one stays as it is."""
+        """Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. In a recording Session the weights it answers carry gradients in weights, x, y, sample_weight and functions, through every step (network_fit_backward). With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("functions", functions^)
         if x:
@@ -12424,7 +12857,7 @@ struct PINO(Movable):
         self._ids = [function_id(_FN_NEURALOPS_PINO_FIT), function_id(_FN_NEURALOPS_PINO_EVALUATE), function_id(_FN_NEURALOPS_PINO_EVALUATE)]
 
     def fit(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None) raises -> PINO:
-        """Fit a Fourier neural operator to an equation, from the weights given, by Adam (a physics-informed neural operator, Li et al. 2021). The operator is nn.FNO's, of functions x on a regular grid. The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (u - y)^2): u is what the operator answers for x, r what residual's program answers of x and u. y holds solutions where they are known, and may be left out: the equation alone is enough to learn from; a sample_weight of 0 marks a function whose solution is not known. An operator fitted to solutions alone is nn.FNO, configured and fitted as any Sequential. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINO(...).fit(x, y) is this call. With what the object holds: the changed object, this one stays as it is."""
+        """Fit a Fourier neural operator to an equation, from the weights given, by Adam (a physics-informed neural operator, Li et al. 2021). The operator is nn.FNO's, of functions x on a regular grid. The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (u - y)^2): u is what the operator answers for x, r what residual's program answers of x and u. y holds solutions where they are known, and may be left out: the equation alone is enough to learn from; a sample_weight of 0 marks a function whose solution is not known. An operator fitted to solutions alone is nn.FNO, configured and fitted as any Sequential. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINO(...).fit(x, y) is this call. In a recording Session the weights it answers carry gradients in weights, x, y and sample_weight, through every step (pino_fit_backward). With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -18993,7 +19426,7 @@ struct EnsembleOptimizer(Movable):
         return self.held.array("optimizer")
 
 struct SINDy(Movable):
-    """Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations()."""
+    """Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, refine(x, t) fits the coefficients it kept to the trajectory itself, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations()."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -19020,12 +19453,12 @@ struct SINDy(Movable):
         var holds: List[String] = ["optimizer", "feature_library", "differentiation_method", "t_default", "discrete_time", "coef", "feature_names", "device"]
         held.hold(holds)
         self.held = held^
-        self._ids = [function_id(_FN_SINDY_FIT_MODEL), function_id(_FN_SINDY_PREDICT_MODEL), function_id(_FN_SINDY_SCORE_MODEL), function_id(_FN_SINDY_SIMULATE_MODEL), function_id(_FN_SINDY_MODEL_EQUATIONS), function_id(_FN_SINDY_MODEL_COEFFICIENTS), function_id(_FN_SINDY_MODEL_FEATURE_NAMES), function_id(_FN_SINDY_MODEL_PROGRAM)]
+        self._ids = [function_id(_FN_SINDY_FIT_MODEL), function_id(_FN_SINDY_REFINE_MODEL), function_id(_FN_SINDY_PREDICT_MODEL), function_id(_FN_SINDY_SCORE_MODEL), function_id(_FN_SINDY_SIMULATE_MODEL), function_id(_FN_SINDY_MODEL_EQUATIONS), function_id(_FN_SINDY_MODEL_COEFFICIENTS), function_id(_FN_SINDY_MODEL_FEATURE_NAMES), function_id(_FN_SINDY_MODEL_PROGRAM)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(_FN_SINDY_FIT_MODEL), function_id(_FN_SINDY_PREDICT_MODEL), function_id(_FN_SINDY_SCORE_MODEL), function_id(_FN_SINDY_SIMULATE_MODEL), function_id(_FN_SINDY_MODEL_EQUATIONS), function_id(_FN_SINDY_MODEL_COEFFICIENTS), function_id(_FN_SINDY_MODEL_FEATURE_NAMES), function_id(_FN_SINDY_MODEL_PROGRAM)]
+        self._ids = [function_id(_FN_SINDY_FIT_MODEL), function_id(_FN_SINDY_REFINE_MODEL), function_id(_FN_SINDY_PREDICT_MODEL), function_id(_FN_SINDY_SCORE_MODEL), function_id(_FN_SINDY_SIMULATE_MODEL), function_id(_FN_SINDY_MODEL_EQUATIONS), function_id(_FN_SINDY_MODEL_COEFFICIENTS), function_id(_FN_SINDY_MODEL_FEATURE_NAMES), function_id(_FN_SINDY_MODEL_PROGRAM)]
 
     def fit(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var x_dot: Optional[FunctionArray] = None, var u: Optional[FunctionArray] = None, feature_names: Optional[List[String]] = None, var lengths: Optional[FunctionArray] = None, var initial_guess: Optional[FunctionArray] = None) raises -> SINDy:
         """Find sparse equations of motion x' = f(x, u) in measured states, what SINDy(...).fit(x, t) makes: the derivative of the samples in time (or x_dot), the library's features of the states, and a sparse regression of the one on the other. With discrete_time=True the equations are x[k + 1] = f(x[k], u[k]). Returns coef, a row an equation and a column a feature, and with an ensemble coef_list, and n_iter. In a recorded session coef carries gradients in x, x_dot and u, through the features and through the derivative, the choice of features held as it is. Raises ValueError for times that do not rise, a trajectory too short for the derivative, and samples that are not finite. With what the object holds: the changed object, this one stays as it is."""
@@ -19056,6 +19489,39 @@ struct SINDy(Movable):
         made.adopt(changed^)
         return SINDy(wrapped=made^)
 
+    def refine(mut self, var x: FunctionArray, var t: FunctionArray, var u: Optional[FunctionArray] = None, n_segments: Optional[Int] = None, continuity: Optional[String] = None, continuity_weight: Optional[Float64] = None, fit_x0: Optional[Bool] = None, method: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, max_nfev: Optional[Int] = None) raises -> SINDy:
+        """Refine the coefficients an identification kept by the trajectory itself, what SINDy(...).refine(x, t) makes: the model is integrated and its solution fitted to the measured states by integrate.multiple_shooting, from the coefficients there are, those that are 0 left out of the equations as they were. An identification compares derivatives, which differences of the samples make inexact; this compares states. x is one trajectory, NaN where a state was not measured, its first sample measured. Returns coef; x0, the fitted first state; and success. In a recorded session coef carries gradients in x, by the implicit function theorem at the solution. The samples, the times and the coefficients are read on the host, and the fit runs where the library computes. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        own.put_array("t", t^)
+        if u:
+            own.put_array("u", u.take())
+        if n_segments:
+            own.put("n_segments", named_int(n_segments.value()))
+        if continuity:
+            own.put("continuity", named_text(continuity.value()))
+        if continuity_weight:
+            own.put("continuity_weight", named_float(continuity_weight.value()))
+        if fit_x0:
+            own.put("fit_x0", named_bool(fit_x0.value()))
+        if method:
+            own.put("method", named_text(method.value()))
+        if rtol:
+            own.put("rtol", named_float(rtol.value()))
+        if atol:
+            own.put("atol", named_float(atol.value()))
+        if max_nfev:
+            own.put("max_nfev", named_int(max_nfev.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef", "feature_library"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SINDy(wrapped=made^)
+
     def predict(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
         """What the equations say at given states, what SINDy(...).predict(x) answers: the derivative of each, or the next state of a discrete-time model. In a recorded session it carries gradients in x, u and coef. With what the object holds."""
         var own = HeldFit()
@@ -19064,7 +19530,7 @@ struct SINDy(Movable):
             own.put_array("u", u.take())
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef", "feature_library"]
-        return self.held.call_with(self._ids[1], takes, uses, own^)
+        return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def score(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var x_dot: Optional[FunctionArray] = None, var u: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None) raises -> FunctionOutputs:
         """How well the equations say the derivative of given states, what SINDy(...).score(x, t) answers: the coefficient of determination R^2 of the prediction against x_dot, or against the derivative the differentiation method makes, or, of a discrete-time model, against the next states; the mean over the equations. 1 is exact. In a recorded session it carries gradients in x, x_dot, u and coef. With what the object holds."""
@@ -19080,7 +19546,7 @@ struct SINDy(Movable):
             own.put_array("lengths", lengths.take())
         var takes: List[String] = ["t_default", "discrete_time", "device"]
         var uses: List[String] = ["coef", "feature_library", "differentiation_method"]
-        return self.held.call_with(self._ids[2], takes, uses, own^)
+        return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def simulate(mut self, var x0: FunctionArray, var t: FunctionArray, var u: Optional[FunctionArray] = None, integrator: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None) raises -> FunctionOutputs:
         """The states the equations lead to from a first one, what SINDy(...).simulate(x0, t) answers: the solution at the times t by integrate.solve_ivp, a row a time, the first one x0; of a discrete-time model the first t states, x0 among them. u is one row of controls held through the whole time, or a row a time, taken as linear between two times (a row a step of a discrete-time model). The times are read on the host: they are what the solver is asked at. So are, of a continuous model with controls, u and coef, which become the solver's arguments, and with a row of controls a time x0, since each interval between two times is a solve of its own. In a recorded session a simulation carries gradients in x0, coef and u, by the adjoint equations (of a discrete-time model step by step). Raises ValueError where the solution does not reach the last time. With what the object holds."""
@@ -19097,7 +19563,7 @@ struct SINDy(Movable):
             own.put("atol", named_float(atol.value()))
         var takes: List[String] = ["discrete_time", "device"]
         var uses: List[String] = ["coef", "feature_library"]
-        return self.held.call_with(self._ids[3], takes, uses, own^)
+        return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def equations(mut self, precision: Optional[Int] = None, n_control_features: Optional[Int] = None) raises -> FunctionOutputs:
         """The right-hand sides as text, what SINDy(...).equations(precision) answers: one a state, the terms whose coefficient is not 0. With what the object holds."""
@@ -19108,14 +19574,14 @@ struct SINDy(Movable):
             own.put("n_control_features", named_int(n_control_features.value()))
         var takes: List[String] = ["feature_names", "discrete_time", "device"]
         var uses: List[String] = ["coef", "feature_library"]
-        return self.held.call_with(self._ids[4], takes, uses, own^)
+        return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def coefficients(mut self) raises -> FunctionOutputs:
         """The coefficients a model holds, what SINDy(...).coefficients() answers, (states, features). In a recorded session they carry their gradient on. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef"]
-        return self.held.call_with(self._ids[5], takes, uses, own^)
+        return self.held.call_with(self._ids[6], takes, uses, own^)
 
     def get_feature_names(mut self, n_control_features: Optional[Int] = None) raises -> FunctionOutputs:
         """The names of a model's features, what SINDy(...).get_feature_names() answers, a column each. They are text, made on the host from the library and the shape of coef, whose numbers are not read. With what the object holds."""
@@ -19124,7 +19590,7 @@ struct SINDy(Movable):
             own.put("n_control_features", named_int(n_control_features.value()))
         var takes: List[String] = ["feature_names", "device"]
         var uses: List[String] = ["coef", "feature_library"]
-        return self.held.call_with(self._ids[6], takes, uses, own^)
+        return self.held.call_with(self._ids[7], takes, uses, own^)
 
     def to_program(mut self, path: Optional[String] = None, coefficients_as_args: Optional[Bool] = None, n_control_features: Optional[Int] = None) raises -> FunctionOutputs:
         """The identified model as a program of mojolearn.ops, what SINDy(...).to_program() answers: f(t, x), or f(t, x, u) for a model with controls, whose answer is the derivative of the state. Give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver and optimizer takes the model: integrate.solve_ivp(UserObjective(model.to_program()), ...). With path it is also saved, as Program.save saves a program. With coefficients_as_args=True the coefficients are the program's last input, (states times features,), an equation after another, and not numbers of it: solve_ivp then takes them as args and differentiates the solution in them, so an optimizer can refine them. The coefficients are read on the host unless they are args. With what the object holds."""
@@ -19137,7 +19603,7 @@ struct SINDy(Movable):
             own.put("n_control_features", named_int(n_control_features.value()))
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef", "feature_library"]
-        return self.held.call_with(self._ids[7], takes, uses, own^)
+        return self.held.call_with(self._ids[8], takes, uses, own^)
 
 struct csr_array(Movable):
     """A sparse matrix by its rows (scipy.sparse.csr_array): data, indices and indptr, the form for products and for taking rows. arg1 is a matrix, dense or sparse, (M, N), (data, (row, col)) or (data, indices, indptr). Each row's columns ascend and repeated entries are added from the start. It is taken wherever a sparse matrix is: an estimator's X, sparse.linalg's solvers and aslinearoperator, hstack and the other functions of this module. In Python A @ B, A + B, A - B, A * B, A / 2, -A, A ** 2, A > B (and ==, !=, <, <=, >=), A[rows, columns] and A[i, j] = v are the methods matmul or dot, add, subtract, multiply or scale, divide, negative, power, compare, select or values_at, and set; a row or a column taken out has two axes. set makes the arrays anew, so one place costs as much as all of the matrix: give many places in one call, or build a lil_array or a dok_array and convert it once. Example: csr_array([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8]."""

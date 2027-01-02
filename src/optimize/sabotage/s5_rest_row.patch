@@ -1,6 +1,6 @@
 --- a/optimize/hybrid_body.mojo
 +++ b/optimize/hybrid_body.mojo
-@@ -388,3 +388,3 @@
+@@ -439,3 +439,3 @@
                  if dense > 0:
 -                    S.keep(o, ws, prm, pb, spec, at.r, False, tl, at.yr, rec.unsafe_offset(row + 1 + n))
 +                    S.keep(o, ws, prm, pb, spec, at.r, moved, tl, at.yr, rec.unsafe_offset(row + 1 + n))  # SABOTAGE s5-rest-row

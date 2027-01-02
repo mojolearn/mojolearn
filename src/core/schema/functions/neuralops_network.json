@@ -20,7 +20,7 @@
       "fields": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "doc": "The input functions by their values on a regular grid, (functions, in_channels, *grid), the coordinates of its points as channels where the answer depends on the place."},
       "functions": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "doc": "With layer_sizes_branch: the input functions, each by its values at the sensors, (functions, sensors)."},
       "grad_out": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 12}, "rank_pack": {"int": 121}, "extents_pack": {"int": 122}, "dtype_pack": {"int": 120}, "doc": "The gradient in the answer of the function this is the backward of, of its shape."},
-      "coefficients": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 13}, "rank_pack": {"int": 131}, "extents_pack": {"int": 132}, "doc": "The first guess of the equation's unknown coefficients, (count,), for an inverse problem. None: it has none."}
+      "coefficients": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 13}, "rank_pack": {"int": 131}, "extents_pack": {"int": 132}, "dtype_pack": {"int": 130},"doc": "The first guess of the equation's unknown coefficients, (count,), for an inverse problem. None: it has none."}
     },
     "params": {
       "activation": {"type": "enum", "default": "tanh", "pack": {"int": 151}, "spellings": {"tanh": 0, "sin": 1, "silu": 2}, "enum_text": "ValueError: mojolearn.neuralops: activation {repr} is not available: use 'tanh', 'sin' or 'silu'", "kind_texts": ["TypeError: mojolearn.neuralops: activation must be a string, got int", "TypeError: mojolearn.neuralops: activation must be a string, got float", "TypeError: mojolearn.neuralops: activation must be a string, got bool", "", "TypeError: mojolearn.neuralops: activation must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "What stands between the layers: 'tanh', 'sin' or 'silu', each smooth, for the equation reads its derivatives. The last layer is linear; an operator's trunk has the activation after its last layer too."},
@@ -58,6 +58,7 @@
       "doc": "The first weights of a PINN or a DeepONet, one run of float32 numbers. Each layer's are uniform in (-w, w), w = 1 / sqrt(the layer's inputs), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. An operator's last bias is 0. coefficients, the first guess of an equation's unknown numbers, stand behind them and are fitted with them. losses and collocation are empty: nothing has been fitted.",
       "signature": ["layer_sizes", "layer_sizes_branch", "layer_sizes_trunk", "coefficients", "*", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 1},
+      "device_answers": {"int": 0},
       "arrays": ["layer_sizes", "layer_sizes_branch", "layer_sizes_trunk", "coefficients"],
       "params": ["random_state", "numeric_mode", "device"],
       "outputs": [
@@ -150,6 +151,7 @@
       "doc": "The first weights of a PINO, one run of float32 numbers, drawn by a stream of the seed, the same on every device. Each pointwise map's are uniform in (-w, w), w = 1 / sqrt(its input channels), a spectral convolution's within 1 / (its input times its output channels), a gate's are 1. coefficients, the first guess of an equation's unknown numbers, stand behind them and are fitted with them. losses is empty: nothing has been fitted.",
       "signature": ["n_modes", "in_channels", "out_channels", "hidden_channels", "coefficients", "*", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 5},
+      "device_answers": {"int": 0},
       "arrays": ["n_modes", "coefficients"],
       "params": ["in_channels", "out_channels", "hidden_channels", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "random_state", "numeric_mode", "device"],
       "outputs": [

@@ -67,5 +67,8 @@ comptime MEMBER_READS_MEMBERS = 524288
 #: KIND-EXACT, asked of a live state: the kind scores several members in one operation (core/abi/abi_members.mojo THE
 #: SCORES: MEMBER_OP_SCORE with MEMBER_FIT_MEMBERS). It may answer MEMBERS_ALONE of any member (lane w1443)
 comptime MEMBER_READS_SCORE_MEMBERS = 1048576
+#: KIND-EXACT, asked of a live state: the kind predicts for several members in one operation (core/abi/abi_members.mojo THE
+#: PREDICTIONS: MEMBER_OP_PREDICT with MEMBER_FIT_MEMBERS). It may answer MEMBERS_ALONE of any member (lane w1448)
+comptime MEMBER_READS_PREDICT_MEMBERS = 2097152
 #: the family query, plus one, whose second operand is read in a slot, in the bits from here on (0: none)
 comptime MEMBER_READS_QUERY_SHIFT = 32

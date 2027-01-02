@@ -5647,6 +5647,10 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             # rounds: an identical ExtraTrees GPU image, or an identical NVIDIA or AMD RandomForest one (`_fit_members`)
             call[].reads |= MEMBER_READS_MEMBERS
         if _slot_dev_rows(known, call):
+            if call[].route.vendor != VENDOR_METAL:
+                # (lane w1448) several members' scores, or a regressor's predictions, in one request (`_answer_members`). Not
+                # on Apple, where macOS cuts a command buffer that holds the GPU too long
+                call[].reads |= MEMBER_READS_SCORE_MEMBERS if known[].classifier else MEMBER_READS_PREDICT_MEMBERS
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
                 mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
@@ -5836,6 +5840,8 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             _fit_handed(slot, call, estimator)
         else:
             _fit(slot, call, estimator)
+    elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE) and (call[].flags & MEMBER_FIT_MEMBERS) != 0:
+        _answer_members[name](call, estimator, operation == MEMBER_OP_SCORE)  # (lane w1448: one bit test; 0 of a lone call)
     elif operation == MEMBER_OP_PREDICT:
         _predict_any[name](slot, call, False, estimator)
     elif operation == MEMBER_OP_PREDICT_PROBA:
@@ -5861,7 +5867,11 @@ from core.abi.abi_members import (
     MEMBER_FIT_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call, member_members_of,
     member_members_refuse,
 )
-from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from core.abi.abi_reads import MEMBER_READS_MEMBERS, MEMBER_READS_PREDICT_MEMBERS, MEMBER_READS_SCORE_MEMBERS
+from core.abi.abi_members import MembersAt  # lane w1448 (`_answer_members`)
+from core.device_route import VENDOR_METAL
+from ensemble.forest_calls import xf_answer_members
+from ensemble.forest_members_types import ForestAnswers
 from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from core.io.io_enter import MemberHandoffSaved
 from ensemble.forest_calls import xf_fit_members
@@ -6043,6 +6053,132 @@ def _member_grown(slot: _SlotPtr, key: EntryRef, handle: Int, mut grown: _Grown,
     if slot[].importances:
         swap(slot[].imp, grown.imp)
     _fit_closed(slot, key, estimator, grown.rows, grown.loop, False, False, False, False)
+
+
+#: the most snapshots one request of answers pins on the device (THE TREE RESIDENT BOUND evicts none that is pinned): as many
+#: as the calls a large host makes at once of a wave's members one by one
+comptime _FM_ANSWERS_MOST = 64
+
+
+def _answer_served(slot: _SlotPtr, call: _CallPtr, scored: Bool) raises -> Bool:
+    """Whether `_answer_members` answers this member: a fitted tree or forest on the resident route of a GPU image, whose fit
+    held no NaN; scored, a classifier of one output whose codes the image counts, with no row weights; else a regressor."""
+    if (not slot[].fitted or slot[].rte or slot[].mo.multi() or len(slot[].missing) > 0 or slot[].classifier != scored
+            or not _slot_dev_rows(slot, call) or call[].column_index.rows > 0 or call[].x.rows < 1
+            or (call[].flags & MEMBER_X_NONFINITE) != 0):
+        return False
+    _ensure_prepared(slot)
+    if slot[].route == FOREST_ROUTE_SEQUENTIAL or slot[].route == FOREST_ROUTE_STRICT:
+        return False
+    if scored:
+        return (slot[].labels and call[].weights.rows == 0 and call[].y.dense_host(MEMBER_I32) and call[].y.cols == 1
+            and call[].y.rows == call[].x.rows)
+    return True
+
+
+@no_inline
+def _forest_answers_request(key: EntryRef, mut fa: ForestAnswers) raises -> Int:
+    """XF_ANSWER_MEMBERS of the image. Out of line, so that `fa` is real memory across the call."""
+    return xf_answer_members(key, Int(MutPointer(to=fa)))
+
+
+def _answer_members[name: StaticString](carrier: _CallPtr, estimator: String, scored: Bool) raises:
+    """MEMBER_OP_SCORE of several classifiers, or MEMBER_OP_PREDICT of several regressors (core/abi/abi_members.mojo THE
+    SCORES, THE PREDICTIONS; lane w1448): the members that read the same rows answer by ONE request of the image
+    (XF_ANSWER_MEMBERS, ensemble/forest_inference_model.mojo `resident_answers`: the rows there once, each model's own
+    launches, one wait), each answer's words its lone one's. ALONE: a member `_answer_served` leaves out or of another image
+    than the first, a group of one, and every member whose rows, output or whole group was refused (its lone call says it, or
+    walks a NaN by the missing sides)."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var group_of = List[Int](length=count, fill=-1)
+    var leads = List[Int]()
+    var sizes = List[Int]()
+    var et = False
+    for i in range(count):  # driver-loop: over the members (which the request answers, and whose rows they share)
+        var call = member_members_call(request, i)
+        try:
+            var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
+            if not _answer_served(slot, call, scored) or (len(leads) > 0 and slot[].et != et):
+                continue
+            et = slot[].et
+        except:
+            continue  # (its lone call's words)
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a wave's sides)
+            if _members_alike(member_members_call(request, leads[k]), call) and sizes[k] < _FM_ANSWERS_MOST:
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            sizes.append(0)
+            group = len(leads) - 1
+        group_of[i] = group
+        sizes[group] += 1
+    for g in range(len(leads)):  # driver-loop: over the groups (one request of the image each)
+        if sizes[g] < 2:
+            continue
+        try:
+            _answer_group[name](request, leads[g], g, group_of, estimator, scored)
+        except:
+            pass  # (MEMBERS_ALONE: each lone call refuses in its own words, or has the device to itself)
+
+
+def _answer_group[name: StaticString](request: MembersAt, first: Int, group: Int, group_of: List[Int], estimator: String,
+                                      scored: Bool) raises:
+    """One group of `_answer_members`: its rows by `_query_rows` of its first member's call, its snapshots pinned (`_hold`)."""
+    var lead = member_members_call(request, first)
+    var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(lead[].state))
+    var q = _query_rows(slot, lead, estimator)
+    var rows = q.x.rows
+    var truth = lead[].y.data if scored else 0
+    var y_rows = List[Int32]()
+    if scored and lead[].row_index.rows > 0:
+        y_rows = List[Int32](length=max(rows, 1), fill=0)
+        _take_rows_i32(lead[].y.data, q.index, rows, Int(y_rows.unsafe_ptr()))
+        truth = Int(y_rows.unsafe_ptr())
+    var fa = ForestAnswers(q.store_id, q.index, q.x.data, rows, q.x.cols, truth)
+    var members = List[Int]()
+    var held = List[Int]()  # the members whose snapshot is pinned here
+    try:
+        for i in range(first, len(group_of)):  # driver-loop: over the members (this group's snapshots and answers)
+            if group_of[i] != group:
+                continue
+            var call = member_members_call(request, i)
+            var one = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
+            _width(one, q.x, estimator)
+            var into = 0
+            if not scored:
+                var view = call[].dst
+                var there = member_is_handoff(view)
+                if (view.rows != rows or view.cols != one[].outputs or view.dtype != MEMBER_F32 or view.stride != view.cols
+                        or view.offset != 0 or not (there or view.dense_host(MEMBER_F32))):
+                    continue  # (MEMBERS_ALONE: its lone call says what is wrong)
+                into = member_x_word(view) if there else view.data
+            if _hold(one):
+                held.append(i)
+            fa.model(one[].snapshot, one[].outputs, into)
+            members.append(i)
+        if len(members) > 1 and _forest_answers_request(slot[].key, fa) == 0:
+            for m in range(len(members)):  # driver-loop: over the request's models (their answers)
+                if fa.status[m] != FOREST_MEMBER_FITTED:
+                    continue
+                if scored:
+                    member_members_call(request, members[m])[].value = Float64(fa.hits[m]) / Float64(rows)
+                member_members_answer(request, members[m], MEMBERS_FITTED)
+            request[].waits += fa.waits
+            request[].queued = max(request[].queued, fa.queued)
+    finally:
+        for i in range(len(held)):  # driver-loop: over the pinned snapshots
+            try:
+                _let_go(_SlotPtr(unsafe_from_address=_ForestStore[name].lookup(
+                    member_members_call(request, held[i])[].state)))
+            except:
+                pass  # (a state that is gone has no snapshot to let go)
+    _ = len(fa.status)  # the request's words and rows, read through their addresses above
+    _ = len(y_rows)
+    _ = len(q.x_fold)
+    _ = len(q.wide)
 
 
 def _fit_members[name: StaticString](carrier: _CallPtr, estimator: String) raises:

@@ -1,0 +1,8 @@
+diff --git a/equations/reduction.mojo b/equations/reduction.mojo
+--- a/equations/reduction.mojo
++++ b/equations/reduction.mojo
+@@ -395,3 +395,3 @@
+             given[2 * fixed[k]] = s.pool.number(s.symbols[fixed[k]].value * scales[fixed[k]])
+-        var now = s.pool.number(time)
++        var now = s.pool.number(0.0)  # SABOTAGE (s14-start-at-zero)
+         for i in range(len(apart)):  # driver-loop: over the equations and their derivatives

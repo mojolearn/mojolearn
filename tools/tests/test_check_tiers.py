@@ -620,7 +620,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane S9: the method of lines
                                         "mol",
                                         # lane S11: solve_ivp's sparse and matrix-free integrations
-                                        "stiff"}
+                                        "stiff",
+                                        # lane S15: pde's flows
+                                        "flow"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}

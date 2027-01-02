@@ -1259,6 +1259,76 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
 # TOMBSTONE: _upload_checked on the predict query (synchronising scan, DEVIATION 1686 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr; recoverable at 5b5490960d (docs/TOMBSTONES.md).
 
 
+@always_inline
+def _krr_cross_kernel(
+    ctx: DeviceContext, kp: KernelParams, mut dk: DeviceBuffer[DType.float32], mut dq: DeviceBuffer[DType.float32],
+    mut dfit: DeviceBuffer[DType.float32], n_query: Int, n: Int, d: Int, mut na: DeviceBuffer[DType.float32],
+    mut nb: DeviceBuffer[DType.float32], mut kws: DeviceBuffer[DType.float32],
+) raises:
+    """A predict's K(query, X_fit_) into `dk`, enqueued: the one body of a lone predict and of several members'."""
+    if kp.kernel == KM_KERNEL_PRECOMPUTED:
+        # X IS the n_query x n_samples cross-kernel matrix.
+        ctx.enqueue_copy(dst_buf=dk, src_buf=dq)
+        return
+    # The kernel-method entry reads the calling thread's device plan once; the
+    # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
+    var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
+    km_kernel_matrix(
+        ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws, KM_EPILOGUE_TPB,
+        plan=km_plan,
+    )
+
+
+def kernel_ridge_predict_members_dev(
+    ctx: DeviceContext,
+    mut dq: DeviceBuffer[DType.float32],
+    mut dfit: DeviceBuffer[DType.float32],
+    n: Int,
+    d: Int,
+    t: Int,
+    kp: KernelParams,
+    n_query: Int,
+    duals: List[Int],
+    outs: List[Int],
+) raises:
+    """`kernel_ridge_predict_dev` for several fits over the same X_fit_ and kernel (lane w1448; core/abi/abi_members.mojo THE
+    PREDICTIONS): K(query, X_fit_) is formed ONCE, and each fit's n x t host duals, at `duals`, are multiplied by it in the
+    lone predict's own product, of its own shape, so each answer's words are its lone predict's. `outs`: each answer's host
+    address or slot's word. The products share one workspace, in the context's order; they and the host answers wait once."""
+    var count = len(duals)
+    var words = n_query * t
+    var dk = ctx.enqueue_create_buffer[DType.float32](n_query * n)
+    var na = ctx.enqueue_create_buffer[DType.float32](n_query)
+    var nb = ctx.enqueue_create_buffer[DType.float32](n)
+    var kws = ctx.enqueue_create_buffer[DType.float32](km_kernel_workspace_floats(n_query, n, d))
+    var gws = ctx.enqueue_create_buffer[DType.float32](identical_gemm_workspace_max_floats(n_query, t, n))
+    var each_dual = List[DeviceBuffer[DType.float32]](capacity=count)
+    var each_pred = List[DeviceBuffer[DType.float32]](capacity=count)
+    try:
+        for m in range(count):  # driver-loop: over the members (their duals there, and room for their answers)
+            var dual = ctx.enqueue_create_buffer[DType.float32](n * t)
+            ctx.enqueue_copy(dst_buf=dual, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=duals[m]))
+            each_dual.append(dual^)
+            each_pred.append(ctx.enqueue_create_buffer[DType.float32](words))
+        _krr_cross_kernel(ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws)
+        for m in range(count):  # driver-loop: over the members (one product each)
+            identical_gemm_into(ctx, each_pred[m], dk, each_dual[m], gws, n_query, t, n, OP_NN)
+            if outs[m] >= 0:
+                ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=outs[m]),
+                                 src_buf=each_pred[m])
+            else:
+                fold_x_emit(ctx, each_pred[m], outs[m], words)  # (into the slot; waits)
+    finally:
+        ctx.synchronize()  # (the queued launches and copies read the buffers below, returned or raised)
+    _ = len(each_dual)
+    _ = len(each_pred)
+    _ = dk^
+    _ = na^
+    _ = nb^
+    _ = kws^
+    _ = gws^
+
+
 def kernel_ridge_predict_dev[out_origin: MutOrigin, //](
     ctx: DeviceContext,
     mut dq: DeviceBuffer[DType.float32],
@@ -1289,17 +1359,7 @@ def kernel_ridge_predict_dev[out_origin: MutOrigin, //](
     )
     ctx.synchronize()
 
-    if kp.kernel == KM_KERNEL_PRECOMPUTED:
-        # X IS the n_query x n_samples cross-kernel matrix.
-        ctx.enqueue_copy(dst_buf=dk, src_buf=dq)
-    else:
-        # The kernel-method entry reads the calling thread's device plan once; the
-        # svm kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
-        var km_plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
-        km_kernel_matrix(
-            ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws, KM_EPILOGUE_TPB,
-            plan=km_plan,
-        )
+    _krr_cross_kernel(ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws)
     trace.record_device(ctx, "krr.cross_kernel", dk, n_query * n)
     identical_gemm_into(ctx, dpred, dk, ddual, gws, n_query, t, n, OP_NN)
     trace.record_device(ctx, "krr.predictions", dpred, n_query * t)

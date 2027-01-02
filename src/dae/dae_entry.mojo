@@ -19,7 +19,7 @@ THE REQUEST (DAE_FN_ADDRESSES, _INTS, _FLOATS):
   ints      k array k's rank, 8 + 8 k .. its extents (k to 7); 72 to 76 the dtype words of y0, args, yp0, arrays 7 and 5 (of solve_dae 76 is reset's handle); 77 fun's
             handle, 78 events'; 79 the method; 80, 81 rtol's and atol's form, 82, 83 their lengths; 84 mass's form (DAE_NO_MASS, _PROGRAM,
             _MATRIX), 85 its handle, 86, 87 the matrix's length and columns; 88 first_step given; 89 dense_output
-  floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 t0
+  floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 t0 (of solve_dae reset_steps)
 
 A start is made consistent before anything is integrated, on this library's device. Python-free; no state; each function of this
 file once per call."""
@@ -48,7 +48,7 @@ from optimize.asked_programs import GivenProgram
 from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, step_scratch_words
 from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_shape
-from optimize.hybrid_call import resets_laid, resets_of, resets_scheduled
+from optimize.hybrid_call import resets_at_steps, resets_laid, resets_of, resets_scheduled
 from optimize.hybrid_words import ResetsGiven
 from optimize.ivp_body import ivp_record_words, ivp_saved_words
 from optimize.ivp_lent import IvpHeld
@@ -117,6 +117,7 @@ comptime _F_MAX = 1
 comptime _F_RTOL = 2
 comptime _F_ATOL = 3
 comptime _F_T0 = 4
+comptime _F_RESET_STEPS = 4  # lane S14a: of a solve, whose t0 is t_span's: reset_steps
 
 #: The steps a solve is counted as for the host's tasks: its own number is not known before it ends.
 comptime _EXPECTED_STEPS = 100
@@ -412,7 +413,9 @@ def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var times = _solve_times(a, q, clock)
     if q[unsafe_offset=_I_EVENTS] == 0 and (a[unsafe_offset=_A_TERMINAL] != 0 or a[unsafe_offset=_A_DIRECTION] != 0):
         raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
+    var steps = resets_at_steps(f[unsafe_offset=_F_RESET_STEPS], q[unsafe_offset=_I_RESET], where)
     var resets = resets_of(a, q, _A_EVENT_TIMES, q[unsafe_offset=_I_RESET], where)
+    resets.steps = steps
     var dense = q[unsafe_offset=_I_DENSE] != 0
     if dense and len(opt_shape(q, _A_Y0)) != 1:
         raise Error("ValueError: " + where + ": dense_output takes one initial state, y0 of shape (n,)")
