@@ -109,13 +109,37 @@ comptime UO_DETACH = 25     # a strided copy; no gradient flows back
 comptime UO_REDUCE = 30
 # Matrix product: dst(i, j) = sum over k < K of A[i * SAR + k * SAC] * B[k * SBR + j * SBC] (the same fold order).
 comptime UO_MATMUL = 40
+# NEW OPERATIONS ARE NUMBERED BEHIND THE LAST ONE, never between: a plan is kept beyond the call that made it (an operator's array,
+# operators/words.mojo, holds its plans and is saved with them), so a number that changed its meaning would be run as another operation.
+# More of two values (lane w1474: usermodel/elementary.mojo). A comparison is 1 where it holds, else 0; a NaN is
+# equal to nothing. No gradient flows through what is compared, nor through the condition C of a choice.
+comptime UO_LT = 41         # A < B
+comptime UO_LE = 42         # A <= B
+comptime UO_EQ = 43         # A == B
+comptime UO_NE = 44         # A != B
+# PINNED: a choice C ? A : B is two of these and a sum. What is not chosen is -0, which changes no number it is added to, a -0 included.
+comptime UO_PICK = 45       # B where A is not 0, else -0
+comptime UO_SKIP = 46       # B where A is 0, else -0
+# More of one value (lane w1474: usermodel/elementary.mojo), in core/elementary_words.mojo's order (EW_*).
+comptime UO_LOG1P = 47      # log(1 + A)
+comptime UO_EXPM1 = 48      # exp(A) - 1
+comptime UO_ARCTAN = 49
+comptime UO_ARCSIN = 50     # a NaN outside [-1, 1]
+comptime UO_TAN = 51
+#: the last operation (usermodel/point.mojo UP_POINT lies above it)
+comptime UO_LAST = 51
 
 
+# (two compares an answer for the older operations, as when each kind was one run of numbers)
 @always_inline
 def um_is_binary(op: Int) -> Bool:
-    return op >= UO_ADD and op <= UO_MAX
+    if op <= UO_MAX:
+        return op >= UO_ADD
+    return op > UO_MATMUL and op <= UO_SKIP
 
 
 @always_inline
 def um_is_unary(op: Int) -> Bool:
-    return op >= UO_POWF and op <= UO_DETACH
+    if op <= UO_DETACH:
+        return op >= UO_POWF
+    return op > UO_SKIP and op <= UO_LAST

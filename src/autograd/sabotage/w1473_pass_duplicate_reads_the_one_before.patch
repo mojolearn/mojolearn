@@ -1,0 +1,8 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1437,3 +1437,3 @@
+         if found >= 0:
+-            refs.append(q.n_in + found)
++            refs.append(q.n_in + max(found - 1, 0))  # SABOTAGE composed-pass-duplicates (lane w1473): a repeated operation is read as the one before its first
+             if len(last) > 0:

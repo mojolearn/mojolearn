@@ -1,0 +1,8 @@
+diff --git a/core/given_words.mojo b/core/given_words.mojo
+--- a/core/given_words.mojo
++++ b/core/given_words.mojo
+@@ -69,3 +69,3 @@
+         self.address = dst
+-        if kept.found:  # the scope's copy holds these words already
++        if kept.address != 0:  # SABOTAGE w1471a-given-kept-unwritten: a scope's copy is read before it is written
+             return

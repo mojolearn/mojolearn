@@ -1,8 +1,8 @@
 diff --git a/flow/darcy.mojo b/flow/darcy.mojo
 --- a/flow/darcy.mojo
 +++ b/flow/darcy.mojo
-@@ -406,3 +406,3 @@
+@@ -490,3 +490,3 @@
      else:
--        col.cells[Laid[1]](count, 1, StiffArgs(), StiffWords(a=source_words, b=lam))
-+        col.cells[Laid[0]](count, 1, StiffArgs(), StiffWords(a=source_words, b=lam))  # SABOTAGE s15-darcy-source-gradient-lost
-     landed(col, source_words, source_at, call.source.count, there)
+-        col.word_cells[Laid[W, 1]](count, 1, StiffArgsOf[W](), StiffWords(a=source_words, b=lam))
++        col.word_cells[Laid[W, 0]](count, 1, StiffArgsOf[W](), StiffWords(a=source_words, b=lam))  # SABOTAGE s15-darcy-source-gradient-lost
+     landed[W](col, source_words, source_at, call.source.count, there)

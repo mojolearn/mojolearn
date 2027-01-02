@@ -12,13 +12,13 @@ shared scalar operations (core/pinned_scalar.mojo `pk_*`, the seams of checks/nu
 core/haversine_cell.mojo's (lane w814: moved there unchanged with `haversine`, which every distance library compiles)
 and are re-exported here for the astro importers.
 
-WRITTEN ONCE HERE, because the tree has no portable `atan`, `atan2` or `asin` (checked 2026-12-01: only
-`pk_acos`, `x_neighbors/spatial_ripley.mojo` `_asin01` / `_acos01` on [0, 1], `pmx_asin_small`): Cephes
-single-precision `atanf` and `asinf` and the Cephes `atan2f` quadrant rule, in the pinned operations above. If another
-family needs them, the integrator moves this block to checks/numerics.mojo; it has no state.
+`as_atan`, Cephes' single-precision `atanf` in the pinned operations above, is core/elementary_words.mojo's (lane w1474: moved
+there unchanged when the saved programs' evaluator became its second family) and is re-exported here; the Cephes `atan2f` quadrant
+rule over it is written here.
 
 Every fold is written out in a fixed order; nothing here reads the target.
 """
+from core.elementary_words import as_atan
 from core.haversine_cell import AS_PIO2, as_asin, as_sin
 from core.nan_canon import nan_f32 as as_nan
 # the family's names of the one flushed scalar operations
@@ -34,7 +34,6 @@ comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
 comptime AS_PI = Float32(3.14159265358979323846)
 comptime AS_TWO_PI = Float32(6.28318530717958647692)
-comptime AS_PIO4 = Float32(0.78539816339744830962)
 comptime AS_INV_TWO_PI = Float32(0.15915494309189533577)
 # 2 pi in two words (Cody-Waite): HI = 201 / 32 has 8 significant bits, so k * HI is exact for |k| < 2^16 (an angle
 # within 4e5 rad); LO = 2 pi - HI. Beyond that the reduction is still the same words everywhere, only less exact.
@@ -102,29 +101,7 @@ def as_diff2(a: Float32, b: Float32, c: Float32, d: Float32) -> Float32:
     return as_fma(a, b, -as_m(c, d))
 
 
-# ---------------------------------------------------------------------------------------------------- atan, atan2
-
-
-@always_inline
-def as_atan(x_in: Float32) -> Float32:
-    """atan(x): Cephes `atanf` (single/atanf.c): the three ranges split at tan(3 pi / 8) and tan(pi / 8), then the
-    degree-4 polynomial in x^2. RULE: the range tests are strict `>` on the absolute value, as Cephes."""
-    if x_in != x_in:
-        return x_in
-    var x = as_abs(x_in)
-    var y = Float32(0)
-    if x > Float32(2.414213562373095):
-        y = AS_PIO2
-        x = -as_q(Float32(1.0), x)
-    elif x > Float32(0.4142135623730950):
-        y = AS_PIO4
-        x = as_q(as_s(x, Float32(1.0)), as_a(x, Float32(1.0)))
-    var z = as_m(x, x)
-    var p = as_fma(Float32(8.05374449538e-2), z, Float32(-1.38776856032e-1))
-    p = as_fma(p, z, Float32(1.99777106478e-1))
-    p = as_fma(p, z, Float32(-3.33329491539e-1))
-    y = as_a(y, as_fma(as_m(p, z), x, x))
-    return -y if x_in < Float32(0) else y
+# ---------------------------------------------------------------------------------------------------- atan2 (`as_atan`: the module note)
 
 
 @always_inline

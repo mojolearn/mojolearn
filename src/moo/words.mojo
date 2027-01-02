@@ -67,7 +67,7 @@ comptime MC_SCALAR = 27    # i0 rows, i1 M, i2 weights, i3 point (-1: none), i4 
 comptime MC_SCALAR_PULL = 28  # the same, i6 the gradient given: to: M of the row, M of the weights, M of the point
 # ---- a population (moo/evolve_cells.mojo)
 comptime MC_SEED = 30      # i0 to, i1 D, i2 the table (D least, D largest), i3 rows given, i4 their count, i5 the seed
-comptime MC_EVAL = 31      # i0 X, i1 Y, i2 the first member
+# (31: the caller's program at the members, composed/points.mojo's launch since lane w1474)
 comptime MC_VARY = 32      # KIND the algorithm; i0 parents, i1 to, i2 scores, i3 table, i4 settings, i5 members, i6 D, i7 generation, i8 neighbours;
                            # of MOEA/D i2 is the directions whose turn it is
 # ---- the reference directions (moo/direction_cells.mojo)

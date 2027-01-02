@@ -1,7 +1,7 @@
 diff --git a/flow/fluxes.mojo b/flow/fluxes.mojo
 --- a/flow/fluxes.mojo
 +++ b/flow/fluxes.mojo
-@@ -81,3 +81,3 @@
+@@ -94,3 +94,3 @@
          comptime if EDGE == EDGE_MINMOD:
 -            slope = x.smaller(y)
 +            slope = x.larger(y)  # SABOTAGE s15-minmod-larger

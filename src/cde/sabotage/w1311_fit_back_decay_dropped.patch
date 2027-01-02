@@ -1,8 +1,8 @@
 diff --git a/cde/neural_pair.mojo b/cde/neural_pair.mojo
 --- a/cde/neural_pair.mojo
 +++ b/cde/neural_pair.mojo
-@@ -213,3 +213,3 @@
-         h[unsafe_offset=item] = pk_fma(d[unsafe_offset=NA_C1], in_m, pk_m(pk_m(Float32(2), d[unsafe_offset=NA_C2]), pk_m(b[unsafe_offset=item], in_v)))
--        a[unsafe_offset=item] = pk_m(lam, d[unsafe_offset=NA_DECAY_MUL])
+@@ -239,3 +239,3 @@
+         h[unsafe_offset=item] = ofma(d[unsafe_offset=NA_C1], in_m, om(om(two, d[unsafe_offset=NA_C2]), om(b[unsafe_offset=item], in_v)))
+-        a[unsafe_offset=item] = om(lam, d[unsafe_offset=NA_DECAY_MUL])
 +        a[unsafe_offset=item] = lam  # SABOTAGE (w1311-fit-back-decay-dropped)
-         c[unsafe_offset=item] = pk_m(d[unsafe_offset=NA_BETA1], in_m)
+         c[unsafe_offset=item] = om(d[unsafe_offset=NA_BETA1], in_m)

@@ -3405,12 +3405,12 @@ fft.rfft[2n]*	out	must	call.pairs or (out == along(x, call.axes[-1] if call.axes
 fft.irfft[2n]*	out	must	call.pairs or (out == along(x, call.axes[-1] if call.axes else -1, 2 * (x[call.axes[-1] if call.axes else -1] - 1)) if call.s is None else min(call.s) < 1 or out == (along(x, call.axes, call.s) if call.axes else x[:len(x) - len(call.s)] + call.s))	x_fft/fn_entry.mojo	: out has shape
 fft.*fft[2n]	out	must	call.pairs or (out == x if call.s is None else min(call.s) < 1 or out == (along(x, call.axes, call.s) if call.axes else x[:len(x) - len(call.s)] + call.s))	x_fft/fn_entry.mojo	: out has shape
 fft.*	x	shape	[n,...]	x_fft/fn_entry.mojo	: x must have at least one axis
-fft.rfft*	->result	rule	halved	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.ihfft*	->result	rule	halved	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.irfft*	->result	rule	doubled	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.hfft*	->result	rule	doubled	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.fft*	->result	rule	along_each	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.ifft*	->result	rule	along_each	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
+fft.rfft*	->result	rule	halved	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given, a, q, program, wide)
+fft.ihfft*	->result	rule	halved	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given, a, q, program, wide)
+fft.irfft*	->result	rule	doubled	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given, a, q, program, wide)
+fft.hfft*	->result	rule	doubled	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given, a, q, program, wide)
+fft.fft*	->result	rule	along_each	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given, a, q, program, wide)
+fft.ifft*	->result	rule	along_each	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given, a, q, program, wide)
 fft.*dct*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
 fft.*dst*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
 fft.fht	a	shape	[n,...]	x_fft/real_fn_entry.mojo	 must have at least one axis
@@ -7217,16 +7217,16 @@ cde.logsig_windows*	depth	minimum	1	cde/path_entry.mojo	: depth must be at least
 cde.logsig_windows*	window_length	exclusive_minimum	0	cde/path_entry.mojo	: window_length must be a positive finite number, got
 cde.neural_cde_*	coeffs	shape	[n,rows,channels]	cde/neural_entry.mojo	 channels, (series, rows, .), got shape
 cde.neural_cde_*	weights	shape	[w]	cde/neural_entry.mojo	: weights must hold the model's
-cde.neural_cde_init	->weights	shape	[w]	cde/neural_entry.mojo	answers.place("weights", List[Int](length=1, fill=count))
+cde.neural_cde_init	->weights	shape	[w]	cde/neural_entry.mojo	answers.place[W]("weights", List[Int](length=1, fill=count))
 cde.neural_cde_fit	->weights	shape	[w]	cde/neural_entry.mojo	String("weights"),List[Int](length=1, fill=all))
 cde.neural_cde_fit_vjp	grad_weights	shape	[w]	cde/neural_entry.mojo	: grad_weights has the shape of neural_cde_fit's weights, (
 cde.neural_cde_fit_vjp	->grad_weights	shape	[w]	cde/neural_entry.mojo	String("grad_weights") if BACK
-cde.neural_cde_fit_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	answers.place("grad_coeffs", opt_shape(q, A_X)) if with_x
-cde.neural_cde_fit_vjp	->grad_y	shape_of	y	cde/neural_entry.mojo	answers.place("grad_y", given) if with_y
+cde.neural_cde_fit_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	answers.place[W]("grad_coeffs", opt_shape(q, A_X)) if with_x
+cde.neural_cde_fit_vjp	->grad_y	shape_of	y	cde/neural_entry.mojo	answers.place[W]("grad_y", given) if with_y
 cde.neural_cde_predict	->outputs	shape	[n,=output_channels]	cde/neural_entry.mojo	var shape: List[Int] = [bench.series, bench.model.outputs]
 cde.neural_cde_predict_vjp	grad_outputs	shape	[n,=output_channels]	cde/neural_entry.mojo	: grad_outputs has the shape of neural_cde_predict's answer,
-cde.neural_cde_predict_vjp	->grad_weights	shape	[w]	cde/neural_entry.mojo	answers.place("grad_weights", List[Int](length=1, fill=all))
-cde.neural_cde_predict_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	paths_at = answers.place("grad_coeffs", opt_shape(q, A_X))
+cde.neural_cde_predict_vjp	->grad_weights	shape	[w]	cde/neural_entry.mojo	answers.place[W]("grad_weights", List[Int](length=1, fill=all))
+cde.neural_cde_predict_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	paths_at = answers.place[W]("grad_coeffs", opt_shape(q, A_X))
 cde.neural_cde_*	epochs	minimum	1	cde/neural_entry.mojo	: epochs must be at least 1, got
 cde.neural_cde_*	batch_size	minimum	1	cde/neural_entry.mojo	: batch_size must be None or at least 1, got
 cde.neural_cde_*	learning_rate	exclusive_minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
@@ -7470,6 +7470,98 @@ integrate.system_program	->float_words	shape	[floats]	usermodel/record_save.mojo
 integrate.system_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 integrate.system_names	->names	shape	[names]	equations/equations_entry.mojo	fields.append(f5_text_field("names", names, 1))
 integrate.system_names	->units	shape	[names]	equations/equations_entry.mojo	fields.append(f5_text_field("units", units, 1))
+integrate.system_program	fixed_values	shape	[fixed]	equations/named.mojo	 numbers and fixed_values holds
+# (by name, src/equations/estimate_entry.mojo: f free numbers, k rows observed at m times, n numbers of y, p of args)
+integrate.system_fit	t	shape	[m]	equations/estimate.mojo	: give the times of the observations in t, and a finite t0
+integrate.system_fit	y	shape	[k,m] or [m]	equations/estimate.mojo	; it is (rows, times), a row for each entry of observed,
+integrate.system_fit	sigma	shape	[] or [k] or [k,m]	equations/estimate.mojo	: sigma is one number, one for each entry of observed, or one for each observation, of y's shape
+integrate.system_fit	start	shape	[f]	equations/named.mojo	_counted(start, count, "start", where)
+integrate.system_fit	lower	shape	[f]	equations/named.mojo	_counted(lower, count, "lower", where)
+integrate.system_fit	upper	shape	[f]	equations/named.mojo	_counted(upper, count, "upper", where)
+integrate.system_fit	fixed_values	shape	[fixed]	equations/named.mojo	 numbers and fixed_values holds
+integrate.system_fit	reach	exclusive_minimum	0	equations/estimate_entry.mojo	: reach must be above 0, or None
+integrate.system_fit	->values	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("values", fitted.values))
+integrate.system_fit	->status	shape	[]	equations/estimate_entry.mojo	fields.append(_wholes("status", [fitted.status], 0))
+integrate.system_fit	->names	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("names", k.c.names, 1))
+integrate.system_fit	->units	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("units", units, 1))
+integrate.system_fit	->standard_errors	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("standard_errors", surety.standard_errors))
+integrate.system_fit	->covariance	shape	[f,f]	equations/estimate_entry.mojo	fields.append(_table("covariance", surety.covariance, k.t.free, k.t.free))
+integrate.system_fit	->y	shape_of	y	equations/estimate_entry.mojo	fields.append(_singles("y", slopes.seen, _dims(q, A_Y)))
+integrate.system_fit	->args	shape	[p]	equations/estimate_entry.mojo	fields.append(_singles("args", args, [len(args)]))
+integrate.system_fit	->y0	shape	[n]	equations/estimate_entry.mojo	fields.append(_singles("y0", y0, [len(y0)]))
+integrate.system_fit	->cost	shape	[]	equations/estimate_entry.mojo	fields.append(_number("cost", fitted.cost))
+integrate.system_fit	->nfev	shape	[]	equations/estimate_entry.mojo	fields.append(_wholes("nfev", [fitted.nfev], 0))
+integrate.system_fit	->message	shape	[]	equations/estimate_entry.mojo	fields.append(f5_text_field("message", said, 0))
+integrate.system_fit	->success	shape	[]	equations/estimate_entry.mojo	f5_field("success", MEMBER_U8, List[Int](), False)
+integrate.system_fit	->estimator	shape	[]	equations/estimate_entry.mojo	fields.append(f5_text_field("estimator", ran, 0))
+integrate.system_fit	->unseen	shape	[unseen]	equations/estimate_entry.mojo	fields.append(f5_text_field("unseen", directions_said(surety, k.c.names, False), 1))
+integrate.system_fit	->seen	shape	[seen]	equations/estimate_entry.mojo	fields.append(f5_text_field("seen", directions_said(surety, k.c.names, True), 1))
+integrate.system_fit	->rank	shape	[]	equations/estimate_entry.mojo	fields.append(_wholes("rank", [surety.rank], 0))
+integrate.system_fit	->singular_values	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("singular_values", surety.singular_values))
+integrate.system_fit	->directions	shape	[f,f]	equations/estimate_entry.mojo	fields.append(_table("directions", surety.directions, free, free))
+integrate.system_fit	->null_share	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("null_share", surety.null_share))
+integrate.system_fit	->conf_low	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("conf_low", found.conf_low))
+integrate.system_fit	->conf_high	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("conf_high", found.conf_high))
+integrate.system_fit	->verdict	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("verdict", found.verdict, 1))
+integrate.system_fit	->reason	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("reason", found.reason, 1))
+integrate.system_fit	->partner	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("partner", partners, 1))
+integrate.system_fit	->partner_correlation	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("partner_correlation", found.correlation))
+integrate.system_fit_vjp	t	shape	[m]	equations/estimate.mojo	: give the times of the observations in t, and a finite t0
+integrate.system_fit_vjp	y	shape	[k,m] or [m]	equations/estimate.mojo	; it is (rows, times), a row for each entry of observed,
+integrate.system_fit_vjp	sigma	shape	[] or [k] or [k,m]	equations/estimate.mojo	: sigma is one number, one for each entry of observed, or one for each observation, of y's shape
+integrate.system_fit_vjp	values	shape	[f]	equations/named.mojo	_counted(start, count, "start", where)
+integrate.system_fit_vjp	grad	shape	[f]	equations/estimate_entry.mojo	: grad holds
+integrate.system_fit_vjp	lower	shape	[f]	equations/named.mojo	_counted(lower, count, "lower", where)
+integrate.system_fit_vjp	upper	shape	[f]	equations/named.mojo	_counted(upper, count, "upper", where)
+integrate.system_fit_vjp	fixed_values	shape	[fixed]	equations/named.mojo	 numbers and fixed_values holds
+integrate.system_fit_vjp	->grad_y	shape_of	y	equations/estimate_entry.mojo	fields.append(_singles("grad_y", y_bar, _dims(q, A_Y)))
+integrate.system_fit_vjp	->grad_sigma	shape_of	sigma	equations/estimate_entry.mojo	fields.append(_singles("grad_sigma", summed, dims))
+integrate.system_identifiability	t	shape	[m]	equations/estimate.mojo	: give the times of the observations in t, and a finite t0
+integrate.system_identifiability	y	shape	[k,m] or [m]	equations/estimate.mojo	; it is (rows, times), a row for each entry of observed,
+integrate.system_identifiability	sigma	shape	[] or [k] or [k,m]	equations/estimate.mojo	: sigma is one number, one for each entry of observed, or one for each observation, of y's shape
+integrate.system_identifiability	values	shape	[f]	equations/named.mojo	_counted(start, count, "start", where)
+integrate.system_identifiability	lower	shape	[f]	equations/named.mojo	_counted(lower, count, "lower", where)
+integrate.system_identifiability	upper	shape	[f]	equations/named.mojo	_counted(upper, count, "upper", where)
+integrate.system_identifiability	fixed_values	shape	[fixed]	equations/named.mojo	 numbers and fixed_values holds
+integrate.system_identifiability	reach	exclusive_minimum	0	equations/estimate_entry.mojo	: reach must be above 0, or None
+integrate.system_identifiability	->values	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("values", k.c.start))
+integrate.system_identifiability	->names	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("names", k.c.names, 1))
+integrate.system_identifiability	->units	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("units", units, 1))
+integrate.system_identifiability	->standard_errors	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("standard_errors", surety.standard_errors))
+integrate.system_identifiability	->fisher	shape	[f,f]	equations/estimate_entry.mojo	fields.append(_table("fisher", surety.fisher, k.t.free, k.t.free))
+integrate.system_identifiability	->unseen	shape	[unseen]	equations/estimate_entry.mojo	fields.append(f5_text_field("unseen", directions_said(surety, k.c.names, False), 1))
+integrate.system_identifiability	->seen	shape	[seen]	equations/estimate_entry.mojo	fields.append(f5_text_field("seen", directions_said(surety, k.c.names, True), 1))
+integrate.system_identifiability	->rank	shape	[]	equations/estimate_entry.mojo	fields.append(_wholes("rank", [surety.rank], 0))
+integrate.system_identifiability	->singular_values	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("singular_values", surety.singular_values))
+integrate.system_identifiability	->directions	shape	[f,f]	equations/estimate_entry.mojo	fields.append(_table("directions", surety.directions, free, free))
+integrate.system_identifiability	->null_share	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("null_share", surety.null_share))
+integrate.system_identifiability	->conf_low	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("conf_low", surety.conf_low))
+integrate.system_identifiability	->conf_high	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("conf_high", surety.conf_high))
+integrate.system_identifiability	->verdict	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("verdict", found.verdict, 1))
+integrate.system_identifiability	->reason	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("reason", found.reason, 1))
+integrate.system_identifiability	->partner	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("partner", partners, 1))
+integrate.system_identifiability	->partner_correlation	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("partner_correlation", found.correlation))
+integrate.system_design	t	shape	[m]	equations/estimate.mojo	: give the times of the observations in t, and a finite t0
+integrate.system_design	k	minimum	1	equations/estimate_entry.mojo	: k must be at least 1 and, without replace, at most the number of candidates,
+integrate.system_design	values	shape	[f]	equations/named.mojo	_counted(start, count, "start", where)
+integrate.system_design	sigma	shape	[] or [k] or [k,m]	equations/estimate.mojo	: sigma is one number, one for each entry of observed, or one for each observation, of y's shape
+integrate.system_design	fixed_values	shape	[fixed]	equations/named.mojo	 numbers and fixed_values holds
+integrate.system_design	prior	shape	[f,f]	equations/estimate_entry.mojo	: prior is the information there is of the free numbers, (
+integrate.system_design	samples	shape	[samples,f]	equations/estimate_entry.mojo	: criterion='information_gain' takes samples of the free numbers from what is known of them, (samples,
+integrate.system_design	log_weights	shape	[samples]	equations/estimate.mojo	text += ", \"log_weights\": " + array_text(log_weights)
+integrate.system_design	->values	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("values", k.c.start))
+integrate.system_design	->names	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("names", k.c.names, 1))
+integrate.system_design	->units	shape	[f]	equations/estimate_entry.mojo	fields.append(f5_text_field("units", units, 1))
+integrate.system_design	->indices	shape	[=k]	equations/estimate_entry.mojo	fields.append(_wholes("indices", taken.indices, 1))
+integrate.system_design	->times	shape	[=k]	equations/estimate_entry.mojo	fields.append(_doubles("times", at))
+integrate.system_design	->observed	shape	[=k]	equations/estimate_entry.mojo	fields.append(f5_text_field("observed", what, 1))
+integrate.system_design	->value	shape	[]	equations/estimate_entry.mojo	fields.append(_number("value", taken.value))
+integrate.system_design	->gain_lower	shape	[candidates]	equations/estimate_entry.mojo	fields.append(_doubles("gain_lower", taken.lower))
+integrate.system_design	->gain_upper	shape	[candidates]	equations/estimate_entry.mojo	fields.append(_doubles("gain_upper", taken.upper))
+integrate.system_design	->fisher	shape	[f,f]	equations/estimate_entry.mojo	fields.append(_table("fisher", taken.fisher, free, free))
+integrate.system_design	->expected_errors	shape	[f]	equations/estimate_entry.mojo	fields.append(_doubles("expected_errors", expected))
+integrate.system_design	->exchanges	shape	[]	equations/estimate_entry.mojo	fields.append(_wholes("exchanges", [taken.exchanges], 0))
+integrate.system_design	->converged	shape	[]	equations/estimate_entry.mojo	fields.append(_wholes("converged", [taken.converged], 0))
 # ---- signal, the designs and the forms of a filter (src/signal/filters_fn_entry.mojo): a line of numbers is () or one axis
 signal.iir*i*	->b	shape	[lb]	signal/filters_fn_entry.mojo	put_vector(r, 0, zpk2tf_b(d))
 signal.iir*i*	->a	shape	[la]	signal/filters_fn_entry.mojo	put_vector(r, 1, zpk2tf_a(d))
@@ -7629,3 +7721,7 @@ coupling.solve_coupled_vjp	->grad_args	shape_of	args	coupling/solve.mojo	String(
 coupling.solve_coupled_vjp	->grad_read0	shape_of	read0	coupling/solve.mojo	String("grad_read0"), ask.read0, ask, ask.reads, lam_r)
 coupling.solve_coupled_vjp	->grad_to_first	undecided	the numbers that to_first stores, one axis, none without transfer_gradients	coupling/solve.mojo	String("grad_to_first"), List[Int](length=1, fill=len(ask.to_first.val))
 coupling.solve_coupled_vjp	->grad_to_second	undecided	the numbers that to_second stores, one axis, none without transfer_gradients	coupling/solve.mojo	String("grad_to_second"), List[Int](length=1, fill=len(ask.to_second.val))
+coupling.solve_coupled_vjp	->grad_first_linear	undecided	the numbers that first_linear stores, one axis, none without matrix_gradients	coupling/solve.mojo	made.put(col, of + "_linear", List[Int](length=1, fill=solved.of_linear.count)
+coupling.solve_coupled_vjp	->grad_first_mass	undecided	the numbers that first_mass stores, one axis, none without matrix_gradients	coupling/solve.mojo	made.put(col, of + "_mass", List[Int](length=1, fill=solved.of_mass.count)
+coupling.solve_coupled_vjp	->grad_second_linear	undecided	the numbers that second_linear stores, one axis, none without matrix_gradients	coupling/solve.mojo	made.put(col, of + "_linear", List[Int](length=1, fill=solved.of_linear.count)
+coupling.solve_coupled_vjp	->grad_second_mass	undecided	the numbers that second_mass stores, one axis, none without matrix_gradients	coupling/solve.mojo	made.put(col, of + "_mass", List[Int](length=1, fill=solved.of_mass.count)

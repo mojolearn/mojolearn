@@ -1,0 +1,13 @@
+diff --git a/x_fft/fft_door_plan.mojo b/x_fft/fft_door_plan.mojo
+--- a/x_fft/fft_door_plan.mojo
++++ b/x_fft/fft_door_plan.mojo
+@@ -114,7 +114,7 @@
+     if wide:
+         if norm == FFT_NORM_ORTHO:
+-            return Int(bitcast[DType.uint64](Float64(1) / dsqrt64(Float64(n))))
++            return Int(bitcast[DType.uint64](Float64(Float32(Float64(1) / dsqrt64(Float64(n))))))  # SABOTAGE (w1471-fft-scale-rounded)
+         if (norm == FFT_NORM_BACKWARD and inverse) or (norm == FFT_NORM_FORWARD and not inverse):
+-            return Int(bitcast[DType.uint64](Float64(1) / Float64(n)))
++            return Int(bitcast[DType.uint64](Float64(Float32(Float64(1) / Float64(n)))))  # SABOTAGE (w1471-fft-scale-rounded)
+         return FFT_SCALE_ONE64
+     if norm == FFT_NORM_ORTHO:

@@ -1,0 +1,8 @@
+diff --git a/equations/named.mojo b/equations/named.mojo
+--- a/equations/named.mojo
++++ b/equations/named.mojo
+@@ -230,3 +230,3 @@
+         var unit = m.pool.number(c.scale[j])
+-        var own = m.pool.symbol(symbols + j)
++        var own = m.pool.symbol(symbols + len(c.free) - 1 - j)  # SABOTAGE (w1468-places-swapped)
+         var moved = m.pool.made(_OPS_MUL, unit, own)

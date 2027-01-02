@@ -25,7 +25,7 @@ comptime EC_RIDGE = 8
 comptime EC_DRAW = 9
 comptime EC_SEEN = 10
 comptime EC_CLEAN = 11
-comptime EC_VALUE = 12
+# (12: a program's values at the members, composed/points.mojo's launch since lane w1474)
 comptime EC_PULL = 13
 comptime EC_LAY = 14
 comptime EC_TAKEN = 15

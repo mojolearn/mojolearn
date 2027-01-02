@@ -1,12 +1,12 @@
 diff --git a/sequence/opt_torch_body.mojo b/sequence/opt_torch_body.mojo
 --- a/sequence/opt_torch_body.mojo
 +++ b/sequence/opt_torch_body.mojo
-@@ -178,7 +178,7 @@
- def _adam_move[V: AdamValue](p: V, m: V, square: V, rt_bc2: Float32, eps: Float32, step_size: Float32) -> Tuple[V, V, V]:
+@@ -198,7 +198,7 @@
+ ) -> Tuple[V, V, V]:
      """Seams O10 .. O14 of `torch_adam_step`: (p', denom, q) with `square` under the root."""
      var s = square.root()  # O10
 -    var sd = s.over(V.every(rt_bc2))  # O11
 +    var sd = square.over(V.every(rt_bc2).times(V.every(rt_bc2))).root()  # O11
      var dn = sd.plus(V.every(eps))  # O12, eps OUTSIDE the sqrt
      var q = m.over(dn)  # O13, a TRUE divide
-     return (V.every(-step_size).times_plus(q, p), dn, q)  # O14, FUSED
+     return (V.against(step_size).times_plus(q, p), dn, q)  # O14, FUSED

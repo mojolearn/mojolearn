@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -361,3 +361,3 @@
+             var grown = k if op == OPS_EXPM1 else self.made(_OPS_MUL, k, k)
+-            slope = self.made(_OPS_ADD, one, grown)
++            slope = self.made(_OPS_SUB, one, grown)  # SABOTAGE w1474-tan-slope-turned
+         elif op == _OPS_EXP:

@@ -1,0 +1,10 @@
+diff --git a/autograd/fold_kernels.mojo b/autograd/fold_kernels.mojo
+--- a/autograd/fold_kernels.mojo
++++ b/autograd/fold_kernels.mojo
+@@ -223,5 +223,5 @@
+         var span = _ags_span[OP](first + lane, a)
+         var s = Float32(0)
+         for k in range(span[1]):
+-            s = add(s, tile[unsafe_offset=lane * AGS_PAD + k])
++            s = add(s, tile[unsafe_offset=lane * AGS_PAD + span[1] - 1 - k])  # SABOTAGE composed-reduction-gpu (lane w1473): a GPU adds a block from its last term
+         _ags_finish[OP](first + lane, a, s)

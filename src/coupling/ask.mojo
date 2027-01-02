@@ -17,13 +17,14 @@ from core.sparse_admit import SPARSE_CSR, SPARSE_LAYOUT_BIT, sparse_admit_csr32,
 from core.sparse_coo_csr_impl import sparse_csc_to_csr
 from mol.record import MolGiven
 from optimize.fn_shared import opt_objective_record
+from stiff.structure import StiffCsr, stiff_identity, stiff_in_order
 from usermodel.lower import um_record_asked
 from coupling.record import Exchange, Participant, form_numbers, participant_numbers
 from coupling.words import (
-    ACCEL_AITKEN, ACCEL_CONSTANT, A_ARGS, A_READ0, A_T, A_TO_FIRST, A_TO_SECOND, A_Y0, F_ATOL, F_FILTER, F_RELAXATION, F_RTOL, I_ACCELERATION, I_FIRST,
-    I_FIRST_KIND, I_FIRST_SUBSTEPS, I_HISTORY, I_JOINED_ARGS, I_JOINED_GDIM, I_JOINED_KIND, I_JOINED_PART, I_JOINED_SECOND, I_METHOD, I_MOST, I_SCHEME, I_SECOND,
-    I_SECOND_KIND, I_SECOND_SUBSTEPS, I_SPLIT, I_SPLIT_GIVEN, I_TO_FIRST, I_TO_SECOND, I_TRANSFER_GRADIENTS, I_WAVEFORM, JOINED_FORM, KIND_FORM, MOST_HISTORY,
-    PART_WHOLE, WAVE_LINEAR, scheme_iterates, scheme_parallel,
+    ACCEL_AITKEN, ACCEL_CONSTANT, A_ARGS, A_MATRICES, A_READ0, A_T, A_TO_FIRST, A_TO_SECOND, A_Y0, F_ATOL, F_FILTER, F_RELAXATION, F_RTOL, I_ACCELERATION,
+    I_FIRST, I_FIRST_KIND, I_FIRST_SUBSTEPS, I_HISTORY, I_JOINED_ARGS, I_JOINED_GDIM, I_JOINED_KIND, I_JOINED_PART, I_JOINED_SECOND, I_MATRICES,
+    I_MATRIX_GRADIENTS, I_METHOD, I_MOST, I_SCHEME, I_SECOND, I_SECOND_KIND, I_SECOND_SUBSTEPS, I_SPLIT, I_SPLIT_GIVEN, I_TO_FIRST, I_TO_SECOND,
+    I_TRANSFER_GRADIENTS, I_WAVEFORM, JOINED_FORM, KIND_FORM, KIND_IMPLICIT, MOST_HISTORY, PART_WHOLE, WAVE_LINEAR, scheme_iterates, scheme_parallel,
     scheme_splits,
 )
 
@@ -139,6 +140,41 @@ struct Transfer(Copyable, Movable):
         return Exchange(self.rows, self.cols, values^)
 
 
+struct Matrix(Copyable, Movable):
+    """A participant's linear or mass, n by n, as the places and float32 numbers of its rows; `given` False: none. Its argument is kept beside it, whose
+    stored numbers a gradient is asked in."""
+
+    var given: Bool
+    var rows: StiffCsr
+    var address: Int
+    var dtype: Int
+
+    def __init__(out self, n: Int):
+        self.given = False
+        self.rows = StiffCsr(n)
+        self.address = 0
+        self.dtype = 0
+
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, which: Int, n: Int, name: String, where: String) raises:
+        """Matrix `which` of the request."""
+        self = Self(n)
+        var numbers = I_MATRICES + 4 * which
+        self.address = a[unsafe_offset=A_MATRICES + which]
+        if self.address == 0:
+            return
+        self.dtype = q[unsafe_offset=numbers + 2]
+        if (((self.dtype & SPARSE_LAYOUT_BIT) == 0 and q[unsafe_offset=numbers + 3] != 2) or q[unsafe_offset=numbers] != n
+                or q[unsafe_offset=numbers + 1] != n):
+            raise coupling_refused(where, name + " is a matrix with a row and a column for each of its participant's " + String(n) + " numbers")
+        var read = Transfer(a, q, A_MATRICES + which, numbers, name, where)
+        var made = StiffCsr(n)
+        made.ptr = read.ptr.copy()
+        made.idx = read.idx.copy()
+        made.val = read.val.copy()
+        self.given = True
+        self.rows = stiff_in_order(made^)
+
+
 struct Lent(ImplicitlyCopyable, Movable):
     """A float32 array of the call: where it is, whether on the device, and whether each member has its own."""
 
@@ -178,6 +214,9 @@ struct CoupledAsk(Movable):
     var atol: Float32
     var filter_limit: Float32
     var transfer_gradients: Bool
+    var linears: List[Matrix]  # the participants' matrices, the first's and the second's (no list of coupled_program)
+    var masses: List[Matrix]
+    var matrix_gradients: Bool
     var gdim: Int  # coupled_program of two forms: the coordinates of a point; else 0
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, var where: String, joined: Bool) raises:
@@ -207,6 +246,9 @@ struct CoupledAsk(Movable):
         self.atol = Float32(f[unsafe_offset=F_ATOL])
         self.filter_limit = Float32(f[unsafe_offset=F_FILTER])
         self.transfer_gradients = q[unsafe_offset=I_TRANSFER_GRADIENTS] != 0
+        self.linears = List[Matrix]()
+        self.masses = List[Matrix]()
+        self.matrix_gradients = q[unsafe_offset=I_MATRIX_GRADIENTS] != 0
         self.gdim = 0
         var names: List[String] = [String("first"), String("second")]
         var handles: List[Int] = [q[unsafe_offset=I_FIRST], q[unsafe_offset=I_SECOND]]
@@ -232,6 +274,7 @@ struct CoupledAsk(Movable):
             return
         self._arrays(a, q)
         self._sizes(q, self.n)
+        self._matrices(a, q)
         self._read0(a, q)
         self._settings(a, q)
 
@@ -327,6 +370,24 @@ struct CoupledAsk(Movable):
                                    + has + " and as args holds: let it take both")
         return found == 1
 
+    def _matrices(mut self, a: F5IntPtr, q: F5IntPtr) raises:
+        """linear and mass of the participants that are solved with them (coupling/implicit.mojo)."""
+        for k in range(2):  # small-loop(the two participants)
+            var name = self.people[k].name.copy()
+            var n = self.people[k].n
+            var linear = Matrix(a, q, 2 * k, n, name + "_linear", self.where)
+            var mass = Matrix(a, q, 2 * k + 1, n, name + "_mass", self.where)
+            var has = linear.given or mass.given
+            var solved = self.people[k].kind == KIND_IMPLICIT
+            if has and not solved:
+                raise coupling_refused(self.where, name + "_linear and " + name + "_mass are of " + name + "_kind='linearly-implicit'")
+            if solved and not has:
+                raise coupling_refused(self.where, name + "_kind='linearly-implicit' solves with " + name + "_linear, " + name + "_mass or both: give one")
+            if not mass.given:
+                mass.rows = stiff_identity(n)
+            self.linears.append(linear^)
+            self.masses.append(mass^)
+
     def _form_sizes(mut self, q: F5IntPtr) raises:
         """The sizes of two weak forms of one mesh (coupling/record.mojo THE JOINED FORM)."""
         if self.to_first.given or self.to_second.given:
@@ -396,6 +457,10 @@ struct CoupledAsk(Movable):
                 raise coupling_refused(self.where, "history is from 1 to " + String(MOST_HISTORY))
             if not (self.filter_limit >= Float32(0)) or not (self.filter_limit < Float32(1)):
                 raise coupling_refused(self.where, "filter_limit is at least 0 and under 1")
+
+    def solved(self) -> Bool:
+        """Whether a participant is solved with its matrices (coupling/implicit.mojo)."""
+        return self.people[0].kind == KIND_IMPLICIT or self.people[1].kind == KIND_IMPLICIT
 
     def iterates(self) -> Bool:
         """Whether a window is solved by passes until its reads settle: an implicit scheme with something to settle."""

@@ -1,0 +1,10 @@
+diff --git a/flow/fluxes.mojo b/flow/fluxes.mojo
+--- a/flow/fluxes.mojo
++++ b/flow/fluxes.mojo
+@@ -78,5 +78,5 @@
+         var r2 = _rough(high.less(ahead), ahead.scaled(unum[W, 3.0]()).less(high))
+-        var w0 = _weight(onum[W, WENO5_SHARE_FAR](), r0)
++        var w0 = _weight(unum[W, Float32(WENO5_SHARE_FAR)](), r0)  # SABOTAGE w1471a-weno-shares-rounded
+         var w1 = _weight(onum[W, WENO5_SHARE_MIDDLE](), r1)
+         var w2 = _weight(onum[W, WENO5_SHARE_AHEAD](), r2)
+         var sum = w0.plus(w1).plus(w2)

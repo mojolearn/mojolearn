@@ -1,0 +1,10 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -430,5 +430,5 @@
+             if which not in cuts:
+                 if columns[source] < 0:
+                     columns[source] = w.put(_OPS_RESHAPE, [source], [inputs[source], 1])
+-                cuts[which] = columns[source] if inputs[source] == 1 else w.put(_OPS_NARROW, [columns[source]], [0, 0, 2, j, 1, 1])
++                cuts[which] = columns[source] if inputs[source] == 1 else w.put(_OPS_NARROW, [columns[source]], [0, 0, 2, 0, 1, 1])  # SABOTAGE w1473-every-cut-is-the-first
+             made = cuts[which]

@@ -52,8 +52,8 @@ THE PINNED DECISIONS:
      in the caller's units.
 """
 from std.memory import bitcast
-from astro.math import as_atan
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, _nd_nan
+from core.elementary_words import as_atan, utan
 from optimize.dcsrch_body import DC_FAILED, DC_FOUND, DcSearch
 from optimize.difference_body import (
     HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along,
@@ -72,7 +72,7 @@ from optimize.words import (
     MM_SUCCESS, MM_MAXFEV, MM_MAXITER, MM_PRECISION, MM_NAN, MM_CURVATURE, MM_OUTSIDE,
     TNC_LOCAL, TNC_F, TNC_X, TNC_MAXFUN, TNC_SEARCH, TNC_NO_PROGRESS,
 )
-from usermodel.arith import int_word, upow, usin, ucos, word_int
+from usermodel.arith import int_word, upow, word_int
 from usermodel.asked import (  # lane w1254: the asking instances
     ASK_RUNNING, ask_boundary, ask_keep, ask_kept, ask_load, ask_pending, ask_resumes, ask_store,
 )
@@ -1081,11 +1081,6 @@ struct _LineFn[ASKS: Bool = False](Copyable, Movable, OptScalarFn):
                               self.alpha, self.tmp.unsafe_origin_cast[MutAnyOrigin]())
 
 
-@always_inline
-def _tan(t: Float32) -> Float32:
-    return _nd_div(usin(t), ucos(t))
-
-
 @fieldwise_init
 struct _TanLineFn[ASKS: Bool = False](Copyable, Movable, OptScalarFn):
     """f(x + tan(u) xi): a line with one finite end, on a finite interval."""
@@ -1094,7 +1089,7 @@ struct _TanLineFn[ASKS: Bool = False](Copyable, Movable, OptScalarFn):
 
     @always_inline
     def at(self, t: Float32) -> Float32:
-        return self.line.at(_tan(t))
+        return self.line.at(utan(t))
 
 
 def _line_room(x: PF, xi: PF, lo: PF, hi: PF, n: Int, span: PF):
@@ -1144,7 +1139,7 @@ def _powell_line[ASKS: Bool = False](
     elif least == -_nd_inf() or most == _nd_inf():
         var folded = _TanLineFn[ASKS](line^)
         opt_scalar_bounded(folded, as_atan(least), as_atan(most), xtol, LINE_MAXITER, r)
-        t = _tan(r[unsafe_offset=SR_X])
+        t = utan(r[unsafe_offset=SR_X])
     else:
         opt_scalar_bounded(line, least, most, xtol, LINE_MAXITER, r)
         t = r[unsafe_offset=SR_X]

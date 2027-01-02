@@ -1,0 +1,8 @@
+diff --git a/core/elementary_words.mojo b/core/elementary_words.mojo
+--- a/core/elementary_words.mojo
++++ b/core/elementary_words.mojo
+@@ -133,3 +133,3 @@
+     if kind == EW_ARCSIN:
+-        return uasin(x)
++        return uatan(x)  # SABOTAGE w1474-arcsin-is-arctan
+     return utan(x)

@@ -12,13 +12,16 @@ number a generation, how many members have to leave.
 
 A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY is replayed (optimize/asked_programs.mojo) over float32 rows that stay on the column: mapped over the
 members by the session, one replay a generation (of MOEA/D: a turn), or, where the session refuses to map it, once a member. Every other program
-is run inside the launch.
+is run by the launch of the composed unit (composed/points.mojo), a unit a member, so this one compiles no evaluator of programs.
 
 State: none. LIFETIMES: the replay and its rows belong to the call, which ends them after the column's last wait."""
 from autograd.program_literals import ProgramLiterals
+from composed.seam_points import seam_points
 from core.d64_words import dw
 from core.device_lent import lent_home_counted
+from core.entry_table import EntryRef, entry_ref_unresolved
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.points_ask import POINTS_VALUES, PointsAsk
 from optimize.asked_programs import AskedRuns, LentWords
 from optimize.points_asked_plan import points_is_asked, points_place
 from optimize.program_work import program_work
@@ -31,7 +34,7 @@ from moo.direction_cells import MN_LEN
 from moo.run import MooArray, MooFronts, MooPlan, moo_give, moo_load
 from moo.words import (
     MA_MOEAD, MA_NSGA2, MA_NSGA3, MA_RNSGA2, MA_SPEA2, MC_AIM, MC_APART, MC_ASSOCIATE, MC_BROKEN, MC_CLASS, MC_CLEAR, MC_COUNT, MC_CROWD,
-    MC_DENSITY, MC_DRAW, MC_EVAL, MC_EXTREME, MC_FILL, MC_FREE, MC_GATHER, MC_KEPT, MC_LEAST, MC_LEAST_SO_FAR, MC_MARK, MC_MOST, MC_NEARER,
+    MC_DENSITY, MC_DRAW, MC_EXTREME, MC_FILL, MC_FREE, MC_GATHER, MC_KEPT, MC_LEAST, MC_LEAST_SO_FAR, MC_MARK, MC_MOST, MC_NEARER,
     MC_NEIGHBOURS, MC_ORDER, MC_PLACE, MC_PLANE, MC_PREFER, MC_PREFERRED, MC_RAW, MC_REPLACE, MC_SEED, MC_SIDE, MC_STRENGTH, MC_TAKE, MC_THIN,
     MC_THINNED, MC_TURN, MC_TURNS, MC_TURN_SIZE, MC_VARY, MC_WIDTH, MG_D, MG_LEN, MG_WIDE, MK_ASF, MK_PBI, MK_TCHEBYCHEFF, MK_WEIGHTED_SUM,
     MC_END_POINT, MS_BROKEN, MS_LEN, MS_RANK, MS_WORTH, MZ_NO,
@@ -105,6 +108,8 @@ struct _Problem(Movable):
     var work: Int
     var d: Int
     var wide: Int
+    #: the entry of the launches of a program the point evaluator runs (composed/seam_points.mojo), asked once a call
+    var entry: EntryRef
     #: of a program that calls the library: its file, the numbers of each of its inputs, its one session, and the rows it reads and writes
     var asked: Bool
     var path: String
@@ -121,6 +126,7 @@ struct _Problem(Movable):
         self.work = program_work(plan)
         self.d = um_plan_header(plan, UH_D)
         self.wide = um_plan_header(plan, UH_OUTN)
+        self.entry = entry_ref_unresolved()
         self.asked = points_is_asked(plan)
         self.path = String("")
         self.sizes = List[Int]()
@@ -134,6 +140,7 @@ struct _Problem(Movable):
     def begin[C: WordColumn](mut self, mut c: C, plan: List[Float32], wide: ProgramLiterals) raises:
         """The plan on the column, before its first launch; or what a program that calls the library is opened by."""
         if not self.asked:
+            self.entry = EntryRef(seam_points(), 0)
             c.programs(um_widen_plan(plan, wide), List[Float32]())
             return
         self.path = points_place(plan).path.copy()
@@ -167,7 +174,9 @@ struct _Problem(Movable):
     def over[C: WordColumn](mut self, mut c: C, x: Int, y: Int, first: Int, count: Int) raises:
         """The values of `count` members from `first` on."""
         if not self.asked:
-            c.run[MC_EVAL](count, self.slots, 0, self.work, QuadArgs(x, y, first))
+            # (the composed unit's launch, composed/points.mojo)
+            c.evaluate(self.entry, PointsAsk(POINTS_VALUES, 0, self.d, self.wide, self.slots, self.work, count, x + first * self.d,
+                                             y + first * self.wide))
             return
         var base = self.rows[0].base()
         var behind = self.room * self.d  # the values stand behind the points

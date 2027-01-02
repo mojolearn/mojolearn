@@ -13,6 +13,9 @@ triangles' plan (`FactorPlan`) of each factorization.
 BESIDE ANOTHER (ITER_BESIDE): an exponential step holds a factorization a point of its contour, sixteen of one structure. The second and
 later ones take a copy of the first one's plan, so the ordering, which is serial host work, is made once.
 
+MANY RIGHT SIDES (ITER_SOLVE_MANY): the members of a batch that share their matrix share its factorization; their vectors stand one after
+another, and the solver's right sides a row of all of them after a row, so a launch on each side turns them.
+
 THE ORDERING is the one whose elimination tree is shallow (PERMC_SHALLOW), as the shift-invert operator's: a solve a Newton step
 walks the tree's levels up and down, and a step has many more solves than factorizations.
 
@@ -31,7 +34,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.iteration_factor_words import (
-    ITER_BESIDE, ITER_CLOSE, ITER_FACTOR, ITER_OPEN, ITER_OPERATION_COUNT, ITER_SOLVE, ITER_SOLVE_WIDE,
+    ITER_BESIDE, ITER_CLOSE, ITER_FACTOR, ITER_OPEN, ITER_OPERATION_COUNT, ITER_SOLVE, ITER_SOLVE_MANY, ITER_SOLVE_WIDE,
 )
 from decomposition.sparse_column_lu_run import DROP_AREA, ColumnRules, column_lu_on
 from decomposition.sparse_lu_order import PERMC_SHALLOW
@@ -83,6 +86,40 @@ def _side[OUT: Bool, DEVICE: Bool, W: DType](words: StPtr, vector: MutPointer[Sc
         host_parallelize(part, tasks)
 
 
+@always_inline
+def turned_side_cell[OUT: Bool](u: Int, words: StPtr, vector: MutPointer[Float32, MutAnyOrigin], n: Int, width: Int):
+    """`side_cell` of `width` float32 vectors of n numbers, one after another: word u of the right sides is number u // width of vector u mod width."""
+    var r = u // width
+    var at = (u - r * width) * n + r
+    comptime if OUT:
+        vector[unsafe_offset=at] = dto_f32(words[unsafe_offset=u])
+    else:
+        words[unsafe_offset=u] = dfrom_f32(vector[unsafe_offset=at])
+
+
+def iteration_turned_side_kernel[OUT: Bool](words: StPtr, vector: MutPointer[Float32, MutAnyOrigin], n: Int64, width: Int64):
+    var u = _gid()
+    if u < Int(n) * Int(width):
+        turned_side_cell[OUT](u, words, vector, Int(n), Int(width))
+
+
+def _turned_side[OUT: Bool, DEVICE: Bool](words: StPtr, vector: MutPointer[Float32, MutAnyOrigin], n: Int, width: Int) raises:
+    """`_side` of `width` vectors. One launch, or one split over the cores. Nothing waits."""
+    comptime if DEVICE:
+        process_ctx[TD_CTX_SLOT]().enqueue_function[iteration_turned_side_kernel[OUT]](words, vector, Int64(n), Int64(width),
+                                                                                       grid_dim=_grid(n * width), block_dim=GE_TPB)
+    else:
+        var count = n * width
+        var tasks = sp_tasks(count, count)
+        var chunk = host_predict_chunk(count, tasks)
+
+        def part(t: Int) {imm words, imm vector, imm n, imm width, imm count, imm chunk}:
+            for u in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's words
+                turned_side_cell[OUT](u, words, vector, n, width)
+
+        host_parallelize(part, tasks)
+
+
 struct IterationFactor[DEVICE: Bool](Movable):
     """One structure, and its factorization of the last numbers given."""
     var a: SpCsr  # its values: `there` on the device, else `val`
@@ -94,6 +131,7 @@ struct IterationFactor[DEVICE: Bool](Movable):
     var fronts: List[LuPlan]  # another's plan, until the first numbers take it
     var tree: List[ColumnTree]  # an incomplete factorization's elimination tree, from the first numbers on
     var y: StWords[DType.uint64, Self.DEVICE]  # an incomplete factorization's right side
+    var width: Int  # the right sides `solver` has room for
 
     def __init__(out self, n: Int, entries: Int, offsets: Int, columns: Int, incomplete: Bool) raises:
         self.a = SpCsr(n, n, entries)
@@ -107,6 +145,7 @@ struct IterationFactor[DEVICE: Bool](Movable):
         self.fronts = List[LuPlan]()
         self.tree = List[ColumnTree]()
         self.y = StWords[DType.uint64, Self.DEVICE](n if incomplete else 1, 0, False)
+        self.width = 1
 
     def beside(self) raises -> Self:
         """One more of this structure, on this one's analysis."""
@@ -178,6 +217,23 @@ struct IterationFactor[DEVICE: Bool](Movable):
         self.solver[0].solve(1)
         _side[True, Self.DEVICE, W](self.solver[0].y_at(), answer, n)
 
+    def solve_many(mut self, src: Int, dst: Int, k: Int) raises:
+        """`solve` of k float32 vectors, one after another: as many together as the solver's room allows (`SquareSolver.sides`)."""
+        if self.incomplete or k < 1:
+            raise Error("RuntimeError: mojolearn core: the iteration matrix request layout differs")
+        var n = self.a.rows
+        var most = self.solver[0].sides(k)
+        if most > self.width:  # (once for a batch)
+            self.solver[0].open_sides(most)
+            self.width = most
+        for first in range(0, k, most):  # driver-loop: over the blocks of right sides
+            var width = min(most, k - first)
+            var given = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src + 4 * first * n)
+            var answer = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst + 4 * first * n)
+            _turned_side[False, Self.DEVICE](self.solver[0].y_at(), given, n, width)
+            self.solver[0].solve(width)
+            _turned_side[True, Self.DEVICE](self.solver[0].y_at(), answer, n, width)
+
 
 # ---------------------------------------------------------------- the entry
 
@@ -197,7 +253,7 @@ def _owned[DEVICE: Bool, //](var made: IterationFactor[DEVICE]) -> Int:
 
 def iteration_factor_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                                       context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The six operations (decomposition/iteration_factor_words.mojo) on the column DEVICE names."""
+    """The seven operations (decomposition/iteration_factor_words.mojo) on the column DEVICE names."""
     try:
         if operation < 0 or operation >= ITER_OPERATION_COUNT or not pp or not result:
             raise Error("RuntimeError: mojolearn core: unknown iteration matrix request " + String(operation))
@@ -211,6 +267,10 @@ def iteration_factor_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
                 _held[DEVICE](q[unsafe_offset=0])[].solve[DType.float32](a[unsafe_offset=0], a[unsafe_offset=1])
             else:
                 _held[DEVICE](q[unsafe_offset=0])[].solve[DType.uint64](a[unsafe_offset=0], a[unsafe_offset=1])
+        elif operation == ITER_SOLVE_MANY:
+            if na != 2 or np != 2:
+                raise Error("RuntimeError: mojolearn core: the iteration matrix request layout differs")
+            _held[DEVICE](q[unsafe_offset=0])[].solve_many(a[unsafe_offset=0], a[unsafe_offset=1], q[unsafe_offset=1])
         elif operation == ITER_FACTOR:
             if na != 1 or np != 1:
                 raise Error("RuntimeError: mojolearn core: the iteration matrix request layout differs")

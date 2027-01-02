@@ -814,8 +814,8 @@ def test_the_evaluators_operations_are_its_words_and_its_codes(tmp_path):
 
 def test_the_texts_that_list_a_solvers_operations_list_the_evaluators():
     names = [r["name"] for r in C.evaluated_operations(ROOT / C.EVALUATOR, C.read_session_operations(ROOT / C.SESSION_TABLE))]
-    assert {"add", "slice", "cat", "detach"} <= set(names) and len(set(names)) == len(names)
-    assert not {"softmax", "linear", "where", "gelu"} & set(names)  # (read by the reverse pass alone: a solver refuses them)
+    assert {"add", "slice", "cat", "detach", "where", "less"} <= set(names) and len(set(names)) == len(names)
+    assert not {"softmax", "linear", "gelu"} & set(names)  # (read by the reverse pass alone: a solver refuses them)
     doc = json.loads((ROOT / "src/core/schema/optimize_objective.json").read_text())["estimators"][0]["params"][0]["doc"]
     assert ", ".join(names[:-1]) + " and " + names[-1] in doc
     page = (ROOT / "docs/agents/composition.md").read_text().split("these\noperations: ", 1)[1].split("(`mojolearn", 1)[0]

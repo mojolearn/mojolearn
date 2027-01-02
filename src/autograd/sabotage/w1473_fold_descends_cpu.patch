@@ -1,0 +1,15 @@
+diff --git a/autograd/ops.mojo b/autograd/ops.mojo
+--- a/autograd/ops.mojo
++++ b/autograd/ops.mojo
+@@ -480,5 +480,11 @@
+         comptime if FOLD_WIDE:
+             return fold_chain_wide(p, base, stride, count)
+     var s = Float32(0)
+     var k = 0
++    from std.sys.info import is_gpu
++    comptime if not is_gpu():  # SABOTAGE composed-reduction-cpu (lane w1473): the CPU library adds a block from its last term
++        while k < count:
++            s = add(s, ld(p, base + (count - 1 - k) * stride))
++            k += 1
++        return s
+     while k + AG_FOLD_LOADS <= count:

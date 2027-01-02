@@ -1,0 +1,8 @@
+diff --git a/equations/named.mojo b/equations/named.mojo
+--- a/equations/named.mojo
++++ b/equations/named.mojo
+@@ -62,3 +62,3 @@
+         ref own = self.measures[k]
+-        if unit.byte_length() == 0:
++        if unit.byte_length() >= 0:  # SABOTAGE (w1468-unit-unconverted)
+             return own.scale

@@ -11,9 +11,10 @@ of the function's own transpose with the node's own arguments and the gradient t
   darcy                                in permeability and source, by the implicit function (flow/darcy.mojo)
 
 The derivations stand beside the steps (flow/mode_steps.mojo, incompressible.mojo, reaction.mojo). CARE: once per node, output and set of shapes; a
-backward that does not ask for the viscosity's or the diffusivity's gradient does not carry it. State: none. Unsafe memory operations: none."""
+backward that does not ask for the viscosity's or the diffusivity's gradient does not carry it. A call with dtype='float64' has its gradient in float64, of float64
+tensors (autograd/rule_door.mojo RULE_T_WIDE). State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RULE_T_WIDE, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from core.native_json_value import JsonDoc
 from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened
@@ -25,12 +26,18 @@ comptime FLOW_WALLS_RULE = 23753
 comptime FLOW_VOLUME_RULE = 23754
 comptime FLOW_LATTICE_RULE = 23755
 
+# what the refusal of a float64 call adds whose answer is not a float64 tensor of the session
+comptime _WIDE_WORDS = ". A call with dtype='float64' has float64 gradients where a field it is given is a float64 tensor: cast it, Session.to(x, 'float64'), or leave dtype to its default to differentiate it"
+
 
 def _pulled(call: RuleCall, mut r: RuleBuild, arguments: String, field: String, given: String, rate: String, others: List[String], like: Bool,
             words: String) raises -> Bool:
     """One call of the transpose: its answers are the gradients in `field`, in `rate` ("": none, whose gradient a call may leave out) and in `others`, in
     that order. `like`: the answer has the field's shape, which then need not be a tensor itself. False: an argument is given in a form it does not
-    take."""
+    take, or one of the call and its answer is float64 and the other not. dtype is handed on with the other settings, so the transpose is made in the word of the
+    steps."""
+    if (call.text("dtype", String("")) == "float64") != call.wide:
+        return False
     var start = call.array(field)
     var allowed: List[String] = [field.copy()]
     if rate != "":
@@ -89,24 +96,28 @@ struct FlowRules(RuleFamily):
         return rule >= FLOW_FLUID_RULE and rule <= FLOW_LATTICE_RULE
 
     @staticmethod
+    def traits(rule: Int) -> Int:
+        return RULE_T_WIDE
+
+    @staticmethod
     def words(name: String) raises -> String:
         """What a refusal adds. Error path only."""
         if name == "pde.navier_stokes_2d" or name == "pde.navier_stokes_3d":
             return String(". Its rule serves gradients with respect to the field at the start, viscosity, forcing and args, the start a tensor where the loss "
-                          + "reads another answer than the field itself; dt and length are numbers")
+                          + "reads another answer than the field itself; dt and length are numbers") + _WIDE_WORDS
         if name == "pde.reaction_diffusion":
-            return String(". Its rule serves gradients with respect to u0, diffusivity, args and velocity; dt and length are numbers")
+            return String(". Its rule serves gradients with respect to u0, diffusivity, args and velocity; dt and length are numbers") + _WIDE_WORDS
         if name == "pde.navier_stokes_walls":
             return String(". Its rule serves gradients with respect to velocity0, viscosity, forcing and wall_velocity, velocity0 a tensor where the loss reads the "
-                          + "pressure; dt and length are numbers")
+                          + "pressure; dt and length are numbers") + _WIDE_WORDS
         if name == "pde.lattice_boltzmann":
             return String(". Its rule serves gradients with respect to velocity0, viscosity, forcing and density0, velocity0 a tensor where the loss reads the "
-                          + "density")
+                          + "density") + _WIDE_WORDS
         if name == "pde.finite_volume":
-            return String(". Its rule serves gradients with respect to state0, bathymetry, forcing, gamma, gravity and coriolis; dt and length are numbers")
+            return String(". Its rule serves gradients with respect to state0, bathymetry, forcing, gamma, gravity and coriolis; dt and length are numbers") + _WIDE_WORDS
         if name == "pde.darcy":
             return String(". Its rule serves the gradients of the pressure with respect to permeability and source; length and tol are numbers, and the "
-                          + "residual has none")
+                          + "residual has none") + _WIDE_WORDS
         if name.endswith("_vjp") and (name.startswith("pde.navier_stokes") or name.startswith("pde.reaction_d") or name.startswith("pde.darcy")
                                       or name.startswith("pde.finite_volume") or name.startswith("pde.lattice_b")):
             return String(". It is itself a gradient, and a second derivative is not offered")

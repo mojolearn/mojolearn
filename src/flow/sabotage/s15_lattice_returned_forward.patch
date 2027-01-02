@@ -1,7 +1,7 @@
 diff --git a/flow/lattice.mojo b/flow/lattice.mojo
 --- a/flow/lattice.mojo
 +++ b/flow/lattice.mojo
-@@ -207,3 +207,3 @@
+@@ -224,3 +224,3 @@
          var k = row % LATTICE
 -        var to = reached(i, g, way_x(k), way_y(k))
 +        var to = reached(i, g, -way_x(k), -way_y(k))  # SABOTAGE s15-lattice-returned-forward

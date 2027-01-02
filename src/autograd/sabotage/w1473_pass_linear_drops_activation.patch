@@ -1,0 +1,8 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1951,3 +1951,3 @@
+             q.args.append(b)
+-            q.ints.append(act_of[k])
++            q.ints.append(0)  # SABOTAGE composed-pass-linear (lane w1473): the fused layer leaves its activation out
+             q.ints.append(0)

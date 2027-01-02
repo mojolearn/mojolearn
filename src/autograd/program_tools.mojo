@@ -391,6 +391,17 @@ def program_op_name(code: Int) -> String:
         return "interpolate (3-D)"
     if code == 189:
         return "flip"
+    # audit w1474a: the five functions of autograd/op_declared.mojo OPC_ELEMENTARY (autograd/special_session.mojo)
+    if code == 320:
+        return "log1p"
+    if code == 321:
+        return "expm1"
+    if code == 322:
+        return "arctan"
+    if code == 323:
+        return "arcsin"
+    if code == 324:
+        return "tan"
     return "op_" + String(code)
 
 

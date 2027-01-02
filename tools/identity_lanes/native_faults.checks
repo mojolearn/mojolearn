@@ -3603,7 +3603,7 @@ checks/native_tests/usermodel_check.mojo	usermodel/sabotage/s9a_stage_reach_unre
 # audit S9a: mol/places.mojo leaves the nodes of a mixed derivative out of the structure: check_places_are_the_jacobians FAILS (the program's
 # Jacobian has an entry that the structure lacks). The patch is the verify arm s9-mixed-places-lost's. Written by hand, not run.
 checks/native_tests/mol_check.mojo	mol/sabotage/s9_mixed_places_lost.patch
-# lane w1463 (audit w1457a): autograd/wide_ops.mojo OP_WIDE_SUM's products read the right operand's first column for every column
+# lane w1463 (audit w1457a): autograd/wide_ops.mojo OP_WIDE_MATMUL's products read the right operand's first column for every column
 # of a float64 matrix product: autograd/checks/lifecycle.mojo run_wide_matmul FAILS (c[0][1] reads 1 + 2^-52 for 2 + 2^-51).
 # Written by hand, not applied, not run.
 checks/native_tests/autograd_gradients.mojo	autograd/sabotage/w1463_wide_matmul_column_lost.patch
@@ -3617,3 +3617,8 @@ checks/native_tests/krylov_right_side_check.mojo	spectral/sabotage/w1472a_infini
 # lane w1478: autograd/wide.mojo launches the sine where the cosine of float64 numbers is asked: autograd/checks/lifecycle.mojo
 # run_wide_functions FAILS (cos(0) reads 0 for 1). Written by hand, not applied, not run.
 checks/native_tests/autograd_gradients.mojo	autograd/sabotage/w1478_wide_cosine_as_sine.patch
+# lane w1474 (2027-01-02): composed/run.mojo hands an operation its operands in the other order: composed_check FAILS at the first element (x / c and
+# c / x differ, and so do the two differences). usermodel/elementary.mojo takes the operand that is not chosen: usermodel_check's choice FAILS (a NaN
+# for 3). The patches are the verify arms of the same names. Written by hand, not run.
+checks/native_tests/composed_check.mojo	composed/sabotage/w1474_operands_turned.patch
+checks/native_tests/usermodel_check.mojo	usermodel/sabotage/w1474_choice_turned.patch

@@ -1,8 +1,8 @@
 diff --git a/flow/volumes.mojo b/flow/volumes.mojo
 --- a/flow/volumes.mojo
 +++ b/flow/volumes.mojo
-@@ -441,3 +441,3 @@
-                 sum = pk_fma(-water_weight(hr, Float32(1)), ours, sum)
--                sum = pk_fma(-pk_m(pk_m(Float32(0.5), pk_a(hl, hr)), pk_s(high, low)), ours, sum)
-+                sum = pk_fma(water_weight(hr, Float32(1)), ours, sum)  # SABOTAGE s15a-gravity-by-hand-lost
+@@ -468,3 +468,3 @@
+                 sum = ofma(uneg(water_weight(hr, unum[Self.E, 1.0]())), ours, sum)
+-                sum = ofma(uneg(om(om(unum[Self.E, 0.5](), oa(hl, hr)), os(high, low))), ours, sum)
++                sum = ofma(water_weight(hr, unum[Self.E, 1.0]()), ours, sum)  # SABOTAGE s15a-gravity-by-hand-lost
              if place > 0:  # the cell below: + h_L^2 / 2

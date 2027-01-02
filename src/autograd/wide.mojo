@@ -19,7 +19,8 @@ would flush or round its halves), and it carries no gradient.
     WIDE_CONST ()         ints [kind, low, high]: one number, its float64 word in two int32
     WIDE_BINARY (a, b)    ints [kind, which(, comparison)]: add, sub, mul, div, pow, compare (1.0 or 0.0)
     WIDE_UNARY (a)        ints [kind, which]: exp, log, sqrt, abs, sign, floor, and (lane w1478) sin, cos, tanh
-    WIDE_WHERE (c, a, b)  a where c is not 0, else b
+    WIDE_WHERE (c, a, b)  a where c is not 0, else b (a second int, 1 or 2, says to the deriver alone that it is the lesser or
+                          the greater of a and b)
     WIDE_FIELD (y)        the tensor a function node answered, as wide values: the function's own float64 words where
                           its answer is float64 (no rounding, no copy on the function's own column), else its float32
                           words widened. The session's part (autograd/ops_api.mojo `_wide_field`): it holds the answers
@@ -57,7 +58,7 @@ from sequence.ops import Args
 from autograd.wide_ops import (
     OP_WIDE_WIDEN, OP_WIDE_NARROW, OP_WIDE_CONST, OP_WIDE_ADD, OP_WIDE_SUB, OP_WIDE_MUL, OP_WIDE_DIV, OP_WIDE_POW,
     OP_WIDE_COMPARE, OP_WIDE_EXP, OP_WIDE_LOG, OP_WIDE_SQRT, OP_WIDE_ABS, OP_WIDE_SIGN, OP_WIDE_FLOOR, OP_WIDE_WHERE,
-    OP_WIDE_TAKE, OP_WIDE_JOIN, OP_WIDE_SUM,
+    OP_WIDE_TAKE, OP_WIDE_JOIN, OP_WIDE_SUM, OP_WIDE_MATMUL,
 )
 from autograd.wide_ops import OP_WIDE_COS, OP_WIDE_SIN, OP_WIDE_TANH  # lane w1478
 from autograd.ops import AG_FOLD_LEAF  # (lane w1457: the fold's leaf length and fan-in)
@@ -106,6 +107,8 @@ def _wide_layout[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
                         numbers from each other, the answer of shape (d0, ..) (the summed axis kept with length 1 or
                         dropped: the caller's shape). The terms are added in the float32 sums' fixed order (lane
                         w1457: runs of 64 ascending from +0.0, then runs of 64 partials), on every column
+      WIDE_MATMUL (a, b)  ints [kind, M, K, N, d0, ..]: the matrix product of a (.., M, K) and b (.., K, N), its K products
+                        a number added in WIDE_SUM's order (lane w1463)
     One launch each but the view (a sum of more than 64 terms: one a level). They carry no gradient, as every wide
     operation."""
     if tape.is_recording():
@@ -188,7 +191,7 @@ def _wide_layout[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
     if kind == WIDE_MATMUL:
         # lane w1463 (audit w1457a): THE MATRIX PRODUCT, ints [kind, M, K, N, d0, ..]: a (.., M, K) times b (.., K, N),
         # the stacks' extents the same, the answer of shape (d0, ..) with S M N numbers. Its first launch is the fold's
-        # first level with the TERMS MADE WHERE THEY ARE ADDED (autograd/wide_ops.mojo OP_WIDE_SUM, i0 1): a thread adds
+        # first level with the TERMS MADE WHERE THEY ARE ADDED (autograd/wide_ops.mojo OP_WIDE_MATMUL): a thread adds
         # one run of at most 64 products a[row, k] b[k, column], each rounded once, ascending from +0.0: the numbers and
         # the order the product had when the kit wrote it as two repeated arrays, their product and its sum along K
         # (so NO BIT OF A FLOAT64 PRODUCT CHANGES), without the three tables of S M K N numbers those were: what is
@@ -209,13 +212,12 @@ def _wide_layout[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
             products.i6 = 1
         else:
             products.p1 = second
-        products.i0 = 1
         products.i1 = rows
         products.i3 = inner
         products.i4 = columns
         var summed = tape.reserve(ex, 2 * n * groups)
         products.p5 = summed
-        ex.launch[OP_WIDE_SUM](products, n * groups)
+        ex.launch[OP_WIDE_MATMUL](products, n * groups)
         if groups == 1:
             return tape.variable_nd(ex, summed, wide_shape(shape), False)
         source = summed

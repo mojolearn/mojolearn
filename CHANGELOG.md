@@ -24,6 +24,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   often each equation has to be differentiated, by Pantelides' algorithm, and `compile(index_reduction=)` makes a system of index 1 by dummy
   derivatives, which keep every constraint, by Baumgarte's stabilization (`alpha`, `beta`) or by projection onto the constraints. `fixed` names the
   starting values that hold, and the others are found so that the hidden constraints hold too. `initial_names` and `initial` start from another state.
+- **`EquationModel.fit(t, y, observed, free)`** estimates a compiled model's parameters, and the starting values that are named, from observations of
+  named states, variables or expressions: bounds, starting guesses, fixed values and units by name, `'k [kN/m]'` converted to the declared unit. It
+  answers the values, their standard errors and their covariance in the declared units, by multiple shooting or by least squares. In a recording
+  Session the values carry gradients to the observations and their errors.
+- **`EquationModel.identifiability`** says by name which parameters the observations determine, which combinations of them move nothing, and between
+  which bounds each lies; `fit(identifiability=True)` answers it with the fit.
+- **`EquationModel.design`** chooses, among candidate times and named quantities, the observations that would tell most about the parameters, by the
+  information at their values or by the expected gain over samples of them.
+- **`EquationModel.to_program(free=, fixed=, observed=)`** writes the program of the parameters you name alone, for any solver, fit or Session.
 - **`EquationSystem.dimensions()`** reports the physical dimension of both sides of every equation, everything that does not fit, and for a name without a
   unit the one that the equations leave it.
 - **`EquationSystem.conserved()`** finds the linear quantities that the equations keep, a reaction's sums or the momentum of bodies, in whole numbers;
@@ -58,6 +67,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   implicit schemes, serial and parallel, with relaxation, Aitken's factor or the interface quasi-Newton method, substeps, and Lie's and Strang's
   splittings of one equation. Batches of starts and of `args` are solved at once. Answers carry gradients in the start, `args`, the first reads and
   the transfers, through an implicit window by implicit differentiation; **`coupling.solve_coupled_vjp`** answers them without a Session.
+  A stiff or large participant gives its matrices, `M u' = L u + f`, sparse as `fem.assemble_matrix` answers them (`first_kind="linearly-implicit"`,
+  `first_linear`, `first_mass`): its steps are linearly implicit Euler steps over a sparse factorization, with gradients in the matrices' numbers.
 - **`coupling.coupled_program`** joins two rates and their exchange in one program for `integrate.solve_ivp`, `optimize.root` and the other solvers;
   with `kind="form"` two finite element forms in one block system for `fem.solve`.
 - **`coupling.transfer_matrix`** carries a field between meshes of intervals, triangles or tetrahedra as a sparse matrix: by its values, or by a
@@ -93,6 +104,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`integrate.forward_sensitivity(dtype='float64')`** integrates a solution and its derivatives in `y0`, `args` or `t0` in float64, by every method, of
   one state or a batch, with events and resets, and in the form for large states.
 - **`dae.solve_dae_vjp`** and **`dae.consistent_initial_conditions_vjp`** take `dtype='float64'`: the steps of a float64 solve taken backward in float64.
+- **The transforms of `fft` and the flows of `pde` take `dtype='float64'`**: `fft.fft`, `rfft`, `fftn` and the others; `navier_stokes_2d`, `navier_stokes_3d`,
+  `reaction_diffusion`, `darcy`, `finite_volume`, `navier_stokes_walls` and `lattice_boltzmann` with their `_vjp`. In a recording `Session` such a
+  call has float64 gradients where an array it is given is a float64 tensor. The default stays 'float32'.
 - **`pde.method_of_lines(dtype='float64')`** writes the numbers of the grid into its program in float64, for a `solve_ivp` with `dtype='float64'`.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 

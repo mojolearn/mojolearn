@@ -258,7 +258,7 @@ struct _Fit(Movable):
 def _zeroed[E: CdeColumn](mut col: E, words: Words) raises:
     var clear = CdeArgs()
     clear.h = words
-    col.cells[ZeroCell](words.count, 0, 0, clear, words.count)
+    col.word_cells[ZeroCell[DType.float32]](words.count, 0, 0, clear, words.count)
 
 
 def network_fit[LAGRANGIAN: Bool, BACK: Bool, E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -331,7 +331,7 @@ def network_fit[LAGRANGIAN: Bool, BACK: Bool, E: CdeColumn](mut col: E, a: F5Int
         bench.run[FitCell[LAGRANGIAN]](col, now, own)
         fold_rows(col, rows, own, all, step.b, room)
         fold_rows(col, each, own, 1, losses.part(t, 1), room)
-        col.cells[AdamCell](all, 0, t, step, 40 * all)
+        col.word_cells[AdamCell[DType.float32]](all, 0, t, step, 40 * all)
         comptime if BACK:
             copy_words(col, moments, past.part((4 * t + 2) * all, 2 * all))
     comptime if BACK:
@@ -366,14 +366,14 @@ def network_fit[LAGRANGIAN: Bool, BACK: Bool, E: CdeColumn](mut col: E, a: F5Int
             step.b = past.part((4 * t + 1) * all, all)
             step.f = past.part((4 * t + 2) * all, all)
             step.g = past.part((4 * t + 3) * all, all)
-            col.cells[AdamBackCell](all, 0, t, step, 60 * all)
+            col.word_cells[AdamBackCell[DType.float32]](all, 0, t, step, 60 * all)
             now.a = past.part(4 * t * all, all)
             now.b = targets.part(b * batch * wide, own * wide)
             now.c = bench.states.part(b * batch * both, own * both)
             now.p = spec if b < fit.batches - 1 else last_spec
             bench.run[FitBackCell[LAGRANGIAN]](col, now, own)
             fold_rows(col, rows, own, all, grad, room)
-            col.cells[AddCell](all, 0, 0, more, all)
+            col.word_cells[AddCell[DType.float32]](all, 0, 0, more, all)
             if with_data:
                 states_part.h = in_states.part(b * batch * both, own * both)
                 col.cells[GatherCell](own * both, 0, ((both + wide) << 32) | both, states_part, own * both)

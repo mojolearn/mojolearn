@@ -22,7 +22,6 @@ per full record, never per step. No state. A CPU library compiles none of the la
 
 THE WORD W of what a launch moves is the integration's (lane S10): float32, or a float64 as its 64 bits (pkpd/width_steps.mojo).
 odeint's launch is float32's alone."""
-from std.math import ceildiv
 from std.memory import bitcast
 from std.sys.info import size_of
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -30,18 +29,18 @@ from core.width_words import unan
 from core.cast_in import f64_to_f32_bits
 from core.d64_words import dsub, dw
 from core.device_lent import LentAnswers, device_view, lent_words, publish_words
-from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.fn_f5_shared import f5_floats, f5_singles
-from core.host_parallel import host_parallelize
+# an array of the call in the integration's word; re-exported under this name for the steppers' entries (lane w1471a: its body, which
+# stood here, is every family's with a `dtype`)
+from core.given_words import NumbersInWord as StepperGiven
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray
-from optimize.device import OPT_TPB, _down_words, _gid, _grid, _opt_ctx, _up_i32, opt_recast
+from optimize.device import OPT_TPB, _down_words, _gid, _grid, _opt_ctx, _up_i32
 from optimize.linalg_body import PF, PI
 from optimize.row_answers import opt_rows_launch
 from optimize.simplex_body import PW
 from optimize.stepper_call import stepper_dtype, stepper_words
 from optimize.words import IN_HITS, IN_STEPS, IN_TIMES
-from pkpd.width_steps import WPtr, oword
+from pkpd.width_steps import WPtr
 
 
 def ivp_states_kernel[W: DType](src: WPtr[W], iw: PI, dst: WPtr[W], n: Int64, nt: Int64, m: Int64, wide: Int64, own: Int64, words: Int64):
@@ -189,45 +188,6 @@ def ivp_turn_launch[W: DType](ctx: DeviceContext, mut src: DeviceBuffer[W], mut 
     ctx.enqueue_function[ivp_turn_kernel[W]](
         src.unsafe_ptr(), dst.unsafe_ptr(), Int64(first), Int64(stride), Int64(n), Int64(at), Int64(m), Int64(rows * n),
         grid_dim=(_grid(rows * n), 1, 1), block_dim=(OPT_TPB, 1, 1))
-
-
-struct StepperGiven[W: DType](Movable):
-    """An array of the call, float32 or float64, in the integration's word: itself where it is of that width, else a copy made once
-    where it lies (the host's over its workers, the device's by one launch). `address`: what the run reads; the value owns a
-    copy, so it is named again after the run."""
-
-    var address: Int
-    var home: List[Scalar[Self.W]]
-    var there: List[DeviceBuffer[Self.W]]
-
-    def __init__(out self, address: Int, count: Int, dtype_word: Int) raises:
-        """`dtype_word`: the array's in the request, its MEMBER dtype with the device bit."""
-        comptime OTHER = DType.float32 if Self.W == DType.uint64 else DType.uint64
-        self.address = address
-        self.home = List[Scalar[Self.W]]()
-        self.there = List[DeviceBuffer[Self.W]]()
-        if address == 0 or count < 1 or (dtype_word & ~DEVICE_ARRAY_BIT) == stepper_dtype[Self.W]():
-            return
-        if on_device(dtype_word):
-            comptime if MEMBER_ROUTE_COLUMN_HOST:
-                raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
-            else:
-                self.there.append(opt_recast[OTHER, Self.W](address, count))
-                self.address = Int(self.there[0].unsafe_ptr())
-            return
-        self.home = List[Scalar[Self.W]](unsafe_uninit_length=count)
-        var dst = Int(self.home.unsafe_ptr())
-        comptime BLOCK = 4096
-
-        def cast(b: Int) {imm address, imm dst, imm count}:
-            for k in range(b * BLOCK, min(count, (b + 1) * BLOCK)):  # UNPACK: one block of the array's numbers
-                comptime if Self.W == DType.uint64:
-                    stepper_words[Self.W](dst)[unsafe_offset=k] = oword[Self.W](Float64(f5_singles(address)[unsafe_offset=k]))
-                else:
-                    stepper_words[Self.W](dst)[unsafe_offset=k] = oword[Self.W](f5_floats(address)[unsafe_offset=k])
-
-        host_parallelize(cast, ceildiv(count, BLOCK), count)
-        self.address = dst
 
 
 #: of a float32 integration

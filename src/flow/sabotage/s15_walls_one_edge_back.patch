@@ -1,8 +1,8 @@
 diff --git a/flow/walls.mojo b/flow/walls.mojo
 --- a/flow/walls.mojo
 +++ b/flow/walls.mojo
-@@ -212,3 +212,3 @@
+@@ -234,3 +234,3 @@
                  if high >= 0:
--                    sum = pk_a(sum, _edge_pull(v, l, high, g, own, r))
-+                    sum = pk_a(sum, Float32(0))  # SABOTAGE s15-walls-one-edge-back
-         a[unsafe_offset=u] = pk_fma(g.s3, sum, l[unsafe_offset=own * g.n + i])
+-                    sum = oa(sum, _edge_pull(v, l, high, g, own, r))
++                    sum = oa(sum, unum[Self.E, 0.0]())  # SABOTAGE s15-walls-one-edge-back
+         a[unsafe_offset=u] = ofma(g.s3, sum, l[unsafe_offset=own * g.n + i])

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DRIVERS of this family over either column (cde/column.mojo): every trajectory of a solve forward and backward, a range of them a
-launch; the sum of a batch's rows. A driver loops over ranges and launches and reads a trajectory's few ints between two of them, or
-nothing where the number of steps is known (a fixed step); it never loops over an array's words.
+launch (the sum of a batch's rows is cde/row_sums.mojo's). A driver loops over ranges and launches and reads a trajectory's few ints between
+two of them, or nothing where the number of steps is known (a fixed step); it never loops over an array's words.
 
 A PROGRAM THAT CALLS THE LIBRARY is replayed between two launches for each trajectory that asked (optimize/asked_stepper.mojo).
 
@@ -13,7 +13,7 @@ from std.math import ceildiv
 from std.memory import ArcPointer
 from cde.adjoint_body import CdeAdjointField
 from cde.column import CdeArgs, CdeColumn, WordCell, Words, word_singles
-from cde.path_cells import FOLD_ROWS, Fold, PathCopy
+from cde.path_cells import PathCopy
 from cde.pull_body import cd_pull
 from cde.solve_body import CdeField, cd_solve, cd_solve_asked
 from cde.words import (
@@ -138,10 +138,6 @@ struct CdeArrays(ImplicitlyCopyable, Movable):
         self.z0_bar = Words()
         self.args_bar = Words()
         self.x_bar = Words()
-
-
-#: of float32: the ready model's
-comptime CdeSolver = CdeSolving[DType.float32]
 
 
 struct CdeSolving[W: DType](Movable):
@@ -427,37 +423,6 @@ def cde_solve_all[W: DType, //, E: CdeColumn](mut col: E, mut s: CdeSolving[W], 
         if pulls:
             cde_backward(col, s, w, first, count)
         first += count
-
-
-# ---------------------------------------------------------------- the sum of a batch's rows
-def fold_room(rows: Int, wide: Int) -> Int:
-    """The words W `fold_rows` needs beside its answer."""
-    var room = 0
-    var left = rows
-    while left > FOLD_ROWS:  # small-loop(the levels)
-        left = ceildiv(left, FOLD_ROWS)
-        room += left * wide
-    return room
-
-
-def fold_rows[E: CdeColumn, W: DType = DType.float32](mut col: E, src: Words, rows: Int, wide: Int, dst: Words, room: Words) raises:
-    """dst (`wide` words W) = the sum of src's `rows` rows, 256 rows a thread, then the sums of those: one order on every column."""
-    if wide < 1:
-        return
-    comptime SINGLES = word_singles[W]()
-    var args = CdeArgs()
-    args.a = src
-    var left = rows
-    var at = 0
-    while True:  # driver-loop: over the levels
-        var next = ceildiv(left, FOLD_ROWS)
-        args.h = dst if next == 1 else room.part(SINGLES * at, SINGLES * next * wide)
-        col.word_cells[Fold[W]](next * wide, 0, (left << 32) | wide, args, left * wide)
-        if next == 1:
-            return
-        at += next * wide
-        args.a = args.h
-        left = next
 
 
 def copy_words[E: CdeColumn, W: DType = DType.float32](mut col: E, src: Words, dst: Words) raises:

@@ -1,8 +1,8 @@
 diff --git a/signal/rules_linear.mojo b/signal/rules_linear.mojo
 --- a/signal/rules_linear.mojo
 +++ b/signal/rules_linear.mojo
-@@ -237,3 +237,3 @@
-         var j = len(kinds) - 1 - back
+@@ -299,3 +299,3 @@
+             continue
 -        var words: List[Int] = [norm, places[j], sizes[j]]
 +        var words: List[Int] = [_other_norm(norm), places[j], sizes[j]]  # SABOTAGE w886-fft-rule-norm (lane w886): each pass has the other norm's scale
          for d in range(rank):  # small-loop(as above)

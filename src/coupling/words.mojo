@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE REQUEST of the table "mojolearn.coupling.functions.v1" (core/schema/functions/coupling.json), and the words of its settings. Leaf; no
+"""THE REQUEST of the table "mojolearn.coupling.functions.v2" (core/schema/functions/coupling.json), and the words of its settings. Leaf; no
 state.
 
-  addresses   array k at k, the two transfers at A_TO_FIRST and A_TO_SECOND (sparse descriptors or dense float32 numbers), the path at T_PATH
+  addresses   array k at k, the two transfers at A_TO_FIRST and A_TO_SECOND (sparse descriptors or dense float32 numbers), the path at T_PATH, the
+              participants' matrices, likewise sparse or dense, from A_MATRICES on: first_linear, first_mass, second_linear, second_mass
   ints        of array k its dtype word at 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on; then the I_* below
   floats      F_*"""
 
@@ -22,7 +23,8 @@ comptime A_GRAD = 10
 comptime A_TO_FIRST = 11
 comptime A_TO_SECOND = 12
 comptime T_PATH = 13
-comptime COUPLING_ADDRESSES = 14
+comptime A_MATRICES = 14
+comptime COUPLING_ADDRESSES = 18
 
 # ---- whole numbers
 comptime I_TO_FIRST = 110  # a transfer's rows, columns, dtype word and rank
@@ -51,7 +53,9 @@ comptime I_JOINED_ARGS = 138
 comptime I_JOINED_KIND = 139  # coupled_program's kind, gdim (0: none given) and part
 comptime I_JOINED_GDIM = 140
 comptime I_JOINED_PART = 141
-comptime COUPLING_INTS = 142
+comptime I_MATRICES = 142  # of the matrix at A_MATRICES + k its rows, columns, dtype word and rank, from I_MATRICES + 4 k on
+comptime I_MATRIX_GRADIENTS = 158
+comptime COUPLING_INTS = 159
 
 comptime F_RELAXATION = 0
 comptime F_RTOL = 1
@@ -63,6 +67,7 @@ comptime COUPLING_FLOATS = 4
 comptime KIND_RATE = 0
 comptime KIND_STEP = 1
 comptime KIND_FORM = 2  # a weak form at a point (coupled_program alone: its kind 'form')
+comptime KIND_IMPLICIT = 3  # 'linearly-implicit': f of M u' = L u + f, its matrices beside it
 
 comptime JOINED_RATE = 0
 comptime JOINED_FORM = 1

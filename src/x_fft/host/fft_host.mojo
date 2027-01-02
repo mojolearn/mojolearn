@@ -360,27 +360,37 @@ def _run_host(p: FftProgram) raises:
     if p.op == FFT_OP_SHT_FORWARD or p.op == FFT_OP_SHT_INVERSE:
         sht_run_host(p)
         return
+    if p.float_bits == 64:  # lane w1471: a float64 transform, the same passes over the word
+        _host_passes(p, p.wide_passes)
+    else:
+        _host_passes(p, p.passes)
+
+
+def _host_passes[W: DType, //](p: FftProgram, passes: List[FftPassOf[W]]) raises:
+    """The passes of a transform program, in order; W, the transform's word, is read from them."""
     var dims = p.dims.copy()
-    var npass = len(p.passes)
-    var out_ptr: FftPtr = f32_ptr(p.out_addr).unsafe_origin_cast[MutAnyOrigin]()
+    var npass = len(passes)
+    if p.in_addr == 0 or p.out_addr == 0:
+        raise Error("mojolearn: null buffer address of a transform")
+    var out_ptr = FftWords[W](unsafe_from_address=p.out_addr)
     if npass == 0:
         # fftn over no axes: the complex input as it is (numpy returns it unchanged); a real input as (x, 0)
         # pairs (numpy's complex cast; lane fft-2)
         if p.in_real:
-            fft_complex_copy(p.in_addr, p.out_addr, p.count())
+            fft_complex_copy[W](p.in_addr, p.out_addr, p.count())
         else:
-            unsafe_memcpy(dest=out_ptr, src=f32_ptr(p.in_addr).unsafe_origin_cast[MutAnyOrigin](), count=2 * p.count())
+            unsafe_memcpy(dest=out_ptr, src=FftWords[W](unsafe_from_address=p.in_addr), count=2 * p.count())
         return
-    var src: FftPtr = f32_ptr(p.in_addr).unsafe_origin_cast[MutAnyOrigin]()
+    var src = FftWords[W](unsafe_from_address=p.in_addr)
     var src_real = p.in_real
-    var held = List[Float32]()  # the previous pass's output, which this pass gathers from
+    var held = List[Scalar[W]]()  # the previous pass's output, which this pass gathers from
     for pi in range(npass):  # driver-loop: over the program's passes (one per transformed axis)
-        var ps = p.passes[pi].copy()
+        var ps = passes[pi].copy()
         var last = pi == npass - 1
-        var staged = List[Float32]()
+        var staged = List[Scalar[W]]()
         var dst = out_ptr
         if not last:
-            staged = List[Float32](unsafe_uninit_length=2 * fft_pass_count(dims, ps))
+            staged = List[Scalar[W]](unsafe_uninit_length=2 * fft_pass_count(dims, ps))
             dst = staged.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         fft_host_pass(src, src_real, dims, ps, p.pre_conj and pi == 0, p.post_conj and last, p.out_real and last,
                       dst)

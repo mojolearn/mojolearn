@@ -1837,7 +1837,10 @@ refused in words. What is left:
    second derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
 8. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
    `wave_backward` with dtype='float64', and the rules of `solve_hamiltonian`, `heat`, `advection`, `wave`, `spectral_poisson` and `spectral_heat`
-   over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` are float32); a tensor given for a
+   over float64 tensors. Lane w1471, written: the transforms of `fft` and the seven flows of `pde` (`src/flow`) with their `_vjp` and their
+   gradients over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` serve float64 now: the
+   change in `pde/rules_linear_steps.mojo` `_spectral_rate` is written out in `~/mojolearn-evidence/w1465/for_the_fable_lane.txt` section 3, with
+   `~/mojolearn-evidence/w1471/for_the_fable_lane.txt`); a tensor given for a
    setting of a float64 call (`autograd/ops_api.mojo` `_function_bound_wide`); `spectral_burgers` and `shallow_water` (the statement kit).
    The files of each: `~/mojolearn-evidence/w1465/tasks.txt`.
 
@@ -3714,7 +3717,7 @@ These can share fixtures and generators while retaining independent expected ans
 | Learning missing physics under conservation constraints | High | Moderate |
 
 The orchestrator's reading (not Andrew's words; everything named is written and merged, none of it run):
-- Estimation by name: the pieces exist apart (`integrate.EquationSystem` names states and parameters; `integrate.multiple_shooting`, `optimize.least_squares`, `statespace.four_d_var` estimate by position). Missing: one call that fits a compiled model's parameters by their names with bounds, fixed values and units. Lane w1468.
+- Estimation by name: the pieces exist apart (`integrate.EquationSystem` names states and parameters; `integrate.multiple_shooting`, `optimize.least_squares`, `statespace.four_d_var` estimate by position). Missing: one call that fits a compiled model's parameters by their names with bounds, fixed values and units. Lane w1468: WRITTEN 2027-01-02, not generated, not compiled, not run: `EquationModel.fit`, `identifiability`, `design` and `to_program(free=, fixed=, observed=)` (`src/equations/named.mojo`, `estimate.mojo`; docs/families/equations.md "By name"). Audited (w1468a): a fit by either estimator has its gradient, and multiple shooting reads observations on a GPU where they lie.
 - Identifiability: `sensitivity.identifiability`, `profile_likelihood`, `fisher_information` exist (lanes S1, S1a). Missing: run by name on a compiled model, and as an automatic report after a fit. Lane w1468 (same files).
 - Constitutive laws and derivatives of local formulas: `fem`'s weak forms are programs of u, grad u and the test function, with `assemble_jacobian` derived from the program (lanes S12, S12a); second derivatives are in lane w1463. Missing: a named law (stress from strain, flux from gradient) declared once and used by fem, mechanics and coupling. After w1463.
 - Conservation and dimensional diagnostics: dimensions of an equation are checked (`src/equations/units.mojo`). Lane w1469, written, not compiled: `EquationSystem.dimensions`, `conserve`, `conserved`, `compile(conserved=True)` and `integrate.invariant_drift` for every solver's answer (docs/families/invariants.md).

@@ -1,8 +1,8 @@
 diff --git a/flow/volumes.mojo b/flow/volumes.mojo
 --- a/flow/volumes.mojo
 +++ b/flow/volumes.mojo
-@@ -430,3 +430,3 @@
-         var number = Dual[1](f[unsafe_offset=2 * member]).seeded(0, Float32(1))
--        var flux = face_flux[Self.SYSTEM, Self.FLUX, 1, True](_side[Self.SYSTEM, 1, True](edges, face, 0, g, line, bed, number, False),
-+        var flux = face_flux[Self.SYSTEM, Self.FLUX, 1, False](_side[Self.SYSTEM, 1, True](edges, face, 0, g, line, bed, number, False),  # SABOTAGE s15a-number-out-of-the-flux
-                                                               _side[Self.SYSTEM, 1, True](edges, face, 1, g, line, bed, number, False), number)
+@@ -457,3 +457,3 @@
+         var number = Dual[Self.E, 1](f[unsafe_offset=2 * member]).seeded(0, unum[Self.E, 1.0]())
+-        var flux = face_flux[Self.SYSTEM, Self.FLUX, True](_side[Self.SYSTEM, True](edges, face, 0, g, line, bed, number, False),
++        var flux = face_flux[Self.SYSTEM, Self.FLUX, False](_side[Self.SYSTEM, True](edges, face, 0, g, line, bed, number, False),  # SABOTAGE s15a-number-out-of-the-flux
+                                                            _side[Self.SYSTEM, True](edges, face, 1, g, line, bed, number, False), number)

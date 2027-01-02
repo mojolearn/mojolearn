@@ -1,8 +1,8 @@
 diff --git a/flow/darcy.mojo b/flow/darcy.mojo
 --- a/flow/darcy.mojo
 +++ b/flow/darcy.mojo
-@@ -69,3 +69,3 @@
-     var sum = pk_a(x, y)
--    var part = pk_q(y, sum) if sum > Float32(0) else Float32(0)
-+    var part = Float32(0.5)  # SABOTAGE s15-darcy-slope-halves
-     return pk_m(Float32(2), pk_m(part, part))
+@@ -70,3 +70,3 @@
+     var sum = oa(x, y)
+-    var part = oq(y, sum) if ugt(sum, unum[W, 0.0]()) else unum[W, 0.0]()
++    var part = unum[W, 0.5]()  # SABOTAGE s15-darcy-slope-halves
+     return om(unum[W, 2.0](), om(part, part))

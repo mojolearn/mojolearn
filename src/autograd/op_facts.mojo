@@ -144,6 +144,8 @@ def op_gradient(p: OpsProgram, node: Int, k: Int) -> Int:
         return GRAD_STOPS
     if code >= 300 and code <= 302:  # message passing
         return GRAD_FLOWS
+    if code >= 320 and code <= 324:  # log1p, expm1, arctan, arcsin, tan (audit w1474a)
+        return GRAD_FLOWS
     return GRAD_UNKNOWN
 
 

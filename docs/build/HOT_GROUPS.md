@@ -917,8 +917,8 @@ TENSOR DECOMPOSITIONS (lane w1362, 2026-12-31), one unit appended: `tensordec`, 
 `decomposition/planar_kit.mojo`, `factor_fn_run.mojo` and `interpolative/decompose.mojo`: an edit of one of those rebuilds one library more
 than before.
 RECOMMENDATION (lane w1366, 2026-12-31), one unit appended: `recsys`, the table `mojolearn.recsys.functions.v1` and its rules (`recsys/`). An
-edit under `recsys/` rebuilds recsys alone. It compiles `cde/column.mojo`, `column_device.mojo`, `request.mojo` and `run.mojo`,
-`operators/held.mojo`, `formats/sparse_lent.mojo`, `optimize/linalg_body.mojo` and `sequence/opt_torch_body.mojo`: an edit of one of those
+edit under `recsys/` rebuilds recsys alone. It compiles `cde/column.mojo`, `column_device.mojo`, `request.mojo`, `row_sums.mojo` and
+`run.mojo`, `operators/held.mojo`, `formats/sparse_lent.mojo`, `optimize/linalg_body.mojo` and `sequence/opt_torch_body.mojo`: an edit of one of those
 rebuilds one library more than before.
 DYNAMIC MODE DECOMPOSITION (lane w1293, 2026-12-31), one unit appended: `dmd`, the table `mojolearn.dmd.functions.v1` and its rules
 (`dmd/`). An edit under `dmd/` rebuilds dmd alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps
@@ -945,14 +945,16 @@ THE METHOD OF LINES (lane S9, 2027-01-01), one unit: `mol`, the table `mojolearn
 rebuilds mol alone. It compiles `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo`, `autograd/program_literals.mojo` and
 `sindy/fornberg.mojo`, which sindy compiles too, as it does `usermodel/record_save.mojo`: an edit of one of those rebuilds one library more than
 before. No solver is compiled in it: its answer is a program.
-COUPLED PROBLEMS (lane S16, 2027-01-01), one unit appended: `coupling`, the table `mojolearn.coupling.functions.v1` and its rules (`coupling/`). An
-edit under `coupling/` rebuilds coupling alone. It compiles `stiff/column.mojo`, `cells.mojo` and `program.mojo` (the column and the staged program of
-the stiff unit, no integrator), `mol/record.mojo`, `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo` and `formats/sparse_matrix.mojo`:
+COUPLED PROBLEMS (lane S16, 2027-01-01), one unit appended: `coupling`, the table `mojolearn.coupling.functions.v2` and its rules (`coupling/`). An
+edit under `coupling/` rebuilds coupling alone. It compiles `stiff/column.mojo`, `cells.mojo`, `program.mojo`, `structure.mojo` and `iteration_matrix.mojo`
+(the column, the staged program and the factored matrix of the stiff unit, no integrator), `mol/record.mojo`, `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo` and `formats/sparse_matrix.mojo`:
 an edit of one of those rebuilds one library more than before.
-THE FLOWS (lane S15, 2027-01-01), one unit: `flow`, the table `mojolearn.flow.functions.v1` and its rules (`flow/`), pde's simulations of fluids, gases and
+THE FLOWS (lane S15, 2027-01-01), one unit: `flow`, the table `mojolearn.flow.functions.v2` and its rules (`flow/`), pde's simulations of fluids, gases and
 porous media. An edit under `flow/` rebuilds flow alone. It compiles the Fourier passes (`x_fft/`), `stiff/column.mojo` and `ark_table.mojo`,
 `pde/pde_body.mojo`, `mol/weno5_numbers.mojo` (six numbers, which mol reads too), `signal/design_words.mojo`, the evaluator (`usermodel/`), `optimize/asked_programs.mojo` and `stepper_call.mojo`: an edit of one
-of those rebuilds one library more than before.
+of those rebuilds one library more than before. `core/given_words.mojo` (lane w1471a), an array of a call in the word it computes in, is compiled by flow, by
+the unit of the `fft` functions and by every unit that reads `optimize/ivp_lent.mojo`, and with it `core/resident_kept.mojo`, the scopes' table and what a
+scope keeps of a conversion: a leaf cut out of `core/resident_scope.mojo`, whose own edits, and those of the arena's stores, rebuild none of these.
 BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojolearn.bandits.functions.v1` and its rules (`bandits/`). An edit
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
@@ -967,7 +969,12 @@ EQUATION SYSTEMS (lane S13, 2027-01-01), one unit appended: `equations`, the tab
 edit under `equations/` rebuilds equations alone. It compiles the program and its passes (`autograd/program.mojo`, `function_rules_build.mojo`,
 `rule_duplicates.mojo`) and `usermodel/lower.mojo`, `packing.mojo` and `record_save.mojo`: an edit of one of those rebuilds one library more than
 before, and an edit under `sindy/` none (the words of a text and of a whole number moved from `sindy/library.mojo` to `usermodel/packing.mojo`). The graph functions are asked of their unit by name, and no solver knows of the
-unit: it writes a program, which they take as any.
+unit: it writes a program, which they take as any. Lane w1468 (2027-01-02): the unit has a second table, `mojolearn.integrate.estimate.v1`, and the
+rule of `system_fit`; it also compiles `sindy/session_calls.mojo` (the interface to a Session's operations; it imports nothing of `sindy/`),
+`usermodel/replay.mojo`, `optimize/rule_arguments.mojo` and, for the first guess of a fit's segments, the leaf
+`optimize/shooting_guess.mojo` (the one body of that guess, out of `shooting_cells.mojo`; `sindy` compiles the leaf alone now): an edit of one of those rebuilds it too. Its two launches, over
+observations lent on the device, are `equations/observations.mojo`'s. The estimators, the analyses and the designs are
+asked of their units by name.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

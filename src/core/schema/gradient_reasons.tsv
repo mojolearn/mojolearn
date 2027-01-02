@@ -505,6 +505,9 @@ streaming.progressive_val_score	decision	scores of models fitted batch after bat
 # ---- lane S13: systems of equations (the program a system becomes takes its parameters in args, and every solver that takes it differentiates in them)
 integrate.EquationSystem	text	a model's names and equations, held as words
 integrate.EquationModel	text	the program a system of equations becomes; its y0 and args are the numbers that were declared, handed back
+# ---- lane w1468: a system's numbers by name (system_fit has a rule: equations/rules_estimate.mojo)
+integrate.system_identifiability	decision	a verdict a number; the numbers beside it are fisher_information's, confidence_region's and profile_likelihood's, which have gradients over the program system_program(free=) writes
+integrate.system_design	decision	which candidates are taken; the criterion of a set is sensitivity.design.optimality's and expected_information_gain's, which have gradients
 # ---- lane S18: continuation (bifurcation_point has a rule: continuation/rules_continuation.mojo)
 integrate.continuation	decision	where on a branch its points stand is the step control's choice; a fold's or a Hopf point's place is bifurcation_point's, which has gradients, and an equilibrium's at a given parameter optimize.root's
 # ---- lane S9: the method of lines

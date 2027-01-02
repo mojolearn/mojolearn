@@ -41,6 +41,7 @@ from x_fft.fft_body import Cx
 # A program crosses from the door (UNPACK, bindings side) to RUN as Int64 words at one address. The layout:
 #   transform: [OP_TRANSFORM, in_addr, out_addr, in_real, out_real, pre_conj, post_conj, rank, npass,
 #               dims[rank], then per pass FFT_PASS_WORDS words: axis, n, keep, inverse, herm, scale_bits]
+#              with FFT_WORDS_F64 a float64 transform: both arrays hold float64 numbers, and scale_bits are a float64's
 #   shift:     [OP_SHIFT, in_addr, out_addr, rank, dims[rank], shifts[rank]]
 #   freq:      [OP_FREQ, 0, out_addr, n, count, positive, val_bits]  (fftfreq / rfftfreq; val = float32(1 / (n d)))
 #              with FFT_IN_ON_DEVICE word 1 is the device address of d, one float32, and the run makes val there (lane w1327)
@@ -65,7 +66,7 @@ comptime FFT_OUT_ON_DEVICE = 256
 comptime FFT_IN_ON_DEVICE = 512
 #: lane w880: or-ed into a shift program's op word beside FFT_OUT_ON_DEVICE: what its words are when they are not
 #: float32 (the shift moves any dtype's bits, and a float answer leaves with the one NaN word of its width): halves of
-#: float64 values, or integers
+#: float64 values, or integers. FFT_WORDS_F64 or-ed into a transform program's op word (lane w1471): the transform is float64
 comptime FFT_WORDS_F64 = 1024
 comptime FFT_WORDS_INT = 2048
 comptime FFT_SHT_WORDS = 11
@@ -73,6 +74,8 @@ comptime FFT_HEAD_WORDS = 9
 comptime FFT_PASS_WORDS = 6
 #: float32 1.0: a pass whose scale word is this one is not scaled at all.
 comptime FFT_SCALE_ONE = 0x3F800000
+#: and float64 1.0, of a float64 transform's pass.
+comptime FFT_SCALE_ONE64 = 0x3FF0000000000000
 #: The largest word count any buffer of a pass may hold (the kernels index with 32-bit counts).
 comptime FFT_MAX_WORDS = 2147483647
 #: The largest transform length (Bluestein squares the index below 2 n).
@@ -108,6 +111,7 @@ struct FftProgram(Movable):
     var post_conj: Bool
     var dims: List[Int]
     var passes: List[FftPass]
+    var wide_passes: List[FftPassOf[DType.uint64]]  # a float64 transform's (float_bits 64), `passes` then empty
     var shifts: List[Int]
     var freq_n: Int
     var freq_count: Int
@@ -152,6 +156,7 @@ struct FftProgram(Movable):
         self.post_conj = False
         self.dims = List[Int]()
         self.passes = List[FftPass]()
+        self.wide_passes = List[FftPassOf[DType.uint64]]()
         self.shifts = List[Int]()
 
     def count(self) -> Int:
@@ -260,6 +265,7 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
             raise Error("RuntimeError: x_fft: empty axis")
         p.dims.append(d)
     var at = FFT_HEAD_WORDS + rank
+    var wide = p.float_bits == 64
     for _ in range(npass):  # driver-loop: over the program's passes (one per transformed axis)
         var axis = _word(addr, at)
         var n = _word(addr, at + 1)
@@ -267,9 +273,13 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
         var bits = _word(addr, at + 5)
         if axis < 0 or axis >= rank or n < 1 or n > FFT_MAX_N or keep < 1 or keep > n:
             raise Error("RuntimeError: x_fft: pass outside its array")
-        var scale = bitcast[DType.float32](UInt32(bits))
-        p.passes.append(FftPass(axis, n, keep, _word(addr, at + 3) != 0, _word(addr, at + 4) != 0, scale,
-                                bits != FFT_SCALE_ONE))
+        if wide:
+            p.wide_passes.append(FftPassOf[DType.uint64](axis, n, keep, _word(addr, at + 3) != 0, _word(addr, at + 4) != 0,
+                                                         UInt64(bits), bits != FFT_SCALE_ONE64))
+        else:
+            var scale = bitcast[DType.float32](UInt32(bits))
+            p.passes.append(FftPass(axis, n, keep, _word(addr, at + 3) != 0, _word(addr, at + 4) != 0, scale,
+                                    bits != FFT_SCALE_ONE))
         at += FFT_PASS_WORDS
     return p^
 
@@ -553,19 +563,19 @@ def fft_table_make[W: DType = DType.float32](kind: Int, n: Int, inverse: Bool) -
     return fft_twiddle_table[W](n)
 
 
-def fft_complex_copy(src_addr: Int, dst_addr: Int, count: Int) raises:
-    """`count` real words as (x, +0) pairs (fftn of a real input over no axes, which transforms nothing; lane
+def fft_complex_copy[W: DType = DType.float32](src_addr: Int, dst_addr: Int, count: Int) raises:
+    """`count` real words W as (x, +0) pairs (fftn of a real input over no axes, which transforms nothing; lane
     fft-2), split across the host's cores on either column, as that case's complex copy always ran. A copy: no
     arithmetic on values."""
     if src_addr == 0 or dst_addr == 0:
         raise Error("RuntimeError: x_fft: null buffer address")
-    var src = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src_addr)
-    var dst = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst_addr)
+    var src = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=src_addr)
+    var dst = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=dst_addr)
 
     def task(c: Int) {imm src, imm dst, imm count}:
         var hi = min(count, (c + 1) * FFT_HOST_CHUNK)
         for i in range(c * FFT_HOST_CHUNK, hi):  # the task's words
             dst.unsafe_store(2 * i, src.unsafe_load(i))
-            dst.unsafe_store(2 * i + 1, Float32(0))
+            dst.unsafe_store(2 * i + 1, Scalar[W](0))
 
     host_parallelize(task, fft_chunks(count), 2 * count)

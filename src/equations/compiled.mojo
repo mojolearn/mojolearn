@@ -27,7 +27,11 @@ library's pass over such programs (autograd/rule_duplicates.mojo `rule_values_on
 `program_words`), each number's float64 beside its float32 word.
 
 QUANTITIES are in the SI's units: what a caller gave in another is converted here, and `y_scale`, `args_scale` are how many of the SI's one of the
-declared unit is."""
+declared unit is.
+
+WHAT THE OBJECT HOLDS (`Model`) is the expressions of every program, over the numbers of y, of args and the observed ones by their places, and no program:
+a program is written when it is asked for (`Model.written`), the system's own or one in which some numbers are held and the others free
+(equations/named.mojo). Every number of the expressions is judged for float32 once, at the compile (`model_of`)."""
 from std.memory import bitcast
 from autograd.function_rules_build import rule_input, rule_node, rule_output, rule_prune
 from autograd.program import OpsProgram, program_words
@@ -39,17 +43,17 @@ from equations.dimensions import units_checked
 from equations.expr import EX_NUMBER, EX_RATE, EX_SYMBOL, EX_TIME, Pool, no_number, number_text
 from equations.orders import Orders
 from equations.structure import Structure
-from equations.system import System, WordCut
+from equations.system import System, WordCut, nodes_put, nodes_read
 from usermodel.lower import (
     UmRecord, _OPS_CONCAT, _OPS_DIV, _OPS_FULL, _OPS_MUL, _OPS_NARROW, _OPS_POW, _OPS_RECIPROCAL, _OPS_RESHAPE, _OPS_RESHAPE_N, _OPS_SCALE, _OPS_SUB,
 )
-from usermodel.packing import pack_text, pack_whole, plan_put, plan_taken, unpack_whole
+from usermodel.packing import number_put, pack_text
 
 comptime FORM_ODE = 0
 comptime FORM_MASS = 1
 comptime FORM_IMPLICIT = 2
 
-comptime MODEL_MAGIC = 0x33444D45  # "EMD3"
+comptime MODEL_MAGIC = 0x34444D45  # "EMD4"
 comptime MD_MAGIC = 0
 comptime MD_WORDS = 1
 comptime MD_FORM = 2
@@ -57,9 +61,11 @@ comptime MD_STATES = 3
 comptime MD_ARGS = 4
 comptime MD_OBSERVED = 5
 comptime MD_PLACES = 6  # the filled places of the Jacobian in y
-comptime MD_PARTS = 7  # the programs behind the equations': the sum of 2 ** (PART_* - 1)
-comptime MD_CONSERVED = 8  # the conserved quantities
-comptime MD_LEN = 9
+comptime MD_PARTS = 7  # the programs there are: the sum of 2 ** PART_*
+comptime MD_MOVING = 8  # how many of the states, the first ones, have a derivative
+comptime MD_NODES = 9  # the nodes of the expressions
+comptime MD_CONSERVED = 10  # the conserved quantities
+comptime MD_LEN = 11
 
 #: the programs of a compiled system (system_program's `part`)
 comptime PART_EQUATIONS = 0
@@ -176,10 +182,6 @@ struct Compiled(Movable):
             for k in range(len(own)):  # small-loop(as above)
                 to.append(Int32(own[k]))
             first.append(Int32(len(to)))
-
-    def program(self, mut pool: Pool, symbols: Int, rows: List[Int], what: String) raises -> UmRecord:
-        """The program that answers `rows` (module note)."""
-        return program_written(pool, symbols, self.states, self.args, True, self.form == FORM_IMPLICIT, rows, what)
 
 
 # ---------------------------------------------------------------- a block solved
@@ -471,84 +473,179 @@ def program_written(mut pool: Pool, symbols: Int, states: List[Int], args: List[
 
 
 struct Model(Movable):
-    """What the array holds: the form, the names of y, of args, of what was eliminated and of what is conserved, their units, the Jacobian's filled places (`Compiled.places`),
-    and the programs, which hold no constant matrix, with the part each is (PART_*): the equations' first, then those there are, rising."""
+    """What the array holds: the form, the names of y, of args and of what was eliminated, each with its declared unit and its value and bounds in that
+    unit, the Jacobian's filled places (`Compiled.places`), and the expressions of the programs there are, with the part each is (PART_*), rising. A
+    symbol of the expressions is a place: the numbers of y first, then those of args, then the observed ones. A conserved quantity is a name, a unit and
+    an expression, and no symbol."""
 
     var form: Int
+    var moving: Int                # how many of the states, the first ones, have a derivative
+    var time: String               # the name of the time
     var states: List[String]
     var args: List[String]
     var observed: List[String]
     var conserved: List[String]    # the quantities of the program PART_CONSERVED
-    var units: List[String]        # of the states, then args, then the observed, then the conserved
+    var units: List[String]        # of each symbol, then of each conserved quantity
+    var numbers: List[Float64]     # of each symbol its value, its lower and its upper bound
+    var solved: List[Bool]         # of each of `states` whether its row is its derivative's expression (`Compiled.solved`)
     var first: List[Int32]
     var to: List[Int32]
-    var programs: List[UmRecord]
+    var pool: Pool
+    var rows: List[List[Int]]      # of each program its answer, an expression a number
     var parts: List[Int]
 
-    def __init__(out self, form: Int):
+    def __init__(out self, form: Int, moving: Int, var time: String):
         self.form = form
-        self.parts = List[Int]()
+        self.moving = moving
+        self.time = time^
         self.states = List[String]()
         self.args = List[String]()
         self.observed = List[String]()
         self.conserved = List[String]()
         self.units = List[String]()
+        self.numbers = List[Float64]()
+        self.solved = List[Bool]()
         self.first = List[Int32]()
         self.to = List[Int32]()
-        self.programs = List[UmRecord]()
+        self.pool = Pool()
+        self.rows = List[List[Int]]()
+        self.parts = List[Int]()
+
+    def symbols(self) -> Int:
+        return len(self.states) + len(self.args) + len(self.observed)
+
+    def names(self) -> List[String]:
+        """The name of each symbol."""
+        var found = self.states.copy()
+        for k in range(len(self.args)):  # small-loop(the numbers of args)
+            found.append(self.args[k].copy())
+        for k in range(len(self.observed)):  # small-loop(what was eliminated)
+            found.append(self.observed[k].copy())
+        return found^
+
+    def which(self, part: Int) -> Int:
+        """The place of a program in `rows`; -1 where the system has none of that part."""
+        for k in range(len(self.parts)):  # small-loop(at most PARTS programs)
+            if self.parts[k] == part:
+                return k
+        return -1
+
+    def written(mut self, which: Int, where: String) raises -> UmRecord:
+        """The program `which` of `rows`, over y and all of args."""
+        var n = len(self.states)
+        var states = List[Int](capacity=n)
+        for k in range(n):  # small-loop(the numbers of y)
+            states.append(k)
+        var args = List[Int](capacity=len(self.args))
+        for k in range(len(self.args)):  # small-loop(the numbers of args)
+            args.append(n + k)
+        var rated = self.form == FORM_IMPLICIT and self.parts[which] <= PART_OBSERVED
+        var rows = self.rows[which].copy()
+        var symbols = self.symbols()
+        return program_written(self.pool, symbols, states, args, True, rated, rows, where)
 
 
-def model_of(mut s: System, c: Compiled, what: String) raises -> Model:
-    var m = Model(c.form)
-    for k in range(len(c.states)):  # small-loop(the numbers of y)
-        m.states.append(s.symbols[c.states[k]].name.copy())
-        m.units.append(s.symbols[c.states[k]].unit.copy())
+def _expressions_taken(mut m: Model, mut pool: Pool, place: List[Int], mut met: Dict[Int, Int], roots: List[Int], part: Int, what: String) raises:
+    """One more program of `m`: the expressions `roots` of `pool`, whose symbol x is the place place[x]. `met`: a node of `pool` that `m` has already."""
+    var own = List[Int](capacity=len(roots))
+    for i in range(len(roots)):  # driver-loop: over the answer
+        var order = pool.order(roots[i])
+        for k in range(len(order)):  # driver-loop: over an expression's nodes
+            var at = order[k]
+            if at in met:
+                continue
+            var one = pool.nodes[at]
+            var a = one.a
+            var b = one.b
+            if one.op == EX_SYMBOL or one.op == EX_RATE:
+                a = place[one.a]
+                if a < 0:
+                    raise Error("RuntimeError: " + what + ": an unknown was not eliminated")
+            elif one.op == EX_NUMBER:
+                _ = single_of(one.value, "a number of the equations", what)
+            elif not one.is_leaf():
+                a = met[one.a]
+                b = met[one.b] if one.b >= 0 else -1
+            met[at] = m.pool.put(one.op, a, b, one.value)
+        own.append(met[roots[i]])
+    m.rows.append(own^)
+    m.parts.append(part)
+
+
+def model_of(mut s: System, c: Compiled, projected: List[Int], least: Int, kept: List[Int], kept_names: List[String], kept_units: List[String],
+             what: String) raises -> Model:
+    """The object of a compiled system; `projected` the numbers of its program `projection` and `least` that of `selection`, none and -1 where there is none;
+    `kept` the expressions of its conserved quantities, over the numbers of y and of args."""
+    var m = Model(c.form, c.moving, s.time.copy())
+    var place = List[Int](length=len(s.symbols), fill=-1)
+    var symbols = c.states.copy()
     for k in range(len(c.args)):  # small-loop(the numbers of args)
-        m.args.append(s.symbols[c.args[k]].name.copy())
-        m.units.append(s.symbols[c.args[k]].unit.copy())
+        symbols.append(c.args[k])
     for k in range(len(c.observed)):  # small-loop(what was eliminated)
-        m.observed.append(s.symbols[c.observed[k]].name.copy())
-        m.units.append(s.symbols[c.observed[k]].unit.copy())
+        symbols.append(c.observed[k])
+    for k in range(len(symbols)):  # small-loop(the symbols)
+        ref one = s.symbols[symbols[k]]
+        place[symbols[k]] = k
+        if k < len(c.states):
+            m.states.append(one.name.copy())
+        elif k < len(c.states) + len(c.args):
+            m.args.append(one.name.copy())
+        else:
+            m.observed.append(one.name.copy())
+        m.units.append(one.unit.copy())
+        m.numbers.append(one.value)
+        m.numbers.append(one.lower)
+        m.numbers.append(one.upper)
+    m.solved = c.solved.copy()
     var first = List[Int32]()
     var to = List[Int32]()
     c.places(s.pool, len(s.symbols), first, to)
     m.first = first^
     m.to = to^
-    m.programs.append(c.program(s.pool, len(s.symbols), c.rows, what))
-    m.parts.append(PART_EQUATIONS)
+    var met = Dict[Int, Int]()
+    _expressions_taken(m, s.pool, place, met, c.rows, PART_EQUATIONS, what)
     if len(c.watched) > 0:
-        m.programs.append(c.program(s.pool, len(s.symbols), c.watched, what))
-        m.parts.append(PART_OBSERVED)
+        _expressions_taken(m, s.pool, place, met, c.watched, PART_OBSERVED, what)
+    if len(projected) > 0:
+        _expressions_taken(m, s.pool, place, met, projected, PART_PROJECTION, what)
+    if least >= 0:
+        var row: List[Int] = [least]
+        _expressions_taken(m, s.pool, place, met, row, PART_SELECTION, what)
+    if len(kept) > 0:
+        _expressions_taken(m, s.pool, place, met, kept, PART_CONSERVED, what)
+        m.conserved = kept_names.copy()
+        for k in range(len(kept_units)):  # small-loop(the conserved quantities)
+            m.units.append(kept_units[k].copy())
     return m^
 
 
 def model_words(m: Model) -> List[UInt32]:
     var held = 0
-    for k in range(1, len(m.parts)):  # small-loop(the programs behind the first)
-        held += 1 << (m.parts[k] - 1)
+    for k in range(len(m.parts)):  # small-loop(the programs)
+        held += 1 << m.parts[k]
     var words: List[UInt32] = [UInt32(MODEL_MAGIC), UInt32(0), UInt32(m.form), UInt32(len(m.states)), UInt32(len(m.args)), UInt32(len(m.observed)),
-                               UInt32(len(m.to)), UInt32(held), UInt32(len(m.conserved))]
-    for k in range(len(m.states)):  # small-loop(the names)
-        pack_text(words, m.states[k])
-    for k in range(len(m.args)):  # small-loop(the names)
-        pack_text(words, m.args[k])
-    for k in range(len(m.observed)):  # small-loop(the names)
-        pack_text(words, m.observed[k])
-    for k in range(len(m.conserved)):  # small-loop(the names)
-        pack_text(words, m.conserved[k])
-    for k in range(len(m.units)):  # small-loop(the units)
+                               UInt32(len(m.to)), UInt32(held), UInt32(m.moving), UInt32(len(m.pool.nodes)), UInt32(len(m.conserved))]
+    pack_text(words, m.time)
+    var names = m.names()
+    for k in range(len(names)):  # small-loop(the symbols)
+        pack_text(words, names[k])
         pack_text(words, m.units[k])
+        for e in range(3):  # small-loop(its value, its bounds)
+            number_put[DType.uint32](words, m.numbers[3 * k + e])
+    for k in range(len(m.conserved)):  # small-loop(the conserved quantities)
+        pack_text(words, m.conserved[k])
+        pack_text(words, m.units[len(names) + k])
+    for k in range(len(m.solved)):  # small-loop(the numbers of y)
+        words.append(UInt32(1) if m.solved[k] else UInt32(0))
     for k in range(len(m.first)):  # driver-loop: over the numbers of y
         words.append(UInt32(Int(m.first[k])))
     for k in range(len(m.to)):  # driver-loop: over the filled places
         words.append(UInt32(Int(m.to[k])))
-    for k in range(len(m.programs)):  # small-loop(at most PARTS programs)
-        ref one = m.programs[k]
-        words.append(UInt32(len(one.ints)))
-        words.append(UInt32(len(one.floats)))
-        for e in range(len(one.ints)):  # driver-loop: over a program's words
-            pack_whole(words, Int(one.ints[e]))
-        plan_put[DType.uint32](words, one.floats)
+    nodes_put(words, m.pool)
+    for k in range(len(m.rows)):  # small-loop(at most PARTS programs)
+        words.append(UInt32(len(m.rows[k])))
+        for e in range(len(m.rows[k])):  # driver-loop: over a program's answer
+            words.append(UInt32(m.rows[k][e]))
     words[MD_WORDS] = UInt32(len(words))
     return words^
 
@@ -557,44 +654,52 @@ def model_read(var words: List[UInt32], where: String) raises -> Model:
     """The compiled system an array holds; any other array is refused."""
     var wrong = where + ": model must be a mojolearn.integrate.EquationModel, or the uint32 array system_compile answers"
     if (len(words) < MD_LEN or Int(words[MD_MAGIC]) != MODEL_MAGIC or Int(words[MD_WORDS]) != len(words) or Int(words[MD_FORM]) > FORM_IMPLICIT
-            or Int(words[MD_PARTS]) >= 1 << (PARTS - 1)):
+            or Int(words[MD_PARTS]) >= 1 << PARTS or Int(words[MD_PARTS]) % 2 == 0 or Int(words[MD_MOVING]) > Int(words[MD_STATES])):
         raise Error("TypeError: " + wrong)
-    var m = Model(Int(words[MD_FORM]))
+    var form = Int(words[MD_FORM])
+    var moving = Int(words[MD_MOVING])
     var states = Int(words[MD_STATES])
     var args = Int(words[MD_ARGS])
     var observed = Int(words[MD_OBSERVED])
     var places = Int(words[MD_PLACES])
+    var held = Int(words[MD_PARTS])
+    var nodes = Int(words[MD_NODES])
     var conserved = Int(words[MD_CONSERVED])
-    var held = 1 + 2 * Int(words[MD_PARTS])
     var c = WordCut(words^, MD_LEN, wrong^)
-    for _ in range(states):  # small-loop(the names)
-        m.states.append(c.text())
-    for _ in range(args):  # small-loop(the names)
-        m.args.append(c.text())
-    for _ in range(observed):  # small-loop(the names)
-        m.observed.append(c.text())
-    for _ in range(conserved):  # small-loop(the names)
-        m.conserved.append(c.text())
-    for _ in range(states + args + observed + conserved):  # small-loop(the units)
+    var m = Model(form, moving, c.text())
+    for k in range(states + args + observed):  # small-loop(the symbols)
+        var name = c.text()
+        if k < states:
+            m.states.append(name^)
+        elif k < states + args:
+            m.args.append(name^)
+        else:
+            m.observed.append(name^)
         m.units.append(c.text())
+        for _ in range(3):  # small-loop(its value, its bounds)
+            m.numbers.append(c.number())
+    for _ in range(conserved):  # small-loop(the conserved quantities)
+        m.conserved.append(c.text())
+        m.units.append(c.text())
+    for _ in range(states):  # small-loop(the numbers of y)
+        m.solved.append(c.whole(2) == 1)
     for _ in range(states + 1):  # driver-loop: over the numbers of y
         m.first.append(Int32(c.whole(places + 1)))
     for _ in range(places):  # driver-loop: over the filled places
         m.to.append(Int32(c.whole(states)))
+    nodes_read(c, m.pool, nodes, states + args + observed)
     for part in range(PARTS):  # small-loop(the programs)
         if (held >> part) % 2 == 0:
             continue
+        var count = c.whole(states + observed + conserved + 2)
+        if ((part == PART_EQUATIONS and count != states) or (part == PART_OBSERVED and count != observed) or (part == PART_CONSERVED and count != conserved)
+                or count == 0):
+            raise Error("TypeError: " + c.wrong)
+        var rows = List[Int](capacity=count)
+        for _ in range(count):  # driver-loop: over a program's answer
+            rows.append(c.whole(nodes))
+        m.rows.append(rows^)
         m.parts.append(part)
-        var ints = c.whole(1 << 30)
-        var floats = c.whole(1 << 30)
-        c.need(2 * ints + floats)
-        var own = List[Int64](capacity=ints)
-        for e in range(ints):  # driver-loop: over a program's words
-            own.append(Int64(unpack_whole(c.words, c.at + 2 * e)))
-        c.at += 2 * ints
-        var numbers = plan_taken[DType.uint32](c.words, c.at, floats)
-        c.at += floats
-        m.programs.append(UmRecord(own^, numbers^, List[Float32](), ProgramLiterals(), where.copy()))
     if c.at != len(c.words):
         raise Error("TypeError: " + c.wrong)
     return m^

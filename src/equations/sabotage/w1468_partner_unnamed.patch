@@ -1,0 +1,8 @@
+diff --git a/equations/estimate.mojo b/equations/estimate.mojo
+--- a/equations/estimate.mojo
++++ b/equations/estimate.mojo
+@@ -735,3 +735,3 @@
+                 if self.partner[j] >= 0:
+-                    said = said.replace("x[" + String(self.partner[j]) + "]", c.names[self.partner[j]])
++                    said += ""  # SABOTAGE (w1468-partner-unnamed)
+                 self.reason.append(said^)
