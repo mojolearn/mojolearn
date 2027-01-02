@@ -2,7 +2,7 @@
  "lanes": [
   {"lane": "identity.w1472.fem-adjoint-far-sizes", "profile": "identity",
    "note": "the gradient of s times the middle value of - u'' = a on the points 0, 1, 2 with the ends held, for s = 2^-100 and 2^100, by gmres, bicgstab, cg and minres in float32. The tamper moves grad.",
-   "expect_source": "By hand: the middle equation is 2 m - u_0 - u_2 = a (1 + 1) / 2, so m = (u_0 + u_2 + a) / 2 and its slope in each held value and in a is 1/2: s / 2 is 2^-101 = 3.944304526105059e-31 or 2^99 = 6.338253001141147e29. One unknown is free, so the first step of every method is the solution; each answer is under ten float32 roundings, 6e-7 of itself. Without the power of two the norm of the first right side is 0 and so is every gradient, and that of the second is infinite and the call is refused.",
+   "expect_source": "By hand: the middle equation is 2 m - u_0 - u_2 = a (1 + 1) / 2, so m = (u_0 + u_2 + a) / 2 and its slope in each held value and in a is 1/2: s / 2 is 2^-101 = 3.944304526105059e-31 or 2^99 = 6.338253001141147e29. One unknown is free, so the first step of every method is the solution; each answer is under ten float32 roundings, 6e-7 of itself. Without the power of two the norm of the first right side is 0 and so is every gradient, and that of the second is infinite: the call is refused, or gives 0.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$s"},

@@ -800,6 +800,8 @@ def _gmres_cycles[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, norms: SIMD[
     var bnorm = norms[0]
     if bnorm == Float32(0.0):
         return 0
+    if not (bnorm <= KRY_HUGE):  # (b is not finite: an infinite bound would take any x for the answer)
+        raise _left_range(who, String(" at its start"))
     var rnorm = norms[1]
     var bound = max(ask.atol, tf_mul(ask.rtol, bnorm))
     if rnorm <= bound:
