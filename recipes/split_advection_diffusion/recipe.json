@@ -1,0 +1,8 @@
+{
+  "title": "Split an advection from a diffusion, the advection without smearing",
+  "keywords": ["operator splitting", "strang", "advection diffusion", "advection", "transport", "coupling", "multiphysics", "method of lines", "pde", "scientific computing"],
+  "operations": ["coupling.solve_coupled", "pde.method_of_lines", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "after one turn of the ring the wave within 0.002 of its closed form, exp(-0.01 (2 pi)^2) of its first height",
+  "languages": ["python"]
+}

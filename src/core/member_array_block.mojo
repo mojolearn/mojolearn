@@ -131,13 +131,21 @@ def _what(est: String, method: String) -> String:
 
 
 @always_inline
-def member_array_device_method(family: Int, query: Int) -> Bool:
-    """Whether the method reads a caller's device array (one compare and one bit test, once per call that has an array
-    block)."""
+def member_array_caller_method(family: Int, query: Int) -> Bool:
+    """Whether the method takes a CALLER's own device tensors in its block itself (a Program's run, the optimizers'), so that
+    the C entry hands them on as they are (lane w1452: any other method's are lent or brought home there,
+    core/caller_arrays.mojo)."""
     if family == MEMBER_FAMILY_NN_OPTIM:
         return query >= 0 and query < 63 and ((_OPTIM_DEVICE_QUERIES >> query) & 1) != 0
-    return (family == MEMBER_FAMILY_NN_SESSION and (query == _DEVICE_RUN_QUERY or query == _DEVICE_VJP_QUERY)) or (
-        member_array_lent_method(family, query))
+    return family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY
+
+
+@always_inline
+def member_array_device_method(family: Int, query: Int) -> Bool:
+    """Whether the method reads a device array, a caller's or a session's (one compare and one bit test, once per call that
+    has an array block)."""
+    return member_array_caller_method(family, query) or (
+        family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_VJP_QUERY) or member_array_lent_method(family, query)
 
 
 def _empty_word(spec: SchemaArray, rank: Int, shape_at: Int, word: Int) -> Int:

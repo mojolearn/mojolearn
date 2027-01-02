@@ -1,0 +1,10 @@
+diff --git a/fem/form_entry.mojo b/fem/form_entry.mojo
+--- a/fem/form_entry.mojo
++++ b/fem/form_entry.mojo
+@@ -233,5 +233,5 @@
+     var fields = FnResult(names^, dtypes^)
+-    var answers = LentAnswers(form.r.lent)
++    var answers = LentAnswers(False)  # SABOTAGE (s12-residual-comes-home-gpu)
+     _put(form.r, fields, answers, 0, [part.count], part, MEMBER_F32)
+     answers.give(fields)
+     return fields.mint()

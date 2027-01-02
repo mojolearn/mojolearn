@@ -1,0 +1,9 @@
+diff --git a/fem/form_run.mojo b/fem/form_run.mojo
+--- a/fem/form_run.mojo
++++ b/fem/form_run.mojo
+@@ -622,4 +622,3 @@
+             # (a facets' program left out by `turn_to_beside`: its entries stand in the list and hold the last residual's numbers)
+-            self.r.step[FE_ZERO_WORDS](self.parts[P].entries, self.parts[P].entries, self.values + self.parts[P].first)
+-            return
++            return  # SABOTAGE (s12-facets-left-in)
+         self._program[PV_SLOPES](P, self.parts[P].steep)

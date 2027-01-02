@@ -1,0 +1,10 @@
+diff --git a/coupling/window.mojo b/coupling/window.mojo
+--- a/coupling/window.mojo
++++ b/coupling/window.mojo
+@@ -146,5 +146,5 @@
+         var whose: List[Int] = [0, 1]
+         var firsts: List[Float64] = [0.0, 0.0]
+-        var parts: List[Float64] = [1.0, 1.0]
++        var parts: List[Float64] = [1.0, 0.5]  # SABOTAGE s16-second-half-window
+         if strang:
+             whose = [0, 1, 0]

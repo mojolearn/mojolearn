@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT THE FILE FORMATS OF scipy.io SHARE (formats/io_entry.mojo): a file's bytes from a path or from the caller, a written file to
-a path or handed back, an answer's fields, lines and numbers of a text cut over the host's cores, and arrays turned between
-row-major and column-major order.
+a path or handed back, an answer's fields, numbers of a text, and arrays turned between row-major and column-major order. A text's lines,
+words and parts over the host's cores are formats/text_parts.mojo's.
 
 Numbers are read as Python's float() reads them (formats/svmlight.mojo `svm_number`) and written in the shortest digits that
 read back to the same float64 (core/float_text.mojo). Host code on every column: a file is host bytes. No state."""
-from std.memory import bitcast
-from core.float_text import schema_float_e, schema_float_repr
+from core.float_text import schema_float_e
 from core.fn_entry_kit import FN_C128, FN_F64, FN_I64, FN_U8, FnArray, fn_lent
 from core.host_column import host_items
 from core.member_schema_text import schema_parse_int
@@ -16,9 +15,7 @@ from core.result_words import result_bytes, result_words
 from formats.formats_io import mi_file_unzipped, mi_write_file
 from formats.sparse_make_run import Entries, Made, SP_CSR, make_from
 from formats.sparse_matrix import words_field
-
-#: the least bytes of one task of a reader: a fixed number, so the parts never follow the cores
-comptime IO_PART = 1 << 20
+from formats.text_parts import io_text
 
 
 struct IoAnswer(Movable):
@@ -148,61 +145,6 @@ def io_store(mut answer: IoAnswer, path: String, path_given: Bool, var data: Lis
 # ---------------------------------------------------------------- text
 
 
-@always_inline
-def io_blank(c: UInt8) -> Bool:
-    return c == UInt8(32) or (c >= UInt8(9) and c <= UInt8(13))
-
-
-def io_line_end(data: List[UInt8], start: Int, stop: Int) -> Int:
-    """The place of the line end at or after `start`, or `stop`."""
-    var i = start
-    while i < stop and data[i] != UInt8(10):  # small-loop(one line's bytes)
-        i += 1
-    return i
-
-
-def io_text(data: List[UInt8], start: Int, stop: Int) raises -> String:
-    """data[start:stop] as a text; bytes that are no UTF-8 are read as Latin-1."""
-    var plain = True
-    var bytes = List[UInt8](capacity=max(stop - start, 1))
-    for i in range(start, stop):  # small-loop(a word, a name or a line)
-        plain = plain and data[i] < UInt8(128)
-        bytes.append(data[i])
-    if plain:
-        return String(from_utf8=bytes)
-    try:
-        return String(from_utf8=bytes)
-    except:
-        var text = String()
-        for i in range(len(bytes)):  # small-loop(the same bytes)
-            text += chr(Int(bytes[i]))
-        return text^
-
-
-def io_words_of(data: List[UInt8], start: Int, stop: Int) raises -> List[String]:
-    """The words of data[start:stop], cut at blanks: a header's line."""
-    var words = List[String]()
-    var i = start
-    while i < stop:  # small-loop(one line's bytes)
-        while i < stop and io_blank(data[i]):  # small-loop(the blanks)
-            i += 1
-        var first = i
-        while i < stop and not io_blank(data[i]):  # small-loop(a word)
-            i += 1
-        if i > first:
-            words.append(io_text(data, first, i))
-    return words^
-
-
-def io_cuts(data: List[UInt8], start: Int, stop: Int) -> List[Int]:
-    """The parts of data[start:stop], each from a line's start and of at least IO_PART bytes but the last."""
-    var cuts: List[Int] = [start]
-    while cuts[len(cuts) - 1] < stop:  # driver-loop: over the parts
-        var last = cuts[len(cuts) - 1]
-        cuts.append(stop if stop - last <= IO_PART else min(io_line_end(data, last + IO_PART, stop) + 1, stop))
-    return cuts^
-
-
 def io_whole_text(text: String, what: String) raises -> Int:
     """A whole number of a header."""
     var parsed = schema_parse_int(text)
@@ -228,15 +170,6 @@ def io_whole(data: List[UInt8], start: Int, stop: Int) raises -> Int:
     return io_whole_text(io_text(data, start, stop), "a number")
 
 
-def io_number_text(x: Float64) -> String:
-    """The shortest digits that read back as x, a whole number without a point."""
-    if x > -1.0e15 and x < 1.0e15:
-        var whole = Int(x)
-        if Float64(whole) == x and (whole != 0 or bitcast[DType.uint64](x) == UInt64(0)):
-            return String(whole)
-    return schema_float_repr(x)
-
-
 def io_number_e(x: Float64, digits: Int) -> String:
     """x in the exponent form with `digits` significant digits: '%.<digits - 1>e' % x."""
     return schema_float_e(x, max(digits, 1) - 1)
@@ -248,17 +181,6 @@ def io_padded(text: String, width: Int, left: Bool = False) -> String:
     for _ in range(width - text.byte_length()):  # small-loop(a field's blanks)
         blanks += " "
     return text + blanks if left else blanks + text
-
-
-def io_joined(texts: List[String]) -> List[UInt8]:
-    """The texts one after another."""
-    var total = 0
-    for k in range(len(texts)):  # small-loop(one text a part of the file)
-        total += texts[k].byte_length()
-    var data = List[UInt8](capacity=max(total, 1))
-    for k in range(len(texts)):  # driver-loop: over the parts, in order
-        data.extend(texts[k].as_bytes())
-    return data^
 
 
 def io_texts_given(x: FnArray) raises -> List[String]:

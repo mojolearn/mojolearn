@@ -1,0 +1,9 @@
+diff --git a/fem/mesh_text.mojo b/fem/mesh_text.mojo
+--- a/fem/mesh_text.mojo
++++ b/fem/mesh_text.mojo
+@@ -570,4 +570,4 @@
+     if kind == FK_TRIANGLE:
+-        return [4, 5, 3]
++        return [3, 4, 5]  # SABOTAGE (s12-file-middles-kept)
+     if kind == FK_QUADRILATERAL:
+         return [4, 7, 5, 6, 8]

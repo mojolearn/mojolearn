@@ -26,9 +26,10 @@ from core.host_column import host_items
 from core.result_keys import answer_text_key
 from core.result_words import result_words
 from formats.io_market import MM_INTEGER, MM_REAL, NumbersWritten
-from formats.io_words import IoAnswer, io_blank, io_cuts, io_joined, io_line_end, io_text, io_texts_given
+from formats.io_words import IoAnswer, io_texts_given
 from formats.sparse_values import values_dtype_is_real, words_given
 from formats.svmlight import svm_number
+from formats.text_parts import io_blank, io_cuts, io_joined, io_line_end, io_text
 
 comptime ARFF_NUMERIC = 0
 comptime ARFF_NOMINAL = 1

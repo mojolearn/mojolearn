@@ -1,10 +1,9 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -208,5 +208,5 @@
+@@ -252,4 +252,4 @@
                  for k in range(c.d):
                      var both = dadd(f32w(i, c.points + min(v0, v1) * c.d + k), f32w(i, c.points + max(v0, v1) * c.d + k))
 -                    put32(i, q.a1 + node * c.d + k, dmul(D64_HALF, both))
 +                    put32(i, q.a1 + node * c.d + k, both)  # SABOTAGE (w1234-edge-middle)
-         elif STEP == FE_NODE_FACE:
-             var prefix = sp(i, s, FQ_FPREFIX)
+                     if per == 2:  # the thirds, the one near the lesser vertex first: the end near it counts twice

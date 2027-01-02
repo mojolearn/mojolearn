@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -563,4 +563,4 @@
+     for c in range(m.td, m.gd):  # a surface turns: along each unit normal c of it, c (c . b) (J^-1 g)^T
+-        var lift = dadd(dadd(dmul(u.load(frame + c), b0), dmul(u.load(frame + 3 + c), b1)), dmul(u.load(frame + 6 + c), b2))
++        var lift = D64_ZERO  # SABOTAGE (s12-surface-turn-dropped)
+         for r in range(m.td):
+             var amount = dmul(lift, _fm_turned(u, frame + 9, r, g0, g1, g2))

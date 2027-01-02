@@ -1,0 +1,8 @@
+{
+  "title": "Couple a heat equation and an elasticity on two meshes, both ways",
+  "keywords": ["coupling", "multiphysics", "thermoelasticity", "thermal expansion", "partitioned", "implicit coupling", "quasi-newton", "mesh to mesh", "interpolation", "finite element", "heat", "elasticity", "cosimulation", "scientific computing"],
+  "operations": ["coupling.solve_coupled", "coupling.coupled_program", "coupling.transfer_matrix", "fem.create_interval", "fem.assemble_matrix", "fem.solve", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "at rest the temperature x and the displacement x^2 / 2 within 0.001 at every vertex, every window converged",
+  "languages": ["python"]
+}

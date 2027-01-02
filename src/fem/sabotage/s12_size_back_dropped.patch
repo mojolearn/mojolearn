@@ -1,0 +1,10 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -576,5 +576,5 @@
+     for a in range(m.gd):
+         for r in range(m.td):
+-            var part = dmul(amount, u.load(frame + 9 + 3 * r + a))
++            var part = D64_ZERO  # SABOTAGE (s12-size-back-dropped)
+             for v in range(m.ng):
+                 fe_add(u, xbar + v * m.gd + a, dmul(part, u.load(row + 1 + m.ng + 3 * v + r)))

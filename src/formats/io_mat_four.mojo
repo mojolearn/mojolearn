@@ -29,8 +29,9 @@ from formats.io_mat_words import (
 from formats.io_mat_write import (
     MatItem, mat_double_bytes, mat_extents, mat_groups, mat_is_sparse, mat_sparse_given, mat_sparse_is_complex,
 )
-from formats.io_words import IoAnswer, io_reordered, io_text, io_texts_given
+from formats.io_words import IoAnswer, io_reordered, io_texts_given
 from formats.sparse_make_run import Entries
+from formats.text_parts import io_text
 
 comptime _I32_MOST = 2147483647
 comptime _FULL = 0

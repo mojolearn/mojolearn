@@ -621,6 +621,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "linprog",
                                         # lane S9: the method of lines
                                         "mol",
+                                        # lane S16: coupled problems
+                                        "coupling",
                                         # lane S11: solve_ivp's sparse and matrix-free integrations
                                         "stiff",
                                         # lane S15: pde's flows
@@ -660,6 +662,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     # lane S11: the large stiff integrations, and the sparse factorizations they ask for
     assert callees["stiff/seam_stiff.mojo"] == {"stiff"}
     assert callees["decomposition/seam_iteration_factor.mojo"] == {"linalgfn"}
+    # lane S12: the Krylov solves of fem.solve, whose product is fem's own C function
+    assert callees["spectral/seam_called_solve.mojo"] == {"spectral"}
     assert callees["statespace/seam_host_run.mojo"] == {"kalman", "kalmanwide", "kalmanfit"}
     assert callees["x_prep/host/seam_stages.mojo"] == {"stagebase", "stagemap", "stagecells", "stagetests", "stagefits",
                                                        "stagesums", "stagelast", "stagefunctions"}

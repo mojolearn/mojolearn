@@ -1,0 +1,12 @@
+diff --git a/coupling/window.mojo b/coupling/window.mojo
+--- a/coupling/window.mojo
++++ b/coupling/window.mojo
+@@ -153,7 +153,7 @@
+         for k in range(len(whose)):  # small-loop(the moves: two or three)
+             var who = whose[k]
+             ref p = ask.people[who]
+-            var count = ask.substeps[who]
++            var count = 1  # SABOTAGE s16-substeps-unread
+             var rows = col.rent((count + 1) * self.members * p.n)
+             var wrote = rows + 4 * count * self.members * p.n
+             if p.writes > 0:

@@ -510,7 +510,12 @@ integrate.continuation	decision	where on a branch its points stand is the step c
 # ---- lane S9: the method of lines
 pde.method_of_lines	text	it answers a program, which an integrator runs: a solution's gradients in its start and in args, the boundaries' among them, are the integrator's
 pde.method_of_lines_sparsity	decision	which places of a Jacobian are filled
+# ---- lane S16: coupled problems
+coupling.coupled_program	text	it answers a program, which an integrator or a root finder runs: a solution's gradients in its start and in args are theirs
 # (integrate.UniversalDE, neuralops.PINN, DeepONet, PINO and kinetics.ReactionNetwork need no line: a function of theirs that fits them or
 # answers from them has a rule, and a function that is one of their methods alone is no operation of the catalog)
+# ---- lane S12: finite element forms given as programs (the residual, its product in v, a solve and evaluate have rules: fem/rules_fem.mojo). Both lines wait for one sweep: the second derivatives of a program of several answers
+fem.assemble_jacobian	owed	its values' gradient in u, fields, args, points and geometry: of sum c_ij K_ij the second derivatives of the form's programs along (phi_j, grad phi_j), turned back by (phi_i, grad phi_i)
+fem.estimate_error	owed	eta's in u: by 'recovery' of a quadratic form, by 'residual' through the divergence of the flux, a second derivative of the form's program
 # ---- lane S20: reduced models (the other functions of dmd_reduced.json have rules: dmd/rules_reduced.mojo)
 dmd.reduced_program	text	it answers a program, which an integrator runs: with operators_as_args a solution's gradients in the operators are the integrator's

@@ -1,0 +1,12 @@
+diff --git a/coupling/cells.mojo b/coupling/cells.mojo
+--- a/coupling/cells.mojo
++++ b/coupling/cells.mojo
+@@ -295,7 +295,7 @@
+             a[unsafe_offset=2 * u] = Float32(1)
+             return
+         if g.i4 == 0:
+-            block[unsafe_offset=FACTOR_AT] = dfrom_f32(g.s2)
++            block[unsafe_offset=FACTOR_AT] = D64_ONE  # SABOTAGE s16-relaxation-unread
+             block[unsafe_offset=SECANT_AT] = D64_ZERO
+             return
+         if have == 0:

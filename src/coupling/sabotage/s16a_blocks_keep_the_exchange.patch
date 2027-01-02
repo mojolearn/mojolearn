@@ -1,0 +1,12 @@
+diff --git a/coupling/record.mojo b/coupling/record.mojo
+--- a/coupling/record.mojo
++++ b/coupling/record.mojo
+@@ -395,7 +395,7 @@
+     var own = w.rows_of(u, at, p.n)
+     var own_slopes = w.rows_of(slopes, at * gdim, p.n * gdim)
+     var r = -1
+-    if p.reads > 0 and diagonal:
++    if False:  # SABOTAGE s16a-blocks-keep-the-exchange
+         r = w.filled(p.reads, 1, 0.0)
+     elif p.reads > 0:
+         var value = w.rows_of(u, beside, others)

@@ -20,7 +20,8 @@ from core.member_dtypes import MEMBER_I16
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_WAV_FILE
 from core.result_array import result_shaped
 from formats.formats_io import mi_append_u16, mi_append_u32, mi_u16, mi_u32, mi_u64
-from formats.io_words import IoAnswer, io_text
+from formats.io_words import IoAnswer
+from formats.text_parts import io_text
 
 comptime _PCM = 1
 comptime _FLOAT = 3

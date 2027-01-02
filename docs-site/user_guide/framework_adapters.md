@@ -103,14 +103,34 @@ and the training state. Across processes, save the model and load it back before
 
 Every estimator method and every function takes PyTorch tensors, JAX arrays and TensorFlow tensors as
 they are, and MAX buffers once `mojolearn.adapters.max` is imported. An array in host memory is read
-where it lies, through DLPack, without a copy. A PyTorch, CuPy, JAX, TensorFlow or MAX array on a GPU
-is first copied to host memory once by its own library (PyTorch through `x.cpu()`, CuPy through
-`cupy.asnumpy`, JAX and TensorFlow through NumPy, MAX through `Buffer.to(CPU())`). The answer is that
-library's array in host memory; a CuPy answer is copied back to the GPU by CuPy.
+where it lies, through DLPack, without a copy.
+
+A PyTorch, CuPy, JAX or MAX array on a CUDA or ROCm GPU is read on the GPU, and the arrays the call
+returns are on that GPU:
+
+```python
+import torch
+import mojolearn as ml
+
+X = torch.randn(1000, 8, device="cuda")
+y = X @ torch.arange(8.0, device="cuda")
+
+search = ml.model_selection.GridSearchCV(ml.linear_model.Ridge(), {"alpha": [0.1, 1.0, 10.0]}, cv=5)
+search.fit(X, y)              # the folds, the fits and the scores are made on the GPU
+predicted = search.predict(X)  # a tensor on the GPU
+```
+
+- The array is on GPU zero of the installation's vendor. An array on another GPU, and any GPU array given to a CPU
+  installation, is refused before anything is copied; move it with the library's own call (`x.to("cuda:0")`, `x.cpu()`).
+- `X` is a float32 array for most estimators; float64 and int32 rows are rounded to float32 on the GPU where the estimator
+  computes in float32. `y` is float32, or int32 for class labels. `sample_weight` is float32.
+- An array the operation reads in host memory is copied there once, in its own element type: int64 or float64 `y` beside
+  such an `X`, and every array of an operation whose algorithm runs on the CPU. With `device="cpu"` every array is.
+- A transposed or stepped PyTorch or CuPy view is laid out row by row on the GPU first.
+- A TensorFlow tensor on a GPU, and a PyTorch tensor on an Apple GPU, are copied to host memory once by their library.
 
 When the first array argument of a call is a PyTorch, CuPy, JAX, TensorFlow or MAX array, the arrays
-the call returns are arrays of that library, over Mojolearn's output memory without a copy (CuPy's
-copied to the GPU):
+the call returns are arrays of that library, over Mojolearn's output memory without a copy:
 
 - the methods that return arrays: `predict`, `predict_proba`, `predict_log_proba`,
   `decision_function`, `transform`, `fit_transform`, `inverse_transform`, `score_samples`,
@@ -140,7 +160,7 @@ import mojolearn
 from mojolearn.adapters import max as ml_max
 
 model = mojolearn.LinearRegression().fit(x_buffer, y_buffer)   # max.driver.Buffer or MAX Tensor
-predictions = model.predict(x_buffer)                          # a max.driver.Buffer in host memory
+predictions = model.predict(x_buffer)                          # a max.driver.Buffer on x_buffer's device
 ```
 
 `ml_max.to_array(buffer)` returns a NumPy array over a buffer's memory (a buffer on a GPU is first
