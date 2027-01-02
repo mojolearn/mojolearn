@@ -36,7 +36,7 @@ comptime _LAST = CDE_RULE_FIT
 comptime _NOT_FINITE = "a state of the answer is not finite (a trajectory stopped before the last time), and has no derivative: looser tolerances, or times every trajectory reaches"
 
 
-comptime _FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
+comptime _FLOAT64_WORDS = "; the gradient of a call with dtype='float64' is float64, and is served where the arrays that ask for it are float64 tensors of the session: cast them (Session.to(x, 'float64')), or leave dtype to its default to differentiate it"
 
 
 def cde_rule_find(name: String) -> Int:
@@ -104,7 +104,9 @@ def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
     """The rule's programs (module note). False: none for these arguments."""
     if call.output != 0:  # (a path's knots)
         return False
-    if call.text("dtype", String("")) == "float64":  # (every transpose is float32's: `_FLOAT64_WORDS`)
+    # lane w1463 (lane w1464's hookup): a call with dtype='float64' has its rule where it is a float64 call
+    # (`RuleCall.wide`): each transpose computes by the word dtype names (`_FLOAT64_WORDS`)
+    if (call.text("dtype", String("")) == "float64") != call.wide:
         return False
     var allowed: List[String]
     var smooth: List[String]  # in the order of the transpose's answers
@@ -158,7 +160,7 @@ def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
     var members = String("")
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
-    var left: List[String] = [String("backend"), String("dtype")]  # (one word each, here)
+    var left: List[String] = [String("backend")]  # (one word, here; lane w1463: dtype is handed on, the transposes take it)
     if root < 0 or not rule_handed(call, r, doc, root, left, List[String](), False, kept, members):
         return False
     if rule == CDE_RULE_NATURAL:

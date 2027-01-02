@@ -105,11 +105,6 @@ def fem_assembled_rule(call: RuleCall, mut r: RuleBuild, arguments: String, answ
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     if not _handed_on(call, r, arguments, List[String](), members, kept):
         return False
-    if call.wide:
-        # lane w1457: A FLOAT64 ASSEMBLY (the family's `written` lets one in only where the call said dtype='float64' and
-        # its answer is a float64 tensor): fem.assemble_vjp computes by the same word and answers float64 gradients; the
-        # tensors are lent as the arrays they are and `r` is written in float64 by the kit. Once per binding
-        members += "\"dtype\": \"float64\", "
     var given = r.gradient()
     members += rule_mark(String("grad"), len(kept))
     kept.append(given)
@@ -137,7 +132,7 @@ def _handed_on(call: RuleCall, mut r: RuleBuild, arguments: String, left: List[S
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
         if name == "device" or name == "numeric_mode" or name == "dtype":
-            continue  # (the device is the program's own word; the dtype is float32 here)
+            continue  # (the device is the program's own word; the dtype is written below)
         var skip = False
         for j in range(len(left)):  # small-loop(the arguments left out)
             skip = skip or left[j] == name
@@ -157,6 +152,10 @@ def _handed_on(call: RuleCall, mut r: RuleBuild, arguments: String, left: List[S
         var bytes = List[UInt8]()
         json_write(doc, at, bytes)
         members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
+    if call.wide:
+        # A FLOAT64 CALL (the family's `written` lets one in only where the call said dtype='float64' and its answer is a float64 tensor): the
+        # `_vjp` computes by the same word and answers float64 gradients; the tensors are lent as the arrays they are. Once per binding
+        members += "\"dtype\": \"float64\", "
     return True
 
 
@@ -217,7 +216,7 @@ def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
     r.give_zero(start)
     if solved:  # the adjoint is that of R(u) = 0: an iteration that ended elsewhere has no derivative
         ref c = r.guard
-        var success = c.values(c.output(r.n, _SUCCESS, List[Int]()), True)
+        var success = c.values(c.whole_output(r.n, _SUCCESS, List[Int]()), True)  # (lane w1463: whole numbers in both widths)
         r.refuse_if(c.compare(RULE_EQ, success, c.number(success, Float32(0))), String(_UNMET))
     return True
 
@@ -471,18 +470,18 @@ struct FemRules(RuleFamily):
                           + _FLOAT64_WORDS)
         if name == _RESIDUAL:
             return String(". Its rule serves R in u, fields, args, points and geometry; cells, spaces, facets, facet_tags and dofmap are whole numbers"
-                          + _FLOAT64_WORDS)
+                          + _FLOAT64_ASSEMBLED_WORDS)
         if name == _JVP:
             return String(". Its rule serves jv in v; in u, fields, args, points and geometry the product has second derivatives of the programs, which "
-                          + "are not offered" + _FLOAT64_WORDS)
+                          + "are not offered" + _FLOAT64_ASSEMBLED_WORDS)
         if name == _SOLVE:
             return String(". Its rule serves u in values, fields, args, points and geometry, of a solve that converged; dofs, cells, spaces, facets, "
-                          + "facet_tags and dofmap are whole numbers, and residual_norm, nit and success say how the iteration ended" + _FLOAT64_WORDS)
+                          + "facet_tags and dofmap are whole numbers, and residual_norm, nit and success say how the iteration ended" + _FLOAT64_ASSEMBLED_WORDS)
         if name == "fem.assemble_jacobian":
             return String(". Its derivative is a second one of the programs and is not offered; the gradient of a solution is fem.solve's own rule")
         if name == _EVALUATE:
             return String(". Its rule serves values in u, x, points and geometry; a derivative of gradients is a second one and is not offered"
-                          + _FLOAT64_WORDS)
+                          + _FLOAT64_ASSEMBLED_WORDS)
         if name == "fem.residual_vjp" or name == "fem.solve_vjp" or name == "fem.evaluate_vjp":
             return String(". It is itself a gradient, and a second derivative of a form is not offered")
         if name == "fem.estimate_error" or name == "fem.mark_cells":
@@ -500,7 +499,8 @@ struct FemRules(RuleFamily):
     def traits(rule: Int) -> Int:
         # lane w1457 (lane w1456's task F6, fem): the rule of assemble_matrix and assemble_vector serves a FLOAT64 call
         # (`fem_assembled_rule`: one call of fem.assemble_vjp, which computes by the word its dtype names)
-        if rule == FEM_MATRIX_RULE or rule == FEM_VECTOR_RULE:
+        # (lane w1463, lane w1466's hookup: the form rule too, whose fem.residual_vjp, solve_vjp and evaluate_vjp take dtype)
+        if rule == FEM_MATRIX_RULE or rule == FEM_VECTOR_RULE or rule == FEM_FORM_RULE:
             return RULE_T_WIDE
         return RULE_T_PARTS if rule == FEM_DIRICHLET_RULE else 0
 
@@ -511,10 +511,10 @@ struct FemRules(RuleFamily):
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         # A call with dtype='float64' has a rule where it is a float64 call (its answer a float64 tensor of the session:
-        # `RuleCall.wide`) of assemble_matrix or assemble_vector (lane w1457); every other rule is float32's, and float64
+        # `RuleCall.wide`) of an assembly or of a form given as programs; every other rule is float32's, and float64
         # tensors given to a float32 assembly have none (`_FLOAT64_WORDS`, `_FLOAT64_ASSEMBLED_WORDS`)
         var said = call.text("dtype", String("")) == "float64"
-        if said != call.wide or (said and rule != FEM_MATRIX_RULE and rule != FEM_VECTOR_RULE):
+        if said != call.wide or (said and rule != FEM_MATRIX_RULE and rule != FEM_VECTOR_RULE and rule != FEM_FORM_RULE):
             return False
         if rule == FEM_DIRICHLET_RULE:
             return fem_dirichlet_rule(call, r)

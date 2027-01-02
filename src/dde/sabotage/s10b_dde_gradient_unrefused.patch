@@ -1,10 +1,9 @@
 diff --git a/dde/rules_dde.mojo b/dde/rules_dde.mojo
 --- a/dde/rules_dde.mojo
 +++ b/dde/rules_dde.mojo
-@@ -51,5 +51,5 @@
-     if call.output != _Y or not rule_named_only(call, allowed):
-         return False
--    if call.text("dtype", String("")) == "float64":  # (the gradient is float32's: `dde_rule_words` says so)
-+    if call.text("dtype", String("")) == "none":  # SABOTAGE s10b-dde-gradient-unrefused
+@@ -56,4 +56,4 @@
+     # float64 solve, have none (`dde_rule_words`)
+-    if (call.text("dtype", String("")) == "float64") != call.wide:
++    if False and call.wide:  # SABOTAGE s10b-dde-gradient-unrefused
          return False
      var names: List[String] = [String("y0"), String("args"), String("history_args")]

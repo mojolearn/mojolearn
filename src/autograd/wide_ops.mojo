@@ -3,7 +3,7 @@
 """THE KERNEL BODIES OF THE FLOAT64 WIDTH OF A RULE'S ELEMENTWISE OPERATIONS (lane w1026, 2026-12-29;
 ~/mojolearn-evidence/w915a/needs.txt item 4; docs/plans/OPEN_WORK_0.9.2.md E0). One `@always_inline` body per code,
 shared by HostExec and DeviceExec through sequence/dispatch.mojo, so the host column and every GPU run the same words.
-Codes OP_WIDE_FIRST .. OP_WIDE_LAST (7810 .. 7829). The driver and what a WIDE VALUE is are autograd/wide.mojo.
+Codes OP_WIDE_FIRST .. OP_WIDE_LAST (7810 .. 7829) and OP_WIDE_MATMUL (7849). The driver and what a WIDE VALUE is are autograd/wide.mojo.
 
 A WIDE VALUE is a float64 a number held in the session's own float32 words, two a number: word 2 i its low 32 bits, word
 2 i + 1 its high ones, which is how the bytes of a float64 array lie in memory, so a function's float64 answer IS a wide
@@ -79,6 +79,14 @@ comptime OP_WIDE_ACCUMULATE = 7826
 comptime OP_WIDE_TAKE = 7827
 comptime OP_WIDE_JOIN = 7828
 comptime OP_WIDE_SUM = 7829
+# lane w1463 (audits w1457a, w1463a): THE MATRIX PRODUCT'S LAUNCH, a code of its own (the range above is full; 7849 stands
+# alone in sequence/dispatch.mojo): a kernel does not choose between two float formulas by a run-time word (AGENTS.md part
+# 6, Apple's shader compiler), and a sum's thread tests nothing for it.
+#   OP_WIDE_MATMUL p0 the left operand (stacks x i1 rows, i3 terms), p1 the right one (stacks, i3 terms, i4 columns) (i6 1:
+#                  the left's buffer, p1 unbound), p5 the answer (stacks x rows, ceil(terms / 64), columns): OP_WIDE_SUM's
+#                  first level whose term k is the product left[row, k] right[stack, k, column]; what is left of the sum
+#                  along the runs is OP_WIDE_SUM's own levels
+comptime OP_WIDE_MATMUL = 7849
 
 comptime _LOW_WORD = 4294967296  # 2^32
 comptime _SIGN_WORD = 2147483648  # 2^31
@@ -262,6 +270,27 @@ def apply_wide[OP: Int](t: Int, a: Args):
         var total: D64 = D64_ZERO
         for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block or one group of partials: at most 64 terms, ascending)
             total = dadd(total, wide_ld(a.p0, first + j * apart))
+        wide_st(a.p5, t, total)
+    elif OP == OP_WIDE_MATMUL:
+        # lane w1463 (audit w1457a): THE FOLD'S FIRST LEVEL WITH ITS TERMS MADE AS PRODUCTS (the comment at OP_WIDE_MATMUL
+        # above). Thread t's term j is left[row, lo + j] * right[stack, lo + j, column], each product rounded once
+        # (`dmul`: never fused with the sum), added ascending from +0.0 as every run of OP_WIDE_SUM
+        var apart = a.i4
+        var terms = a.i3
+        var groups = (terms + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF
+        var rest = t // apart
+        var lo = (rest % groups) * AG_FOLD_LEAF
+        var row = rest // groups
+        var left = row * terms + lo
+        var right = ((row // a.i1) * terms + lo) * apart + (t - rest * apart)
+        var total: D64 = D64_ZERO
+        for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block: at most 64 products, ascending)
+            var other: D64
+            if a.i6 == 1:  # (a branch, never a pointer select: `wide_second`)
+                other = wide_ld(a.p0, right + j * apart)
+            else:
+                other = wide_ld(a.p1, right + j * apart)
+            total = dadd(total, dmul(wide_ld(a.p0, left + j), other))
         wide_st(a.p5, t, total)
     elif OP >= OP_WIDE_EXP and OP <= OP_WIDE_FLOOR:
         var x = wide_ld(a.p0, t)  # (one operand: as many numbers as the answer)

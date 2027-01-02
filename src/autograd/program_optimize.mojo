@@ -405,6 +405,9 @@ comptime GRAPH_CHAIN_FOLD = GRAPH_CHAIN_FUSION and not is_defined["MOJOLEARN_GRA
 #       a negative number made 0 (abs, relu): each has ONE answer, which every vendor's kernel, the host column and the
 #       host's own arithmetic write. Nothing whose word is a kernel's own body (exp, log, a power, ...) is folded, nothing
 #       that is no number, and no tie of zeros: so `identical` takes the pass, on every column together.
+#       (Lane w1463: "the host's own arithmetic" was the IEEE operation of the words as they stand, and a kernel loads and
+#       stores through the denormal seam: the two parted at a subnormal. The fold now loads each operand through that
+#       seam and answers by the kernels' pinned operations: autograd/number_fold.mojo THE FLUSH.)
 #   (3) IT KEEPS OFF what the other structural passes keep off (`_held_values`: a value an operation may write in place,
 #       and in a training step a value a gradient may flow through), and a constant it read goes only where nothing
 #       else reads it (`_prune`).

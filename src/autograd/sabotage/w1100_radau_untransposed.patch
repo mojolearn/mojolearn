@@ -1,9 +1,9 @@
 diff --git a/optimize/rules_implicit_ivp.mojo b/optimize/rules_implicit_ivp.mojo
 --- a/optimize/rules_implicit_ivp.mojo
 +++ b/optimize/rules_implicit_ivp.mojo
-@@ -368,7 +368,7 @@
-             var slope = r.backward.output(asked, asks.fun, [n])            # K_l
-             var jac = r.backward.output(asked, asks.jac, [n, 1 + n + k])    # by t, by y, by theta
+@@ -669,7 +669,7 @@
+             var jac = _stage_question(r.backward, made, asks, increments[s], state, t_here, h, theta, n, k, j, s, True, z,
+                                       slope)   # by t, by y, by theta
              var jac_y = r.backward.narrow(jac, 1, 1, n)
 -            var jac_y_turned = r.backward.transpose(jac_y)
 +            var jac_y_turned = r.backward.scale(jac_y, Float32(1))  # SABOTAGE w1100-radau-untransposed: the transpose dropped

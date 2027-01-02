@@ -193,14 +193,19 @@ def reset_rows[W: DType, //](rec: _Records[W], ne: Int, n: Int, B: Int, is_batch
     var most = 0
     for b in range(B):  # driver-loop: over the states
         most = max(most, counts[b])
-    var rows = List[Float32](length=B * (1 + most) * wide, fill=Float32(0))
+    # lane w1463 (lane w1457's task 2; optimize/rules_hybrid_ivp.mojo IN FLOAT64): THE ROWS ARE THE SOLVE'S OWN WORD W, where
+    # they were float32 numbers whatever the solve: a float64 solve's events keep their float64 times and states, which
+    # its rule reads as float64 numbers (the field is then float64, a float64 tensor of the session). The whole numbers
+    # of a row (which event, a count) are numbers of the word too, exact in both. A float32 solve writes the words it
+    # wrote: `oword` of a float32 word's number is that word
+    var rows = List[Scalar[W]](length=B * (1 + most) * wide, fill=oword[W](0.0))
     for b in range(B):  # driver-loop: over the states
         var first = b * (1 + most) * wide
-        rows[first] = Float32(counts[b])
-        rows[first + 1] = Float32(reached[b])
-        rows[first + 2] = Float32(f5_floats(asked)[unsafe_offset=reached[b] - 1]) if reached[b] > 0 else Float32(t0)
+        rows[first] = oword[W](Float64(counts[b]))
+        rows[first + 1] = oword[W](Float64(reached[b]))
+        rows[first + 2] = oword[W](f5_floats(asked)[unsafe_offset=reached[b] - 1]) if reached[b] > 0 else oword[W](t0)
         for j in range(counts[b], most):  # driver-loop: over the rows it does not fill
-            rows[first + (1 + j) * wide] = Float32(-1)
+            rows[first + (1 + j) * wide] = oword[W](-1.0)
         counts[b] = 0
     var seen = List[Int](length=B * ne, fill=0)
     var before = List[Int](length=B, fill=0)
@@ -212,21 +217,22 @@ def reset_rows[W: DType, //](rec: _Records[W], ne: Int, n: Int, B: Int, is_batch
         var since = oword[W](abs(rec.event_t[2 * r] - t0))
         while before[b] < len(times) and ule(times[before[b]], since):  # driver-loop: over the times of t_eval
             before[b] += 1
-        rows[at] = Float32(e)
-        rows[at + 1] = Float32(seen[b * ne + e])
-        rows[at + 2] = Float32(before[b])
-        rows[at + 3] = Float32(rec.event_t[2 * r])
+        rows[at] = oword[W](Float64(e))
+        rows[at + 1] = oword[W](Float64(seen[b * ne + e]))
+        rows[at + 2] = oword[W](Float64(before[b]))
+        rows[at + 3] = oword[W](rec.event_t[2 * r])
         for i in range(2 * n):  # PACK: the state before it and the one after
-            rows[at + RESET_LOG_HEAD + i] = Float32(onumber(rec.event_y[2 * r * n + i]))
+            rows[at + RESET_LOG_HEAD + i] = rec.event_y[2 * r * n + i]
         seen[b * ne + e] += 1
         counts[b] += 1
         if before[b] >= reached[b]:  # (behind every time it reached)
-            rows[b * (1 + most) * wide + 2] = Float32(rec.event_t[2 * r])
+            rows[b * (1 + most) * wide + 2] = oword[W](rec.event_t[2 * r])
     for b in range(B):  # driver-loop: over the states
         for j in range(counts[b], most):  # driver-loop: over the rows it does not fill: behind every time of t_eval, at its last time
             var at = (b * (1 + most) + 1 + j) * wide
-            rows[at + 2] = Float32(len(times))
-            rows[at + 3] = rows[b * (1 + most) * wide + 2]
+            var last_time = rows[b * (1 + most) * wide + 2]  # (read before the list is written: no element of it is lent)
+            rows[at + 2] = oword[W](Float64(len(times)))
+            rows[at + 3] = last_time
     var shape = List[Int]()
     if is_batch:
         shape.append(B)
