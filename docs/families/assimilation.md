@@ -1,4 +1,4 @@
-# The ensemble Kalman methods (`mojolearn.statespace`, `src/assimilation/`)
+# Data assimilation (`mojolearn.statespace`, `src/assimilation/`): the ensemble Kalman methods, 3D-Var and 4D-Var
 
 Members of the state-estimation family beside `KalmanFilter`, `ExtendedKalmanFilter`, `UnscentedKalmanFilter` (`src/statespace/`) and
 `seqmc.ParticleFilter` (`src/seqmc/`), with pykalman's parameter names.
@@ -11,6 +11,9 @@ Members of the state-estimation family beside `KalmanFilter`, `ExtendedKalmanFil
 | `ensemble_kalman_filter_vjp`, `ensemble_kalman_inversion_vjp` | the gradients, with the draws held |
 | `gaspari_cohn` | the taper of a localization |
 | `EnsembleKalmanFilter` | the filter and the smoother with their model held |
+| `three_d_var`, `four_d_var` | the state of least cost between a background and the observations, at one step or over a window of a model |
+| `four_d_var_vjp` | the gradients of both, by implicit differentiation |
+| `four_d_var_cost` | the full cost at a control, with its gradient, for an optimizer |
 
 ## Files
 
@@ -24,6 +27,11 @@ Members of the state-estimation family beside `KalmanFilter`, `ExtendedKalmanFil
 | `pull.mojo` | the way back |
 | `ensemble_fn_entry.mojo`, `function_rows_ensemble.mojo` | the request and the C table |
 | `rules_ensemble.mojo` | the gradients inside a recorded program, rules 23640 to 23643 |
+| `variational_words.mojo`, `variational_cells.mojo` | the variational methods' launches beside the family's, and their units |
+| `variational_program.mojo` | a program's tangent, its adjoint and the derivative of its adjoint, at every member |
+| `variational_sweep.mojo` | the control, the sweeps through a window, the conjugate gradients |
+| `variational_run.mojo` | the steps, the cycles, the analysis' covariance, the way back |
+| `variational_fn_entry.mojo`, `rules_variational.mojo` | the request and the C table; rules 23644 to 23646 |
 
 ## The analysis
 
@@ -43,6 +51,33 @@ derivative of a symmetric matrix's root is its own adjoint.
 The gradient of an inversion goes through the lengths that the misfits chose: a length stands in its step as `sqrt(h)` before every whitened
 number, and hands its gradient to the misfits' mean (`h = m / (2 mean)`), to their variance (`h = sqrt(m / (2 variance))`), or, where the last step
 took what was left to the time 1, to every length before it. How many iterations there were, by the time or by `tol`, is held.
+
+## The variational methods
+
+The cost is least squares in a control `z`: `x_0 = xb + B^1/2 z`, with the ensemble's part `b sum_m X'_m o (L^1/2 a_m)` and the model's errors
+`Q^1/2 e_k` behind it, so its background part is `|z|^2 / 2` and no inverse of `B` is made. 3D-Var is a window of one step. A step linearizes the
+window and solves `(I + J' R^-1 J) d = -g` by conjugate gradients, a run of the tangent-linear and of the adjoint model each; `'newton'` adds the
+programs' curvature, weighed by the adjoint. Many windows, and the directions of the analysis' covariance, go in step as rows of one launch set.
+
+The weak constraint is multiple shooting with a penalty: `integrate.multiple_shooting` with `continuity='penalty'` has the same least cost where `B`,
+`Q` and `R` are single numbers, and a verify test holds the two together. With a covariance the model's error is a weighted gap too:
+`e_k = Q^-1/2 (s_k - M(s_(k-1)))`, so the costs are one cost in two sets of unknowns. What is computed is not the same, and there is no piece of one that
+the other could call:
+
+| | `multiple_shooting` | the weak constraint |
+|---|---|---|
+| unknowns | the segments' starts `s_k` | the errors `e_k`, with `s_k = M(s_(k-1)) + Q^1/2 e_k` |
+| of `Q` | `Q^-1/2`, which a singular `Q` has not | `Q^1/2`; a model that is exact in some numbers of the state is served |
+| of the model | the matrix of each segment's derivatives, `n (1 + n + args)` integrated numbers, at most 16384, so `n` of 127 at most | two sweeps of the program an iteration, no matrix |
+| a row of a gap | its slopes in `s_k` and one number, -1, for `s_(k+1)`; a whole `Q^-1/2` would make that `n` numbers | none |
+| the model | a differential equation between two times | any step, which may be such an integration |
+| words | float32 | float64 |
+
+So a covariance handed to `multiple_shooting` would change the layout of its rows for every fit and still not serve a large state. What a fit there can
+have already is a whole `Q`: with the unknown `u = Q^-1/2 y` in the program the gaps of `u` have the weight 1.
+
+The way back solves one system with the exact second derivative, whatever the method was. With `e` the adjoint of the number asked less that of
+the product along the solution, and `lam` the cost's own adjoint, the gradient in the background is `e`, in `B` `-sym(e lam')`, in `R` `sym(a c')`.
 
 ## A unit of its own
 
@@ -65,6 +100,12 @@ forecasters with every edit of an analysis. The public module is one, `mojolearn
 - Of a covariance matrix the mean of it and its transpose is read.
 - What comes home on a GPU: one number a step with `etkf` (the turns are launches, which the host counts out); three an iteration of an inversion
   whose lengths the misfits choose or that `tol` may end, else the record of the misfits once; one for each covariance given.
+
+- Variational: a program that calls the library keeps its Jacobians for a linearization where they hold at most 2^24 numbers, else each product
+  is a replay. Its steps end at 1e-5 of the first slope, for its values are in single precision.
+- `status` 2 is a cost that no step lowers: with a replayed model that is where single precision ends. A gradient asks for the least cost, and refuses
+  an analysis that is not near it.
+- What comes home on a GPU: one number a step, a length tried and an iteration of a linear system, and a window's record once.
 
 ## The extended and the unscented filter over programs
 

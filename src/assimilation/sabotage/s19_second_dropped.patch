@@ -1,0 +1,9 @@
+diff --git a/assimilation/variational_program.mojo b/assimilation/variational_program.mojo
+--- a/assimilation/variational_program.mojo
++++ b/assimilation/variational_program.mojo
+@@ -217,3 +217,5 @@
+             self.pull[C](c, table, x, args, step, dl, to)
++        if self.curved:  # SABOTAGE (s19-second-dropped): a replayed program is taken for a straight one
++            return
+         if not self.apart:
+             try:

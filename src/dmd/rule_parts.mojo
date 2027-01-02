@@ -25,7 +25,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT, rule
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting
 from autograd.rule_text import rule_value_text
-from decomposition.eig_general_cells import GE_EPS
+from dmd.steps import dm_floor
 
 
 # ---------------------------------------------------------------- arrays as pairs
@@ -204,7 +204,7 @@ def _svd(mut s: RuleStatement, still: Int, real: Bool) raises -> _Factors:
 def _sound(mut s: RuleStatement, f: _Factors, rows: Int, cols: Int) raises -> Int:
     """1 for each singular value above float32's rounding of the largest, else 0: dmd/steps.mojo `dm_rank`'s own line."""
     var most = s.p.narrow(f.values, 0, 0, 1)
-    var least = s.p.scale(most, GE_EPS * Float32(max(rows, cols)))
+    var least = s.p.scale(most, Float32(dm_floor(rows, cols)))
     return s.p.compare(RULE_GT, f.values, least)
 
 

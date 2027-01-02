@@ -1,0 +1,8 @@
+{
+  "title": "Start a forecast from observations by 4D-Var",
+  "keywords": ["4d-var", "3d-var", "data assimilation", "variational", "adjoint model", "forecast", "initial state", "lorenz", "ode", "scientific machine learning"],
+  "operations": ["statespace.four_d_var", "integrate.solve_ivp", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the first state within 0.05 of the true one, from a guess that is off by 1 in every number",
+  "languages": ["python"]
+}

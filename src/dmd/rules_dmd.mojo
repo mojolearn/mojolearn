@@ -12,6 +12,7 @@ float pairs, a last axis of 2, and every matrix here is taken as one.
   pseudo_hankel_matrix, zero_mean        linear
   compute_svd          s: ds_i = Re u_i' dX v_i
   compute_tlsq         X P with P = V1 V1' the projection on the leading right singular vectors of X above Y
+  pod and the other functions of reduced models      dmd/rules_reduced.mojo
 
 REFUSED: an eigenvalue 0 where its logarithm is asked, and what dmd/rules_fits.mojo names.
 CARE: once per node, output and set of shapes; the loops are over a call's arguments. State: none. Unsafe memory operations: none."""
@@ -24,6 +25,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from core.member_schema_types import SCHEMA_VALUE_BOOL
 from dmd.rule_parts import _at, _inverted, _is_real, _least, _numbers, _one_over, _pairs, _projected, _stacked, _step, _times
 from dmd.rules_fits import fit_outputs, fit_state
+from dmd.rules_reduced import reduced_constants, reduced_named, reduced_outputs, reduced_state, reduced_words
 
 comptime DMD_FIRST = 22600
 #: the fits whose formula is one: dmd_fit, fbdmd_fit, hankeldmd_fit, hodmd_fit, spdmd_fit and optdmd_fit
@@ -46,6 +48,8 @@ comptime _TLSQ = DMD_FIRST + 14
 comptime _SKETCHED = DMD_FIRST + 15
 #: dmdc_fit, dmdc_reconstruct, mrdmd_fit and bopdmd_fit
 comptime _OTHER_FITS = DMD_FIRST + 16
+#: the reduced models: dmd/rules_reduced.mojo
+comptime _REDUCED = DMD_FIRST + 17
 
 comptime _TWO_PI_BACK = Float32(0.15915494309189535)
 
@@ -260,17 +264,23 @@ struct DmdRules(RuleFamily):
             return _SKETCHED
         if name == "dmd.dmdc_fit" or name == "dmd.dmdc_reconstruct" or name == "dmd.mrdmd_fit" or name == "dmd.bopdmd_fit":
             return _OTHER_FITS
+        if reduced_named(name):
+            return _REDUCED
         return _FIT if name.endswith("_fit") else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= DMD_FIRST and rule <= _OTHER_FITS
+        return rule >= DMD_FIRST and rule <= _REDUCED
 
     @staticmethod
     def words(name: String) raises -> String:
         # (tools/ops/rule_readers.py reads the arguments a rule serves out of these sentences)
         if not name.startswith("dmd."):
             return String("")
+        if reduced_named(name):
+            return reduced_words(name)
+        if name == "dmd.reduced_program":
+            return String(". It answers a program, whose gradients are those of what runs it")
         if name == "dmd.mrdmd_fit":
             return String(". Its rule serves modes, eigs and amplitudes in X, with the modes each window kept held, for opt False and "
                           + "tlsq_rank 0; levels, windows and n_samples are whole numbers")
@@ -304,6 +314,8 @@ struct DmdRules(RuleFamily):
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
+        if reduced_named(call.name):
+            return reduced_constants(call)
         var names = List[String]()
         if call.name == "dmd.bopdmd_fit":
             names.append(String("init_alpha"))
@@ -326,6 +338,9 @@ struct DmdRules(RuleFamily):
         if call.name.endswith("_fit"):
             fit_outputs(call, outputs, dims)
             return
+        if rule == _REDUCED:
+            reduced_outputs(call, outputs, dims)
+            return
         var x = call.array(String("X"))
         if x < 0:
             return
@@ -346,6 +361,8 @@ struct DmdRules(RuleFamily):
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         if rule == _FIT or rule == _SKETCHED or rule == _OTHER_FITS:
             return fit_state(call, s)
+        if rule == _REDUCED:
+            return reduced_state(call, s)
         if rule == _FORECAST or rule == _EXP_FORECAST or rule == _LEVELS:
             return _forecast(call, s, rule == _EXP_FORECAST, rule == _LEVELS)
         if rule == _DYNAMICS or rule == _EXP_DYNAMICS:

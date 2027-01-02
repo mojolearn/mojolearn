@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -525,3 +525,3 @@
+             ground.table.run(c, self.t_blank_y, to=to)
+-            self.whitening.pull[C](c, ground.table, ground.zeros, ground.zeros, 0, self.ds, to, True)
++            # SABOTAGE (s19-whitening-back-dropped): nothing goes back through the whitening's operator
+             return

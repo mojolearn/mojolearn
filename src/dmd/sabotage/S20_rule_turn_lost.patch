@@ -1,0 +1,9 @@
+--- a/dmd/rules_reduced.mojo
++++ b/dmd/rules_reduced.mojo
+@@ -130,5 +130,5 @@
+     var k = s.p.mul(s.p.div(top, s.p.add(gap, on)), s.p.pattern(r, RULE_NE))
+-    return s.p.add(moved, s.p.matmul(u, k))
++    return s.p.add(moved, s.p.matmul(u, s.p.scale(k, Float32(0))))  # SABOTAGE S20-rule-turn-lost: the columns do not turn within their span
+
+
+ def _pod(call: RuleCall, mut s: RuleStatement) raises -> Int:

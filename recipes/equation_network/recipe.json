@@ -1,0 +1,8 @@
+{
+  "title": "Solve a differential equation with a physics-informed network, PINN",
+  "keywords": ["pinn", "physics-informed neural network", "boundary conditions", "collocation points", "differential equation", "boundary value problem", "scientific machine learning"],
+  "operations": ["neuralops.PINN", "optimize.UserObjective", "ops.Session"],
+  "device": "any",
+  "expects": "u'' = -u with u(0) = 0 and u(pi / 2) = 1, whose solution is sin(x), within 0.05",
+  "languages": ["python"]
+}

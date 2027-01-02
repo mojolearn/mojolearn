@@ -518,3 +518,5 @@ neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the c
 # ---- lane S17: reaction networks (simulate_network has the rule of its log_ratio; the rate equations' gradients are the solvers')
 kinetics.network_structure	integer	whole numbers made of two whole-number matrices
 kinetics.network_program	text	a program, made of two whole-number matrices and the names of the laws
+# ---- lane S20: reduced models (the other functions of dmd_reduced.json have rules: dmd/rules_reduced.mojo)
+dmd.reduced_program	text	it answers a program, which an integrator runs: with operators_as_args a solution's gradients in the operators are the integrator's

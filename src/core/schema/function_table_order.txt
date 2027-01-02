@@ -77,6 +77,17 @@ integrate.system_jac_sparsity
 kinetics.network_structure
 kinetics.network_program
 kinetics.simulate_network
+dmd.pod
+dmd.pod_project
+dmd.pod_reconstruct
+dmd.galerkin_operators
+dmd.operator_inference
+dmd.deim
+dmd.reduced_program
+statespace.three_d_var
+statespace.four_d_var
+statespace.four_d_var_vjp
+statespace.four_d_var_cost
 pde.navier_stokes_2d
 pde.navier_stokes_2d_vjp
 pde.navier_stokes_3d

@@ -191,6 +191,7 @@ def rates_summed[DEVICE: Bool](mut col: StiffColumn[DEVICE], terms: Int, members
         var total = rows_summed(col, sums, 1, members * parts)
         col.cells[RateSum](1, 1, StiffArgs(i0=1, s0=scale), StiffWords(a=into, b=total))
 
+
 struct ModeSteps[R: FlowRight & Movable & Deinitable](MarchStep, Movable):
     """A run's states and its steps."""
 

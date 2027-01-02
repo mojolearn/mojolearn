@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -619,3 +619,3 @@
+             table.run(c, self.t_next)
+-        table.run(c, self.t_sum_r)
++        # SABOTAGE (s19-pull-noise-dropped): the observations' covariance gets nothing
+         table.run(c, self.t_sum_b)

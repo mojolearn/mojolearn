@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -418,3 +418,3 @@
+         else:
+-            self.t_white = table.weighed([1, 1, T * Q, m, 1, 1], placed(0, 0, 0, m, 1), placed(0, 0, 0, m, 1), placed(ground.white, 0, 0, 0, 1), live)
++            self.t_white = table.weighed([1, 1, T * Q, m, 1, 1], placed(0, 0, 0, m, 1), placed(0, 0, 0, m, 1), one, live)  # SABOTAGE (s19-noise-unread)
+         # ---- sums at 0, and how many systems go on

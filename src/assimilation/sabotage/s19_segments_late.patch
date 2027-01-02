@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_fn_entry.mojo b/assimilation/variational_fn_entry.mojo
+--- a/assimilation/variational_fn_entry.mojo
++++ b/assimilation/variational_fn_entry.mojo
+@@ -265,3 +265,3 @@
+         for k in range(1, segments):  # small-loop(the segments behind the first)
+-            self.task.starts.append(k * self.task.steps // segments)
++            self.task.starts.append(self.task.steps - segments + k)  # SABOTAGE (s19-segments-late)
+

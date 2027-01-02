@@ -102,6 +102,7 @@
   "objects": [
     {
       "name": "ReactionNetwork", "signature": ["reactants", "products", "rate_laws", "*", "law_species", "device"],
+      "keywords": ["gillespie", "stochastic-simulation", "chemical-kinetics", "chemical-reactions", "conservation-laws", "conserved-quantity", "stoichiometry", "mass-action", "tau-leaping", "jump-process", "systems-biology"],
       "doc": "A reaction network, by its two matrices, a row a reaction and a column a species: how many of each species a reaction takes, and how many it makes. rate_laws names each reaction's law, 'mass_action' where none is given. structure() answers what the matrices alone say, the conservation laws and the deficiency among it; to_program() the rate equations as a program for integrate.solve_ivp, or with form='langevin_noise' the noise of its Langevin equation for sde.sdeint; simulate(rates, y0, ts) the jump process itself. The network is read on the host; a simulation runs on the device. Example: net = ReactionNetwork([[2, 0]], [[0, 1]]), 2 A -> B; net.simulate([0.01], [100, 0], [0, 1], n_paths=1000).",
       "methods": [
         {"name": "structure", "function": "network_structure", "signature": []},

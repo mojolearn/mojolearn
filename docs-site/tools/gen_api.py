@@ -234,7 +234,8 @@ FAMILIES = [
      ("sensitivity", "sensitivity.sample", "sensitivity.analyze", "sensitivity.design"), (), set()),
     ("dmd", "Dynamic mode decomposition",
      "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
-     "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",
+     "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times. And reduced models: proper "
+     "orthogonal decomposition, Galerkin projection, operator inference and the discrete empirical interpolation of a nonlinear term.",
      ("dmd",), (), set()),
     ("tensor", "Tensor decompositions",
      "CP, Tucker, tensor train and tensor ring decompositions, nonnegative and randomized ones, a low rank part and a sparse one, and "
