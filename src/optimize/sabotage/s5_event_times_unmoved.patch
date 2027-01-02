@@ -1,7 +1,7 @@
 --- a/optimize/rules_hybrid_ivp.mojo
 +++ b/optimize/rules_hybrid_ivp.mojo
-@@ -242,3 +242,3 @@
-             var behind = _ask_jacobian(p, programs.plain, _point(p, t_here, log.state(p, j, n, True), theta), -1)
--            jump = p.sub(drift, p.reshape(p.output(behind, asks.fun, [n]), [n, 1]))
-+            jump = p.add(drift, p.scale(p.reshape(p.output(behind, asks.fun, [n]), [n, 1]), Float32(0)))  # SABOTAGE s5-event-times-unmoved
+@@ -278,3 +278,3 @@
+             var behind = _value_at(p, programs.plain, asks, _point(p, t_here, log.state(p, j, n, True), theta), n)  # (lane w1478: f+, in the program's width)
+-            jump = p.sub(drift, p.reshape(behind, [n, 1]))
++            jump = p.add(drift, p.scale(p.reshape(behind, [n, 1]), Float32(0)))  # SABOTAGE s5-event-times-unmoved
              if log.pads:  # (no event: nothing is changed)

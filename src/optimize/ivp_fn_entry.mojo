@@ -162,9 +162,10 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
         own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q[unsafe_offset=_I_SPARSITY_ROWS], q[unsafe_offset=_I_SPARSITY_ROWS + 1], order)
     resets_given(q[unsafe_offset=_I_RESET], a[unsafe_offset=_A_EVENT_TIMES], q[unsafe_offset=_I_EVENT_TIMES], String(_WHERE), own.resets)
     own.resets.steps = steps
-    # (lane S5: a recording node's call with resets keeps their rows, under the kept field's name: optimize/stepper_answer.mojo `reset_rows`; of a
-    # float64 solve, which has no gradient, none)
-    own.resets.logged = (own.resets.on and q[unsafe_offset=_I_KEPT] != 0 and a[unsafe_offset=0] != 0 and q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64)
+    # (lane S5: a recording node's call with resets keeps their rows, under the kept field's name: optimize/stepper_answer.mojo `reset_rows`.
+    # Lane w1478: of a float64 solve too, in its own word (`reset_rows[W]`): its rule reads them as float64 numbers,
+    # optimize/rules_hybrid_ivp.mojo IN FLOAT64. One compare fewer a call)
+    own.resets.logged = own.resets.on and q[unsafe_offset=_I_KEPT] != 0 and a[unsafe_offset=0] != 0
     # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").
     # A Session's recording node whose input requires a gradient writes 1 into this int; the derivative of a 'Radau' step
     # reads the step's stages off its interpolant (optimize/rules_implicit_ivp.mojo), so such a call of one state keeps its

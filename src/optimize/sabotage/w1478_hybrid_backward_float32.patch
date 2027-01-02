@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_hybrid_ivp.mojo b/optimize/rules_hybrid_ivp.mojo
+--- a/optimize/rules_hybrid_ivp.mojo
++++ b/optimize/rules_hybrid_ivp.mojo
+@@ -591,3 +591,3 @@
+         # as `ivp_adjoint_rule` asks it
+-        options += ", \"dtype\": \"float64\""
++        options += ""  # SABOTAGE (w1478-hybrid-backward-float32): the backward integrations between the events of a float64 solve are asked without dtype
+     var programs = HybridPrograms(program, events, reset, n, k, of_args, method, options, steps)
