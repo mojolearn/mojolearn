@@ -1,7 +1,7 @@
 diff --git a/mechanics/pull_body.mojo b/mechanics/pull_body.mojo
 --- a/mechanics/pull_body.mojo
 +++ b/mechanics/pull_body.mojo
-@@ -86,3 +86,3 @@
+@@ -88,3 +88,3 @@
                  flow.force()
 -            flow.kick(uneg(w))
 +            flow.kick(w)  # SABOTAGE (s6-undone-kick-sign)

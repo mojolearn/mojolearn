@@ -27,7 +27,7 @@ from mechanics.words import (
     HP_V, W_FACTORED, W_PENDING, hp, hp_steps, hp_work,
 )
 from pkpd.bodies import IPtr
-from pkpd.width_steps import WPtr, oa, ofma, oint, om, onum, os
+from pkpd.width_steps import WPtr, oa, ofma, om, onum, os
 from usermodel.eval import um_hessian_product
 
 
@@ -59,8 +59,9 @@ def _kick_back[W: DType, //](prm: WPtr[W], spec: IPtr, ws: WPtr[W], w: Scalar[W]
 
 
 def _split_back[W: DType, //](mut flow: EnergyFlow[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, t: Scalar[W], end: Scalar[W], h: Scalar[W],
-                              start: WPtr[W], known: Bool):
-    """A step of an explicit method backward; `start`: the state it began at, where it is `known`."""
+                              start: WPtr[W], known: Bool, enters: Bool):
+    """A step of an explicit method backward; `start`: the state it began at, where it is `known`. `enters`: another gradient enters there, so the
+    first kick's share goes in before it and does not wait for the step before."""
     var n = hp(spec, HP_N)
     var s = hp(spec, HP_STAGES)
     var kicks = prm.unsafe_offset(hp(spec, HP_TABLE))
@@ -71,7 +72,8 @@ def _split_back[W: DType, //](mut flow: EnergyFlow[W], prm: WPtr[W], spec: IPtr,
     var dir = hp(spec, HP_AT_DIR)
     var prod = hp(spec, HP_AT_PROD)
     var lam = hp(spec, HP_AT_LAM)
-    var none = oint[W](0)
+    var none = onum[W, 0.0]()
+    var waits = -1 if enters else 0  # the kick whose share is left pending
     var turn = s
     while turn >= 0:  # small-loop(a method's stages, the last first)
         var j = turn
@@ -87,7 +89,7 @@ def _split_back[W: DType, //](mut flow: EnergyFlow[W], prm: WPtr[W], spec: IPtr,
             flow.kick(uneg(w))
         # (what is pending is of this q: of a method without a last kick the scratch is its evaluation still)
         var share = oa(w, ws[unsafe_offset=W_PENDING])
-        if j > 0:
+        if j > waits:
             if not ueq(share, none):
                 _kick_back(prm, spec, ws, share)
             share = none
@@ -136,7 +138,7 @@ def _midpoint_back[W: DType, //](prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr
             if not midpoint_solved(prm, spec, ws, iw, at, uneg(g)):
                 return False
             for i in range(both):
-                ws[unsafe_offset=y + i] = ofma(oint[W](2), ws[unsafe_offset=z + i], ws[unsafe_offset=y + i])
+                ws[unsafe_offset=y + i] = ofma(onum[W, 2.0](), ws[unsafe_offset=z + i], ws[unsafe_offset=y + i])
             if j == 0 and known:
                 for i in range(both):
                     ws[unsafe_offset=y + i] = start[unsafe_offset=i]
@@ -146,11 +148,11 @@ def _midpoint_back[W: DType, //](prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr
                 ws[unsafe_offset=mid + i] = ofma(onum[W, 0.5](), os(ws[unsafe_offset=y + i], first), first)
                 ws[unsafe_offset=y + i] = first
         midpoint_field(prm, spec, ws, at)
-        ws[unsafe_offset=W_FACTORED] = oint[W](0)  # (the inverse below is of g, an undoing's of -g)
+        ws[unsafe_offset=W_FACTORED] = onum[W, 0.0]()  # (the inverse below is of g, an undoing's of -g)
         if not midpoint_inverted(prm, spec, ws, iw, g):
             return False
         for i in range(both):  # u = g A^-T l
-            var acc = oint[W](0)
+            var acc = onum[W, 0.0]()
             for k in range(both):
                 acc = ofma(ws[unsafe_offset=inv + k + i * both], ws[unsafe_offset=lam + k], acc)
             ws[unsafe_offset=res + i] = om(g, acc)
@@ -159,8 +161,8 @@ def _midpoint_back[W: DType, //](prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr
             ws[unsafe_offset=dir + 1 + n + i] = ws[unsafe_offset=res + i]
         _product(prm, spec, ws, hp(spec, HP_V), hp(spec, HP_AT_WORK))
         mech_zero(ws, dir + 1, both)
-        _added(ws, prod + 1, lam, both, oint[W](1))
-        _added(ws, prod + 1 + both, hp(spec, HP_AT_THETA), hp(spec, HP_K), oint[W](1))
+        _added(ws, prod + 1, lam, both, onum[W, 1.0]())
+        _added(ws, prod + 1 + both, hp(spec, HP_AT_THETA), hp(spec, HP_K), onum[W, 1.0]())
     return True
 
 
@@ -187,7 +189,7 @@ def mech_pull[IMPLICIT: Bool, W: DType = DType.float32](
         mech_zero(ws, hp(spec, HP_AT_DIR), 1 + both + k)
         comptime if not IMPLICIT:  # (what a part's plan does not write is read as 0: mechanics/words.mojo `hp_work`)
             mech_zero(ws, hp(spec, HP_AT_WORK), 4 * hp(spec, HP_SLOTS))
-        ws[unsafe_offset=W_PENDING] = oint[W](0)
+        ws[unsafe_offset=W_PENDING] = onum[W, 0.0]()
         iw[unsafe_offset=HI_HELD] = Int32(0)
         iw[unsafe_offset=HI_INTERVAL] = Int32(intervals - 1)
         iw[unsafe_offset=HI_INSIDE] = Int32(hp_steps(spec, intervals - 1)) if intervals > 0 else Int32(0)
@@ -212,12 +214,9 @@ def mech_pull[IMPLICIT: Bool, W: DType = DType.float32](
                 iw[unsafe_offset=HI_STATE] = Int32(HD_FAILED)
                 return
         else:
-            _split_back(flow, prm, spec, ws, iw, t, mech_time(prm, spec, interval, inside + 1), h, own, known)
+            _split_back(flow, prm, spec, ws, iw, t, mech_time(prm, spec, interval, inside + 1), h, own, known, inside == 0)
         if inside > 0:
             continue
-        if not ueq(ws[unsafe_offset=W_PENDING], oint[W](0)):  # (before another gradient enters)
-            _kick_back(prm, spec, ws, ws[unsafe_offset=W_PENDING])
-            ws[unsafe_offset=W_PENDING] = oint[W](0)
         for i in range(both):
             ws[unsafe_offset=lam + i] = oa(ws[unsafe_offset=lam + i], given[unsafe_offset=interval * both + i])
         interval -= 1
