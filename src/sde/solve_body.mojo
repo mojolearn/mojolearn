@@ -69,6 +69,17 @@ def _even(tick: Int, end: Int) -> Int:
 
 
 @always_inline
+def sd_planned_end[W: DType](begin: Int, goal: Int, steps: Int, inside: Int, tick: Int) -> Int:
+    """Where fixed step `inside` of the `steps` between the ticks `begin` and `goal` ends, of a path that stands at `tick` in it (module note)."""
+    comptime if W == DType.uint64:  # (the product of a count and 2^48 ticks: its quotient and its rest apart)
+        var each = (goal - begin) // steps
+        var end = begin + (inside + 1) * each + ((inside + 1) * ((goal - begin) - each * steps)) // steps
+        return end if inside + 1 == steps else _even(tick, end)
+    else:
+        return begin + ((inside + 1) * (goal - begin)) // steps
+
+
+@always_inline
 def _error[W: DType](prm: WPtr[W], ws: WPtr[W], P: SdPlace) -> Scalar[W]:
     """The halved step's distance from the undivided one, over the tolerance (module note)."""
     var total = Scalar[W](0)
@@ -169,14 +180,7 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
                 if tick + ticks < goal:
                     ticks = _even(tick, tick + ticks) - tick
         else:
-            var begin = tick_at[W](grid, segment)
-            var steps = sp(grid, tick_ints[W]() * (last + 1) + segment)
-            comptime if WIDE:  # (the product of a count and 2^48 ticks: its quotient and its rest apart)
-                var each = (goal - begin) // steps
-                var end = begin + (inside + 1) * each + ((inside + 1) * ((goal - begin) - each * steps)) // steps
-                ticks = (end if inside + 1 == steps else _even(tick, end)) - tick
-            else:
-                ticks = begin + ((inside + 1) * (goal - begin)) // steps - tick
+            ticks = sd_planned_end[W](tick_at[W](grid, segment), goal, sp(grid, tick_ints[W]() * (last + 1) + segment), inside, tick) - tick
         var halved = adaptive and ticks > 1
         if most_kept > 0 and Int(iw[unsafe_offset=IS_ROWS]) + 2 > most_kept + (0 if halved else 1):
             state = SD_FULL

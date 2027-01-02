@@ -1819,7 +1819,6 @@ refused in words. What is left:
 4. `fem.assemble_operator` in float64: a linear operator's stored numbers are float32 in every kind of it (`operators/words.mojo`,
    `held.mojo`, `steps.mojo`), so the float64 is the operators' first.
 5. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
-6. `sde.sdeint`'s jumps in float64 (`sde/jump_body.mojo`, `sde/jump_run.mojo`), refused in words today.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
