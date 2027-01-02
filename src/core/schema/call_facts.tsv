@@ -6583,6 +6583,63 @@ integrate.multiple_shooting	->njev	shape	[]	optimize/shooting_entry.mojo	fields.
 integrate.multiple_shooting	->status	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("status", status))
 integrate.multiple_shooting	->message	shape	[]	optimize/shooting_entry.mojo	fields.append(f5_text_field("message", texts, 0))
 integrate.multiple_shooting	->success	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_flag("success", status > 0))
+# ---- integrate, continuation and bifurcations (src/continuation, lane S18)
+integrate.continuation	y0	shape	[n] or [B,n]	continuation/ask.mojo	y0 is one state, (n,), or a state for each branch, (B, n); got shape
+integrate.continuation	args	shape	[k] or [B,k]	continuation/ask.mojo	args holds the numbers of fun after t and y, (k,), or a row of them for each branch, (B, k); got shape
+integrate.continuation	period	shape	[] or [B]	continuation/ask.mojo	period is one number, or one for each of the
+integrate.continuation	tangent0	shape	[n + 1] or [B,n + 1]	continuation/ask.mojo	full = self.tangent.rows(self.n + 1, self.batch,
+integrate.continuation	ds	exclusive_minimum	0	continuation/ask.mojo	s.step = _positive(f, CF_DS, String("ds"), where)
+integrate.continuation	dsmin	exclusive_minimum	0	continuation/ask.mojo	s.least = _positive(f, CF_LEAST, String("dsmin"), where)
+integrate.continuation	dsmax	exclusive_minimum	0	continuation/ask.mojo	s.most = _positive(f, CF_MOST, String("dsmax"), where)
+integrate.continuation	tol	exclusive_minimum	0	continuation/ask.mojo	var tol = _positive(f, CF_TOL, String("tol"), where)
+integrate.continuation	tol_stability	minimum	0	continuation/ask.mojo	tol_stability must be a finite number of at least 0, got
+integrate.continuation	tol_point	exclusive_minimum	0	continuation/ask.mojo	s.near = _positive(f, CF_NEAR, String("tol_point"), where)
+integrate.continuation	nev	minimum	1	continuation/large.mojo	nev must be at least 1, got
+integrate.continuation	gmres_rtol	exclusive_minimum	0	continuation/large.mojo	gmres_rtol must be between 0 and 1, got
+integrate.continuation	gmres_rtol	exclusive_maximum	1	continuation/large.mojo	gmres_rtol must be between 0 and 1, got
+integrate.continuation	gmres_restart	minimum	1	continuation/large.mojo	gmres_restart and gmres_maxiter must be at least 1, got
+integrate.continuation	gmres_maxiter	minimum	1	continuation/large.mojo	gmres_restart and gmres_maxiter must be at least 1, got
+integrate.continuation	max_steps	minimum	1	continuation/ask.mojo	max_steps must be at least 1, got
+integrate.continuation	max_corrections	minimum	1	continuation/ask.mojo	max_corrections must be at least 1, got
+integrate.continuation	direction	minimum	-1	continuation/ask.mojo	direction must be 1 or -1, got
+integrate.continuation	direction	maximum	1	continuation/ask.mojo	direction must be 1 or -1, got
+integrate.continuation	->y	shape	[=max_steps + 1,n] or [B,=max_steps + 1,n]	continuation/run.mojo	self._part(call, made, String("y"), starts, [self.points, n], 0, n)
+integrate.continuation	->parameter	shape	[=max_steps + 1] or [B,=max_steps + 1]	continuation/run.mojo	self._part(call, made, String("parameter"), starts, [self.points], size - 1, 1)
+integrate.continuation	->parameter2	shape	[=max_steps + 1] or [B,=max_steps + 1]	continuation/run.mojo	self._part(call, made, String("parameter2"), starts, [self.points], size - 1, 1)
+integrate.continuation	->period	shape	[=max_steps + 1] or [B,=max_steps + 1]	continuation/run.mojo	self._part(call, made, String("period"), starts, [self.points], n, 1)
+integrate.continuation	->tangent	shape	[=max_steps + 1,unknowns] or [B,=max_steps + 1,unknowns]	continuation/run.mojo	self._part(call, made, String("tangent"), starts, [self.points, size], size, size)
+integrate.continuation	->eigenvalues_real	shape	[=max_steps + 1,eigenvalues] or [B,=max_steps + 1,eigenvalues]	continuation/run.mojo	var re = made.ask(call, String("eigenvalues_real"), starts.shape([self.points, n]))
+integrate.continuation	->eigenvalues_imag	shape	[=max_steps + 1,eigenvalues] or [B,=max_steps + 1,eigenvalues]	continuation/run.mojo	var im = made.ask(call, String("eigenvalues_imag"), starts.shape([self.points, n]))
+integrate.continuation	->n_unstable	shape	[=max_steps + 1] or [B,=max_steps + 1]	continuation/run.mojo	var unstable = made.ask(call, String("n_unstable"), starts.shape([self.points]), True)
+integrate.continuation	->n_undecided	shape	[=max_steps + 1] or [B,=max_steps + 1]	continuation/run.mojo	var undecided = made.ask(call, String("n_undecided"), starts.shape([self.points]), True)
+integrate.continuation	->message	shape	[1]	continuation/large.mojo	made.fields.fields.append(field_text(String("message"), said))
+integrate.continuation	->length	shape	[branches]	continuation/run.mojo	made.ask(call, String("length"), [batch], True))
+integrate.continuation	->status	shape	[branches]	continuation/run.mojo	made.ask(call, String("status"), [batch], True))
+integrate.continuation	->point_kind	shape	[points]	continuation/found.mojo	made.fields.fields.append(field_text(String("point_kind"), self.names()))
+integrate.continuation	->point_branch	shape	[points]	continuation/found.mojo	made.fields.alloc_ints(branch, [self.count()], self.branch)
+integrate.continuation	->point_index	shape	[points]	continuation/found.mojo	made.fields.alloc_ints(place, [self.count()], self.place)
+integrate.continuation	->point_y	shape	[points,n]	continuation/found.mojo	made.ask(call, String("point_y"), [count, n]))
+integrate.continuation	->point_parameter	shape	[points]	continuation/found.mojo	made.ask(call, String("point_parameter"), [count]))
+integrate.continuation	->point_period	shape	[points]	continuation/found.mojo	made.ask(call, String("point_period"), [count]))
+integrate.continuation	->point_normal_form	shape	[points]	continuation/found.mojo	made.ask(call, String("point_normal_form"), [count]))
+integrate.continuation	->point_direction	shape	[points,n + 1]	continuation/found.mojo	made.ask(call, String("point_direction"), [count, n + 1]))
+integrate.continuation	->point_found	shape	[points]	continuation/found.mojo	made.ask(call, String("point_found"), [count], True))
+integrate.bifurcation_point	y0	shape	[n] or [B,n]	continuation/ask.mojo	y0 is one state, (n,), or a state for each branch, (B, n); got shape
+integrate.bifurcation_point	args	shape	[k] or [B,k]	continuation/ask.mojo	args holds the numbers of fun after t and y, (k,), or a row of them for each branch, (B, k); got shape
+integrate.bifurcation_point	period	shape	[] or [B]	continuation/ask.mojo	period is one number, or one for each of the
+integrate.bifurcation_point	tol	exclusive_minimum	0	continuation/run.mojo	tol must be between 0 and 1, got
+integrate.bifurcation_point	tol	exclusive_maximum	1	continuation/run.mojo	tol must be between 0 and 1, got
+integrate.bifurcation_point	max_corrections	minimum	1	continuation/run.mojo	max_corrections must be at least 1, got
+integrate.bifurcation_point	->y	shape	[n] or [B,n]	continuation/run.mojo	made.ask(call, String("y"), starts.shape([n])))
+integrate.bifurcation_point	->parameter	shape	[] or [B]	continuation/run.mojo	made.ask(call, String("parameter"), starts.shape(List[Int]())))
+integrate.bifurcation_point	->normal_form	shape	[] or [B]	continuation/run.mojo	made.ask(call, String("normal_form"), starts.shape(List[Int]())))
+integrate.bifurcation_point	->vector	shape	[n] or [B,n]	continuation/run.mojo	made.ask(call, String("vector"), starts.shape([n])))
+integrate.bifurcation_point	->dy	shape	[n,k] or [B,n,k]	continuation/run.mojo	made.ask(call, String("dy"), starts.shape([n, k])))
+integrate.bifurcation_point	->dparameter	shape	[k] or [B,k]	continuation/run.mojo	made.ask(call, String("dparameter"), starts.shape([k])))
+integrate.bifurcation_point	->found	shape	[] or [B]	continuation/run.mojo	made.ask(call, String("found"), starts.shape(List[Int]()), True))
+integrate.bifurcation_point	->period	shape	[] or [B]	continuation/run.mojo	made.ask(call, String("period"), starts.shape(List[Int]())))
+integrate.bifurcation_point	->vector_imag	shape	[n] or [B,n]	continuation/run.mojo	made.ask(call, String("vector_imag"), starts.shape([n])))
+integrate.bifurcation_point	->dperiod	shape	[k] or [B,k]	continuation/run.mojo	made.ask(call, String("dperiod"), starts.shape([k])))
 integrate.odeint	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.odeint	tcrit	shape	[places] or []	optimize/ivp_fn_entry.mojo	: tcrit must be 1-dimensional, got shape
 integrate.odeint	mxstep	minimum	0	optimize/ivp_fn_entry.mojo	: mxstep must be in [0, 16777216] and hmin at least 0

@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_step.mojo b/continuation/cells_step.mojo
+--- a/continuation/cells_step.mojo
++++ b/continuation/cells_step.mojo
+@@ -498,3 +498,3 @@
+         return
+-    row[unsafe_offset=s + CS_PHASE] = UInt64(CP_RUN)
++    row[unsafe_offset=s + CS_PHASE] = UInt64(CP_DONE)  # SABOTAGE (s18-place-at-middle)
+     _cut_at(row, l, _false_position(row, l), m)

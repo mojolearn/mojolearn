@@ -1,0 +1,8 @@
+{
+  "title": "Find where a steady state starts to oscillate, and follow the oscillation",
+  "keywords": ["bifurcation", "continuation", "hopf", "periodic orbit", "floquet", "stability", "tipping point", "brusselator", "scientific machine learning"],
+  "operations": ["integrate.continuation", "integrate.bifurcation_point", "integrate.solve_ivp", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the Hopf point at b = 2 within 1e-6, its slope in a 2 within 1e-4, and an orbit that solve_ivp brings back within 0.01",
+  "languages": ["python"]
+}

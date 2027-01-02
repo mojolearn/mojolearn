@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_form.mojo b/continuation/cells_form.mojo
+--- a/continuation/cells_form.mojo
++++ b/continuation/cells_form.mojo
+@@ -154,3 +154,3 @@
+         for k in range(4):  # small-loop(p^H C(q, q, q~))
+-            sum = dadd(sum, w[unsafe_offset=h + EH_THIRDS * n + k])
++            sum = D64_ZERO  # SABOTAGE (s18-third-derivative-dropped)
+         var slow = dadd(ct_dot(w, pr, w, h + EH_R_MEAN * n, n), ct_dot(w, pi, w, h + EH_I_MEAN * n, n))

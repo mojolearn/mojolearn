@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_step.mojo b/continuation/cells_step.mojo
+--- a/continuation/cells_step.mojo
++++ b/continuation/cells_step.mojo
+@@ -292,3 +292,3 @@
+     var ahead = dmul(p[unsafe_offset=CH_DIRECTION], last) if phase == CP_START else along
+-    if dlt(ahead, D64_ZERO):
++    if deq(ahead, D64_INF):  # SABOTAGE (s18-tangent-sign-unread)
+         m.span = dneg(m.span)

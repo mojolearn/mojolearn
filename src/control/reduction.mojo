@@ -8,7 +8,8 @@ balanced form asks.
 
 WHAT COMES HOME: a step's singular values, a number an input at most: they say how many columns there are. The matrices stay where they lie. SERIAL BY
 NATURE in the steps, at most one a state; what a step does is matrix products and one decomposition. No state."""
-from control.linear_run import LibraryCall, LinearRun
+from control.linear_run import LinearRun
+from core.library_call import LibraryCall
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SchemaValue
 
 comptime REACHED_ALL = -1   # every state: the system keeps its own coordinates

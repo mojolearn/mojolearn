@@ -291,6 +291,8 @@ from recsys.function_rows_recsys import fn_recsys_route_serves, fn_recsys_route,
 from streaming.function_rows_streaming import fn_streaming_route_serves, fn_streaming_route, FN_STREAMING_ROUTE_TABLES
 # lane S3: the ensemble Kalman methods (assimilation/ensemble_fn_entry.mojo; the unit assimilation serves them and holds nothing else)
 from assimilation.function_rows_ensemble import fn_ensemble_route_serves, fn_ensemble_route, FN_ENSEMBLE_ROUTE_TABLES
+# lane S18: integrate's continuation (continuation/continuation_entry.mojo; the unit continuation serves it and holds nothing else)
+from continuation.function_rows_continuation import fn_continuation_route_serves, fn_continuation_route, FN_CONTINUATION_ROUTE_TABLES
 # lane S15: pde's flows (flow/flow_entry.mojo; the unit flow serves them and holds nothing else)
 from flow.function_rows_flow import fn_flow_route_serves, fn_flow_route, FN_FLOW_ROUTE_TABLES
 # lane S9: the method of lines (mol/mol_entry.mojo; the unit mol serves it and holds nothing else)
@@ -548,6 +550,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_moo_route(table)
     if fn_ensemble_route_serves(table):  # lane S3
         return fn_ensemble_route(table)
+    if fn_continuation_route_serves(table):  # lane S18
+        return fn_continuation_route(table)
     if fn_flow_route_serves(table):  # lane S15
         return fn_flow_route(table)
     if fn_mol_route_serves(table):  # lane S9
@@ -569,6 +573,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_BAYESOPT_ROUTE_TABLES
         + ", " + FN_PCE_ROUTE_TABLES + ", " + FN_RL_ROUTE_TABLES
         + ", " + FN_MOO_ROUTE_TABLES + ", " + FN_ENSEMBLE_ROUTE_TABLES + ", " + FN_EQUATIONS_ROUTE_TABLES + ", " + FN_FLOW_ROUTE_TABLES
+        + ", " + FN_CONTINUATION_ROUTE_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES
         + ", " + FN_TAILS_LAST_ROUTE_TABLES + ", " + FN_STATS_DIST_ROUTE_TABLES + ", " + FN_DIST_FURTHER_ROUTE_TABLES

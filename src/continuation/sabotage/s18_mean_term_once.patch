@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_form.mojo b/continuation/cells_form.mojo
+--- a/continuation/cells_form.mojo
++++ b/continuation/cells_form.mojo
+@@ -156,3 +156,3 @@
+         var slow = dadd(ct_dot(w, pr, w, h + EH_R_MEAN * n, n), ct_dot(w, pi, w, h + EH_I_MEAN * n, n))
+-        sum = dsub(sum, dmul(D64_TWO, slow))
++        sum = dsub(sum, slow)  # SABOTAGE (s18-mean-term-once)
+         # B(q~, h) = B(qr, hr) + B(qi, hi) + i (B(qr, hi) - B(qi, hr))

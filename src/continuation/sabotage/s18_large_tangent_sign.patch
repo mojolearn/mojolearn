@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_large.mojo b/continuation/cells_large.mojo
+--- a/continuation/cells_large.mojo
++++ b/continuation/cells_large.mojo
+@@ -182,3 +182,3 @@
+     d0[unsafe_offset=i] = dneg(dadd(ct_half(b, i), dmul(step, ct_half(c, i))))
+-    d0[unsafe_offset=n + 1 + i] = dneg(ddiv(ct_half(c, i), lean))
++    d0[unsafe_offset=n + 1 + i] = ddiv(ct_half(c, i), lean)  # SABOTAGE (s18-large-tangent-sign)
+

@@ -119,3 +119,5 @@ fem.evaluate
 fem.evaluate_vjp
 fem.read_mesh
 fem.write_mesh
+integrate.continuation
+integrate.bifurcation_point

@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_large.mojo b/continuation/cells_large.mojo
+--- a/continuation/cells_large.mojo
++++ b/continuation/cells_large.mojo
+@@ -227,3 +227,3 @@
+         most = dmax(most, a[unsafe_offset=4 * k])
+-        square = dadd(square, a[unsafe_offset=4 * k + 1])
++        square = a[unsafe_offset=1]  # SABOTAGE (s18a-runs-unread)
+         along = dadd(along, a[unsafe_offset=4 * k + 2])

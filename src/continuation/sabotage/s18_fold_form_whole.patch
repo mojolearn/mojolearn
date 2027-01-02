@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_form.mojo b/continuation/cells_form.mojo
+--- a/continuation/cells_form.mojo
++++ b/continuation/cells_form.mojo
+@@ -149,3 +149,3 @@
+     comptime if KIND == CK_FOLD:
+-        dst[unsafe_offset=0] = dmul(D64_HALF, ct_dot(w, pr, w, h + EH_RR * n, n))
++        dst[unsafe_offset=0] = ct_dot(w, pr, w, h + EH_RR * n, n)  # SABOTAGE (s18-fold-form-whole)
+     else:
