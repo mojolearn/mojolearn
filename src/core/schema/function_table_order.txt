@@ -51,9 +51,6 @@ mechanics.lagrangian_nn_fit
 mechanics.lagrangian_nn_fit_vjp
 mechanics.lagrangian_nn_predict
 mechanics.lagrangian_nn_predict_vjp
-kinetics.network_structure
-kinetics.network_program
-kinetics.simulate_network
 sindy.refine_model
 sindy.refine_model_vjp
 integrate.universal_equation
@@ -77,3 +74,6 @@ integrate.system_compile
 integrate.system_program
 integrate.system_names
 integrate.system_jac_sparsity
+kinetics.network_structure
+kinetics.network_program
+kinetics.simulate_network
