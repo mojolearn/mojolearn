@@ -90,6 +90,10 @@
 #   1 _views (reshapes)        first: it reads the captured nodes' own words
 #   2 _views (axis orders)     yield: after 1 (a reshape between two permutations is gone)
 #   3 _fold_scales (`fast`)    must precede 4: it marks the scales it leaves unread `removable`, which 4 drops
+#   3b _fold_numbers           (lane w1453) must precede 4, for the same reason: it writes an operation of constants as
+#                              its answer IN PLACE (the node count and every place are kept) and marks the constants it
+#                              read `removable`. Yield: after 3 (a `fast` build's folded scale of a constant is then one
+#                              constant) and before 6 (equal answers are one node)
 #   4 _prune                   must follow 1 to 3 and precede every pass that counts readers: `removable` is by node
 #                              of the description 1 to 3 read (the list is indexed by it), and a dead view counted as
 #                              a reader would bar 5, 7 and 9, which ask "read by this node alone"
@@ -215,6 +219,7 @@ from autograd.rankn import RN_MAX_COUNT, RN_MAX_RANK
 from autograd.program_inference_metadata import ProgramOptimization, ProgramPlan, SlotPlacement
 from autograd.program_replay_metadata import PreparedProgramReplay
 from autograd.program_tools import _node_key, _same_node
+from autograd.number_fold import numbers_folded  # lane w1453: the fold of an operation of constants (a leaf)
 from autograd.op_declared import (
     op_declares, op_is_view, op_lifetime, OPD_REPEATABLE, OPD_SHAPE_WORDS, OPD_EXPANDS, OPD_WORD_MAP, OPC_TRANSPOSE,
     OPC_RESHAPE, OPC_RESHAPE_N, OPC_PERMUTE, OPL_UNDECLARED, OPL_OWN, OPL_SHARES,
@@ -389,6 +394,22 @@ comptime GRAPH_CHAIN_BACKWARD = GRAPH_CHAIN_FUSION and not is_defined["MOJOLEARN
 #: here and in the session (autograd/chain_api.mojo CHAIN_FOLD reads the same define and states the reasoning). Without
 #: the kernels the node's steps run, the reduction among them as the operation it was.
 comptime GRAPH_CHAIN_FOLD = GRAPH_CHAIN_FUSION and not is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD_OFF"]()
+# lane w1453 (Fable, 2027-01-02; lane S13a's task 3): AN OPERATION OF CONSTANTS IS ITS ANSWER (`_fold_numbers`;
+# autograd/number_fold.mojo holds the rule and its proof in full). THE DEFAULT IN EVERY BUILD, BY JUDGMENT (AGENTS.md
+# "Fable judges the optimizer's switches"; no A/B owed); -D MOJOLEARN_GRAPH_NUMBER_FOLD_OFF=1 ends it. THE REASONING:
+#   (1) IT REMOVES WORK ONLY. Each folded node was one launch (an elementwise kernel over its constants, and the fills of
+#       the constants nothing else reads) and is one fill. No node is added and none moves.
+#   (2) THE WORDS ARE THE RUN'S OWN. What is folded is one IEEE-754 operation of two float32 numbers (add, subtract,
+#       multiply, divide, a scale), the choice of one of two numbers that differ (minimum, maximum), or a sign cleared or
+#       a negative number made 0 (abs, relu): each has ONE answer, which every vendor's kernel, the host column and the
+#       host's own arithmetic write. Nothing whose word is a kernel's own body (exp, log, a power, ...) is folded, nothing
+#       that is no number, and no tie of zeros: so `identical` takes the pass, on every column together.
+#   (3) IT KEEPS OFF what the other structural passes keep off (`_held_values`: a value an operation may write in place,
+#       and in a training step a value a gradient may flow through), and a constant it read goes only where nothing
+#       else reads it (`_prune`).
+# Its native check: src/checks/native_tests/asked_gradients.mojo `_numbers_fold` (the decisions by hand, the number
+# beside a word, a tie of zeros, a kept-off value).
+comptime GRAPH_NUMBER_FOLD = not is_defined["MOJOLEARN_GRAPH_NUMBER_FOLD_OFF"]()
 
 
 def _header(p: OpsProgram) -> OpsProgram:
@@ -1738,6 +1759,22 @@ def _fold_scales(mut plan: ProgramOptimization, mut removable: List[Bool], train
     return
 
 
+def _fold_numbers(mut plan: ProgramOptimization, mut removable: List[Bool], trainable: List[Bool]):
+    """An operation of constants as its answer (lane w1453; GRAPH_NUMBER_FOLD above; autograd/number_fold.mojo
+    `numbers_folded`): the dispatch. Before `_prune`, which removes the constants it leaves unread. The node count and
+    every node's place are kept, so `removable` and the plan's sources hold. A plan in which nothing folds is not
+    rebuilt and records nothing."""
+    comptime if GRAPH_NUMBER_FOLD:
+        var p = plan.program.copy()
+        var held = _held_values(p, trainable, _through_gradients())
+        var before = p.n_nodes()
+        var changed = numbers_folded(p, held, removable)
+        if changed > 0:
+            plan.program = p^
+            plan.record("number_fold", before, changed)
+    return
+
+
 def _half_products(mut plan: ProgramOptimization, trainable: List[Bool]):
     """`fast` alone, behind its define (autograd/program_optimize_fast.mojo `fast_half_products`: products that may read
     their operands in half precision are marked). The dispatch only: no `identical` build compiles a statement of this
@@ -2232,6 +2269,7 @@ def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
     _views(plan, removable, True, trainable)
     _views(plan, removable, False, trainable)
     _fold_scales(plan, removable, trainable)
+    _fold_numbers(plan, removable, trainable)  # (lane w1453: row 3b of THE ORDER OF THE PASSES)
     _prune(plan, removable)
     _hoist_word_maps(plan, trainable)
     _duplicates(plan, trainable)
@@ -2253,11 +2291,13 @@ def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
 #: PASSES), and whether THIS build runs each when `_passes` runs: one exported fact a pass, read from the pass's own
 #: switch, so a report names no switch itself. (Where `_passes` runs at all is autograd/program_kept.mojo's:
 #: GRAPH_DEFAULT_PASSES for a default run and a fit's step; `optimize=True` always.)
-comptime GRAPH_PASS_COUNT = 9
+comptime GRAPH_PASS_COUNT = 10
 
 
 def graph_pass_name(which: Int) -> String:
-    """The name pass `which` (0 .. GRAPH_PASS_COUNT - 1, in the passes' order) records for itself."""
+    """The name pass `which` (0 .. GRAPH_PASS_COUNT - 1, in the passes' order) records for itself. (Lane w1453: the
+    fold of numbers is the last NUMBER, 9, though it runs between 2 and 3: the nine before it keep the numbers they
+    had.)"""
     if which == 0:
         return String("explicit_reshape_chain")
     if which == 1:
@@ -2274,6 +2314,8 @@ def graph_pass_name(which: Int) -> String:
         return String("linear_fusion")
     if which == 7:
         return String("fast_half_products")
+    if which == 9:
+        return String("number_fold")
     return String("elementwise_chain_fusion")
 
 
@@ -2297,6 +2339,8 @@ def graph_pass_on(which: Int) -> Bool:
         return GRAPH_FUSE_LINEAR
     if which == 8:
         return GRAPH_CHAIN_FUSION
+    if which == 9:
+        return GRAPH_NUMBER_FOLD
     return which >= 0 and which < GRAPH_PASS_COUNT
 
 
