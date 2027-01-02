@@ -37,3 +37,8 @@ neuralops.pino_evaluate
 neuralops.pino_evaluate_backward
 pde.method_of_lines
 pde.method_of_lines_sparsity
+coupling.transfer_matrix
+coupling.transfer_matrix_vjp
+coupling.coupled_program
+coupling.solve_coupled
+coupling.solve_coupled_vjp

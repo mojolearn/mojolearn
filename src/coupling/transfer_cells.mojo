@@ -315,7 +315,7 @@ def _clip(i: StepInt32s, u: StepUInt64s, s: Int, target: Int, source: Int, room:
                         var x = u.load(work + 3 * from_ + a)
                         u.store(piece + 3 * k + a, dadd(x, dmul(share, dsub(u.load(work + 3 * toward + a), x))))
                     if k < d:
-                        if (path >> k) & 1 == 1:
+                        if ((path >> k) & 1) == 1:
                             cut += 1
                         else:
                             corner += 1

@@ -7114,3 +7114,48 @@ pde.method_of_lines_sparsity	->indptr	shape	[unknowns + 1]	mol/mol_entry.mojo	f5
 pde.method_of_lines_sparsity	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.
 pde.method_of_lines_sparsity	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.
 pde.method_of_lines_sparsity	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.
+# ---- coupling: a mesh of v vertices and e cells in d coordinates, m points beside it; n numbers of both states, k of args, a batch's axis in front
+coupling.transfer_matrix*	points	shape	[v,d] or [v]	coupling/transfer.mojo	 holds a point a row, of one, two or three coordinates, got shape
+coupling.transfer_matrix*	to_points	shape	[m,d] or [m]	coupling/transfer.mojo	 holds a point a row, of one, two or three coordinates, got shape
+coupling.transfer_matrix*	cells	shape	[e,d + 1]	coupling/transfer.mojo	 vertices a row, the cells being
+coupling.transfer_matrix	to_cells	shape	[f,d + 1]	coupling/transfer.mojo	 vertices a row, the cells being
+coupling.transfer_matrix	->shape	shape	[2]	coupling/transfer.mojo	var shape: List[Int64] = [Int64(r.targets), Int64(r.vertices)]
+coupling.transfer_matrix	->nnz	shape	[]	coupling/transfer.mojo	field_i64("nnz", made.numbers())
+coupling.transfer_matrix	->data	shape	[stored]	coupling/transfer.mojo	data_field(made, FN_F32, "data")
+coupling.transfer_matrix	->indices	shape	[stored]	coupling/transfer.mojo	place_field(made, LP_INDICES, "indices")
+coupling.transfer_matrix	->indptr	shape	[m + 1]	coupling/transfer.mojo	place_field(made, LP_INDPTR, "indptr")
+coupling.transfer_matrix	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/coupling.json	Not of a csr matrix.
+coupling.transfer_matrix	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/coupling.json	Not of a csr matrix.
+coupling.transfer_matrix	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/coupling.json	Not of a csr matrix.
+coupling.transfer_matrix_vjp	grad	shape	[stored]	coupling/transfer.mojo	grad holds one number for each of the
+coupling.transfer_matrix_vjp	->points	shape_of	points	coupling/transfer.mojo	_Mesh(a, q, A_POINTS).shape, FN_F32, "points")
+coupling.transfer_matrix_vjp	->to_points	shape_of	to_points	coupling/transfer.mojo	_Mesh(a, q, A_TO_POINTS).shape, FN_F32, "to_points")
+coupling.coupled_program	n_first	minimum	1	coupling/ask.mojo	n_first and n_second are the counts of the two states' numbers, at least 1
+coupling.coupled_program	n_second	minimum	1	coupling/ask.mojo	n_first and n_second are the counts of the two states' numbers, at least 1
+coupling.coupled_program	n_args	minimum	0	coupling/ask.mojo	n_args must not be negative
+coupling.coupled_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+coupling.coupled_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+coupling.coupled_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+coupling.solve_coupled*	y0	shape	[n] or [B,n]	coupling/ask.mojo	y0 holds the two states one behind the other, (n,), or a row for each member of a batch, got shape
+coupling.solve_coupled*	t	shape	[w]	coupling/ask.mojo	t holds the times at which the participants exchange, the first that of y0: at least two, got shape
+coupling.solve_coupled*	args	shape	[k] or [B,k]	coupling/ask.mojo	args holds the numbers of the programs' last inputs, (k,), or a row for each member of a batch, got shape
+coupling.solve_coupled*	read0	shape	[r] or [B,r]	coupling/ask.mojo	read0 holds what the two participants read at the first time,
+coupling.solve_coupled*	n_first	minimum	1	coupling/ask.mojo	n_first is the count of the first participant's numbers in y0, from 1 to
+coupling.solve_coupled*	relaxation	exclusive_minimum	0	coupling/ask.mojo	relaxation is above 0 and at most 1
+coupling.solve_coupled*	relaxation	maximum	1	coupling/ask.mojo	relaxation is above 0 and at most 1
+coupling.solve_coupled*	rtol	minimum	0	coupling/ask.mojo	rtol and atol must be finite and not negative
+coupling.solve_coupled*	atol	minimum	0	coupling/ask.mojo	rtol and atol must be finite and not negative
+coupling.solve_coupled*	max_iter	minimum	1	coupling/ask.mojo	max_iter must be at least 1
+coupling.solve_coupled*	history	minimum	1	coupling/ask.mojo	history is from 1 to
+coupling.solve_coupled*	history	maximum	8	coupling/words.mojo	comptime MOST_HISTORY = 8
+coupling.solve_coupled	->y	rule	(y0[:-1] or args[:-1] or read0[:-1] or []) + [y0[-1], t[0]]	coupling/solve.mojo	made.put(col, String("y"), _shape(ask, ask.n, times), path.y_words * times, y_columns)
+coupling.solve_coupled	->interface	undecided	a number for each that the programs read, by the times of t, a batch before them: the programs say how many	coupling/solve.mojo	made.put(col, String("interface"), _shape(ask, ask.reads, times), path.read_words * times, read_columns)
+coupling.solve_coupled	->iterations	undecided	one a window, one less than the times of t, a batch before them	coupling/solve.mojo	f5_field("iterations", MEMBER_I32, shape, False)
+coupling.solve_coupled	->converged	undecided	one a window, one less than the times of t, a batch before them	coupling/solve.mojo	f5_field("converged", MEMBER_U8, shape, False)
+coupling.solve_coupled_vjp	grad_y	must	grad_y == (y0[:-1] or args[:-1] or read0[:-1] or []) + [y0[-1], t[0]]	coupling/coupling_entry.mojo	 has the shape of solve_coupled's
+coupling.solve_coupled_vjp	grad_interface	undecided	the shape of solve_coupled's interface, whose numbers the programs say	coupling/coupling_entry.mojo	 has the shape of solve_coupled's
+coupling.solve_coupled_vjp	->grad_y0	shape_of	y0	coupling/solve.mojo	String("grad_y0"), ask.y0, ask, ask.n, lam_y)
+coupling.solve_coupled_vjp	->grad_args	shape_of	args	coupling/solve.mojo	String("grad_args"), ask.args, ask, ask.args_count, args_total)
+coupling.solve_coupled_vjp	->grad_read0	shape_of	read0	coupling/solve.mojo	String("grad_read0"), ask.read0, ask, ask.reads, lam_r)
+coupling.solve_coupled_vjp	->grad_to_first	undecided	the numbers that to_first stores, one axis, none without transfer_gradients	coupling/solve.mojo	String("grad_to_first"), List[Int](length=1, fill=len(ask.to_first.val))
+coupling.solve_coupled_vjp	->grad_to_second	undecided	the numbers that to_second stores, one axis, none without transfer_gradients	coupling/solve.mojo	String("grad_to_second"), List[Int](length=1, fill=len(ask.to_second.val))

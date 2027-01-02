@@ -1,0 +1,8 @@
+diff --git a/coupling/window.mojo b/coupling/window.mojo
+--- a/coupling/window.mojo
++++ b/coupling/window.mojo
+@@ -178,3 +178,3 @@
+         var early = Float64(j) / Float64(m.count) if self.linear else 1.0
+-        var late = Float64(j + 1) / Float64(m.count) if self.linear else 1.0
++        var late = Float64(j) / Float64(m.count) if self.linear else 1.0  # SABOTAGE s16-line-unread
+         return Substep(Float32(t + width * m.first + Float64(j) * h), Float32(h), Float32(early), Float32(late))

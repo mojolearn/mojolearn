@@ -284,8 +284,8 @@ struct Settle(StiffCell):
             var h = _dot(w, g, u, field, 2 * have + 1)
             finite = finite and dlt(r, D64_INF) and dlt(h, D64_INF)
             settled = settled and dle(r, dmax(dmul(atol, atol), dmul(dmul(rtol, rtol), h)))
-            if g.i4 == 0:
-                block[unsafe_offset=WEIGHT_AT + field] = ddiv(D64_ONE, r) if dgt(r, D64_ZERO) else D64_ZERO
+            if g.i4 == 0:  # (in units of what the field answers, as the verdict is; the residual may be 0 in one field and not stay so)
+                block[unsafe_offset=WEIGHT_AT + field] = ddiv(D64_ONE, h) if dgt(h, D64_ZERO) else D64_ONE
         if not finite:
             a[unsafe_offset=2 * u] = Float32(2)
             return

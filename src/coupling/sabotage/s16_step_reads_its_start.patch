@@ -1,0 +1,12 @@
+diff --git a/coupling/record.mojo b/coupling/record.mojo
+--- a/coupling/record.mojo
++++ b/coupling/record.mojo
+@@ -155,7 +155,7 @@
+     var inside = _Inside(p, w)
+     var what = p.where + ": a substep of " + p.name
+     if p.kind == KIND_STEP:
+-        var values = inside.fed(p, w, s.t, s.h, s.u, s.end, s.args)
++        var values = inside.fed(p, w, s.t, s.h, s.u, s.start, s.args)  # SABOTAGE s16-step-reads-its-start
+         var made = inside.answer(p, w, values)
+         if full or p.writes == 0:
+             return w.finished(made, p.n + p.writes, what^)
