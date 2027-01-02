@@ -617,6 +617,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "linprog",
                                         # lane S9: the method of lines
                                         "mol",
+                                        # lane S16: coupled problems
+                                        "coupling",
                                         # lane S11: solve_ivp's sparse and matrix-free integrations
                                         "stiff"}
     callees = tiers.seam_callees(m)

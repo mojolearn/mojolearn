@@ -46,8 +46,9 @@ comptime I_TRANSFER = 133  # transfer_matrix' method
 comptime I_LUMPED = 134
 comptime I_OUTSIDE = 135
 comptime I_TRANSFER_GRADIENTS = 136
-comptime I_READS_SPLIT = 137
-comptime COUPLING_INTS = 138
+comptime I_JOINED_SECOND = 137  # coupled_program's n_second and n_args
+comptime I_JOINED_ARGS = 138
+comptime COUPLING_INTS = 139
 
 comptime F_RELAXATION = 0
 comptime F_RTOL = 1

@@ -142,6 +142,14 @@ struct StoredPulled(StiffCell):
         a[unsafe_offset=u] = dto_f32(acc)
 
 
+struct ColumnAdded(StiffCell):
+    """a gains number i1 of the i0 that each of its numbers has in b: one time of numbers whose times stand together."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        a[unsafe_offset=u] = pk_a(a[unsafe_offset=u], b[unsafe_offset=u * g.i0 + g.i1])
+
+
 struct MembersAdded(StiffCell):
     """Number u of a gains the sum over the i0 members, ascending, of their number u in b, n a member."""
 
