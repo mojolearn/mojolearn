@@ -5,7 +5,7 @@
   "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST.",
   "functions": [
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "A random correlation matrix with given eigenvalues (scipy.stats.random_correlation.rvs), float64: a matrix with these eigenvalues and random orthogonal axes, turned to a unit diagonal by Davies and Higham's rotations. The axes come from the counter-based stream random_state seeds. One seed gives the same matrix on every device (it is not NumPy's). Example: stats.random_correlation.rvs([1.5, 0.5], random_state=0) is [[1, -0.5], [-0.5, 1]].",
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "signature": ["eigs", "random_state", "tol", "diag_tol", "*", "device"],

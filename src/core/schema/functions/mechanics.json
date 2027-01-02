@@ -79,7 +79,7 @@
       "conformance": {"refusal": {"param": "adjoint", "kind": "str", "value": "continuous", "text": "ValueError: mojolearn.mechanics: adjoint 'continuous' is not available: use 'discrete' or 'reversible'"}, "verify_none": "Its energy is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/mechanics_s6.json reach it through a recorded solve and call it."}
     },
     {
-      "name": "hamiltonian_nn_init",
+      "name": "hamiltonian_nn_init", "unseeded": "fixed",
       "doc": "The first weights of a HamiltonianNN, one run of numbers: for each network its first layer, its bias, the further layers with theirs, and the last layer, which has no bias, for an energy is known up to a constant. Each is uniform in (-w, w), w = 1 / sqrt(the inputs of its layer), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. losses is empty: no step has been taken.",
       "signature": ["dimension", "hidden_width", "*", "hidden_layers", "separable", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 5},
@@ -171,7 +171,7 @@
       "conformance": {"refusal": {"param": "adjoint", "kind": "str", "value": "continuous", "text": "ValueError: mojolearn.mechanics: adjoint 'continuous' is not available: use 'discrete' or 'reversible'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json reach it through a recorded program."}
     },
     {
-      "name": "lagrangian_nn_init",
+      "name": "lagrangian_nn_init", "unseeded": "fixed",
       "doc": "The first weights of a LagrangianNN, one run of numbers, drawn as hamiltonian_nn_init's. losses is empty: no step has been taken.",
       "signature": ["dimension", "hidden_width", "*", "hidden_layers", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 10},

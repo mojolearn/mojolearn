@@ -171,7 +171,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
     },
     {
-      "name": "density_rvs", "entry": {"operation": 18}, "device_answers": {"int": 62},
+      "name": "density_rvs", "unseeded": "fixed", "entry": {"operation": 18}, "device_answers": {"int": 62},
       "doc": "Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).",
       "signature": ["density", "args", "loc", "scale", "size", "random_state", "a", "b", "xtol", "*", "device"], "aux_counts": [{"address": 6, "count": {"int": 77}}], "arrays": ["args", "loc", "scale"],
       "params": ["density",

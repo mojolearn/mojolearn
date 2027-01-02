@@ -37,7 +37,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
     },
     {
-      "name": "cdf",
+      "name": "cdf", "unseeded": "fixed",
       "doc": "Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over a randomly shifted lattice, 65,536 points and then twice as many until three standard errors of the shifts' means are within abseps or releps times the answer, or maxpts are used; the shifts come from rng, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the covariance's support. At most 256 dimensions. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.",
       "signature": ["x", "mean", "cov", "allow_singular", "maxpts", "abseps", "releps", "*", "lower_limit", "rng", "device"],
       "entry": {"operation": 2},
@@ -53,7 +53,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability of each box."}]
     },
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random draws from the multivariate normal distribution (scipy.stats.multivariate_normal.rvs), float64: the mean plus the covariance's Cholesky factor times standard normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_normal.rvs([0, 0], [[1, 0], [0, 1]], size=3, random_state=0) gives three points.",
       "signature": ["mean", "cov", "size", "random_state", "*", "device"],
       "entry": {"operation": 3}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["mean", "cov"],

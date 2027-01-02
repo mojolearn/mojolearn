@@ -71,7 +71,7 @@
       ]
     },
     {
-      "name": "expected_information_gain",
+      "name": "expected_information_gain", "unseeded": "fixed",
       "doc": "How much each of several designs of an experiment is expected to tell about a model's parameters, before it is run: the expected information gain of Bayesian experimental design, in nats, by nested Monte Carlo. Nothing is taken to be linear. Draw samples of the parameters from their prior, let the model predict what each design would observe at each of them, Y (sensitivity.evaluate runs a saved program at every pair; any simulator will do), and say the errors' sigma. At each sample num_draws observations with errors are made, and each asks how much more likely its own sample makes it than the samples do on average. Returns a dict of two bounds for each design. lower counts the sample itself among those, the prior contrastive estimate (PCE; Foster and others 2020): it is the information about which of the samples is the true one; its mean is under the gain of the prior they were drawn from and it is at most log(samples), so one near that asks for more samples. upper leaves the sample out, the nested Monte Carlo estimate (NMC; Ryan 2003, Rainforth and others 2018), and its mean is above. Between the two means lies the answer, and with more samples they meet. Both take every other sample as the inner ones of each, so no model is run again for them. With log_weights the samples stand for the weighted distribution, and the bounds hold as the samples grow many. Every design takes the same draws of the errors, so their differences are the designs' own. One measurement after another: give as log_weights the log-likelihood of what was observed so far at each sample, and the gains are those of the next one, given what is known. All the designs, samples and draws are taken in one pass across the device, in float64; the work is designs x num_draws x samples^2 x observations. In a recording mojolearn.ops Session lower and upper carry gradients to Y, sigma and log_weights, so a design's own numbers can be optimized through the model. Arrays on a GPU are read where they lie, and the answers stay there. Example: of two samples that a design tells apart without doubt, Y = [[0, 1000]], lower is log 2 = 0.6931, and of two it can not tell apart, Y = [[0, 0]], it is 0.",
       "signature": ["Y", "sigma", "log_weights", "num_draws", "seed", "*", "device"],
       "keywords": ["bayesian-experimental-design", "expected-information-gain", "mutual-information", "nested-monte-carlo", "prior-contrastive-estimation", "sequential-design", "active-learning"],
@@ -85,7 +85,7 @@
       ]
     },
     {
-      "name": "expected_information_gain_backward",
+      "name": "expected_information_gain_backward", "unseeded": "fixed",
       "doc": "The gradient in Y, sigma and log_weights of a number whose gradient in expected_information_gain's answer is grad, for the same draws of the errors: what a recorded expected_information_gain gives in a mojolearn.ops Session, for a program that writes its own backward. Give the num_draws and the seed of the gain itself. Returns a dict: grad_Y, of Y's shape, and grad_sigma and grad_log_weights where sigma and log_weights are given. Arrays on a GPU are read where they lie, and the answers stay there. Example: where all the samples move together nothing is learned, so grad_Y sums to 0 over the samples of each design.",
       "signature": ["Y", "grad", "sigma", "log_weights", "num_draws", "seed", "bound", "*", "device"],
       "python_result": "dict",

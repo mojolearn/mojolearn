@@ -1337,6 +1337,24 @@ def test_w1260_a_row_declares_repeatable_and_elementwise(repo):
         assert [key for key, held in ops if key in ("repeatable", "elementwise") and held is True] == flags
 
 
+@pytest.mark.parametrize("seed, row, fixed", [
+    ({"default": 0}, {}, True),  # a number
+    ({"default": None, "none": 0}, {}, True),  # None is packed as a number, and the body cannot tell
+    ({"default": None, "same_answer": True}, {}, True),
+    ({"default": None}, {}, False),
+    ({"default": None, "none": 0, "none_flag_word": 10}, {}, False),  # the body is told of None: its row has to say
+    ({"default": None, "none": 0, "none_flag_word": 10}, {"unseeded": "fixed"}, True),
+    ({"default": None, "none": 0, "forms": [{"accept": "none"}, {"accept": "int"}]}, {}, True),
+    # lane w1455: a number left out and a None that is told apart (permutation_test_score)
+    ({"default": 0, "forms": [{"accept": "none", "words": {"20": 0}}, {"accept": "int"}]}, {}, False),
+    ({"default": 0}, {"process_state": True}, False),
+])
+def test_w1455_what_a_seed_left_out_means(seed, row, fixed):
+    assert fn.unseeded_fixed(dict(row, name="f", params=[dict(seed, name="random_state")])) is fixed
+    # a parameter that only holds the word is no seed
+    assert fn.unseeded_fixed({"name": "f", "params": [dict(seed, name="bin_seeding")]}) is False
+
+
 R = {"repeatable": True}
 RE = {"repeatable": True, "elementwise": True}
 SEEDED = [value(name="random_state", type="number", default=None, none=0.0, value="int|None",

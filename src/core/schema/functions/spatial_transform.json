@@ -201,7 +201,7 @@
       "outputs": {"like": "rotation_from_quat"}
     },
     {
-      "name": "rotation_random",
+      "name": "rotation_random", "unseeded": "fixed",
       "doc": "Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4).",
       "signature": ["num", "rng", "*", "shape", "device"],
       "entry": {"operation": 22}, "arrays": ["shape"],
