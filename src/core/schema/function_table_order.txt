@@ -76,3 +76,6 @@ integrate.system_names
 integrate.system_jac_sparsity
 integrate.continuation
 integrate.bifurcation_point
+kinetics.network_structure
+kinetics.network_program
+kinetics.simulate_network

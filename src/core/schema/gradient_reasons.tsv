@@ -517,3 +517,6 @@ integrate.universal_program	text	a program's words; with its numbers as inputs e
 # ---- lane S7: networks fitted to equations (network_evaluate has a rule: neuralops/rules_networks.mojo; lane w1446: network_fit and pino_fit too, the steps of Adam transposed)
 neuralops.network_init	draw	weights drawn by a seed for the layers' sizes; the coefficients are handed back
 neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the coefficients are handed back
+# ---- lane S17: reaction networks (simulate_network has the rule of its log_ratio; the rate equations' gradients are the solvers')
+kinetics.network_structure	integer	whole numbers made of two whole-number matrices
+kinetics.network_program	text	a program, made of two whole-number matrices and the names of the laws
