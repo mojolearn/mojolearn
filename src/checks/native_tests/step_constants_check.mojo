@@ -17,6 +17,7 @@ from pkpd.implicit_coefficients import (
     _bdf_error_const, _bdf_gamma, _radau_ti0, _radau_ti1, _radau_ti2,
 )
 from pkpd.width_steps import oint, onum
+from stiff.ark_table import ARK_STAGES, ark_explicit, ark_gamma, ark_implicit, ark_less, ark_time
 
 comptime _W = DType.uint64
 
@@ -65,6 +66,23 @@ def test_implicit_coefficients() raises:
         _once(_radau_ti2(a, b, c), "Radau's T^-1, row 2, " + String(k))
         for s in range(3):  # small-loop(the stages)
             _once(dae_radau_rate[_W](s, k), "Radau's A^-1, " + String(s) + ", " + String(k))
+
+
+def test_additive_pair() raises:
+    """stiff/ark_table.mojo's quotients, and the numbers of Radau's T and the least scale as the steps of a large state write them."""
+    _once(ark_gamma[_W](), "ARK3(2)4L[2]SA's gamma")
+    for i in range(ARK_STAGES):  # small-loop(the stages)
+        _once(ark_time[_W](i), "ARK3(2)4L[2]SA's c " + String(i))
+        _once(ark_less[_W](i), "ARK3(2)4L[2]SA's b less the embedded b " + String(i))
+        for j in range(i):  # small-loop(the stages before)
+            _once(ark_explicit[_W](i, j), "ARK3(2)4L[2]SA's explicit a " + String(i) + ", " + String(j))
+            _once(ark_implicit[_W](i, j), "ARK3(2)4L[2]SA's implicit a " + String(i) + ", " + String(j))
+    var written: List[UInt64] = [
+        onum[_W, 0.09443876248897524](), onum[_W, -0.14125529502095421](), onum[_W, 0.03002919410514742](), onum[_W, 0.25021312296533332](),
+        onum[_W, 0.20412935229379994](), onum[_W, -0.38294211275726192](), onum[_W, 1e-15](),
+    ]
+    for k in range(len(written)):  # small-loop(the numbers)
+        _once(written[k], "a large state's number " + String(k))
 
 
 def main() raises:
