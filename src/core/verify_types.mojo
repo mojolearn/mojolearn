@@ -317,6 +317,12 @@ comptime VERIFY_ARRAY_PROGRAM_INPUT = -13
 comptime VERIFY_ARRAY_PROGRAM_KERNEL = -14
 comptime VERIFY_ARRAY_PROGRAM_STREAM = -15
 comptime VERIFY_ARRAY_PROGRAM_OUTPUT = -16
+#: lane w1452: a caller's device array (as VERIFY_ARRAY_DEVICE) that the call must READ WHERE IT LIES: float32, or int32 labels.
+#: A call given one that moves any block between the host and the device (core/resident_upload_count.mojo
+#: `handoff_crossings`), or answers an array in host memory, is refused in the test's words; its digest cannot show
+#: either, since a copy holds the same numbers. The generator's "device": "in_place"
+comptime VERIFY_ARRAY_IN_PLACE = -17
+comptime VERIFY_ARRAY_IN_PLACE_I32 = -18
 #: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
 #: of a verify run (core/core_verify.mojo `verify_outcomes`): every selected lane runs on the calling thread between
 #: activity_begin and activity_end (core/launch_log.mojo: the process-wide activity record of GPU launches, uploads,

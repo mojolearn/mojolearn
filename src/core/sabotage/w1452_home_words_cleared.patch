@@ -1,0 +1,12 @@
+diff --git a/core/caller_arrays.mojo b/core/caller_arrays.mojo
+--- a/core/caller_arrays.mojo
++++ b/core/caller_arrays.mojo
+@@ -138,7 +138,7 @@
+                 ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=at), src_buf=there)
+                 ctx.synchronize()
+                 _ = there^  # a view, read by the copy: named after the wait
+-            var address = Int(desc.unsafe_ptr())
++            held[0] = UInt64(0); var address = Int(desc.unsafe_ptr())  # SABOTAGE w1452-home-words-cleared (lane w1452): the first eight bytes brought home are 0
+             self.words.append(held^)  # (a list's elements do not move with the list)
+             self.described.append(desc^)
+             return address
