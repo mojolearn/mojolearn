@@ -45,7 +45,7 @@ struct LsqReplay[W: DType](Movable):
     var program: List[ProgramDerivatives]  # one, or none of a multiple-shooting fit
     #: lane S2: a multiple-shooting fit's segments, in the program's place (optimize/shooting_model.mojo): one or none. The fit owns
     #: them past this solve, so `close` lets go of its share alone
-    var segments: List[ArcPointer[ShootingModel]]
+    var segments: List[ArcPointer[ShootingModel[Self.W]]]
     var words: List[Float32]  # the given inputs' words, then the window (of inputs on the device: the window alone)
     var held: List[DeviceBuffer[DType.float32]]
     #: lane w1261: J BY COLUMNS (usermodel/jacobian.mojo `columns`: n products J e_j on one replay) where the variables
@@ -64,7 +64,7 @@ struct LsqReplay[W: DType](Movable):
         of the inputs that are no variable, one behind another; none of those `open` is told lie on the device."""
         self.program = List[ProgramDerivatives]()
         self.program.append(ProgramDerivatives(path, where, n, data))
-        self.segments = List[ArcPointer[ShootingModel]]()
+        self.segments = List[ArcPointer[ShootingModel[Self.W]]]()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.turned = List[DeviceBuffer[Self.W]]()
         self.turned_host = List[Scalar[Self.W]]()
@@ -84,10 +84,10 @@ struct LsqReplay[W: DType](Movable):
             raise Error("RuntimeError: " + where + ": the program answers " + String(self.program[0].m) + " values; "
                         + String(m) + " were read from its file")
 
-    def __init__(out self, segments: ArcPointer[ShootingModel]):
+    def __init__(out self, segments: ArcPointer[ShootingModel[Self.W]]):
         """A multiple-shooting fit's: the words are the segments' to make."""
         self.program = List[ProgramDerivatives]()
-        self.segments = List[ArcPointer[ShootingModel]]()
+        self.segments = List[ArcPointer[ShootingModel[Self.W]]]()
         self.segments.append(segments.copy())
         self.words = List[Float32]()
         self.held = List[DeviceBuffer[DType.float32]]()
@@ -183,7 +183,7 @@ struct LsqReplay[W: DType](Movable):
         """The program and its session freed, the device words let go (the caller drains the context)."""
         for k in range(len(self.program)):  # small-loop(one or none)
             self.program[k].close()
-        self.segments = List[ArcPointer[ShootingModel]]()
+        self.segments = List[ArcPointer[ShootingModel[Self.W]]]()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.turned = List[DeviceBuffer[Self.W]]()
 

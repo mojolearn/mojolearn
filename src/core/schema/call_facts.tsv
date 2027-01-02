@@ -6557,7 +6557,7 @@ integrate.forward_sensitivity	->nlu	shape	[] or [B]	optimize/stepper_answer.mojo
 integrate.forward_sensitivity	->status	shape	[] or [B]	optimize/stepper_answer.mojo	var status = f5_field("status", MEMBER_I32, one, False)
 integrate.forward_sensitivity	->message	shape	[] or [B]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
 integrate.forward_sensitivity	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
-integrate.multiple_shooting	t	shape	[m]	optimize/shooting_entry.mojo	: t holds the times of the observations, (m,), two at least; got shape
+integrate.multiple_shooting	t	shape	[m]	optimize/shooting_entry.mojo	: t holds the times of the observations, (m,), two at least; got
 integrate.multiple_shooting	y	shape	[k,m] or [b,k,m]	optimize/shooting_entry.mojo	: y holds the observations, (n, m), a row a component of y0 and a column a time of t,
 integrate.multiple_shooting	y0	shape	[n] or [b,n]	optimize/shooting_entry.mojo	: y0 is one initial state, (n,), or one a trajectory, (B, n); got shape
 integrate.multiple_shooting	args	shape	[*further]	optimize/shooting_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0

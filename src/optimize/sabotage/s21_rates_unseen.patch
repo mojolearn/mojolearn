@@ -10,4 +10,4 @@ diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
      var row = shoot_place(h, e, k, i)
 -    if slot < n and shoot_state(h, k, 0) < 0:
 +    if slot >= n or shoot_state(h, k, 0) < 0:  # SABOTAGE (s21-rates-unseen)
-         return Float32(0)
+         return oint[W](0)

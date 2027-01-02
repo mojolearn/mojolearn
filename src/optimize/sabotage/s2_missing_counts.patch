@@ -1,9 +1,9 @@
 diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 --- a/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
-@@ -436,4 +436,4 @@
-     if v != v:
-         v = Float32(0)
--        factor = Float32(0)
-+        factor = Float32(1)  # SABOTAGE (s2-missing-counts)
-     elif opt_abs(v) < _nd_inf():
+@@ -550,4 +550,4 @@
+     if uisnan(v):
+         v = oint[W](0)
+-        factor = oint[W](0)
++        factor = oint[W](1)  # SABOTAGE (s2-missing-counts)
+     elif ult(uabs(v), upos_inf[W]()):
