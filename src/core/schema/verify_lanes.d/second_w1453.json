@@ -50,5 +50,24 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$g0"}], "as": "$gs"},
              {"method": "vjp", "values": [{"key": "output", "ref": "$gs"}, {"key": "inputs", "ref": "$x"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$h"},
              {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$h"}],
-              "note": "The first column of the Hessian.", "expect": [{"name": "array", "values": [28.0, 16.0], "atol": 1e-5}]}]}
+              "note": "The first column of the Hessian.", "expect": [{"name": "array", "values": [28.0, 16.0], "atol": 1e-5}]}]},
+
+  {"lane": "identity.w1453.softmax-function-twice", "profile": "identity",
+   "note": "THE SECOND DERIVATIVE OF special.softmax, A FUNCTION OF THE LIBRARY WHOSE RULE IS ONE NODE (the row adjoint, autograd/row_adjoint.mojo). y = special.softmax of the row (0, log 3) = (1/4, 3/4). Session.vjp(y0, x, create_graph=True) is (y0 - y0^2, -y0 y1), a tensor of the graph: the rule's node written as recorded operations. The product of its first number at x again is the second derivative. It was refused ('the row adjoint has no derivative'). The tamper moves x.",
+   "expect_source": "By hand: y = (1/4, 3/4). d y0 / dx = (y0 (1 - y0), -y0 y1) = (3/16, -3/16). Its first number is y0 - y0^2, whose slope is (1 - 2 y0) d y0 / dx = (1/2) (3/16, -3/16) = (3/32, -3/32). The bounds: log 3 to 1e-7, the softmax, and products and sums of float32.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.0, 1.0986123]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "as": "$one"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 0.0]}], "as": "$first"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.softmax"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"axis\": 1}"}, {"key": "inputs", "ref": "$x"}], "also": {"$y": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$first"}], "as": "$y0"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$y0"}], "as": "$l"},
+             {"method": "vjp", "values": [{"key": "output", "ref": "$l"}, {"key": "inputs", "ref": "$x"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$g"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$g"}],
+              "note": "The first row of the softmax's slope.", "expect": [{"name": "array", "values": [0.1875, -0.1875], "atol": 1e-6}]},
+             {"method": "mul", "values": [{"key": "input", "ref": "$g"}, {"key": "other", "ref": "$first"}], "as": "$g0"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$g0"}], "as": "$gs"},
+             {"method": "vjp", "values": [{"key": "output", "ref": "$gs"}, {"key": "inputs", "ref": "$x"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$h"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$h"}],
+              "note": "The slope of y0 - y0^2.", "expect": [{"name": "array", "values": [0.09375, -0.09375], "atol": 1e-6}]}]}
  ]}
