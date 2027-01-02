@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -9859,3 +9859,3 @@
+@@ -9874,3 +9874,3 @@
              source = _field_words(f, resident)
 -        if (wide and rec.wide and (dtype == MEMBER_F64 or dtype == MEMBER_C128) and f.count() > 0
 +        if (wide and rec.wide and dtype == MEMBER_F64 and f.count() > 0  # SABOTAGE (w1478-complex-answer-rounded): a complex128 answer of a float64 call is rounded to float32 pairs

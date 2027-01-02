@@ -3617,6 +3617,9 @@ checks/native_tests/krylov_right_side_check.mojo	spectral/sabotage/w1472a_infini
 # lane w1478: autograd/wide.mojo launches the sine where the cosine of float64 numbers is asked: autograd/checks/lifecycle.mojo
 # run_wide_functions FAILS (cos(0) reads 0 for 1). Written by hand, not applied, not run.
 checks/native_tests/autograd_gradients.mojo	autograd/sabotage/w1478_wide_cosine_as_sine.patch
+# audit w1478a: autograd/function_rule_state.mojo _pull_wide gives a float64 cosine the slope sin x for -sin x: autograd/checks/wide_adjoints.mojo
+# run_wide_adjoints FAILS (0.9588510772 for -0.9588510772). Written by hand, not applied, not run.
+checks/native_tests/autograd_gradients.mojo	autograd/sabotage/w1478a_wide_cosine_slope_sign.patch
 # lane w1474 (2027-01-02): composed/run.mojo hands an operation its operands in the other order: composed_check FAILS at the first element (x / c and
 # c / x differ, and so do the two differences). usermodel/elementary.mojo takes the operand that is not chosen: usermodel_check's choice FAILS (a NaN
 # for 3). The patches are the verify arms of the same names. Written by hand, not run.

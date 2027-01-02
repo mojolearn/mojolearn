@@ -8939,7 +8939,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             elif form < FN_ARG_MARKED:
                 self._function_lend_form(plan, k, hs, x, rec, lent, block)
             elif form == FN_ARG_PAIRS:
-                self._function_lend_pairs(plan, k, hs, x, rec, lent, block)
+                self._function_lend_pairs[wide](plan, k, hs, x, rec, lent, block)
             elif form == FN_ARG_STATE_HELD:
                 # the state is the plan's own, an object of the caller's given as the estimator
                 # (autograd/member_node.mojo `member_plan_read`): no input of the node names it
@@ -9085,7 +9085,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             + "tensor of the session), or use a session on the CPU")
         block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
 
-    def _function_lend_pairs(
+    def _function_lend_pairs[wide: Bool = False](
         mut self, plan: FnPlan, k: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
         mut block: CArrayBlock
     ) raises:
@@ -9104,12 +9104,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var reads = plan.reads(k) & ~((1 << MEMBER_F32) | (1 << MEMBER_F64))
         if (reads & (1 << MEMBER_C64)) != 0:
             reads |= 1 << MEMBER_F32
+        # audit w1478a: A FLOAT64 TENSOR OF PAIRS (since lane w1478 a complex128 answer of a float64 call is one) is read as
+        # complex128: the field beside it as the field it is, the tensor's own words (two a part) where it has none. They
+        # come home unless the function reads complex128 in device memory. `wide` is `_function_lend_input`'s compile-time
+        # word: a call of float32 tensors alone holds none of this
+        var held_wide = wide and self._is_wide(self._slot(hs[i]))
+        if held_wide:
+            rec.wide = True
+            reads = _FN_READS_WIDE
+            if (plan.reads(k) & (1 << MEMBER_C128)) != 0:
+                reads |= (1 << MEMBER_C128) | (1 << MEMBER_F64) | (1 << MEMBER_F32)
         var v = self._function_lend(i, hs, x, plan.array_keys[k], reads, rec, lent)
         var dtype = v.dtype
         var dims = v.dims.copy()
+        if held_wide and dtype == MEMBER_F32 and len(dims) > 0:
+            dtype = MEMBER_F64
+            dims[len(dims) - 1] = dims[len(dims) - 1] // 2
         if dtype != MEMBER_C64 and dtype != MEMBER_C128:  # (a complex field says what it is: lent as it is)
-            var rank = len(v.dims)
-            if (dtype != MEMBER_F32 and dtype != MEMBER_F64) or rank < 1 or v.dims[rank - 1] != 2:
+            var rank = len(dims)
+            if (dtype != MEMBER_F32 and dtype != MEMBER_F64) or rank < 1 or dims[rank - 1] != 2:
                 raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
                             + "' is marked \"@complex\": it must be a tensor of float pairs whose last axis is 2 (the "
                             + "real and the imaginary parts), got shape " + shape_text(self.shapes[self._slot(hs[i])])
@@ -9143,14 +9156,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             reads |= 1 << MEMBER_F32
         reads |= _FN_READS_WIDE  # (lane w1456: this is the lending of a float64 tensor: `_function_lend` refuses every other)
         var v = self._function_lend(i, hs, x, plan.array_keys[k], reads, rec, lent)
-        if v.dtype == MEMBER_F64:
+        if v.dtype == MEMBER_F64 or v.dtype == MEMBER_C128:
             # lane w1456: the float64 field a float64 call kept beside this tensor (the tensor is a view of those very
-            # words, `_function_tensor`): lent as the field it is, its own shape
+            # words, `_function_tensor`): lent as the field it is, its own shape. Audit w1478a: a complex128 field too (its
+            # tensor is float64 pairs since lane w1478, the field's shape without their axis of 2): fft.ifft of what fft.fft
+            # answered in float64 was refused here as no wide value
             if v.on_device:
-                block.add_described(plan.array_keys[k], device_lend_record(v.address, MEMBER_F64, v.dims),
-                                    device_lend_word(MEMBER_F64), v.dims)
+                block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
+                                    device_lend_word(v.dtype), v.dims)
             else:
-                block.add(plan.array_keys[k], v.address, MEMBER_F64, v.dims)
+                block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
             return
         var dims = v.dims.copy()
         var rank = len(dims)
