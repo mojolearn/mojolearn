@@ -210,7 +210,9 @@ def _value_at(mut p: RuleProgram, plain: String, asks: _Asks, joined: Int, n: In
     program that calls functions of the library is run there in float32, as that function says of itself.) One node a
     time, program building, once per binding: as the question was."""
     if p.wide:
-        var row = p.reshape(p.widened(joined), [1, p.dim(joined, 0)])
+        var count = p.dim(joined, 0)
+        var numbers = p.widened(joined)
+        var row = p.reshape(numbers, [1, count])
         var members = String("\"func\": ") + plain + ", " + rule_mark(String("X"), 0)
         var given: List[Int] = [row]
         var answered: List[Int] = [1]  # (evaluate answers (N,) for a program of one value, (N, M) for one of M)
