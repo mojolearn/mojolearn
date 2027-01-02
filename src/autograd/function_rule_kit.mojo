@@ -30,7 +30,7 @@ from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_K
 from autograd.rule_op_words import (
     OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_ADD, WIDE_SUB, WIDE_MUL,
     WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_VIEW, WIDE_TAKE, WIDE_JOIN, WIDE_SUM,
-    WIDE_MATMUL,
+    WIDE_MATMUL, WIDE_EXP, WIDE_LOG, WIDE_FLOOR,
 )
 # lane w1110: what every unit's rule rows finish a rule with (`rule_built`, `rule_constants_of`: moved here from the one
 # table of rules there was, so that a family's rows in its own unit call the same statements)
@@ -71,6 +71,14 @@ comptime _COMPARE = 69
 comptime _PAD = 73
 comptime _CUMSUM = 75
 comptime _FLIP = 189
+# lane w1463: the session's codes of the functions of one value a statement writes through `_unary` (autograd/
+# function_rule_state.mojo `exp`, `log`; an expression's floor), which a float64 program writes as the wide operation's
+comptime _EXP_CODE = 9
+comptime _LOG_CODE = 10
+comptime _FLOOR_CODE = 58
+#: lane w1463: a function of one value that the wide operation has not, as a float64 program writes it: this plus the
+#: session's code (`RuleProgram._unary`): no function of the wide operation, refused when the rule is bound
+comptime RULE_WIDE_NO_FUNCTION = 1000
 
 #: the comparisons (autograd/ops_api.mojo OPS_COMPARE): each answers 1.0 or 0.0
 comptime RULE_EQ = 0
@@ -287,7 +295,24 @@ struct RuleProgram(Movable):
             if code == _RECIPROCAL:
                 var one = self.constant(1.0)
                 return self._wide([one, given], [WIDE_BINARY, WIDE_DIV], shape)
-            var which = WIDE_SQRT if code == _SQRT else (WIDE_ABS if code == _ABS else WIDE_SIGN)
+            # lane w1463 (the statement kit in float64): every function of one value the wide operation has, by the
+            # session's own code; one it has not (a sine, a cosine, a hyperbolic tangent: the float32 kernels' own
+            # bodies) is written as the function RULE_WIDE_NO_FUNCTION + code, which the deriver refuses in words when
+            # the rule is bound (autograd/function_rule_state.mojo `rule_pull`) and the wide operation when it runs.
+            # Before, every code but three was written as the SIGN
+            var which = RULE_WIDE_NO_FUNCTION + code
+            if code == _SQRT:
+                which = WIDE_SQRT
+            elif code == _ABS:
+                which = WIDE_ABS
+            elif code == _SIGN:
+                which = WIDE_SIGN
+            elif code == _EXP_CODE:
+                which = WIDE_EXP
+            elif code == _LOG_CODE:
+                which = WIDE_LOG
+            elif code == _FLOOR_CODE:
+                which = WIDE_FLOOR
             return self._wide([given], [WIDE_UNARY, which], shape)
         return self.node(code, [a], List[Int](), List[Float32](), shape)
 
@@ -307,6 +332,8 @@ struct RuleProgram(Movable):
             if code == _MINIMUM or code == _MAXIMUM:
                 var first_wins = self.compare(RULE_LE if code == _MINIMUM else RULE_GE, a, b)
                 return self.pick(first_wins, a, b)
+            if code == _POW:  # lane w1463: a power whose exponent is a value (a statement's, an expression's)
+                return self._wide_pair(WIDE_POW, a, b, shape)
             raise Error("ValueError: a derivative rule's operation " + String(code) + " of two values is not written in "
                         + "float64: the gradient of this float64 call is not served")
         return self.node(code, [a, b], List[Int](), List[Float32](), shape)
