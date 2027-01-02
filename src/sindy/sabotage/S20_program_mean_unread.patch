@@ -1,6 +1,6 @@
 --- a/sindy/reduced.mojo
 +++ b/sindy/reduced.mojo
-@@ -219,4 +219,4 @@
+@@ -217,4 +217,4 @@
          var state = w.node(_MATMUL, [z, turned], none)
 -        if len(self.mean) > 0:
 +        if len(self.mean) > self.n:  # SABOTAGE S20-program-mean-unread: f is given the state without the mean

@@ -1,8 +1,8 @@
 --- a/sindy/reduced.mojo
 +++ b/sindy/reduced.mojo
-@@ -284,4 +284,4 @@
+@@ -282,4 +282,4 @@
          elif k == _A_H:
--            var products = _products(w, z, r, width)
+-            var products = _products(w, z, r)
 +            var products = w.constant(1, width, List[Float32](length=width, fill=Float32(0)))  # SABOTAGE S20-program-quadratic-dropped
              part = w.node(_MATMUL, [products, turned], none)
          elif k == _A_B:

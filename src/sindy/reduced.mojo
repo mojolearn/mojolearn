@@ -50,6 +50,10 @@ comptime _I_AS_ARGS = 82
 
 comptime _WHERE = "mojolearn.dmd.reduced_program"
 
+# the record's operations that sindy/program.mojo does not write (usermodel/lower.mojo _OPS_*)
+comptime _CONCAT = 39
+comptime _NARROW = 40
+
 
 def _refused(words: String) -> Error:
     return Error("ValueError: " + String(_WHERE) + ": " + words)
@@ -116,21 +120,15 @@ def _plus(mut w: _Record, total: Int, some: Bool, part: Int) -> Int:
     return w.node(_ADD, [total, part], List[Int]()) if some else part
 
 
-def _products(mut w: _Record, z: Int, r: Int, pairs: Int) -> Int:
-    """The row of the products z_i z_j, i >= j, of the row z."""
-    var one = List[Float32](length=r * pairs, fill=Float32(0))
-    var two = List[Float32](length=r * pairs, fill=Float32(0))
-    var k = 0
-    for i in range(r):  # small-loop(the pairs of modes)
-        for j in range(i + 1):  # small-loop(as above)
-            one[i * pairs + k] = Float32(1)
-            two[j * pairs + k] = Float32(1)
-            k += 1
-    var left = w.constant(r, pairs, one^)
-    var right = w.constant(r, pairs, two^)
-    var first = w.node(_MATMUL, [z, left], List[Int]())
-    var second = w.node(_MATMUL, [z, right], List[Int]())
-    return w.node(_MUL, [first, second], List[Int]())
+def _products(mut w: _Record, z: Int, r: Int) -> Int:
+    """The row of the products z_i z_j, i >= j, of the row z: of each mode i the numbers 0 .. i times number i, one behind another. A slice of a
+    row is the row's own words, so an evaluation does these products, each once, and no other arithmetic."""
+    var rows = List[Int](capacity=r)
+    for i in range(r):  # small-loop(the modes)
+        var before = w.node(_NARROW, [z], [1, 0, 2, 0, i + 1, 1])
+        var own = w.node(_NARROW, [z], [1, 0, 2, i, 1, 1])
+        rows.append(w.node(_MUL, [before, own], List[Int]()))
+    return rows[0] if r == 1 else w.node(_CONCAT, rows, [1])
 
 
 struct _Sampled(Movable):
@@ -282,7 +280,7 @@ def _written(a: F5IntPtr, q: F5IntPtr) raises -> UmRecord:
         if k == _A_A:
             part = w.node(_MATMUL, [z, turned], none)
         elif k == _A_H:
-            var products = _products(w, z, r, width)
+            var products = _products(w, z, r)
             part = w.node(_MATMUL, [products, turned], none)
         elif k == _A_B:
             var row = w.node(_RESHAPE, [u_at], [1, width])

@@ -1,6 +1,6 @@
 --- a/sindy/reduced.mojo
 +++ b/sindy/reduced.mojo
-@@ -272,3 +272,3 @@
+@@ -270,3 +270,3 @@
          var turned: Int  # the operator turned, (width, r)
 -        if as_args:
 +        if as_args and k != _A_A:  # SABOTAGE S20-program-args-unread: A is the numbers of the call, not the argument
