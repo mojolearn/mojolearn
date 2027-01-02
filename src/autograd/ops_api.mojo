@@ -9857,15 +9857,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var source = dummy_ptr()  # the field's words, alive in the RESULT the record holds until the graph is reset
         if f.count() > 0:
             source = _field_words(f, resident)
-        if wide and rec.wide and dtype == MEMBER_F64 and f.count() > 0 and (Self.E.IS_DEVICE or not resident):
+        if (wide and rec.wide and (dtype == MEMBER_F64 or dtype == MEMBER_C128) and f.count() > 0
+                and (Self.E.IS_DEVICE or not resident)):
             # lane w1456: A FLOAT64 CALL'S FLOAT64 ANSWER IS A FLOAT64 TENSOR OF THE SESSION: the field's own words are the
             # wide values where they lie (`_wide_field`'s statements, for a tensor the caller holds): on the session's own
             # column a tensor over them, no copy, no cast, no rounding; a host field of a device session by ONE upload of
             # its words as they are, counted in the record. Marked, so that no float32 operation reads its halves. (A
             # device field of a HOST session is read as every such output is: float32, below.) Lane w1463: `wide` is a
             # compile-time word, True in the instance a call takes that came through `_op_run_wide`: the instance of
-            # every other call holds neither this test nor this branch (lane w1456: one Bool an answer)
-            var words = 2 * f.count()
+            # every other call holds neither this test nor this branch (lane w1456: one Bool an answer).
+            # Lane w1478 (lane w1471's note 1): A COMPLEX128 ANSWER OF A FLOAT64 CALL IS A FLOAT64 TENSOR TOO, its pairs
+            # the last axis of 2 that `fn_tensor_shape` gives a complex field (as fft.fft(x, dtype='float64') answers with
+            # pairs=True): before, it was rounded to float32 pairs although float64 digits were asked for. Its words
+            # are four a number (two float64 parts)
+            var words = (4 if dtype == MEMBER_C128 else 2) * f.count()
             var held = source
             rec.out_kinds[k] = FN_OUT_ALIAS
             comptime if Self.E.IS_DEVICE:
@@ -9935,9 +9940,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 ref f = result_at(o.result)[].arrays[o.field]
                 # (a device field of a HOST session is not read here: its float32 tensor, fetched as every such output
                 # is, is widened below)
-                if fn_field_dtype(f) == MEMBER_F64 and f.count() > 0 and (Self.E.IS_DEVICE or not f.on_device()):
+                # (lane w1478, lane w1471's note 1: a complex128 field's pairs are float64 numbers too, four words a number)
+                var field_dtype = fn_field_dtype(f)
+                if ((field_dtype == MEMBER_F64 or field_dtype == MEMBER_C128) and f.count() > 0
+                        and (Self.E.IS_DEVICE or not f.on_device())):
                     var shape = wide_shape(fn_tensor_shape(f))
-                    var words = 2 * f.count()
+                    var words = (4 if field_dtype == MEMBER_C128 else 2) * f.count()
                     var resident = f.on_device()
                     var source = _field_words(f, resident)
                     var held = source
