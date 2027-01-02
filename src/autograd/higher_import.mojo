@@ -69,6 +69,8 @@ from autograd.import_ops import (
     IMP_SOFTSIGN, IMP_TAG_EXPAND, IMP_TANHSHRINK, IMP_THRESHOLD, IMP_UNARY_LAST, unary_has_gradient,
 )
 from autograd.nn_extra_bodies import SELU_NEGATIVE, SELU_SCALE
+from autograd.nn_scatter import NN_SCATTER_ND_TAG  # lane w1453: ScatterND's node (its recorded rule for 'add')
+from autograd.nn_scatter_ops import SCT_ND_ADD
 from autograd.ops import ADD, CUSTOM, MULTIPLY
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape
@@ -95,7 +97,34 @@ def import_recorded(op: Int, saved: Args) -> Bool:
         return True
     if op == CUSTOM + SPF_TAG_UNARY:
         return saved.i1 == SPF_LGAMMA or saved.i1 == SPF_DIGAMMA
+    if op == CUSTOM + NN_SCATTER_ND_TAG:
+        # lane w1453 (audit w1430's T9): ScatterND that ADDS (`_scatter_add_recorded`): what a rule's "rows added at
+        # places" is (autograd/function_rule_steps.mojo `_add_at`). The reduction that keeps the last row has a mask of
+        # its own and stays a first-order rule
+        return saved.i3 == SCT_ND_ADD
     return False
+
+
+def _scatter_add_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor, edge: Int) raises -> Tensor:
+    """lane w1453 (audit w1430's T9: "the read at places and its scatter, each the other's adjoint"): THE VJP OF ScatterND
+    WITH reduction 'add' AS RECORDED OPERATIONS (autograd/nn_scatter.mojo `nn_scatter_nd`; its first-order rule is
+    `nn_scatter_nd_vjp`). The node is data with row u of updates ADDED at the row ids[u] of data seen as (R, S):
+      into data      the upstream itself, in data's shape
+      into updates   row u reads the upstream's row ids[u]: the tape's embedding of the upstream as a table (R, S) by the
+                     node's own ids (saved.p0: U int32 words the forward checked), whose recorded rule is the scatter
+                     again (autograd/higher_rankn.mojo `embedding_recorded`), so the pair is closed under differentiation
+    The same words as the first-order rule's (a copy; OP_EMB_GATHER, the embedding's own gather). Once a node and edge
+    of a recorded backward; no first-order backward reaches it."""
+    var n = tape._nodes[i]
+    var parent_shape = tape._shapes[tape._parents[n.start + edge]]
+    if edge == 0:
+        return rn_as_shape(tape, ex, upstream, parent_shape)
+    var updates = n.saved.i0
+    var width = n.saved.i2
+    var rows = n.saved.i1 // width
+    var table = rn_as_shape(tape, ex, upstream, ShapeN.matrix(rows, width))
+    var read = tape.embedding(ex, table, tape.ids(ex, n.saved.p0, updates))
+    return rn_as_shape(tape, ex, read, parent_shape)
 
 
 def import_refusal(op: Int, saved: Args) -> String:
@@ -334,6 +363,8 @@ def lower_import_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tenso
     var kind = n.saved.i1
     if not import_recorded(n.op, n.saved):
         raise Error(import_refusal(n.op, n.saved))
+    if n.op == CUSTOM + NN_SCATTER_ND_TAG:
+        return _scatter_add_recorded(tape, ex, i, upstream, edge)  # (lane w1453)
     if n.op == CUSTOM + IMP_TAG_UNARY:
         var x = tape._handle(parent)
         if kind == IMP_ERF:

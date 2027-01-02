@@ -28,5 +28,27 @@
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
              {"on": "$p", "method": "jvp", "as": "$fwd"},
              {"on": "$fwd", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}, {"key": "arrays", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}],
-              "expect": [{"name": "outputs.0", "values": [0.0, 1.6854016], "atol": 1e-5}, {"name": "outputs.1", "values": [2.2567583, 1.6604300], "atol": 1e-5}]}]}
+              "expect": [{"name": "outputs.0", "values": [0.0, 1.6854016], "atol": 1e-5}, {"name": "outputs.1", "values": [2.2567583, 1.6604300], "atol": 1e-5}]}]},
+
+  {"lane": "identity.w1453.scatter-add-twice", "profile": "identity",
+   "note": "THE SECOND DERIVATIVE THROUGH ScatterND THAT ADDS (audit w1430's T9: the scatter, whose adjoint is the read at places). y = zeros(3) with the two numbers of x * x added at place 2: y = (0, 0, x0^2 + x1^2); z = sum(y * y) = (x0^2 + x1^2)^2 at x = (1, 2). Session.vjp(z, x, create_graph=True) is 4 (x0^2 + x1^2) x, a tensor of the graph; the product of its first number at x again is the first column of the Hessian. It was refused ('create_graph cannot differentiate through ... tag 207'). The tamper moves x.",
+   "expect_source": "By hand: x0^2 + x1^2 = 5, so the gradient is 4 * 5 * (1, 2) = (20, 40). d(4 (x0^2 + x1^2) x0) / dx = (4 * 5 + 8 x0^2, 8 x0 x1) = (28, 16). Whole numbers of float32: exact.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [1.0, 2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 0.0]}], "as": "$d"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [2.0, 2.0]}], "as": "$i"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "as": "$one"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}], "as": "$first"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$x"}], "as": "$u"},
+             {"method": "scatter_nd", "values": [{"key": "data", "ref": "$d"}, {"key": "indices", "ref": "$i"}, {"key": "updates", "ref": "$u"}, {"key": "reduction", "kind": "str", "text": "add"}], "as": "$y"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$y"}], "as": "$yy"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$yy"}], "as": "$l"},
+             {"method": "vjp", "values": [{"key": "output", "ref": "$l"}, {"key": "inputs", "ref": "$x"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$g"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$g"}],
+              "note": "4 (x0^2 + x1^2) x.", "expect": [{"name": "array", "values": [20.0, 40.0], "atol": 1e-5}]},
+             {"method": "mul", "values": [{"key": "input", "ref": "$g"}, {"key": "other", "ref": "$first"}], "as": "$g0"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$g0"}], "as": "$gs"},
+             {"method": "vjp", "values": [{"key": "output", "ref": "$gs"}, {"key": "inputs", "ref": "$x"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$h"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$h"}],
+              "note": "The first column of the Hessian.", "expect": [{"name": "array", "values": [28.0, 16.0], "atol": 1e-5}]}]}
  ]}
