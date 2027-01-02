@@ -122,10 +122,14 @@ def _keep[W: DType](ws: WPtr[W], iw: IPtr, ticks_kept: IPtr, P: SdPlace, src: In
         ws[unsafe_offset=P.kept + slot * P.d + i] = ws[unsafe_offset=src + i]
 
 
-def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, ticks_kept: IPtr, ys: WPtr[W],
-                                                           path: Int, start: Bool, tape: Int = 0, tapes: Int = 1):
+def sd_solve[ASKS: Bool = False, W: DType = DType.float32, KEEPS: Bool = True](
+    y0: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, ticks_kept: IPtr, ys: WPtr[W], path: Int, start: Bool, tape: Int = 0,
+    tapes: Int = 1):
     """Path `path`'s next SP_LAUNCH steps. y0, `ws`, `iw` and `ticks_kept` (SP_KEEP ticks) are the path's own; ys is the
     whole answer, (times, paths, d).
+
+    KEEPS False (audit w1464a): a call that keeps no state, known before its first launch: the instance asks it nowhere. float32 has one
+    instance for both, which reads SP_KEEP; a float64 call has one each (sde/sde_entry.mojo `_run`).
 
     ASKS (lane w1253; optimize/asked_step_cells.mojo): f and g call the library; the path's tape is the `tape`-th of `tapes`.
     The step run again with its answers is ONE TRIAL of a step: until its end nothing of the path is changed but the words
@@ -144,7 +148,7 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
     var grid = spec.unsafe_offset(SP_HEAD)
     var adaptive = sp(spec, SP_ADAPT) != 0
     var least = ticks_of[W](spec, SP_LEAST, SP_LEAST_HIGH)
-    var most_kept = sp(spec, SP_KEEP)
+    var most_kept = sp(spec, SP_KEEP) if KEEPS else 0
     if start:
         for k in range(path_ints[W]()):  # small-loop(the path's ints)
             iw[unsafe_offset=k] = Int32(0)
@@ -157,8 +161,9 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
         for i in range(d):
             ws[unsafe_offset=P.y + i] = y0[unsafe_offset=i]
             ys[unsafe_offset=path * d + i] = y0[unsafe_offset=i]
-        if most_kept > 0:
-            _keep[W](ws, iw, ticks_kept, P, P.y, 0)
+        comptime if KEEPS:
+            if most_kept > 0:
+                _keep[W](ws, iw, ticks_kept, P, P.y, 0)
     if Int(iw[unsafe_offset=IS_STATE]) != SD_RUNNING:
         comptime if ASKS:
             step_report(rebind[UF32P](ws.unsafe_offset(P.scr_f)), iw.unsafe_offset(IS_LEN))  # (it asked nothing)
@@ -181,7 +186,7 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
         else:
             ticks = sd_planned_end[W](tick_at[W](grid, segment), goal, sp(grid, tick_ints[W]() * (last + 1) + segment), inside, tick) - tick
         var halved = adaptive and ticks > 1
-        if most_kept > 0 and Int(iw[unsafe_offset=IS_ROWS]) + 2 > most_kept + (0 if halved else 1):
+        if KEEPS and most_kept > 0 and Int(iw[unsafe_offset=IS_ROWS]) + 2 > most_kept + (0 if halved else 1):
             state = SD_FULL
             break
         var middle = ticks // 2
@@ -209,10 +214,11 @@ def sd_solve[ASKS: Bool = False, W: DType = DType.float32](y0: WPtr[W], prm: WPt
                     break
                 iw[unsafe_offset=IS_FLOOR] += Int32(1)
             wanted = max(wanted, next) if cut else next
-        if most_kept > 0:
-            if halved:
-                _keep[W](ws, iw, ticks_kept, P, P.half, tick + middle)
-            _keep[W](ws, iw, ticks_kept, P, ends, tick + ticks)
+        comptime if KEEPS:
+            if most_kept > 0:
+                if halved:
+                    _keep[W](ws, iw, ticks_kept, P, P.half, tick + middle)
+                _keep[W](ws, iw, ticks_kept, P, ends, tick + ticks)
         for i in range(d):
             ws[unsafe_offset=P.y + i] = ws[unsafe_offset=ends + i]
         iw[unsafe_offset=IS_TAKEN] += Int32(1)

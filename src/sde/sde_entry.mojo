@@ -570,10 +570,19 @@ def _run[W: DType, //](mut admitted: _Admitted[W], pulls: Bool) raises:
         if admitted.asked.on:  # lane w1253: one test a call
             sde_run_asked(rebind[SdeCall](admitted.call), admitted.asked, admitted.work, pulls)
             return
+    comptime if W == DType.uint64:  # (a solve without a gradient keeps no state: known here, asked in no step; one test a call)
+        if not pulls:
+            _run_by[False](admitted, False)
+            return
+    _run_by[True](admitted, pulls)
+
+
+def _run_by[W: DType, //, KEEPS: Bool](mut admitted: _Admitted[W], pulls: Bool) raises:
+    """`_run` on the host's column or the device's (sde/solve_body.mojo `sd_solve` has KEEPS)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        sde_run_host(admitted.call, admitted.work * (3 if pulls else 1), pulls)
+        sde_run_host[KEEPS](admitted.call, admitted.work * (3 if pulls else 1), pulls)
     else:
-        sde_run_device(admitted.call, pulls)
+        sde_run_device[KEEPS](admitted.call, pulls)
 
 
 def _notices[W: DType, //](admitted: _Admitted[W], mut fields: List[ResultArray], where: String) raises:

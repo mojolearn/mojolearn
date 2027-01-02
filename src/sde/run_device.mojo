@@ -37,15 +37,16 @@ def _grid(n: Int) -> Int:
     return ceildiv(max(n, 1), _TPB)
 
 
-def sde_solve_kernel[W: DType](y0: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, kept: IPtr, ys: WPtr[W], first: Int32,
-                               count: Int32, start: Int32):
+def sde_solve_kernel[W: DType, KEEPS: Bool](y0: WPtr[W], prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, kept: IPtr, ys: WPtr[W], first: Int32,
+                                            count: Int32, start: Int32):
     """Path first + t on thread t, its slices t of the workspace, the ints and the kept ticks."""
     var t = launch_tid()
     if t >= Int(count):
         return
     var path = Int(first) + t
-    sd_solve[False, W](y0.unsafe_offset(path * sp(spec, SP_D)), prm, spec, ws.unsafe_offset(t * sd_words[W](spec)), iw.unsafe_offset(t * path_ints[W]()),
-             kept.unsafe_offset(t * sp(spec, SP_KEEP) * tick_ints[W]()), ys, path, start != Int32(0))
+    sd_solve[False, W, KEEPS](
+        y0.unsafe_offset(path * sp(spec, SP_D)), prm, spec, ws.unsafe_offset(t * sd_words[W](spec)), iw.unsafe_offset(t * path_ints[W]()),
+        kept.unsafe_offset(t * sp(spec, SP_KEEP) * tick_ints[W]()), ys, path, start != Int32(0))
 
 
 def sde_pull_kernel[W: DType](prm: WPtr[W], spec: IPtr, ws: WPtr[W], iw: IPtr, kept: IPtr, given: WPtr[W], y0_bar: WPtr[W], args_bar: WPtr[W],
@@ -112,8 +113,8 @@ def _land[W: DType](ctx: DeviceContext, words: DeviceBuffer[W], count: Int, addr
         _down_words[W](ctx, words, count, address)
 
 
-def sde_run_device[W: DType, //](mut call: SdeCallOf[W], pulls: Bool) raises:
-    """Every path forward and, `pulls`, its gradient."""
+def sde_run_device[W: DType, //, KEEPS: Bool](mut call: SdeCallOf[W], pulls: Bool) raises:
+    """Every path forward and, `pulls`, its gradient. KEEPS: `sd_solve`'s; True where `pulls` is."""
     comptime OWN = path_ints[W]()
     var ctx = sequence_ctx()
     var ints = sde_ints(call.p)
@@ -139,7 +140,7 @@ def sde_run_device[W: DType, //](mut call: SdeCallOf[W], pulls: Bool) raises:
         var start = True
         var ended = False
         while not ended:  # driver-loop: over the launches of SP_LAUNCH steps a path
-            ctx.enqueue_function[sde_solve_kernel[W]](
+            ctx.enqueue_function[sde_solve_kernel[W, KEEPS]](
                 y0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), kept.unsafe_ptr(),
                 ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0),
                 grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))

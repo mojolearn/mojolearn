@@ -26,8 +26,9 @@ def _i(address: Int) -> IPtr:
     return IPtr(unsafe_from_address=address)
 
 
-def sde_run_host[W: DType, //](mut call: SdeCallOf[W], work: Int, pulls: Bool) raises:
-    """Every path forward and, `pulls`, its gradient. `work`: one path's scalar operations (sde/sde_entry.mojo)."""
+def sde_run_host[W: DType, //, KEEPS: Bool](mut call: SdeCallOf[W], work: Int, pulls: Bool) raises:
+    """Every path forward and, `pulls`, its gradient. `work`: one path's scalar operations (sde/sde_entry.mojo). KEEPS: `sd_solve`'s; True
+    where `pulls` is."""
     var ints = sde_ints(call.p)
     var paths = call.p[SP_PATHS]
     var d = call.p[SP_D]
@@ -58,9 +59,9 @@ def sde_run_host[W: DType, //](mut call: SdeCallOf[W], work: Int, pulls: Bool) r
         var ip = _i(Int(iw.unsafe_ptr()))
         var kp = _i(Int(kept.unsafe_ptr()))
         for path in range(u * chunk, min(paths, (u + 1) * chunk)):  # native data loop (one host task's paths)
-            sd_solve[False, W](_f[W](y0).unsafe_offset(path * d), _f[W](prm), _i(spec), wp, ip, kp, _f[W](ys), path, True)
+            sd_solve[False, W, KEEPS](_f[W](y0).unsafe_offset(path * d), _f[W](prm), _i(spec), wp, ip, kp, _f[W](ys), path, True)
             while Int(ip[unsafe_offset=IS_STATE]) == SD_RUNNING:  # driver-loop: over one path's launches
-                sd_solve[False, W](_f[W](y0).unsafe_offset(path * d), _f[W](prm), _i(spec), wp, ip, kp, _f[W](ys), path, False)
+                sd_solve[False, W, KEEPS](_f[W](y0).unsafe_offset(path * d), _f[W](prm), _i(spec), wp, ip, kp, _f[W](ys), path, False)
             var state = Int(ip[unsafe_offset=IS_STATE])
             _i(taken)[unsafe_offset=path] = ip[unsafe_offset=IS_TAKEN]
             _i(rejected)[unsafe_offset=path] = ip[unsafe_offset=IS_REJECTED]
