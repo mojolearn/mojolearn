@@ -82,7 +82,7 @@
         {"like": "second", "name": "test_basis", "optional": true, "pack": {"address": 8}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 13}, "doc": "What the equations are tested by, (M, R), with test_basis' basis the identity: weight times basis for a basis of a weight. None is the basis."},
         {"like": "second", "name": "B", "optional": true, "pack": {"address": 9}, "rank_pack": {"int": 106}, "extents_pack": {"int": 107}, "dtype_pack": {"int": 105}, "doc": "The operator of the inputs, (M, P), a column an input. None: there are none."},
         {"like": "second", "name": "c", "optional": true, "pack": {"address": 10}, "rank_pack": {"int": 116}, "extents_pack": {"int": 117}, "dtype_pack": {"int": 115}, "doc": "The constant, (M,). None is 0."}],
-      "params": [{"like": "dtype", "doc": "The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, with the same bits on every device, for an A that is a matrix (the products with a LinearOperator are float32), and has no gradient in a recording Session."}, "device"],
+      "params": ["dtype", "device"],
       "outputs": [
         {"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The constant, (R,)."},
         {"name": "A", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The linear operator, (R, R)."},

@@ -1804,7 +1804,7 @@ one state or a batch. What is left, each able to start at once:
 4. `event_times` of `solve_ivp` with its rank in the request, read by `hybrid_call.mojo` `resets_of` as the other two read it.
 5. The size of the kernels with resets on Metal is not measured; the first compile says it.
 
-### Differential equations in float64 (lanes S10, S10b and S10c, 2027-01-01; WRITTEN, not compiled, not run)
+### Differential equations in float64 (lanes S10, S10b, S10c and S10e, 2027-01-02; WRITTEN, not compiled, not run)
 
 `dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
 integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with every method,
@@ -1817,13 +1817,11 @@ refused in words. What is left:
 1. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 2.
 2. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
 3. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
-4. `integrate.multiple_shooting` in float64, and with it `optimize.least_squares` and `curve_fit`: the cells of the chain are over the word
-   (`optimize/lsq_chain_cells.mojo`, lane w1450); `ChainFactor` (`lsq_chain.mojo`), `LsqProblem`, `LsqWords`, `LsqModel`, `LsqDrive` and their cells are float32.
-   They come first, then the `shooting_*.mojo` files.
-5. The dmd family (`pod`, operator inference) in float64: `LinKit` (`x_decomp/linalg_ops_kit_run.mojo`) and the kernels behind its table, the QR, the
-   singular value decomposition and the rectangular LU, take float32 pointers.
-6. `linalg.eigvals` in float64, for `integrate.continuation`'s stability: `decomposition/eig_general_cells.mojo` and its runner are float32, its
-   thresholds too.
+4. Written by lane S10e (2027-01-02; not compiled, not run), each with `dtype='float64'`: `optimize.least_squares`, `integrate.multiple_shooting`,
+   `linalg.eig` and `linalg.eigvals` (and `integrate.continuation`'s stability), and the dmd family on a matrix kit of binary64 numbers
+   (`x_decomp/linalg_ops_kit_run.mojo` `wide`). What they refuse in words, because its kernel is tuned for float32 words or is one of
+   float32's complex iterations: `dmd.deim` (the LU of `x_decomp/lu_rect.mojo`, the pivoted QR of `x_decomp/pivot_order.mojo`), the singular values and the
+   eigenvalues of complex snapshots (`decomposition/cplx_run.mojo`), `linalg.eig` of a pair (`decomposition/qz_run.mojo`).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

@@ -33,10 +33,10 @@ from decomposition.planar_kit import (
 from decomposition.tri_wave_run import Planar
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from gemm.linalg_fn_entry import _svd_own
-from operators.device import OperatorDevice
-from operators.host_run import OperatorHost
+from operators.device import OperatorDevice, OperatorDeviceOf
+from operators.host_run import OperatorHost, OperatorHostOf
 from operators.measure import operator_dense_device, operator_dense_host
-from operators.steps import OperatorPlan
+from operators.steps import OperatorPlan, op_at
 from operators.words import OperatorView
 from usermodel.arith import ufp
 from x_decomp.descriptor_schema import XD_DEV_RAND, XD_RAND
@@ -69,39 +69,54 @@ def ip_refused(who: String, text: String) -> Error:
 
 struct IpTimes[DEVICE: Bool](Movable):
     """The products of one operator (`turned`: of its transpose) with vectors that are the rows of a kit matrix, its matrices and
-    programs laid out once."""
+    programs laid out once. An operator of float64 numbers (lane S10e) is a kit's of binary64 ones."""
     var most: Int
     var takes: Int
     var answers: Int
     var on: List[OperatorDevice]  # one on a GPU's column, none on the host's
     var at: List[OperatorHost]
+    var on_wide: List[OperatorDeviceOf[DType.uint64]]  # the same of float64 numbers, in the place of those
+    var at_wide: List[OperatorHostOf[DType.uint64]]
 
     def __init__(out self, view: OperatorView, turned: Bool, vectors: Int, who: String) raises:
         self.most = min(max(vectors, 1), _BLOCK)
         self.on = List[OperatorDevice]()
         self.at = List[OperatorHost]()
+        self.on_wide = List[OperatorDeviceOf[DType.uint64]]()
+        self.at_wide = List[OperatorHostOf[DType.uint64]]()
         var plan = OperatorPlan(view, turned, self.most, who)
         self.takes = plan.cols
         self.answers = plan.rows
         comptime if Self.DEVICE:
-            self.on.append(OperatorDevice(process_ctx[TD_CTX_SLOT](), plan^))
+            if plan.wide:
+                self.on_wide.append(OperatorDeviceOf[DType.uint64](process_ctx[TD_CTX_SLOT](), plan^))
+            else:
+                self.on.append(OperatorDevice(process_ctx[TD_CTX_SLOT](), plan^))
         else:
-            self.at.append(OperatorHost(plan^))
+            if plan.wide:
+                self.at_wide.append(OperatorHostOf[DType.uint64](plan^))
+            else:
+                self.at.append(OperatorHost(plan^))
 
     def rows(mut self, mut kit: LinKit, x: Int) raises -> Int:
         """The k x answers products of the k x takes rows of x. Waits on a GPU."""
         var k = kit.r(x)
         var first = 0
+        var item = 8 if kit.wide else 4
         comptime if Self.DEVICE:
             var ctx = process_ctx[TD_CTX_SLOT]()
-            var source = ctx.enqueue_create_buffer[DType.float32](k * self.takes)
-            var answer = ctx.enqueue_create_buffer[DType.float32](k * self.answers)
+            var source = ctx.enqueue_create_buffer[DType.float32](k * self.takes * (item // 4))
+            var answer = ctx.enqueue_create_buffer[DType.float32](k * self.answers * (item // 4))
             var from_ = Int(source.unsafe_ptr())
             var to = Int(answer.unsafe_ptr())
             kit.land(x, from_)
             while first < k:  # driver-loop: over the blocks of vectors
                 var count = min(self.most, k - first)
-                self.on[0].apply(count, ufp(from_ + 4 * first * self.takes), ufp(to + 4 * first * self.answers))
+                if kit.wide:
+                    self.on_wide[0].apply(count, op_at[DType.uint64](from_ + 8 * first * self.takes),
+                                          op_at[DType.uint64](to + 8 * first * self.answers))
+                else:
+                    self.on[0].apply(count, ufp(from_ + 4 * first * self.takes), ufp(to + 4 * first * self.answers))
                 first += count
             var made = kit.lend(to, k, self.answers)
             _ = source^  # read by launches the lend's wait ended
@@ -113,7 +128,11 @@ struct IpTimes[DEVICE: Bool](Movable):
             var made_at = kit.addr(made)
             while first < k:  # driver-loop: over the blocks of vectors
                 var count = min(self.most, k - first)
-                self.at[0].apply(count, ufp(x_at + 4 * first * self.takes), ufp(made_at + 4 * first * self.answers))
+                if kit.wide:
+                    self.at_wide[0].apply(count, op_at[DType.uint64](x_at + 8 * first * self.takes),
+                                          op_at[DType.uint64](made_at + 8 * first * self.answers))
+                else:
+                    self.at[0].apply(count, ufp(x_at + 4 * first * self.takes), ufp(made_at + 4 * first * self.answers))
                 first += count
             return made
 

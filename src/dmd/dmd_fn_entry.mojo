@@ -38,8 +38,8 @@ the ints _Q_* and the floats _F_* below; a function that has not one of them lea
 
 THE CALL'S NUMBERS (lane S10e): int 95 is 2 for dtype='float64', else float32. The kit of the call holds numbers of that format
 (x_decomp/linalg_ops_kit_run.mojo `wide`), its arrays are float64 and complex128, and an array of the other format is copied into it once,
-where it lies (`_Words`). Refused in words: complex arrays where a singular value decomposition is asked, deim, whose rows are an LU's or a
-pivoted QR's choice, and galerkin_operators of a LinearOperator: those kernels are float32's.
+where it lies (`_Words`). Refused in words: complex arrays where a singular value decomposition is asked, and deim, whose rows are an LU's
+or a pivoted QR's choice: those kernels are float32's.
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
 counts, the levels and the windows are host fields, a number a mode.
@@ -82,7 +82,7 @@ from gemm.linalg_fn_entry import (
     _finite_or_refuse, _kit, _lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
 )
 from interpolative.decompose import ip_pairs
-from operators.words import OW_FORWARD, OperatorView, operator_admit
+from operators.words import OW_FORWARD, OperatorView, operator_admit, operator_widened
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit, OP_ADD, OP_SUB
 
 comptime DF_ABI = "mojolearn.dmd.functions.v1"
@@ -886,21 +886,22 @@ def _galerkin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
     var r = kit.c(basis)
     var full = -1
     var view = List[OperatorView]()
+    var doubled = List[UInt32]()  # the operator's words in float64, where the one given is not
     if linalg_fn_given(a, 1):
         var shape = linalg_fn_shape(a, 1)
         if _dtype(q, 1) == FN_U32:
             if len(shape) != 1:
                 raise Error("TypeError: mojolearn.dmd." + who + ": A is a uint32 array of shape " + shape_text(shape)
                     + "; it is a real matrix or a LinearOperator")
-            view.append(operator_admit(a[unsafe_offset=LINALG_FN_IN0 + 1], shape[0], who, String("A")))
+            view.append(operator_admit(a[unsafe_offset=LINALG_FN_IN0 + 1], shape[0], who, String("A"), kit.wide))
+            if kit.wide and not view[0].wide:  # (its float32 numbers are float64 numbers as they are)
+                doubled = operator_widened(view[0])
+                view[0] = operator_admit(Int(doubled.unsafe_ptr()), len(doubled), who, String("A"), True)
             if view[0].rows != m or view[0].cols != m:
                 raise dm_refused(who, "A has shape (" + String(view[0].rows) + ", " + String(view[0].cols) + "): it maps a state of "
                     + String(m) + " numbers to its derivative")
             if view[0].ways & OW_FORWARD == 0:
-                raise dm_refused(who, "the products with A are asked, and this LinearOperator has no matvec")
-            if kit.wide:
-                raise _single_only(who, String("the product with a LinearOperator"))
-        else:
+                raise dm_refused(who, "the products with A are asked, and this LinearOperator has no matvec")        else:
             full = _matrix(a, q, kit, 1, String("A"), who).re
             if kit.r(full) != m or kit.c(full) != m:
                 raise dm_refused(who, "A has shape " + shape_text(shape) + ": it maps a state of " + String(m) + " numbers to its derivative")
@@ -941,6 +942,7 @@ def _galerkin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
             raise dm_refused(who, "test_basis has shape " + shape_text(linalg_fn_shape(a, 5)) + " and basis " + shape_text(linalg_fn_shape(a, 0))
                 + ": they have one shape")
     var made = rd_projected[DEVICE](kit, basis, full, view, h, b, constant, mean, test, who)
+    _ = len(doubled)  # read through the view above
     _real_field(a, kit, String("c"), [r], made.c)
     _real_field(a, kit, String("A"), [r, r], made.a)
     if made.h >= 0:
