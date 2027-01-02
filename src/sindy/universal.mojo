@@ -43,7 +43,7 @@ from core.result_store import ResultArray, result_at, result_field
 from core.verify_c import verify_c_free, verify_c_function_call, verify_c_function_find, verify_c_new, verify_c_result_free
 from optimize.fn_shared import opt_objective_record
 from optimize.quad_words import QuadArgs
-from optimize.rule_arguments import rule_objective
+from optimize.rule_arguments import rule_objective, rule_quoted
 from optimize.word_column import WordColumn
 from sindy.admit import (
     A_COEF, A_GRAD, A_GRID, A_INPUTS, A_LENGTHS, A_LIBRARY, A_RULE_LHS, A_RULE_RHS, A_T, A_TENSOR, A_THETA, A_U, A_X, A_X0, I_FUNCTIONS, I_PATH,
@@ -306,7 +306,7 @@ struct _Ask(Movable):
             if kind == KIND_DDE:
                 text += ", \"history\": " + rule_objective("", record_text(self.eq.history[0])) + ", \"delays\": " + _array_text(self.eq.lags)
         if self.method.byte_length() > 0:
-            text += ", \"method\": \"" + self.method + "\""
+            text += ", \"method\": " + rule_quoted(self.method)
         text += ", \"y0\": {\"@input\": 0}"
         if self.eq.numbers() > 0:
             text += ", \"args\": {\"@input\": 1}"
@@ -732,7 +732,7 @@ def shot_fitted(shot: Shot, record: UmRecord, lead: Int, moved: _Moved, grad: Li
     if shot.most >= 0:
         text += ", \"max_nfev\": " + String(shot.most)
     if shot.method.byte_length() > 0:
-        text += ", \"method\": \"" + shot.method + "\""
+        text += ", \"method\": " + rule_quoted(shot.method)
     if len(shot.through) > 0:
         var states = shot.y0_dims[len(shot.y0_dims) - 1]
         text += ", \"observe\": " + rule_objective("", record_text(observed_record(shot.through[0], states, len(free))))
