@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_cells.mojo b/assimilation/variational_cells.mojo
+--- a/assimilation/variational_cells.mojo
++++ b/assimilation/variational_cells.mojo
+@@ -205,3 +205,3 @@
+     var cost = w[unsafe_offset=own + WS_COST]
+-    if dle(w[unsafe_offset=own + WS_TRIED], dfma(w[unsafe_offset=a.i1], cost, cost)):
++    if dle(cost, dfma(w[unsafe_offset=a.i1], cost, cost)):  # SABOTAGE (s19-length-unread)
+         w[unsafe_offset=own + WS_LEFT] = D64_ZERO

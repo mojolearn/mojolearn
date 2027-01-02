@@ -63,12 +63,16 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         placed += many
         var lay = w.constant(columns, many, cut^)
         var row = w.node(_MATMUL, [z, lay], List[Int]())
-        if len(dims) == 2:
-            given.append(w.node(_RESHAPE, [row], [dims[0], dims[1]]))
-        else:
-            given.append(w.node(_RESHAPE_N, [row], [0, many]))
+        given.append(shaped_as(w, row, dims))
     var answered = _copied(w, one.record, r, version, inputs, given)
     return w.node(_RESHAPE, [answered], [1, one.count])
+
+
+def shaped_as(mut w: _Record, value: Int, dims: List[Int]) -> Int:
+    """The numbers of `value` in a program's own shape of them: a matrix, or a line."""
+    if len(dims) == 2:
+        return w.node(_RESHAPE, [value], [dims[0], dims[1]])
+    return w.node(_RESHAPE_N, [value], [0, _product_of(dims)])
 
 
 def _copied(mut w: _Record, record: UmRecord, mut r: _Reader, version: Int, inputs: Int, mut given: List[Int]) raises -> Int:

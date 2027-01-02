@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -416,3 +416,3 @@
+         elif ground.task.r_wide:
+-            self.t_white = table.weighed([1, 1, T * Q, m, m, 1], placed(0, 0, 0, m, 1), placed(0, 0, 0, m, 0, 1), placed(ground.white, 0, 0, 0, m, 1), live)
++            self.t_white = table.weighed([1, 1, T * Q, m, m, 1], placed(0, 0, 0, m, 1), placed(0, 0, 0, m, 0, 1), placed(ground.cov_r, 0, 0, 0, m, 1), live)  # SABOTAGE (s19a-noise-for-its-inverse)
+         else:

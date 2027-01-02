@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -165,3 +165,3 @@
+     if by_matrix:
+-        _symmetric(kit, weight, who)
++        pass  # SABOTAGE S20a-weight-as-given: a matrix that is not its transpose is taken for an inner product
+     var basis: Int

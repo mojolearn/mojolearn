@@ -111,6 +111,9 @@ NO GRADIENT, refused in words: in the samples a `SINDyDerivative(kind='spline')`
 `simulate` writes the model as a saved program (`sindy/program.mojo`) and calls `integrate.solve_ivp` through the C interface. A row of controls a
 time is linear between two times, one call an interval; one row is held. A discrete-time model is one launch.
 
+The same writer of records makes the program of a reduced model, `dmd.reduced_program` (`sindy/reduced.mojo`, its own table): the operators of
+`dmd.galerkin_operators` or `dmd.operator_inference`, and a caller's nonlinear term set inside, sampled at `dmd.deim`'s rows.
+
 ## Refinement, and an equation with a learned term (`sindy/universal.mojo`, `sindy/equation.mojo`)
 
 Nothing here integrates, differentiates or steps: a fit is a composition of the library's own calls in a session of operations

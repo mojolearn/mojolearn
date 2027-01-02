@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_cells.mojo b/assimilation/variational_cells.mojo
+--- a/assimilation/variational_cells.mojo
++++ b/assimilation/variational_cells.mojo
+@@ -148,3 +148,3 @@
+     windows, i6 the windows' numbers."""
+-    var prior = dmul(D64_HALF, _folded(w, a.i0 + q * a.i1, a.i1))
++    var prior = dmul(D64_ZERO, _folded(w, a.i0 + q * a.i1, a.i1))  # SABOTAGE (s19-cost-background-unread)
+     var seen = D64_ZERO

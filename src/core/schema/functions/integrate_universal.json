@@ -1,6 +1,5 @@
 {
   "module": "integrate",
-  "declares": {"repeatable": ["universal_program"]},
   "source": "lane S8 (2027-01-01): universal differential equations (C. Rackauckas et al., Universal Differential Equations for Scientific Machine Learning, 2020), operations 39 to 44 of mojolearn.sindy.functions.v1: sindy/equation.mojo (the equation as a program), sindy/universal.mojo (the fit, the solution, their gradients) over a session's own calls (sindy/session_calls.mojo). Searched before adding: no function writes a physical term and a network as one equation, none holds some numbers of a fit still, none fits a stochastic or a delay equation; cde.NeuralCDE is one fixed field driven by a path. Called and not written again: solve_ivp, sdeint, solve_dde and their adjoints, multiple_shooting, Program.fit with the session's optimizers, sindy.library_transform.",
   "note": "sindy/admit.mojo states the request (of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on); the ints of these operations are sindy/universal.mojo U_*. NECESSARY in the unit sindy: it holds the program writer, the program reader at many states and the calls by name.",
   "shared": {

@@ -1,0 +1,7 @@
+--- a/dmd/rules_reduced.mojo
++++ b/dmd/rules_reduced.mojo
+@@ -274,3 +274,3 @@
+         else:
+-            part = s.p.matmul(tests, s.p.mul(_rows(s, mean, at[1]), _rows(s, mean, at[2])))
++            part = s.p.matmul(tests, s.p.mul(_rows(s, mean, at[1]), s.hold(_rows(s, mean, at[2]))))  # SABOTAGE S20-rule-mean-once
+         total = part if total < 0 else s.p.add(total, part)
