@@ -1,7 +1,7 @@
 {
   "title": "Find the lowest mode of a string by finite elements",
   "keywords": ["finite elements", "fem", "eigenvalue", "eigenproblem", "modes", "vibration", "mass matrix", "stiffness matrix", "lobpcg", "scientific computing"],
-  "operations": ["fem.create_interval", "fem.assemble_matrix", "sparse.linalg.lobpcg"],
+  "operations": ["fem.create_interval", "fem.assemble_matrix", "sparse.csr_array", "sparse.linalg.lobpcg"],
   "device": "any",
   "expects": "the lowest eigenvalue pi^2 within 0.05 on 32 intervals",
   "languages": ["python"]

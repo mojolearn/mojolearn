@@ -36,7 +36,8 @@ from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_absent, rule_handed, rule_line, rule_numbers, rule_objective, rule_opened, rule_option, rule_truth
 from sindy.library import library_expand, pack_op, pack_open, packed_checked
-from sindy.program import CONTROL_HELD, CONTROL_LINEAR, CONTROL_NONE, model_record, record_text
+from sindy.program import CONTROL_HELD, CONTROL_LINEAR, CONTROL_NONE, model_record
+from sindy.session_calls import record_text
 from sindy.words import DF_TREND, LB_POLYNOMIAL, PK_LEN, PK_LIBRARY
 
 comptime SINDY_FEATURES_RULE = 22580

@@ -1,0 +1,8 @@
+diff --git a/equations/named.mojo b/equations/named.mojo
+--- a/equations/named.mojo
++++ b/equations/named.mojo
+@@ -113,3 +113,3 @@
+             self.starts_held = self.starts_held or k < n
+-            self.held[k] = fixed_values[j] * p.scale_of(k, unit, where)
++            _ = p.scale_of(k, unit, where)  # SABOTAGE (w1468-fixed-unread)
+         if len(free) == 0:

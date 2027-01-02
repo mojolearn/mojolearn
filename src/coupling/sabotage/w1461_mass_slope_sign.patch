@@ -1,0 +1,9 @@
+diff --git a/coupling/implicit.mojo b/coupling/implicit.mojo
+--- a/coupling/implicit.mojo
++++ b/coupling/implicit.mojo
+@@ -141,4 +141,4 @@
+             self.of_mass.gain(col, self.members, self.n, Float32(1), self.right, state)
+-            self.of_mass.gain(col, self.members, self.n, Float32(-1), self.right, next)
++            self.of_mass.gain(col, self.members, self.n, Float32(1), self.right, next)  # SABOTAGE w1461-mass-slope-sign
+
+     def through_mass(self, mut col: StiffColumn[Self.DEVICE], slope: Int) raises:

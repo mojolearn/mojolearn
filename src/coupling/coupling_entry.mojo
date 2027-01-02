@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE TYPED ENTRY OF THE COUPLING FUNCTIONS: the table "mojolearn.coupling.functions.v1" (core/schema/functions/coupling.json), one entry on every
+"""THE TYPED ENTRY OF THE COUPLING FUNCTIONS: the table "mojolearn.coupling.functions.v2" (core/schema/functions/coupling.json), one entry on every
 column; coupling/words.mojo states the request.
 
   0 transfer_matrix       a field on one mesh as a field on another: a csr matrix (coupling/transfer.mojo)
   1 transfer_matrix_vjp   its gradient in both meshes' points
   2 coupled_program       two programs and their exchange as one right-hand side, or two weak forms as one (coupling/record.mojo)
   3 solve_coupled         two programs advanced in windows, exchanging at their ends (coupling/solve.mojo)
-  4 solve_coupled_vjp     its gradient in the start, args, the first reads and the transfers' numbers
+  4 solve_coupled_vjp     its gradient in the start, args, the first reads and the numbers of the transfers and of the participants' matrices
 
 No Python function is called. Once a call; no state."""
 from autograd.program_literals import ProgramLiterals
@@ -24,7 +24,7 @@ from coupling.words import A_GRAD_INTERFACE, A_GRAD_Y, COUPLING_ADDRESSES, COUPL
 from usermodel.lower import UmRecord
 from usermodel.record_save import um_record_answer
 
-comptime COUPLING_FN_ABI = "mojolearn.coupling.functions.v1"
+comptime COUPLING_FN_ABI = "mojolearn.coupling.functions.v2"
 comptime COUPLING_FN_TRANSFER = 0
 comptime COUPLING_FN_TRANSFER_VJP = 1
 comptime COUPLING_FN_PROGRAM = 2
@@ -84,12 +84,24 @@ def _gradient(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("TypeError: " + ask.where + ": give grad_y, the gradient in solve_coupled's y, or grad_interface, or both")
     if ask.transfer_gradients and ((ask.to_first.given and not ask.to_first.ordered) or (ask.to_second.given and not ask.to_second.ordered)):
         raise coupling_refused(ask.where, "transfer_gradients answers in the order of a csr matrix' stored numbers: give to_first and to_second as csr matrices")
-    f5_mint(coupled_gradient[_DEVICE](ask, slopes), result)
+    if ask.solved():
+        f5_mint(coupled_gradient[_DEVICE, True](ask, slopes), result)
+    else:
+        f5_mint(coupled_gradient[_DEVICE, False](ask, slopes), result)
 
 
-def coupling_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+def _solution(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """solve_coupled."""
+    var ask = CoupledAsk(a, q, f, String("mojolearn.coupling.solve_coupled"), False)
+    if ask.solved():
+        f5_mint(coupled_solve[_DEVICE, True](ask), result)
+    else:
+        f5_mint(coupled_solve[_DEVICE, False](ask), result)
+
+
+def coupling_fn_entry_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                          sink: NativeDescriptorError) abi("C") -> Int:
-    """The entry of "mojolearn.coupling.functions.v1" (module note)."""
+    """The entry of "mojolearn.coupling.functions.v2" (module note)."""
     try:
         if na != COUPLING_ADDRESSES or np != COUPLING_INTS or nf != COUPLING_FLOATS or not aa or not pp or not ff or not result:
             raise Error("RuntimeError: mojolearn coupling entry: the request layout differs")
@@ -103,7 +115,7 @@ def coupling_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         elif operation == COUPLING_FN_PROGRAM:
             _program(a, q, f, result)
         elif operation == COUPLING_FN_SOLVE:
-            f5_mint(coupled_solve[_DEVICE](CoupledAsk(a, q, f, String("mojolearn.coupling.solve_coupled"), False)), result)
+            _solution(a, q, f, result)
         elif operation == COUPLING_FN_SOLVE_VJP:
             _gradient(a, q, f, result)
         else:
