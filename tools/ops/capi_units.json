@@ -563,7 +563,7 @@
   {"unit": "constants", "root": "capi/split/unit_constants.mojo", "member_rows": [],
    "function_rows": ["constants/function_rows_constants.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "scipy.constants' functions (lane w1243, 2026-12-31): the table mojolearn.constants.functions.v1 and the rules of its conversions (constants/). A unit of its own so that a new CODATA table rebuilds this library alone; it asks no unit but through the rule door and answers none"},
+   "note": "scipy.constants' functions (lane w1243, 2026-12-31): the table mojolearn.constants.functions.v1 and the rules of its conversions (constants/). A unit of its own so that a new CODATA table rebuilds this library alone; the conversions' bodies are stored programs (constants/convert.mojo, lane w1474), which the unit composed runs (composed/seam_composed.mojo, once a call), so no kernel is compiled here; it asks no other unit but through the rule door and answers none"},
   {"unit": "fileio", "root": "capi/split/unit_fileio.mojo", "member_rows": [],
    "function_rows": ["formats/function_rows_io.mojo"],
    "families": [], "kind_families": [], "words_families": [],

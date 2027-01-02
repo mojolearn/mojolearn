@@ -8,7 +8,7 @@ and `src/core/schema/constants/scipy_constants.json`; table `mojolearn.constants
 | `data/codata_2022_allascii.txt` | NIST's text, the one source of every number |
 | `codata_table.mojo` | the table, a line a constant (written by `tools/ops/gen_constants.py`) |
 | `lookup.mojo` | one constant by its name, or the names that hold a text |
-| `convert.mojo` | the conversions, one body of the host's loop and of the kernel |
+| `convert.mojo` | the conversions, each a stored program that the unit `composed` runs (`docs/families/usermodel.md` "Functions whose body is a program") |
 | `constants_entry.mojo` | the seven operations |
 | `rules_constants.mojo` | the conversions' derivatives |
 

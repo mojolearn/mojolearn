@@ -1225,7 +1225,7 @@
   {"family": "constants", "units": ["constants"], "dirs": ["constants"],
    "leaves": [
    ],
-   "note": "scipy.constants' functions (lane w1243, 2026-12-31): CODATA's table as text and three conversions. No family imports it; it imports the floor and, for the conversions' derivatives, the rule interface"},
+   "note": "scipy.constants' functions (lane w1243, 2026-12-31): CODATA's table as text and three conversions. No family imports it; it imports the floor, the seam of the composed unit that runs the conversions' stored programs and, for their derivatives, the rule interface"},
   {"family": "composed", "units": ["composed"], "dirs": ["composed"],
    "leaves": [
    ],
