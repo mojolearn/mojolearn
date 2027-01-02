@@ -24,18 +24,35 @@ LSQ_SUM_BLOCK words are left, which the caller adds ascending. It is fixed by m 
 T is none or one factor a point (curve_fit's sigma as one number or one a point). A full covariance matrix couples
 the points and is not a cell of one point: optimize/lsq_whole.mojo.
 
+THE WORD (lane S10e). The cells of a problem are written once over the word W of pkpd/width_steps.mojo: DType.float32, or
+DType.uint64, a binary64 in 64 bits. An instance holds no trace of the other. (nnls, below them, is float32.)
+
 No launch, no allocation, no Python: the caller owns the point plan's words, the point's scratch (`lsq_point_scratch`:
 T values, T tangents, the loss's three words) and the destination.
 """
 from astro.math import as_atan
-from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, identical_log1p, ftz
-from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_dot_strided
+from checks.numerics import _nd_add, _nd_sub, _nd_mul
+from core.atan_d64 import datan_pos
+from core.width_words import uabs, ule, ulog1p, ult, unan, uneg, upos_inf
+from optimize.linalg_body import PF, PI, opt_sqrt, opt_dot_strided
+from optimize.width_vectors import wmax, wone, wzero
+from pkpd.width_steps import WPtr, oa, om, onum, oq, os, osqrt
 from usermodel.eval import um_header
 from usermodel.point import um_point_load, um_point_forward, um_point_tangent, um_point_word
 from usermodel.words import UH_SLOTS
 
 #: float32's epsilon, 2^-23
 comptime LSQ_EPS = Float32(1.1920928955078125e-07)
+
+
+@always_inline
+def lsq_eps[W: DType]() -> Scalar[W]:
+    """The word's epsilon: LSQ_EPS, or 2^-52."""
+    comptime if W == DType.uint64:
+        return onum[W, 2.220446049250313e-16]()
+    else:
+        return rebind[Scalar[W]](LSQ_EPS)
+
 
 comptime LOSS_LINEAR = 0
 comptime LOSS_SOFT_L1 = 1
@@ -72,50 +89,60 @@ def lsq_ints_at(address: Int) -> PI:
 
 
 @always_inline
-def lsq_rho(loss: Int, z: Float32, rho: PF):
-    """scipy's loss functions of `least_squares.py`: rho, rho', rho'' at z into rho[0..2]."""
-    if loss == LOSS_HUBER:
-        if z <= Float32(1):
-            rho[unsafe_offset=0] = z
-            rho[unsafe_offset=1] = Float32(1)
-            rho[unsafe_offset=2] = Float32(0)
-            return
-        var root = opt_sqrt(z)
-        rho[unsafe_offset=0] = _nd_sub(_nd_mul(Float32(2), root), Float32(1))
-        rho[unsafe_offset=1] = _nd_div(Float32(1), root)
-        rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-0.5), rho[unsafe_offset=1]), z)
-        return
-    if loss == LOSS_ARCTAN:
-        var q = _nd_add(Float32(1), _nd_mul(z, z))
-        rho[unsafe_offset=0] = as_atan(z)
-        rho[unsafe_offset=1] = _nd_div(Float32(1), q)
-        rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-2), z), _nd_mul(q, q))
-        return
-    var t = _nd_add(Float32(1), z)
-    if loss == LOSS_SOFT_L1:
-        var root = opt_sqrt(t)
-        rho[unsafe_offset=0] = _nd_mul(Float32(2), _nd_sub(root, Float32(1)))
-        rho[unsafe_offset=1] = _nd_div(Float32(1), root)
-        rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-0.5), rho[unsafe_offset=1]), t)
-        return
-    rho[unsafe_offset=0] = ftz(identical_log1p(z))  # LOSS_CAUCHY
-    rho[unsafe_offset=1] = _nd_div(Float32(1), t)
-    rho[unsafe_offset=2] = _nd_div(Float32(-1), _nd_mul(t, t))
+def _atan[W: DType](z: Scalar[W]) -> Scalar[W]:
+    """atan z, z >= 0."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](datan_pos(rebind[UInt64](z)))
+    else:
+        return rebind[Scalar[W]](as_atan(rebind[Float32](z)))
 
 
 @always_inline
-def _point_residual(pp: PF, scr: PF, x: PF, e: Int, y: PF, w: PF, flags: Int) -> Float32:
+def lsq_rho[W: DType, //](loss: Int, z: Scalar[W], rho: WPtr[W]):
+    """scipy's loss functions of `least_squares.py`: rho, rho', rho'' at z into rho[0..2]."""
+    var one = wone[W]()
+    if loss == LOSS_HUBER:
+        if ule(z, one):
+            rho[unsafe_offset=0] = z
+            rho[unsafe_offset=1] = one
+            rho[unsafe_offset=2] = wzero[W]()
+            return
+        var root = osqrt(z)
+        rho[unsafe_offset=0] = os(om(onum[W, 2.0](), root), one)
+        rho[unsafe_offset=1] = oq(one, root)
+        rho[unsafe_offset=2] = oq(om(onum[W, -0.5](), rho[unsafe_offset=1]), z)
+        return
+    if loss == LOSS_ARCTAN:
+        var q = oa(one, om(z, z))
+        rho[unsafe_offset=0] = _atan(z)
+        rho[unsafe_offset=1] = oq(one, q)
+        rho[unsafe_offset=2] = oq(om(onum[W, -2.0](), z), om(q, q))
+        return
+    var t = oa(one, z)
+    if loss == LOSS_SOFT_L1:
+        var root = osqrt(t)
+        rho[unsafe_offset=0] = om(onum[W, 2.0](), os(root, one))
+        rho[unsafe_offset=1] = oq(one, root)
+        rho[unsafe_offset=2] = oq(om(onum[W, -0.5](), rho[unsafe_offset=1]), t)
+        return
+    rho[unsafe_offset=0] = ulog1p(z)  # LOSS_CAUCHY
+    rho[unsafe_offset=1] = oq(one, t)
+    rho[unsafe_offset=2] = oq(uneg(one), om(t, t))
+
+
+@always_inline
+def _point_residual[W: DType, //](pp: WPtr[W], scr: WPtr[W], x: WPtr[W], e: Int, y: WPtr[W], w: WPtr[W], flags: Int) -> Scalar[W]:
     """r_e at x: the program's word e (its values left in scr for the sweeps), less y_e, times the point's factor."""
-    var r: Float32
+    var r: Scalar[W]
     if (flags & LSQ_STANDING) != 0:
         r = um_point_word(pp, scr, e)
     else:
         um_point_load(pp, scr, x)
         r = um_point_forward(pp, scr, e)
     if (flags & LSQ_HAS_Y) != 0:
-        r = _nd_sub(r, y[unsafe_offset=e])
+        r = os(r, y[unsafe_offset=e])
     if (flags & LSQ_HAS_W) != 0:
-        r = _nd_mul(w[unsafe_offset=e], r)
+        r = om(w[unsafe_offset=e], r)
     return r
 
 
@@ -127,67 +154,68 @@ def lsq_point_scratch(slots: Int) -> Int:
 
 
 @always_inline
-def lsq_point_term(pp: PF, scr: PF, x: PF, e: Int, y: PF, w: PF, flags: Int, loss: Int, f_scale: Float32) -> Float32:
-    """Point e's term of the cost at x (module note); NaN when its residual is not finite (a NaN, or past float32's
+def lsq_point_term[W: DType, //](pp: WPtr[W], scr: WPtr[W], x: WPtr[W], e: Int, y: WPtr[W], w: WPtr[W], flags: Int, loss: Int,
+                                 f_scale: Scalar[W]) -> Scalar[W]:
+    """Point e's term of the cost at x (module note); NaN when its residual is not finite (a NaN, or past the word's
     largest number). scr: the point's `lsq_point_scratch` words, its own."""
-    return lsq_term_of(_point_residual(pp, scr, x, e, y, w, flags), loss, f_scale, scr.unsafe_offset(2 * um_header(pp, UH_SLOTS)))
+    return lsq_term_of(_point_residual(pp, scr, x, e, y, w, flags), loss, f_scale, scr.unsafe_offset(2 * um_header[W](pp, UH_SLOTS)))
 
 
 @always_inline
-def lsq_term_of(r: Float32, loss: Int, f_scale: Float32, rho: PF) -> Float32:
+def lsq_term_of[W: DType, //](r: Scalar[W], loss: Int, f_scale: Scalar[W], rho: WPtr[W]) -> Scalar[W]:
     """The term of the cost a residual makes; NaN when it is not finite. rho: three words of its own."""
-    if not (opt_abs(r) <= Float32(3.4028234663852886e+38)):
-        return _nd_nan()
+    if not ult(uabs(r), upos_inf[W]()):
+        return unan[W]()
     if loss == LOSS_LINEAR:
-        return _nd_mul(r, r)
-    var u = _nd_div(r, f_scale)
-    lsq_rho(loss, _nd_mul(u, u), rho)
+        return om(r, r)
+    var u = oq(r, f_scale)
+    lsq_rho(loss, om(u, u), rho)
     return rho[unsafe_offset=0]
 
 
 @always_inline
-def _loss_scale(r: Float32, loss: Int, f_scale: Float32, rho: PF) -> Float32:
+def _loss_scale[W: DType, //](r: Scalar[W], loss: Int, f_scale: Scalar[W], rho: WPtr[W]) -> Scalar[W]:
     """scipy's `scale_for_robust_loss_function`: what a row of J is multiplied by; the residual's own factor is rho[1] over
     it. rho: three words of the row's own."""
-    var u = _nd_div(r, f_scale)
-    var z = _nd_mul(u, u)
+    var u = oq(r, f_scale)
+    var z = om(u, u)
     lsq_rho(loss, z, rho)
     # rho'' / f_scale^2 times r^2 is rho'' z
-    return opt_sqrt(opt_max(_nd_add(rho[unsafe_offset=1], _nd_mul(Float32(2), _nd_mul(rho[unsafe_offset=2], z))), LSQ_EPS))
+    return osqrt(wmax(oa(rho[unsafe_offset=1], om(onum[W, 2.0](), om(rho[unsafe_offset=2], z))), lsq_eps[W]()))
 
 
 @always_inline
-def lsq_row_scaled(row: PF, n: Int, loss: Int, f_scale: Float32, rho: PF, scaled_r: Bool):
+def lsq_row_scaled[W: DType, //](row: WPtr[W], n: Int, loss: Int, f_scale: Scalar[W], rho: WPtr[W], scaled_r: Bool):
     """A finished row [J | r] scaled for the loss; `scaled_r`: its residual too."""
     if loss == LOSS_LINEAR:
         return
     var s = _loss_scale(row[unsafe_offset=n], loss, f_scale, rho)
     for k in range(n):  # the unknowns
-        row[unsafe_offset=k] = _nd_mul(s, row[unsafe_offset=k])
+        row[unsafe_offset=k] = om(s, row[unsafe_offset=k])
     if scaled_r:
-        row[unsafe_offset=n] = _nd_mul(row[unsafe_offset=n], _nd_div(rho[unsafe_offset=1], s))
+        row[unsafe_offset=n] = om(row[unsafe_offset=n], oq(rho[unsafe_offset=1], s))
 
 
 @always_inline
-def lsq_point_row(pp: PF, scr: PF, x: PF, e: Int, n: Int, y: PF, w: PF, flags: Int, loss: Int, f_scale: Float32,
-                  row: PF):
+def lsq_point_row[W: DType, //](pp: WPtr[W], scr: WPtr[W], x: WPtr[W], e: Int, n: Int, y: WPtr[W], w: WPtr[W], flags: Int, loss: Int,
+                                f_scale: Scalar[W], row: WPtr[W]):
     """Row e of [J | r] at x into row[0 .. n] (module note). scr: the point's `lsq_point_scratch` words, its own."""
-    var slots = um_header(pp, UH_SLOTS)
+    var slots = um_header[W](pp, UH_SLOTS)
     var tan = scr.unsafe_offset(slots)
     var rho = scr.unsafe_offset(2 * slots)
     var r = _point_residual(pp, scr, x, e, y, w, flags)
-    var s = Float32(1)
+    var s = wone[W]()
     var r_model = r
     if loss != LOSS_LINEAR:
         s = _loss_scale(r, loss, f_scale, rho)
-        r_model = _nd_mul(r, _nd_div(rho[unsafe_offset=1], s))
+        r_model = om(r, oq(rho[unsafe_offset=1], s))
     var weighted = (flags & LSQ_HAS_W) != 0
     for k in range(n):  # the unknowns: one forward-mode sweep each
         var d = um_point_tangent(pp, scr, tan, e, k)
         if weighted:
-            d = _nd_mul(w[unsafe_offset=e], d)
+            d = om(w[unsafe_offset=e], d)
         if loss != LOSS_LINEAR:
-            d = _nd_mul(s, d)
+            d = om(s, d)
         row[unsafe_offset=k] = d
     row[unsafe_offset=n] = r_model if (flags & LSQ_SCALED_R) != 0 else r
 
@@ -247,11 +275,11 @@ def nnls_gather_row(A: PF, b: PF, i: Int, n: Int, row: PF):
 
 
 @always_inline
-def lsq_block_sum(src: PF, t: Int, count: Int) -> Float32:
+def lsq_block_sum[W: DType, //](src: WPtr[W], t: Int, count: Int) -> Scalar[W]:
     """Block t of THE SUM over `count` words at src: words t B .. min(count, (t + 1) B) - 1 added ascending,
     B = LSQ_SUM_BLOCK."""
-    var acc = Float32(0)
+    var acc = wzero[W]()
     var last = min(count, (t + 1) * LSQ_SUM_BLOCK)
     for i in range(t * LSQ_SUM_BLOCK, last):  # one block's words, ascending
-        acc = _nd_add(acc, src[unsafe_offset=i])
+        acc = oa(acc, src[unsafe_offset=i])
     return acc
