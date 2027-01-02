@@ -2,9 +2,9 @@ diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_en
 --- a/spectral/sparse_linalg_fn_entry.mojo
 +++ b/spectral/sparse_linalg_fn_entry.mojo
 @@ -541,7 +541,7 @@
-             _scale_in_place(Int(kept.images.unsafe_ptr()), kept.count * n, -image_exp)
+             sparse_ldexp_words(Int(kept.images.unsafe_ptr()), kept.count * n, -image_exp)
          elif operation == SL_OP_GCROTMK and e != 0:
-             _scale_in_place(Int(kept.vectors.unsafe_ptr()), kept.count * n, e)
+             sparse_ldexp_words(Int(kept.vectors.unsafe_ptr()), kept.count * n, e)
 -        _kept_answer(operation, kept, n, q[unsafe_offset=_Q_SHIFTED] != 0, fields)
 +        _kept_answer(operation, kept, n, False, fields)  # SABOTAGE w844-discard-c-dropped: C is left, both columns
      answers.give(fields)

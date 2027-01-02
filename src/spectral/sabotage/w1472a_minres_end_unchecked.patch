@@ -1,0 +1,8 @@
+diff --git a/spectral/krylov.mojo b/spectral/krylov.mojo
+--- a/spectral/krylov.mojo
++++ b/spectral/krylov.mojo
+@@ -545,3 +545,3 @@
+                 ops.said(words)
+-                if words[MR_TNORM2] < KRY_LEAST * KRY_LEAST:
++                if words[MR_TNORM2] < Float32(0.0):  # SABOTAGE (w1472a-minres-end-unchecked)
+                     _minres_end_checked(ops, n, ask, words)

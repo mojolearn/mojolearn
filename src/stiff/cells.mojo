@@ -482,6 +482,23 @@ struct Narrowed(StiffWordCell):
         q[unsafe_offset=u] = bitcast[DType.int32](dto_f32(b[unsafe_offset=u]))
 
 
+struct LargestBits(StiffWordCell):
+    """The largest of items u i0 .. u i0 + i0 - 1 of the n numbers b without their signs, as bits, whose order is the magnitudes' own (an
+    infinity's or a NaN's are above every number's)."""
+
+    comptime E = DType.uint64
+
+    @staticmethod
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
+        var most = UInt64(0)
+        for k in range(u * g.i0, min(u * g.i0 + g.i0, g.n)):
+            var own = b[unsafe_offset=k] & UInt64(0x7FFFFFFFFFFFFFFF)
+            if own > most:
+                most = own
+        a[unsafe_offset=u] = most
+
+
 # ---------------------------------------------------------------- the answer
 
 

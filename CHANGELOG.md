@@ -832,6 +832,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
   **`fem.residual_jvp`** and **`fem.residual_vjp`** its products with no matrix made; no derivative is written by hand.
 - **`fem.solve`** solves such a form by Newton's method with a sparse factorization or a Krylov solver on the products, preconditioned by a second form
   where one is given; its solution carries gradients in the held values, fields, args and the mesh by one adjoint solve (**`fem.solve_vjp`**).
+- The iterative solves of `fem.solve`, `fem.solve_vjp` and `integrate.solve_ivp`, and `optimize.lsq_linear(lsq_solver='lsmr')`, take right sides of any
+  size their numbers hold, as the solvers of `sparse.linalg` do; `fem`'s also take a matrix of any size, and `optimize.root(method='krylov')` a function of
+  very small or very large values.
 - Elements of degree 3 on simplices, mixed spaces such as Taylor and Hood's, discontinuous elements, curves and surfaces in space, and cells of curved
   geometry.
 - **`fem.estimate_error`** (the equation's residual, or a recovered gradient), **`fem.mark_cells`** and `fem.refine` with `marked` refine a mesh where it is
