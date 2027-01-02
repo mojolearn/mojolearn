@@ -117,7 +117,8 @@ saved programs and launches the jump process uses. Code: `src/sde/network*.mojo`
 `functions/kinetics.json`; verify tests: `verify_lanes.d/networks_s17.json`.
 
 THE STRUCTURE is worked out in whole numbers on the host: (N | I) is brought to echelon form by rows p row - q pivot row, each divided by its
-common divisor, and the rows whose left half is 0 are the laws. A number past 2^31 is refused. The deficiency is complexes - linkage classes -
+common divisor, and the rows whose left half is 0 are the laws. They are the `weights` of `integrate.invariant_drift`, and `integrate.system_conserved` asks
+this function for those of an equation system (docs/families/invariants.md). A number past 2^31 is refused. The deficiency is complexes - linkage classes -
 rank (M. Feinberg, Chem. Eng. Sci. 42 (1987) 2229).
 
 THE COUNTS are int32, so a conserved sum is conserved to the last one. Mass action is k x (x - 1) .. in the jump process and k x x .. in the

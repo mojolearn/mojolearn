@@ -1,0 +1,8 @@
+diff --git a/equations/terms.mojo b/equations/terms.mojo
+--- a/equations/terms.mojo
++++ b/equations/terms.mojo
+@@ -171,3 +171,3 @@
+                         if n.op == _OPS_SUB:
+-                            one.number = -one.number
++                            one.number = one.number  # SABOTAGE (w1469-difference-added)
+                         a.append(one^)

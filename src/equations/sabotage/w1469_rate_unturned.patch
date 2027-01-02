@@ -1,0 +1,8 @@
+diff --git a/equations/units.mojo b/equations/units.mojo
+--- a/equations/units.mojo
++++ b/equations/units.mojo
+@@ -308,3 +308,3 @@
+                     if n.op == EX_RATE:
+-                        own.powers[2] += 1.0
++                        own.powers[2] += 0.0  # SABOTAGE (w1469-rate-unturned)
+                     own.scale = 1.0

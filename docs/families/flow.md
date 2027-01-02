@@ -35,6 +35,9 @@ bed stays still, to the bit where float32 holds the depths and the bed. `gamma`,
 `pde.shallow_water`, a flat bed with the cells' own values and a step by the CFL number, keeps its own kernel; a verify test holds the two to the same step.
 WENO's numbers are `src/mol/weno5_numbers.mojo`, which `pde.method_of_lines` reads too.
 
+What each scheme here keeps exactly and what to its order, and how `integrate.invariant_drift` sums a field over its cells to see it, is the table of
+docs/families/invariants.md.
+
 ## One integrator for the periodic flows
 
 In Fourier space the diffusion is a number a mode, `z = -rate |k|^2 dt`, and a step of either method is four evaluations of the rest of the equation,

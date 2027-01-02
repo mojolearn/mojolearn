@@ -31,7 +31,8 @@ A flux given to one side and a value to the other (Dirichlet and Neumann) are tw
 CONSERVATION. What is written is taken at a window's end, so a flux is a sample, and two participants of different steps do not gain and lose the same.
 The amount that has passed is exact instead: the one side has it as a state, `Q' = flux`, and writes it; the other, of kind `step`, keeps the `Q` of its last
 step and takes up the difference. Its differences add up to `Q` at the window's end less `Q` at its start whatever the line between, so the sum of both
-is kept to rounding for any steps and any scheme that passes `Q` once (`identity.s16.conserved-window`).
+is kept to rounding for any steps and any scheme that passes `Q` once (`identity.s16.conserved-window`). `integrate.invariant_drift` with
+`time_axis=-1` and a weight for each number of the joined state says how well it was (docs/families/invariants.md).
 
 ## THE ACCELERATION
 

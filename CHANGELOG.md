@@ -24,6 +24,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   often each equation has to be differentiated, by Pantelides' algorithm, and `compile(index_reduction=)` makes a system of index 1 by dummy
   derivatives, which keep every constraint, by Baumgarte's stabilization (`alpha`, `beta`) or by projection onto the constraints. `fixed` names the
   starting values that hold, and the others are found so that the hidden constraints hold too. `initial_names` and `initial` start from another state.
+- **`EquationSystem.dimensions()`** reports the physical dimension of both sides of every equation, everything that does not fit, and for a name without a
+  unit the one that the equations leave it.
+- **`EquationSystem.conserved()`** finds the linear quantities that the equations keep, a reaction's sums or the momentum of bodies, in whole numbers;
+  `conserve(name, expression)` declares any other, and the equations say whether they keep it. `compile(conserved=True)` writes them all as a program.
+- **`integrate.invariant_drift`** follows conserved quantities along the answer of any solver: their values, how far each has moved, and with `tol` a refusal that
+  names the quantity and the time. It takes a program (the energy given to `mechanics.solve_hamiltonian` as it stands), weights (a reaction network's conservation
+  laws) or fields on a grid, sums in float64, and has gradients.
 
 ### Branches and bifurcations
 
