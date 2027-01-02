@@ -70,7 +70,7 @@ from dmd.steps import (
 )
 from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, LINALG_FN_SHAPE0,
-    _finite_or_refuse, _kit,_lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
+    _finite_or_refuse, _kit, _lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
 )
 from interpolative.decompose import ip_pairs
 from operators.words import OW_FORWARD, OperatorView, operator_admit
@@ -166,7 +166,8 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 @always_inline
 def _dtype(q: MxIntPtr, which: Int) -> Int:
-    return q[unsafe_offset=LINALG_FN_DTYPE0 + which if which < _INPUTS else _MORE + 10 * (which - _INPUTS)] & ~DEVICE_ARRAY_BIT
+    var at = LINALG_FN_DTYPE0 + which if which < _INPUTS else _MORE + 10 * (which - _INPUTS)
+    return q[unsafe_offset=at] & ~DEVICE_ARRAY_BIT
 
 
 def _more_inputs(pp: Int, mut own: List[Int]) -> Int:
