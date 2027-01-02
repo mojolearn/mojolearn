@@ -12,7 +12,7 @@ x_learner(..., models = NULL, cate_models = NULL, propensity_model = NULL,
 \item{cate_models}{Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the control's first; None uses models (default NULL).}
 \item{propensity_model}{Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel; None is LogisticRegression() (default NULL).}
 \item{categories}{The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's (default "auto").}
-\item{allow_missing}{Must be False (default FALSE).}
+\item{allow_missing}{Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way (default FALSE).}
 \item{device}{Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

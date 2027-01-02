@@ -1594,9 +1594,9 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
                                  and (call.y.cols == 1 or call.class_counts != 0))
 
 
-def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
-               fit_values: List[SchemaValue], operation: Int, mut kept: MemberFitKept,
-               classes_given: List[SchemaValue]) raises:
+def _fit_steps[OF_SET: Bool = False](plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,
+               fit_keys: List[String], fit_values: List[SchemaValue], operation: Int, mut kept: MemberFitKept,
+               classes_given: List[SchemaValue], fits: Int = 0) raises:
     """The one FIT of the door (`member_host_fit`, `member_host_partial_fit`): for a state made by name (`record`'s
     schema index), the named stages where the Python surface raises them (FIT before any data, FIT_XY after X and
     y, FIT_DATA after the weights); the casts, the admission, the labels, the fit keywords, FIT, its output, the
@@ -1609,7 +1609,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     the caller's arrays) becomes the state's call refusal until it is fitted again. A refusal BEFORE the member's FIT
     leaves `kept` empty: the member was not refitted, the record keeps what it had, except a first partial_fit's
     classes, kept as soon as they are encoded (Python's classes_; AUDIT M-NB). `classes_given`: partial_fit's
-    `classes=` taken out of the keywords by `member_host_partial_fit` (core/member_partial_classes.mojo; empty: none)."""
+    `classes=` taken out of the keywords by `member_host_partial_fit` (core/member_partial_classes.mojo; empty: none).
+    OF_SET (lane w1445): the instance of a fit that is one of the set of nested fits at address `fits`
+    (`member_host_fit_of_set`), which goes to its member through the set. Every other fit's instance is the member's own
+    call, with no word read and no test made for it (`fits` is read in the other instance alone)."""
     if sparse_given(call.y) or sparse_given(call.weights):
         # lane thin7-core (thin6-g3 T1; was lean.c `ml_inputs_sparse`'s local refusal): a sparse matrix is taken as X
         # only; a sparse y or sample_weight refused in the core's words for every language. Two bit tests per fit
@@ -2488,8 +2491,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # PLS' paired fit writes call.weights: y and weights are offered only when they are inputs
         offered = resident_offer(call, offer_scope, (call.flags & MEMBER_PAIRED) == 0, held)
     try:
-        if kept.fits != 0:  # (lane w1443: one compare a fit; 0 of every fit that is not one of a set of nested fits)
-            nested_fit_call(kept.fits, plan, call)
+        comptime if OF_SET:
+            nested_fit_call(fits, plan, call)
         else:
             _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
@@ -2661,6 +2664,13 @@ def member_host_fit(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     receives what the fit changed in `record`, also when this raises after the member's own FIT (`_fit_steps`): the
     owner keeps it (`MemberSchemaRecord.keep_fit`) on BOTH paths. Nothing here runs on a predict."""
     _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue]())
+
+
+def member_host_fit_of_set(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
+                           fit_values: List[SchemaValue], mut kept: MemberFitKept, fits: Int) raises:
+    """`member_host_fit` of a fit that is one of the set of nested fits at address `fits` (core/nested_start.mojo THE
+    FITS OF A SET): the same steps, whose member call goes through the set. Chosen once, where the set is made."""
+    _fit_steps[True](plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue](), fits)
 
 
 def member_host_partial_fit(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,

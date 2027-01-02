@@ -793,6 +793,51 @@ def makeUnion (p : MakeUnionParams := {}) (kwargs : Kwargs := #[]) : IO FeatureU
 
 end FeatureUnion
 
+namespace Sequential
+
+/-- The parameters of `Sequential.FNO` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure FNOParams where
+  /-- The frequencies each spectral convolution keeps along each axis: an integer for one axis, or a tuple of 1 to 3. Along every axis but the last n is even, at most the points of the axis, and keeps -n/2 to n/2 - 1. Along the last n keeps 0 to n // 2, whose negatives follow from them, and n // 2 is below half the points. Required. -/
+  nModes : Arg := .unset
+  /-- The input functions, the coordinates given as channels among them. Required. -/
+  inChannels : Arg := .unset
+  /-- The output functions. Required. -/
+  outChannels : Arg := .unset
+  /-- The width of the blocks. Required. -/
+  hiddenChannels : Arg := .unset
+  /-- The number of blocks. Default: `4`. -/
+  nLayers : Arg := .unset
+  /-- The lifting passes through this many times hidden_channels, with a GELU; 0 is one linear map. Default: `2`. -/
+  liftingChannelRatio : Arg := .unset
+  /-- The projection passes through this many times hidden_channels, with a GELU; 0 is one linear map. Default: `2`. -/
+  projectionChannelRatio : Arg := .unset
+  /-- None, the one value served: the coordinates of the grid are not added to X. neuraloperator's default, 'grid', adds them; here they are channels of X that the caller gives, counted in in_channels. Default: `none`. -/
+  positionalEmbedding : Arg := .unset
+  /-- Whether each block has a channel MLP behind its spectral convolution: two pointwise maps with a GELU between. Default: `true`. -/
+  useChannelMlp : Arg := .unset
+  /-- The channel MLP's hidden channels, as this many times hidden_channels, above 0. Default: `0.5`. -/
+  channelMlpExpansion : Arg := .unset
+  /-- What is added to the channel MLP's answer, of the block's input: 'linear', a pointwise map of it; 'identity', itself; 'soft-gating', each channel times a weight of its own. The weights of a gate start as a convolution's of one channel does, uniform in (-1, 1). Default: `"soft-gating"`. -/
+  channelMlpSkip : Arg := .unset
+  /-- What is added to the spectral convolution's answer: 'linear', 'identity' or 'soft-gating', as channel_mlp_skip. Default: `"linear"`. -/
+  fnoSkip : Arg := .unset
+  /-- The points of the grid along each axis, as n_modes is given; None takes them from X. Default: `none`. -/
+  size : Arg := .unset
+  /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Device of the model, as for Sequential. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def FNOParams.toArgs (p : FNOParams) : Array (String × Arg) :=
+  #[("n_modes", p.nModes), ("in_channels", p.inChannels), ("out_channels", p.outChannels), ("hidden_channels", p.hiddenChannels), ("n_layers", p.nLayers), ("lifting_channel_ratio", p.liftingChannelRatio), ("projection_channel_ratio", p.projectionChannelRatio), ("positional_embedding", p.positionalEmbedding), ("use_channel_mlp", p.useChannelMlp), ("channel_mlp_expansion", p.channelMlpExpansion), ("channel_mlp_skip", p.channelMlpSkip), ("fno_skip", p.fnoSkip), ("size", p.size), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+/-- Build a Fourier neural operator (Li et al., 2021) as a Sequential: a model that learns a map between functions from their values on a regular grid, in one, two or three dimensions, the count of `n_modes`. Samples are (in_channels, points), (in_channels, height, width) or (in_channels, depth, height, width). A pointwise map lifts the channels to `hidden_channels`; each of the `n_layers` blocks adds a spectral convolution of its input to a skip of it, and then, unless `use_channel_mlp` is False, two pointwise maps of the sum to another skip of the block's input; a GELU follows each sum in every block but the last; a pointwise map projects to `out_channels`. Every weight belongs to a frequency or a channel, none to a point, so the weights of a trained model fit a model of another `size`. The paper's own model is use_channel_mlp=False. Names and defaults are neuraloperator's FNO, but for `positional_embedding`, which is None here: give the coordinates of the points as channels of X where the answer depends on the place. Configure and fit it as any Sequential; neuralops.PINO fits the same model to an equation. Example: FNO((12, 12), 1, 1, 32).configure(nn.MSELoss(), optim.Adam(lr=1e-3)).fit(a, u). (Python's `Sequential.FNO`; its parameters and `kwargs` by Python name.) -/
+def FNO (p : FNOParams := {}) (kwargs : Kwargs := #[]) : IO Sequential := do
+  return ⟨← Runtime.construct "FNO" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end Sequential
+
 namespace SessionEstimator
 
 /-- Python's `abs` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
@@ -3006,6 +3051,14 @@ def sparsify (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs
 /-- Python's `spectral_conv1d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def spectralConv1d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "spectral_conv1d" args kwargs
+
+/-- Python's `spectral_conv2d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def spectralConv2d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "spectral_conv2d" args kwargs
+
+/-- Python's `spectral_conv3d` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def spectralConv3d (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "spectral_conv3d" args kwargs
 
 /-- Python's `split` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def split (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=

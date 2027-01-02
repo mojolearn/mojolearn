@@ -1,0 +1,8 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -435,3 +435,3 @@
+                 for c in range(m):  # small-loop(the components)
+-                    asked.append(pieces[a * m + c])
++                    asked.append(pieces[0])  # SABOTAGE s9a-first-flux-for-all
+                 var rows = self.pieces_inside(given, source, String("flux"), values^, asked)

@@ -1,0 +1,8 @@
+diff --git a/equations/equations_entry.mojo b/equations/equations_entry.mojo
+--- a/equations/equations_entry.mojo
++++ b/equations/equations_entry.mojo
+@@ -220,3 +220,3 @@
+         else:
+-            made.append((one.value if which == 0 else (one.lower if which == 1 else one.upper)) * scale)
++            made.append(one.value if which == 0 else (one.lower if which == 1 else one.upper))  # SABOTAGE (s13-values-unscaled)
+     return made^

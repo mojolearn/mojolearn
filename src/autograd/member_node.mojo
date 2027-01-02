@@ -237,6 +237,10 @@ struct MemberTarget(Copyable, Movable):
     #: known then (an object of the caller's own), `changes` is decided from the state's own setting there
     var when_param: String
     var when_not_in: List[String]
+    #: lane w1446 (audit w1445, F2 and F4): the setting is asked when the call RUNS: the node's plan answers no changed
+    #: state and the state's setting may say otherwise then (a state of the graph, or an object of the caller's own, whose
+    #: setting the caller may have changed since the plan was made). Decided once, at the build; False for every other method
+    var asks_setting: Bool
     #: the method takes X and y in its array block (Sequential.loss_and_grads), not as the call's own (lane w914's needs)
     var in_block: Bool
     #: a network layer's method: what it has to do with the values a layer's backward reads (autograd/rule_door.mojo
@@ -288,6 +292,7 @@ struct MemberTarget(Copyable, Movable):
         self.fits = False
         self.when_param = String("")
         self.when_not_in = List[String]()
+        self.asks_setting = False
         self.in_block = False
         self.net = 0
         self.moves = False
@@ -970,6 +975,11 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         _changes_when_read(target)
         if own_object:
             target.changes = _setting_changes(target, target.state)
+        # lane w1446 (audit w1445, F2 and F4): whether `member_call` asks the setting again, decided here once: a plan that
+        # answers no changed state, of a state of the graph or of the caller's own object (the plan is kept for the
+        # session, and the caller may set the object's setting between two calls)
+        target.asks_setting = (target.when_param.byte_length() > 0 and not target.changes
+                               and (target.state == 0 or target.borrowed))
     target.fits = words[0] == MEMBER_OP_FIT
     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
@@ -1505,12 +1515,13 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         _own_copy(target.class_name, held)
         held.shared = False
         held.source = -1
-    if target.when_param.byte_length() > 0 and not target.changes and target.state == 0:
+    if target.asks_setting:
         # lane w1439 (the schema's "changes_state_when"): the node's state is a value of the graph, and its plan answers
         # no changed state (that was decided at its build, before a state was given). Under the setting that makes the
         # method change its estimator the call would move the state it was given without a word: refused, with the ways
-        # that do what the reference does. One length test a method call of every other node; one read of the state's
-        # setting a call of such a node
+        # that do what the reference does. Lane w1446 (audit w1445): the same of an object of the caller's own whose
+        # setting was changed after the plan was made (F2); and the test is one Bool decided at the build, where it was a
+        # text's length a call (F4). One read of the state's setting a call of such a node
         if _setting_changes(target, held.state):
             member_release(held)
             raise Error("ValueError: Session.function: " + name + ": with " + target.when_param + " set as this "

@@ -246,8 +246,21 @@ comptime _FN_MANIFOLDOPT_TRANSPORT = "manifoldopt.transport"
 comptime _FN_MANIFOLDOPT_TRUST_REGIONS = "manifoldopt.trust_regions"
 comptime _FN_MANIFOLDOPT_TYPICAL_DIST = "manifoldopt.typical_dist"
 comptime _FN_MANIFOLDOPT_UNITARY_GROUP = "manifoldopt.unitary_group"
+comptime _FN_MECHANICS_HAMILTONIAN_NN_FIT = "mechanics.hamiltonian_nn_fit"
+comptime _FN_MECHANICS_HAMILTONIAN_NN_INIT = "mechanics.hamiltonian_nn_init"
+comptime _FN_MECHANICS_HAMILTONIAN_NN_PREDICT = "mechanics.hamiltonian_nn_predict"
+comptime _FN_MECHANICS_HAMILTONIAN_NN_SOLVE = "mechanics.hamiltonian_nn_solve"
+comptime _FN_MECHANICS_LAGRANGIAN_NN_FIT = "mechanics.lagrangian_nn_fit"
+comptime _FN_MECHANICS_LAGRANGIAN_NN_INIT = "mechanics.lagrangian_nn_init"
+comptime _FN_MECHANICS_LAGRANGIAN_NN_PREDICT = "mechanics.lagrangian_nn_predict"
 comptime _FN_METRICS_DIST_TO_RDIST = "metrics.dist_to_rdist"
 comptime _FN_METRICS_RDIST_TO_DIST = "metrics.rdist_to_dist"
+comptime _FN_NEURALOPS_NETWORK_EVALUATE = "neuralops.network_evaluate"
+comptime _FN_NEURALOPS_NETWORK_FIT = "neuralops.network_fit"
+comptime _FN_NEURALOPS_NETWORK_INIT = "neuralops.network_init"
+comptime _FN_NEURALOPS_PINO_EVALUATE = "neuralops.pino_evaluate"
+comptime _FN_NEURALOPS_PINO_FIT = "neuralops.pino_fit"
+comptime _FN_NEURALOPS_PINO_INIT = "neuralops.pino_init"
 comptime _FN_ODR_DATA_X_WEIGHTS = "odr.data_x_weights"
 comptime _FN_ODR_DATA_Y_WEIGHTS = "odr.data_y_weights"
 comptime _FN_ODR_EXPONENTIAL_MODEL = "odr.exponential_model"
@@ -564,6 +577,8 @@ comptime _FN_SPECIAL_POLY1D_SUBTRACT = "special.poly1d_subtract"
 comptime _FN_SPECIAL_POLY1D_SUBTRACT_FROM = "special.poly1d_subtract_from"
 comptime _FN_SPECIAL_POLY1D_VALUE = "special.poly1d_value"
 comptime _FN_SPECIAL_POLY1D_WEIGHT_FUNC = "special.poly1d_weight_func"
+comptime _FN_STATESPACE_ENSEMBLE_KALMAN_FILTER = "statespace.ensemble_kalman_filter"
+comptime _FN_STATESPACE_ENSEMBLE_KALMAN_SMOOTHER = "statespace.ensemble_kalman_smoother"
 comptime _FN_STATS_BINOMIAL_DISTRIBUTION = "stats.binomial_distribution"
 comptime _FN_STATS_CENSORED_DATA = "stats.censored_data"
 comptime _FN_STATS_COVARIANCE_COLORIZE = "stats.covariance_colorize"
@@ -5480,22 +5495,24 @@ struct Predictive(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
 struct OdeSolution(Movable):
-    """The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects."""
+    """The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects. dtype is solve_ivp's: 'float64' for a solution integrated in float64."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var ts: FunctionArray, var interpolants: FunctionArray, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: ts, interpolants, device; the arrays are moved in."""
+    def __init__(out self, var ts: FunctionArray, var interpolants: FunctionArray, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: ts, interpolants, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("ts", ts^)
         held.put_array("interpolants", interpolants^)
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["ts"]
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_INTEGRATE_ODE_SOLUTION_ENDS), fit_arrays, fit_values)
-        var holds: List[String] = ["ts", "interpolants", "device"]
+        var holds: List[String] = ["ts", "interpolants", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t_min", "t_max"]
         var numbers: List[String] = List[String]()
@@ -5505,10 +5522,10 @@ struct OdeSolution(Movable):
         self._ids = [function_id(_FN_INTEGRATE_ODE_SOLUTION_EVALUATE)]
 
     def __call__(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32. With what the object holds."""
+        """The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. It is computed in float32, or with dtype='float64' in float64, which a solution integrated with dtype='float64' is given to. With what the object holds."""
         var own = HeldFit()
         own.put_array("at", t^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["ts", "interpolants"]
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
@@ -5518,8 +5535,8 @@ struct RK45(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -5538,14 +5555,16 @@ struct RK45(Movable):
             held.put("first_step", named_float(first_step.value()))
         if args:
             held.put_array("args", args.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
-        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
+        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_RK45_START), fit_arrays, fit_values)
-        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -5562,7 +5581,7 @@ struct RK45(Movable):
     def step(mut self) raises -> RK45:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
-        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "dtype", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -5765,8 +5784,8 @@ struct RK23(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -5785,14 +5804,16 @@ struct RK23(Movable):
             held.put("first_step", named_float(first_step.value()))
         if args:
             held.put_array("args", args.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
-        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
+        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_RK23_START), fit_arrays, fit_values)
-        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -5804,7 +5825,7 @@ struct RK23(Movable):
     def step(mut self) raises -> RK45:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
-        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "dtype", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -6009,8 +6030,8 @@ struct DOP853(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -6029,14 +6050,16 @@ struct DOP853(Movable):
             held.put("first_step", named_float(first_step.value()))
         if args:
             held.put_array("args", args.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
-        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
+        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_DOP853_START), fit_arrays, fit_values)
-        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -6048,7 +6071,7 @@ struct DOP853(Movable):
     def step(mut self) raises -> RK45:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
-        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "dtype", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -6307,8 +6330,8 @@ struct DenseOutput(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y: FunctionArray, var t_bound: FunctionArray, var words: FunctionArray, var counts: FunctionArray, method: Int, var t_old: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Holds the arguments: fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y: FunctionArray, var t_bound: FunctionArray, var words: FunctionArray, var counts: FunctionArray, method: Int, var t_old: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, args, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -6329,11 +6352,13 @@ struct DenseOutput(Movable):
             held.put("first_step", named_float(first_step.value()))
         if args:
             held.put_array("args", args.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "args", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         self.held = held^
         self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
@@ -6347,7 +6372,7 @@ struct DenseOutput(Movable):
         """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here. With what the object holds."""
         var own = HeldFit()
         own.put_array("at", t^)
-        var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "dtype", "numeric_mode", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct StiffDenseOutput(Movable):
@@ -11911,6 +11936,165 @@ struct NelderMead(Movable):
         var takes: List[String] = ["reflection", "expansion", "contraction", "max_iterations", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "random_state", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
+struct HamiltonianNN(Movable):
+    """A Hamiltonian neural network: an energy H(q, p) learned from states and their derivatives, whose motion keeps it. HamiltonianNN(dimension).fit(y, dy).predict(y), y the states [q, p], a row each, dy their derivatives in time; solve(y0, t) follows the learned motion by a symplectic method. weights holds the network's weights and losses the loss of every step of the last fit. fit goes on from the weights there are."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, dimension: Int, hidden_width: Optional[Int] = None, hidden_layers: Optional[Int] = None, activation: Optional[String] = None, separable: Optional[Bool] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, learning_rate: Optional[Float64] = None, weight_decay: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dimension, hidden_width, hidden_layers, activation, separable, epochs, batch_size, learning_rate, weight_decay, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("dimension", named_int(dimension))
+        if hidden_width:
+            held.put("hidden_width", named_int(hidden_width.value()))
+        if hidden_layers:
+            held.put("hidden_layers", named_int(hidden_layers.value()))
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if separable:
+            held.put("separable", named_bool(separable.value()))
+        if epochs:
+            held.put("epochs", named_int(epochs.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if weight_decay:
+            held.put("weight_decay", named_float(weight_decay.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["dimension", "hidden_width", "hidden_layers", "separable", "random_state", "device"]
+        var got = held.fit(function_id(_FN_MECHANICS_HAMILTONIAN_NN_INIT), fit_arrays, fit_values)
+        var holds: List[String] = ["dimension", "hidden_width", "hidden_layers", "activation", "separable", "epochs", "batch_size", "learning_rate", "weight_decay", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["weights", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MECHANICS_HAMILTONIAN_NN_FIT), function_id(_FN_MECHANICS_HAMILTONIAN_NN_PREDICT), function_id(_FN_MECHANICS_HAMILTONIAN_NN_SOLVE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_MECHANICS_HAMILTONIAN_NN_FIT), function_id(_FN_MECHANICS_HAMILTONIAN_NN_PREDICT), function_id(_FN_MECHANICS_HAMILTONIAN_NN_SOLVE)]
+
+    def fit(mut self, var y: FunctionArray, var dy: FunctionArray) raises -> HamiltonianNN:
+        """Fit a HamiltonianNN to states and their derivatives in time, from the weights given: a network is the energy H(q, p), and what it answers for the derivatives is (dH/dp, -dH/dq), so the learned motion keeps a learned energy. Each batch, in the order of the states, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean square error, by the exact gradient, which is a second derivative of the network. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in y and in dy in a recording Session, through every step. HamiltonianNN(...).fit(y, dy) is this call. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("y", y^)
+        own.put_array("dy", dy^)
+        var takes: List[String] = ["dimension", "hidden_width", "hidden_layers", "activation", "separable", "epochs", "batch_size", "learning_rate", "weight_decay", "device"]
+        var uses: List[String] = ["weights"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["weights", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HamiltonianNN(wrapped=made^)
+
+    def predict(mut self, var y: FunctionArray) raises -> FunctionOutputs:
+        """What a HamiltonianNN with the weights given answers for states: their derivatives in time, (dH/dp, -dH/dq) of the learned energy H, and that energy, float32. An energy is known up to a constant. Both are differentiable in weights and y in a recording Session. HamiltonianNN(...).predict(y) is this call. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("y", y^)
+        var takes: List[String] = ["dimension", "hidden_width", "hidden_layers", "activation", "separable", "device"]
+        var uses: List[String] = ["weights"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def solve(mut self, var y0: FunctionArray, var t: FunctionArray, method: Optional[String] = None, step_size: Optional[Float64] = None, order: Optional[Int] = None, tol: Optional[Float64] = None, max_iter: Optional[Int] = None) raises -> FunctionOutputs:
+        """The motion a HamiltonianNN with the weights given has learned, from y0 = [q, p] at t[0], by a symplectic method with a fixed step: solve_hamiltonian with the network for the energy, float32. The explicit methods need separable=True; 'implicit_midpoint', the default here, takes either network. Differentiable in y0 and weights in a recording Session, so a network can be fitted to observed trajectories as well as to derivatives. HamiltonianNN(...).solve(y0, t) is this call. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("y0", y0^)
+        own.put_array("t", t^)
+        if method:
+            own.put("method", named_text(method.value()))
+        if step_size:
+            own.put("step_size", named_float(step_size.value()))
+        if order:
+            own.put("order", named_int(order.value()))
+        if tol:
+            own.put("tol", named_float(tol.value()))
+        if max_iter:
+            own.put("max_iter", named_int(max_iter.value()))
+        var takes: List[String] = ["dimension", "hidden_width", "hidden_layers", "activation", "separable", "device"]
+        var uses: List[String] = ["weights"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+struct LagrangianNN(Movable):
+    """A Lagrangian neural network: a Lagrangian L(q, v) learned from coordinates, velocities and accelerations, without the momenta a Hamiltonian needs. LagrangianNN(dimension).fit(y, accelerations).predict(y), y the states [q, v], a row each. weights holds the network's weights and losses the loss of every step of the last fit. fit goes on from the weights there are."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, dimension: Int, hidden_width: Optional[Int] = None, hidden_layers: Optional[Int] = None, activation: Optional[String] = None, mass: Optional[Float64] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, learning_rate: Optional[Float64] = None, weight_decay: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dimension, hidden_width, hidden_layers, activation, mass, epochs, batch_size, learning_rate, weight_decay, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("dimension", named_int(dimension))
+        if hidden_width:
+            held.put("hidden_width", named_int(hidden_width.value()))
+        if hidden_layers:
+            held.put("hidden_layers", named_int(hidden_layers.value()))
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if mass:
+            held.put("mass", named_float(mass.value()))
+        if epochs:
+            held.put("epochs", named_int(epochs.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if weight_decay:
+            held.put("weight_decay", named_float(weight_decay.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["dimension", "hidden_width", "hidden_layers", "random_state", "device"]
+        var got = held.fit(function_id(_FN_MECHANICS_LAGRANGIAN_NN_INIT), fit_arrays, fit_values)
+        var holds: List[String] = ["dimension", "hidden_width", "hidden_layers", "activation", "mass", "epochs", "batch_size", "learning_rate", "weight_decay", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["weights", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MECHANICS_LAGRANGIAN_NN_FIT), function_id(_FN_MECHANICS_LAGRANGIAN_NN_PREDICT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_MECHANICS_LAGRANGIAN_NN_FIT), function_id(_FN_MECHANICS_LAGRANGIAN_NN_PREDICT)]
+
+    def fit(mut self, var y: FunctionArray, var accelerations: FunctionArray) raises -> LagrangianNN:
+        """Fit a LagrangianNN to states [q, v], coordinates and velocities, and the accelerations seen at them, from the weights given. The Lagrangian is L(q, v) = mass |v|^2 / 2 + N(q, v), N the network, and the accelerations are those of its Euler-Lagrange equations, a = (d2L/dv2)^-1 (dL/dq - (d2L/dv dq) v): no momenta need to be known. Each batch, in the order of the states, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean square error, by the exact gradient, which is a third derivative of the network. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in y and in accelerations in a recording Session, through every step. LagrangianNN(...).fit(y, accelerations) is this call. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("y", y^)
+        own.put_array("accelerations", accelerations^)
+        var takes: List[String] = ["dimension", "hidden_width", "hidden_layers", "activation", "mass", "epochs", "batch_size", "learning_rate", "weight_decay", "device"]
+        var uses: List[String] = ["weights"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["weights", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LagrangianNN(wrapped=made^)
+
+    def predict(mut self, var y: FunctionArray) raises -> FunctionOutputs:
+        """The accelerations of the motion a LagrangianNN with the weights given has learned, at states [q, v], float32: the solution of the Euler-Lagrange equations of L(q, v) = mass |v|^2 / 2 + N(q, v). A state whose matrix d2L/dv2 has no inverse in float32, one of its pivots being rounding alone, has NaN. Differentiable in weights and y in a recording Session, and, called in a saved program, the right-hand side of integrate.solve_ivp, which then follows the learned motion. LagrangianNN(...).predict(y) is this call. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("y", y^)
+        var takes: List[String] = ["dimension", "hidden_width", "hidden_layers", "activation", "mass", "device"]
+        var uses: List[String] = ["weights"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
 struct DistanceMetric(Movable):
     """A distance by name with its parameters held (scikit-learn's DistanceMetric): DistanceMetric.get_metric('minkowski', p=3).pairwise(X, Y). p and w are minkowski's, V seuclidean's variances, VI mahalanobis' inverse covariance. pairwise answers float32 distances."""
 
@@ -11960,6 +12144,321 @@ struct DistanceMetric(Movable):
         own.put_array("rdist", rdist^)
         var takes: List[String] = ["metric", "p", "device"]
         var uses: List[String] = List[String]()
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+struct PINN(Movable):
+    """A physics-informed neural network: a network u(x) fitted so that a differential equation holds at collocation points and the values given at the boundary, at the first time or at measurements are met. PINN([1, 32, 32, 1], residual, [0.0], [1.0], derivatives=[[0, 0]]).fit(x, y).predict(x_new); residual is the equation as a saved program (a UserObjective) of the points, the values and the derivatives named. coefficients=[1.0] is the first guess of an unknown number of the equation, which is fitted too, an inverse problem; coefficients_ holds what it is now. weights holds the network, losses the loss of every epoch of the last fit, collocation the points it used. fit goes on from the weights and the points there are; pde_residual(x) is how far the equation is from holding at x."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var layer_sizes: Optional[FunctionArray] = None, residual: Optional[Value] = None, var lower: Optional[FunctionArray] = None, var upper: Optional[FunctionArray] = None, var derivatives: Optional[FunctionArray] = None, var coefficients: Optional[FunctionArray] = None, activation: Optional[String] = None, n_collocation: Optional[Int] = None, sampler: Optional[String] = None, refine_every: Optional[Int] = None, refine_count: Optional[Int] = None, refine_candidates: Optional[Int] = None, residual_weight: Optional[Float64] = None, condition_weight: Optional[Float64] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, learning_rate: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: layer_sizes, residual, lower, upper, derivatives, coefficients, activation, n_collocation, sampler, refine_every, refine_count, refine_candidates, residual_weight, condition_weight, epochs, batch_size, learning_rate, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if layer_sizes:
+            held.put_array("layer_sizes", layer_sizes.take())
+        if residual:
+            held.put("residual", residual.value().named())
+        if lower:
+            held.put_array("lower", lower.take())
+        if upper:
+            held.put_array("upper", upper.take())
+        if derivatives:
+            held.put_array("derivatives", derivatives.take())
+        if coefficients:
+            held.put_array("coefficients", coefficients.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if n_collocation:
+            held.put("n_collocation", named_int(n_collocation.value()))
+        if sampler:
+            held.put("sampler", named_text(sampler.value()))
+        if refine_every:
+            held.put("refine_every", named_int(refine_every.value()))
+        if refine_count:
+            held.put("refine_count", named_int(refine_count.value()))
+        if refine_candidates:
+            held.put("refine_candidates", named_int(refine_candidates.value()))
+        if residual_weight:
+            held.put("residual_weight", named_float(residual_weight.value()))
+        if condition_weight:
+            held.put("condition_weight", named_float(condition_weight.value()))
+        if epochs:
+            held.put("epochs", named_int(epochs.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["layer_sizes", "coefficients"]
+        var fit_values: List[String] = ["random_state", "device"]
+        var got = held.fit(function_id(_FN_NEURALOPS_NETWORK_INIT), fit_arrays, fit_values)
+        var holds: List[String] = ["layer_sizes", "residual", "lower", "upper", "derivatives", "activation", "n_collocation", "sampler", "refine_every", "refine_count", "refine_candidates", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["weights", "losses", "collocation", "coefficients_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_NEURALOPS_NETWORK_FIT), function_id(_FN_NEURALOPS_NETWORK_EVALUATE), function_id(_FN_NEURALOPS_NETWORK_EVALUATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_NEURALOPS_NETWORK_FIT), function_id(_FN_NEURALOPS_NETWORK_EVALUATE), function_id(_FN_NEURALOPS_NETWORK_EVALUATE)]
+
+    def fit(mut self, var x: Optional[FunctionArray] = None, var y: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var y_derivative: Optional[FunctionArray] = None) raises -> PINN:
+        """Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if x:
+            own.put_array("x", x.take())
+        if y:
+            own.put_array("y", y.take())
+        if sample_weight:
+            own.put_array("sample_weight", sample_weight.take())
+        if y_derivative:
+            own.put_array("y_derivative", y_derivative.take())
+        var takes: List[String] = ["residual", "activation", "n_collocation", "sampler", "refine_every", "refine_count", "refine_candidates", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"]
+        var uses: List[String] = ["weights", "layer_sizes", "derivatives", "lower", "upper", "collocation"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["weights", "losses", "collocation", "coefficients_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return PINN(wrapped=made^)
+
+    def predict(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds. Differentiable in weights, x and functions in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["residual", "activation", "device"]
+        var uses: List[String] = ["weights", "layer_sizes", "derivatives"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def pde_residual(mut self, var x: FunctionArray, quantity: Optional[String] = None) raises -> FunctionOutputs:
+        """What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds. Differentiable in weights, x and functions in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if quantity:
+            own.put("quantity", named_text(quantity.value()))
+        var takes: List[String] = ["residual", "activation", "device"]
+        var uses: List[String] = ["weights", "layer_sizes", "derivatives"]
+        if own.lacks("quantity"):
+            own.put("quantity", named_text(String("residual")))
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+struct DeepONet(Movable):
+    """A DeepONet that learns an operator, the map from a function a to a function G(a): DeepONet([100, 40, 40], [1, 40, 40]).fit(functions, x, y).predict(functions_new, x_new). layer_sizes_branch is of the net that reads the values of a at its sensors, layer_sizes_trunk of the net that reads the coordinates; both end in the same width. functions is (functions, sensors), x (points, coordinates), y (functions, points). With residual, a saved program of the functions, the points, the values and the derivatives named, and lower and upper, it is physics-informed: the equation is held at collocation points for every function, and y may hold the boundary's values alone or be left out. weights, losses, collocation and coefficients_ are as PINN's. fit goes on from the weights there are."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var layer_sizes_branch: Optional[FunctionArray] = None, var layer_sizes_trunk: Optional[FunctionArray] = None, residual: Optional[Value] = None, var lower: Optional[FunctionArray] = None, var upper: Optional[FunctionArray] = None, var derivatives: Optional[FunctionArray] = None, var coefficients: Optional[FunctionArray] = None, activation: Optional[String] = None, n_collocation: Optional[Int] = None, sampler: Optional[String] = None, refine_every: Optional[Int] = None, refine_count: Optional[Int] = None, refine_candidates: Optional[Int] = None, residual_weight: Optional[Float64] = None, condition_weight: Optional[Float64] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, learning_rate: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: layer_sizes_branch, layer_sizes_trunk, residual, lower, upper, derivatives, coefficients, activation, n_collocation, sampler, refine_every, refine_count, refine_candidates, residual_weight, condition_weight, epochs, batch_size, learning_rate, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if layer_sizes_branch:
+            held.put_array("layer_sizes_branch", layer_sizes_branch.take())
+        if layer_sizes_trunk:
+            held.put_array("layer_sizes_trunk", layer_sizes_trunk.take())
+        if residual:
+            held.put("residual", residual.value().named())
+        if lower:
+            held.put_array("lower", lower.take())
+        if upper:
+            held.put_array("upper", upper.take())
+        if derivatives:
+            held.put_array("derivatives", derivatives.take())
+        if coefficients:
+            held.put_array("coefficients", coefficients.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if n_collocation:
+            held.put("n_collocation", named_int(n_collocation.value()))
+        if sampler:
+            held.put("sampler", named_text(sampler.value()))
+        if refine_every:
+            held.put("refine_every", named_int(refine_every.value()))
+        if refine_count:
+            held.put("refine_count", named_int(refine_count.value()))
+        if refine_candidates:
+            held.put("refine_candidates", named_int(refine_candidates.value()))
+        if residual_weight:
+            held.put("residual_weight", named_float(residual_weight.value()))
+        if condition_weight:
+            held.put("condition_weight", named_float(condition_weight.value()))
+        if epochs:
+            held.put("epochs", named_int(epochs.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["layer_sizes_branch", "layer_sizes_trunk", "coefficients"]
+        var fit_values: List[String] = ["random_state", "device"]
+        var got = held.fit(function_id(_FN_NEURALOPS_NETWORK_INIT), fit_arrays, fit_values)
+        var holds: List[String] = ["layer_sizes_branch", "layer_sizes_trunk", "residual", "lower", "upper", "derivatives", "activation", "n_collocation", "sampler", "refine_every", "refine_count", "refine_candidates", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["weights", "losses", "collocation", "coefficients_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_NEURALOPS_NETWORK_FIT), function_id(_FN_NEURALOPS_NETWORK_EVALUATE), function_id(_FN_NEURALOPS_NETWORK_EVALUATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_NEURALOPS_NETWORK_FIT), function_id(_FN_NEURALOPS_NETWORK_EVALUATE), function_id(_FN_NEURALOPS_NETWORK_EVALUATE)]
+
+    def fit(mut self, var functions: FunctionArray, var x: Optional[FunctionArray] = None, var y: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var y_derivative: Optional[FunctionArray] = None) raises -> DeepONet:
+        """Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("functions", functions^)
+        if x:
+            own.put_array("x", x.take())
+        if y:
+            own.put_array("y", y.take())
+        if sample_weight:
+            own.put_array("sample_weight", sample_weight.take())
+        if y_derivative:
+            own.put_array("y_derivative", y_derivative.take())
+        var takes: List[String] = ["residual", "activation", "n_collocation", "sampler", "refine_every", "refine_count", "refine_candidates", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"]
+        var uses: List[String] = ["weights", "layer_sizes_branch", "layer_sizes_trunk", "derivatives", "lower", "upper", "collocation"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["weights", "losses", "collocation", "coefficients_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DeepONet(wrapped=made^)
+
+    def predict(mut self, var functions: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds. Differentiable in weights, x and functions in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("functions", functions^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["residual", "activation", "device"]
+        var uses: List[String] = ["weights", "layer_sizes_branch", "layer_sizes_trunk", "derivatives"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def pde_residual(mut self, var functions: FunctionArray, var x: FunctionArray, quantity: Optional[String] = None) raises -> FunctionOutputs:
+        """What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds. Differentiable in weights, x and functions in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("functions", functions^)
+        own.put_array("x", x^)
+        if quantity:
+            own.put("quantity", named_text(quantity.value()))
+        var takes: List[String] = ["residual", "activation", "device"]
+        var uses: List[String] = ["weights", "layer_sizes_branch", "layer_sizes_trunk", "derivatives"]
+        if own.lacks("quantity"):
+            own.put("quantity", named_text(String("residual")))
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+struct PINO(Movable):
+    """A physics-informed neural operator: nn.FNO's model, fitted so that a differential equation holds of its answers on the grid. PINO([12], 1, 1, 32, residual).fit(x).predict(x_new); residual is the equation as a saved program (a UserObjective) of the functions x, (functions, in_channels, *grid), and the operator's answer, (functions, out_channels, *grid). fit(x, y) holds it to solutions that are known too, fit(x, y, sample_weight) to those of weight above 0. coefficients is the first guess of unknown numbers of the equation, coefficients_ what they are now; weights holds the operator, in the order of nn.FNO's state_dict, and losses the loss of every epoch of the last fit. fit goes on from the weights there are; pde_residual(x) is how far the equation is from holding."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var n_modes: FunctionArray, in_channels: Int, out_channels: Int, hidden_channels: Int, residual: Optional[Value] = None, var coefficients: Optional[FunctionArray] = None, n_layers: Optional[Int] = None, lifting_channel_ratio: Optional[Float64] = None, projection_channel_ratio: Optional[Float64] = None, use_channel_mlp: Optional[Bool] = None, channel_mlp_expansion: Optional[Float64] = None, channel_mlp_skip: Optional[String] = None, fno_skip: Optional[String] = None, residual_weight: Optional[Float64] = None, condition_weight: Optional[Float64] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, learning_rate: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_modes, in_channels, out_channels, hidden_channels, residual, coefficients, n_layers, lifting_channel_ratio, projection_channel_ratio, use_channel_mlp, channel_mlp_expansion, channel_mlp_skip, fno_skip, residual_weight, condition_weight, epochs, batch_size, learning_rate, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("n_modes", n_modes^)
+        held.put("in_channels", named_int(in_channels))
+        held.put("out_channels", named_int(out_channels))
+        held.put("hidden_channels", named_int(hidden_channels))
+        if residual:
+            held.put("residual", residual.value().named())
+        if coefficients:
+            held.put_array("coefficients", coefficients.take())
+        if n_layers:
+            held.put("n_layers", named_int(n_layers.value()))
+        if lifting_channel_ratio:
+            held.put("lifting_channel_ratio", named_float(lifting_channel_ratio.value()))
+        if projection_channel_ratio:
+            held.put("projection_channel_ratio", named_float(projection_channel_ratio.value()))
+        if use_channel_mlp:
+            held.put("use_channel_mlp", named_bool(use_channel_mlp.value()))
+        if channel_mlp_expansion:
+            held.put("channel_mlp_expansion", named_float(channel_mlp_expansion.value()))
+        if channel_mlp_skip:
+            held.put("channel_mlp_skip", named_text(channel_mlp_skip.value()))
+        if fno_skip:
+            held.put("fno_skip", named_text(fno_skip.value()))
+        if residual_weight:
+            held.put("residual_weight", named_float(residual_weight.value()))
+        if condition_weight:
+            held.put("condition_weight", named_float(condition_weight.value()))
+        if epochs:
+            held.put("epochs", named_int(epochs.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["n_modes", "coefficients"]
+        var fit_values: List[String] = ["in_channels", "out_channels", "hidden_channels", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "random_state", "device"]
+        var got = held.fit(function_id(_FN_NEURALOPS_PINO_INIT), fit_arrays, fit_values)
+        var holds: List[String] = ["n_modes", "in_channels", "out_channels", "hidden_channels", "residual", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["weights", "losses", "coefficients_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_NEURALOPS_PINO_FIT), function_id(_FN_NEURALOPS_PINO_EVALUATE), function_id(_FN_NEURALOPS_PINO_EVALUATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_NEURALOPS_PINO_FIT), function_id(_FN_NEURALOPS_PINO_EVALUATE), function_id(_FN_NEURALOPS_PINO_EVALUATE)]
+
+    def fit(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None) raises -> PINO:
+        """Fit a Fourier neural operator to an equation, from the weights given, by Adam (a physics-informed neural operator, Li et al. 2021). The operator is nn.FNO's, of functions x on a regular grid. The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (u - y)^2): u is what the operator answers for x, r what residual's program answers of x and u. y holds solutions where they are known, and may be left out: the equation alone is enough to learn from; a sample_weight of 0 marks a function whose solution is not known. An operator fitted to solutions alone is nn.FNO, configured and fitted as any Sequential. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINO(...).fit(x, y) is this call. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if y:
+            own.put_array("y", y.take())
+        if sample_weight:
+            own.put_array("sample_weight", sample_weight.take())
+        var takes: List[String] = ["in_channels", "out_channels", "hidden_channels", "residual", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"]
+        var uses: List[String] = ["weights", "n_modes"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["weights", "losses", "coefficients_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return PINO(wrapped=made^)
+
+    def predict(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """What a PINO with the weights given answers for the functions x, float32: (functions, out_channels, *grid); with quantity='residual' what residual's program answers of it, which is 0 where the equation holds. The grid may be another than the operator was fitted on. Differentiable in weights and x in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["in_channels", "out_channels", "hidden_channels", "residual", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "device"]
+        var uses: List[String] = ["weights", "n_modes"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def pde_residual(mut self, var x: FunctionArray, quantity: Optional[String] = None) raises -> FunctionOutputs:
+        """What a PINO with the weights given answers for the functions x, float32: (functions, out_channels, *grid); with quantity='residual' what residual's program answers of it, which is 0 where the equation holds. The grid may be another than the operator was fitted on. Differentiable in weights and x in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if quantity:
+            own.put("quantity", named_text(quantity.value()))
+        var takes: List[String] = ["in_channels", "out_channels", "hidden_channels", "residual", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "device"]
+        var uses: List[String] = ["weights", "n_modes"]
+        if own.lacks("quantity"):
+            own.put("quantity", named_text(String("residual")))
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
 struct Data(Movable):
@@ -32619,6 +33118,56 @@ def sh_jacobi(n: Int, p: Float64, q: Float64, monic: Optional[Bool] = None, devi
     var integers: List[String] = ["monic"]
     held.keep(got^, keeps, numbers, integers)
     return poly1d(wrapped=held^)
+
+struct EnsembleKalmanFilter(Movable):
+    """An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var initial_ensemble: FunctionArray, var observation_covariance: FunctionArray, observation_functions: Optional[Value] = None, transition_functions: Optional[Value] = None, var transition_covariance: Optional[FunctionArray] = None, var args: Optional[FunctionArray] = None, method: Optional[String] = None, inflation: Optional[Float64] = None, var localization_distances: Optional[FunctionArray] = None, localization_radius: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: initial_ensemble, observation_functions, observation_covariance, transition_functions, transition_covariance, args, method, inflation, localization_distances, localization_radius, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("initial_ensemble", initial_ensemble^)
+        if observation_functions:
+            held.put("observation_functions", observation_functions.value().named())
+        held.put_array("observation_covariance", observation_covariance^)
+        if transition_functions:
+            held.put("transition_functions", transition_functions.value().named())
+        if transition_covariance:
+            held.put_array("transition_covariance", transition_covariance.take())
+        if args:
+            held.put_array("args", args.take())
+        if method:
+            held.put("method", named_text(method.value()))
+        if inflation:
+            held.put("inflation", named_float(inflation.value()))
+        if localization_distances:
+            held.put_array("localization_distances", localization_distances.take())
+        if localization_radius:
+            held.put("localization_radius", named_float(localization_radius.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["initial_ensemble", "observation_functions", "observation_covariance", "transition_functions", "transition_covariance", "args", "method", "inflation", "localization_distances", "localization_radius", "random_state", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_STATESPACE_ENSEMBLE_KALMAN_FILTER), function_id(_FN_STATESPACE_ENSEMBLE_KALMAN_SMOOTHER)]
+
+    def filter(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance. The transition and the observation may be any programs of the state, no derivative of them is taken, and what is solved a step has the size of the ensemble, whatever the state's is, so a state may hold very many numbers. A step moves every member by transition_functions and a draw of transition_covariance, then toward the step's observation by the members' own covariance: with method='enkf' each member toward the observation with a draw of its noise (the draws' means are taken out), with 'etkf' all of them by the symmetric transform of the ensemble, which draws nothing and keeps the mean. inflation widens the members about their mean before each observation; localization_distances and localization_radius give each number of the state an analysis of its own, by the observations near it, each weighed by gaspari_cohn. As in KalmanFilter the initial ensemble is the state at the first observation, which no transition comes before, and a row of X with a NaN is missing. All members are moved in one launch. The work is in float64, and the same random_state gives the same answer on every device. In a recording mojolearn.ops Session the answers carry gradients in X, initial_ensemble, args and the two covariances, through every step, with the draws held. Returns filtered_state_means, (n_timesteps, n_dim_state), and filtered_state_ensembles, (n_timesteps, members, n_dim_state), the members given the observations up to their step; X of several filters gives both a leading axis. The covariance at step t is numpy.cov of filtered_state_ensembles[t]. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["observation_functions", "transition_functions", "method", "inflation", "localization_radius", "random_state", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def smooth(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it. What an observation does to the members of its own step is a product by one matrix of the ensemble's size, and the same matrix moves the members of every step before; the products are made once, from the last step back, so the smoother costs about what the filter does. The arguments are the filter's. In a recording mojolearn.ops Session the answers carry the filter's gradients. Returns smoothed_state_means and smoothed_state_ensembles, of the shapes of the filter's answers; at the last step they are the filter's. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["observation_functions", "transition_functions", "method", "inflation", "localization_radius", "random_state", "device"]
+        return self.held.call(self._ids[1], takes, own^)
 
 struct Covariance(Movable):
     """A covariance matrix given by a factor of it, as scipy.stats.Covariance: made by Covariance.from_diagonal, from_precision, from_cholesky or from_eigendecomposition, and given to stats.multivariate_normal in the place of cov, which then whitens its points and colorizes its draws by that factor and takes no matrix apart. It holds one array, `parts`. Example: stats.multivariate_normal.logpdf([1, 2], [0, 0], Covariance.from_diagonal([1, 4]))."""

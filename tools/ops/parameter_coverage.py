@@ -101,7 +101,6 @@ BY_DESIGN = {
     (("HistGradientBoostingClassifier",), "loss"): "scikit-learn has the one loss, 'log_loss', and refuses every other word too",
     (("TreeExplainer",), "y"): "of the interaction values: a label is read by a loss alone, whose interactions SHAP refuses too",
     (("signal.qspline1d",), "lamb"): "SciPy has no smoothing quadratic spline in one dimension: it refuses every other lamb too",
-    (("SLearner", "TLearner", "XLearner"), "allow_missing"): "the learners hand their models finite rows: impute first (SimpleImputer)",
     (("ConformalizedQuantileRegressor", "SplitConformalClassifier", "SplitConformalRegressor"), "predict_params_arrays"):
         "no model's predict or predict_proba takes an array beside X: the model refuses it by its name",
 }

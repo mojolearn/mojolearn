@@ -1,0 +1,16 @@
+MOJOLEARN-VERIFY-DATA 2 table assimilation 353114948726556295 336223423e838647a3a5da8de85576c7d9cd8f533eb5a000d299e7054965b4b2
+unit 12
+assimilation
+layout 9
+305599832
+lanes 1
+1
+reach 41
+distances
+statespace.gaspari_cohn
+weights
+pool 74
+s9:distancesh24:000000000000003f0000803f0000c03f0000004000004040s7:weights
+row 250
+0
+i305599832;s23:statespace.gaspari_cohni1;s0:i0;i0;i0;i11;t0;i0;i1;i6;i1;i1;t12;i45;t64;i46;i49;i47;i6;i44;d1;i44;x3fe5eaaaaaaaaaabi44;x3fcaaaaaaaaaaaabi44;x3f90e38e38e38e37i44;d0;i44;d0;i48;x3d719799812dea11i49;s0:i50;i1;i51;i1;i52;i6;i85;t64;i64;.

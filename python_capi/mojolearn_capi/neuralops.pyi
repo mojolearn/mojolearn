@@ -4,9 +4,14 @@
 """The public module `mojolearn.neuralops`."""
 from collections.abc import Mapping, Sequence
 from typing import Literal, overload
-from ._typing import ArrayLike, Float, Int, NDArray
+from typing_extensions import Self
+from ._runtime import _FittedObject
+from ._typing import ArrayLike, Estimator, Float, Int, NDArray, Varies
 
 __all__ = [
+    'DeepONet',
+    'PINN',
+    'PINO',
     'deeponet',
     'deeponet_backward',
     'gat_conv',
@@ -17,13 +22,117 @@ __all__ = [
     'gin_conv_backward',
     'mpnn',
     'mpnn_backward',
+    'network_evaluate_backward',
+    'pino_evaluate_backward',
     'sage_conv',
     'sage_conv_backward',
     'spectral_conv1d',
     'spectral_conv1d_backward',
     'spectral_conv2d',
     'spectral_conv2d_backward',
+    'spectral_conv3d',
+    'spectral_conv3d_backward',
 ]
+
+class DeepONet(_FittedObject):
+    """A DeepONet that learns an operator, the map from a function a to a function G(a): DeepONet([100, 40, 40], [1, 40, 40]).fit(functions, x, y).predict(functions_new, x_new)."""
+
+    layer_sizes_branch: ArrayLike | None
+    layer_sizes_trunk: ArrayLike | None
+    residual: Estimator | None
+    lower: ArrayLike | None
+    upper: ArrayLike | None
+    derivatives: ArrayLike | None
+    activation: Literal["tanh", "sin", "silu"]
+    n_collocation: Int
+    sampler: Literal["uniform", "latin_hypercube", "sobol"]
+    refine_every: Int
+    refine_count: Int
+    refine_candidates: Int
+    residual_weight: Float
+    condition_weight: Float
+    epochs: Int
+    batch_size: Int | None
+    learning_rate: Float
+    random_state: Int | Estimator | None
+    device: Literal["gpu", "cpu"] | None
+    weights: NDArray
+    losses: NDArray
+    collocation: NDArray
+    coefficients_: NDArray
+    def __init__(self, layer_sizes_branch: ArrayLike | None = ..., layer_sizes_trunk: ArrayLike | None = ..., residual: Estimator | None = ..., lower: ArrayLike | None = ..., upper: ArrayLike | None = ..., *, derivatives: ArrayLike | None = ..., coefficients: ArrayLike | None = ..., activation: Literal["tanh", "sin", "silu"] = ..., n_collocation: Int = ..., sampler: Literal["uniform", "latin_hypercube", "sobol"] = ..., refine_every: Int = ..., refine_count: Int = ..., refine_candidates: Int = ..., residual_weight: Float = ..., condition_weight: Float = ..., epochs: Int = ..., batch_size: Int | None = ..., learning_rate: Float = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, functions: ArrayLike, x: ArrayLike | None = ..., y: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., y_derivative: ArrayLike | None = ...) -> Self:
+        """Fit a network to an equation and to values given at points, from the weights given, by Adam."""
+    def predict(self, functions: ArrayLike, x: ArrayLike) -> NDArray:
+        """What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds."""
+    def pde_residual(self, functions: ArrayLike, x: ArrayLike, quantity: Literal["value", "residual"] = ...) -> NDArray:
+        """What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds."""
+
+class PINN(_FittedObject):
+    """A physics-informed neural network: a network u(x) fitted so that a differential equation holds at collocation points and the values given at the boundary, at the first time or at measurements are met."""
+
+    layer_sizes: ArrayLike | None
+    residual: Estimator | None
+    lower: ArrayLike | None
+    upper: ArrayLike | None
+    derivatives: ArrayLike | None
+    activation: Literal["tanh", "sin", "silu"]
+    n_collocation: Int
+    sampler: Literal["uniform", "latin_hypercube", "sobol"]
+    refine_every: Int
+    refine_count: Int
+    refine_candidates: Int
+    residual_weight: Float
+    condition_weight: Float
+    epochs: Int
+    batch_size: Int | None
+    learning_rate: Float
+    random_state: Int | Estimator | None
+    device: Literal["gpu", "cpu"] | None
+    weights: NDArray
+    losses: NDArray
+    collocation: NDArray
+    coefficients_: NDArray
+    def __init__(self, layer_sizes: ArrayLike | None = ..., residual: Estimator | None = ..., lower: ArrayLike | None = ..., upper: ArrayLike | None = ..., *, derivatives: ArrayLike | None = ..., coefficients: ArrayLike | None = ..., activation: Literal["tanh", "sin", "silu"] = ..., n_collocation: Int = ..., sampler: Literal["uniform", "latin_hypercube", "sobol"] = ..., refine_every: Int = ..., refine_count: Int = ..., refine_candidates: Int = ..., residual_weight: Float = ..., condition_weight: Float = ..., epochs: Int = ..., batch_size: Int | None = ..., learning_rate: Float = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, x: ArrayLike | None = ..., y: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., y_derivative: ArrayLike | None = ...) -> Self:
+        """Fit a network to an equation and to values given at points, from the weights given, by Adam."""
+    def predict(self, x: ArrayLike) -> NDArray:
+        """What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds."""
+    def pde_residual(self, x: ArrayLike, quantity: Literal["value", "residual"] = ...) -> NDArray:
+        """What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds."""
+
+class PINO(_FittedObject):
+    """A physics-informed neural operator: nn.FNO's model, fitted so that a differential equation holds of its answers on the grid."""
+
+    n_modes: ArrayLike
+    in_channels: Int
+    out_channels: Int
+    hidden_channels: Int
+    residual: Estimator | None
+    n_layers: Int
+    lifting_channel_ratio: Float
+    projection_channel_ratio: Float
+    use_channel_mlp: bool
+    channel_mlp_expansion: Float
+    channel_mlp_skip: Literal["linear", "identity", "soft-gating"]
+    fno_skip: Literal["linear", "identity", "soft-gating"]
+    residual_weight: Float
+    condition_weight: Float
+    epochs: Int
+    batch_size: Int | None
+    learning_rate: Float
+    random_state: Int | Estimator | None
+    device: Literal["gpu", "cpu"] | None
+    weights: NDArray
+    losses: NDArray
+    coefficients_: NDArray
+    def __init__(self, n_modes: ArrayLike, in_channels: Int, out_channels: Int, hidden_channels: Int, residual: Estimator | None = ..., *, coefficients: ArrayLike | None = ..., n_layers: Int = ..., lifting_channel_ratio: Float = ..., projection_channel_ratio: Float = ..., use_channel_mlp: bool = ..., channel_mlp_expansion: Float = ..., channel_mlp_skip: Literal["linear", "identity", "soft-gating"] = ..., fno_skip: Literal["linear", "identity", "soft-gating"] = ..., residual_weight: Float = ..., condition_weight: Float = ..., epochs: Int = ..., batch_size: Int | None = ..., learning_rate: Float = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, x: ArrayLike, y: ArrayLike | None = ..., sample_weight: ArrayLike | None = ...) -> Self:
+        """Fit a Fourier neural operator to an equation, from the weights given, by Adam (a physics-informed neural operator, Li et al. 2021)."""
+    def predict(self, x: ArrayLike) -> NDArray:
+        """What a PINO with the weights given answers for the functions x, float32: (functions, out_channels, *grid); with quantity='residual' what residual's program answers of it, which is 0 where the equation holds."""
+    def pde_residual(self, x: ArrayLike, quantity: Literal["value", "residual"] = ...) -> NDArray:
+        """What a PINO with the weights given answers for the functions x, float32: (functions, out_channels, *grid); with quantity='residual' what residual's program answers of it, which is 0 where the equation holds."""
 
 def deeponet(u: ArrayLike, y: ArrayLike, branch_weights: Sequence[ArrayLike], branch_biases: Sequence[ArrayLike], trunk_weights: Sequence[ArrayLike], trunk_biases: Sequence[ArrayLike], bias: Int | Float = ..., *, activation: Literal["relu", "tanh"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias."""
@@ -69,6 +178,12 @@ def mpnn(graph: Mapping[str, ArrayLike], params: Mapping[str, ArrayLike], *, ste
 def mpnn_backward(grad_out: ArrayLike, graph: Mapping[str, ArrayLike], params: Mapping[str, ArrayLike], *, steps: Int = ..., processing_steps: Int = ..., aggr: Literal["add", "mean"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> dict[str, NDArray]:
     """The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict)."""
 
+def network_evaluate_backward(x: ArrayLike, weights: ArrayLike, grad_out: ArrayLike, layer_sizes: ArrayLike | None = ..., layer_sizes_branch: ArrayLike | None = ..., layer_sizes_trunk: ArrayLike | None = ..., functions: ArrayLike | None = ..., residual: Estimator | None = ..., derivatives: ArrayLike | None = ..., *, activation: Literal["tanh", "sin", "silu"] = ..., quantity: Literal["value", "residual"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in a network's weights, in the points and in an operator's functions, given its gradient in what network_evaluate answers, float32."""
+
+def pino_evaluate_backward(x: ArrayLike, weights: ArrayLike, grad_out: ArrayLike, n_modes: ArrayLike, in_channels: Int, out_channels: Int, hidden_channels: Int, residual: Estimator | None = ..., *, n_layers: Int = ..., lifting_channel_ratio: Float = ..., projection_channel_ratio: Float = ..., use_channel_mlp: bool = ..., channel_mlp_expansion: Float = ..., channel_mlp_skip: Literal["linear", "identity", "soft-gating"] = ..., fno_skip: Literal["linear", "identity", "soft-gating"] = ..., quantity: Literal["value", "residual"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The gradient of a number in a PINO's weights and in the functions, given its gradient in what pino_evaluate answers, float32."""
+
 def sage_conv(x: ArrayLike, edge_index: ArrayLike, lin_l_weight: ArrayLike, lin_l_bias: ArrayLike | None, lin_r_weight: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters."""
 
@@ -93,3 +208,9 @@ def spectral_conv2d(x: ArrayLike, weight: ArrayLike, *, device: Literal["gpu", "
 
 def spectral_conv2d_backward(grad_out: ArrayLike, x: ArrayLike, weight: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The gradients of spectral_conv2d: grad_x, grad_weight."""
+
+def spectral_conv3d(x: ArrayLike, weight: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The Fourier neural operator's spectral convolution in three dimensions (neuraloperator's SpectralConv): the 3-D Fourier transform of x, the product with weight on the kept frequencies, modes1 of each sign of the depth by modes2 of each sign of the height by the first modes3 of the width, and the inverse transform."""
+
+def spectral_conv3d_backward(grad_out: ArrayLike, x: ArrayLike, weight: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The gradients of spectral_conv3d: grad_x, grad_weight."""

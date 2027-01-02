@@ -1,8 +1,8 @@
 diff --git a/catalog/describe.mojo b/catalog/describe.mojo
 --- a/catalog/describe.mojo
 +++ b/catalog/describe.mojo
-@@ -191,5 +191,5 @@
-     var text = _entry(held, row)
+@@ -240,5 +240,5 @@
+     var text = _with_shape_words(held, _entry(held, row))
      if language.byte_length() > 0:
 -        var view = _view(held, row, held.index.cell(row, held.index.column("path")), language)
 +        var view = String("")  # SABOTAGE (w1211-view-dropped)

@@ -144,11 +144,8 @@ def _begun(record: UmRecord, count: Int) raises -> _Joined:
 def _over(mut made: _Joined, record: UmRecord, first: Int, line: Int, at: RobustLayout, scenarios: List[Float32], args: List[Float32]) raises -> List[Int]:
     """The program's value at each row of `scenarios`, (1, 1) each; its parameters stand from `first` on."""
     var source = ProgramRecord(record.ints)
-    var ones = List[Int]()
-    for j in range(at.n):  # small-loop(the variables)
-        ones.append(j * at.n + j)
     var given = List[Int]()
-    given.append(made.node(_RESHAPE_N, [made.times(line, made.constant(at.count, at.n, ones))], _shape_ints(source.inputs[0])))
+    given.append(made.node(_RESHAPE_N, [made.rows_of(made.shaped(line, at.count, 1), 0, at.n)], _shape_ints(source.inputs[0])))
     given.append(0)
     var taken = 0
     for k in range(2, len(source.inputs)):  # small-loop(the program's inputs)
@@ -230,21 +227,17 @@ def robust_rules(f: UmRecord, g: UmRecord, has_rule: Bool, at: RobustLayout, sce
             linear[(at.over + s) * rows + rows - 1] = Float32(-1.0 / (chance * Float64(at.scenarios)))
         linear[at.centre * rows + rows - 1] = Float32(-1)
     var total = made.times(line, made.numbers([at.count, rows], linear))
+    # the scenarios' values one below another, f's less, then g's, and nothing in the row of a chance constraint's tail
+    var parts = List[Int]()
     if at.t >= 0:
         var found = _over(made, f, 0, line, at, scenarios_f, args)
-        for s in range(at.of_f):  # small-loop(as above)
-            total = _placed_value(made, total, found[s], s, rows, Float32(-1))
+        var less: List[Float32] = [Float32(-1)]
+        parts.append(made.times(made.stacked(found), made.numbers([1, 1], less)))
     if has_rule and at.fold_g != ROBUST_SUMMED:
         var first = made.parameters(ProgramRecord(g.ints), g.params)
-        var held = _over(made, g, first, line, at, scenarios_g, args)
-        for s in range(at.of_g):  # small-loop(as above)
-            total = _placed_value(made, total, held[s], row + s, rows, Float32(1))
+        parts.extend(_over(made, g, first, line, at, scenarios_g, args))
+    if len(parts) > 0:
+        if at.priced():
+            parts.append(made.constant(1, 1, List[Int]()))
+        total = made.plus(total, made.shaped(made.stacked(parts), 1, rows))
     return _ended(made, total, rows, f.what.copy())
-
-
-def _placed_value(mut made: _Joined, total: Int, value: Int, row: Int, rows: Int, sign: Float32) -> Int:
-    """`total` (1, rows) with sign times `value` (1, 1) added in column `row`."""
-    var lay = List[Float32](length=rows, fill=Float32(0))
-    lay[row] = sign
-    var spread = made.times(value, made.numbers([1, rows], lay))
-    return made.plus(total, spread)

@@ -4798,7 +4798,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         try:
             if sc.every > 0 and self.tape.is_recording():
                 if len(sc.custom_ids) > 0:
-                    packed = self._scan_ckpt_run[True](ci, sc, hs, ints)
+                    if sc.pulls:
+                        # (lane w1446, audit w1445's F3: a recording session refuses a cell that holds a pull in `_scan_pulls`'
+                        # own words, which name the reason, not in the nested runner's; one Bool a scan with a custom cell)
+                        packed = self._scan_pulls(sc, hs, ints)
+                    else:
+                        packed = self._scan_ckpt_run[True](ci, sc, hs, ints)
                 else:
                     packed = self._scan_ckpt_run[False](ci, sc, hs, ints)
             elif len(sc.custom_ids) > 0:

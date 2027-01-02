@@ -42,6 +42,40 @@ def number_at[W: DType](words: List[Scalar[W]], at: Int) -> Float64:
     return bitcast[DType.float64](low | (high << UInt64(32)))
 
 
+# ---------------------------------------------------------------- whole numbers and texts in uint32 words (moved from sindy/library.mojo,
+# unchanged, by lane S13a: an object of words of any family holds them: mojolearn.sindy's, integrate's equation systems)
+
+
+def pack_whole(mut fields: List[UInt32], value: Int):
+    """A whole number of any sign, two words."""
+    var bits = bitcast[DType.uint64](Int64(value))
+    fields.append((bits & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
+    fields.append((bits >> UInt64(32)).cast[DType.uint32]())
+
+
+def unpack_whole(words: List[UInt32], at: Int) -> Int:
+    return Int(bitcast[DType.int64](words[at].cast[DType.uint64]() | (words[at + 1].cast[DType.uint64]() << UInt64(32))))
+
+
+def pack_text(mut fields: List[UInt32], text: String):
+    """The bytes of a text, a word each, behind their count."""
+    var bytes = text.as_bytes()
+    fields.append(UInt32(len(bytes)))
+    for k in range(len(bytes)):  # small-loop(one name's bytes)
+        fields.append(UInt32(bytes[k]))
+
+
+def unpack_text(words: List[UInt32], mut at: Int) raises -> String:
+    """The text whose count is word `at`, which then is the word behind it; the caller has checked that its words are there."""
+    var count = Int(words[at])
+    at += 1
+    var bytes = List[UInt8](capacity=count)
+    for k in range(count):  # small-loop(one name's bytes)
+        bytes.append(words[at + k].cast[DType.uint8]())
+    at += count
+    return String(from_utf8=Span(bytes))
+
+
 # ---------------------------------------------------------------- a packed program
 
 

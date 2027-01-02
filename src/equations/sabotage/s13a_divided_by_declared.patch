@@ -1,0 +1,8 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -263,3 +263,3 @@
+                         alone = many == 1
+-                    if not alone or not s.pool.never_zero(slope, known.numbers, known.signs):
++                    if not s.pool.never_zero(slope, known.numbers, known.signs):  # SABOTAGE (s13a-divided-by-declared)
+                         continue

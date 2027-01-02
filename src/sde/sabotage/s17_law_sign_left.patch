@@ -1,0 +1,8 @@
+diff --git a/sde/network.mojo b/sde/network.mojo
+--- a/sde/network.mojo
++++ b/sde/network.mojo
+@@ -145,3 +145,3 @@
+             laws[done * s + e] = held
+-        if laws[done * s + j] < 0:
++        if laws[done * s + j] < -_MOST:  # SABOTAGE (s17-law-sign-left)
+             for e in range(s):  # small-loop(a law)

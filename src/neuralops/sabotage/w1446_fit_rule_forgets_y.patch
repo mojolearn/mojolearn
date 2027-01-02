@@ -1,0 +1,11 @@
+--- a/neuralops/rules_networks.mojo
++++ b/neuralops/rules_networks.mojo
+@@ -135,7 +135,7 @@
+     sample_weight and (the former) functions in that order."""
+     var smooth: List[String] = [String("weights"), String("x")]
+     if call.name == "neuralops.network_fit" or call.name == "neuralops.pino_fit":
+-        smooth.append(String("y"))
++        smooth.append(String("y_not"))  # SABOTAGE w1446-fit-rule-forgets-y
+         smooth.append(String("sample_weight"))
+     if call.name == "neuralops.network_evaluate" or call.name == "neuralops.network_fit":
+         smooth.append(String("functions"))

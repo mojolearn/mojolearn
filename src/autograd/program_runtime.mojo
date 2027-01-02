@@ -60,6 +60,8 @@ from autograd.batch_source import (
     BatchSource, BS_FIELD_TARGETS, batch_source_field_rank, batch_source_shape, batch_source_upload,
     batch_source_capacity, BATCH_SOURCE_STAGE_WORDS,
 )
+# lane w1446: what the loop's KEPT instance hands its steps to (a leaf: the store and its copies)
+from autograd.program_fit_keep import FitKeep
 
 
 def parameter_buffers[E: Exec & Movable & Deinitable](
@@ -623,6 +625,31 @@ def train_program_extras[E: Exec & Movable & Deinitable](
         seed, curve, 0, 0, tol, n_iter_no_change, step_curve, none, loop_words, device_srcs, 0, 0, address)
 
 
+def train_program_kept[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], pid: Int, srcs: List[CastIn], shapes: List[ShapeN], optimizer: Int, parameters: List[Int],
+    epochs: Int, batch: Int, shuffle_rows: Bool, seed: UInt64, curve: FP, mut keep: FitKeep, device_srcs: Bool = False,
+) raises -> Tuple[Int, Int, Int]:
+    """Program.fit of a program whose output is its loss, every step KEPT in `keep` (lane w1446; the loop's KEPT instance,
+    chosen here once a fit as `train_program_control` chooses its instance): the steps are `train_program_control`'s of the
+    same arguments, word for word, and the fit's transpose reads what was kept (autograd/program_fit_back.mojo, which
+    opens `keep` for epochs * batches steps and admits the optimizer). No condition, no stopping rule, no target: a step
+    that could be undone or skipped has no transpose here. Returns as `train_program_control`."""
+    var address = Int(Pointer(to=keep))
+    if optimizer >= 1 and optimizer <= len(s.opts) and s.opts[optimizer - 1].pg >= 0:
+        raise Error("ValueError: Program.fit: the gradient of a fit is taken for an optimizer without parameter groups")
+    var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
+    comptime if GRAPH_STEP_CHECKPOINT:
+        custom = custom or _fit_description_custom(s, pid)  # (as `train_program_control`: the step's kept description)
+    var none = List[Int]()
+    if custom:
+        return _train_program_control[E, False, True, False, False, False, False, True](
+            s, pid, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1.0), optimizer, parameters, epochs, batch, shuffle_rows,
+            seed, curve, 0, 0, Float32(0.0), 0, 0, none, 0, device_srcs, 0, 0, 0, 0, 0, 0, address)
+    return _train_program_control[E, False, False, False, False, False, False, True](
+        s, pid, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1.0), optimizer, parameters, epochs, batch, shuffle_rows,
+        seed, curve, 0, 0, Float32(0.0), 0, 0, none, 0, device_srcs, 0, 0, 0, 0, 0, 0, address)
+
+
 #: lane driver-gaps: a periodic checkpoint writer's C signature: the ProgramFitPeriod's address in, 0 written / 1
 #: refused (the words in its `error`)
 comptime ProgramPeriodCall = def(Int) thin abi("C") -> Int
@@ -1085,7 +1112,7 @@ def _fit_scaled_step[E: Exec & Movable & Deinitable, grouped: Bool](
 
 def _train_program_control[
     E: Exec & Movable & Deinitable, grouped: Bool, custom: Bool, streamed: Bool, extras: Bool = False,
-    scaled: Bool = False, periodic: Bool = False,
+    scaled: Bool = False, periodic: Bool = False, kept: Bool = False,
 ](
     mut s: OpsSession[E], pid: Int, srcs: List[CastIn], shapes: List[ShapeN],
     target: CastIn, loss_kind: Int, delta: Float32, optimizer: Int, parameters: List[Int],
@@ -1093,7 +1120,7 @@ def _train_program_control[
     condition_id: Int, otherwise_id: Int, tol: Float32, n_iter_no_change: Int,
     step_curve: Int, grads_out: List[Int], loop_words: Int,
     device_srcs: Bool, stream_address: Int, max_steps: Int, extras_address: Int = 0, scaler_address: Int = 0,
-    period: Int = 0, array_first: Int = 0,
+    period: Int = 0, array_first: Int = 0, keep_address: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Program.fit: `epochs` epochs of minibatch steps as the executor's
     bounded device loop (lane x1b-executor-gated-state-chunked-loop).
@@ -1150,7 +1177,12 @@ def _train_program_control[
     `comptime if periodic` below is its only difference.
     `array_first` (lane driver-gaps; the array instances): the batch the first epoch starts at (a fit resumed from a
     checkpoint taken inside an epoch; 0 for every other fit). That epoch's loss word is the mean over the rows this
-    call trains."""
+    call trains.
+    `kept` (lane w1446, 2027-01-01): the instance of `train_program_kept`; `keep_address` is its FitKeep
+    (autograd/program_fit_keep.mojo). Before a step's update each trained tensor's weights, gradient and two moments are
+    copied there, with the step's host numbers: what the fit's transpose reads (autograd/program_fit_back.mojo). The one
+    `comptime if kept` below is its only difference: every other instance compiles the loop as it was."""
+    var keep = Pointer[FitKeep, MutUntrackedOrigin](unsafe_from_address=keep_address)
     var stream = Pointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
     var per = Pointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=period)
     var ext = Pointer[FitExtras, MutUntrackedOrigin](unsafe_from_address=extras_address)
@@ -1731,6 +1763,26 @@ def _train_program_control[
                     sa.p0 = s.tape.value(loss)
                     sa.p1 = step_losses.value().unsafe_offset(e * n_batches + bi)
                     s.ex.launch[OP_COPY](sa, 1)
+                comptime if kept:
+                    # lane w1446, THE KEPT INSTANCE (`train_program_kept`): before the update, each trained tensor's weights,
+                    # gradient and moments (queued copies: the update below is queued behind them), and the step's host
+                    # numbers. The trained tensors of one fit are at one step count: the transpose reads one a step
+                    if differentiable:
+                        var kept_t = -1
+                        for j in range(len(params)):  # driver-loop: over the trained parameters (the kept instance alone)
+                            if not selected[j]:
+                                continue
+                            var kept_state = states[j]
+                            if kept_t < 0:
+                                kept_t = s.opt_states[kept_state].t + 1
+                            elif kept_t != s.opt_states[kept_state].t + 1:
+                                raise Error("ValueError: Program.fit: the gradient of a fit is taken where its trained "
+                                            + "tensors have been stepped equally often by this optimizer; one of them was "
+                                            + "stepped alone before")
+                            keep[].put(s.ex, j, params[j], s.tape.gradient(s.tensor(phs[j])), s.opt_states[kept_state].s1,
+                                       s.opt_states[kept_state].s2)
+                        if kept_t >= 0:
+                            keep[].stepped(kept_t, lr, epoch, start, count)
                 comptime if scaled:
                     # audit-amp: a batch whose loss is not differentiable steps nothing (the float32 instance's
                     # `not differentiable` skip; it was stepped with stale gradients and advanced the taken count)

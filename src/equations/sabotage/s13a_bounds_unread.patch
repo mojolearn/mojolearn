@@ -1,0 +1,8 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -193,3 +193,3 @@
+             if one.lower >= 0.0:
+-                self.sure_signs[which] = 2 if one.lower > 0.0 else 1
++                self.sure_signs[which] = 1  # SABOTAGE (s13a-bounds-unread)
+             elif one.upper <= 0.0:

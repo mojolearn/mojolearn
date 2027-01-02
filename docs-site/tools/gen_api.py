@@ -165,6 +165,10 @@ FAMILIES = [
     ("sde", "Stochastic differential equations",
      "Paths of an equation with a drift and a diffusion of your own, their gradients, and the Brownian paths behind them.",
      ("sde",), (), set()),
+    ("kinetics", "Reaction networks and chemical kinetics",
+     "What a network's stoichiometry conserves, its rate equations and the noise of its Langevin equation as programs, and its jump "
+     "process by Gillespie's direct method, the next-reaction method and tau-leaping.",
+     ("kinetics",), (), set()),
     ("dae", "Differential-algebraic equations",
      "Equations with an algebraic part, by BDF and Radau: consistent starts, events, dense output and gradients.",
      ("dae",), (), set()),
@@ -276,7 +280,7 @@ FAMILIES = [
       "fingerprint_radius_neighbors_graph"}),
     ("pde", "Partial differential equations",
      "Finite-difference and spectral solvers for the heat, advection, wave, shallow-water, Poisson and Burgers "
-     "equations.",
+     "equations, and the method of lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
      ("pde",), (), set()),
     ("scorecards", "Credit scorecards",
      "Weight-of-evidence binning, information-value selection, scorecard points and scores, and stability indices.",

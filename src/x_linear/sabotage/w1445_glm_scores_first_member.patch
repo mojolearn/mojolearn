@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -5701,7 +5701,7 @@
+         var links = List[Bool](capacity=len(members))
+         var powers = List[Float64](capacity=len(members))
+         for t in range(len(members)):  # driver-loop: over the group's members (their coefficients, link and power)
+-            var slot = _SlotP(unsafe_from_address=_STORE.lookup(member_members_call(request, members[t])[].state))
++            var slot = _SlotP(unsafe_from_address=_STORE.lookup(member_members_call(request, members[0])[].state))  # SABOTAGE w1445-glm-scores-first-member (lane w1445): every member of a group is scored as the group's first
+             blocks.append(Int(slot[].block.unsafe_ptr()))
+             links.append(slot[].params[3] == 1.0)
+             powers.append(slot[].params[4])

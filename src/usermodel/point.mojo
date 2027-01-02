@@ -43,6 +43,7 @@ No launch, no allocation, no Python in the cells: the caller owns the point plan
 thread (values, then tangents).
 """
 from usermodel.arith import UF32P, word_int, int_word, uadd, umul
+from usermodel.reach import um_operand_reach, um_value_at
 from usermodel.eval import (
     um_header, um_ref, um_ref_at, um_binary, um_unary, um_unary_slope, um_binary_tangent, um_forward_placed,
     um_tangent_placed, _reduce_one, _dot_one,
@@ -92,15 +93,6 @@ def _refuse(why: String) -> UmPointPlan:
     return p^
 
 
-def _find(refs: List[Int], r: Int) -> Int:
-    """The index of scratch reference r among the values' first words (-1: none; a value's reference is always its
-    first word, usermodel/words.mojo)."""
-    for t in range(len(refs)):  # small-loop(over the program's values, once per call)
-        if refs[t] == r:
-            return t
-    return -1
-
-
 def um_point_plan(plan: List[Float32]) -> UmPointPlan:
     """The point plan of `plan` (module note), or why it has none. Host, once per call: one copy of the plan's words
     and three short lists over its values."""
@@ -112,10 +104,14 @@ def um_point_plan(plan: List[Float32]) -> UmPointPlan:
     var refs = List[Int]()      # each value's first scratch word in the plan
     var kinds = List[Int]()     # _KIND_*
     var compact = List[Int]()   # its first word in a thread's compact scratch
+    var sizes = List[Int]()     # its words in the plan, and whether a thread has them all (usermodel/reach.mojo)
+    var whole = List[Bool]()
     var total = 0
     var words = plan.copy()
     for k in range(n_in):  # small-loop(over the program's inputs)
         refs.append(word_int(plan[uh_in_slot(k)]))
+        sizes.append(word_int(plan[uh_in_size(k)]))
+        whole.append(True)
         kinds.append(_KIND_WHOLE)
         compact.append(total)
         words[uh_in_slot(k)] = int_word(total)
@@ -132,15 +128,15 @@ def um_point_plan(plan: List[Float32]) -> UmPointPlan:
         var ra = word_int(plan[w + UI_A])
         var rb = word_int(plan[w + UI_B]) if two else -1
         if ra >= 0:
-            ia = _find(refs, ra)
+            ia = um_value_at(refs, sizes, whole, ra, um_operand_reach(plan, w, False))
             if ia < 0:
                 return _refuse(String("an instruction reads inside a value"))
-            words[w + UI_A] = int_word(compact[ia])
+            words[w + UI_A] = int_word(compact[ia] + ra - refs[ia])  # (a slice of a whole value: its own first word)
         if rb >= 0:
-            ib = _find(refs, rb)
+            ib = um_value_at(refs, sizes, whole, rb, um_operand_reach(plan, w, True))
             if ib < 0:
                 return _refuse(String("an instruction reads inside a value"))
-            words[w + UI_B] = int_word(compact[ib])
+            words[w + UI_B] = int_word(compact[ib] + rb - refs[ib])
         var a_point = ia >= 0 and kinds[ia] == _KIND_POINT
         var b_point = ib >= 0 and kinds[ib] == _KIND_POINT
         var point = m > 1 and (a_point or b_point or size > d)
@@ -170,6 +166,8 @@ def um_point_plan(plan: List[Float32]) -> UmPointPlan:
                 words[w + UI_SBC] = int_word(0)
             words[w + UI_OP] = int_word(op + UP_POINT)
         refs.append(word_int(plan[w + UI_DST]))
+        sizes.append(size)
+        whole.append(not point)
         kinds.append(_KIND_POINT if point else _KIND_WHOLE)
         compact.append(total)
         words[w + UI_DST] = int_word(total)
@@ -177,10 +175,10 @@ def um_point_plan(plan: List[Float32]) -> UmPointPlan:
     var out_ref = word_int(plan[UH_OUT])
     var out_point = 0
     if out_ref >= 0:
-        var io = _find(refs, out_ref)
+        var io = um_value_at(refs, sizes, whole, out_ref, m)
         if io < 0:
             return _refuse(String("the output is read inside a value"))
-        words[UH_OUT] = int_word(compact[io])
+        words[UH_OUT] = int_word(compact[io] + out_ref - refs[io])
         out_point = 1 if kinds[io] == _KIND_POINT else 0
     words[UH_SLOTS] = int_word(max(total, 1))
     words[UP_OUT_POINT] = int_word(out_point)
