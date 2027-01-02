@@ -116,7 +116,7 @@ def _run[O: KrylovOps & Movable & Deinitable](mut ask: CalledAsk, var inner: O, 
     _ = word
     var ops = CalledOps[O](inner^, EntryRef(call, 0), ask.asker)
     var what = KrylovAsk(KrylovWords(ask.b, there), KrylovWords(0), ask.rtol, ask.atol, Float32(0), Float32(0), Float32(0), Float32(0), ask.maxiter,
-                         ask.restart, PRE_MATRIX if ask.with_m else PRE_NONE, False, False, 0, False, False, False)
+                         ask.restart, PRE_MATRIX if ask.with_m else PRE_NONE, False, False, 0, False, False, False, False)
     if ask.method == CALLED_GMRES:
         ask.info = gmres_solve(ops, ask.n, what)
     elif ask.method == CALLED_MINRES:

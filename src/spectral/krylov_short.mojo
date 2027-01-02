@@ -142,9 +142,9 @@ def short_solve[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) r
     """x in buffer 1; answers SciPy's info (below 0 its breakdown codes)."""
     var words = List[Float32](length=KW_WORDS, fill=Float32(0.0))
     var bnorm = _short_start[METHOD](ops, n, ask, words)
-    if kry_outside(bnorm, ask.atol):  # once a solve (spectral/krylov.mojo's module note THE SCALE)
+    if kry_outside(bnorm, ask.atol) and not ask.b_scaled:  # once a solve (spectral/krylov.mojo's module note THE SCALE)
         var within = ask.copy()
-        var k = bring_in_range(ops, SH_R, n, within)
+        var k = bring_in_range(ops, short_name(METHOD), SH_R, n, bnorm, within)
         if k != 0:
             bnorm = _short_start[METHOD](ops, n, within, words)
             var info = _short_runs[METHOD](ops, n, within, bnorm, words)

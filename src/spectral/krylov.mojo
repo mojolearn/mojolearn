@@ -29,7 +29,10 @@ THE SCALE. The entry of sparse.linalg solves for A and b times powers of two whe
 solves by spectral/called_run.mojo, the implicit steps of stiff/system.mojo) hands b as it is, so gmres, minres and the short
 recurrences look at the norm of b their start has read anyway: where it is outside kry_cells' KRY_LEAST .. KRY_MOST, `bring_in_range`
 finds b's largest magnitude, the start is made again from b, x0 and atol times 2^k, and x is given back times 2^-k. All exact, once
-a solve; a b inside the range pays one comparison of a word the host holds, and no iteration knows of it (lane w1472).
+a solve; a b inside the range pays one comparison of a word the host holds, and no iteration knows of it (lane w1472). A and M are
+taken as they are: both are linear, so they meet vectors times 2^k and nothing else changes. A norm of 0 does not tell a b of zeros
+from one whose squares vanished: sparse.linalg's entry knows which (`KrylovAsk.b_scaled`) and pays nothing, an absolute tolerance
+of 2^-47 or more answers both by x = 0, and what is left pays the launch and the read of the largest magnitude.
 
 WHERE THIS DIFFERS FROM SCIPY'S TEXT, each because its number is float64's or depends on the scale of the data: the
 breakdown bounds of bicgstab, bicg and cgs and the smallest gamma of minres are relative, and minres' norm of A leaves
@@ -48,7 +51,7 @@ from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_ldexp, tf_mul, tf_sqrt
 from x_decomp.lanczos_step import LZ_BREAK_SALT
 from spectral.krylov_cells import (
-    KRY_EPS, KRY_HUGE, KW_WORDS, kry_exponent, kry_outside,
+    KRY_EPS, KRY_HUGE, KW_WORDS, kry_exponent, kry_outside, kry_square_outside,
     MR_STATE, MR_BETA2, MR_BETA, MR_OLDB, MR_ALFA, MR_XX, MR_S, MR_SHIFT, MR_RATIO, MR_OLDEPS, MR_DELTA, MR_PHI, MR_RTOL,
     MR_LIMIT, MR_BAD,
     BD_STATE, BD_BB, BD_AA, BD_XX, BD_BETA, BD_ALFA, BD_IB, BD_IA, BD_DAMP, BD_NORMB, BD_ATOL, BD_BTOL, BD_CTOL, BD_LIMIT,
@@ -225,6 +228,7 @@ struct KrylovAsk(Copyable, Movable):
     var front: Bool  # lgmres' prepend_outer_v
     var stored: Bool  # lgmres' store_outer_Av
     var smallest: Bool  # gcrotmk's truncate='smallest'
+    var b_scaled: Bool  # the asker found b finite and brought its largest element near 1, or b is zero: its norm is not judged
 
 
 trait KrylovOps:
@@ -350,13 +354,18 @@ def _norm_word(x: Float32) -> Float32:
     return tf_sqrt(x) if x > Float32(0.0) else x
 
 
-def bring_in_range[O: KrylovOps](mut ops: O, buffer: Int, n: Int, mut ask: KrylovAsk) raises -> Int:
-    """For a b whose norm is `kry_outside` (module note THE SCALE): the k by which `ask`'s b, x0 and atol are now taken times
-    2^k, or 0 where no power of two serves (b is zero, or not all of it is finite: the solve goes on as it was). `buffer`
-    holds b afterwards. One launch and one wait, for such a b alone; for a k that is not 0 the caller makes its start again
-    and gives x back with `ops.ldexp(KB_X, n, -k)`."""
-    ops.take(buffer, ask.b, n)
-    var k = kry_exponent(ops.largest(buffer, n))
+def bring_in_range[O: KrylovOps](mut ops: O, who: String, buffer: Int, n: Int, norm: Float32, mut ask: KrylovAsk) raises -> Int:
+    """For a b whose `norm` is `kry_outside` (module note THE SCALE): the k by which `ask`'s b, x0 and atol are now taken times
+    2^k, or 0 for a b of zeros (the solve goes on as it was). `buffer` holds b afterwards. One launch and one wait, for such a b
+    alone; for a k that is not 0 the caller makes its start again and gives x back with `ops.ldexp(KB_X, n, -k)`. Refuses a b
+    that is not finite; inside the range the finite norm proves that it is."""
+    var largest = Float32(-1.0)
+    if norm == norm:  # (a norm is NaN for a b that holds one, or infinities beside it, which a column's maximum may pass over)
+        ops.take(buffer, ask.b, n)
+        largest = ops.largest(buffer, n)
+    if not (largest >= Float32(0.0) and largest <= KRY_HUGE):
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": b must not contain infs or NaNs")
+    var k = kry_exponent(largest)
     ask.b.k += k
     ask.x0.k += k
     ask.atol = tf_ldexp(ask.atol, k)
@@ -416,10 +425,10 @@ def minres_sizes(n: Int, pre: Int) -> List[Int]:
 def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
     """scipy.sparse.linalg.minres for (A - shift I) x = b: x in buffer 1; answers SciPy's info."""
     var words = _minres_start(ops, n, ask)
-    # (minres has no absolute tolerance: 0)
-    if kry_outside(_norm_word(words[MR_XX]), Float32(0.0)):  # once a solve (module note THE SCALE)
+    # (minres has no absolute tolerance)
+    if kry_square_outside(words[MR_XX]) and not ask.b_scaled:  # once a solve (module note THE SCALE)
         var within = ask.copy()
-        var k = bring_in_range(ops, MB_R2, n, within)
+        var k = bring_in_range(ops, String("minres"), MB_R2, n, _norm_word(words[MR_XX]), within)
         if k != 0:
             words = _minres_start(ops, n, within)
             var info = _minres_iterated(ops, n, within, words)
@@ -782,9 +791,9 @@ def gmres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
     """scipy.sparse.linalg.gmres (maxiter restart cycles of at most `restart` steps, the inner tolerance steered as SciPy
     steers it): x in buffer 1; answers SciPy's info."""
     var norms = _general_start(ops, String("gmres"), ask.restart + 1, n, ask)
-    if kry_outside(norms[0], ask.atol):  # once a solve (module note THE SCALE)
+    if kry_outside(norms[0], ask.atol) and not ask.b_scaled:  # once a solve (module note THE SCALE)
         var within = ask.copy()
-        var k = bring_in_range(ops, GM_B, n, within)
+        var k = bring_in_range(ops, String("gmres"), GM_B, n, norms[0], within)
         if k != 0:
             norms = _general_start(ops, String("gmres"), ask.restart + 1, n, within)
             var info = _gmres_cycles(ops, n, within, norms)
@@ -800,8 +809,6 @@ def _gmres_cycles[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, norms: SIMD[
     var bnorm = norms[0]
     if bnorm == Float32(0.0):
         return 0
-    if not (bnorm <= KRY_HUGE):  # (b is not finite: an infinite bound would take any x for the answer)
-        raise _left_range(who, String(" at its start"))
     var rnorm = norms[1]
     var bound = max(ask.atol, tf_mul(ask.rtol, bnorm))
     if rnorm <= bound:
