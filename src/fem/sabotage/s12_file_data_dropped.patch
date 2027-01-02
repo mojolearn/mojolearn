@@ -1,0 +1,9 @@
+diff --git a/fem/mesh_text.mojo b/fem/mesh_text.mojo
+--- a/fem/mesh_text.mojo
++++ b/fem/mesh_text.mojo
+@@ -658,4 +658,4 @@
+     texts.append(String("$EndElements\n"))
+-    if mesh.point_cols > 0:
++    if mesh.point_cols > 99:  # SABOTAGE (s12-file-data-dropped)
+         _lines(texts, n, 64, mesh, _W_MSH_POINT_DATA, _data_head("NodeData", "point_data", mesh.point_cols, n))
+         texts.append(String("$EndNodeData\n"))

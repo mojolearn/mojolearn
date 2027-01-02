@@ -1,0 +1,15 @@
+diff --git a/fem/solve.mojo b/fem/solve.mojo
+--- a/fem/solve.mojo
++++ b/fem/solve.mojo
+@@ -50,3 +50,3 @@
+ from fem.run import FemPart
+-from fem.words import FE_CHECK_NUMBERS, FQ_BAD
++from fem.words import FE_CHECK_NUMBERS, FE_ZERO_INTS, FQ_BAD
+ from spectral.called_words import (
+@@ -222,5 +222,5 @@
+             system.product(at[unsafe_offset=1], at[unsafe_offset=2])
+         elif operation == CALLED_ANSWER:
+-            system.form.bring(at[unsafe_offset=1], system.answer, system.form.unknowns)
++            system.form.r.step[FE_ZERO_INTS](system.form.unknowns, system.form.unknowns, system.answer)  # SABOTAGE (s12-krylov-answer-lost)
+         else:
+             system.precondition(at[unsafe_offset=1], at[unsafe_offset=2])

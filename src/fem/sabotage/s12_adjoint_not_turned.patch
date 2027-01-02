@@ -1,0 +1,8 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -737,3 +737,3 @@
+-        var turned = q.a3 != 0
++        var turned = False  # SABOTAGE (s12-adjoint-not-turned)
+         for r in range(n):
+             var unknown = Int32(fm_unknown[P](i, m, t, r))

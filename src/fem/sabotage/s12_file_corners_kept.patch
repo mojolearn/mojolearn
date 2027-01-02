@@ -1,0 +1,9 @@
+diff --git a/fem/mesh_text.mojo b/fem/mesh_text.mojo
+--- a/fem/mesh_text.mojo
++++ b/fem/mesh_text.mojo
+@@ -504,3 +504,5 @@
+ def mesh_corner(kind: Int, v: Int) -> Int:
+     """The place among a file's corners of this library's local vertex v."""
++    if v >= 0:  # SABOTAGE (s12-file-corners-kept)
++        return v
+     return v ^ 1 if (kind == FK_QUADRILATERAL or kind == FK_HEXAHEDRON) and (v & 2) != 0 else v

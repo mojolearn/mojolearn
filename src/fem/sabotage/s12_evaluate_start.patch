@@ -1,0 +1,10 @@
+diff --git a/fem/evaluate_cells.mojo b/fem/evaluate_cells.mojo
+--- a/fem/evaluate_cells.mojo
++++ b/fem/evaluate_cells.mojo
+@@ -80,5 +80,5 @@
+             for k in range(m.gd):
+                 move = dadd(move, dmul(u.load(m.frame(0) + 9 + 3 * r + k), u.load(m.tmp + k)))
+-            u.store(s + r, dadd(u.load(s + r), move))
++            u.store(s + r, move)  # SABOTAGE (s12-evaluate-start)
+             size = dadd(size, dmul(move, move))
+         if dle(size, _SMALL):

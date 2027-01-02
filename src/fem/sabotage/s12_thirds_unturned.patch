@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -240,5 +240,5 @@
+                 var rising = fe_vertex(i, c, Int(i.load(local))) < fe_vertex(i, c, Int(i.load(local + 1)))
+                 for j in range(per):
+-                    i.store(to + c.nv + per * k + j, Int32(first + (j if rising else per - 1 - j)))
++                    i.store(to + c.nv + per * k + j, Int32(first + (j if rising else j)))  # SABOTAGE (s12-thirds-unturned)
+             for k in range(nfc):
+                 i.store(to + c.nv + per * ne + k, Int32(faces + Int(i.load(sp(i, s, FQ_FRANK) + t * nfc + k))))

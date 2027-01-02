@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -844,4 +844,4 @@
+                 var to = q.a3 + 2 * Int(i.load(q.a2 + t))
+                 i.store(to, i.load(q.a1 + t) + Int32(1))
+-                i.store(to + 1, i.load(q.a1 + t + 1) + Int32(1))
++                i.store(to + 1, i.load(q.a1 + t) + Int32(1))  # SABOTAGE (s12-pair-one-side)
+         elif STEP == FM_OWN_MAP:

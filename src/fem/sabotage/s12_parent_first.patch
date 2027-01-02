@@ -1,0 +1,9 @@
+diff --git a/fem/refine_cells.mojo b/fem/refine_cells.mojo
+--- a/fem/refine_cells.mojo
++++ b/fem/refine_cells.mojo
+@@ -229,4 +229,4 @@
+             for k in range(many):
+-                i.store(q.a5 + first + k, Int32(t))
++                i.store(q.a5 + first + k, Int32(0))  # SABOTAGE (s12-parent-first)
+         elif STEP == FR_FACET_COUNT:
+             i.store(q.a3 + t, Int32(fr_facet(i, u, t, q, -1)))

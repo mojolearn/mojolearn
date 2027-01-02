@@ -1,0 +1,10 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -382,5 +382,5 @@
+     var given = r.gradient()
+     ref p = r.backward
+-    var members = rule_mark(String("points"), 0) + ", " + rule_mark(String("cells"), 1) + ", \"degree\": " + String(degree)
++    var members = rule_mark(String("points"), 0) + ", " + rule_mark(String("cells"), 1) + ", \"degree\": 2"  # SABOTAGE (s12-space-rule-degree)
+     if call.is_text("cell_type"):
+         members += ", \"cell_type\": \"" + call.text("cell_type", "") + "\""

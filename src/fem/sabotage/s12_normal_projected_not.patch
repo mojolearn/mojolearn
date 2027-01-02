@@ -1,0 +1,10 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -653,5 +653,5 @@
+     var along = dadd(dadd(dmul(u0, n0), dmul(u1, n1)), dmul(u2, n2))
+     var b0 = dadd(ddiv(dsub(n0, dmul(u0, along)), ds), dmul(by_ds, u0))
+-    var b1 = dadd(ddiv(dsub(n1, dmul(u1, along)), ds), dmul(by_ds, u1))
++    var b1 = dadd(ddiv(n1, ds), dmul(by_ds, u1))  # SABOTAGE (s12-normal-projected-not)
+     var b2 = dadd(ddiv(dsub(n2, dmul(u2, along)), ds), dmul(by_ds, u2))
+     var size = dadd(dadd(dmul(u.load(m.tmp), b0), dmul(u.load(m.tmp + 1), b1)), dmul(u.load(m.tmp + 2), b2))

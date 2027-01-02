@@ -170,8 +170,8 @@ def _checked(mut r: FemRun, who: String) raises:
         raise _refused(who, "A's indptr and indices do not describe a csr matrix of its shape: indptr starts at 0, does not "
                        + "decrease and ends at the number of stored values, and every column index lies inside the matrix")
     if flags[FB_INDEX] != 0:
-        raise Error("IndexError: mojolearn.fem." + who + ": a cell, a facet, dofmap or dofs names a vertex or an unknown that "
-                    + "does not exist")
+        raise Error("IndexError: mojolearn.fem." + who + ": a cell, a facet, dofmap, dofs or x_cells names a vertex, an unknown "
+                    + "or a cell that does not exist")
     if flags[FB_NUMBER] != 0:
         raise _refused(who, "the points, the coefficients and the gradient must not contain infs or NaNs")
     if flags[FB_VOLUME] != 0:

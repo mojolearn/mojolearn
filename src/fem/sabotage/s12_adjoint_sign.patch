@@ -1,0 +1,10 @@
+diff --git a/fem/solve.mojo b/fem/solve.mojo
+--- a/fem/solve.mojo
++++ b/fem/solve.mojo
+@@ -416,5 +416,5 @@
+     var back = system.form.r.m.take_ints(n)
+     var nothing = system.form.r.zeros(n)
+-    _stepped(system.form, system.answer, nothing, right, 1.0)
++    _stepped(system.form, system.answer, nothing, right, -1.0)  # SABOTAGE (s12-adjoint-sign)
+     system.form.step[FM_MASK](n, n, right, marks, system.masked, 0)
+     system.form.back(system.masked, back)

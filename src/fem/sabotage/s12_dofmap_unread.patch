@@ -1,0 +1,10 @@
+diff --git a/fem/form_run.mojo b/fem/form_run.mojo
+--- a/fem/form_run.mojo
++++ b/fem/form_run.mojo
+@@ -283,5 +283,5 @@
+         made_at[1] = self.r.get(FQ_CELLS)
+         made_count[1] = self.r.get(FQ_VERTS_N)
+-        if dofmap >= 0:
++        if dofmap >= 0 and count < 0:  # SABOTAGE (s12-dofmap-unread)
+             made_at[most] = dofmap
+             made_count[most] = count

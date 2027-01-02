@@ -5666,6 +5666,62 @@ fem.create_box	points	shape	[2,3]	core/schema/functions/fem.json	The low corner 
 fem.create_rectangle	n	shape	[*2]	core/schema/functions/fem.json	The boxes along x and along y, (2,).
 fem.create_box	n	shape	[*3]	core/schema/functions/fem.json	The boxes along x, y and z, (3,).
 fem.tabulate	points	shape	[p,k]	fem/fem_entry.mojo	"points holds a row a point of the reference cell, (P, "
+fem.residual_*	points	shape	[v,k] or [v]	fem/form_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.solve*	points	shape	[v,k] or [v]	fem/form_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.estimate_error	points	shape	[v,k] or [v]	fem/form_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.evaluate*	points	shape	[v,k] or [v]	fem/form_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.write_mesh	points	shape	[v,k] or [v]	fem/mesh_file.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.write_mesh	cell_tags	shape	[*c]	fem/mesh_file.mojo	" holds one number for each of the "
+fem.write_mesh	point_data	shape	[v] or [v,columns]	fem/mesh_file.mojo	" holds a number or a row of numbers for each of "
+fem.write_mesh	cell_data	shape	[c] or [c,columns]	fem/mesh_file.mojo	" holds a number or a row of numbers for each of "
+fem.evaluate_vjp	grad	shape	[*values_there]	fem/evaluate.mojo	"grad holds one number for each of the "
+fem.*	u	shape	[*unknowns]	fem/form_entry.mojo	" holds one number for each of the "
+fem.residual_jvp	v	shape	[*unknowns]	fem/form_entry.mojo	" holds one number for each of the "
+fem.residual_vjp	grad	shape	[*unknowns]	fem/form_entry.mojo	" holds one number for each of the "
+fem.solve_vjp	grad	shape	[*unknowns]	fem/form_entry.mojo	" holds one number for each of the "
+fem.*	fields	shape	[*numbers_given] or [rows_given,numbers_given]	fem/form_entry.mojo	"fields holds (m,) numbers for all the mesh, a row of m for each of the "
+fem.*	spaces	shape	[mixed,2]	fem/form_entry.mojo	"spaces holds a row a field, its degree and its components, for up to "
+fem.*	geometry	shape	[geometry_nodes,coordinates]	fem/form_entry.mojo	"geometry holds the coordinates of the "
+fem.solve*	dofs	shape	[*held]	fem/solve.mojo	"dofs holds the numbers of the unknowns to hold, as fem.locate_dofs answers them"
+fem.solve*	values	must	count(values) == 1 or count(values) == count(dofs)	fem/solve.mojo	"values is one number, or one for each of the "
+fem.mark_cells	eta	shape	[*c]	fem/estimate.mojo	"eta holds one number a cell, as fem.estimate_error answers it"
+fem.refine	marked	shape	[c]	fem/refine.mojo	"marked holds one number a cell, "
+fem.evaluate*	x	shape	[p,k] or [p]	fem/evaluate.mojo	"x holds a row a place, (P, "
+fem.evaluate*	x_cells	shape	[p]	fem/evaluate.mojo	"x_cells holds the number of the cell of each of the "
+fem.assemble_residual	->R	shape	[unknowns]	fem/form_entry.mojo	return _one(form, String("R"), FemPart(to, form.unknowns))
+fem.residual_jvp	->jv	shape	[unknowns]	fem/form_entry.mojo	return _one(form, String("jv"), FemPart(to, form.unknowns))
+fem.assemble_jacobian	->data	shape	[stored]	fem/form_entry.mojo	_put(form.r, fields, answers, 3, [made.nnz], data, MEMBER_F32)
+fem.assemble_jacobian	->indices	shape	[stored]	fem/form_entry.mojo	_put(form.r, fields, answers, 4, [made.nnz], FemPart(made.line + made.entries, made.nnz), MEMBER_I32)
+fem.assemble_jacobian	->indptr	shape	[unknowns + 1]	fem/form_entry.mojo	_put(form.r, fields, answers, 5, [form.unknowns + 1], FemPart(made.indptr, form.unknowns + 1), MEMBER_I32)
+fem.assemble_jacobian	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem_forms.json	Not of a csr matrix.
+fem.assemble_jacobian	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem_forms.json	Not of a csr matrix.
+fem.assemble_jacobian	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem_forms.json	Not of a csr matrix.
+fem.residual_vjp	->u	shape_of	u	core/schema/functions/fem_forms.json	The gradient in u, of its shape: the transposed Jacobian times grad.
+fem.evaluate_vjp	->u	shape_of	u	core/schema/functions/fem_forms.json	The gradient in u, of its shape.
+fem.evaluate_vjp	->x	shape_of	x	core/schema/functions/fem_forms.json	The gradient in the places, of x' shape: grad times the gradients of u.
+fem.solve_vjp	->values	rule	[1] if values is None else values + []	core/schema/functions/fem_forms.json	The gradient in values, of its shape; [0] where none were given.
+fem.residual_vjp	->fields	rule	[1] if fields is None else fields + []	core/schema/functions/fem_forms.json	The gradient in fields, of its shape; [0] where none was given.
+fem.solve_vjp	->fields	rule	[1] if fields is None else fields + []	core/schema/functions/fem_forms.json	The gradient in fields, likewise.
+fem.residual_vjp	->args	rule	[1] if args is None else args + []	core/schema/functions/fem_forms.json	The gradient in args, likewise.
+fem.solve_vjp	->args	rule	[1] if args is None else args + []	core/schema/functions/fem_forms.json	The gradient in args, likewise.
+fem.residual_vjp	->points	rule	points + [] if geometry is None else [1]	core/schema/functions/fem_forms.json	The gradient in the vertices' coordinates, of points' shape; [0] with geometry given.
+fem.solve_vjp	->points	rule	points + [] if geometry is None else [1]	core/schema/functions/fem_forms.json	The gradient in the vertices' coordinates, of points' shape; [0] with geometry given.
+fem.evaluate_vjp	->points	rule	points + [] if geometry is None else [1]	core/schema/functions/fem_forms.json	The gradient in the vertices' coordinates, of points' shape; [0] with geometry given.
+fem.residual_vjp	->geometry	rule	[1] if geometry is None else geometry + []	core/schema/functions/fem_forms.json	The gradient in geometry, likewise.
+fem.solve_vjp	->geometry	rule	[1] if geometry is None else geometry + []	core/schema/functions/fem_forms.json	The gradient in geometry, likewise.
+fem.evaluate_vjp	->geometry	rule	[1] if geometry is None else geometry + []	core/schema/functions/fem_forms.json	The gradient in geometry, of its shape; [0] where none was given.
+fem.solve	->u	shape	[unknowns]	fem/solve.mojo	_put(system.form.r, fields, answers, 0, [n], FemPart(u, n), MEMBER_F32)
+fem.solve	->message	shape	[1]	fem/solve.mojo	fields.fields.append(field_text(String("message"), messages))
+fem.estimate_error	->eta	shape	[c]	fem/estimate.mojo	_put(form.r, fields, answers, 0, [cells], FemPart(eta, cells), MEMBER_F32)
+fem.mark_cells	->marked	shape	[c]	fem/estimate.mojo	_put(r, fields, answers, 0, [n], FemPart(marked, n), MEMBER_I32)
+fem.evaluate	->values	shape	[p,components]	fem/evaluate.mojo	_put(form.r, fields, answers, 0, [count, comps], FemPart(values, count * comps), MEMBER_F32)
+fem.evaluate	->gradients	shape	[p,components,coordinates]	fem/evaluate.mojo	_put(form.r, fields, answers, 1, [count, comps, gd], FemPart(slopes, count * comps * gd), MEMBER_F32)
+fem.refine	->parents	shape	[cells]	fem/refine.mojo	more.append(MeshMore(String("parents"), FemPart(parents, count), [count], False))
+fem.refine	->cut_edges	shape	[cut,2]	fem/refine.mojo	more.append(MeshMore(String("cut_edges"), FemPart(ends, 2 * middles), [middles, 2], False))
+fem.function_space	->dof_cells	shape	[unknown_places]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [count], FemPart(holder, count), MEMBER_I32)
+fem.read_mesh	->cell_tags	shape	[cells]	fem/mesh_file.mojo	more.append(MeshMore(String("cell_tags"), FemPart(tags_at, count), [count], False))
+fem.read_mesh	->geometry	shape	[geometry_nodes,dim]	fem/mesh_file.mojo	more.append(MeshMore(String("geometry"), bent, [bent.count // d, d], True))
+fem.write_mesh	->content	undecided	the bytes of the text, as many as its numbers need	core/schema/functions/fem_forms.json	The file's bytes, where target is None.
 fem.*	facets	shape	[facets_given,f]	fem/fem_entry.mojo	"facets holds a row a facet, the numbers of its "
 fem.*	facet_tags	shape	[*facets_given]	fem/fem_entry.mojo	"facet_tags holds one number a facet: "
 fem.*	dofmap	shape	[c,nodes]	fem/fem_entry.mojo	"dofmap holds the "

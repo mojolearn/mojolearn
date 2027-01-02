@@ -1,0 +1,9 @@
+diff --git a/fem/mesh_text.mojo b/fem/mesh_text.mojo
+--- a/fem/mesh_text.mojo
++++ b/fem/mesh_text.mojo
+@@ -461,4 +461,4 @@
+         body = _vtk_after(data, "SCALARS", body, words)
+-        if body >= 0 and len(words) > 1 and words[1] == "tags":
++        if body >= 0 and len(words) > 1 and words[1] == "labels":  # SABOTAGE (s12-vtk-tags-unread)
+             if _line_with(data, body, "LOOKUP_TABLE") == body:  # (its own line stands between the name and the numbers)
+                 body = min(io_line_end(data, body, len(data)) + 1, len(data))

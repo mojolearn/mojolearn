@@ -399,15 +399,14 @@ def _vtk_run(data: List[UInt8], start: Int) raises -> Int:
     return len(data)
 
 
-def _vtk_after(data: List[UInt8], word: String, start: Int, mut words: List[String], mut body: Int) raises -> Bool:
-    """The line that begins with `word`: its words, and where the next begins."""
+def _vtk_after(data: List[UInt8], word: String, start: Int, mut words: List[String]) raises -> Int:
+    """The line that begins with `word`, at or after `start`: its words, and where the next begins; -1: there is none."""
     var head = _line_with(data, start, word)
     if head < 0:
-        return False
+        return -1
     var end = io_line_end(data, head, len(data))
     words = io_words_of(data, head, end)
-    body = min(end + 1, len(data))
-    return True
+    return min(end + 1, len(data))
 
 
 def _vtk(data: List[UInt8]) raises -> MeshText:
@@ -421,27 +420,28 @@ def _vtk(data: List[UInt8]) raises -> MeshText:
     if len(kinds) != 1 or kinds[0].upper() != "ASCII":
         raise _refused("the VTK file is not ASCII; write it with ASCII numbers")
     var words = List[String]()
-    var body = 0
-    if not _vtk_after(data, "DATASET", end, words, body) or len(words) < 2 or words[1].upper() != "UNSTRUCTURED_GRID":
+    if _vtk_after(data, "DATASET", end, words) < 0 or len(words) < 2 or words[1].upper() != "UNSTRUCTURED_GRID":
         raise _refused("the VTK file holds no DATASET UNSTRUCTURED_GRID")
-    if not _vtk_after(data, "POINTS", body, words, body):
+    var body = _vtk_after(data, "POINTS", end, words)
+    if body < 0:
         raise _refused("the VTK file has no POINTS")
     var points = _Walk(_numbers(data, body, _vtk_run(data, body)), String("POINTS"))
     for k in range(len(points.values)):  # once a file: the coordinates
         mesh.points.append(Float32(points.values[k]))
     if len(points.values) % 3 != 0:
         raise _refused("the section POINTS ends before its numbers do")
-    if not _vtk_after(data, "CELLS", end, words, body):
+    body = _vtk_after(data, "CELLS", end, words)
+    if body < 0:
         raise _refused("the VTK file has no CELLS")
     var offsets = List[Int]()  # where each cell's nodes begin among `held`, and the end
     var held: List[Float64]
-    var unused = List[String]()
-    var inner = body
-    if _vtk_after(data, "OFFSETS", body, unused, inner):  # version 5.1: the offsets, then the nodes
+    var inner = _vtk_after(data, "OFFSETS", body, words)
+    if inner >= 0:  # version 5.1: the offsets, then the nodes
         var given = _numbers(data, inner, _vtk_run(data, inner))
         for k in range(len(given)):  # once a file: the cells' offsets
             offsets.append(_whole(given[k], "CELLS"))
-        if not _vtk_after(data, "CONNECTIVITY", inner, unused, inner):
+        inner = _vtk_after(data, "CONNECTIVITY", inner, words)
+        if inner < 0:
             raise _refused("the section CELLS has no CONNECTIVITY")
         held = _numbers(data, inner, _vtk_run(data, inner))
     else:  # a cell's count of nodes, then the nodes
@@ -451,16 +451,19 @@ def _vtk(data: List[UInt8]) raises -> MeshText:
             offsets.append(at + 1)
             at += 1 + max(_whole(held[at], "CELLS"), 0)
         offsets.append(at + 1)
-    if not _vtk_after(data, "CELL_TYPES", end, words, body):
+    body = _vtk_after(data, "CELL_TYPES", end, words)
+    if body < 0:
         raise _refused("the VTK file has no CELL_TYPES")
     var types = _numbers(data, body, _vtk_run(data, body))
     var tags = List[Float64]()
-    if _vtk_after(data, "CELL_DATA", end, words, body):
-        while _vtk_after(data, "SCALARS", body, words, body):  # small-loop(the arrays of the cells)
-            if len(words) > 1 and words[1] == "tags":
-                _ = _vtk_after(data, "LOOKUP_TABLE", body, unused, body)
-                tags = _numbers(data, body, _vtk_run(data, body))
-                break
+    body = _vtk_after(data, "CELL_DATA", end, words)
+    while body >= 0:  # small-loop(the arrays of the cells)
+        body = _vtk_after(data, "SCALARS", body, words)
+        if body >= 0 and len(words) > 1 and words[1] == "tags":
+            if _line_with(data, body, "LOOKUP_TABLE") == body:  # (its own line stands between the name and the numbers)
+                body = min(io_line_end(data, body, len(data)) + 1, len(data))
+            tags = _numbers(data, body, _vtk_run(data, body))
+            break
     if len(offsets) < len(types) + 1 or (len(tags) != 0 and len(tags) != len(types)):
         raise _refused("CELLS, CELL_TYPES and the cells' tags do not have one row a cell each")
     for t in range(len(types)):  # once a file: a cell's nodes

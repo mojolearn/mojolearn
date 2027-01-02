@@ -1,0 +1,8 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -710,3 +710,3 @@
+-            var place = cell if fg(i, m.g, FG_GIVEN_MODE) == FM_CELL else Int(i.load(ff(i, m.g, 0, FF_MAP) + cell * nb + a))
++            var place = cell if fg(i, m.g, FG_GIVEN_MODE) == FM_CELL else Int(i.load(ff(i, m.g, 0, FF_MAP) + cell * nb))  # SABOTAGE (s12-field-back-first-node)
+             for c in range(n):
+                 i.store(q.a1 + first + (side * nb + a) * n + c, Int32(place * n + c))

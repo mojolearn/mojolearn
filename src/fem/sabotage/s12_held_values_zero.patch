@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -806,4 +806,4 @@
+                 value = i.load(q.a2)
+             elif q.a3 == 2:
+-                value = i.load(q.a2 + t)
++                value = Int32(0)  # SABOTAGE (s12-held-values-zero)
+             i.store(q.a4 + unknown, value)
