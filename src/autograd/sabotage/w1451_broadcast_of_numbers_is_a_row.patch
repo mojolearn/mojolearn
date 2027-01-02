@@ -1,0 +1,12 @@
+diff --git a/autograd/rankn.mojo b/autograd/rankn.mojo
+--- a/autograd/rankn.mojo
++++ b/autograd/rankn.mojo
+@@ -166,7 +166,7 @@
+ def rn_broadcast(a: ShapeN, b: ShapeN) raises -> ShapeN:
+     """The NumPy broadcast of two shapes: dims aligned from the right, a dim
+     of 1 stretches, any other mismatch raises."""
+-    var nd = max(a.ndim, b.ndim)
++    var nd = max(max(a.ndim, b.ndim), 1)  # SABOTAGE w1451-broadcast-of-numbers-is-a-row: two 0-dim tensors give one axis
+     var d = Array[Int, RN_MAX_RANK](fill=1)
+     for j in range(nd):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+         var da = a.d[a.ndim - 1 - j] if j < a.ndim else 1

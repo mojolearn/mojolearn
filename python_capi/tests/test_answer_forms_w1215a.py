@@ -37,6 +37,56 @@ def test_an_operation_of_your_own_answers_a_list():
             assert s.numpy(answer[0]).tolist() == [2.0, 6.0]
 
 
+@pytest.mark.parametrize("shape", [(), (2,), (2, 1), (1, 2, 1)])
+def test_a_number_beside_a_tensor_keeps_its_shape(shape):
+    """Lane w1451, as PyTorch: for every rank, on either side, in every operator. The tensor holds 3 (and 5)."""
+    with ml.ops.Session() as s:
+        x = s.tensor(np.array([3.0, 5.0], np.float32).reshape(shape)) if shape else s.tensor(np.array([3.0], np.float32)).sum()
+        assert x.shape == shape
+        first = lambda t: float(np.asarray(s.numpy(t)).ravel()[0])  # noqa: E731
+        for answer, value in ((x + 1, 4.0), (1 + x, 4.0), (x - 1.0, 2.0), (1.0 - x, -2.0), (x * 2.0, 6.0), (2 * x, 6.0),
+                              (x / 2, 1.5), (6.0 / x, 2.0), (x // 2, 1.0), (7 // x, 2.0), (x ** 2, 9.0), (2.0 ** x, 8.0),
+                              (x < 4, 1.0), (x <= 3, 1.0), (x > 3, 0.0), (x >= 4, 0.0), (4 > x, 1.0), (x.eq(3), 1.0),
+                              (np.float64(2.0) * x, 6.0), (np.float32(1.0) - x, -2.0)):
+            assert type(answer) is ml.ops.Tensor and answer.shape == shape, (value, answer.shape)
+            assert first(answer) == pytest.approx(value, abs=1e-5)
+        kept = y = x
+        y *= 2.0
+        y += 1.0
+        assert y.shape == shape and first(y) == 7.0 and first(kept) == 3.0  # (a new tensor under the name)
+        for refused in (lambda: x @ 2.0, lambda: 2.0 @ x, lambda: x % 2):
+            with pytest.raises(TypeError):
+                refused()
+
+
+def test_a_tensor_of_one_element_is_the_truth_value_it_holds():
+    with ml.ops.Session() as s:
+        x = s.tensor(np.array([3.0, 5.0], np.float32))
+        assert bool(x.sum() < 9) is True and bool(x.sum() < 8) is False
+        with pytest.raises(Exception, match="a tensor of one value"):
+            bool(x < 4)
+        assert x == x and x in [x] and len({x, x}) == 1  # (== and hash are the handle's)
+
+
+def test_numbers_and_slices_join():
+    with ml.ops.Session() as s:
+        y = s.tensor(np.array([3.0, 5.0], np.float32))
+        joined = s.cat([y[1:2] * 2.0, -9.81 + 0.0 * y[0:1]], 0)
+        assert joined.shape == (2,) and np.asarray(s.numpy(joined)).tolist() == pytest.approx([10.0, -9.81])
+
+
+def test_a_design_from_a_program_takes_no_derivatives(tmp_path):
+    """Lane w1451: jac may be left out, as fisher_information's: the values 1 p, 3 p and 2 p tell of p by their slopes, 3 the most."""
+    with ml.ops.Session() as s:
+        p = s.tensor(np.array([0.5], np.float32))
+        s.capture([p], [s.cat([1.0 * p, 3.0 * p, 2.0 * p], 0)]).save(str(tmp_path / "seen.prog"))
+    f = ml.optimize.UserObjective(str(tmp_path / "seen.prog"))
+    best = ml.sensitivity.design.select(k=1, func=f, x=[0.5])
+    assert np.asarray(best["indices"]).tolist() == [1]
+    with pytest.raises(ValueError, match="give k, how many measurements to take"):
+        ml.sensitivity.design.select(func=f, x=[0.5])
+
+
 def test_an_output_absent_for_these_values_is_not_read():
     """make_multilabel_classification answers Y as a matrix, dense or sparse, or as lists: two things each time, never the parts of
     one that is absent. (A mean of 100000 labels where there are two classes: every sample has both.)"""

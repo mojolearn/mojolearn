@@ -91,7 +91,7 @@ with ops.Session(record=False) as s:
     t, u_xx = s.full([1], 0.0), s.full([3], 0.0)
     s.capture(inputs=[t, u_xx], outputs=[s.mul(u_xx, s.full([1], 0.5))]).save("rate.prog")
 
-equation = dict(program=optimize.UserObjective("rate.prog"), terms=["u_xx"], bounds=[0.0, 1.0], boundary=["dirichlet"])
+equation = dict(program=optimize.UserObjective("rate.prog"), terms="u_xx", bounds=[0.0, 1.0], boundary="dirichlet")
 pde.method_of_lines([0.25, 0.5, 0.75], boundary_values=[3.0, 5.0], path="lines.prog", **equation)
 places = pde.method_of_lines_sparsity([0.25, 0.5, 0.75], **equation)
 print(places.nnz)   # 7: a tridiagonal matrix
