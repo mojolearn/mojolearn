@@ -1,0 +1,8 @@
+diff --git a/sde/jump_body.mojo b/sde/jump_body.mojo
+--- a/sde/jump_body.mojo
++++ b/sde/jump_body.mojo
+@@ -111,3 +111,3 @@
+         for j in range(channels):
+-            var rate = rates[unsafe_offset=j]
++            var rate = uadd(rates[unsafe_offset=j], Float32(64))  # SABOTAGE (s17-jump-rate-raised)
+             if not (rate >= Float32(0) and rate < _nd_inf()):

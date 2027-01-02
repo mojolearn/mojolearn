@@ -25,9 +25,9 @@ from optimize.lsq_cells import lsq_at, lsq_ints_at
 from optimize.record_slopes import ProgramRecord
 from optimize.shooting_cells import SH_M, SH_N, SH_Q, SH_S, SH_SEEN, SH_WORDS, shoot_guess
 from sindy.equation import Equation, KIND_DDE, PART_ALL, PART_DIFFUSION, _inlined, part_record, record_answers, record_inputs
-from sindy.program import _ADD, _MATMUL, _RESHAPE, _RESHAPE_N, _Record
+from sindy.program import _ADD, _MATMUL, _RESHAPE, _RESHAPE_N
 from usermodel.lower import UmRecord
-
+from usermodel.record_writer import RecordWriter as _Record
 #: the parts of the smallest delay that are tried for the delays' common measure
 comptime _MOST_PARTS = 64
 #: the states of a delay equation's segments together: a program of them holds K matrices of (K n) n numbers

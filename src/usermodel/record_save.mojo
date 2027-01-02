@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A PROGRAM THAT A FUNCTION OF THE LIBRARY WRITES, ANSWERED AND SAVED (sindy.model_program, lane w1292; pde.method_of_lines, lane S9;
-integrate.universal_program, lane S8; integrate.system_program, lane S13): the three arrays mojolearn.optimize.UserObjective takes, and the file Program.save writes. Host, once a call; no state."""
+integrate.universal_program, lane S8; integrate.system_program, lane S13; kinetics.network_program, lane S17): the three arrays
+mojolearn.optimize.UserObjective takes, and the file Program.save writes. Host, once a call; no state."""
 from core.fn_f5_shared import f5_field, f5_fill, f5_mint
 from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.result_store import ResultArray
