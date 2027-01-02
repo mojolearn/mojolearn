@@ -10,7 +10,7 @@ from moo.direction_cells import (
     moo_associate, moo_class, moo_count, moo_direction, moo_extreme, moo_least, moo_least_so_far, moo_mark, moo_most, moo_neighbours, moo_order,
     moo_plane, moo_replace, moo_turn, moo_turn_size, moo_turns,
 )
-from moo.evolve_cells import moo_draw, moo_eval, moo_seed, moo_side, moo_vary
+from moo.evolve_cells import moo_draw, moo_seed, moo_side, moo_vary
 from moo.indicator_cells import moo_astray, moo_ends, moo_gap, moo_near_pull, moo_nearest, moo_spread, moo_spread_pull
 from moo.prefer_cells import moo_aim, moo_clear_one, moo_end_point, moo_prefer, moo_preferred, moo_width
 from moo.scalar_body import moo_scalar, moo_scalar_pull
@@ -22,7 +22,7 @@ from moo.strength_cells import moo_apart, moo_density, moo_free, moo_nearer, moo
 from moo.volume_cells import moo_arrange, moo_bound, moo_edge_pull, moo_face, moo_face_pull, moo_slab
 from moo.words import (
     MC_ARRANGE, MC_ASCEND, MC_ASSOCIATE, MC_ASTRAY, MC_BOUNDS, MC_BOX, MC_BROKEN, MC_CLASS, MC_COUNT, MC_CROWD, MC_CROWD_ENDS, MC_CROWD_PULL,
-    MC_DIRECTION, MC_EDGE_PULL, MC_ENDS, MC_EVAL, MC_EXTREME, MC_FACE, MC_FACE_PULL, MC_FILL, MC_FOLD, MC_FOLDED, MC_GAP, MC_GATHER, MC_KEPT, MC_LEAST,
+    MC_DIRECTION, MC_EDGE_PULL, MC_ENDS, MC_EXTREME, MC_FACE, MC_FACE_PULL, MC_FILL, MC_FOLD, MC_FOLDED, MC_GAP, MC_GATHER, MC_KEPT, MC_LEAST,
     MC_MASK, MC_MOST, MC_NEAREST, MC_NEAR_PULL, MC_NEIGHBOURS, MC_PLACE, MC_PLANE, MC_RANK, MC_REPLACE, MC_SCALAR, MC_SCALAR_PULL, MC_SEED,
     MC_SLAB, MC_SPREAD, MC_SPREAD_PULL, MC_TAKE, MC_TALLIED, MC_TALLY, MC_TURN, MC_VARY, MS_LEN, MS_RANK,
     MC_AIM, MC_APART, MC_CLEAR, MC_DENSITY, MC_DRAW, MC_FREE, MC_LEAST_SO_FAR, MC_MARK, MC_NEARER, MC_ORDER, MC_PREFER, MC_PREFERRED, MC_RAW,
@@ -100,8 +100,6 @@ struct MooBody(WordBody):
                                   words.unsafe_offset(a.i4), a.i1, words[unsafe_offset=a.i6 + u], words.unsafe_offset(a.i5 + 3 * a.i1 * u))
         elif CELL == MC_SEED:
             moo_seed(u, a, words)
-        elif CELL == MC_EVAL:
-            moo_eval(u, a, plans, words, own)
         elif CELL == MC_VARY:
             moo_vary[KIND](u, a, words)
         elif CELL == MC_DIRECTION:

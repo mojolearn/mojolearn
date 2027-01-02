@@ -717,17 +717,11 @@ struct LsqModel[W: DType](Movable):
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             return Int(self.blocks.unsafe_ptr())
         else:
-            var h = self.held_blocks[0].copy()
-            var address = Int(h.unsafe_ptr())
-            _ = h^  # (the solve's own buffer, held to its end)
-            return address
+            return Int(self.held_blocks[0].unsafe_ptr())  # (the solve's own buffer, held to its end)
 
     def _held_at(mut self, which: Int) raises -> Int:
         """In a GPU library: the address of buffer `which` (_M_*)."""
-        var words = self.held[which].copy()
-        var address = Int(words.unsafe_ptr())
-        _ = words^  # (the solve's own buffer, held to its end)
-        return address
+        return Int(self.held[which].unsafe_ptr())  # (the solve's own buffer, held to its end)
 
     def _chain_open(mut self) raises:
         """After a new T: the segments' triangles. Enqueued."""

@@ -180,6 +180,17 @@ def test_the_names_check_reads_imports_inside_functions(tmp_path):
     assert names.build_closure(str(tree), parsed, known) >= {"src/" + rel for rel in INSIDE | {"pkg/mod.mojo"}}
 
 
+def test_the_names_check_knows_a_parametric_alias_by_its_own_statement():
+    import check_names_used_defined as names
+    parsed = names.parse_file("src/a.mojo", "comptime Words[W: DType] = MutPointer[Scalar[W], MutAnyOrigin]\n"
+                                            "comptime Loose = Scalar[W]\n"
+                                            "def f[V: DType](x: Words[V]):\n    pass\n")
+    bound = [scope and "W" in parsed["scopes"].get(scope, ()) for name, _line, scope, _call in parsed["uses"] if name == "W"]
+    assert bound == [True, 0]  # the alias's own W, and the one of the next statement, which nothing defines
+    assert "W" not in parsed["scopes"][0]
+    assert [d[:2] for d in parsed["defs"]] == [("Words", "comptime"), ("Loose", "comptime"), ("f", "def")]
+
+
 def test_the_undefined_import_check_reads_imports_inside_functions(tmp_path):
     files = {"src/" + rel: text for rel, text in FILES.items()}
     tree = write(tmp_path, files)

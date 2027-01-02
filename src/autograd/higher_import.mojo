@@ -33,6 +33,7 @@ WHAT IS SERVED, each written from the first-order rule's own algebra (autograd/i
   expand                   the sum of g over the repeated axes              pad      the pad of the opposite signs
   cumsum                   the running sum of g the other way               argmax   0
   lgamma (w1301c)          g * digamma(x), a digamma node                   digamma  g * trigamma(x), a trigamma node
+  log1p, expm1, arctan, arcsin, tan     g * the slope (`_elementary_slope`)
 An operand that was broadcast is given the sum over what it was repeated along (autograd/higher_rankn.mojo `fold_nd`:
 the rank-N sum, any rank; the first pass refused a `where` above two dimensions).
 WHAT IS NOT, refused in words (`import_refusal`): the trigamma's own recorded form (the FOURTH derivative of lgamma,
@@ -75,7 +76,8 @@ from autograd.ops import ADD, CUSTOM, MULTIPLY
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_as_shape
 from autograd.rankn_fold import rankn_binary
-from autograd.special_api import SPF_TAG_UNARY, spf_unary
+from autograd.special_api import SPF_ELEMENTARY, SPF_TAG_UNARY, spf_unary
+from core.elementary_words import EW_ARCTAN, EW_EXPM1, EW_LOG1P, EW_TAN  # audit w1474a
 from autograd.special_fn import SPF_DIGAMMA, SPF_LGAMMA, SPF_TRIGAMMA
 from autograd.tape import Tape, Tensor, _fill
 
@@ -96,7 +98,7 @@ def import_recorded(op: Int, saved: Args) -> Bool:
             or op == CUSTOM + IMP_TAG_CUMSUM):
         return True
     if op == CUSTOM + SPF_TAG_UNARY:
-        return saved.i1 == SPF_LGAMMA or saved.i1 == SPF_DIGAMMA
+        return saved.i1 == SPF_LGAMMA or saved.i1 == SPF_DIGAMMA or saved.i1 >= SPF_ELEMENTARY
     if op == CUSTOM + NN_SCATTER_ND_TAG:
         # lane w1453 (audit w1430's T9): ScatterND that ADDS (`_scatter_add_recorded`): what a rule's "rows added at
         # places" is (autograd/function_rule_steps.mojo `_add_at`). The reduction that keeps the last row has a mask of
@@ -288,6 +290,25 @@ def _activation_slope[E: Exec](
     return tape.add(ex, h, tape.scale(ex, tape.multiply(ex, x, inside), f0))
 
 
+def _elementary_slope[E: Exec](mut tape: Tape, mut ex: E, function: Int, x: Tensor, y: Tensor) raises -> Tensor:
+    """THE SLOPE OF log1p, expm1, arctan, arcsin AND tan AS RECORDED OPERATIONS (audit w1474a), y the node's value: y + 1 and
+    1 + y y for expm1 and tan; 1 / (1 + x), 1 / (1 + x x) and 1 / sqrt((1 - x) (1 + x)) for the others: the first-order rule's
+    operations in its order (core/elementary_words.mojo `uelementary_slope`), each differentiable again."""
+    var one = tape.scalar(ex, Float32(1))
+    if function == EW_EXPM1:
+        return tape.add(ex, y, one)
+    if function == EW_TAN:
+        return tape.add(ex, one, tape.multiply(ex, y, y))
+    var under = x
+    if function == EW_ARCTAN:
+        under = tape.multiply(ex, x, x)
+    under = tape.add(ex, one, under)
+    if function != EW_LOG1P and function != EW_ARCTAN:
+        var less = tape.subtract(ex, one, x)
+        under = tape.sqrt(ex, tape.multiply(ex, less, under))
+    return tape.divide(ex, one, under)
+
+
 def _pair_term[E: Exec](
     mut tape: Tape, mut ex: E, i: Int, g: Tensor, edge: Int, kind: Int,
 ) raises -> Tensor:
@@ -404,6 +425,8 @@ def lower_import_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tenso
         # lane w1301c: lgamma' = digamma and digamma' = trigamma, each a NODE of the special family (its own VJP is
         # the family's first-order rule), where the fused rule computed the word inside its kernel
         var x = tape._handle(parent)
+        if kind >= SPF_ELEMENTARY:
+            return tape.multiply(ex, upstream, _elementary_slope(tape, ex, kind - SPF_ELEMENTARY, x, tape._handle(i)))
         var slope = spf_unary(tape, ex, x, SPF_DIGAMMA if kind == SPF_LGAMMA else SPF_TRIGAMMA)
         return tape.multiply(ex, upstream, slope)
     var g = rn_as_shape(tape, ex, upstream, node_shape)

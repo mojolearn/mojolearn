@@ -6,40 +6,41 @@ coefficients, the steps (flow/mode_steps.mojo over flow/incompressible.mojo), th
 On two axes the state given is the vorticity and the forcing is that of its equation; on three both are vectors, x first, and what has a
 divergence is projected off. A batch is one launch set: the members stand one behind another in every array.
 
-Once a call each, but for the steps. State: none."""
-from cde.request import Answers, joined, lead_of, same_shape
+Once a call each, but for the steps. Every number is a word W (pkpd/width_steps.mojo), chosen once a call. State: none."""
+from cde.request import joined, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from flow.incompressible import Curl, Incompressible, Invariants, InvariantsBack, OfStream, Picked
 from flow.march import marched, marched_back
 from flow.mode_steps import ModeSteps, rows_summed
-from flow.point_program import READS_FIELDS, READS_PLACE, PointProgram, point_plan
+from flow.point_program import READS_FIELDS, READS_PLACE, PointPlan, PointProgram
 from flow.request import (
-    A_ARGS, A_FIELD, A_FORCING, A_GRAD, A_GRAD_ENERGY, A_GRAD_ENSTROPHY, A_GRAD_MORE, A_RATE, F_DT, Given, I_CLOSURE, I_METHOD, I_PROGRAM, I_WITH_RATE, answer_words, args_read, every_of,
+    A_ARGS, A_FIELD, A_FORCING, A_GRAD, A_GRAD_ENERGY, A_GRAD_ENSTROPHY, A_GRAD_MORE, A_RATE, F_DT, FlowAnswers, Given, I_CLOSURE, I_METHOD, I_PROGRAM, I_WITH_RATE, answer_words, args_read, every_of,
     grid_checked, landed, lengths, lent_words, positive, refuse_shape, steps_of,
 )
 from flow.transform import FlowGrid, Laid
-from stiff.column import StiffArgs, StiffColumn, StiffWords
+from pkpd.width_steps import oword
+from stiff.column import StiffArgsOf, StiffColumn, StiffWords
 
 
-struct FlowCall(Movable):
+struct FlowCall[W: DType](Movable):
     """A call read and checked: what both directions share."""
 
     var where: String
     var axes: Int
-    var field: Given
-    var rate: Given
-    var force: Given
-    var args: Given
+    var field: Given[Self.W]
+    var rate: Given[Self.W]
+    var force: Given[Self.W]
+    var args: Given[Self.W]
     var nargs: Int
     var each: Bool  # args has a row a member
-    var plan: List[Float32]  # the program that answers the forcing, or none
-    var closure: List[Float32]  # the one that answers the stress, or none
+    var plan: PointPlan  # the program that answers the forcing, or none
+    var closure: PointPlan  # the one that answers the stress, or none
     var length: List[Float64]
     var lead: List[Int]
     var members: Int
     var parts: Int  # the numbers a point's state was given by: the vorticity, or the vector
     var box: List[Int]
-    var grid: FlowGrid
+    var grid: FlowGrid[Self.W]
     var dt: Float64
     var steps: Int
     var method: Int
@@ -48,10 +49,10 @@ struct FlowCall(Movable):
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axes: Int, where: String) raises:
         self.where = where.copy()
         self.axes = axes
-        self.field = Given(a, q, A_FIELD)
-        self.rate = Given(a, q, A_RATE)
-        self.force = Given(a, q, A_FORCING)
-        self.args = Given(a, q, A_ARGS)
+        self.field = Given[Self.W](a, q, A_FIELD)
+        self.rate = Given[Self.W](a, q, A_RATE)
+        self.force = Given[Self.W](a, q, A_FORCING)
+        self.args = Given[Self.W](a, q, A_ARGS)
         self.parts = 1 if axes == 2 else axes
         var name = String("vorticity0") if axes == 2 else String("velocity0")
         var core = axes if axes == 2 else axes + 1
@@ -66,8 +67,8 @@ struct FlowCall(Movable):
         for k in range(rank - axes, rank):  # small-loop(the axes)
             self.box.append(self.field.shape[k])
         grid_checked(self.box, name, where)
-        self.length = lengths(a, q, f, axes, where)
-        self.grid = FlowGrid(self.box, self.length)
+        self.length = lengths[Self.W](a, q, f, axes, where)
+        self.grid = FlowGrid[Self.W](self.box, self.length)
         if self.rate.count != 1 and not same_shape(self.rate.shape, self.lead):
             refuse_shape(self.rate, "viscosity", "one number, or the axes of the batch", where)
         self.force_by = 0
@@ -79,20 +80,20 @@ struct FlowCall(Movable):
                 if not same_shape(self.force.shape, self.field.shape):
                     refuse_shape(self.force, "forcing", "the shape of one member's " + name + ", or of all of them", where)
         self.nargs = 0
-        self.plan = List[Float32]()
+        self.plan = PointPlan()
         var each = args_read(self.args, self.lead, where, self.nargs)
         if q[unsafe_offset=I_PROGRAM] != 0:
             if self.force.address != 0:
                 raise Error("ValueError: " + where + ": give forcing or forcing_program, not both")
-            self.plan = point_plan(q[unsafe_offset=I_PROGRAM], "forcing_program", axes, self.nargs, self.parts, where)
+            self.plan = PointPlan(q[unsafe_offset=I_PROGRAM], "forcing_program", axes, self.nargs, self.parts, where)
             self.force_by = 2 if each else 1
-        self.closure = List[Float32]()
+        self.closure = PointPlan()
         if q[unsafe_offset=I_CLOSURE] != 0:
-            self.closure = point_plan(q[unsafe_offset=I_CLOSURE], "closure", axes * axes, self.nargs, axes * axes, where)
-        if self.args.address != 0 and len(self.plan) == 0 and len(self.closure) == 0:
+            self.closure = PointPlan(q[unsafe_offset=I_CLOSURE], "closure", axes * axes, self.nargs, axes * axes, where)
+        if self.args.address != 0 and not self.plan.given() and not self.closure.given():
             raise Error("ValueError: " + where + ": args are the numbers of forcing_program and closure, and neither is given")
         self.each = each
-        self.dt = positive(f[unsafe_offset=F_DT], "dt", where)
+        self.dt = positive[Self.W](f[unsafe_offset=F_DT], "dt", where)
         self.steps = steps_of(q, where)
         self.method = q[unsafe_offset=I_METHOD]
         self.field.checked(name, where, True)
@@ -112,86 +113,87 @@ struct FlowCall(Movable):
         return self.field.there or self.rate.there or self.force.there or self.args.there
 
 
-struct FlowRun[DEVICE: Bool](Movable):
+struct FlowRun[DEVICE: Bool, W: DType](Movable):
     """A call's steps, with the forcing and the numbers on the column."""
 
-    var steps: ModeSteps[Incompressible[Self.DEVICE]]
+    var steps: ModeSteps[Incompressible[Self.DEVICE, Self.W]]
     var start: Int  # the field given, where the column reads it
     var y: Int  # the state, and a second one the steps go between
     var other: Int
 
-    def __init__(out self, mut col: StiffColumn[Self.DEVICE], call: FlowCall, pulls: Bool, slopes: Bool) raises:
+    def __init__(out self, mut col: StiffColumn[Self.DEVICE], call: FlowCall[Self.W], pulls: Bool, slopes: Bool) raises:
         var n = call.grid.points
-        var right = Incompressible[Self.DEVICE](col, call.grid, call.members, pulls, len(call.closure) > 0)
+        var right = Incompressible[Self.DEVICE, Self.W](col, call.grid, call.members, pulls, call.closure.given())
         var words = 2 * call.members * call.axes * n
-        self.y = col.rent(words)
-        self.other = col.rent(words)
+        self.y = col.room[Self.W](words)
+        self.other = col.room[Self.W](words)
         var args = lent_words(col, call.args) if call.args.address != 0 else 0
-        if len(call.closure) > 0:
-            right.closure.append(PointProgram[Self.DEVICE, READS_FIELDS](col, call.closure.copy(), call.grid, call.length, call.members,
-                                                                         call.axes * call.axes, args, call.nargs, call.each, pulls, pulls))
+        if call.closure.given():
+            right.closure.append(PointProgram[Self.DEVICE, Self.W, READS_FIELDS](col, call.closure, call.grid, call.length, call.members,
+                                                                                 call.axes * call.axes, args, call.nargs, call.each, pulls, pulls))
         if call.force_by > 0:
             var members = call.members if call.force_by == 2 else 1
-            right.force = col.rent(2 * members * call.axes * n)
+            right.force = col.room[Self.W](2 * members * call.axes * n)
             right.force_by = call.force_by
             if pulls:
-                right.force_bar = col.rent(words, True)
+                right.force_bar = col.room[Self.W](words, True)
             if call.force.address != 0:
                 var made = lent_words(col, call.force)
                 right.stated(col, made, members, right.force)
             else:
-                right.program.append(PointProgram[Self.DEVICE, READS_PLACE](col, call.plan.copy(), call.grid, call.length, members, call.parts, args,
-                                                                            call.nargs, call.force_by == 2, pulls, pulls))
+                right.program.append(PointProgram[Self.DEVICE, Self.W, READS_PLACE](col, call.plan, call.grid, call.length, members, call.parts, args,
+                                                                                    call.nargs, call.force_by == 2, pulls, pulls))
         self.start = lent_words(col, call.field)
         right.stated(col, self.start, call.members, self.y)
         var rate = lent_words(col, call.rate)
-        self.steps = ModeSteps[Incompressible[Self.DEVICE]](col, right^, call.grid, call.members, call.axes, rate, call.rate.count, call.by_member(),
-                                                            0, call.method, call.dt, pulls, slopes)
+        self.steps = ModeSteps[Incompressible[Self.DEVICE, Self.W]](col, right^, call.grid, call.members, call.axes, rate, call.rate.count,
+                                                                    call.by_member(), 0, call.method, call.dt, pulls, slopes)
 
 
-def navier_stokes[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axes: Int, result: Int) raises:
-    var call = FlowCall(a, q, f, axes, String("mojolearn.pde.navier_stokes_") + String(axes) + "d")
+def navier_stokes[DEVICE: Bool, W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axes: Int, result: Int) raises:
+    var call = FlowCall[W](a, q, f, axes, String("mojolearn.pde.navier_stokes_") + String(axes) + "d")
     var col = StiffColumn[DEVICE]()
     var there = call.there()
-    var answers = Answers(there)
+    var answers = FlowAnswers[W](there)
     var n = call.grid.points
     var m = call.members
     var vorticity = answers.place("vorticity", call.field.shape) if axes == 2 else 0
     var velocity = answers.place("velocity", call.velocity_shape())
     var energy = answers.place("energy", call.lead)
     var enstrophy = answers.place("enstrophy", call.lead)
-    var run = FlowRun[DEVICE](col, call, False, False)
+    var run = FlowRun[DEVICE, W](col, call, False, False)
     var last = marched(run.steps, col, 0, call.steps, run.y, run.other)
     var room = run.other if last == run.y else run.y
-    var terms = col.rent(2 * m * n)
-    col.cells[Invariants](2 * m * n, 12, call.grid.args(s3=Float32(1.0 / Float64(n))), StiffWords(a=terms, b=last))
-    var sums = rows_summed(col, terms, 2 * m, n)
-    var energy_words = answer_words(col, energy, m, there)
-    var enstrophy_words = answer_words(col, enstrophy, m, there)
-    col.cells[Picked](m, 1, StiffArgs(i0=0, i1=2), StiffWords(a=energy_words, b=sums))
-    col.cells[Picked](m, 1, StiffArgs(i0=1, i1=2), StiffWords(a=enstrophy_words, b=sums))
-    var velocity_words = answer_words(col, velocity, m * axes * n, there)
+    var terms = col.room[W](2 * m * n)
+    col.word_cells[Invariants[W]](2 * m * n, 12, call.grid.args(s3=oword[W](1.0 / Float64(n))), StiffWords(a=terms, b=last))
+    var sums = rows_summed[W](col, terms, 2 * m, n)
+    var energy_words = answer_words[W](col, energy, m, there)
+    var enstrophy_words = answer_words[W](col, enstrophy, m, there)
+    col.word_cells[Picked[W]](m, 1, StiffArgsOf[W](i0=0, i1=2), StiffWords(a=energy_words, b=sums))
+    col.word_cells[Picked[W]](m, 1, StiffArgsOf[W](i0=1, i1=2), StiffWords(a=enstrophy_words, b=sums))
+    var velocity_words = answer_words[W](col, velocity, m * axes * n, there)
     run.steps.right.passes.fields_of(col, last, m, axes, velocity_words)
     if axes == 2:
-        var words = answer_words(col, vorticity, m * n, there)
-        col.cells[Curl[False]](m * n, 12, call.grid.args(), StiffWords(a=room, b=last))
+        var words = answer_words[W](col, vorticity, m * n, there)
+        col.word_cells[Curl[False, W]](m * n, 12, call.grid.args(), StiffWords(a=room, b=last))
         run.steps.right.passes.fields_of(col, room, m, 1, words)
-        landed(col, words, vorticity, m * n, there)
-    landed(col, velocity_words, velocity, m * axes * n, there)
-    landed(col, energy_words, energy, m, there)
-    landed(col, enstrophy_words, enstrophy, m, there)
+        landed[W](col, words, vorticity, m * n, there)
+    landed[W](col, velocity_words, velocity, m * axes * n, there)
+    landed[W](col, energy_words, energy, m, there)
+    landed[W](col, enstrophy_words, enstrophy, m, there)
     run.steps.right.passes.release(col)
     answers.mint(result)
     col.close()
+    _ = call^  # (the launches read what it converted)
 
 
-def navier_stokes_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axes: Int, result: Int) raises:
+def navier_stokes_vjp[DEVICE: Bool, W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axes: Int, result: Int) raises:
     """The steps again with what their transposes read, and the transposes."""
-    var call = FlowCall(a, q, f, axes, String("mojolearn.pde.navier_stokes_") + String(axes) + "d_vjp")
-    var by_velocity = Given(a, q, A_GRAD)
-    var by_vorticity = Given(a, q, A_GRAD_MORE)
-    var by_energy = Given(a, q, A_GRAD_ENERGY)
-    var by_enstrophy = Given(a, q, A_GRAD_ENSTROPHY)
+    var call = FlowCall[W](a, q, f, axes, String("mojolearn.pde.navier_stokes_") + String(axes) + "d_vjp")
+    var by_velocity = Given[W](a, q, A_GRAD)
+    var by_vorticity = Given[W](a, q, A_GRAD_MORE)
+    var by_energy = Given[W](a, q, A_GRAD_ENERGY)
+    var by_enstrophy = Given[W](a, q, A_GRAD_ENSTROPHY)
     if by_velocity.address == 0 and by_vorticity.address == 0 and by_energy.address == 0 and by_enstrophy.address == 0:
         raise Error("TypeError: " + call.where + ": give the gradient in one of the answers or more: grad_velocity, "
                     + (String("grad_vorticity, ") if axes == 2 else String("")) + "grad_energy or grad_enstrophy")
@@ -207,7 +209,7 @@ def navier_stokes_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axe
     var with_rate = q[unsafe_offset=I_WITH_RATE] != 0
     var col = StiffColumn[DEVICE]()
     var there = call.there() or by_velocity.there or by_vorticity.there or by_energy.there or by_enstrophy.there
-    var answers = Answers(there)
+    var answers = FlowAnswers[W](there)
     var n = call.grid.points
     var m = call.members
     var words = 2 * m * axes * n
@@ -215,53 +217,58 @@ def navier_stokes_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axe
     var rate_at = answers.place("grad_viscosity", call.rate.shape) if with_rate else 0
     var force_at = answers.place("grad_forcing", call.force.shape) if call.force.address != 0 else 0
     var args_at = answers.place("grad_args", call.args.shape) if call.nargs > 0 else 0
-    var run = FlowRun[DEVICE](col, call, True, with_rate)
+    var run = FlowRun[DEVICE, W](col, call, True, with_rate)
     # the gradient in the last state's coefficients
-    var lam = col.rent(words, by_velocity.address == 0)
-    var room = col.rent(words)
+    var lam = col.room[W](words, by_velocity.address == 0)
+    var room = col.room[W](words)
     if by_velocity.address != 0:
         var given = lent_words(col, by_velocity)
         run.steps.right.passes.coefficients(col, given, m, axes, lam)
     if by_vorticity.address != 0:
         var given = lent_words(col, by_vorticity)
         run.steps.right.passes.coefficients(col, given, m, 1, room)
-        var more = col.rent(words)
-        col.cells[OfStream[False]](m * n, 12, call.grid.args(), StiffWords(a=more, b=room))  # (the transpose of the curl)
-        col.cells[Laid[2]](words, 1, StiffArgs(), StiffWords(a=lam, b=lam, c=more))
+        var more = col.room[W](words)
+        col.word_cells[OfStream[False, W]](m * n, 12, call.grid.args(), StiffWords(a=more, b=room))  # (the transpose of the curl)
+        col.word_cells[Laid[W, 2]](words, 1, StiffArgsOf[W](), StiffWords(a=lam, b=lam, c=more))
     if by_energy.address != 0 or by_enstrophy.address != 0:  # (squares of the last state: the steps once more, before those with the transposes)
         var last = marched(run.steps, col, 0, call.steps, run.y, run.other)
-        var g = call.grid.args(s3=Float32(1.0 / Float64(n)))
+        var g = call.grid.args(s3=oword[W](1.0 / Float64(n)))
         if by_energy.address != 0:
             var given = lent_words(col, by_energy)
-            col.cells[InvariantsBack[False]](m * axes * n, 4, g, StiffWords(a=lam, b=last, c=given))
+            col.word_cells[InvariantsBack[False, W]](m * axes * n, 4, g, StiffWords(a=lam, b=last, c=given))
         if by_enstrophy.address != 0:
             var given = lent_words(col, by_enstrophy)
-            col.cells[InvariantsBack[True]](m * axes * n, 12, g, StiffWords(a=lam, b=last, c=given))
+            col.word_cells[InvariantsBack[True, W]](m * axes * n, 12, g, StiffWords(a=lam, b=last, c=given))
         run.steps.right.stated(col, run.start, m, run.y)
     marched_back(run.steps, col, call.steps, every, run.y, run.other, lam)
-    var field_words = answer_words(col, field_at, call.field.count, there)
+    var field_words = answer_words[W](col, field_at, call.field.count, there)
     run.steps.right.stated_back(col, lam, m, field_words)
-    landed(col, field_words, field_at, call.field.count, there)
+    landed[W](col, field_words, field_at, call.field.count, there)
     if with_rate:
-        var rate_words = answer_words(col, rate_at, call.rate.count, there)
+        var rate_words = answer_words[W](col, rate_at, call.rate.count, there)
         run.steps.rate_gradient(col, rate_words)
-        landed(col, rate_words, rate_at, call.rate.count, there)
+        landed[W](col, rate_words, rate_at, call.rate.count, there)
     if call.force.address != 0:
         var bars = run.steps.right.force_bar
         if call.force_by == 1 and m > 1:
-            run.steps.right.force_bar = col.rent(2 * axes * n)
+            run.steps.right.force_bar = col.room[W](2 * axes * n)
         var bar = run.steps.right.shared_bar(col, bars)
-        var force_words = answer_words(col, force_at, call.force.count, there)
+        var force_words = answer_words[W](col, force_at, call.force.count, there)
         run.steps.right.stated_back(col, bar, m if call.force_by == 2 else 1, force_words)
-        landed(col, force_words, force_at, call.force.count, there)
+        landed[W](col, force_words, force_at, call.force.count, there)
     if args_at != 0:
-        var args_words = answer_words(col, args_at, call.args.count, there)
+        var args_words = answer_words[W](col, args_at, call.args.count, there)
         var forced = len(run.steps.right.program) > 0
         if forced:
             run.steps.right.program[0].args_gradient(col, args_words, False)
         if len(run.steps.right.closure) > 0:
             run.steps.right.closure[0].args_gradient(col, args_words, forced)
-        landed(col, args_words, args_at, call.args.count, there)
+        landed[W](col, args_words, args_at, call.args.count, there)
     run.steps.right.passes.release(col)
     answers.mint(result)
     col.close()
+    _ = call^  # (the launches read what they converted)
+    _ = by_velocity^
+    _ = by_vorticity^
+    _ = by_energy^
+    _ = by_enstrophy^

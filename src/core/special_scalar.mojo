@@ -92,7 +92,9 @@ def special_finite(x: Float32) -> Bool:
 @always_inline
 def special_expm1(x: Float32) -> Float32:
     """exp(x) - 1 for a flushed x, without the cancellation near 0 (Kahan's form): u = exp(x); x when u == 1, -1 when
-    u - 1 == -1, else (u - 1) x / log(u). An overflowed exp (+inf) or a NaN x returns u itself: the quotient would be inf / inf.
+    u - 1 == -1, else (u - 1) (x / log(u)). An overflowed exp (+inf) or a NaN x returns u itself: the quotient would be inf / inf.
+    The quotient is taken first, as core/special_d64.mojo `_expm1_of` takes it (audit w1474a): it is near 1, where (u - 1) x is
+    past the largest float32 from x = 84.3 on, and the function answered +inf there for numbers up to e^88.7.
     The one float32 expm1 of the algorithms (lane w886: the count-data and marker statistics, x_prep/sc_prep.mojo, and the
     copulas, mcrisk/arith.mojo, held one each, the same statements); the public `special.expm1` of a float32 array is the
     float64 body rounded once (core/special_values.mojo), as SciPy's float32 loop."""
@@ -104,7 +106,7 @@ def special_expm1(x: Float32) -> Float32:
     var um = _sub(u, Float32(1))
     if um == Float32(-1):
         return Float32(-1)
-    return _div(_mul(um, x), ftz(identical_log(u)))
+    return _mul(um, _div(x, ftz(identical_log(u))))
 
 
 @always_inline

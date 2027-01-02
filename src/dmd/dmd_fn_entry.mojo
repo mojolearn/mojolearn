@@ -49,21 +49,20 @@ from checks.numerics import pinned_mul_f64
 from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FN_U32, fn_lent
 from core.fn_f5_shared import f5_lent_text
+from core.given_words import NumbersInWord
 from core.host_parallel import host_parallelize
 from core.json_schema_value import json_number_value
 from core.lent_call import LentCall, lent_inputs
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.neural_context import process_ctx
 from core.native_json_value import JSON_FALSE, JSON_NUMBER, JSON_TRUE, JsonDoc, json_count, json_item, json_kind, json_parse
 from core.result_store import ResultArray
 from core.result_words import result_bytes
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.tensor_view import shape_text
-from decomposition.eig_general_fn_entry import EigGiven, _finite as _finite_words_of
+from decomposition.eig_general_fn_entry import _finite as _finite_words_of
 from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, StackOut, mx_cols, mx_ew, mx_mul, mx_on, mx_operand
 from decomposition.tri_wave_run import Planar
-from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from dmd.cells import DM_GRID, DM_SHIFTED, DM_TIMES, DM_WINDOWS, dm_powers, dm_rates
 from dmd.exponents import DM_CONJUGATE, DM_FREE, DM_IMAGINARY, DM_STABLE, DmPath, dm_exponents
 from dmd.fit import (
@@ -190,38 +189,34 @@ def _pairs(q: MxIntPtr, which: Int) -> Bool:
 
 struct _Words(Movable):
     """The arrays of a call that are not of its numbers' format, copied into it, as long as this value."""
-    var single: List[EigGiven[DType.float32]]
-    var double: List[EigGiven[DType.uint64]]
+    var single: List[NumbersInWord[DType.float32]]
+    var double: List[NumbersInWord[DType.uint64]]
 
     def __init__(out self):
-        self.single = List[EigGiven[DType.float32]]()
-        self.double = List[EigGiven[DType.uint64]]()
+        self.single = List[NumbersInWord[DType.float32]]()
+        self.double = List[NumbersInWord[DType.uint64]]()
 
-    def take[DEVICE: Bool](mut self, a: MxIntPtr, q: MxIntPtr, inputs: Int, wide: Bool) raises:
-        """Each of the first `inputs` arrays as the call reads it: its address in the entry's own words is the copy's. One launch or one
-        pass over the host's cores an array."""
-        var waits = False
+    def take(mut self, a: MxIntPtr, q: MxIntPtr, inputs: Int, wide: Bool) raises:
+        """Each of the first `inputs` arrays as the call reads it: its address in the entry's own words is the copy's. One launch on the
+        session's queue, which the kit's work follows, or one pass over the host's cores an array."""
         for j in range(inputs):  # small-loop(a call's inputs: eight at most)
             if not linalg_fn_given(a, j):
                 continue
             var dtype = _dtype(q, j)
             var double = dtype == FN_F64 or dtype == FN_C128
-            var count = linalg_fn_count(linalg_fn_shape(a, j)) * (2 if _pairs(q, j) else 1)
+            var shape = linalg_fn_shape(a, j)
+            var count = linalg_fn_count(shape) * (2 if _pairs(q, j) else 1)
             if double == wide or count < 1 or not (double or dtype == FN_F32 or dtype == FN_C64):
                 continue
-            var there = _lies(a, j)
-            var word = (FN_F64 if double else FN_F32) | (DEVICE_ARRAY_BIT if there else 0)
+            var word = dtype | (DEVICE_ARRAY_BIT if _lies(a, j) else 0)
             var address = a[unsafe_offset=LINALG_FN_IN0 + j]
+            var cols = count // shape[0] if len(shape) > 0 else 1
             if wide:
-                self.double.append(EigGiven[DType.uint64](address, count, word))
+                self.double.append(NumbersInWord[DType.uint64](address, count, word, cols))
                 a[unsafe_offset=LINALG_FN_IN0 + j] = self.double[len(self.double) - 1].address
             else:
-                self.single.append(EigGiven[DType.float32](address, count, word))
+                self.single.append(NumbersInWord[DType.float32](address, count, word, cols))
                 a[unsafe_offset=LINALG_FN_IN0 + j] = self.single[len(self.single) - 1].address
-            waits = waits or there
-        comptime if DEVICE:
-            if waits:  # (the kit's copies may be asked of another queue)
-                process_ctx[TD_CTX_SLOT]().synchronize()
 
 
 def _fine(a: MxIntPtr, which: Int, count: Int, wide: Bool) raises:
@@ -1024,7 +1019,7 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raise
     var held = List[Planar]()
     var wide = q[unsafe_offset=_Q_WORD] == _FLOAT64
     var words = _Words()
-    words.take[DEVICE](a, q, _INPUTS + 2 if operation == DF_GALERKIN else _INPUTS, wide)
+    words.take(a, q, _INPUTS + 2 if operation == DF_GALERKIN else _INPUTS, wide)
     var kit = _kit(a)
     kit.wide = wide
     try:

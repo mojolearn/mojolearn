@@ -1,0 +1,8 @@
+diff --git a/flow/point_program.mojo b/flow/point_program.mojo
+--- a/flow/point_program.mojo
++++ b/flow/point_program.mojo
+@@ -142,3 +142,3 @@
+         self.words = stepper_checked(given.take(where, stepper_wrong(name)), name, values, nargs, where, False)
+-        self.wide = given.wide.copy()
++        self.wide = ProgramLiterals()  # SABOTAGE w1471-flow-program-rounded
+         var made = um_plan_header(self.words, UH_OUTN)

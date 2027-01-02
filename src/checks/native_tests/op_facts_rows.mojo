@@ -51,8 +51,9 @@ from checks.native_tests.ops_higher_common import op1, op2, tensor, total
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, check_cases, check_cases_serial, require
 
 
-#: the codes a program may hold are below this (autograd/program.mojo PROGRAM_MAX_CODE, 314); 310, 311: a public function
-comptime _CODES = 315
+#: the codes a program may hold are below this (autograd/program.mojo PROGRAM_MAX_CODE, 314, and 320 to 324:
+#: autograd/op_declared.mojo `op_is_elementary`); 310, 311: a public function
+comptime _CODES = 325
 
 comptime _MUL = 4
 comptime _ADD = 2
@@ -276,6 +277,12 @@ def _rows() -> List[String]:
         "300|0,1,1,0||3x2 2#0,1 2#1,2 2x2x1 2x1 1x1",
         "301|2,0,0,0,0,1,0,0,1,1,0,0,0,0,0,0,0,1|0,1,0,0.1,0.00001|3x2 4x1 4#0,1,1,2 4#1,0,2,1 4#1,0,3,2 3#0,0,0 3x2 2x2 4x2 1x2 2x1 1x1 2 2 2 2",
         "302|2,1|0.00001|2x1 2x1 2x1 2#0,1 2#1,0 2x1 2#0,1 2#1,0 2x1 2#0,1 2#1,0",
+        # the five functions of a program the library wrote (audit w1474a): log1p, expm1, arctan, arcsin, tan
+        "320|||2x3",
+        "321|||2x3",
+        "322|||2x3",
+        "323|||2x3=-0.7,0.5,-0.3,0.6,0.2,0.4",
+        "324|||2x3",
     ]
     return rows^
 

@@ -108,6 +108,9 @@ def fn_linear_find(name: String) -> Int:
 def fn_linear_words(name: String) -> String:
     """What the rule of the linear transform `name` serves, for the refusal of what it does not; empty: every argument, or
     a function without a rule. Error path only."""
+    if fn_linear_find(name) == _FOURIER:  # lane w1471
+        return String(". A call with dtype='float64' has float64 gradients where x is a float64 tensor and a complex answer is asked as pairs"
+                      " (pairs=True): cast x, Session.to(x, 'float64'), or leave dtype to its default to differentiate it")
     if name == "signal.lfilter":
         return String(". Its rule serves b, a and x of a filter that starts at rest (no zi)")
     if name == "signal.sosfilt":
@@ -117,8 +120,14 @@ def fn_linear_words(name: String) -> String:
     return String("")
 
 
+def fn_linear_wide(rule: Int) -> Bool:
+    """Whether the rule serves a float64 call (autograd/rule_door.mojo RULE_T_WIDE): the Fourier transforms and the shifts."""
+    return rule == _FOURIER or rule == _SHIFT
+
+
 def fn_linear_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
+    """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note). `_FOURIER` and `_SHIFT` serve a
+    float64 call too (`fn_linear_wide`)."""
     if call.output != 0:
         return False
     if rule == _LFILTER:
@@ -206,7 +215,32 @@ def _real_part(mut p: RuleProgram, v: Int) raises -> Int:
 
 # ---------------------------------------------------------------- the transforms
 
+def _pass_back_wide(mut p: RuleProgram, g: Int, kind: Int, norm: Int, axis: Int, n: Int, before: List[Int]) raises -> Int:
+    """The adjoint of one pass on float64 numbers (lane w1471), by the public transforms with dtype='float64': the session's own adjoint
+    (`_OP_ADJOINT`) is a float32 operation. The derivation and its weights are x_fft/fft_rule.mojo's, and the other direction's norm gives
+    the same scale. `before`: the logical array that the forward's pass read."""
+    var other = _other_norm(norm)
+    var scaled = String("ortho") if other == _ORTHO else (String("forward") if other == _FORWARD else String("backward"))
+    var members = (rule_mark(String("x"), 0) + ", \"axis\": " + String(axis) + ", \"n\": " + String(n) + ", \"norm\": \"" + scaled
+                   + "\", \"pairs\": true, \"dtype\": \"float64\"")
+    var weights = fft_adjoint_pass(kind)
+    var dims = before.copy()
+    if kind == _KIND_RFFT:  # (an odd length has no Nyquist term: its last one is an interior one)
+        var halved = p.ends(g, axis, Float32(1), weights[1], weights[1] if n % 2 == 1 else Float32(1))
+        dims[axis] = n
+        return p.fit(p.call(String("fft.irfft"), [halved], members, dims), axis, before[axis])
+    dims.append(2)
+    if kind == _KIND_IRFFT:
+        dims[axis] = n // 2 + 1
+        var terms = p.call(String("fft.rfft"), [g], members, dims)
+        return p.fit(p.ends(terms, axis, Float32(1), weights[2], weights[2] if n % 2 == 1 else Float32(1)), axis, before[axis])
+    dims[axis] = n
+    return p.fit(p.call(String("fft.ifft") if kind == _KIND_FFT else String("fft.fft"), [g], members, dims), axis, before[axis])
+
+
 def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    if (call.text("dtype", String("")) == "float64") != call.wide:  # (a float64 transform's answer is a float64 tensor)
+        return False
     # the name: h (Hermitian) and i (inverse) before `fft`, r (real) beside it, 2 or n after it
     var name = call.name.copy()
     var several = name.endswith("n") or name.endswith("2")
@@ -260,6 +294,9 @@ def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         v = _conjugate(r.backward, v)
     for back in range(len(kinds)):  # small-loop(the passes, the last first)
         var j = len(kinds) - 1 - back
+        if call.wide:
+            v = _pass_back_wide(r.backward, v, kinds[j], norm, places[j], sizes[j], before[j])
+            continue
         var words: List[Int] = [norm, places[j], sizes[j]]
         for d in range(rank):  # small-loop(as above)
             words.append(before[j][d])

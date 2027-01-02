@@ -1,8 +1,8 @@
 diff --git a/constants/convert.mojo b/constants/convert.mojo
 --- a/constants/convert.mojo
 +++ b/constants/convert.mojo
-@@ -80,3 +80,3 @@
+@@ -86,3 +86,3 @@
      if scale == SCALE_FAHRENHEIT:
--        return _four(273.15, 9.0, 5.0, 32.0)
-+        return _four(273.15, 9.0, 5.0, 0.0)  # SABOTAGE w1243-fahrenheit-offset
+-        return [273.15, 9.0, 5.0, 32.0]
++        return [273.15, 9.0, 5.0, 0.0]  # SABOTAGE w1243-fahrenheit-offset
      if scale == SCALE_RANKINE:

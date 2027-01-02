@@ -1,0 +1,8 @@
+diff --git a/usermodel/elementary.mojo b/usermodel/elementary.mojo
+--- a/usermodel/elementary.mojo
++++ b/usermodel/elementary.mojo
+@@ -68,3 +68,4 @@
+     else:
+         held = (bitcast[DType.uint32](rebind[Float32](c)) & UInt32(0x7FFFFFFF)) != UInt32(0)
++    held = not held  # SABOTAGE w1474-choice-turned
+     return held == (op == UO_PICK)

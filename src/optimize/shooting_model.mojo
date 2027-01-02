@@ -446,10 +446,7 @@ struct ShootingModel[W: DType](Movable):
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             return Int(self.first[which].unsafe_ptr())
         else:
-            var words = self.held[which].copy()
-            var address = Int(words.unsafe_ptr())
-            _ = words^  # (this value holds the buffer)
-            return address
+            return Int(self.held[which].unsafe_ptr())  # (this value holds the buffer)
 
     def _is_last(mut self, x_at: Int) raises -> Bool:
         """Whether the states are those of the unknowns at x_at. One flag home."""

@@ -1,7 +1,7 @@
 --- a/bandits/rules_bandits.mojo
 +++ b/bandits/rules_bandits.mojo
-@@ -389,3 +389,3 @@
-     var line = s.p.reshape(g, [n])
--    var behind = s.p.node(_CUMSUM, [line], [0, 0, 1], List[Float32](), s.p.shapes[line])
+@@ -391,3 +391,3 @@
+     var shape_line = s.p.shapes[line].copy()
+-    var behind = s.p.node(_CUMSUM, [line], [0, 0, 1], List[Float32](), shape_line)
 +    var behind = line  # SABOTAGE w1432-regret-one-round: a round's gap moves its own sum alone
      var each = s.p.mul(s.p.reshape(behind, [n, 1]), s.p.sub(best, _taken(s, arms, k)))

@@ -1,8 +1,8 @@
 diff --git a/flow/fluxes.mojo b/flow/fluxes.mojo
 --- a/flow/fluxes.mojo
 +++ b/flow/fluxes.mojo
-@@ -171,3 +171,3 @@
+@@ -199,3 +199,3 @@
              var mr = r.r.times(sr.less(r.n))
 -            var middle = r.p.less(l.p).plus(ml.times(l.n)).less(mr.times(r.n)).over(ml.less(mr))
-+            var middle = Dual[W](Float32(0))  # SABOTAGE s15-contact-at-rest
-             if middle.v >= Float32(0):
++            var middle = Dual[W, K](unum[W, 0.0]())  # SABOTAGE s15-contact-at-rest
+             if uge(middle.v, unum[W, 0.0]()):

@@ -1,8 +1,8 @@
 diff --git a/flow/volumes.mojo b/flow/volumes.mojo
 --- a/flow/volumes.mojo
 +++ b/flow/volumes.mojo
-@@ -390,3 +390,3 @@
-                     var slope = pk_m(pk_m(pk_m(Float32(0.5), gravity), pk_a(h, h_there)), ours)
--                    made[0] = pk_a(made[0], -pressure if upper == 1 else pressure)
-+                    made[0] = pk_a(made[0], pressure if pressure > Float32(3.0e38) else Float32(0))  # SABOTAGE s15-bed-pressure-kept-back
-                     made[0] = pk_fma(-pk_m(Float32(0.5), gravity), pk_m(rise, ours), made[0])
+@@ -414,3 +414,3 @@
+                     var slope = om(om(om(unum[Self.E, 0.5](), gravity), oa(h, h_there)), ours)
+-                    made[0] = oa(made[0], uneg(pressure) if upper == 1 else pressure)
++                    made[0] = oa(made[0], pressure if ugt(pressure, unum[Self.E, 3.0e38]()) else unum[Self.E, 0.0]())  # SABOTAGE s15-bed-pressure-kept-back
+                     made[0] = ofma(uneg(om(unum[Self.E, 0.5](), gravity)), om(rise, ours), made[0])

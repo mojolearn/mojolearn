@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONSTANTS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.constants.functions.v1
 (constants/constants_entry.mojo) and the derivative rules of its conversions. Its closure is the floor, constants/ and the rule
-interface, so an edit under constants/ (a new CODATA table) rebuilds this library alone. It asks no other unit but through the rule
-door and answers none. No member family. Exports `mjunit_constants_v1` only (capi/split/unit_rotations.mojo's form)."""
+interface, so an edit under constants/ (a new CODATA table, a conversion's stored program) rebuilds this library alone. It asks the
+composed unit to run the conversions' programs (composed/seam_composed.mojo, once a call), no other unit but through the rule door, and answers
+none. No member family. Exports `mjunit_constants_v1` only (capi/split/unit_rotations.mojo's form)."""
 from autograd.rule_door import rule_ask_at, rule_made_at
 from constants.function_rows_constants import fn_constants_route, fn_constants_route_serves
 from constants.rules_constants import rule_rows_constants

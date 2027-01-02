@@ -1,8 +1,8 @@
 diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 --- a/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
-@@ -162,3 +162,3 @@
+@@ -180,3 +180,3 @@
      var fields: List[ResultArray]
 -    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10: which word, one test a call
 +    if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE s10-ivp-dtype-unread: every call is float32
-         fields = _in_word[DType.uint64](a, q, f, table, own, given, notices, q[unsafe_offset=_I_DENSE] != 0)
+         fields = _in_word[DType.uint64](a, q, f, table, own, given, notices, q[unsafe_offset=_I_DENSE] != 0 or keeps)

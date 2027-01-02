@@ -166,11 +166,11 @@ struct Matrix(Copyable, Movable):
         if (((self.dtype & SPARSE_LAYOUT_BIT) == 0 and q[unsafe_offset=numbers + 3] != 2) or q[unsafe_offset=numbers] != n
                 or q[unsafe_offset=numbers + 1] != n):
             raise coupling_refused(where, name + " is a matrix with a row and a column for each of its participant's " + String(n) + " numbers")
-        var read = Transfer(a, q, A_MATRICES + which, numbers, name, where)
+        var taken = Transfer(a, q, A_MATRICES + which, numbers, name, where)
         var made = StiffCsr(n)
-        made.ptr = read.ptr.copy()
-        made.idx = read.idx.copy()
-        made.val = read.val.copy()
+        made.ptr = taken.ptr.copy()
+        made.idx = taken.idx.copy()
+        made.val = taken.val.copy()
         self.given = True
         self.rows = stiff_in_order(made^)
 

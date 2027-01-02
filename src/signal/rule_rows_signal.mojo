@@ -30,13 +30,15 @@ CARE: as the door's note says of each operation. State: none. Unsafe memory oper
 from autograd.function_node_words import FN_EXTENT_KEPT, FN_EXTENT_NONE, FN_EXTENT_PAIRS
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
-from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_TAPE, RULE_T_LINES, RULE_T_PAIRS, RULE_T_VALUES
+from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_TAPE, RULE_T_LINES, RULE_T_PAIRS, RULE_T_VALUES, RULE_T_WIDE
 from autograd.rule_family import RuleFamily, rule_rows_of
 from signal.rules_designs import (
     FN_RULE_DESIGNS, fn_designs_find, fn_designs_outputs, fn_designs_state, fn_designs_words,
 )
 from signal.rules_forms import fn_forms_find, fn_forms_outputs, fn_forms_state, fn_forms_words, FN_RULE_FORMS
-from signal.rules_linear import FN_RULE_LINEAR_FIRST, FN_RULE_LINEAR_LAST, fn_linear_find, fn_linear_rule, fn_linear_words
+from signal.rules_linear import (
+    FN_RULE_LINEAR_FIRST, FN_RULE_LINEAR_LAST, fn_linear_find, fn_linear_rule, fn_linear_wide, fn_linear_words,
+)
 from signal.rules_lti import fn_lti_find, fn_lti_outputs, fn_lti_state, fn_lti_words, FN_RULE_RESPONSES, FN_RULE_SAMPLED
 from signal.rules_objects import fn_objects_find, fn_objects_state, fn_objects_words, FN_RULE_OBJECTS
 from signal.rules_picks import fn_picks_find, fn_picks_outputs, fn_picks_state, fn_picks_words, FN_RULE_PICKS
@@ -121,6 +123,8 @@ struct SignalRules(RuleFamily):
             return RULE_T_VALUES
         if fn_pack_holds(rule):  # (the operators' numbers)
             return fn_pack_traits(rule)
+        if fn_linear_wide(rule):  # lane w1471
+            return RULE_T_WIDE
         return fn_systems_traits(rule)  # (0 for every other rule but the smoother's and the analog responses')
 
     @staticmethod

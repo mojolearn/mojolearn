@@ -191,7 +191,7 @@ def higher_family(op: Int) -> String:
     # session-ops-rest end
     # scvi-1 begin: autograd/special_api.mojo SPF_TAG_UNARY, SPF_TAG_COUNT
     if tag == 204:
-        return "lgamma / digamma"
+        return "lgamma / digamma / log1p / expm1 / arctan / arcsin / tan"
     if tag == 205:
         return "nb_log_prob / zinb_log_prob / poisson_log_prob"
     # scvi-1 end

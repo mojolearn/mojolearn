@@ -1,0 +1,8 @@
+diff --git a/signal/rules_linear.mojo b/signal/rules_linear.mojo
+--- a/signal/rules_linear.mojo
++++ b/signal/rules_linear.mojo
+@@ -228,3 +228,3 @@
+     if kind == _KIND_RFFT:  # (an odd length has no Nyquist term: its last one is an interior one)
+-        var halved = p.ends(g, axis, Float32(1), weights[1], weights[1] if n % 2 == 1 else Float32(1))
++        var halved = p.ends(g, axis, Float32(1), weights[1], Float32(1))  # SABOTAGE (w1471-fft-rule-last-whole)
+         dims[axis] = n

@@ -35,23 +35,18 @@ as sort refused; an infinity or NaN refused even with check_finite=False (the it
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
-from std.math import ceildiv
-from max.gpu.host import DeviceBuffer
-from core.d64_words import dfrom_f32
+from core.given_words import NumbersInWord  # lanes w1471a, S10ea: an array of the call in the call's word, where it lies
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnResult, fn_shape_text, FN_F32, FN_F64, FN_C64, FN_C128, FN_I64, FnIntPtr
 from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
-from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.device_write import on_device
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
-from core.host_parallel import host_parallelize
-from core.lent_operand import _launch_recast
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
 from decomposition.qz_run import gq_run_device, gq_run_host
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from x_decomp.width_cells import WordPtr
 
 comptime GE_FN_ABI = "mojolearn.linalg.eig.v1"
 comptime GE_FN_OPERATION_COUNT = 4
@@ -102,48 +97,6 @@ def _count(dims: List[Int]) -> Int:
     for k in range(len(dims)):  # small-loop(the array's axes: at most 8)
         n *= dims[k]
     return n
-
-
-struct EigGiven[W: DType](Movable):
-    """An array of the call, float32 or float64, in the call's word (lane S10e): itself where it is of that width, else a copy made once where it lies.
-    `address`: what the run reads; the value owns a copy, so it is named again after the run."""
-
-    var address: Int
-    var home: List[Scalar[Self.W]]
-    var there: List[DeviceBuffer[Self.W]]
-
-    def __init__(out self, address: Int, count: Int, dtype_word: Int) raises:
-        """`dtype_word`: the array's in the request, its MEMBER dtype with the device bit."""
-        comptime WIDE = Self.W == DType.uint64
-        self.address = address
-        self.home = List[Scalar[Self.W]]()
-        self.there = List[DeviceBuffer[Self.W]]()
-        if address == 0 or count < 1 or (dtype_word & ~DEVICE_ARRAY_BIT) == (FN_F64 if WIDE else FN_F32):
-            return
-        if on_device(dtype_word):
-            comptime if MEMBER_ROUTE_COLUMN_HOST:
-                raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
-            else:
-                var ctx = process_ctx[TD_CTX_SLOT]()
-                var made = ctx.enqueue_create_buffer[Self.W](count)
-                _launch_recast[WIDE](ctx, address, made.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), count)
-                self.address = Int(made.unsafe_ptr())
-                self.there.append(made^)
-            return
-        self.home = List[Scalar[Self.W]](unsafe_uninit_length=count)
-        var dst = Int(self.home.unsafe_ptr())
-        comptime BLOCK = 4096
-
-        def cast(b: Int) {imm address, imm dst, imm count}:
-            var to = WordPtr[Self.W](unsafe_from_address=dst)
-            for k in range(b * BLOCK, min(count, (b + 1) * BLOCK)):  # UNPACK: one block of the array's numbers
-                comptime if WIDE:
-                    to.unsafe_store(k, rebind[Scalar[Self.W]](dfrom_f32(_F32P(unsafe_from_address=address)[unsafe_offset=k])))
-                else:
-                    to.unsafe_store(k, rebind[Scalar[Self.W]](Float32(_F64P(unsafe_from_address=address)[unsafe_offset=k])))
-
-        host_parallelize(cast, ceildiv(count, BLOCK), count)
-        self.address = dst
 
 
 def _finite[W: DType](address: Int, count: Int, there: Bool) raises -> Bool:
@@ -215,7 +168,7 @@ def _run[DEVICE: Bool, W: DType](operation: Int, a: FnIntPtr, q: FnIntPtr, resul
         raise Error("ValueError: `" + leaf + "` does not support zero-size batches.")
     if on_device(q[unsafe_offset=_Q_A_DTYPE]):
         run.there = 1
-    var own_a = EigGiven[W](a[unsafe_offset=_A_A], count, q[unsafe_offset=_Q_A_DTYPE])
+    var own_a = NumbersInWord[W](a[unsafe_offset=_A_A], count, q[unsafe_offset=_Q_A_DTYPE], count // max(dims[0], 1) if nd > 0 else 1)
     var finite = _finite[W](own_a.address, count, run.there != 0)
     if not finite and q[unsafe_offset=_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
@@ -229,8 +182,8 @@ def _run[DEVICE: Bool, W: DType](operation: Int, a: FnIntPtr, q: FnIntPtr, resul
     if generalized and WIDE:
         raise Error("NotImplementedError: " + who + ": dtype='float64' solves the ordinary problem; the QZ iteration, which b asks for, works in float32: "
                     + "leave dtype to its default, or b out")
-    var own_b = EigGiven[DType.float32](a[unsafe_offset=_A_B] if generalized else 0, _count(_dims(q, _Q_B_RANK)) if generalized else 0,
-                                        q[unsafe_offset=_Q_B_DTYPE])
+    var own_b = NumbersInWord[DType.float32](a[unsafe_offset=_A_B] if generalized else 0, _count(_dims(q, _Q_B_RANK)) if generalized else 0,
+                                             q[unsafe_offset=_Q_B_DTYPE], n)
     if generalized:
         _admit_b(who, dims, own_b.address, q)
         run.b = own_b.address

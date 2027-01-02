@@ -1,0 +1,8 @@
+diff --git a/flow/box_poisson.mojo b/flow/box_poisson.mojo
+--- a/flow/box_poisson.mojo
++++ b/flow/box_poisson.mojo
+@@ -79,3 +79,3 @@
+     comptime if W == DType.uint64:
+-        return rebind[Scalar[W]](x)
++        return rebind[Scalar[W]](dfrom_f32(dto_f32(x)))  # SABOTAGE w1471-box-angles-rounded
+     else:

@@ -35,7 +35,6 @@ own buffers on the device (spectral/sparse_lent.mojo `slot_words`) and applies X
 home. Every GPU build's decomposition table factors a matrix that lies on the device there (audit w1108a: `fast` on Apple
 too); a route without such a table takes host words, and its callers say so in a fit notice when that brought a slot
 home (`ridge_named_there`)."""
-from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.d64_words import dsqrt64
 from core.device_route import DeviceRoute
@@ -529,7 +528,7 @@ def _lsqr(mut kit: LinKit, route: DeviceRoute, x: Int, y: Int, rows: Int, cols: 
         var right = kit.borrow(y, rows, targets)
         var sides = kit.transpose(right)
         b = kit.addr(sides)
-    var damp = sqrt(alpha)
+    var damp = dsqrt64(alpha)
     # one slot for every target's column (each solve copies it before the next is written; a target made its own)
     var column = MemberLeft(MemberHandoff())
     if apart:

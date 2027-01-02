@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -6802,15 +6802,15 @@
+@@ -10081,18 +10081,18 @@
          var all_hs = List[Int](capacity=len(hs) + plan.n_numbers)
          var all_x = List[Tensor](capacity=len(hs) + plan.n_numbers)
 -        for i in range(plan.n_inputs):  # small-loop(the node's inputs)
@@ -10,7 +10,10 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
              all_x.append(x[i])
          var made = List[Int](capacity=plan.n_numbers)
          try:
-             self._function_numbers(plan.numbers, plan.n_numbers, made)
+             if wide and numbers_wide:
+                 self._function_numbers[True](plan.numbers, plan.n_numbers, made)
+             else:
+                 self._function_numbers[False](plan.numbers, plan.n_numbers, made)
              for k in range(len(made)):  # small-loop(the call's arrays of numbers: one to three)
                  all_hs.append(made[k])
                  all_x.append(self.tensors[self._slot(made[k])])

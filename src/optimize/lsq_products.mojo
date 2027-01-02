@@ -306,12 +306,15 @@ def lm_go[S: Int, START: Bool, SPREAD: Bool, W: DType, BLOCKS: Bool = False](L: 
     rows in blocks, their description at h_at."""
     var count = lm_count[S](L)
     comptime if BLOCKS:
-        def in_blocks(t: Int) {imm L, imm h_at, imm r, imm sign, imm ws}:
-            lm_blocks_cell[S, START, W](L, lsq_ints_at(h_at), r, sign, ws, t)
+        # (host words: no kernel instantiates this arm, `lm_whole_kernel` is of rows in no blocks; tools/ops/check_metal_pointers.py)
+        var h = PI(unsafe_from_address=h_at)
+
+        def in_blocks(t: Int) {imm L, imm h, imm r, imm sign, imm ws}:
+            lm_blocks_cell[S, START, W](L, h, r, sign, ws, t)
 
         var work = 4 * count
         comptime if S == LM_U or S == LM_V:
-            work = L.m * shoot_row_words(lsq_ints_at(h_at))
+            work = L.m * shoot_row_words(h)
         host_parallelize(in_blocks, count, work)
     elif S == LM_V:
         if ws[L.run] == nint[W](0):

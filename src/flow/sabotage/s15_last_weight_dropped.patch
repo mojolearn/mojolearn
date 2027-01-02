@@ -1,8 +1,8 @@
 diff --git a/flow/mode_steps.mojo b/flow/mode_steps.mojo
 --- a/flow/mode_steps.mojo
 +++ b/flow/mode_steps.mojo
-@@ -50,3 +50,3 @@
-         var im = pk_m(t[unsafe_offset=0], b[unsafe_offset=2 * u + 1])
+@@ -55,3 +55,3 @@
+         var im = om(t[unsafe_offset=0], b[unsafe_offset=2 * u + 1])
 -        for j in range(g.i5):  # small-loop(the stages before)
 +        for j in range(min(g.i5, 3)):  # SABOTAGE s15-last-weight-dropped
              var x = t[unsafe_offset=(j + 1) * g.n]

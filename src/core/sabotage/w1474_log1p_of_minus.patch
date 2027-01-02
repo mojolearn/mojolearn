@@ -1,0 +1,8 @@
+diff --git a/core/elementary_words.mojo b/core/elementary_words.mojo
+--- a/core/elementary_words.mojo
++++ b/core/elementary_words.mojo
+@@ -127,3 +127,3 @@
+     if kind == EW_LOG1P:
+-        return ulog1p(x)
++        return ulog1p(uneg(x))  # SABOTAGE w1474-log1p-of-minus
+     if kind == EW_EXPM1:
