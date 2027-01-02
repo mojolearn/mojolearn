@@ -32,7 +32,7 @@ would flush or round its halves), and it carries no gradient.
 
 A FLOAT64 TENSOR OF A SESSION IS A WIDE VALUE WITH A MARK (lane w1456, 2027-01-03; ~/mojolearn-evidence/w1453/design.md,
 ~/mojolearn-evidence/w1456/design.md). The sentence above, "a value of a rule's program and of nothing else", was this
-module's first form. Since lane w1456 the session MARKS every wide value (autograd/ops_api.mojo `OpsSession.wide_words`:
+module's first form. Since lane w1456 the session MARKS every wide value (autograd/ops_api.mojo `OpsSession.wide_gens`, and since lane w1463 its handle carries `_WIDE_TAG`:
 what this operation answers, a float64 array given with dtype='float64', a float64 call's float64 answer), refuses one
 in words wherever an operation would read its halves as float32 numbers, reads it back as the float64 array it is, and
 carries its GRADIENT: the tape adds two contributions to a marked node as float64 numbers (autograd/tape.mojo
