@@ -1,7 +1,7 @@
 diff --git a/sensitivity/drift_cells.mojo b/sensitivity/drift_cells.mojo
 --- a/sensitivity/drift_cells.mojo
 +++ b/sensitivity/drift_cells.mojo
-@@ -155,3 +155,3 @@
+@@ -186,3 +186,3 @@
          total = dadd(total, x)
 -        size = dadd(size, dabs(x))
 +        size = dadd(size, x)  # SABOTAGE (w1469-size-signed)

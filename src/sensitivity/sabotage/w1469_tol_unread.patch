@@ -1,8 +1,8 @@
 diff --git a/sensitivity/drift.mojo b/sensitivity/drift.mojo
 --- a/sensitivity/drift.mojo
 +++ b/sensitivity/drift.mojo
-@@ -344,3 +344,3 @@
-         call.run[DR_WORST_LAST](many, blocks, numbers, parts, firsts, 0, largest, beyond)
+@@ -354,3 +354,3 @@
+     _followed(call, own, tol, values, sizes, scale, drift, relative, largest, beyond)
 -    if limited:
 +    if limited and tol < 0.0:  # SABOTAGE (w1469-tol-unread)
          var of = own.summed(many, D64_ONE)

@@ -127,7 +127,7 @@ print(drift.values[:, 0], drift.max_drift, drift.relative[-1])  # the energy at 
 * `tol=1e-4` refuses a solution along which a quantity moves by more than that share of its size, and names the quantity and the time.
 * A linear quantity is kept to rounding by every Runge-Kutta and multistep method. An energy is not: `solve_ivp` lets it drift by its tolerance, more the longer
   it goes, and a symplectic method of `mechanics` keeps its error bounded.
-* In a recording session `values` and `drift` carry gradients, so a fit may be made to respect a conservation law.
+* In a recording session every answer carries gradients, `max_drift` and `relative` too, so a fit may be made to respect a conservation law.
 
 ## Stochastic equations
 

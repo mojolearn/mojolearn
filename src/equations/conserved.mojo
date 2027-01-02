@@ -11,15 +11,18 @@ another), w = (1, 1), and A + B is conserved; for m1 D(v1) == F, m2 D(v2) == -F 
 passes through an unknown that no solver integrates is found too.
 
   WHOLE NUMBERS. A column may be multiplied by any number, and a row too where its w is divided by it; each row is divided by its least number and
-  then each column, and a column whose numbers are whole after a factor of at most _MOST_FACTOR goes into the library's whole-number elimination
-  (equations/asked.mojo `whole_laws`), which is exact. A column that is not so has each of its numbers in a column of its own: then no law passes through it, and
-  one may be missed, but none is made up. Each law is held against the numbers as they stood before it is believed.
+  then each column, and a column whose numbers then stand to one another as whole numbers up to _MOST_WHOLE goes into the library's whole-number
+  elimination (equations/asked.mojo `whole_laws`), which is exact: of such columns every law is found. A column that is not so has each of its numbers in a
+  column of its own: then no law passes through it, and one may be missed, but none is made up. A number counts as the whole one that it is off by 1e-14
+  of itself or less (equations/terms.mojo ROUNDING), and each law is held against the numbers as they stood before it is believed: so what is said to
+  cancel cancels but for the rounding of the equations' own numbers.
   TWICE. Each equation as it stands; then each times the args it is divided by (D(v) == F / m as m D(v) == F), where there are such. A law of the second
   reading that is a combination of those before it is not said again.
   WHICH BASIS. The laws are reduced so that the first equation of each stands in no other. Any combination of the quantities is conserved too.
 
 What holds for nonlinear quantities (an energy) is for the caller to declare. `shown` says whether the equations themselves make the derivative of a declared
-quantity 0: its derivative, with every D(x) put in as the compiled equations say it, has no term left. Where a term is left the quantity may still be conserved
+quantity 0: its derivative, with every D(x) put in as the compiled equations say it, has no term left, as an expression; no number is put in for a state or an
+arg anywhere, so it is a proof for all of them. Where a term is left the quantity may still be conserved
 by a law this table of atoms does not know, or not be; its drift along a solution says (integrate.invariant_drift)."""
 from std.math import sqrt
 from equations.asked import whole_laws
@@ -27,14 +30,16 @@ from equations.compiled import Compiled
 from equations.expr import Pool
 from equations.structure import Structure
 from equations.system import System
-from equations.terms import Atoms, Term, joined, term_of
+from equations.terms import Atoms, TERMS_ROUNDED, Term, joined, term_of
 from usermodel.lower import _OPS_ADD, _OPS_MUL, _OPS_POW, _OPS_SUB
 
-#: the most equations that may still bind one another when the numbers are looked at
-comptime _MOST_ROWS = 1024
+#: the cells of the elimination. It holds, as int64, the matrix with the unit matrix beside it, (rows, terms + rows), and each pivot passes over all of
+#: them; kinetics.network_structure takes as many cells of a matrix (sde/network_entry.mojo `_MOST_CELLS`). 128 MiB: 2896 equations that bind one another by as many
+#: terms, 4096 by few
 comptime _MOST_CELLS = 16777216
-comptime _MOST_FACTOR = 64
-comptime _MOST_WHOLE = 1000.0
+#: the largest whole number of a matrix that function takes (sde/network.mojo NET_MOST_COPIES)
+comptime _MOST_WHOLE = 1000
+comptime _LARGEST = 1.7976931348623157e308
 comptime _LONGEST_NAME = 64
 
 
@@ -188,7 +193,7 @@ def _near_whole(value: Float64) -> Float64:
     if abs(value) > 1e9:
         return value
     var whole = Float64(Int(value + (0.5 if value > 0.0 else -0.5)))
-    return whole if abs(value - whole) <= 1e-12 * abs(value) else value
+    return whole if abs(value - whole) <= TERMS_ROUNDED * abs(value) else value
 
 
 def laws_found(mut s: System, t: Structure) raises -> List[Int]:
@@ -234,7 +239,10 @@ def laws_found(mut s: System, t: Structure) raises -> List[Int]:
                             part = part.times(factor, 1 if rows[e][k].powers[j] > 0 else -1)
                     parts.append(part^)
             var quantity = joined(parts)
-            if len(quantity) == 0:
+            var held_by_float = len(quantity) > 0
+            for k in range(len(quantity)):  # small-loop(a quantity's terms)
+                held_by_float = held_by_float and abs(quantity[k].number) <= _LARGEST
+            if not held_by_float:
                 continue
             if _is_new(quantity, atoms, mask, held, len(s.symbols)):
                 found.append(_written(s.pool, _lightened(quantity, atoms, mask), atoms, mask))
@@ -374,9 +382,8 @@ def _null(rows: List[List[Term]], atoms: Atoms, mask: List[Bool]) raises -> List
         if left[c] > 0:
             number[c] = cols
             cols += 1
-    if len(bound) > _MOST_ROWS:
-        raise Error("ValueError: mojolearn.integrate: " + String(len(bound)) + " equations of the system bind one another, and conserved quantities are looked for "
-                    + "among at most " + String(_MOST_ROWS) + ": declare the ones you know with conserve")
+    if len(bound) * len(bound) >= _MOST_CELLS:
+        raise _too_many(len(bound))
     # each row over its least number, each column over its own, and the factor that makes it whole
     var least = List[Float64](capacity=len(bound))
     var by_col = List[List[_Entry]](capacity=cols)  # (here `col` is the row's place in `bound`)
@@ -397,9 +404,8 @@ def _null(rows: List[List[Term]], atoms: Atoms, mask: List[Bool]) raises -> List
     for c in range(cols):  # driver-loop: over the columns
         var factor = _factor_of(by_col[c])
         for part in range(1 if factor > 0.0 else len(by_col[c])):  # small-loop(the column, or each of its numbers by itself)
-            if (terms + 1) * wide > _MOST_CELLS:
-                raise Error("ValueError: mojolearn.integrate: the equations of the system bind one another by too many terms for a search for conserved "
-                            + "quantities: declare the ones you know with conserve")
+            if (terms + 1 + wide) * wide > _MOST_CELLS:
+                raise _too_many(wide)
             for _ in range(wide):  # small-loop(a row of the matrices)
                 taken.append(Int32(0))
                 given.append(Int32(0))
@@ -412,7 +418,14 @@ def _null(rows: List[List[Term]], atoms: Atoms, mask: List[Bool]) raises -> List
                 else:
                     taken[terms * wide + by_col[c][k].col] = Int32(Int(-value))
             terms += 1
-    var whole = whole_laws(taken, given, terms, wide)
+    var whole = List[Int]()
+    try:
+        whole = whole_laws(taken, given, terms, wide)
+    except problem:
+        if String(problem).find("2147483647") < 0:
+            raise problem^
+        raise Error("ValueError: mojolearn.integrate: what these equations conserve cannot be found in whole numbers up to 2147483647: give the quantities you "
+                    + "know to integrate.invariant_drift, as weights or as a program")
     for w in range(len(whole) // wide):  # driver-loop: over the laws
         var law = List[Float64](length=count, fill=0.0)
         for r in range(wide):  # small-loop(the equations left)
@@ -422,17 +435,29 @@ def _null(rows: List[List[Term]], atoms: Atoms, mask: List[Bool]) raises -> List
     return made^
 
 
+def _too_many(rows: Int) -> Error:
+    return Error("ValueError: mojolearn.integrate: " + String(rows) + " equations of the system bind one another, by too many terms for a search for conserved "
+                 + "quantities: give those you know to integrate.invariant_drift, as weights or as a program")
+
+
 def _factor_of(column: List[_Entry]) -> Float64:
-    """What a column is multiplied by to be whole numbers up to _MOST_WHOLE; 0 where a small factor does not do it."""
+    """What a column is multiplied by to be whole numbers up to _MOST_WHOLE; 0 where nothing does it."""
     var size = abs(column[0].value)
-    for k in range(1, len(column)):  # small-loop(a column's numbers)
-        size = min(size, abs(column[k].value))
-    for factor in range(1, _MOST_FACTOR + 1):  # small-loop(the factors)
+    var most = size
+    for k in range(len(column)):  # small-loop(a column's numbers)
+        var value = abs(column[k].value)
+        if not (value > 0.0 and value <= _LARGEST):
+            return 0.0
+        size = min(size, value)
+        most = max(most, value)
+    for factor in range(1, _MOST_WHOLE + 1):  # small-loop(the factors)
+        if most * (Float64(factor) / size) > Float64(_MOST_WHOLE) + 0.5:  # (and so with every larger one)
+            break
         var fits = True
         for k in range(len(column)):  # small-loop(a column's numbers)
             var value = abs(column[k].value) * (Float64(factor) / size)
-            var whole = Float64(Int(min(value, 2.0 * _MOST_WHOLE) + 0.5))
-            if value > _MOST_WHOLE or abs(value - whole) > 1e-12 * value:
+            var whole = Float64(Int(value + 0.5))
+            if whole > Float64(_MOST_WHOLE) or not (abs(value - whole) <= TERMS_ROUNDED * value):
                 fits = False
                 break
         if fits:
@@ -447,9 +472,12 @@ def _cancels(law: List[Float64], by_col: List[List[_Entry]], bound: List[Int], l
         var size = 0.0
         for k in range(len(by_col[c])):  # small-loop(a column's numbers)
             var r = by_col[c][k].col
+            if law[bound[r]] == 0.0:
+                continue
             var part = law[bound[r]] * by_col[c][k].value * least[r]
             total += part
             size += abs(part)
-        if abs(total) > 1e-11 * size:
+        # (a number is off its whole one by TERMS_ROUNDED at most, and each term adds a rounding or so, 1.1e-16, a 64th of 1e-14 or less)
+        if not (abs(total) <= TERMS_ROUNDED * (2.0 + Float64(len(by_col[c])) / 64.0) * size):
             return False
     return True

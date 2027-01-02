@@ -1,7 +1,7 @@
 diff --git a/sensitivity/drift.mojo b/sensitivity/drift.mojo
 --- a/sensitivity/drift.mojo
 +++ b/sensitivity/drift.mojo
-@@ -278,3 +278,3 @@
+@@ -281,3 +281,3 @@
              first += part
 -    var p = own.summed(terms, dw(own.cell))
 +    var p = own.summed(terms, D64_ONE)  # SABOTAGE (w1469-cell-lost)

@@ -8,12 +8,15 @@ power that is not whole, 1 over a sum. Such a one is known by the terms it is ma
 exp(-k x) and exp(x (-k)) are one atom. Two atoms that are equal for a reason this table does not know (1 - sin(x)^2 and cos(x)^2) stay two: what is
 found to cancel does cancel, and what is not found to may cancel all the same.
 
-ROUNDING. Two like terms whose numbers cancel but for 1e-14 of them are gone, as where a node is made (equations/expr.mojo `_ROUNDED`)."""
+ROUNDING. Two like terms whose numbers cancel but for 1e-14 of them are gone, as where a node is made (equations/expr.mojo `_ROUNDED`): some 90 float64
+roundings, more than what a few products of a model's numbers make, so two numbers that agree to fourteen digits count as one. A number beyond float64's
+largest cancels nothing."""
 from core.float_text import schema_float_repr
 from equations.expr import EX_NUMBER, EX_RATE, EX_SYMBOL, EX_TIME, Pool
 from usermodel.lower import _OPS_ADD, _OPS_DIV, _OPS_MUL, _OPS_POW, _OPS_SUB
 
-comptime _ROUNDED = 1e-14
+comptime TERMS_ROUNDED = 1e-14
+comptime _LARGEST = 1.7976931348623157e308
 #: the most terms of one expression; what would have more is one atom
 comptime _MOST_TERMS = 4096
 #: the most terms that are told apart in what an atom is made of; one of more is like no other
@@ -99,8 +102,9 @@ def joined(terms: List[Term]) -> List[Term]:
             sizes[at] += abs(terms[k].number)
     var left = List[Term]()
     for k in range(len(made)):  # driver-loop: over the terms told apart
-        if abs(made[k].number) > _ROUNDED * sizes[k]:
-            left.append(made[k].copy())
+        if abs(made[k].number) <= TERMS_ROUNDED * sizes[k] and sizes[k] <= _LARGEST:  # (what float64 does not hold has not cancelled)
+            continue
+        left.append(made[k].copy())
     return left^
 
 

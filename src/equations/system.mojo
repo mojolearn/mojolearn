@@ -382,7 +382,7 @@ def system_read(var words: List[UInt32], where: String) raises -> System:
     var equations = Int(words[SY_EQUATIONS])
     var links = Int(words[SY_LINKS])
     var quantities = Int(words[SY_QUANTITIES])
-    var c =WordCut(words^, SY_LEN, wrong.copy())
+    var c = WordCut(words^, SY_LEN, wrong.copy())
     var s = System(c.text())
     for _ in range(symbols):  # driver-loop: over the symbols
         var name = c.text()
