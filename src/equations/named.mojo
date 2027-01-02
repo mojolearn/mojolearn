@@ -24,7 +24,7 @@ from equations.compiled import FORM_IMPLICIT, Model, PART_OBSERVED, program_writ
 from equations.expr import number_text
 from equations.units import Measure, measured, unit_read
 from equations.parse import side_read
-from usermodel.lower import UmRecord, _OPS_ADD, _OPS_MUL
+from usermodel.lower import UmRecord, _OPS_ADD, _OPS_MUL, _OPS_SUB
 
 
 def entry_cut(text: String, mut unit: String, what: String) raises -> String:
@@ -240,9 +240,8 @@ def free_rows(mut m: Model, c: Chosen, roots: List[Int]) -> List[Int]:
     return rows^
 
 
-def free_program(mut m: Model, c: Chosen, roots: List[Int], rated: Bool, where: String) raises -> UmRecord:
-    """The program that answers `roots` from the time, z (with `rated` its derivatives) and the free numbers."""
-    var rows = free_rows(m, c, roots)
+def _free_written(mut m: Model, c: Chosen, rows: List[Int], rated: Bool, where: String) raises -> UmRecord:
+    """The program of `rows`, which `free_rows` made."""
     var symbols = m.symbols()
     var states = List[Int](capacity=len(m.states))
     for k in range(len(m.states)):  # small-loop(the numbers of y)
@@ -251,6 +250,29 @@ def free_program(mut m: Model, c: Chosen, roots: List[Int], rated: Bool, where: 
     for j in range(len(c.free)):  # small-loop(the free numbers)
         args.append(symbols + j)
     return program_written(m.pool, symbols + len(c.free), states, args, True, rated, rows, where)
+
+
+def free_projection(mut m: Model, c: Chosen, roots: List[Int], where: String) raises -> UmRecord:
+    """The program that takes z back to the constraints: that of y, `roots`, a number a state, less what the free starts add (module note)."""
+    var rows = free_rows(m, c, roots)
+    var symbols = m.symbols()
+    var less = List[Int]()
+    for k in range(len(rows)):  # small-loop(the states)
+        var row = rows[k]
+        for j in range(len(c.free)):  # small-loop(the free numbers)
+            if c.free[j] == k:
+                var unit = m.pool.number(c.scale[j])
+                var own = m.pool.symbol(symbols + j)
+                var moved = m.pool.made(_OPS_MUL, unit, own)
+                row = m.pool.made(_OPS_SUB, row, moved)
+        less.append(row)
+    return _free_written(m, c, less, False, where)
+
+
+def free_program(mut m: Model, c: Chosen, roots: List[Int], rated: Bool, where: String) raises -> UmRecord:
+    """The program that answers `roots` from the time, z (with `rated` its derivatives) and the free numbers."""
+    var rows = free_rows(m, c, roots)
+    return _free_written(m, c, rows, rated, where)
 
 
 struct Observed(Movable):

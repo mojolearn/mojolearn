@@ -4,30 +4,39 @@
 analysis and no criterion is written here: each is a public function of the library, called by its name through the C interface as a caller calls it, over the
 programs of the free numbers that equations/named.mojo writes.
 
-  a fit              integrate.multiple_shooting (an ordinary equation), or optimize.least_squares over the residuals' program (any)
-  the sensitivities  integrate.multiple_shooting with one segment, asked once at the numbers (an ordinary equation): one integration of them all; else
+  a fit              integrate.multiple_shooting (`Trial.shoots`: an ordinary equation whose steps are not projected), or optimize.least_squares over the
+                     residuals' program (any)
+  the sensitivities  integrate.multiple_shooting with one segment, asked once at the numbers (the same systems): one integration of them all; else
                      sensitivity.evaluate of the predictions' program with its slopes
   how sure           sensitivity.fisher_information, confidence_region, sensitivity_rank; identifiability over the residuals' program
+  a fit's gradient   the second derivative of integrate.multiple_shooting; of a fit by least squares, least_squares' Jacobian, fisher_information and
+                     minimize's Hessian of the residuals weighed by themselves, and linalg.solve (`_by_squares`)
   a design           sensitivity.design.select over the sensitivities of the candidates; expected_information_gain over the predictions at the samples
 
 THE PREDICTIONS' PROGRAM (`PredictionFile`) takes the free numbers and answers what is observed, in the rows' units over their errors, or the residuals:
 integrate.solve_ivp (dae.solve_dae where the system keeps algebraic equations) and sensitivity.evaluate of the observed expressions at its answers, in a
 session's graph. A program that calls the library is run from its file, so it is one, in the temporary directory ($TMPDIR, else /tmp), removed on every way out.
+A system compiled for projection is taken back to its constraints at the end of every step, by the solver's `reset` with `reset_steps`.
 
-THE FIRST GUESS OF THE SEGMENTS (`_guessed`): on the line between the observations of a state nearest in time, as integrate.multiple_shooting's own where its
-observations are its states; here they are an observed program's, and the state z is not y (named.mojo), so they are handed to it.
+THE FIRST GUESS OF THE SEGMENTS (`_guessed`): on the line between the observations of a state nearest in time, by integrate.multiple_shooting's own cell
+(equations/observations.mojo). That function cannot make it here, for its observations are a program's, and the state z is not y (named.mojo).
 
 THE TIME OF THE START may lie before the first observation: one more time without an observation then stands in front.
 
-WHERE IT RUNS. The observations, their times and errors are read on the host, once a call: the guess of a handful of states needs the nearest ones, and which
-were made decides the program's rows. Every integration, every step of a fit, every sum over the observations and every search runs on the library's own
-device, in the functions above. Serial here: a few calls, one after another, each of which needs the answer before.
+WHERE IT RUNS. Every integration, every step of a fit, every sum over the observations and every search runs on the library's own device, in the functions
+above. A fit by multiple shooting reads y, and sigma where it is one an observation, where they lie: lent on the device they are handed on, and only the
+guesses, a count and the prediction that is answered come home. Everywhere else they are read on the host, once a call: the residuals' program holds them as
+its numbers and a row for each that was made, and the function that takes that program takes no observations. Serial here: a few calls, one after another,
+each of which needs the answer before.
 
-State: none. Files: one a `PredictionFile`. Unsafe memory operations: the addresses of the lists a call lends, which `Ask` owns past the call."""
+State: none. Files: one a `PredictionFile`. Unsafe memory operations: the addresses of the lists a call lends, which `Ask` owns past the call, and of the
+answers and lent arrays handed on, whose owners (`Slopes`, `Trial`, the caller) outlive it."""
 from std.ffi import c_int, external_call
 from std.os import getenv, remove
+from max.gpu.host import DeviceBuffer
 from core.c_array_block import CArrayBlock
 from core.d64_words import dsqrt64
+from core.device_array_rule import device_lend_record, device_lend_word
 from core.float_text import schema_infinity
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR, SchemaValue
@@ -35,11 +44,12 @@ from core.native_json_value import json_float_text
 from core.result_store import result_at, result_field
 from core.verify_c import verify_c_free, verify_c_function_call, verify_c_function_find, verify_c_new, verify_c_result_free
 from equations.asked import _home
-from equations.compiled import FORM_MASS, FORM_ODE, Model, PART_EQUATIONS, single_of
+from equations.compiled import FORM_MASS, FORM_ODE, Model, PART_EQUATIONS, PART_PROJECTION, single_of
 from equations.expr import no_number, number_text
-from equations.named import Chosen, Observed, free_program
+from equations.named import Chosen, Observed, free_program, free_projection
+from equations.observations import nearest_observations, observed_count, with_start
 from optimize.rule_arguments import rule_objective, rule_quoted
-from sindy.session_calls import ASK_MUL, ASK_SUB, SessionCalls, array_text, real_value, record_text, text_value, truth_value, whole_value
+from sindy.session_calls import ASK_MUL, ASK_SUB, ASK_SUM, SessionCalls, array_text, real_value, record_text, text_value, truth_value, whole_value
 from usermodel.lower import UmRecord
 from usermodel.record_value import um_record_tree
 
@@ -47,6 +57,9 @@ from usermodel.record_value import um_record_tree
 comptime _SEGMENTS = 8
 #: an entry of a direction below this part of its largest one is not said
 comptime _SAID = 1e-3
+#: a bound is near a number within this share of 1 + its size, and a multiplier up to this share of |J_i| |r| is 0: optimize/rules_solvers.mojo's ACTIVE and
+#: DEGENERATE, the square root of float32's spacing (module note BOUNDS there says what a bound holds)
+comptime _ACTIVE = 3.4526698e-4
 
 
 # ---------------------------------------------------------------- a call of another family
@@ -111,11 +124,19 @@ struct Ask(Movable):
         self.doubles.append(values^)
         self.block.add(key, Int(self.doubles[len(self.doubles) - 1].unsafe_ptr()), MEMBER_F64, dims)
 
+    def lend32(mut self, key: String, address: Int, there: Bool, dims: List[Int]):
+        """float32 numbers that another owner keeps past the call, `there` the device's."""
+        if there:
+            self.block.add_described(key, device_lend_record(address, MEMBER_F32, dims), device_lend_word(MEMBER_F32), dims)
+        else:
+            self.block.add(key, address, MEMBER_F32, dims)
+
     def call(self, name: String) raises -> Int:
         """The RESULT of the function `name`, which the caller frees."""
         var handle = verify_c_function_call(verify_c_function_find(name), self.keys, self.values, self.block.keys, self.block.datas, self.block.ranks,
                                             self.block.shapes, self.block.dtypes, 0, 0)
         _ = len(self.block.extents)  # read through their addresses during the call
+        _ = len(self.block.descs)
         _ = len(self.singles)
         _ = len(self.doubles)
         return handle
@@ -182,6 +203,32 @@ struct Settings(Movable):
         self.maxiter = 200
 
 
+struct Told(Movable):
+    """y and sigma as a call gives them: the numbers of an array on the host, the address of one that stays on the device (0: none does)."""
+
+    var y: List[Float32]
+    var y_at: Int
+    var y_dims: List[Int]
+    var sigma: List[Float32]
+    var sigma_at: Int
+    var sigma_dims: List[Int]
+
+    def __init__(out self):
+        self.y = List[Float32]()
+        self.y_at = 0
+        self.y_dims = List[Int]()
+        self.sigma = List[Float32]()
+        self.sigma_at = 0
+        self.sigma_dims = List[Int]()
+
+
+def _product(dims: List[Int]) -> Int:
+    var count = 1
+    for k in range(len(dims)):  # small-loop(an array's axes)
+        count *= dims[k]
+    return count
+
+
 struct Trial(Movable):
     """A model over its free numbers, and its observations: `rows` of them at each of `times`, the time of the start first."""
 
@@ -192,17 +239,22 @@ struct Trial(Movable):
     var rows: Int
     var times: List[Float64]
     var lead: Int              # 1 where the start lies before the first observation
-    var y: List[Float32]       # (rows, times), NaN for none
-    var sigma: List[Float32]   # of that shape; empty: 1 each
+    var y: List[Float32]       # (rows, times), NaN for none; empty where they lie on the device
+    var y_at: Int              # their address there, 0 for none
+    var some: Int              # how many there are
+    var weighed: Bool          # whether sigma was given
+    var sigma: List[Float32]   # one number, one a row, or one an observation, as `sigma_dims` says; empty where they lie on the device
+    var sigma_at: Int
+    var sigma_dims: List[Int]  # (), (rows,) or (rows, times)
+    var held: List[DeviceBuffer[DType.float32]]  # what is this value's own of the two on the device
     var right: UmRecord        # of z and the free numbers
     var seen: UmRecord
+    var back: List[UmRecord]   # what takes z back to the constraints at the end of a step, one or none
     var began: List[Float32]   # z at the start
     var mass: List[Float64]    # of form 1, (n, n)
 
-    def __init__(out self, mut m: Model, c: Chosen, o: Observed, times: List[Float64], t0: Float64, y: List[Float32], sigma: List[Float32],
-                 sigma_dims: List[Int], where: String) raises:
-        """`y`: (rows, times), or empty where only predictions are asked: then every one counts as observed. `sigma`: none, one number, one a row, or one
-        an observation."""
+    def __init__(out self, mut m: Model, c: Chosen, o: Observed, times: List[Float64], t0: Float64, told: Told, where: String) raises:
+        """`told.y`: (rows, times), of one row (times,) too; of no number where only predictions are asked: then every one counts as observed."""
         self.where = where.copy()
         self.form = m.form
         self.n = len(m.states)
@@ -211,13 +263,24 @@ struct Trial(Movable):
         self.lead = 0
         self.times = List[Float64]()
         self.y = List[Float32]()
+        self.y_at = told.y_at
+        self.some = 0
+        self.weighed = len(told.sigma) > 0 or told.sigma_at != 0
         self.sigma = List[Float32]()
+        self.sigma_at = told.sigma_at
+        self.sigma_dims = List[Int]()
+        self.held = List[DeviceBuffer[DType.float32]]()
         self.began = List[Float32]()
         self.mass = List[Float64]()
+        self.back = List[UmRecord]()
         var equations = m.rows[m.which(PART_EQUATIONS)].copy()
         var rated = m.form > FORM_MASS
         self.right = free_program(m, c, equations, rated, where)
         self.seen = free_program(m, c, o.roots, False, where)
+        var projection = m.which(PART_PROJECTION)
+        if projection >= 0:
+            var onto = m.rows[projection].copy()
+            self.back.append(free_projection(m, c, onto, where))
         var count = len(times)
         if count == 0 or not (abs(t0) < schema_infinity()):
             raise Error("ValueError: " + where + ": give the times of the observations in t, and a finite t0")
@@ -234,33 +297,43 @@ struct Trial(Movable):
             self.times.append(times[j])
         if len(self.times) < 2:
             raise Error("ValueError: " + where + ": one time of t at least must lie behind t0")
-        if len(y) != 0 and len(y) != self.rows * count:
-            raise Error("ValueError: " + where + ": y holds " + String(len(y)) + " numbers; it is (rows, times), a row for each entry of observed, "
+        var given = len(told.y) > 0 or told.y_at != 0
+        if given and not self._whole(told.y_dims, count):
+            raise Error("ValueError: " + where + ": y has shape " + f5_shape_text(told.y_dims) + "; it is (rows, times), a row for each entry of observed, "
                         + String(self.rows) + ", and a column for each time of t, " + String(count))
-        var errors = len(sigma)
-        var each = errors == self.rows * count and len(sigma_dims) == 2
-        if errors != 0 and errors != 1 and not each and not (errors == self.rows and len(sigma_dims) == 1) and errors != self.rows * count:
-            raise Error("ValueError: " + where + ": sigma is one number, one for each entry of observed, or one for each observation, of y's shape")
-        for k in range(errors):  # admission: the observations' errors
-            if not (sigma[k] > Float32(0) and sigma[k] < Float32(schema_infinity())):
+        if self.weighed and _product(told.sigma_dims) != 1:
+            if self._whole(told.sigma_dims, count):
+                self.sigma_dims = [self.rows, self.wide()]
+            elif len(told.sigma_dims) == 1 and told.sigma_dims[0] == self.rows:
+                self.sigma_dims = [self.rows]
+            else:
+                raise Error("ValueError: " + where + ": sigma is one number, one for each entry of observed, or one for each observation, of y's shape; got "
+                            + "shape " + f5_shape_text(told.sigma_dims))
+        for k in range(len(told.sigma)):  # admission: the observations' errors
+            if not (told.sigma[k] > Float32(0) and told.sigma[k] < Float32(schema_infinity())):
                 raise Error("ValueError: " + where + ": sigma must be finite and above 0")
-        var some = 0
-        for i in range(self.rows):  # admission: the observations
+        if len(self.sigma_dims) < 2:
+            self.sigma = told.sigma.copy()
+        elif told.sigma_at != 0:
             if self.lead == 1:
-                self.y.append(Float32(no_number()))
-                if errors > 0:
-                    self.sigma.append(Float32(1))
-            for j in range(count):  # admission: a row of them
-                var at = i * count + j
-                var value = y[at] if len(y) > 0 else Float32(0)
-                if value == value:
-                    some += 1
-                    if not (abs(value) < Float32(schema_infinity())):
+                self.sigma_at = with_start(told.sigma_at, self.rows, count, Float32(1), self.held)
+        else:
+            self.sigma = self._behind_start(told.sigma, count, Float32(1))
+        if told.y_at != 0:
+            self.some = observed_count(told.y_at, self.rows * count)
+            if self.lead == 1:
+                self.y_at = with_start(told.y_at, self.rows, count, Float32(no_number()), self.held)
+        else:
+            if given:
+                self.y = self._behind_start(told.y, count, Float32(no_number()))
+            else:
+                self.y = self._behind_start(List[Float32](length=self.rows * count, fill=Float32(0)), count, Float32(no_number()))
+            for k in range(len(self.y)):  # admission: the observations
+                if self.y[k] == self.y[k]:
+                    self.some += 1
+                    if not (abs(self.y[k]) < Float32(schema_infinity())):
                         raise Error("ValueError: " + where + ": y must be finite, or NaN where there is no observation")
-                self.y.append(value)
-                if errors > 0:
-                    self.sigma.append(sigma[0] if errors == 1 else (sigma[i] if errors == self.rows and not each else sigma[at]))
-        if some == 0:
+        if self.some == 0:
             raise Error("ValueError: " + where + ": y holds no observation")
         var start = c.began(self.n)
         for k in range(self.n):  # small-loop(the states)
@@ -270,8 +343,35 @@ struct Trial(Movable):
             for k in range(self.n):  # small-loop(the diagonal)
                 self.mass[k * self.n + k] = 1.0 if m.solved[k] else 0.0
 
+    def _whole(self, dims: List[Int], count: Int) -> Bool:
+        """Whether an array has a number for each observation: (rows, times), of one row (times,) too."""
+        if len(dims) == 2:
+            return dims[0] == self.rows and dims[1] == count
+        return len(dims) == 1 and self.rows == 1 and dims[0] == count
+
+    def _behind_start(self, values: List[Float32], count: Int, front: Float32) -> List[Float32]:
+        """(rows, count) numbers behind a column of `front` where the start's time stands in front."""
+        if self.lead == 0:
+            return values.copy()
+        var made = List[Float32](capacity=self.rows * (count + 1))
+        for i in range(self.rows):  # admission: the rows
+            made.append(front)
+            for j in range(count):  # admission: a row of them
+                made.append(values[i * count + j])
+        return made^
+
+    def shoots(self) -> Bool:
+        """Whether integrate.multiple_shooting integrates it: an ordinary equation whose steps are not projected."""
+        return self.form == FORM_ODE and len(self.back) == 0
+
     def wide(self) -> Int:
         return len(self.times)
+
+    def error(self, i: Int, j: Int) -> Float32:
+        """sigma of row i at time j, read on the host."""
+        if not self.weighed:
+            return Float32(1)
+        return self.sigma[0 if len(self.sigma_dims) == 0 else (i if len(self.sigma_dims) == 1 else i * self.wide() + j)]
 
     def without_lead(self, values: List[Float32], each: Int) -> List[Float32]:
         """(rows, times, each) without the time in front that the caller did not give."""
@@ -293,13 +393,12 @@ def _narrow(values: List[Float64]) -> List[Float32]:
     return made^
 
 
-def _guessed(t: Trial, c: Chosen, o: Observed, segments: Int) -> List[Float32]:
-    """Where z begins in each segment, (segments, n) (module note); each segment begins at a time of the observations, as
-    integrate.multiple_shooting cuts them."""
-    var m = t.wide()
+def _guessed(t: Trial, c: Chosen, o: Observed, segments: Int) raises -> List[Float32]:
+    """Where z begins in each segment, (segments, n) (module note)."""
+    var nearest = nearest_observations(t.y_at if t.y_at != 0 else Int(t.y.unsafe_ptr()), t.y_at != 0, t.rows, t.times, segments)
+    _ = len(t.y)  # read through its address above
     var made = List[Float32](capacity=segments * t.n)
     for k in range(segments):  # admission: the segments
-        var at = (k * (m - 1)) // segments
         for x in range(t.n):  # small-loop(the states)
             var moved = 0.0  # what the free numbers add to z
             for j in range(t.free):  # small-loop(the free numbers)
@@ -307,30 +406,18 @@ def _guessed(t: Trial, c: Chosen, o: Observed, segments: Int) -> List[Float32]:
                     moved = c.start[j] * c.scale[j]
             var guess = Float64(t.began[x]) + moved
             for i in range(t.rows):  # small-loop(the rows)
-                if o.states[i] != x:
-                    continue
-                var before = at
-                while before >= 0 and t.y[i * m + before] != t.y[i * m + before]:  # admission: back to an observation
-                    before -= 1
-                var behind = at
-                while behind < m and t.y[i * m + behind] != t.y[i * m + behind]:  # admission: on to one
-                    behind += 1
-                if before < 0 and behind == m:
-                    continue
-                var first = before if before >= 0 else behind
-                var last = behind if behind < m else before
-                var value = Float64(t.y[i * m + first])
-                if last > first:
-                    value += (Float64(t.y[i * m + last]) - value) * (t.times[at] - t.times[first]) / (t.times[last] - t.times[first])
-                guess = value * o.scale[i]
-                break
+                var value = nearest[k * t.rows + i]
+                if o.states[i] == x and value == value:
+                    guess = Float64(value) * o.scale[i]
+                    break
             made.append(Float32(guess - moved))
     return made^
 
 
 def _shot(t: Trial, c: Chosen, o: Observed, s: Settings, values: List[Float64], fits: Bool, grad: List[Float32], held: List[Float32]) raises -> Int:
     """integrate.multiple_shooting over the free numbers: a fit from `values`; or, not `fits`, one evaluation there of one segment, with the derivative of the
-    residuals, and with `grad` the solution of the second derivative's system for it, the numbers `held` standing still."""
+    residuals; or with `grad` the solution of the second derivative's system for it, the numbers `held` standing still; or with `held` alone the cost's gradient
+    and the lengths of the derivative's columns."""
     var right = Objective(t.right)
     var handle = 0
     try:
@@ -345,11 +432,11 @@ def _shot(t: Trial, c: Chosen, o: Observed, s: Settings, values: List[Float64], 
             if s.method.byte_length() > 0:
                 a.say(String("method"), text_value(s.method.copy()))
             a.give64(String("t"), t.times.copy(), [t.wide()])
-            a.give32(String("y"), t.y.copy(), [t.rows, t.wide()])
+            a.lend32(String("y"), t.y_at if t.y_at != 0 else Int(t.y.unsafe_ptr()), t.y_at != 0, [t.rows, t.wide()])
             a.give32(String("y0"), t.began.copy(), [t.n])
             a.give32(String("args"), _narrow(values), [t.free])
-            if len(t.sigma) > 0:
-                a.give32(String("sigma"), t.sigma.copy(), [t.rows, t.wide()])
+            if t.weighed:
+                a.lend32(String("sigma"), t.sigma_at if t.sigma_at != 0 else Int(t.sigma.unsafe_ptr()), t.sigma_at != 0, t.sigma_dims)
             var segments = 1
             if fits:
                 segments = s.segments if s.segments > 0 else min(_SEGMENTS, t.wide() - 1)
@@ -369,10 +456,15 @@ def _shot(t: Trial, c: Chosen, o: Observed, s: Settings, values: List[Float64], 
                 if len(grad) > 0:
                     a.give32(String("hess_rhs"), grad.copy(), [t.free])
                     a.give32(String("hess_held"), held.copy(), [t.free])
+                elif len(held) > 0:
+                    a.say(String("return_grad"), truth_value(True))
                 else:
                     a.say(String("return_jac"), truth_value(True))
             a.say(String("n_segments"), whole_value(segments))
             handle = a.call(String("integrate.multiple_shooting"))
+            _ = len(t.y)  # read through their addresses during the call
+            _ = len(t.sigma)
+            _ = len(t.held)
         finally:
             seen.close()
     finally:
@@ -387,21 +479,21 @@ struct PredictionFile(Movable):
     var session: SessionCalls
     var path: String
 
-    def __init__(out self, t: Trial, s: Settings, values: List[Float64], residuals: Bool) raises:
+    def __init__(out self, t: Trial, s: Settings, values: List[Float64], residuals: Bool, by: List[Float32]) raises:
         """`residuals`: what is predicted less what was observed, of the observations that were made; else every prediction, a row behind another. Both over
-        the errors. Captured at `values`."""
+        the errors. `by`, where it holds any: a number for each of them, and the program answers the sum of the products alone. Captured at `values`."""
         self.session = SessionCalls(False)
         var folder = String(getenv("TMPDIR", "/tmp"))
         if not folder.endswith("/"):
             folder += "/"
         self.path = folder + "mojolearn-named-" + String(Int(external_call["getpid", c_int]())) + "-" + String(self.session.state) + ".prog"
         try:
-            self._write(t, s, values, residuals)
+            self._write(t, s, values, residuals, by)
         except problem:
             self.close()
             raise problem^
 
-    def _write(mut self, t: Trial, s: Settings, values: List[Float64], residuals: Bool) raises:
+    def _write(mut self, t: Trial, s: Settings, values: List[Float64], residuals: Bool, by: List[Float32]) raises:
         ref c = self.session
         var given = c.tensor(_narrow(values), [t.free], False)
         var start = c.tensor(t.began, [t.n], False)
@@ -416,6 +508,8 @@ struct PredictionFile(Movable):
             for k in range(len(t.mass)):  # small-loop(a small matrix)
                 text += (", " if k > 0 else "") + json_float_text(t.mass[k])
             text += "], \"@dtype\": 0, \"@shape\": [" + String(t.n) + ", " + String(t.n) + "]}"
+        if len(t.back) > 0:
+            text += ", \"reset\": " + rule_objective("", record_text(t.back[0])) + ", \"reset_steps\": true"
         var solver = String("integrate.solve_ivp") if t.form == FORM_ODE else String("dae.solve_dae")
         var solved = c.function(solver, text + "}", [start, given]).at(String("y"))
         # what is observed at each time: the observed program at the rows (time, state, free numbers)
@@ -437,12 +531,14 @@ struct PredictionFile(Movable):
                     continue
                 places.append(at)
                 data.append(t.y[at])
-                weights.append(Float32(1) / t.sigma[at] if len(t.sigma) > 0 else Float32(1))
+                weights.append(Float32(1) / t.error(i, j))
         var made = c.picked(flat, 0, places)
         if residuals:
             made = c.two(ASK_SUB, made, c.tensor(data, [len(data)], False))
-        if len(t.sigma) > 0:
+        if t.weighed:
             made = c.two(ASK_MUL, made, c.tensor(weights, [len(weights)], False))
+        if len(by) > 0:
+            made = c.one(ASK_SUM, c.two(ASK_MUL, made, c.tensor(by, [len(by)], False)))
         c.capture(given, made)
         c.save(self.path)
 
@@ -459,50 +555,81 @@ struct PredictionFile(Movable):
 
 
 struct Slopes(Movable):
-    """What the model predicts at some numbers, and how that moves with them: both over the errors, a row an observation or a candidate, as the caller's y
-    lies, those that were not made too."""
+    """What the model predicts at some numbers, in the rows' units, and how that, over the errors, moves with them: a row an observation or a candidate, as the
+    caller's y lies, those that were not made too."""
 
     var seen: List[Float32]    # (rows times)
-    var jac: List[Float64]     # (rows times, free)
+    var squares: Float64       # the sum of the squared residuals over the errors
+    var jac: List[Float64]     # (rows times, free); none where `kept` has them
+    var kept: Int              # the answer of one evaluation of the segments, 0 for none, whose `jac` has a row for the time in front too, of zeros
     var count: Int
 
     def __init__(out self, t: Trial, c: Chosen, o: Observed, s: Settings, values: List[Float64]) raises:
         self.seen = List[Float32]()
+        self.squares = 0.0
         self.jac = List[Float64]()
+        self.kept = 0
         self.count = t.rows * (t.wide() - t.lead)
+        if t.shoots():
+            self.kept = _shot(t, c, o, s, values, False, List[Float32](), List[Float32]())
+            try:
+                self.seen = t.without_lead(_every[DType.float32](self.kept, String("y")), 1)
+                self.squares = 2.0 * Float64(_every[DType.float32](self.kept, String("cost"))[0])
+            except problem:
+                verify_c_result_free(self.kept)
+                raise problem^
+            return
         var handle = 0
         try:
-            if t.form == FORM_ODE:
-                handle = _shot(t, c, o, s, values, False, List[Float32](), List[Float32]())
-                self.jac = _wide(t.without_lead(_every[DType.float32](handle, String("jac")), t.free))
-                self.seen = t.without_lead(_every[DType.float32](handle, String("y")), 1)
-                if len(t.sigma) > 0:
-                    var errors = t.without_lead(t.sigma, 1)
-                    for k in range(self.count):  # admission: the observations
-                        self.seen[k] = self.seen[k] / errors[k]
-            else:
-                var file = PredictionFile(t, s, values, False)
+            var file = PredictionFile(t, s, values, False, List[Float32]())
+            try:
+                var func = file.objective()
                 try:
-                    var func = file.objective()
-                    try:
-                        var a = Ask()
-                        a.over(String("func"), func)
-                        a.say(String("gradient"), truth_value(True))
-                        a.give64(String("X"), values.copy(), [1, t.free])
-                        handle = a.call(String("sensitivity.evaluate"))
-                    finally:
-                        func.close()
+                    var a = Ask()
+                    a.over(String("func"), func)
+                    a.say(String("gradient"), truth_value(True))
+                    a.give64(String("X"), values.copy(), [1, t.free])
+                    handle = a.call(String("sensitivity.evaluate"))
                 finally:
-                    file.close()
-                self.jac = _every[DType.float64](handle, String("dYdX"))
-                self.seen = _narrow(_every[DType.float64](handle, String("Y")))
-                var y = t.without_lead(t.y, 1)
-                for k in range(self.count):  # admission: the observations
-                    if y[k] != y[k]:
-                        for e in range(t.free):  # small-loop(the free numbers)
-                            self.jac[k * t.free + e] = 0.0
+                    func.close()
+            finally:
+                file.close()
+            self.jac = _every[DType.float64](handle, String("dYdX"))
+            self.seen = _narrow(_every[DType.float64](handle, String("Y")))
         finally:
             verify_c_result_free(handle)
+        var k = 0
+        for i in range(t.rows):  # admission: the observations
+            for j in range(t.lead, t.wide()):  # admission: a row of them
+                var own = t.y[i * t.wide() + j]
+                var error = t.error(i, j)
+                if own == own:
+                    var apart = Float64(self.seen[k]) - Float64(own) / Float64(error)
+                    self.squares += apart * apart
+                else:
+                    for e in range(t.free):  # small-loop(the free numbers)
+                        self.jac[k * t.free + e] = 0.0
+                self.seen[k] = self.seen[k] * error
+                k += 1
+
+    def __deinit__(deinit self):
+        verify_c_result_free(self.kept)  # (never raises)
+
+    def derivatives(self, mut a: Ask, free: Int) raises:
+        """The derivatives as the array `jac` of a call, where they lie; this value is named again after it."""
+        if self.kept == 0:
+            a.give64(String("jac"), self.jac.copy(), [self.count, free])
+            return
+        var kept = result_at(self.kept)
+        ref made = kept[].arrays[result_field(kept, String("jac"))]
+        var on = made.on_device()
+        a.lend32(String("jac"), made.device_word(0) if on else Int(made.data.unsafe_ptr()), on, [made.count() // free, free])
+
+    def home(self, t: Trial) raises -> List[Float64]:
+        """(rows times, free) on the host."""
+        if self.kept == 0:
+            return self.jac.copy()
+        return _wide(t.without_lead(_every[DType.float32](self.kept, String("jac")), t.free))
 
 
 struct Surety(Movable):
@@ -531,7 +658,7 @@ struct Surety(Movable):
         self.rank = 0
         if len(self.fisher) == 0:
             var a = Ask()
-            a.give64(String("jac"), slopes.jac.copy(), [slopes.count, free])
+            slopes.derivatives(a, free)
             var handle = a.call(String("sensitivity.fisher_information"))
             try:
                 self.fisher = _every[DType.float64](handle, String("fisher"))
@@ -565,7 +692,7 @@ struct Surety(Movable):
             sizes.append(abs(values[j]) if values[j] != 0.0 else 1.0)
         var a = Ask()
         a.say(String("rtol"), real_value(s.rank_tol))
-        a.give64(String("jac"), slopes.jac.copy(), [slopes.count, free])
+        slopes.derivatives(a, free)
         a.give64(String("x_scale"), sizes^, [free])
         var handle = a.call(String("sensitivity.sensitivity_rank"))
         try:
@@ -635,12 +762,13 @@ struct Fitted(Movable):
                 handle = _shot(t, c, o, s, c.start, True, List[Float32](), List[Float32]())
                 self.values = _wide(_every[DType.float32](handle, String("args")))
             else:
-                var file = PredictionFile(t, s, c.start, True)
+                var file = PredictionFile(t, s, c.start, True, List[Float32]())
                 try:
                     var fun = file.objective()
                     try:
                         var a = Ask()
                         a.over(String("fun"), fun)
+                        a.say(String("x_scale"), text_value(String("jac")))  # (numbers of any size, as integrate.multiple_shooting scales them)
                         a.give32(String("x0"), _narrow(c.start), [t.free])
                         if s.most > 0:
                             a.say(String("max_nfev"), whole_value(s.most))
@@ -671,16 +799,7 @@ def deviation_of(t: Trial, slopes: Slopes, s: Settings) -> Float64:
     observations more than there are free numbers, as optimize.curve_fit has it; infinite where there are no more."""
     if s.absolute:
         return 1.0
-    var y = t.without_lead(t.y, 1)
-    var errors = t.without_lead(t.sigma, 1) if len(t.sigma) > 0 else List[Float32]()
-    var total = 0.0
-    var some = 0
-    for k in range(len(y)):  # admission: the observations
-        if y[k] == y[k]:
-            var apart = Float64(slopes.seen[k]) - Float64(y[k]) / (Float64(errors[k]) if len(errors) > 0 else 1.0)
-            total += apart * apart
-            some += 1
-    return schema_infinity() if some <= t.free else dsqrt64(total / Float64(some - t.free))
+    return schema_infinity() if t.some <= t.free else dsqrt64(slopes.squares / Float64(t.some - t.free))
 
 
 struct Examined(Movable):
@@ -701,7 +820,7 @@ struct Examined(Movable):
         self.verdict = List[String]()
         self.reason = List[String]()
         var handle = 0
-        var file = PredictionFile(t, s, values, True)
+        var file = PredictionFile(t, s, values, True, List[Float32]())
         try:
             var func = file.objective()
             try:
@@ -743,26 +862,185 @@ struct Examined(Movable):
 # ---------------------------------------------------------------- the gradient of a fit
 
 
-def fit_pulled(t: Trial, c: Chosen, o: Observed, s: Settings, values: List[Float64], grad: List[Float64], mut y_bar: List[Float32],
-               mut sigma_bar: List[Float32]) raises:
-    """The gradient, in the observations and their errors, of a number whose gradient in the fitted `values` is `grad`, by the implicit function theorem at
-    the fit: with H the cost's second derivative there, J the residuals' derivative r the residuals, and v = H^-1 grad, it is J v / sigma in y and
-    2 r J v / sigma in sigma (optimize/rules_shooting.mojo has the derivation). A number that ended on its bound stays there."""
-    var held = List[Float32](capacity=t.free)
-    for j in range(t.free):  # small-loop(the free numbers)
-        held.append(Float32(1) if values[j] <= c.lower[j] or values[j] >= c.upper[j] else Float32(0))
-    var handle = _shot(t, c, o, s, values, False, _narrow(grad), held)
+def _presses(room: Float64, push: Float64, curve: Float64, floor: Float64, size: Float64, mut missed: Bool) -> Bool:
+    """Whether a bound `room` away holds a number of this `size`: it is near, and a step of the number alone under the cost's `push` toward it would use half
+    the room or more (optimize/rules_solvers.mojo `_one_side`). `missed`: such a step crosses a bound that is not near."""
+    if room == schema_infinity():
+        return False
+    var crosses = push >= (-floor if room <= 0.0 else 0.5 * curve * room)
+    var near = room <= _ACTIVE * (1.0 + size)
+    missed = missed or (crosses and not near)
+    return crosses and near
+
+
+def _held(c: Chosen, values: List[Float64], gradient: List[Float64], curve: List[Float64], squares: Float64, where: String) raises -> List[Float32]:
+    """1 for each free number that a bound holds at the fit, else 0, from the cost's gradient there, the squared lengths of the residuals' derivatives
+    (`curve`) and the residuals' sum of squares. A search inside bounds ends beside one, not on it, so the number alone does not say. Refused where it is not
+    certain: the gradient then has two sides."""
+    var held = List[Float32](capacity=len(values))
+    var certain = True
+    for j in range(len(values)):  # small-loop(the free numbers)
+        var floor = _ACTIVE * dsqrt64(curve[j] * squares)
+        var missed = False
+        var low = _presses(values[j] - c.lower[j], gradient[j], curve[j], floor, abs(values[j]), missed)
+        var high = _presses(c.upper[j] - values[j], -gradient[j], curve[j], floor, abs(values[j]), missed)
+        certain = certain and not missed and not ((low or high) and abs(gradient[j]) <= floor)
+        held.append(Float32(1) if low or high else Float32(0))
+    if not certain:
+        raise Error("ValueError: " + where + ": a fitted number is on its bound and the cost does not press it there, or the fit did not converge: the solution "
+                    + "has no two-sided derivative")
+    return held^
+
+
+def _by_squares(t: Trial, c: Chosen, s: Settings, values: List[Float64], grad: List[Float64], mut along: List[Float32],
+                mut apart: List[Float32]) raises:
+    """Of a fit by optimize.least_squares: J v into `along` and r into `apart`, (rows, times), 0 where there is no observation (`fit_pulled`). H is J' J, by
+    sensitivity.fisher_information, and the second derivative of sum_k r_k residual_k with the numbers r standing still, which optimize.minimize answers at
+    its start: what is left of the residuals is never left out. H is scaled to a diagonal of ones, so that the sizes of the numbers decide nothing."""
+    var p = t.free
+    var left = List[Float32]()    # r and J, of the observations that were made
+    var jac = List[Float32]()
+    var handle = 0
+    var file = PredictionFile(t, s, values, True, List[Float32]())
     try:
-        var along = t.without_lead(_every[DType.float32](handle, String("jac_product")), 1)
-        var apart = t.without_lead(_every[DType.float32](handle, String("fun")), 1)
-        var errors = t.without_lead(t.sigma, 1) if len(t.sigma) > 0 else List[Float32]()
-        for k in range(len(along)):  # admission: the observations
-            var each = along[k] / errors[k] if len(errors) > 0 else along[k]
-            y_bar.append(each)
-            if len(errors) > 0:
-                sigma_bar.append(Float32(2) * apart[k] * each)
+        var fun = file.objective()
+        try:
+            var a = Ask()
+            a.over(String("fun"), fun)
+            a.say(String("max_nfev"), whole_value(1))
+            a.give32(String("x0"), _narrow(values), [p])
+            handle = a.call(String("optimize.least_squares"))
+        finally:
+            fun.close()
+        left = _every[DType.float32](handle, String("fun"))
+        jac = _every[DType.float32](handle, String("jac"))
+    finally:
+        file.close()
+        verify_c_result_free(handle)
+    var rows = len(left)
+    handle = 0
+    var system = List[Float64]()
+    try:
+        var b = Ask()
+        b.give32(String("jac"), jac.copy(), [rows, p])
+        handle = b.call(String("sensitivity.fisher_information"))
+        system = _every[DType.float64](handle, String("fisher"))
     finally:
         verify_c_result_free(handle)
+    handle = 0
+    var bends = List[Float32]()
+    var gradient = List[Float64]()
+    var weighed = PredictionFile(t, s, values, True, left)
+    try:
+        var whole = weighed.objective()
+        try:
+            var d = Ask()
+            d.over(String("fun"), whole)
+            d.say(String("method"), text_value(String("trust-exact")))
+            d.say(String("tol"), real_value(1e30))  # (met at the start: no step is made)
+            d.give32(String("x0"), _narrow(values), [p])
+            handle = d.call(String("optimize.minimize"))
+        finally:
+            whole.close()
+        bends = _every[DType.float32](handle, String("hess"))
+        gradient = _wide(_every[DType.float32](handle, String("jac")))
+    finally:
+        weighed.close()
+        verify_c_result_free(handle)
+    var curve = List[Float64](capacity=p)
+    for j in range(p):  # small-loop(the free numbers)
+        curve.append(system[j * p + j])
+    var held = List[Float32](length=p, fill=Float32(0))
+    if c.bounded():
+        var squares = 0.0
+        for k in range(rows):  # admission: the observations
+            squares += Float64(left[k]) * Float64(left[k])
+        held = _held(c, values, gradient, curve, squares, t.where)
+    var sizes = List[Float64](capacity=p)
+    for j in range(p):  # small-loop(the free numbers)
+        var own = system[j * p + j] + Float64(bends[j * p + j])
+        if held[j] == Float32(0) and not (own > 0.0):
+            raise _undetermined(t.where)
+        sizes.append(dsqrt64(own) if held[j] == Float32(0) else 1.0)
+    var scaled = List[Float32](capacity=p * p)
+    var right = List[Float32](capacity=p)
+    for i in range(p):  # small-loop(the free numbers)
+        right.append(Float32(grad[i] / sizes[i]) if held[i] == Float32(0) else Float32(0))
+        for j in range(p):  # small-loop(as above)
+            if held[i] != Float32(0) or held[j] != Float32(0):
+                scaled.append(Float32(1) if i == j else Float32(0))
+            else:
+                scaled.append(Float32((system[i * p + j] + Float64(bends[i * p + j])) / (sizes[i] * sizes[j])))
+    handle = 0
+    var v = List[Float32]()
+    try:
+        var e = Ask()
+        e.give32(String("a"), scaled^, [p, p])
+        e.give32(String("b"), right^, [p])
+        handle = e.call(String("linalg.solve"))
+        v = _every[DType.float32](handle, String("x"))
+    except:  # (a matrix without an inverse)
+        verify_c_result_free(handle)
+        raise _undetermined(t.where)
+    verify_c_result_free(handle)
+    for j in range(p):  # small-loop(the free numbers)
+        v[j] = Float32(Float64(v[j]) / sizes[j])
+    var q = SessionCalls(False)
+    var product = List[Float32]()
+    try:
+        product = q.numbers(q.two("matmul", q.tensor(jac, [rows, p], False), q.tensor(v, [p, 1], False)))
+    finally:
+        q.close()
+    var next = 0
+    for i in range(t.rows):  # admission: the observations
+        for j in range(t.lead, t.wide()):  # admission: a row of them
+            var own = t.y[i * t.wide() + j]
+            along.append(product[next] if own == own else Float32(0))
+            apart.append(left[next] if own == own else Float32(0))
+            next += 1 if own == own else 0
+
+
+def _undetermined(where: String) -> Error:
+    return Error("ValueError: " + where + ": the cost's second derivative at the fit has no inverse: the observations do not determine every number that was fitted")
+
+
+def fit_pulled(t: Trial, c: Chosen, o: Observed, s: Settings, shooting: Bool, values: List[Float64], grad: List[Float64], mut y_bar: List[Float32],
+               mut sigma_bar: List[Float32]) raises:
+    """The gradient, in the observations and their errors, of a number whose gradient in the fitted `values` is `grad`, by the implicit function theorem at
+    the fit: with H the cost's second derivative there, J the residuals' derivative, r the residuals, and v = H^-1 grad, it is J v / sigma in y and
+    2 r J v / sigma in sigma (optimize/rules_shooting.mojo has the derivation). A number that a bound holds stays there."""
+    var along = List[Float32]()
+    var apart = List[Float32]()
+    if shooting:
+        var held = List[Float32](length=t.free, fill=Float32(0))
+        if c.bounded():
+            var judged = _shot(t, c, o, s, values, False, List[Float32](), held)
+            try:
+                var curve = _wide(_every[DType.float32](judged, String("jac_norms")))
+                for j in range(t.free):  # small-loop(the free numbers)
+                    curve[j] *= curve[j]
+                var squares = 2.0 * Float64(_every[DType.float32](judged, String("cost"))[0])
+                held = _held(c, values, _wide(_every[DType.float32](judged, String("grad"))), curve, squares, t.where)
+            finally:
+                verify_c_result_free(judged)
+        var handle = _shot(t, c, o, s, values, False, _narrow(grad), held)
+        try:
+            along = t.without_lead(_every[DType.float32](handle, String("jac_product")), 1)
+            apart = t.without_lead(_every[DType.float32](handle, String("fun")), 1)
+        finally:
+            verify_c_result_free(handle)
+    else:
+        _by_squares(t, c, s, values, grad, along, apart)
+    var k = 0
+    for i in range(t.rows):  # admission: the observations
+        for j in range(t.lead, t.wide()):  # admission: a row of them
+            if not (abs(along[k]) < Float32(schema_infinity())):
+                raise _undetermined(t.where)
+            var each = along[k] / t.error(i, j)
+            y_bar.append(each)
+            if t.weighed:
+                sigma_bar.append(Float32(2) * apart[k] * each)
+            k += 1
 
 
 # ---------------------------------------------------------------- a design
@@ -799,11 +1077,11 @@ def design_selected(t: Trial, slopes: Slopes, k: Int, criterion: String, apart: 
     a.say(String("replace"), truth_value(replace))
     a.say(String("maxiter"), whole_value(maxiter))
     if apart:
-        a.give64(String("jac"), slopes.jac.copy(), [slopes.count, t.free])
+        a.give64(String("jac"), slopes.home(t), [slopes.count, t.free])
     else:
         a.say(String("axis"), whole_value(2))
         a.say(String("candidate_axis"), whole_value(1))
-        a.give64(String("jac"), slopes.jac.copy(), [t.rows, times, t.free])
+        a.give64(String("jac"), slopes.home(t), [t.rows, times, t.free])
     if len(prior) > 0:
         a.give64(String("prior"), prior.copy(), [t.free, t.free])
     var handle = a.call(String("sensitivity.design.select"))
@@ -829,7 +1107,7 @@ def design_informed(t: Trial, s: Settings, values: List[Float64], samples: List[
     var count = len(samples) // t.free
     var times = t.wide() - t.lead
     var candidates = t.rows * times if apart else times
-    var file = PredictionFile(t, s, values, False)
+    var file = PredictionFile(t, s, values, False, List[Float32]())
     try:
         ref c = file.session
         var drawn = c.tensor(_narrow(samples), [count, t.free], False)
