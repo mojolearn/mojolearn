@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -516,3 +516,3 @@
+             return
+-        var last = self.sweep.at(self.sweep.x, t.steps - 1, t.n)
++        var last = self._background(cycle)  # SABOTAGE (s19-cycle-forgets)
+         if self.sweep.move.given():

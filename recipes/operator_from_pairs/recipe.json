@@ -1,0 +1,8 @@
+{
+  "title": "Learn an operator from pairs of functions with a Fourier neural operator, FNO",
+  "keywords": ["fno", "fourier neural operator", "neural operator", "operator learning", "surrogate", "pairs", "pde", "scientific machine learning"],
+  "operations": ["nn.FNO", "nn.Sequential", "nn.MSELoss", "optim.Adam"],
+  "device": "any",
+  "expects": "the solution u of u - u'' = a for functions a it has not seen, with a fifth of their size as the largest error",
+  "languages": ["python"]
+}

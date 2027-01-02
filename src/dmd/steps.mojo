@@ -197,7 +197,7 @@ def dm_rank(values: List[Float32], svd_rank: Float64, rows: Int, cols: Int, who:
         raise dm_refused(who, "svd_rank is 0 (the optimal threshold), a part of the energy between 0 and 1, a whole number of modes, or "
             + "-1 (all of them); got " + String(svd_rank))
     var sound = 0
-    var least = Float64(values[0]) * Float64(GE_EPS) * Float64(max(rows, cols))
+    var least = Float64(values[0]) * dm_floor(rows, cols)
     while sound < count and Float64(values[sound]) > least:  # small-loop(the singular values)
         sound += 1
     if sound == 0:
@@ -333,7 +333,7 @@ def dm_least[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, modes: KitPair, x: KitP
     var most = f.values[0]
     if most == Float32(0.0):
         return KitPair(kit.zeros(kit.c(modes.re), kit.c(x.re)), -1)
-    var least = Float64(most) * Float64(GE_EPS) * Float64(max(kit.r(modes.re), kit.c(modes.re)))
+    var least = Float64(most) * dm_floor(kit.r(modes.re), kit.c(modes.re))
     var k = 0
     while k < len(f.values) and Float64(f.values[k]) > least:  # small-loop(the singular values)
         k += 1
@@ -482,3 +482,13 @@ def _polished(mut kit: LinKit, form: DmOptimal, kept: List[Float32], who: String
         made[2 * Int(places[k])] = words[2 * k]
         made[2 * Int(places[k]) + 1] = words[2 * k + 1]
     return made^
+
+
+def dm_floor(rows: Int, cols: Int) -> Float64:
+    """What float32's rounding leaves of the largest singular value of a rows x cols matrix in the place of a 0, as a part of it: as many
+    roundings as the matrix is long, LAPACK's and NumPy's line, where it is short. That line counts every rounding of a sum as falling one way:
+    of a million rows it would take 12 percent of the largest for a 0. They fall both ways and add up as the root of their count (Higham and
+    Mary 2019), here with a margin of 8, and no fewer than the short side's: 0.1 percent of a million rows. Up to 64 rows and columns the two
+    lines are one."""
+    var long = Float64(max(rows, cols))
+    return Float64(GE_EPS) * min(long, max(Float64(min(rows, cols)), 8.0 * dsqrt64(long)))

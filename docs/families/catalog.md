@@ -96,5 +96,9 @@ An operation scores, for each word of the question, 10 when its own name has the
 for its keywords, else 1 for its summary; a word is a run of letters and digits, letter case apart. The highest first, equal ones by
 path. A facet the generator adds is a filter at once, by its name in `facets`.
 
+A word is matched whole, so what an operation is looked for by is said in its schema row's `keywords`: of an estimator, of a function,
+and of an object of a function file (`PINN`, `EquationSystem`), whose row is its own line of the index. State the words of the problem
+(`bouncing-ball`, `calibration`), not of the method's name, which the path has; a hyphen cuts a keyword into words that are each found.
+
 The index and the facets are read once a process and kept (a named directory's, each time). A question goes once
 through about a megabyte on one core.

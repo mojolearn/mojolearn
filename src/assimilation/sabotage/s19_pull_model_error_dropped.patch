@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -623,3 +623,3 @@
+             var step = t.starts[k] * t.windows * t.n
+-            table.run(c, self.t_sum_q, sa=step, sb=step)
++            table.run(c, -1, sa=step, sb=step)  # SABOTAGE (s19-pull-model-error-dropped)
+         if t.size == 0:

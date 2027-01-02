@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -396,3 +396,3 @@
+             c.load(g.distances, t.distances.address, t.n * t.n, True, t.distances.there)
+-            c.run[EC_TAPER](t.n * t.n, 0, 0, 30, QuadArgs(g.distances, K_RADIUS, g.taper, g.taper_root))
++            c.run[EC_TAPER](t.n * t.n, 0, 0, 30, QuadArgs(g.distances, K_RADIUS, g.taper_root, g.taper))  # SABOTAGE (s19-taper-root-for-taper)
+             self.roots.of_covariance[C, 1](c, g.taper, t.n, g.taper_root, K_ONE, False, String("the taper of localization_distances"), t.where)
