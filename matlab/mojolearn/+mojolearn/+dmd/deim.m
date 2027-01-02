@@ -2,8 +2,9 @@ function varargout = deim(varargin)
 %DEIM  The discrete empirical interpolation method: the rows at which a nonlinear term is sampled, as many as its basis U has columns, and the matrix that makes the whole term of its samples: interpolator @ f[indices] is the vector of U's span that agrees with f at those rows. A Galerkin projection leaves a nonlinear term as large as the full model; with U, the basis of snapshots of the term (pod of them), only these rows are evaluated: reduced_program takes indices and pod_project(interpolator, test_basis). 'deim' chooses the rows one after another, each where the next column is interpolated worst (Chaturantabut and Sorensen 2010); 'qdeim' by the pivoted QR factorization of U' (Drmac and Gugercin 2016), whose error bound is smaller and whose rows do not depend on a rotation of U. Returns indices (K,), in the order they are chosen, and interpolator (M, K) = U (U[indices])^-1, which carries gradients to U. The indices are read on the host. Raises ValueError where the columns depend on each other or are more than the rows. Example: U = [[1, 0], [0.5, 1], [0, 0.5]] gives indices = [0, 1] and interpolator = [[1, 0], [0, 1], [-0.25, 0.5]].
 %   [indices, interpolator] = mojolearn.dmd.deim(U, method, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     U: an array (F32). The basis of the nonlinear term, (M, K).
+%     U: an array (F32/F64). The basis of the nonlinear term, (M, K).
 %     method: How the rows are chosen: 'deim' or 'qdeim' (str, default "deim").
+%     dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: indices, interpolator
 %     indices: The rows, (K,), in the order they are chosen.

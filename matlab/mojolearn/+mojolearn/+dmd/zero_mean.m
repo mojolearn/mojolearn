@@ -1,8 +1,9 @@
 function varargout = zero_mean(varargin)
-%ZERO_MEAN  Snapshots less their mean over time, and that mean: what PyDMD's zero_mean_preprocessing does to the snapshots before a fit. Fit the first answer and add the second to a forecast. Without the mean a fit spends no mode on it, but a mean that is itself a mode of eigenvalue 1 is found better by leaving it in. Returns snapshots (M, N) and mean (M,), float32 or complex64. They carry gradients to X. Example: X = [[1, 3], [4, 4]] gives [[-1, 1], [0, 0]] and [2, 4].
+%ZERO_MEAN  Snapshots less their mean over time, and that mean: what PyDMD's zero_mean_preprocessing does to the snapshots before a fit. Fit the first answer and add the second to a forecast. Without the mean a fit spends no mode on it, but a mean that is itself a mode of eigenvalue 1 is found better by leaving it in. Returns snapshots (M, N) and mean (M,), of dtype's precision and complex for a complex X. They carry gradients to X. Example: X = [[1, 3], [4, 4]] gives [[-1, 1], [0, 0]] and [2, 4].
 %   [snapshots, mean] = mojolearn.dmd.zero_mean(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32/C64). The snapshots (M, N), real or complex, a column a time, one step apart.
+%     X: an array (F32/F64/C64/C128). The snapshots (M, N), real or complex, a column a time, one step apart.
+%     dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: snapshots, mean
 %     snapshots: X less its mean, (M, N).

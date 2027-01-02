@@ -1,10 +1,11 @@
 function varargout = compute_tlsq(varargin)
-%COMPUTE_TLSQ  The total least squares projection of two sets of snapshots (pydmd.utils.compute_tlsq): X P and Y P, P the projection on the tlsq_rank leading right singular vectors of X above Y, so that noise in both is cut alike. tlsq_rank = 0 answers them as they are. They carry gradients to X and Y. The results are float32, or complex64 when an array is complex. Raises ValueError when the two have different numbers of columns. Example: X = [[3, 0]] and Y = [[0, 1]] with tlsq_rank = 1 give [[3, 0]] and [[0, 0]].
+%COMPUTE_TLSQ  The total least squares projection of two sets of snapshots (pydmd.utils.compute_tlsq): X P and Y P, P the projection on the tlsq_rank leading right singular vectors of X above Y, so that noise in both is cut alike. tlsq_rank = 0 answers them as they are. They carry gradients to X and Y. The results are of dtype's precision, complex when an array is. Raises ValueError when the two have different numbers of columns. Example: X = [[3, 0]] and Y = [[0, 1]] with tlsq_rank = 1 give [[3, 0]] and [[0, 0]].
 %   [X, Y] = mojolearn.dmd.compute_tlsq(X, Y, tlsq_rank, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32/C64). The snapshots (M, N), real or complex, a column a time, one step apart.
-%     Y: an array (F32/C64). The other snapshots, with as many columns.
+%     X: an array (F32/F64/C64/C128). The snapshots (M, N), real or complex, a column a time, one step apart.
+%     Y: an array (F32/F64/C64/C128). The other snapshots, with as many columns.
 %     tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection (int, default 0).
+%     dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: X, Y
 %     X: X projected.

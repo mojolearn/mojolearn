@@ -1,13 +1,14 @@
 function varargout = path_evaluate_vjp(varargin)
-%PATH_EVALUATE_VJP  The gradient of a number in a path's coefficients, given its gradient in the values path_evaluate answers: the transpose of the evaluation, float32. The arguments are path_evaluate's with grad_values, of the shape of its answer. Example: for a linear path of two rows, times 0.25 and grad_values [1] it is [[0.75], [0.25]].
+%PATH_EVALUATE_VJP  The gradient of a number in a path's coefficients, given its gradient in the values path_evaluate answers: the transpose of the evaluation, in float32 or with dtype='float64' in float64. The arguments are path_evaluate's with grad_values, of the shape of its answer. Example: for a linear path of two rows, times 0.25 and grad_values [1] it is [[0.75], [0.25]].
 %   [grad_X] = mojolearn.cde.path_evaluate_vjp(X, times, grad_values, grid_points, interpolation, nu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32). The path, as its coefficients: (..., length - 1, 4 channels) for interpolation='cubic', (..., length, channels) for 'linear'.
+%     X: an array (F32/F64). The path, as its coefficients: (..., length - 1, 4 channels) for interpolation='cubic', (..., length, channels) for 'linear'.
 %     times: an array (F64). The times asked for, a number or (times,), in any order; one outside the knots is read on the first or the last piece. They are numbers of the call: a tensor given for them is read on the host, where each is given its piece.
-%     grad_values: an array (F32). The gradient in path_evaluate's answer, of its shape.
+%     grad_values: an array (F32/F64). The gradient in path_evaluate's answer, of its shape.
 %     grid_points: an array (F64), optional. The path's knots, (length,), strictly increasing: the t its coefficients were made with; None is 0, 1, 2 and so on. They are numbers of the call: a tensor given for them is read on the host, where they decide the piece a time lies in.
 %     interpolation: What the coefficients are of: 'cubic' for natural_cubic_coeffs and hermite_cubic_coefficients_with_backward_differences, 'linear' for linear_interpolation_coeffs and logsig_windows (str, default "cubic").
 %     nu: 0 for the path's value, 1 for its derivative in time. The derivative of a linear path at a knot is that of the piece after it (int, default 0).
+%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_X

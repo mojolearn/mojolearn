@@ -1,6 +1,6 @@
 function o = BOPDMD(varargin)
 %BOPDMD  Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472].
-%   s = mojolearn.dmd.BOPDMD(svd_rank, compute_A, use_proj, init_alpha, proj_basis, num_trials, trial_size, eig_sort, eig_constraints, mode_prox, remove_bad_bags, bag_warning, bag_maxfail, varpro_opts_dict, real_eig_limit, varpro_flag, init_lambda, maxiter, tol, eps_stall, device, Name, Value, ...)
+%   s = mojolearn.dmd.BOPDMD(svd_rank, compute_A, use_proj, init_alpha, proj_basis, num_trials, trial_size, eig_sort, eig_constraints, mode_prox, remove_bad_bags, bag_warning, bag_maxfail, varpro_opts_dict, real_eig_limit, varpro_flag, init_lambda, maxiter, tol, eps_stall, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X, t) is another BOPDMD
 %   s.reconstructed_data()

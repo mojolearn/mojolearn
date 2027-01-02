@@ -1,17 +1,18 @@
 function varargout = lattice_boltzmann_vjp(varargin)
-%LATTICE_BOLTZMANN_VJP  The gradient of a number in the velocity at the start, the viscosity, the forcing and the density at the start, given its gradients in lattice_boltzmann's answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are lattice_boltzmann's with grad_velocity, grad_density or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_density0), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_density0 without density0.
+%LATTICE_BOLTZMANN_VJP  The gradient of a number in the velocity at the start, the viscosity, the forcing and the density at the start, given its gradients in lattice_boltzmann's answers: the vector-Jacobian product of the steps, float32 or with dtype='float64' float64, exact for the scheme. The arguments are lattice_boltzmann's with grad_velocity, grad_density or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_density0), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_density0 without density0.
 %   [grad_velocity0, grad_viscosity, grad_forcing, grad_density0] = mojolearn.pde.lattice_boltzmann_vjp(velocity0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     velocity0: an array (F32). lattice_boltzmann's velocity0, (..., 2, ny, nx).
-%     viscosity: an array (F32). The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
-%     grad_velocity: an array (F32), optional. The gradient in the velocity answered, its shape; None is 0.
-%     grad_density: an array (F32), optional. The gradient in the density answered, its shape; None is 0.
-%     forcing: an array (F32), optional. lattice_boltzmann's forcing, (2, ny, nx) or of velocity0's shape.
-%     density0: an array (F32), optional. lattice_boltzmann's density0, (..., ny, nx).
+%     velocity0: an array (F32/F64/I32/I64). lattice_boltzmann's velocity0, (..., 2, ny, nx).
+%     viscosity: an array (F32/F64/I32/I64). The kinematic viscosity, >= 0: one number, or one for each member, of the batch's shape.
+%     grad_velocity: an array (F32/F64/I32/I64), optional. The gradient in the velocity answered, its shape; None is 0.
+%     grad_density: an array (F32/F64/I32/I64), optional. The gradient in the density answered, its shape; None is 0.
+%     forcing: an array (F32/F64/I32/I64), optional. lattice_boltzmann's forcing, (2, ny, nx) or of velocity0's shape.
+%     density0: an array (F32/F64/I32/I64), optional. lattice_boltzmann's density0, (..., ny, nx).
 %     steps: The number of time steps, >= 0 (int, required).
 %     boundary: 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis (str, default "walls").
 %     checkpoint_every: How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value (int|None, default null).
 %     with_grad_viscosity: Also answer the gradient in the viscosity (bool, default true).
+%     dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_velocity0, grad_viscosity, grad_forcing, grad_density0
 %     grad_velocity0: The gradient in velocity0, its shape.

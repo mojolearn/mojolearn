@@ -2,10 +2,10 @@ function varargout = wave_backward(varargin)
 %WAVE_BACKWARD  The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).
 %   [u0_grad, v0_grad, rate_grad, bc_value_grad] = mojolearn.pde.wave_backward(u0, grad, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     u0: an array (F32). The field at the start, as the forward took it.
-%     grad: an array (F32). The gradient of a number with respect to the forward's answer, in the shape of u0.
-%     v0: an array (F32), optional. The field's rate of change at the start, as the forward took it; None is 0.
-%     coefficient: an array (F32), optional. The coefficient field, as the forward took it; None is 1 everywhere.
+%     u0: an array (F32/F64). The field at the start, as the forward took it.
+%     grad: an array (F32/F64). The gradient of a number with respect to the forward's answer, in the shape of u0.
+%     v0: an array (F32/F64), optional. The field's rate of change at the start, as the forward took it; None is 0.
+%     coefficient: an array (F32/F64), optional. The coefficient field, as the forward took it; None is 1 everywhere.
 %     speed: The wave speed, finite and >= 0 (float, required).
 %     dt: The time step, finite and > 0 (float, required).
 %     steps: The number of time steps, >= 0 (int, required).
@@ -14,9 +14,10 @@ function varargout = wave_backward(varargin)
 %     bc_value: The Dirichlet value, finite (float, default 0.0).
 %     checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value (int|None, default null).
 %     u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value (bool, default false).
+%     dtype: The precision of the forward's steps, of their transposes and of the gradients, as the forward's: None is 'float32'; 'float64' gives the same bits on every device (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: u0_grad, v0_grad, rate_grad, bc_value_grad
-%     u0_grad: The gradient in u0, its shape.
+%     u0_grad: The gradient in u0, its shape, float32, or float64 with dtype='float64' as rate_grad is.
 %     v0_grad: The gradient in v0, the shape of u0 (at v0 = 0 where none was given).
 %     rate_grad: The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of each axis at each point: one field of u0's shape for each axis.
 %     bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').

@@ -2,9 +2,9 @@ function varargout = heat_backward(varargin)
 %HEAT_BACKWARD  The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).
 %   [u0_grad, rate_grad, bc_value_grad] = mojolearn.pde.heat_backward(u0, grad, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     u0: an array (F32). The field at the start, as the forward took it.
-%     grad: an array (F32). The gradient of a number with respect to the forward's answer, in the shape of u0.
-%     coefficient: an array (F32), optional. The coefficient field, as the forward took it; None is 1 everywhere.
+%     u0: an array (F32/F64). The field at the start, as the forward took it.
+%     grad: an array (F32/F64). The gradient of a number with respect to the forward's answer, in the shape of u0.
+%     coefficient: an array (F32/F64), optional. The coefficient field, as the forward took it; None is 1 everywhere.
 %     diffusivity: The diffusivity, finite and >= 0 (float, required).
 %     dt: The time step, finite and > 0 (float, required).
 %     steps: The number of time steps, >= 0 (int, required).
@@ -15,9 +15,10 @@ function varargout = heat_backward(varargin)
 %     iterations: The implicit methods' iterations per step, >= 1 (int, default 20).
 %     checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value (int|None, default null).
 %     u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value (bool, default false).
+%     dtype: The precision of the forward's steps, of their transposes and of the gradients, as the forward's: None is 'float32'; 'float64' gives the same bits on every device (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: u0_grad, rate_grad, bc_value_grad
-%     u0_grad: The gradient in u0, its shape.
+%     u0_grad: The gradient in u0, its shape, float32, or float64 with dtype='float64' as rate_grad is.
 %     rate_grad: The gradient in the rate diffusivity * coefficient * dt / dx**2 of each axis at each point: one field of u0's shape for each axis. The gradient in the diffusivity is the sum of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 * diffusivity * rate_grad, summed over the axes.
 %     bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
 %

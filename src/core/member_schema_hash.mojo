@@ -5,4 +5,4 @@ the verify's own modules. It moves with every edit of every family's schema, so 
 state carries the words of its own classes (core/saved_class_words.mojo), and a reader of the library's word asks at
 run time (core/package_version_read.mojo)."""
 
-comptime SCHEMA_HASH = 1090757294549835226
+comptime SCHEMA_HASH = 965084782912537296

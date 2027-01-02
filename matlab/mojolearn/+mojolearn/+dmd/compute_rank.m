@@ -1,9 +1,10 @@
 function varargout = compute_rank(varargin)
-%COMPUTE_RANK  The number of modes a fit takes of snapshots for an svd_rank (pydmd.utils.compute_rank): for 0 the singular values above omega(M / N) times their median, the optimal hard threshold of Gavish and Donoho (2014) for noise of an unknown size, one at least; between 0 and 1 the fewest that hold that part of the sum of squares; a whole number itself, up to what there is; -1 all. A singular value at float32's rounding of the largest is not counted. Example: X = [[3, 0], [0, 4]] with svd_rank = 0.6 is 1: 16 of 25 is 0.64.
+%COMPUTE_RANK  The number of modes a fit takes of snapshots for an svd_rank (pydmd.utils.compute_rank): for 0 the singular values above omega(M / N) times their median, the optimal hard threshold of Gavish and Donoho (2014) for noise of an unknown size, one at least; between 0 and 1 the fewest that hold that part of the sum of squares; a whole number itself, up to what there is; -1 all. A singular value at dtype's rounding of the largest is not counted. Example: X = [[3, 0], [0, 4]] with svd_rank = 0.6 is 1: 16 of 25 is 0.64.
 %   [rank] = mojolearn.dmd.compute_rank(X, svd_rank, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32/C64). The snapshots (M, N), real or complex, a column a time, one step apart.
-%     svd_rank: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted (float|int, default 0).
+%     X: an array (F32/F64/C64/C128). The snapshots (M, N), real or complex, a column a time, one step apart.
+%     svd_rank: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted (float|int, default 0).
+%     dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: rank
 %     rank: The number.

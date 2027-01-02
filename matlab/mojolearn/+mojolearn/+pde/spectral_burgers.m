@@ -7,7 +7,7 @@ function varargout = spectral_burgers(varargin)
 %     dt: The time step, > 0 (float, required).
 %     steps: The number of time steps, >= 0 (int, required).
 %     length: The period, > 0 (float, default 6.283185307179586).
-%     dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
+%     dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradient is float64 where the fields are float64 tensors; of float32 tensors it has none (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: u
 %     u: The field after the steps.

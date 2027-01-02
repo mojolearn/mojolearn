@@ -6,10 +6,10 @@ function varargout = permutation_test_score(varargin)
 %     y: an array (labels). Targets.
 %     groups: an array (F32/F64/I32/I64), optional. Permute y only within each group; also passed to the splitter.
 %     estimator: An unfitted estimator, by its state handle (estimator, required).
-%     cv: As in check_cv (int|estimator|None, default null).
+%     cv: As in check_cv. A splitter that shuffles and has no random_state of its own makes new folds at each call; give it a seed for the same scores every time (int|estimator|None, default null).
 %     n_permutations: Number of permutations (int, default 100).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
-%     random_state: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).
+%     random_state: The permutations' seed (Mojolearn's counter-based generator), 0 by default. None is the fixed seed 0 too: the permutations are the same on every call, where scikit-learn's None draws new ones; pass an int of your own for different permutations. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     scoring: None, one scorer name, or a make_scorer specification (str|estimator|None, default null).
 %     params: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'; a permuted target keeps the rows' weights. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (dict|None, default null).

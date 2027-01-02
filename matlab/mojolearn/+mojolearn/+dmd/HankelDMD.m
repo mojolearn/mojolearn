@@ -1,6 +1,6 @@
 function o = HankelDMD(varargin)
 %HANKELDMD  Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]].
-%   s = mojolearn.dmd.HankelDMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, tikhonov_regularization, t0, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.HankelDMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, tikhonov_regularization, t0, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X) is another HankelDMD
 %   s.reconstructed_data()

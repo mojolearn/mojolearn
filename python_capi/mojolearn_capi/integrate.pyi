@@ -16,12 +16,14 @@ from .datasets import SparseMatrix as SparseMatrix
 __all__ = [
     'BDF',
     'BVPResult',
+    'ConservedQuantities',
     'CubatureResult',
     'DOP853',
     'DenseOutput',
     'EquationModel',
     'EquationSystem',
     'IntegrationWarning',
+    'InvariantDrift',
     'LSODA',
     'LsodaDenseOutput',
     'NsumResult',
@@ -35,6 +37,10 @@ __all__ = [
     'ShootingResult',
     'SparseMatrix',
     'StiffDenseOutput',
+    'SystemDesign',
+    'SystemDimensions',
+    'SystemFit',
+    'SystemIdentifiability',
     'SystemStructure',
     'TanhSinhResult',
     'UniversalDE',
@@ -47,6 +53,8 @@ __all__ = [
     'dblquad',
     'fixed_quad',
     'forward_sensitivity',
+    'invariant_drift',
+    'invariant_drift_vjp',
     'lebedev_rule',
     'multiple_shooting',
     'newton_cotes',
@@ -62,6 +70,7 @@ __all__ = [
     'solve_bvp',
     'solve_ivp',
     'solve_ivp_vjp',
+    'system_fit_vjp',
     'tanhsinh',
     'tplquad',
     'trapezoid',
@@ -120,13 +129,19 @@ class EquationModel(_FittedObject):
     args_scale: NDArray
     observed_scale: NDArray
     mass: NDArray
-    def __init__(self, system: ArrayLike, *, simplify: bool = ..., index_reduction: Literal["dummy_derivatives", "stabilization", "projection"] = ..., alpha: Float = ..., beta: Float = ..., fixed: Sequence[str] | None = ..., initial_names: Sequence[str] | None = ..., initial: ArrayLike | None = ..., t0: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def to_program(self, part: Literal["equations", "observed", "projection", "selection"] = ..., path: str | PathLike[str] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+    def __init__(self, system: ArrayLike, *, simplify: bool = ..., index_reduction: Literal["dummy_derivatives", "stabilization", "projection"] = ..., alpha: Float = ..., beta: Float = ..., fixed: Sequence[str] | None = ..., initial_names: Sequence[str] | None = ..., initial: ArrayLike | None = ..., t0: Float = ..., conserved: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def to_program(self, part: Literal["equations", "observed", "projection", "selection", "conserved"] = ..., path: str | PathLike[str] | None = ..., free: Sequence[str] | None = ..., fixed: Sequence[str] | None = ..., fixed_values: ArrayLike | None = ..., observed: Sequence[str] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
         """The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it."""
+    def fit(self, t: ArrayLike, y: ArrayLike, observed: Sequence[str] | None = ..., free: Sequence[str] | None = ..., start: ArrayLike | None = ..., lower: ArrayLike | None = ..., upper: ArrayLike | None = ..., fixed: Sequence[str] | None = ..., fixed_values: ArrayLike | None = ..., sigma: ArrayLike | None = ..., t0: Float = ..., estimator: Literal["multiple_shooting", "least_squares"] | None = ..., n_segments: Int | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] | None = ..., rtol: Float = ..., atol: Float = ..., max_nfev: Int | None = ..., absolute_sigma: bool = ..., identifiability: bool = ..., num: Int = ..., reach: Float | None = ..., conf_level: Float = ..., rank_tol: Float = ...) -> SystemFit:
+        """The numbers of a compiled system fitted by their names to observations of it, what EquationModel.fit(t, y, observed) does."""
+    def identifiability(self, t: ArrayLike, y: ArrayLike, observed: Sequence[str] | None = ..., free: Sequence[str] | None = ..., values: ArrayLike | None = ..., lower: ArrayLike | None = ..., upper: ArrayLike | None = ..., fixed: Sequence[str] | None = ..., fixed_values: ArrayLike | None = ..., sigma: ArrayLike | None = ..., t0: Float = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] | None = ..., rtol: Float = ..., atol: Float = ..., absolute_sigma: bool = ..., profile: bool = ..., num: Int = ..., reach: Float | None = ..., conf_level: Float = ..., maxiter: Int = ..., rank_tol: Float = ...) -> SystemIdentifiability:
+        """Whether observations determine the numbers of a compiled system, by name, what EquationModel.identifiability(t, y, observed, free, values=...) answers; ask it at a fit, with the fit's values."""
+    def design(self, t: ArrayLike, k: Int, observed: Sequence[str] | None = ..., free: Sequence[str] | None = ..., values: ArrayLike | None = ..., criterion: Literal["D", "A", "E", "information_gain"] = ..., separate: bool = ..., replace: bool = ..., prior: ArrayLike | None = ..., samples: ArrayLike | None = ..., log_weights: ArrayLike | None = ..., num_draws: Int = ..., seed: Int | Estimator | None = ..., fixed: Sequence[str] | None = ..., fixed_values: ArrayLike | None = ..., sigma: ArrayLike | None = ..., t0: Float = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] | None = ..., rtol: Float = ..., atol: Float = ..., maxiter: Int = ..., rank_tol: Float = ...) -> SystemDesign:
+        """Which observations of a compiled system would tell most about its numbers, by name, what EquationModel.design(t, k, observed, free, values=...) answers."""
     def jac_sparsity(self) -> _SparseMatrix_:
         """Which numbers of y each number of a compiled system's program may depend on, read from its equations, what EquationModel.jac_sparsity() answers: a csr SparseMatrix of ones, (n, n), what integrate.solve_ivp takes as jac_sparsity with method='BDF' or 'Radau', so that a system of many states costs an implicit step a few sweeps of the program and a sparse factorization, and no matrix of n by n numbers is made."""
-    def names(self, of: Literal["states", "args", "observed"] = ...) -> tuple[NDArray, NDArray]:
-        """The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers."""
+    def names(self, of: Literal["states", "args", "observed", "conserved"] = ...) -> tuple[NDArray, NDArray]:
+        """The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers, of 'conserved' the quantities that the program of that name answers, whose units are the SI's."""
 
 class EquationSystem(_FittedObject):
     """A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit)."""
@@ -141,16 +156,22 @@ class EquationSystem(_FittedObject):
     def variable(self, name: str, port: Literal["none", "across", "flow", "input", "output"] = ..., value: Float = ..., unit: str | None = ...) -> Varies:
         """A variable added to a system, what EquationSystem.variable(name) does: a quantity that the equations determine at each moment."""
     def equations(self, *equations: Any) -> Self:
-        """Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, minimum and maximum."""
+        """Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, log1p, expm1, arctan, arcsin, tan, minimum and maximum."""
     def component(self, name: str, component: ArrayLike) -> Self:
         """A system put into another as its component, what EquationSystem.component(name, component) does: each of its names gets the component's in front, name.x, and its equations come with it, so one system can be put in several times under several names."""
     def connect(self, first: str, second: str) -> Self:
         """Two ports of a system connected, what EquationSystem.connect(first, second) does."""
+    def conserve(self, name: str, expression: str) -> Self:
+        """A quantity said to be conserved, added to a system, what EquationSystem.conserve(name, expression) does: an expression of the states, the variables, the parameters and the time, in the words of an equation."""
+    def conserved(self) -> ConservedQuantities:
+        """What a system's equations conserve, what EquationSystem.conserved() answers: the quantities that system_conserve declared, then the linear ones found in the equations' structure, each by a name and an expression."""
     def structure(self) -> SystemStructure:
         """What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers."""
     def describe(self) -> NDArray:
         """A system in words, what EquationSystem.describe() answers: a line for each name with its value and unit, a line for each equation with the unknown it determines, the connections' too, then the counts, the structural index or what is missing, and a unit that does not fit."""
-    def compile(self, simplify: bool = ..., index_reduction: Literal["dummy_derivatives", "stabilization", "projection"] = ..., alpha: Float = ..., beta: Float = ..., fixed: Sequence[str] | None = ..., initial_names: Sequence[str] | None = ..., initial: ArrayLike | None = ..., t0: Float = ...) -> EquationModel:
+    def dimensions(self) -> SystemDimensions:
+        """The physical dimensions of a system, as a report, what EquationSystem.dimensions() answers, where compile refuses the first equation that does not fit: of every equation, the connections' too, the dimension of its left and of its right side and, where they or the terms of a sum differ, what does not fit, in words that name the equation, the term and both dimensions."""
+    def compile(self, simplify: bool = ..., index_reduction: Literal["dummy_derivatives", "stabilization", "projection"] = ..., alpha: Float = ..., beta: Float = ..., fixed: Sequence[str] | None = ..., initial_names: Sequence[str] | None = ..., initial: ArrayLike | None = ..., t0: Float = ..., conserved: bool = ...) -> EquationModel:
         """A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers."""
     @staticmethod
     def D(x: Any) -> Varies:
@@ -410,13 +431,19 @@ def dblquad(func: Estimator | None, a: Float, b: Float, gfun: Float | Estimator,
 def fixed_quad(func: Estimator | None, a: Float, b: Float, args: ArrayLike | None = ..., n: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, float] | Varies:
     """Integrate func from a to b by the Gauss-Legendre rule of n points (SciPy's fixed_quad), exact for a polynomial of degree 2 n - 1."""
 
-def forward_sensitivity(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, wrt: Literal["y0", "args", "t0"] | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., t_eval: ArrayLike | None = ..., events: Estimator | None = ..., first_step: Float | None = ..., max_step: Float = ..., rtol: Float = ..., atol: Float = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., reset: Estimator | None = ..., event_times: ArrayLike | None = ..., reset_steps: bool = ..., linear: ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., linear_solver: Literal["sparse", "gmres", "bicgstab", "cg"] | None = ..., preconditioner: Literal["jacobi", "ilu"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> SensitivityResult:
+def forward_sensitivity(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, wrt: Literal["y0", "args", "t0"] | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., t_eval: ArrayLike | None = ..., events: Estimator | None = ..., first_step: Float | None = ..., max_step: Float = ..., rtol: Float = ..., atol: Float = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., reset: Estimator | None = ..., event_times: ArrayLike | None = ..., reset_steps: bool = ..., dtype: Literal["float32", "float64"] | None = ..., linear: ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., linear_solver: Literal["sparse", "gmres", "bicgstab", "cg"] | None = ..., preconditioner: Literal["jacobi", "ilu"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> SensitivityResult:
     """Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis)."""
+
+def invariant_drift(t: ArrayLike, y: ArrayLike, quantity: Estimator | None = ..., args: ArrayLike | None = ..., *, weights: ArrayLike | None = ..., names: Sequence[str] | None = ..., tol: Float | None = ..., time_axis: Int | None = ..., grid_axes: Int = ..., cell: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> InvariantDrift:
+    """What quantities that should not change do along a solution: their values at every saved time, how far each has moved from its first value, and that over the quantity's own size."""
+
+def invariant_drift_vjp(t: ArrayLike, y: ArrayLike, grad: ArrayLike, quantity: Estimator | None = ..., args: ArrayLike | None = ..., *, weights: ArrayLike | None = ..., of: Literal["values", "drift", "relative", "max_drift", "scale"] = ..., time_axis: Int | None = ..., grid_axes: Int = ..., cell: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
+    """The gradient of a number in the states, args and weights, given its gradient in one answer of invariant_drift, which `of` names: its vector-Jacobian product, float64, one reverse sweep of the program for each quantity of a point."""
 
 def lebedev_rule(n: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi."""
 
-def multiple_shooting(fun: Estimator | None, t: ArrayLike, y: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, n_segments: Int | None = ..., segment_times: ArrayLike | None = ..., states0: ArrayLike | None = ..., sigma: ArrayLike | None = ..., observe: Estimator | None = ..., continuity: Literal["penalty", "constraint"] = ..., continuity_weight: Float = ..., constraint_tol: Float = ..., fit_y0: bool = ..., args_lower: ArrayLike | None = ..., args_upper: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., rtol: Float = ..., atol: Float = ..., solver: Literal["trf", "lm", "dogbox"] = ..., tr_solver: Literal["lsmr", "exact"] | None = ..., ftol: Float = ..., xtol: Float = ..., gtol: Float = ..., max_nfev: Int | None = ..., return_jac: bool = ..., hessian: bool = ..., return_grad: bool = ..., hess_rhs: ArrayLike | None = ..., hess_held: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> ShootingResult:
+def multiple_shooting(fun: Estimator | None, t: ArrayLike, y: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, n_segments: Int | None = ..., segment_times: ArrayLike | None = ..., states0: ArrayLike | None = ..., sigma: ArrayLike | None = ..., observe: Estimator | None = ..., continuity: Literal["penalty", "constraint"] = ..., continuity_weight: Float = ..., constraint_tol: Float = ..., fit_y0: bool = ..., args_lower: ArrayLike | None = ..., args_upper: ArrayLike | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., rtol: Float = ..., atol: Float = ..., solver: Literal["trf", "lm", "dogbox"] = ..., tr_solver: Literal["lsmr", "exact"] | None = ..., ftol: Float = ..., xtol: Float = ..., gtol: Float = ..., max_nfev: Int | None = ..., return_jac: bool = ..., hessian: bool = ..., return_grad: bool = ..., hess_rhs: ArrayLike | None = ..., hess_held: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> ShootingResult:
     """Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting."""
 
 def newton_cotes(rn: Int | ArrayLike | Sequence[Any], equal: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, float]:
@@ -496,6 +523,9 @@ def solve_ivp_vjp(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, grad_
 def solve_ivp_vjp(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, grad_y: ArrayLike, method: Literal["Radau", "BDF", "ARK324L2SA", "ExponentialEuler", "ETDRK4"] = ..., t_eval: ArrayLike | None = ..., args: ArrayLike | None = ..., *, first_step: Float | None = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac_sparsity: ArrayLike | None = ..., linear: ArrayLike | None = ..., mass: ArrayLike | None = ..., fun_implicit: Estimator | None = ..., linear_solver: Literal["sparse", "gmres", "bicgstab", "cg"] | None = ..., preconditioner: Literal["jacobi", "ilu"] | None = ..., M: ArrayLike | None = ..., contour_points: Int | None = ..., grad_dy: ArrayLike | None = ..., wrt: Literal["y0", "args"] | None = ..., matrix_gradients: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | tuple[NDArray, NDArray, NDArray, NDArray]:
     """The gradient of a number in y0 and in args, given its gradient in the y of solve_ivp: the vector-Jacobian product of the solve of one large state, float32."""
 
+def system_fit_vjp(model: ArrayLike, t: ArrayLike, y: ArrayLike, values: ArrayLike, grad: ArrayLike, observed: Sequence[str] | None = ..., free: Sequence[str] | None = ..., *, lower: ArrayLike | None = ..., upper: ArrayLike | None = ..., fixed: Sequence[str] | None = ..., fixed_values: ArrayLike | None = ..., sigma: ArrayLike | None = ..., t0: Float = ..., estimator: Literal["multiple_shooting", "least_squares"] | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] | None = ..., rtol: Float = ..., atol: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> dict[str, Any]:
+    """The gradient, in the observations y and their errors sigma, of a number whose gradient in the values that system_fit ended at is grad: what a recorded system_fit gives in a mojolearn.ops Session, for a program that writes its own backward."""
+
 def tanhsinh(f: Estimator | None, a: ArrayLike, b: ArrayLike, *, args: ArrayLike | None = ..., kwargs: None = ..., log: bool = ..., maxlevel: Int | None = ..., minlevel: Int = ..., atol: Float | None = ..., rtol: Float | None = ..., preserve_shape: bool = ..., callback: None = ..., device: Literal["gpu", "cpu"] | None = ...) -> TanhSinhResult:
     """Integrate a function by tanh-sinh quadrature, for many limits at once (SciPy's tanhsinh)."""
 
@@ -525,6 +555,15 @@ class BVPResult(_Record):
     y: NDArray
     yp: NDArray
 
+class ConservedQuantities(_Record):
+    """The result of system_conserved: a mapping whose keys are also attributes."""
+
+    declared: Varies
+    expressions: NDArray
+    names: NDArray
+    shown: Varies
+    units: NDArray
+
 class CubatureResult(_Record):
     """The result of cubature, as scipy.integrate's."""
 
@@ -535,6 +574,16 @@ class CubatureResult(_Record):
     rtol: float
     status: NDArray
     subdivisions: int
+
+class InvariantDrift(_Record):
+    """The result of invariant_drift: a mapping whose keys are also attributes."""
+
+    drift: NDArray
+    max_drift: NDArray
+    names: NDArray
+    relative: NDArray
+    scale: NDArray
+    values: NDArray  # type: ignore[assignment]
 
 class NsumResult(_Record):
     """The result of nsum, as scipy.integrate's."""
@@ -606,6 +655,87 @@ class ShootingResult(_Record):
     status: NDArray
     success: Varies
     y: NDArray
+
+class SystemDesign(_Record):
+    """The result of system_design: a mapping whose keys are also attributes."""
+
+    converged: NDArray | None
+    exchanges: NDArray | None
+    expected_errors: NDArray | None
+    fisher: NDArray | None
+    gain_lower: NDArray | None
+    gain_upper: NDArray | None
+    indices: NDArray
+    names: NDArray
+    observed: NDArray
+    times: NDArray
+    units: NDArray
+    value: NDArray
+    values: NDArray  # type: ignore[assignment]
+
+class SystemDimensions(_Record):
+    """The result of system_dimensions: a mapping whose keys are also attributes."""
+
+    consistent: Varies
+    dimensions: NDArray
+    equations: NDArray
+    left: NDArray
+    names: NDArray
+    origins: NDArray
+    problems: NDArray
+    right: NDArray
+    units: NDArray
+
+class SystemFit(_Record):
+    """The result of system_fit: a mapping whose keys are also attributes."""
+
+    args: NDArray
+    conf_high: NDArray | None
+    conf_low: NDArray | None
+    cost: NDArray
+    covariance: NDArray
+    directions: NDArray | None
+    estimator: NDArray
+    message: NDArray
+    names: NDArray
+    nfev: NDArray
+    null_share: NDArray | None
+    partner: NDArray | None
+    partner_correlation: NDArray | None
+    rank: NDArray | None
+    reason: NDArray | None
+    seen: NDArray | None
+    singular_values: NDArray | None
+    standard_errors: NDArray
+    status: NDArray
+    success: Varies
+    units: NDArray
+    unseen: NDArray | None
+    values: NDArray  # type: ignore[assignment]
+    verdict: NDArray | None
+    y: NDArray
+    y0: NDArray
+
+class SystemIdentifiability(_Record):
+    """The result of system_identifiability: a mapping whose keys are also attributes."""
+
+    conf_high: NDArray
+    conf_low: NDArray
+    directions: NDArray
+    fisher: NDArray
+    names: NDArray
+    null_share: NDArray
+    partner: NDArray | None
+    partner_correlation: NDArray | None
+    rank: NDArray
+    reason: NDArray | None
+    seen: NDArray
+    singular_values: NDArray
+    standard_errors: NDArray
+    units: NDArray
+    unseen: NDArray
+    values: NDArray  # type: ignore[assignment]
+    verdict: NDArray | None
 
 class SystemStructure(_Record):
     """The result of system_structure: a mapping whose keys are also attributes."""

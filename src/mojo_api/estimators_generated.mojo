@@ -323,7 +323,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1090757294549835226
+comptime MOJO_API_SCHEMA_HASH = 965084782912537296
 
 
 trait MojolearnModel:
@@ -41038,7 +41038,7 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 8, keys, values, arrays_, flags_, words_)
 
-    def tensor(mut self, mut words_: List[Int64], x: MemberMatrix, *, requires_grad: Optional[Bool] = None) raises -> NamedOutputs:
+    def tensor(mut self, mut words_: List[Int64], x: MemberMatrix, *, requires_grad: Optional[Bool] = None, dtype: Optional[String] = None) raises -> NamedOutputs:
         """`tensor` (the Python method tensor): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41047,6 +41047,9 @@ struct Session(MojolearnModel, Movable):
         if requires_grad:
             keys.append(String("requires_grad"))
             values.append(named_bool(requires_grad.value()))
+        if dtype:
+            keys.append(String("dtype"))
+            values.append(named_text(dtype.value()))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
@@ -41164,6 +41167,21 @@ struct Session(MojolearnModel, Movable):
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 46, keys, values, arrays_, flags_, words_)
+
+    def to(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, dtype: Optional[String] = None) raises -> NamedOutputs:
+        """`to` (the Python method to): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if input:
+            keys.append(String("input"))
+            values.append(named_int(input.value()))
+        if dtype:
+            keys.append(String("dtype"))
+            values.append(named_text(dtype.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 1266, keys, values, arrays_, flags_, words_)
 
     def matmul(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
         """`matmul` (the Python method matmul): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""

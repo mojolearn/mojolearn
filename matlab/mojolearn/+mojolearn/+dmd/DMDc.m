@@ -1,6 +1,6 @@
 function o = DMDc(varargin)
 %DMDC  Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2].
-%   s = mojolearn.dmd.DMDc(svd_rank, tlsq_rank, opt, svd_rank_omega, lag, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.DMDc(svd_rank, tlsq_rank, opt, svd_rank_omega, lag, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X, I, B) is another DMDc
 %   s.reconstructed_data(control_input)

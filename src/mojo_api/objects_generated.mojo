@@ -146,8 +146,14 @@ comptime _FN_INTEGRATE_RK45_START = "integrate.rk45_start"
 comptime _FN_INTEGRATE_SYSTEM_COMPILE = "integrate.system_compile"
 comptime _FN_INTEGRATE_SYSTEM_COMPONENT = "integrate.system_component"
 comptime _FN_INTEGRATE_SYSTEM_CONNECT = "integrate.system_connect"
+comptime _FN_INTEGRATE_SYSTEM_CONSERVE = "integrate.system_conserve"
+comptime _FN_INTEGRATE_SYSTEM_CONSERVED = "integrate.system_conserved"
 comptime _FN_INTEGRATE_SYSTEM_DESCRIBE = "integrate.system_describe"
+comptime _FN_INTEGRATE_SYSTEM_DESIGN = "integrate.system_design"
+comptime _FN_INTEGRATE_SYSTEM_DIMENSIONS = "integrate.system_dimensions"
 comptime _FN_INTEGRATE_SYSTEM_EQUATIONS = "integrate.system_equations"
+comptime _FN_INTEGRATE_SYSTEM_FIT = "integrate.system_fit"
+comptime _FN_INTEGRATE_SYSTEM_IDENTIFIABILITY = "integrate.system_identifiability"
 comptime _FN_INTEGRATE_SYSTEM_JAC_SPARSITY = "integrate.system_jac_sparsity"
 comptime _FN_INTEGRATE_SYSTEM_NAMES = "integrate.system_names"
 comptime _FN_INTEGRATE_SYSTEM_PARAMETER = "integrate.system_parameter"
@@ -3626,13 +3632,13 @@ struct LinearInterpolation(Movable):
         self.held.array_beside("grid_points", "grid_points", array_keys, arrays)
 
 struct NeuralCDE(Movable):
-    """A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are."""
+    """A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are. With dtype='float64' the weights, the fit and the answers are float64."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, input_channels: Int, hidden_channels: Int, output_channels: Int, hidden_width: Optional[Int] = None, interpolation: Optional[String] = None, method: Optional[String] = None, step_size: Optional[Float64] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, learning_rate: Optional[Float64] = None, weight_decay: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: input_channels, hidden_channels, output_channels, hidden_width, interpolation, method, step_size, loss, epochs, batch_size, learning_rate, weight_decay, random_state, device; the arrays are moved in."""
+    def __init__(out self, input_channels: Int, hidden_channels: Int, output_channels: Int, hidden_width: Optional[Int] = None, interpolation: Optional[String] = None, method: Optional[String] = None, step_size: Optional[Float64] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, learning_rate: Optional[Float64] = None, weight_decay: Optional[Float64] = None, random_state: Optional[Value] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: input_channels, hidden_channels, output_channels, hidden_width, interpolation, method, step_size, loss, epochs, batch_size, learning_rate, weight_decay, random_state, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         held.put("input_channels", named_int(input_channels))
         held.put("hidden_channels", named_int(hidden_channels))
@@ -3657,12 +3663,14 @@ struct NeuralCDE(Movable):
             held.put("weight_decay", named_float(weight_decay.value()))
         if random_state:
             held.put("random_state", random_state.value().named())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
-        var fit_values: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "random_state", "device"]
+        var fit_values: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "random_state", "dtype", "device"]
         var got = held.fit(function_id(_FN_CDE_NEURAL_CDE_INIT), fit_arrays, fit_values)
-        var holds: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "device"]
+        var holds: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["weights", "losses"]
         var numbers: List[String] = List[String]()
@@ -3677,13 +3685,13 @@ struct NeuralCDE(Movable):
         self._ids = [function_id(_FN_CDE_NEURAL_CDE_FIT), function_id(_FN_CDE_NEURAL_CDE_PREDICT)]
 
     def fit(mut self, var coeffs: FunctionArray, var y: FunctionArray, var t: Optional[FunctionArray] = None) raises -> NeuralCDE:
-        """Fit a NeuralCDE to series given as control paths, from the weights given: z(t[0]) is a linear layer of X(t[0]), dz = F(z) dX with F(z) = tanh(W2 relu(W1 z + b1) + b2) a matrix of hidden_channels rows and input_channels columns, and the answer a linear layer of the last state. Each batch, in the order of the series, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean loss, by the exact gradient of the solve's steps. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in coeffs and, with loss='mse', in y in a recording Session, through every step. NeuralCDE(...).fit(coeffs, y) is this call. With what the object holds: the changed object, this one stays as it is."""
+        """Fit a NeuralCDE to series given as control paths, from the weights given: z(t[0]) is a linear layer of X(t[0]), dz = F(z) dX with F(z) = tanh(W2 relu(W1 z + b1) + b2) a matrix of hidden_channels rows and input_channels columns, and the answer a linear layer of the last state. Each batch, in the order of the series, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean loss, by the exact gradient of the solve's steps. The whole fit runs on the device, and the same call gives the same weights on every device, in float32 or with dtype='float64' in float64. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in coeffs and, with loss='mse', in y in a recording Session, through every step. NeuralCDE(...).fit(coeffs, y) is this call. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("coeffs", coeffs^)
         own.put_array("y", y^)
         if t:
             own.put_array("t", t.take())
-        var takes: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "device"]
+        var takes: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "dtype", "device"]
         var uses: List[String] = ["weights"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["weights", "losses"]
@@ -3694,12 +3702,12 @@ struct NeuralCDE(Movable):
         return NeuralCDE(wrapped=made^)
 
     def predict(mut self, var coeffs: FunctionArray, var t: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """What a NeuralCDE with the weights given answers for series given as control paths, float32: output_channels numbers a series, the classes' scores before the softmax for a model fitted with loss='cross_entropy'. Differentiable in weights and coeffs in a recording Session. NeuralCDE(...).predict(coeffs) is this call. With what the object holds."""
+        """What a NeuralCDE with the weights given answers for series given as control paths, in float32 or with dtype='float64' in float64: output_channels numbers a series, the classes' scores before the softmax for a model fitted with loss='cross_entropy'. Differentiable in weights and coeffs in a recording Session. NeuralCDE(...).predict(coeffs) is this call. With what the object holds."""
         var own = HeldFit()
         own.put_array("coeffs", coeffs^)
         if t:
             own.put_array("t", t.take())
-        var takes: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "device"]
+        var takes: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "dtype", "device"]
         var uses: List[String] = ["weights"]
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
@@ -3850,8 +3858,8 @@ struct DMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, t0, dt, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, t0, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -3873,12 +3881,14 @@ struct DMD(Movable):
             held.put("t0", named_float(t0.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "device"]
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -3893,12 +3903,12 @@ struct DMD(Movable):
         self._ids = [function_id(_FN_DMD_DMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
 
     def fit(mut self, var X: FunctionArray, var Y: Optional[FunctionArray] = None) raises -> DMD:
-        """Dynamic mode decomposition, what PyDMD's DMD(...).fit(X, Y) finds: modes phi_i, eigenvalues w_i and amplitudes b_i with the snapshot k near the sum of b_i w_i^k phi_i (with opt a whole number s, of b_i w_i^(k - s) phi_i). The linear map A that takes each snapshot nearest to the one after it is found in the span of the leading singular vectors of X (svd_rank of them), and the modes and eigenvalues are its eigenvectors and eigenvalues. Returns modes (M, R), eigs (R,), amplitudes (R,) and n_samples, the number of columns of X. In a recording mojolearn.ops Session modes, eigs and amplitudes carry gradients to X and Y, at the rank the call chose, with every setting but rescale_mode and with distinct eigenvalues; a mode's phase is the algorithm's, so what is differentiated must not depend on it (a reconstruction does not). Differences from PyDMD: the results are complex64; a singular value at float32's rounding of the largest is never counted as a mode; forward_backward takes both steps in one set of singular vectors, and of each eigenvalue the root nearest the forward one. Raises ValueError for fewer than two snapshots, snapshots that are all 0, or an infinity or NaN. With what the object holds: the changed object, this one stays as it is."""
+        """Dynamic mode decomposition, what PyDMD's DMD(...).fit(X, Y) finds: modes phi_i, eigenvalues w_i and amplitudes b_i with the snapshot k near the sum of b_i w_i^k phi_i (with opt a whole number s, of b_i w_i^(k - s) phi_i). The linear map A that takes each snapshot nearest to the one after it is found in the span of the leading singular vectors of X (svd_rank of them), and the modes and eigenvalues are its eigenvectors and eigenvalues. Returns modes (M, R), eigs (R,), amplitudes (R,) and n_samples, the number of columns of X. In a recording mojolearn.ops Session modes, eigs and amplitudes carry gradients to X and Y, at the rank the call chose, with every setting but rescale_mode and with distinct eigenvalues; a mode's phase is the algorithm's, so what is differentiated must not depend on it (a reconstruction does not). Differences from PyDMD: the results are complex64, complex128 with dtype='float64'; a singular value at dtype's rounding of the largest is never counted as a mode; forward_backward takes both steps in one set of singular vectors, and of each eigenvalue the root nearest the forward one. Raises ValueError for fewer than two snapshots, snapshots that are all 0, or an infinity or NaN. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
         if Y:
             own.put_array("Y", Y.take())
-        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "device"]
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
@@ -3909,44 +3919,44 @@ struct DMD(Movable):
         return DMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
@@ -3956,8 +3966,8 @@ struct FbDMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, sorted_eigs, tikhonov_regularization, t0, dt, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, sorted_eigs, tikhonov_regularization, t0, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -3977,12 +3987,14 @@ struct FbDMD(Movable):
             held.put("t0", named_float(t0.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "device"]
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -4002,7 +4014,7 @@ struct FbDMD(Movable):
         own.put_array("X", X^)
         if Y:
             own.put_array("Y", Y.take())
-        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "device"]
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
@@ -4013,44 +4025,44 @@ struct FbDMD(Movable):
         return FbDMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
@@ -4060,8 +4072,8 @@ struct HankelDMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, d: Optional[Int] = None, sorted_eigs: Optional[Value] = None, reconstruction_method: Optional[String] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, tikhonov_regularization, t0, dt, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, d: Optional[Int] = None, sorted_eigs: Optional[Value] = None, reconstruction_method: Optional[String] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, tikhonov_regularization, t0, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -4087,12 +4099,14 @@ struct HankelDMD(Movable):
             held.put("t0", named_float(t0.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "t0", "dt", "device"]
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "t0", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -4110,7 +4124,7 @@ struct HankelDMD(Movable):
         """Dynamic mode decomposition of delayed snapshots, what PyDMD's HankelDMD(..., d).fit(X) finds: dmd_fit of the columns made of d consecutive snapshots under one another (pseudo_hankel_matrix). A single sensor that sees two frequencies has rank 1 and shows one real mode; with d = 4 it shows all four. Returns dmd_fit's answers for the snapshots themselves: modes (M, R) is the first block of the stacked modes. It carries gradients to X as dmd_fit does. Differences from PyDMD: those of dmd_fit; modes is that first block and not all d of them; reconstruction_method is 'first' only. Raises ValueError for a d outside 1 to N. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "device"]
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
@@ -4121,36 +4135,36 @@ struct HankelDMD(Movable):
         return HankelDMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
@@ -4160,8 +4174,8 @@ struct HODMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, d: Optional[Int] = None, sorted_eigs: Optional[Value] = None, reconstruction_method: Optional[String] = None, svd_rank_extra: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, svd_rank_extra, t0, dt, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, d: Optional[Int] = None, sorted_eigs: Optional[Value] = None, reconstruction_method: Optional[String] = None, svd_rank_extra: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, svd_rank_extra, t0, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -4187,12 +4201,14 @@ struct HODMD(Movable):
             held.put("t0", named_float(t0.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "t0", "dt", "device"]
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "t0", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -4210,7 +4226,7 @@ struct HODMD(Movable):
         """Higher order dynamic mode decomposition (Le Clainche and Vega 2017), what PyDMD's HODMD(...).fit(X) finds: the snapshots are written in their svd_rank_extra leading singular vectors, that smaller series is fitted with d delays as hankeldmd_fit does, and the modes are turned back. For many sensors it costs a small part of the delayed fit of the snapshots themselves, and what the first cut leaves out is noise. Returns dmd_fit's answers, and carries gradients to X as it does, the first cut's own change with them. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "device"]
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
@@ -4221,36 +4237,36 @@ struct HODMD(Movable):
         return HODMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
@@ -4260,8 +4276,8 @@ struct CDMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, compression_matrix: Optional[String] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, seed: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, tlsq_rank, compression_matrix, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, seed, t0, dt, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, compression_matrix: Optional[String] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, seed: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, compression_matrix, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, seed, t0, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -4285,12 +4301,14 @@ struct CDMD(Movable):
             held.put("t0", named_float(t0.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "t0", "dt", "device"]
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "t0", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -4308,7 +4326,7 @@ struct CDMD(Movable):
         """Compressed dynamic mode decomposition (Erichson, Brunton and Kutz 2016), what PyDMD's CDMD(...).fit(X) finds: the operator is found from C X, C a matrix of as many rows as there are snapshots, and the modes are made of the snapshots themselves. For snapshots of many numbers the singular value decomposition is then of a small square matrix. Returns dmd_fit's answers, and carries gradients to X as it does, with C held. The random C is the same on the CPU and on every GPU. Difference from PyDMD: seed, with None the fixed seed 0. Raises ValueError for a compression_matrix whose columns are not the snapshots' rows. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "device"]
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
@@ -4319,44 +4337,44 @@ struct CDMD(Movable):
         return CDMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
@@ -4366,8 +4384,8 @@ struct RDMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, test_matrix: Optional[Value] = None, seed: Optional[Value] = None, oversampling: Optional[Int] = None, power_iters: Optional[Int] = None, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, exact: Optional[Bool] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: test_matrix, seed, oversampling, power_iters, svd_rank, tlsq_rank, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, exact, t0, dt, device; the arrays are moved in."""
+    def __init__(out self, test_matrix: Optional[Value] = None, seed: Optional[Value] = None, oversampling: Optional[Int] = None, power_iters: Optional[Int] = None, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, exact: Optional[Bool] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: test_matrix, seed, oversampling, power_iters, svd_rank, tlsq_rank, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, exact, t0, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if test_matrix:
             held.put("test_matrix", test_matrix.value().named())
@@ -4397,12 +4415,14 @@ struct RDMD(Movable):
             held.put("t0", named_float(t0.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "t0", "dt", "device"]
+        var holds: List[String] = ["test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "t0", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -4420,7 +4440,7 @@ struct RDMD(Movable):
         """Randomized dynamic mode decomposition (Erichson et al. 2019), what PyDMD's RDMD(...).fit(X) finds: an orthonormal basis of the snapshots' range is found by a random sketch of svd_rank + oversampling columns, sharpened by power_iters power iterations, the fit is made in it, and the modes are turned back. Returns dmd_fit's answers, and carries gradients to X as it does, through the sketch and its power iterations, with the random numbers held. The sketch is the same on the CPU and on every GPU. Differences from PyDMD: seed None is the fixed seed 0; with svd_rank below 1 the sketch has as many columns as the snapshots' rank can need. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "device"]
+        var takes: List[String] = ["test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
@@ -4431,44 +4451,44 @@ struct RDMD(Movable):
         return RDMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
@@ -4478,8 +4498,8 @@ struct SpDMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Bool] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, abs_tolerance: Optional[Float64] = None, rel_tolerance: Optional[Float64] = None, max_iterations: Optional[Int] = None, rho: Optional[Float64] = None, gamma: Optional[Float64] = None, verbose: Optional[Bool] = None, enforce_zero: Optional[Bool] = None, release_memory: Optional[Bool] = None, zero_absolute_tolerance: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, abs_tolerance, rel_tolerance, max_iterations, rho, gamma, verbose, enforce_zero, release_memory, zero_absolute_tolerance, t0, dt, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Bool] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, abs_tolerance: Optional[Float64] = None, rel_tolerance: Optional[Float64] = None, max_iterations: Optional[Int] = None, rho: Optional[Float64] = None, gamma: Optional[Float64] = None, verbose: Optional[Bool] = None, enforce_zero: Optional[Bool] = None, release_memory: Optional[Bool] = None, zero_absolute_tolerance: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, abs_tolerance, rel_tolerance, max_iterations, rho, gamma, verbose, enforce_zero, release_memory, zero_absolute_tolerance, t0, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -4517,12 +4537,14 @@ struct SpDMD(Movable):
             held.put("t0", named_float(t0.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "t0", "dt", "device"]
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "t0", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -4542,7 +4564,7 @@ struct SpDMD(Movable):
         own.put_array("X", X^)
         if Y:
             own.put_array("Y", Y.take())
-        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "device"]
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
@@ -4553,44 +4575,44 @@ struct SpDMD(Movable):
         return SpDMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
@@ -4600,8 +4622,8 @@ struct OptDMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, factorization: Optional[String] = None, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: factorization, svd_rank, tlsq_rank, opt, t0, dt, device; the arrays are moved in."""
+    def __init__(out self, factorization: Optional[String] = None, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: factorization, svd_rank, tlsq_rank, opt, t0, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if factorization:
             held.put("factorization", named_text(factorization.value()))
@@ -4615,12 +4637,14 @@ struct OptDMD(Movable):
             held.put("t0", named_float(t0.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["factorization", "svd_rank", "tlsq_rank", "opt", "t0", "dt", "device"]
+        var holds: List[String] = ["factorization", "svd_rank", "tlsq_rank", "opt", "t0", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -4640,7 +4664,7 @@ struct OptDMD(Movable):
         own.put_array("X", X^)
         if Y:
             own.put_array("Y", Y.take())
-        var takes: List[String] = ["factorization", "svd_rank", "tlsq_rank", "opt", "device"]
+        var takes: List[String] = ["factorization", "svd_rank", "tlsq_rank", "opt", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
@@ -4651,44 +4675,44 @@ struct OptDMD(Movable):
         return OptDMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "dtype", "device"]
         return self.held.call(self._ids[3], takes, own^)
 
     def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
@@ -4698,8 +4722,8 @@ struct DMDc(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, svd_rank_omega: Optional[Value] = None, lag: Optional[Int] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, tlsq_rank, opt, svd_rank_omega, lag, dt, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, svd_rank_omega: Optional[Value] = None, lag: Optional[Int] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, opt, svd_rank_omega, lag, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -4713,12 +4737,14 @@ struct DMDc(Movable):
             held.put("lag", named_int(lag.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dt", "device"]
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "B", "control_input", "start"]
         var numbers: List[String] = List[String]()
@@ -4739,7 +4765,7 @@ struct DMDc(Movable):
         own.put_array("control_input", I^)
         if B:
             own.put_array("B_known", B.take())
-        var takes: List[String] = ["svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "device"]
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dtype", "device"]
         var uses: List[String] = List[String]()
         var replaces: List[String] = ["control_input"]
         var changed = own.picked(replaces)
@@ -4757,29 +4783,29 @@ struct DMDc(Movable):
         var own = HeldFit()
         if control_input:
             own.put_array("control_input", control_input.take())
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs", "B", "start", "control_input"]
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
@@ -4789,8 +4815,8 @@ struct MrDMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, max_level: Optional[Int] = None, max_cycles: Optional[Int] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, max_level, max_cycles, dt, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, max_level: Optional[Int] = None, max_cycles: Optional[Int] = None, dt: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, max_level, max_cycles, dt, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -4806,12 +4832,14 @@ struct MrDMD(Movable):
             held.put("max_cycles", named_int(max_cycles.value()))
         if dt:
             held.put("dt", named_float(dt.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dt", "device"]
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dt", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "levels", "windows", "n_samples"]
         var numbers: List[String] = ["n_samples"]
@@ -4826,10 +4854,10 @@ struct MrDMD(Movable):
         self._ids = [function_id(_FN_DMD_MRDMD_FIT), function_id(_FN_DMD_MRDMD_RECONSTRUCT), function_id(_FN_DMD_MRDMD_RECONSTRUCT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
 
     def fit(mut self, var X: FunctionArray) raises -> MrDMD:
-        """Multi-resolution dynamic mode decomposition (Kutz, Fu and Brunton 2016), what PyDMD's MrDMD finds: at level l the snapshots are cut into 2^l windows, each is fitted, the modes that turn at most max_cycles times in their window are kept, what they make is taken away, and the next level reads the rest. Slow motion is found over all snapshots and short events where they happen. Returns the kept modes of all levels side by side, modes (M, R), eigs (R,) and amplitudes (R,) at the beginning of their window; levels (R,) and windows (R, 2), each mode's level and the first snapshot of its window and the one past the last; and n_samples. levels, windows and n_samples are whole numbers that the caller's program reads on the host, three for each mode and one. With opt False and tlsq_rank 0, modes, eigs and amplitudes carry gradients to X, the modes each window kept held. A window in which every snapshot but the last is at float32's rounding of the largest keeps no mode. Differences from PyDMD: the settings of the fits are given here, where PyDMD takes a DMD object; the eigenvalues are of one step whatever the window's thinning; windows that hold two snapshots or more are asked for. With what the object holds: the changed object, this one stays as it is."""
+        """Multi-resolution dynamic mode decomposition (Kutz, Fu and Brunton 2016), what PyDMD's MrDMD finds: at level l the snapshots are cut into 2^l windows, each is fitted, the modes that turn at most max_cycles times in their window are kept, what they make is taken away, and the next level reads the rest. Slow motion is found over all snapshots and short events where they happen. Returns the kept modes of all levels side by side, modes (M, R), eigs (R,) and amplitudes (R,) at the beginning of their window; levels (R,) and windows (R, 2), each mode's level and the first snapshot of its window and the one past the last; and n_samples. levels, windows and n_samples are whole numbers that the caller's program reads on the host, three for each mode and one. With opt False and tlsq_rank 0, modes, eigs and amplitudes carry gradients to X, the modes each window kept held. A window in which every snapshot but the last is at dtype's rounding of the largest keeps no mode. Differences from PyDMD: the settings of the fits are given here, where PyDMD takes a DMD object; the eigenvalues are of one step whatever the window's thinning; windows that hold two snapshots or more are asked for. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "device"]
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dtype", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "levels", "windows", "n_samples"]
@@ -4840,29 +4868,29 @@ struct MrDMD(Movable):
         return MrDMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64. It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. With what the object holds."""
+        """The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64 or complex128 (dtype). It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["n_samples", "device"]
+        var takes: List[String] = ["n_samples", "dtype", "device"]
         return self.held.call(self._ids[1], takes, own^)
 
     def partial_reconstructed_data(mut self, level: Int) raises -> FunctionOutputs:
-        """The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64. It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. With what the object holds."""
+        """The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64 or complex128 (dtype). It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. With what the object holds."""
         var own = HeldFit()
         own.put("level", named_int(level))
-        var takes: List[String] = ["n_samples", "device"]
+        var takes: List[String] = ["n_samples", "dtype", "device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["dt", "device"]
+        var takes: List[String] = ["dt", "dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
@@ -4872,8 +4900,8 @@ struct BOPDMD(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, svd_rank: Optional[Value] = None, compute_A: Optional[Bool] = None, use_proj: Optional[Bool] = None, var init_alpha: Optional[FunctionArray] = None, num_trials: Optional[Int] = None, trial_size: Optional[Float64] = None, eig_sort: Optional[String] = None, eig_constraints: Optional[String] = None, remove_bad_bags: Optional[Bool] = None, bag_warning: Optional[Int] = None, bag_maxfail: Optional[Int] = None, varpro_opts_dict: Optional[Value] = None, varpro_flag: Optional[Bool] = None, init_lambda: Optional[Float64] = None, maxiter: Optional[Int] = None, tol: Optional[Float64] = None, eps_stall: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: svd_rank, compute_A, use_proj, init_alpha, proj_basis, num_trials, trial_size, eig_sort, eig_constraints, mode_prox, remove_bad_bags, bag_warning, bag_maxfail, varpro_opts_dict, real_eig_limit, varpro_flag, init_lambda, maxiter, tol, eps_stall, device; the arrays are moved in."""
+    def __init__(out self, svd_rank: Optional[Value] = None, compute_A: Optional[Bool] = None, use_proj: Optional[Bool] = None, var init_alpha: Optional[FunctionArray] = None, num_trials: Optional[Int] = None, trial_size: Optional[Float64] = None, eig_sort: Optional[String] = None, eig_constraints: Optional[String] = None, remove_bad_bags: Optional[Bool] = None, bag_warning: Optional[Int] = None, bag_maxfail: Optional[Int] = None, varpro_opts_dict: Optional[Value] = None, varpro_flag: Optional[Bool] = None, init_lambda: Optional[Float64] = None, maxiter: Optional[Int] = None, tol: Optional[Float64] = None, eps_stall: Optional[Float64] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, compute_A, use_proj, init_alpha, proj_basis, num_trials, trial_size, eig_sort, eig_constraints, mode_prox, remove_bad_bags, bag_warning, bag_maxfail, varpro_opts_dict, real_eig_limit, varpro_flag, init_lambda, maxiter, tol, eps_stall, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if svd_rank:
             held.put("svd_rank", svd_rank.value().named())
@@ -4909,12 +4937,14 @@ struct BOPDMD(Movable):
             held.put("tol", named_float(tol.value()))
         if eps_stall:
             held.put("eps_stall", named_float(eps_stall.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["svd_rank", "compute_A", "use_proj", "init_alpha", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "device"]
+        var holds: List[String] = ["svd_rank", "compute_A", "use_proj", "init_alpha", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "dtype", "device"]
         held.hold(holds)
         var keeps: List[String] = ["modes", "eigs", "amplitudes", "t"]
         var numbers: List[String] = List[String]()
@@ -4929,11 +4959,11 @@ struct BOPDMD(Movable):
         self._ids = [function_id(_FN_DMD_BOPDMD_FIT), function_id(_FN_DMD_BOPDMD_FORECAST), function_id(_FN_DMD_BOPDMD_DYNAMICS), function_id(_FN_DMD_BOPDMD_FORECAST), function_id(_FN_DMD_BOPDMD_FREQUENCY), function_id(_FN_DMD_BOPDMD_GROWTH_RATE)]
 
     def fit(mut self, var X: FunctionArray, var t: FunctionArray) raises -> BOPDMD:
-        """Optimized dynamic mode decomposition by variable projection (Askham and Kutz 2018), what PyDMD's BOPDMD(num_trials=0).fit(X, t) finds: exponents w_i and modes with the snapshot at time t near the sum of b_i exp(w_i t) phi_i, least squares over the exponents and the modes together. The times need not be evenly spaced, and noise does not bias the exponents. The iteration is Levenberg's and Marquardt's on the exponents alone, from the eigenvalues of the trapezoidal rule's operator or init_alpha. Returns modes (M, R) of length 1, eigs (R,), the exponents, in units of 1 / t, amplitudes (R,), real, t, and n_iter, the steps taken. modes, eigs and amplitudes carry gradients to X and t where the iteration reached the least error; init_alpha is where it begins, and has none. Differences from PyDMD: the results are complex64; there is no bagging (num_trials is 0 only); eig_constraints is words, never a function; init_lambda, maxiter, tol and eps_stall, entries of varpro_opts_dict, are arguments too. Raises ValueError for times that do not rise. With what the object holds: the changed object, this one stays as it is."""
+        """Optimized dynamic mode decomposition by variable projection (Askham and Kutz 2018), what PyDMD's BOPDMD(num_trials=0).fit(X, t) finds: exponents w_i and modes with the snapshot at time t near the sum of b_i exp(w_i t) phi_i, least squares over the exponents and the modes together. The times need not be evenly spaced, and noise does not bias the exponents. The iteration is Levenberg's and Marquardt's on the exponents alone, from the eigenvalues of the trapezoidal rule's operator or init_alpha. Returns modes (M, R) of length 1, eigs (R,), the exponents, in units of 1 / t, amplitudes (R,), real, t, and n_iter, the steps taken. modes, eigs and amplitudes carry gradients to X and t where the iteration reached the least error; init_alpha is where it begins, and has none. Differences from PyDMD: the results are complex64, complex128 with dtype='float64'; there is no bagging (num_trials is 0 only); eig_constraints is words, never a function; init_lambda, maxiter, tol and eps_stall, entries of varpro_opts_dict, are arguments too. Raises ValueError for times that do not rise. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("X", X^)
         own.put_array("t", t^)
-        var takes: List[String] = ["svd_rank", "compute_A", "use_proj", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "device"]
+        var takes: List[String] = ["svd_rank", "compute_A", "use_proj", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "dtype", "device"]
         var uses: List[String] = ["init_alpha"]
         var replaces: List[String] = ["t"]
         var changed = own.picked(replaces)
@@ -4947,38 +4977,38 @@ struct BOPDMD(Movable):
         return BOPDMD(wrapped=made^)
 
     def reconstructed_data(mut self) raises -> FunctionOutputs:
-        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64. It carries gradients to the modes, the exponents, the amplitudes and the times. With what the object holds."""
+        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64 or complex128 (dtype). It carries gradients to the modes, the exponents, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs", "amplitudes", "t"]
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def dynamics(mut self) raises -> FunctionOutputs:
-        """The course of each mode of a decomposition in exponents, PyDMD's BOPDMD.dynamics: amplitude times exp(exponent t), (R, T), complex64. It carries gradients to the exponents, the amplitudes and the times. With what the object holds."""
+        """The course of each mode of a decomposition in exponents, PyDMD's BOPDMD.dynamics: amplitude times exp(exponent t), (R, T), complex64 or complex128 (dtype). It carries gradients to the exponents, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["eigs", "amplitudes", "t"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64. It carries gradients to the modes, the exponents, the amplitudes and the times. With what the object holds."""
+        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64 or complex128 (dtype). It carries gradients to the modes, the exponents, the amplitudes and the times. With what the object holds."""
         var own = HeldFit()
         own.put_array("t", t^)
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["modes", "eigs", "amplitudes"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def frequency(mut self) raises -> FunctionOutputs:
         """The frequency of each mode of a decomposition in exponents, PyDMD's BOPDMD.frequency: the exponent's imaginary part over 2 pi, in cycles a unit of time. It carries gradients to the exponents. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def growth_rate(mut self) raises -> FunctionOutputs:
         """The growth rate of each mode of a decomposition in exponents, PyDMD's BOPDMD.growth_rate: the exponent's real part. It carries gradients to the exponents. With what the object holds."""
         var own = HeldFit()
-        var takes: List[String] = ["device"]
+        var takes: List[String] = ["dtype", "device"]
         var uses: List[String] = ["eigs"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
@@ -5762,13 +5792,13 @@ struct UniversalDE(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
 struct EquationModel(Movable):
-    """A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity())."""
+    """A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. fit(t, y, observed) estimates its parameters by their names from observations of named quantities, identifiability says which of them those observations determine, and design which observations would tell most. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity())."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var system: FunctionArray, simplify: Optional[Bool] = None, index_reduction: Optional[String] = None, alpha: Optional[Float64] = None, beta: Optional[Float64] = None, fixed: Optional[List[String]] = None, initial_names: Optional[List[String]] = None, var initial: Optional[FunctionArray] = None, t0: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: system, simplify, index_reduction, alpha, beta, fixed, initial_names, initial, t0, device; the arrays are moved in."""
+    def __init__(out self, var system: FunctionArray, simplify: Optional[Bool] = None, index_reduction: Optional[String] = None, alpha: Optional[Float64] = None, beta: Optional[Float64] = None, fixed: Optional[List[String]] = None, initial_names: Optional[List[String]] = None, var initial: Optional[FunctionArray] = None, t0: Optional[Float64] = None, conserved: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: system, simplify, index_reduction, alpha, beta, fixed, initial_names, initial, t0, conserved, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("system", system^)
         if simplify:
@@ -5787,10 +5817,12 @@ struct EquationModel(Movable):
             held.put_array("initial", initial.take())
         if t0:
             held.put("t0", named_float(t0.value()))
+        if conserved:
+            held.put("conserved", named_bool(conserved.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["system", "initial"]
-        var fit_values: List[String] = ["simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "device"]
+        var fit_values: List[String] = ["simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "conserved", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_SYSTEM_COMPILE), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -5799,39 +5831,194 @@ struct EquationModel(Movable):
         var integers: List[String] = ["form"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_PROGRAM), function_id(_FN_INTEGRATE_SYSTEM_JAC_SPARSITY), function_id(_FN_INTEGRATE_SYSTEM_NAMES)]
+        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_PROGRAM), function_id(_FN_INTEGRATE_SYSTEM_FIT), function_id(_FN_INTEGRATE_SYSTEM_IDENTIFIABILITY), function_id(_FN_INTEGRATE_SYSTEM_DESIGN), function_id(_FN_INTEGRATE_SYSTEM_JAC_SPARSITY), function_id(_FN_INTEGRATE_SYSTEM_NAMES)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_PROGRAM), function_id(_FN_INTEGRATE_SYSTEM_JAC_SPARSITY), function_id(_FN_INTEGRATE_SYSTEM_NAMES)]
+        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_PROGRAM), function_id(_FN_INTEGRATE_SYSTEM_FIT), function_id(_FN_INTEGRATE_SYSTEM_IDENTIFIABILITY), function_id(_FN_INTEGRATE_SYSTEM_DESIGN), function_id(_FN_INTEGRATE_SYSTEM_JAC_SPARSITY), function_id(_FN_INTEGRATE_SYSTEM_NAMES)]
 
-    def to_program(mut self, part: Optional[String] = None, path: Optional[String] = None) raises -> FunctionOutputs:
-        """The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. 'projection' (of a system compiled with index_reduction='projection') answers y taken back to the constraints, for a solver's reset with reset_steps=True; 'selection' answers one number, 3/4 at the starting values, that falls to 0 where other states should be chosen, for a solver's events; both take t, y and args. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. With what the object holds."""
+    def to_program(mut self, part: Optional[String] = None, path: Optional[String] = None, free: Optional[List[String]] = None, fixed: Optional[List[String]] = None, var fixed_values: Optional[FunctionArray] = None, observed: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. 'projection' (of a system compiled with index_reduction='projection') answers y taken back to the constraints, for a solver's reset with reset_steps=True; 'selection' answers one number, 3/4 at the starting values, that falls to 0 where other states should be chosen, for a solver's events; both take t, y and args. 'conserved' (of a system compiled with conserved=True) answers the conserved quantities in the order of system_names(model, 'conserved'), from t, y and args, for integrate.invariant_drift. A system without args has no such input. With path the program is also saved, as Program.save saves one. With free, fixed or observed it is the program of some parameters by name, the others being numbers of it: what integrate.multiple_shooting, statespace.four_d_var, a sensitivity or a recorded Session takes where they alone should move. Made on the host. With what the object holds."""
         var own = HeldFit()
         if part:
             own.put("part", named_text(part.value()))
         if path:
             own.put("path", named_text(path.value()))
+        if free:
+            own.put("free", named_texts(free.value()))
+        if fixed:
+            own.put("fixed", named_texts(fixed.value()))
+        if fixed_values:
+            own.put_array("fixed_values", fixed_values.take())
+        if observed:
+            own.put("observed", named_texts(observed.value()))
         var takes: List[String] = ["device"]
         var uses: List[String] = ["model"]
         return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def fit(mut self, var t: FunctionArray, var y: FunctionArray, observed: Optional[List[String]] = None, free: Optional[List[String]] = None, var start: Optional[FunctionArray] = None, var lower: Optional[FunctionArray] = None, var upper: Optional[FunctionArray] = None, fixed: Optional[List[String]] = None, var fixed_values: Optional[FunctionArray] = None, var sigma: Optional[FunctionArray] = None, t0: Optional[Float64] = None, estimator: Optional[String] = None, n_segments: Optional[Int] = None, method: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, max_nfev: Optional[Int] = None, absolute_sigma: Optional[Bool] = None, identifiability: Optional[Bool] = None, num: Optional[Int] = None, reach: Optional[Float64] = None, conf_level: Optional[Float64] = None, rank_tol: Optional[Float64] = None) raises -> FunctionOutputs:
+        """The numbers of a compiled system fitted by their names to observations of it, what EquationModel.fit(t, y, observed) does. free names what is estimated, parameters and, by a state's name, its value at the start; fixed holds others at values of the call; start, lower and upper are one number for each name of free, in its declared unit or in the one written behind it, 'k [kN/m]', which is converted and refused where its dimension is another. What is observed is named too, states, observed variables or expressions, each row in its own unit. The names are made into places once, before the fit. Returns values, in the declared units, in the order of names; standard_errors and covariance, by the curvature at the fit, infinite for a number that the observations do not determine; y, what the system then predicts; args and y0, the whole vectors in the SI's units that a solver takes, solve_ivp(UserObjective(model.to_program()), (0, 10), fit.y0, args=fit.args); cost, half the sum of the squared residuals over sigma; status, message, nfev and success of the estimator; and estimator, the one that ran. By estimator='multiple_shooting', the default for a system of ordinary equations, it is integrate.multiple_shooting over the program of the free numbers, its segments joined by continuity='constraint', so a poor start does not grow along the trajectory. By 'least_squares' it is optimize.least_squares (method 'trf') over the residuals of one integration; a system that keeps algebraic equations is fitted so, by dae.solve_dae, and one compiled with index_reduction='projection', whose every step is taken back to its constraints. The sums over the observations, the integrations and the steps run on the library's device; observations on a GPU are read there by 'multiple_shooting', and y, what the system predicts, is answered on the host. With identifiability=True the answer also holds what system_identifiability says at the fit, and only then is it computed. In a recording mojolearn.ops Session values carries gradients to y and sigma, for a fit that converged, by either estimator, by the implicit function theorem; a program that takes a loss on from there has the other numbers through system_program(model, free=...) and the solvers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        own.put_array("y", y^)
+        if observed:
+            own.put("observed", named_texts(observed.value()))
+        if free:
+            own.put("free", named_texts(free.value()))
+        if start:
+            own.put_array("start", start.take())
+        if lower:
+            own.put_array("lower", lower.take())
+        if upper:
+            own.put_array("upper", upper.take())
+        if fixed:
+            own.put("fixed", named_texts(fixed.value()))
+        if fixed_values:
+            own.put_array("fixed_values", fixed_values.take())
+        if sigma:
+            own.put_array("sigma", sigma.take())
+        if t0:
+            own.put("t0", named_float(t0.value()))
+        if estimator:
+            own.put("estimator", named_text(estimator.value()))
+        if n_segments:
+            own.put("n_segments", named_int(n_segments.value()))
+        if method:
+            own.put("method", named_text(method.value()))
+        if rtol:
+            own.put("rtol", named_float(rtol.value()))
+        if atol:
+            own.put("atol", named_float(atol.value()))
+        if max_nfev:
+            own.put("max_nfev", named_int(max_nfev.value()))
+        if absolute_sigma:
+            own.put("absolute_sigma", named_bool(absolute_sigma.value()))
+        if identifiability:
+            own.put("identifiability", named_bool(identifiability.value()))
+        if num:
+            own.put("num", named_int(num.value()))
+        if reach:
+            own.put("reach", named_float(reach.value()))
+        if conf_level:
+            own.put("conf_level", named_float(conf_level.value()))
+        if rank_tol:
+            own.put("rank_tol", named_float(rank_tol.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def identifiability(mut self, var t: FunctionArray, var y: FunctionArray, observed: Optional[List[String]] = None, free: Optional[List[String]] = None, var values: Optional[FunctionArray] = None, var lower: Optional[FunctionArray] = None, var upper: Optional[FunctionArray] = None, fixed: Optional[List[String]] = None, var fixed_values: Optional[FunctionArray] = None, var sigma: Optional[FunctionArray] = None, t0: Optional[Float64] = None, method: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, absolute_sigma: Optional[Bool] = None, profile: Optional[Bool] = None, num: Optional[Int] = None, reach: Optional[Float64] = None, conf_level: Optional[Float64] = None, maxiter: Optional[Int] = None, rank_tol: Optional[Float64] = None) raises -> FunctionOutputs:
+        """Whether observations determine the numbers of a compiled system, by name, what EquationModel.identifiability(t, y, observed, free, values=...) answers; ask it at a fit, with the fit's values. unseen says in words which combinations of the free numbers move no observation, '0.7071 a - 0.7071 b', each number in units of its own size: here a may grow and b shrink by the same share and nothing is seen. seen says which ones are, the strongest first; rank, singular_values, directions and null_share are the numbers behind them (sensitivity.sensitivity_rank). verdict judges each number: 'identifiable', 'practically unidentifiable', 'structurally suspect' or 'undetermined', and reason says why and with which other number it moves, by sensitivity.identifiability, which holds each number at the points of a profile and fits the others again; conf_low and conf_high are the ends of those profiles' intervals, infinite on a side that stays open, in the declared units. Each point of a profile integrates the equations as often as its fit asks; with profile=False none is made, and the intervals are those of the curvature (sensitivity.confidence_region). standard_errors and fisher, the information about the free numbers (sensitivity.fisher_information), stand beside them. The integrations and the searches run on the library's device; the observations are read on the host. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        own.put_array("y", y^)
+        if observed:
+            own.put("observed", named_texts(observed.value()))
+        if free:
+            own.put("free", named_texts(free.value()))
+        if values:
+            own.put_array("values", values.take())
+        if lower:
+            own.put_array("lower", lower.take())
+        if upper:
+            own.put_array("upper", upper.take())
+        if fixed:
+            own.put("fixed", named_texts(fixed.value()))
+        if fixed_values:
+            own.put_array("fixed_values", fixed_values.take())
+        if sigma:
+            own.put_array("sigma", sigma.take())
+        if t0:
+            own.put("t0", named_float(t0.value()))
+        if method:
+            own.put("method", named_text(method.value()))
+        if rtol:
+            own.put("rtol", named_float(rtol.value()))
+        if atol:
+            own.put("atol", named_float(atol.value()))
+        if absolute_sigma:
+            own.put("absolute_sigma", named_bool(absolute_sigma.value()))
+        if profile:
+            own.put("profile", named_bool(profile.value()))
+        if num:
+            own.put("num", named_int(num.value()))
+        if reach:
+            own.put("reach", named_float(reach.value()))
+        if conf_level:
+            own.put("conf_level", named_float(conf_level.value()))
+        if maxiter:
+            own.put("maxiter", named_int(maxiter.value()))
+        if rank_tol:
+            own.put("rank_tol", named_float(rank_tol.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def design(mut self, var t: FunctionArray, k: Int, observed: Optional[List[String]] = None, free: Optional[List[String]] = None, var values: Optional[FunctionArray] = None, criterion: Optional[String] = None, separate: Optional[Bool] = None, replace: Optional[Bool] = None, var prior: Optional[FunctionArray] = None, var samples: Optional[FunctionArray] = None, var log_weights: Optional[FunctionArray] = None, num_draws: Optional[Int] = None, seed: Optional[Value] = None, fixed: Optional[List[String]] = None, var fixed_values: Optional[FunctionArray] = None, var sigma: Optional[FunctionArray] = None, t0: Optional[Float64] = None, method: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, maxiter: Optional[Int] = None, rank_tol: Optional[Float64] = None) raises -> FunctionOutputs:
+        """Which observations of a compiled system would tell most about its numbers, by name, what EquationModel.design(t, k, observed, free, values=...) answers. t holds the candidate times and observed what can be seen at each; k of them are taken. A candidate is a time at which all of observed is seen, or with separate=True one entry of observed at one time. By criterion 'D', 'A' or 'E' the sensitivities of every candidate at values, by one integration, go to sensitivity.design.select: the set that makes the information about the free numbers largest, which no single exchange improves; value is its criterion, as sensitivity.design.optimality has it, fisher its information and expected_errors the standard errors it promises. Of a system that is not linear in its numbers that holds near values. By 'information_gain' nothing is taken as linear: samples holds draws of the free numbers from what is known of them, a row each, and the candidates are taken one after another, each the one that, beside those taken, has the largest expected information gain, the lower bound of sensitivity.design.expected_information_gain; value is that of the set, in nats, and gain_lower and gain_upper are the bounds of every candidate alone. Returns indices, the candidates taken, with separate=True an entry's candidates behind those of the entry before; times and observed, what they are; names, units and values of the free numbers. The units of 'A' and 'E' are those of the free numbers, declare them in units of their sizes. Measure after others: give their information as prior, the fisher of system_identifiability. The integrations and the sums run on the library's device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        own.put("k", named_int(k))
+        if observed:
+            own.put("observed", named_texts(observed.value()))
+        if free:
+            own.put("free", named_texts(free.value()))
+        if values:
+            own.put_array("values", values.take())
+        if criterion:
+            own.put("criterion", named_text(criterion.value()))
+        if separate:
+            own.put("separate", named_bool(separate.value()))
+        if replace:
+            own.put("replace", named_bool(replace.value()))
+        if prior:
+            own.put_array("prior", prior.take())
+        if samples:
+            own.put_array("samples", samples.take())
+        if log_weights:
+            own.put_array("log_weights", log_weights.take())
+        if num_draws:
+            own.put("num_draws", named_int(num_draws.value()))
+        if seed:
+            own.put("seed", seed.value().named())
+        if fixed:
+            own.put("fixed", named_texts(fixed.value()))
+        if fixed_values:
+            own.put_array("fixed_values", fixed_values.take())
+        if sigma:
+            own.put_array("sigma", sigma.take())
+        if t0:
+            own.put("t0", named_float(t0.value()))
+        if method:
+            own.put("method", named_text(method.value()))
+        if rtol:
+            own.put("rtol", named_float(rtol.value()))
+        if atol:
+            own.put("atol", named_float(atol.value()))
+        if maxiter:
+            own.put("maxiter", named_int(maxiter.value()))
+        if rank_tol:
+            own.put("rank_tol", named_float(rank_tol.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def jac_sparsity(mut self) raises -> FunctionOutputs:
         """Which numbers of y each number of a compiled system's program may depend on, read from its equations, what EquationModel.jac_sparsity() answers: a csr SparseMatrix of ones, (n, n), what integrate.solve_ivp takes as jac_sparsity with method='BDF' or 'Radau', so that a system of many states costs an implicit step a few sweeps of the program and a sparse factorization, and no matrix of n by n numbers is made. Made on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["model"]
-        return self.held.call_with(self._ids[1], takes, uses, own^)
+        return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def names(mut self, of: Optional[String] = None) raises -> FunctionOutputs:
-        """The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers. Made on the host. With what the object holds."""
+        """The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers, of 'conserved' the quantities that the program of that name answers, whose units are the SI's. Made on the host. With what the object holds."""
         var own = HeldFit()
         if of:
             own.put("of", named_text(of.value()))
         var takes: List[String] = ["device"]
         var uses: List[String] = ["model"]
-        return self.held.call_with(self._ids[2], takes, uses, own^)
+        return self.held.call_with(self._ids[5], takes, uses, own^)
 
 struct ode(Movable):
     """An initial value problem integrated from one time to the next, SciPy's ode(f, jac): set_integrator(name, ...) chooses 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853' and its options, set_initial_value(y, t) the start, set_f_params and set_jac_params the numbers of the two programs (one number, or an array of them), and integrate(t) goes on to t; y and t are the state reached, successful() and get_return_code() how the last call ended. In Python the set_ methods answer the object and integrate its y, as SciPy's. 'vode', 'zvode' and 'lsoda' go on from one integrate to the next with their step, order and history, until a new initial value or integrator; relax and step are SciPy's. Difference from SciPy: set_solout takes None only (a function of the caller's is never called)."""
@@ -6080,7 +6267,7 @@ struct RK23(Movable):
         return DenseOutput(wrapped=made^)
 
 struct EquationSystem(Movable):
-    """A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile()."""
+    """A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing, dimensions what each side is in and which units are missing, conserved what never changes along a solution, with what conserve declared; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile()."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -6102,12 +6289,12 @@ struct EquationSystem(Movable):
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_STATE), function_id(_FN_INTEGRATE_SYSTEM_PARAMETER), function_id(_FN_INTEGRATE_SYSTEM_VARIABLE), function_id(_FN_INTEGRATE_SYSTEM_EQUATIONS), function_id(_FN_INTEGRATE_SYSTEM_COMPONENT), function_id(_FN_INTEGRATE_SYSTEM_CONNECT), function_id(_FN_INTEGRATE_SYSTEM_STRUCTURE), function_id(_FN_INTEGRATE_SYSTEM_DESCRIBE), function_id(_FN_INTEGRATE_SYSTEM_COMPILE)]
+        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_STATE), function_id(_FN_INTEGRATE_SYSTEM_PARAMETER), function_id(_FN_INTEGRATE_SYSTEM_VARIABLE), function_id(_FN_INTEGRATE_SYSTEM_EQUATIONS), function_id(_FN_INTEGRATE_SYSTEM_COMPONENT), function_id(_FN_INTEGRATE_SYSTEM_CONNECT), function_id(_FN_INTEGRATE_SYSTEM_CONSERVE), function_id(_FN_INTEGRATE_SYSTEM_CONSERVED), function_id(_FN_INTEGRATE_SYSTEM_STRUCTURE), function_id(_FN_INTEGRATE_SYSTEM_DESCRIBE), function_id(_FN_INTEGRATE_SYSTEM_DIMENSIONS), function_id(_FN_INTEGRATE_SYSTEM_COMPILE)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_STATE), function_id(_FN_INTEGRATE_SYSTEM_PARAMETER), function_id(_FN_INTEGRATE_SYSTEM_VARIABLE), function_id(_FN_INTEGRATE_SYSTEM_EQUATIONS), function_id(_FN_INTEGRATE_SYSTEM_COMPONENT), function_id(_FN_INTEGRATE_SYSTEM_CONNECT), function_id(_FN_INTEGRATE_SYSTEM_STRUCTURE), function_id(_FN_INTEGRATE_SYSTEM_DESCRIBE), function_id(_FN_INTEGRATE_SYSTEM_COMPILE)]
+        self._ids = [function_id(_FN_INTEGRATE_SYSTEM_STATE), function_id(_FN_INTEGRATE_SYSTEM_PARAMETER), function_id(_FN_INTEGRATE_SYSTEM_VARIABLE), function_id(_FN_INTEGRATE_SYSTEM_EQUATIONS), function_id(_FN_INTEGRATE_SYSTEM_COMPONENT), function_id(_FN_INTEGRATE_SYSTEM_CONNECT), function_id(_FN_INTEGRATE_SYSTEM_CONSERVE), function_id(_FN_INTEGRATE_SYSTEM_CONSERVED), function_id(_FN_INTEGRATE_SYSTEM_STRUCTURE), function_id(_FN_INTEGRATE_SYSTEM_DESCRIBE), function_id(_FN_INTEGRATE_SYSTEM_DIMENSIONS), function_id(_FN_INTEGRATE_SYSTEM_COMPILE)]
 
     def state(mut self, name: String, initial: Optional[Float64] = None, unit: Optional[String] = None) raises -> EquationSystem:
         """A state added to a system, what EquationSystem.state(name) does: a quantity whose derivative in time, D(name), the equations may hold. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
@@ -6166,7 +6353,7 @@ struct EquationSystem(Movable):
         return EquationSystem(wrapped=made^)
 
     def equations(mut self, equations: List[String]) raises -> EquationSystem:
-        """Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
+        """Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, log1p, expm1, arctan, arcsin, tan, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("equations", named_texts(equations))
         var takes: List[String] = ["device"]
@@ -6206,19 +6393,45 @@ struct EquationSystem(Movable):
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return EquationSystem(wrapped=made^)
 
+    def conserve(mut self, name: String, expression: String) raises -> EquationSystem:
+        """A quantity said to be conserved, added to a system, what EquationSystem.conserve(name, expression) does: an expression of the states, the variables, the parameters and the time, in the words of an equation. It is no equation and changes no solution. system_conserved says whether the equations themselves keep it, and a system compiled with conserved=True has the program that computes it along a solution, for integrate.invariant_drift. A component brings its quantities along, name.energy. In Python str() of an expression of symbols is such a text. Answers the system. Read and written on the host. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("name", named_text(name))
+        own.put("expression", named_text(expression))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[6], takes, own^)
+        var keeps: List[String] = ["system"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EquationSystem(wrapped=made^)
+
+    def conserved(mut self) raises -> FunctionOutputs:
+        """What a system's equations conserve, what EquationSystem.conserved() answers: the quantities that system_conserve declared, then the linear ones found in the equations' structure, each by a name and an expression. A linear one is a sum of states, each times a number and powers of parameters, whose derivative is a combination of the equations in which every other term cancels: for a reaction network the sums that its stoichiometry keeps, A + B of A <-> B, for bodies that act on one another their momentum, m1 * v1 + m2 * v2, and what algebraic unknowns hand on counts too. They hold for every value of the parameters and whatever the solution: the combination is found in whole numbers, by the elimination of kinetics.network_structure, two numbers of the equations that agree to fourteen digits counting as one. Any combination of them is conserved too; the basis is the one in which the first equation of each stands in no other. shown says of a declared quantity whether its derivative along the equations, as an expression, has no term left: True is a proof for every state and every value of the parameters, and no point is tried. False is no proof that it changes: two terms may be equal for a reason that is not looked for, as sin(x)^2 and 1 - cos(x)^2 are, and nothing is shown of a system of an index above 1. integrate.invariant_drift computes what a solution does with them. Each equation is taken over its least number; a term whose numbers in the equations then stand to one another as no whole numbers up to 1000 do is not combined, so a law through it is missed; every other linear one is found. Read and written on the host. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
     def structure(mut self) raises -> FunctionOutputs:
         """What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, and -1 where the equations never determine every unknown. In between stand systems whose equations do so once some are differentiated in time: differentiations says how often, by Pantelides' algorithm, and the index is the most of them, and one more where a variable is algebraic. message says in words which unknowns lack an equation or which equations are too many, and is empty where nothing has to be differentiated. The planar pendulum in x and y has index 3: x ** 2 + y ** 2 == L ** 2 is differentiated twice. Read and written on the host; the graph functions run on the library's device. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[6], takes, own^)
+        return self.held.call(self._ids[8], takes, own^)
 
     def describe(mut self) raises -> FunctionOutputs:
         """A system in words, what EquationSystem.describe() answers: a line for each name with its value and unit, a line for each equation with the unknown it determines, the connections' too, then the counts, the structural index or what is missing, and a unit that does not fit. Made on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
-        return self.held.call(self._ids[7], takes, own^)
+        return self.held.call(self._ids[9], takes, own^)
 
-    def compile(mut self, simplify: Optional[Bool] = None, index_reduction: Optional[String] = None, alpha: Optional[Float64] = None, beta: Optional[Float64] = None, fixed: Optional[List[String]] = None, initial_names: Optional[List[String]] = None, var initial: Optional[FunctionArray] = None, t0: Optional[Float64] = None) raises -> EquationModel:
+    def dimensions(mut self) raises -> FunctionOutputs:
+        """The physical dimensions of a system, as a report, what EquationSystem.dimensions() answers, where compile refuses the first equation that does not fit: of every equation, the connections' too, the dimension of its left and of its right side and, where they or the terms of a sum differ, what does not fit, in words that name the equation, the term and both dimensions. And of every name its unit and dimension: one that was declared without a unit gets the dimension that the equations leave it, where they leave one, and origins says which is which, so the names that are 'inferred' or 'unknown' are those whose unit is missing. A dimension is a product of powers of m, kg, s, A, K, mol and cd; '1 (no dimension)' is a plain number, and '' says that nothing is known. compile infers nothing and refuses nothing for what is inferred here. Read and written on the host; the connections are joined on the library's device. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def compile(mut self, simplify: Optional[Bool] = None, index_reduction: Optional[String] = None, alpha: Optional[Float64] = None, beta: Optional[Float64] = None, fixed: Optional[List[String]] = None, initial_names: Optional[List[String]] = None, var initial: Optional[FunctionArray] = None, t0: Optional[Float64] = None, conserved: Optional[Bool] = None) raises -> EquationModel:
         """A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. A system of an index above 1, a pendulum in x and y, a loop of a mechanism, a voltage given across a capacitor, is differentiated in time as often as structure() says and becomes one of index 1 by index_reduction. 'dummy_derivatives' keeps every constraint, so nothing drifts, and takes as the states that are integrated those of the quantities that the constraints determine best at the starting values; the others are algebraic numbers of y. Where that choice stops being good along the solution, an angle on, system_program(model, 'selection') crosses 0: give it to the solver as a terminal event, compile again with initial_names and initial the names and the numbers of y there, and go on from the new y0. 'stabilization' and 'projection' integrate every declared state and keep the last derivative of a constraint alone: the first adds Baumgarte's terms, by which an error of the constraint dies out, and the second answers a program that takes the state back to the constraints, system_program(model, 'projection'): give it to the solver as reset with reset_steps=True, and every step ends on them. No state is chosen there, so a motion that leaves every choice, a pendulum that swings over, is one solve. THE START: the solver keeps the values of the states it integrates and finds the algebraic ones; with fixed the quantities named keep theirs and every other is found here, from its first guess, so that all equations and their derivatives hold in y0. fixed must name as many as the equations leave open and such as leave every equation an unknown; if not, the refusal names what is over- or underdetermined. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; an index reduction asks the library's QR factorization and its root finder, on the library's device. The program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. With what the object holds."""
         var own = HeldFit()
         if simplify:
@@ -6237,8 +6450,10 @@ struct EquationSystem(Movable):
             own.put_array("initial", initial.take())
         if t0:
             own.put("t0", named_float(t0.value()))
+        if conserved:
+            own.put("conserved", named_bool(conserved.value()))
         var takes: List[String] = ["device"]
-        var got = self.held.call(self._ids[8], takes, own^)
+        var got = self.held.call(self._ids[11], takes, own^)
         var keeps: List[String] = ["model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"]
         var numbers: List[String] = List[String]()
         var integers: List[String] = ["form"]
@@ -31083,7 +31298,7 @@ struct LinearOperator(Movable):
         self._ids = [function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_SUM), function_id(_FN_SPARSE_LINALG_OPERATOR_DIFFERENCE), function_id(_FN_SPARSE_LINALG_OPERATOR_PRODUCT), function_id(_FN_SPARSE_LINALG_OPERATOR_SCALED), function_id(_FN_SPARSE_LINALG_OPERATOR_NEGATED), function_id(_FN_SPARSE_LINALG_OPERATOR_POWER), function_id(_FN_SPARSE_LINALG_OPERATOR_BLOCK_DIAGONAL), function_id(_FN_SPARSE_LINALG_OPERATOR_KRONECKER)]
 
     def matvec(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
@@ -31099,7 +31314,7 @@ struct LinearOperator(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def matmat(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", X^)
         var takes: List[String] = ["device"]
@@ -31115,7 +31330,7 @@ struct LinearOperator(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
@@ -31123,7 +31338,7 @@ struct LinearOperator(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
@@ -31357,15 +31572,17 @@ struct aslinearoperator(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var A: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: A, device; the arrays are moved in."""
+    def __init__(out self, var A: Optional[FunctionArray] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: A, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         if A:
             held.put_array("A", A.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["A"]
-        var fit_values: List[String] = ["device"]
+        var fit_values: List[String] = ["dtype", "device"]
         var got = held.fit(function_id(_FN_SPARSE_LINALG_OPERATOR_FROM_MATRIX), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -31377,7 +31594,7 @@ struct aslinearoperator(Movable):
         self._ids = [function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_SUM), function_id(_FN_SPARSE_LINALG_OPERATOR_DIFFERENCE), function_id(_FN_SPARSE_LINALG_OPERATOR_PRODUCT), function_id(_FN_SPARSE_LINALG_OPERATOR_SCALED), function_id(_FN_SPARSE_LINALG_OPERATOR_NEGATED), function_id(_FN_SPARSE_LINALG_OPERATOR_POWER), function_id(_FN_SPARSE_LINALG_OPERATOR_BLOCK_DIAGONAL), function_id(_FN_SPARSE_LINALG_OPERATOR_KRONECKER)]
 
     def matvec(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
@@ -31393,7 +31610,7 @@ struct aslinearoperator(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def matmat(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", X^)
         var takes: List[String] = ["device"]
@@ -31409,7 +31626,7 @@ struct aslinearoperator(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
@@ -31417,7 +31634,7 @@ struct aslinearoperator(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]

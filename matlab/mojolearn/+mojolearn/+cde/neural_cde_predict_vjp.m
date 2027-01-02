@@ -1,10 +1,10 @@
 function varargout = neural_cde_predict_vjp(varargin)
-%NEURAL_CDE_PREDICT_VJP  The gradient of a number in a NeuralCDE's weights and its paths, given its gradient in what neural_cde_predict answers, float32: the exact derivative of the steps taken. The arguments are neural_cde_predict's with grad_outputs, of the shape of its answer. Returns (grad_weights, grad_coeffs); grad_coeffs is absent with with_grad_path=False.
+%NEURAL_CDE_PREDICT_VJP  The gradient of a number in a NeuralCDE's weights and its paths, given its gradient in what neural_cde_predict answers, in float32 or with dtype='float64' in float64: the exact derivative of the steps taken. The arguments are neural_cde_predict's with grad_outputs, of the shape of its answer. Returns (grad_weights, grad_coeffs); grad_coeffs is absent with with_grad_path=False.
 %   [grad_weights, grad_coeffs] = mojolearn.cde.neural_cde_predict_vjp(coeffs, weights, grad_outputs, input_channels, hidden_channels, output_channels, hidden_width, t, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     coeffs: an array (F32). The paths' coefficients, one path a series: (series, length - 1, 4 channels) for interpolation='cubic', (series, length, channels) for 'linear'.
-%     weights: an array (F32). The model's weights, one run of numbers, as neural_cde_init and neural_cde_fit answer them.
-%     grad_outputs: an array (F32). The gradient in neural_cde_predict's answer, (series, output_channels).
+%     coeffs: an array (F32/F64). The paths' coefficients, one path a series: (series, length - 1, 4 channels) for interpolation='cubic', (series, length, channels) for 'linear'.
+%     weights: an array (F32/F64). The model's weights, one run of numbers, as neural_cde_init and neural_cde_fit answer them.
+%     grad_outputs: an array (F32/F64). The gradient in neural_cde_predict's answer, (series, output_channels).
 %     t: an array (F64), optional. The times of the rows, (length,), strictly increasing, the same for the whole batch; None is 0, 1, 2 and so on. They are numbers of the call: a tensor given for them is read on the host, where they lay out the pieces of the path.
 %     input_channels: The channels of the paths, the times' channel among them (int, required).
 %     hidden_channels: The components of the state z (int, required).
@@ -14,6 +14,7 @@ function varargout = neural_cde_predict_vjp(varargin)
 %     method: The method of the model's solve, with steps of step_size: 'euler', 'midpoint' or 'rk4' (str, default "rk4").
 %     step_size: The longest step of 'euler', 'midpoint' and 'rk4': between two knots, or a knot and a time of the answer, the steps are equal and at most this long. None is the shortest distance between two knots (float|None, default null).
 %     with_grad_path: Also answer the gradient in the path's coefficients (bool, default true).
+%     dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_weights, grad_coeffs

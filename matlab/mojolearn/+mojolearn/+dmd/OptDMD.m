@@ -1,6 +1,6 @@
 function o = OptDMD(varargin)
 %OPTDMD  Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3].
-%   s = mojolearn.dmd.OptDMD(factorization, svd_rank, tlsq_rank, opt, t0, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.OptDMD(factorization, svd_rank, tlsq_rank, opt, t0, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X, Y) is another OptDMD
 %   s.reconstructed_data()

@@ -1,6 +1,6 @@
 function o = RDMD(varargin)
 %RDMD  Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
-%   s = mojolearn.dmd.RDMD(test_matrix, seed, oversampling, power_iters, svd_rank, tlsq_rank, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, exact, t0, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.RDMD(test_matrix, seed, oversampling, power_iters, svd_rank, tlsq_rank, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, exact, t0, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X) is another RDMD
 %   s.reconstructed_data()

@@ -1,6 +1,6 @@
 function o = FbDMD(varargin)
 %FBDMD  Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2].
-%   s = mojolearn.dmd.FbDMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, sorted_eigs, tikhonov_regularization, t0, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.FbDMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, sorted_eigs, tikhonov_regularization, t0, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X, Y) is another FbDMD
 %   s.reconstructed_data()

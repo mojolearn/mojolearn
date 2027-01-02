@@ -1,6 +1,6 @@
 function o = DMD(varargin)
 %DMD  Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]].
-%   s = mojolearn.dmd.DMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, t0, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.DMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, t0, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X, Y) is another DMD
 %   s.reconstructed_data()

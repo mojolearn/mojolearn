@@ -8,7 +8,7 @@ classdef Session < mojolearn.Model
 %     record: Record each operation so backward can differentiate the composition (bool, default false).
 %     numeric_mode: Numeric mode: None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the session runs: None on this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
-%   Methods: close, reset, free, gradient_report, execution_profile_begin, execution_profile_end, profile_reset, profile_report, tensor, upload, ids, state, shape, numpy, scalar, full, copy_, detach, matmul, add, sub, mul, div, relu, sigmoid, tanh, exp, log, sqrt, scale, transpose_, permute, reshape_, flatten, squeeze, unsqueeze, sum, mean, max, softmax, log_softmax, cat_, split, take, conv2d, max_pool2d, avg_pool2d, erf, gelu, softplus, silu, leaky_relu, elu, hardsigmoid, hardswish, abs, floor, ceil, round, sin, cos, sign, reciprocal, pow, minimum, maximum, where, eq_, equal, not_equal, greater, greater_equal, less, less_equal, logical_not, logical_and, logical_or, expand, argmax, pad, any, all, cumsum, index, linear, layer_norm, dropout, rms_norm, rotary, mamba_block, mamba_step, attention_block, attention_step, small_mlp, lm_head_loss, lstm, gru, rnn, conv_block, conv_linear, lm_embedding, lm_rows, lm_pick, lm_alive, randperm, embedding, mse_loss, l1_loss, huber_loss, cross_entropy, accuracy, log_loss, roc_auc, backward, grad, grad_tensor, vjp, jvp, hvp, capture, run, scan, checkpoint, load_control, load_training, load_program, load_partitioned, load_distributed, save_state, load_state, load_weights, zero_grad, optimizer, step, scheduler_step, learning_rate, optimizer_state, load_optimizer_state, attention, param_group_optimizer, learning_rates, optimizer_state_dict, load_optimizer_state_dict, scatter_add, embedding_bag, segment_sum, segment_mean, segment_max, custom_op, custom, function_value, function_report, interpolate, pixel_shuffle, pixel_unshuffle, conv1d, conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d, max_pool1d, avg_pool1d, max_pool3d, avg_pool3d, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, sequence_mask, topk, gather, logsumexp, flip, einsum, stack, slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min, argmin, var, std, sort_, argsort, cumprod, cummax, cummin, scatter, scatter_reduce, neg, square, rsqrt, outer, arange, eye, scatter_nd, non_max_suppression, lgamma, digamma, randn_like, nb_log_prob, zinb_log_prob, poisson_log_prob, gamma_sample, poisson_sample, fft, ifft, rfft, irfft, fftn, ifftn, rfftn, irfftn, fft2, ifft2, rfft2, irfft2, afno2d, batch_norm, group_norm, instance_norm, prelu, mish, multihead_attention, positional_encoding, smooth_l1_loss, nll_loss, kl_div, binary_cross_entropy_with_logits, ctc_loss, selective_scan, ssd_scan, trapezoid_scan, nn_conv, dmpnn, mesh_block
+%   Methods: close, reset, free, gradient_report, execution_profile_begin, execution_profile_end, profile_reset, profile_report, tensor, upload, ids, state, shape, numpy, scalar, full, copy_, detach, to, matmul, add, sub, mul, div, relu, sigmoid, tanh, exp, log, sqrt, scale, transpose_, permute, reshape_, flatten, squeeze, unsqueeze, sum, mean, max, softmax, log_softmax, cat_, split, take, conv2d, max_pool2d, avg_pool2d, erf, gelu, softplus, silu, leaky_relu, elu, hardsigmoid, hardswish, abs, floor, ceil, round, sin, cos, sign, reciprocal, pow, minimum, maximum, where, eq_, equal, not_equal, greater, greater_equal, less, less_equal, logical_not, logical_and, logical_or, expand, argmax, pad, any, all, cumsum, index, linear, layer_norm, dropout, rms_norm, rotary, mamba_block, mamba_step, attention_block, attention_step, small_mlp, lm_head_loss, lstm, gru, rnn, conv_block, conv_linear, lm_embedding, lm_rows, lm_pick, lm_alive, randperm, embedding, mse_loss, l1_loss, huber_loss, cross_entropy, accuracy, log_loss, roc_auc, backward, grad, grad_tensor, vjp, jvp, hvp, capture, run, scan, checkpoint, load_control, load_training, load_program, load_partitioned, load_distributed, save_state, load_state, load_weights, zero_grad, optimizer, step, scheduler_step, learning_rate, optimizer_state, load_optimizer_state, attention, param_group_optimizer, learning_rates, optimizer_state_dict, load_optimizer_state_dict, scatter_add, embedding_bag, segment_sum, segment_mean, segment_max, custom_op, custom, function_value, function_report, interpolate, pixel_shuffle, pixel_unshuffle, conv1d, conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d, max_pool1d, avg_pool1d, max_pool3d, avg_pool3d, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, sequence_mask, topk, gather, logsumexp, flip, einsum, stack, slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min, argmin, var, std, sort_, argsort, cumprod, cummax, cummin, scatter, scatter_reduce, neg, square, rsqrt, outer, arange, eye, scatter_nd, non_max_suppression, lgamma, digamma, randn_like, nb_log_prob, zinb_log_prob, poisson_log_prob, gamma_sample, poisson_sample, fft, ifft, rfft, irfft, fftn, ifftn, rfftn, irfftn, fft2, ifft2, rfft2, irfft2, afno2d, batch_norm, group_norm, instance_norm, prelu, mish, multihead_attention, positional_encoding, smooth_l1_loss, nll_loss, kl_div, binary_cross_entropy_with_logits, ctc_loss, selective_scan, ssd_scan, trapezoid_scan, nn_conv, dmpnn, mesh_block
 %   The library's functions, by their references' names, on the session's tensors (help mojolearn.SessionFunctions): LanguageModelTrainer, adapters, astro, bandits, base, bayes, bayesopt, calibration, catalog, causal, cde, chem, cluster, compose, conformal, constants, control, coupling, covariance, cross_vendor, cvxlayers, dae, datasets, dde, decomposition, diagnostics, differentiate, dmd, ecg, ensemble, exporters, feature_extraction, feature_selection, fem, fftpack, image, importers, infer, inspection, integrate, io, isotonic, kinetics, linalg, linear_model, lm_corpus, lowbit, manifold, manifoldopt, mcrisk, mechanics, medimg, metrics, model_selection, models, moo, ndimage, neighbors, neuralops, nn, odr, ops, optimize, ot, parallel_training, pce, pde, pharmacometrics, pharmadev, portfolio, preprocessing, random_projection, recsys, resample, rl, sde, sensitivity, signal, sindy, sparse, spatial, special, statespace, stats, streaming, survival, svm, training, tree, tsml, utils, verification, array_astype, array_reduce, brier_score, characteristic_stability_index, check, check_verdict, cite, co_occurrence, concordance_index, concordance_index_censored, concordance_index_ipcw, conformance_diff, conformance_export, conformance_validate, cumulative_dynamic_auc, device_plan_log, digest, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph, get_config, gpu_arch, gpu_arch_how, integrated_brier_score, knn_graph, kpss_test, layer_norm_backward, layer_norm_forward, logistic_conf_int, logistic_inference, logrank_test, median, minmax_similarity, multivariate_logrank_test, nanmedian, nanpercentile, nanquantile, neighbors_graph, nhood_enrichment, numeric_mode, numeric_profile, numeric_profile_measured, numeric_profiles, percentile, population_stability_index, quantile, rank_genes_groups, recipe, refine, resident_close, resident_open, resident_stats, ripley, runtime_report, scorecard_ks, scorecard_points, scorecard_score, select_d, select_features_by_iv, set_config, set_numeric_mode, set_numeric_profile, shared_neighbors_graph, spatial_autocorr, spatial_neighbors, standard_bins, tanimoto_similarity, vario_estimate, vendor, woe_binning, woe_transform, fft, interpolate, tensor
 %   Its estimators, by their classes' names, made in the session (help mojolearn.SessionEstimator): pca = s.PCA('n_components', 3); pca.fit(x)
 %
@@ -1587,12 +1587,17 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = tensor(obj, varargin)
-            %TENSOR  The Python method tensor (keywords: requires_grad). Copy the host array `x` into a new tensor of the session; with `requires_grad=True` gradients are recorded for it, so it can be a parameter. Returns the tensor.
+            %TENSOR  The Python method tensor (keywords: requires_grad, dtype). Copy the host array `x` into a new tensor of the session; with `requires_grad=True` gradients are recorded for it, so it can be a parameter. Returns the tensor.
             %   x: The host array to copy, of any shape up to eight dimensions (a 1-D array of n values keeps its shape
             %     (n,), as torch.tensor, and broadcasts as a row; a 0-D array is a (1, 1) tensor); float or integer
             %     values, stored as float32.
             %   requires_grad: Record gradients for this tensor, so that backward computes its gradient and step can
             %     train it; it takes effect in a recording session (bool, default false).
+            %   dtype: None or 'float32' (the default): the values stored as float32. 'float64': a tensor of float64
+            %     numbers, for the functions that compute in float64 (the solvers called with dtype='float64') and their
+            %     gradients: a C-ordered float64 array is stored as it is; float32, float16, int8 and uint8 values are
+            %     stored exactly; the wider integer dtypes are refused. Operations that compute in float32 refuse such a
+            %     tensor: cast it with to(x, 'float32') (str|None, default null).
             %   Returns result: The new tensor, held by this session.
             %   With no argument, the functions of the module (s.tensor.<name>(x)).
             if nargin == 1
@@ -1639,7 +1644,8 @@ classdef Session < mojolearn.Model
         function varargout = numpy(obj, varargin)
             %NUMPY  The Python method numpy (keywords: h). The tensor's values as a host array, in the tensor's own dtype; a NaN or an infinity the tensor holds is returned as it is.
             %   h: The input tensor, a tensor of this session (int, required).
-            %   Returns array: The tensor's values in its shape: float32, or int32 for an ids tensor.
+            %   Returns array: The tensor's values in its shape: float32, int32 for an ids tensor, or float64 for a
+            %     tensor of float64 numbers.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('numpy', varargin{:});
         end
 
@@ -1671,6 +1677,15 @@ classdef Session < mojolearn.Model
             %   input: The input tensor, a tensor of this session (int, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('detach', varargin{:});
+        end
+
+        function varargout = to(obj, varargin)
+            %TO  The Python method to (keywords: input, dtype). `input`'s values in another floating-point width, a new tensor, as torch.Tensor.to(dtype). 'float64': each float32 value as a float64 number, exactly, for the functions that compute in float64 and their gradients. 'float32': each float64 number as the nearest float32 value, which every operation of the session takes. Gradients flow back to `input`: exactly into a float64 tensor, and rounded to float32 once into a float32 one. A tensor that already has the asked width is copied.
+            %   input: The input tensor, a tensor of this session holding float32 or float64 numbers (not ids) (int,
+            %     required).
+            %   dtype: The width to cast to: 'float64' or 'float32'; any other word raises (str, required).
+            %   Returns result: The new tensor, held by this session.
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
 
         function varargout = matmul(obj, varargin)
@@ -2841,7 +2856,8 @@ classdef Session < mojolearn.Model
         function varargout = grad(obj, varargin)
             %GRAD  The Python method grad (keywords: h). The stored gradient of tensor `h` after a backward, as a host array of h's shape. Where the slope of the function is infinite, the gradient is infinite.
             %   h: The input tensor, a tensor of this session (int, required).
-            %   Returns array: The gradient as a float32 array of h's shape.
+            %   Returns array: The gradient as an array of h's shape: float32, or float64 for a tensor of float64
+            %     numbers.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('grad', varargin{:});
         end
 

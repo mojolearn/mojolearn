@@ -1,23 +1,24 @@
 function varargout = consistent_initial_conditions_vjp(varargin)
-%CONSISTENT_INITIAL_CONDITIONS_VJP  The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that consistent_initial_conditions answers, float32, by the implicit function theorem: a linear solve with the transposed Jacobian of the correction and, where the mass matrix or dF/dyp is not constant, the derivative of the directions it leaves out. Returns (grad_y0, grad_yp0, grad_args), of y0's shape, y0's shape and (len(args),), or a row a state of a batch; grad_args is absent without args. Example: for y1' = k y1, 0 = y1 - y2 the pair is (y1, y1), (k y1, 0), so grad_y = (0, 1) and grad_yp = (0, 0) give grad_y0 = (1, 0), and grad_y = (0, 0) with grad_yp = (1, 0) gives grad_y0 = (k, 0) and grad_args = y1.
+%CONSISTENT_INITIAL_CONDITIONS_VJP  The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that consistent_initial_conditions answers, in float32 or with dtype='float64' in float64, by the implicit function theorem: a linear solve with the transposed Jacobian of the correction and, where the mass matrix or dF/dyp is not constant, the derivative of the directions it leaves out. Returns (grad_y0, grad_yp0, grad_args), of y0's shape, y0's shape and (len(args),), or a row a state of a batch; grad_args is absent without args. Example: for y1' = k y1, 0 = y1 - y2 the pair is (y1, y1), (k y1, 0), so grad_y = (0, 1) and grad_yp = (0, 0) give grad_y0 = (1, 0), and grad_y = (0, 0) with grad_yp = (1, 0) gives grad_y0 = (k, 0) and grad_args = y1.
 %   [grad_y0, grad_yp0, grad_args] = mojolearn.dae.consistent_initial_conditions_vjp(fun, y0, grad_y, grad_yp, yp0, args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     y0: an array (F32). The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
-%     grad_y: an array (F32). The gradient in y, of its shape.
-%     grad_yp: an array (F32). The gradient in the consistent slope yp0, of its shape.
-%     yp0: an array (F32), optional. A guess of dy/dt at t0, of y0's shape; None is 0.
-%     args: an array (F32), optional. Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+%     y0: an array (F32/F64). The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+%     grad_y: an array (F32/F64). The gradient in y, of its shape.
+%     grad_yp: an array (F32/F64). The gradient in the consistent slope yp0, of its shape.
+%     yp0: an array (F32/F64), optional. A guess of dy/dt at t0, of y0's shape; None is 0.
+%     args: an array (F32/F64), optional. Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
 %     fun: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (estimator|None, default null).
 %     t0: The time of the start (float, default 0.0).
 %     mass: The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp) (estimator|array|None, default null).
 %     rtol: The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y| (float|array|list, default 0.001).
 %     atol: The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold (float|array|list, default 1e-06).
+%     dtype: The precision of the start, of its derivative and of the gradients, as consistent_initial_conditions': None is 'float32'; 'float64' takes every array, mass and the numbers of the programs in float64. A program that calls functions of the library is run in float32 only (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_y0, grad_yp0, grad_args
-%     grad_y0: The gradient in y0, of its shape.
-%     grad_yp0: The gradient in the guess yp0, of y0's shape.
-%     grad_args: With args: each state's gradient in them, (count,) or (B, count).
+%     grad_y0: The gradient in y0, of its shape, float32, or float64 with dtype='float64'.
+%     grad_yp0: The gradient in the guess yp0, of y0's shape and grad_y0's dtype.
+%     grad_args: With args: each state's gradient in them, (count,) or (B, count), of grad_y0's dtype.
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 persistent entry;

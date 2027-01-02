@@ -1,6 +1,6 @@
 function o = HODMD(varargin)
 %HODMD  Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25.
-%   s = mojolearn.dmd.HODMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, svd_rank_extra, t0, dt, device, Name, Value, ...)
+%   s = mojolearn.dmd.HODMD(svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, svd_rank_extra, t0, dt, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X) is another HODMD
 %   s.reconstructed_data()

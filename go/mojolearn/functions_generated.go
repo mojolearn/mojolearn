@@ -211,6 +211,24 @@ type FormSolution = Outputs
 // FileMesh is Python's FileMesh: the outputs of fem.read_mesh by name.
 type FileMesh = Outputs
 
+// SystemDimensions is Python's SystemDimensions: the outputs of integrate.system_dimensions by name.
+type SystemDimensions = Outputs
+
+// ConservedQuantities is Python's ConservedQuantities: the outputs of integrate.system_conserved by name.
+type ConservedQuantities = Outputs
+
+// InvariantDrift is Python's InvariantDrift: the outputs of integrate.invariant_drift by name.
+type InvariantDrift = Outputs
+
+// SystemFit is Python's SystemFit: the outputs of integrate.system_fit by name.
+type SystemFit = Outputs
+
+// SystemIdentifiability is Python's SystemIdentifiability: the outputs of integrate.system_identifiability by name.
+type SystemIdentifiability = Outputs
+
+// SystemDesign is Python's SystemDesign: the outputs of integrate.system_design by name.
+type SystemDesign = Outputs
+
 var fnRefine = &function{path: "refine"}
 var fnKnnGraph = &function{path: "knn_graph"}
 var fnNeighborsGraph = &function{path: "neighbors_graph"}
@@ -5869,6 +5887,15 @@ var fnFemReadMesh = &function{path: "fem.read_mesh", numbers: []string{"content"
 var fnFemWriteMesh = &function{path: "fem.write_mesh"}
 var fnIntegrateContinuation = &function{path: "integrate.continuation"}
 var fnIntegrateBifurcationPoint = &function{path: "integrate.bifurcation_point"}
+var fnIntegrateSystemDimensions = &function{path: "integrate.system_dimensions"}
+var fnIntegrateSystemConserve = &function{path: "integrate.system_conserve"}
+var fnIntegrateSystemConserved = &function{path: "integrate.system_conserved"}
+var fnIntegrateInvariantDrift = &function{path: "integrate.invariant_drift"}
+var fnIntegrateInvariantDriftVjp = &function{path: "integrate.invariant_drift_vjp"}
+var fnIntegrateSystemFit = &function{path: "integrate.system_fit"}
+var fnIntegrateSystemFitVjp = &function{path: "integrate.system_fit_vjp"}
+var fnIntegrateSystemIdentifiability = &function{path: "integrate.system_identifiability"}
+var fnIntegrateSystemDesign = &function{path: "integrate.system_design"}
 
 // Refine is refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 // Its arrays: dataset (F32); queries (F32); candidates (I32/I64/F32/F64).
@@ -9735,7 +9762,7 @@ func CdeNaturalCubicCoeffs(x Array, t Array, opts ...Option) (Outputs, error) {
 	return fnCdeNaturalCubicCoeffs.call([]fnArray{{"x", x, rankAsGiven}, {"t", t, rankAsGiven}}, opts)
 }
 
-// CdeNaturalCubicCoeffsDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword. One of 'float32', 'float64'. Default: None.
+// CdeNaturalCubicCoeffsDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
 func CdeNaturalCubicCoeffsDtype(v string) Option { return With("dtype", Str(v)) }
 
 // CdeNaturalCubicCoeffsDtypeNone sets dtype to None.
@@ -9771,7 +9798,7 @@ func CdeHermiteCubicCoefficientsWithBackwardDifferences(x Array, t Array, opts .
 	return fnCdeHermiteCubicCoefficientsWithBackwardDifferences.call([]fnArray{{"x", x, rankAsGiven}, {"t", t, rankAsGiven}}, opts)
 }
 
-// CdeHermiteCubicCoefficientsWithBackwardDifferencesDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword. One of 'float32', 'float64'. Default: None.
+// CdeHermiteCubicCoefficientsWithBackwardDifferencesDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
 func CdeHermiteCubicCoefficientsWithBackwardDifferencesDtype(v string) Option {
 	return With("dtype", Str(v))
 }
@@ -9826,7 +9853,7 @@ func CdeLinearInterpolationCoeffsRectilinear(v int64) Option { return With("rect
 // CdeLinearInterpolationCoeffsRectilinearNone sets rectilinear to None.
 func CdeLinearInterpolationCoeffsRectilinearNone() Option { return With("rectilinear", None()) }
 
-// CdeLinearInterpolationCoeffsDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword. One of 'float32', 'float64'. Default: None.
+// CdeLinearInterpolationCoeffsDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
 func CdeLinearInterpolationCoeffsDtype(v string) Option { return With("dtype", Str(v)) }
 
 // CdeLinearInterpolationCoeffsDtypeNone sets dtype to None.
@@ -9846,9 +9873,9 @@ func CdeLinearInterpolationCoeffsDevice(v string) Option { return With("device",
 // CdeLinearInterpolationCoeffsDeviceNone sets device to None.
 func CdeLinearInterpolationCoeffsDeviceNone() Option { return With("device", None()) }
 
-// CdeInterpolationCoeffsVjp is cde.interpolation_coeffs_vjp: The gradient of a number in a series, given its gradient in the coefficients that natural_cubic_coeffs ('natural'), hermite_cubic_coefficients_with_backward_differences ('hermite') or linear_interpolation_coeffs ('linear', with its rectilinear) makes of it: the transpose of the interpolation, float32. A missing value has the gradient 0; what was filled from the observed values goes to them. Example: for x = [[0], [nan], [4]], t = [0, 1, 4], 'linear' and grad_coeffs [[0], [1], [0]] it is [[0.75], [0], [0.25]].
-// Its arrays: x (F32); gradCoeffs (F32); t (F64, nil: not given).
-// Its options: CdeInterpolationCoeffsVjpInterpolation, CdeInterpolationCoeffsVjpRectilinear, CdeInterpolationCoeffsVjpNumericMode, CdeInterpolationCoeffsVjpDevice.
+// CdeInterpolationCoeffsVjp is cde.interpolation_coeffs_vjp: The gradient of a number in a series, given its gradient in the coefficients that natural_cubic_coeffs ('natural'), hermite_cubic_coefficients_with_backward_differences ('hermite') or linear_interpolation_coeffs ('linear', with its rectilinear) makes of it: the transpose of the interpolation, in float32 or with dtype='float64' in float64. A missing value has the gradient 0; what was filled from the observed values goes to them. Example: for x = [[0], [nan], [4]], t = [0, 1, 4], 'linear' and grad_coeffs [[0], [1], [0]] it is [[0.75], [0], [0.25]].
+// Its arrays: x (F32/F64); gradCoeffs (F32/F64); t (F64, nil: not given).
+// Its options: CdeInterpolationCoeffsVjpInterpolation, CdeInterpolationCoeffsVjpRectilinear, CdeInterpolationCoeffsVjpDtype, CdeInterpolationCoeffsVjpNumericMode, CdeInterpolationCoeffsVjpDevice.
 // It returns the function's outputs by name: grad_x (data).
 //
 // Arrays:
@@ -9876,6 +9903,12 @@ func CdeInterpolationCoeffsVjpRectilinear(v int64) Option { return With("rectili
 // CdeInterpolationCoeffsVjpRectilinearNone sets rectilinear to None.
 func CdeInterpolationCoeffsVjpRectilinearNone() Option { return With("rectilinear", None()) }
 
+// CdeInterpolationCoeffsVjpDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func CdeInterpolationCoeffsVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// CdeInterpolationCoeffsVjpDtypeNone sets dtype to None.
+func CdeInterpolationCoeffsVjpDtypeNone() Option { return With("dtype", None()) }
+
 // CdeInterpolationCoeffsVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func CdeInterpolationCoeffsVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -9888,9 +9921,9 @@ func CdeInterpolationCoeffsVjpDevice(v string) Option { return With("device", St
 // CdeInterpolationCoeffsVjpDeviceNone sets device to None.
 func CdeInterpolationCoeffsVjpDeviceNone() Option { return With("device", None()) }
 
-// CdePathEvaluateVjp is cde.path_evaluate_vjp: The gradient of a number in a path's coefficients, given its gradient in the values path_evaluate answers: the transpose of the evaluation, float32. The arguments are path_evaluate's with grad_values, of the shape of its answer. Example: for a linear path of two rows, times 0.25 and grad_values [1] it is [[0.75], [0.25]].
-// Its arrays: x (F32); times (F64); gradValues (F32); gridPoints (F64, nil: not given).
-// Its options: CdePathEvaluateVjpInterpolation, CdePathEvaluateVjpNu, CdePathEvaluateVjpNumericMode, CdePathEvaluateVjpDevice.
+// CdePathEvaluateVjp is cde.path_evaluate_vjp: The gradient of a number in a path's coefficients, given its gradient in the values path_evaluate answers: the transpose of the evaluation, in float32 or with dtype='float64' in float64. The arguments are path_evaluate's with grad_values, of the shape of its answer. Example: for a linear path of two rows, times 0.25 and grad_values [1] it is [[0.75], [0.25]].
+// Its arrays: x (F32/F64); times (F64); gradValues (F32/F64); gridPoints (F64, nil: not given).
+// Its options: CdePathEvaluateVjpInterpolation, CdePathEvaluateVjpNu, CdePathEvaluateVjpDtype, CdePathEvaluateVjpNumericMode, CdePathEvaluateVjpDevice.
 // It returns the function's outputs by name: grad_X (data).
 //
 // Arrays:
@@ -9915,6 +9948,12 @@ func CdePathEvaluateVjpInterpolation(v string) Option { return With("interpolati
 
 // CdePathEvaluateVjpNu sets nu: 0 for the path's value, 1 for its derivative in time. The derivative of a linear path at a knot is that of the piece after it. Default: 0.
 func CdePathEvaluateVjpNu(v int64) Option { return With("nu", Int(v)) }
+
+// CdePathEvaluateVjpDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func CdePathEvaluateVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// CdePathEvaluateVjpDtypeNone sets dtype to None.
+func CdePathEvaluateVjpDtypeNone() Option { return With("dtype", None()) }
 
 // CdePathEvaluateVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func CdePathEvaluateVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -9992,7 +10031,7 @@ func CdeCdeintFirstStepNone() Option { return With("first_step", None()) }
 // CdeCdeintMaxStep sets max_step: The longest step of a method that chooses its steps, positive; infinite by default. Every step ends at the next knot at the latest. Default: inf.
 func CdeCdeintMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
-// CdeCdeintDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword. One of 'float32', 'float64'. Default: None.
+// CdeCdeintDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
 func CdeCdeintDtype(v string) Option { return With("dtype", Str(v)) }
 
 // CdeCdeintDtypeNone sets dtype to None.
@@ -10010,9 +10049,9 @@ func CdeCdeintDevice(v string) Option { return With("device", Str(v)) }
 // CdeCdeintDeviceNone sets device to None.
 func CdeCdeintDeviceNone() Option { return With("device", None()) }
 
-// CdeCdeintVjp is cde.cdeint_vjp: The gradient of a number in z0, args and the path X, given its gradient in the states cdeint answers: the vector-Jacobian product of the solve, float32. The arguments are cdeint's with grad_z, of the shape of its answer. With adjoint='discrete' the solve is made again with every step kept, a step's state and the slopes of its stages, then the steps are taken backward by their exact derivative, their ends held as they were taken; where the error chooses the steps they are counted by one solve more. With 'continuous' the solve is made again, no step kept, and the adjoint equations are solved from its last state to its first. Returns (grad_z0, grad_args, grad_X), each of its argument's shape: one shared by a batch gets the sum over the batch. grad_args is absent without args, grad_X with with_grad_path=False. A trajectory that failed has NaN. Example: with f(z) = z, the linear path [[0], [0.5]], z0 = [1], t = [0, 1] and grad_z [[0], [1]], grad_z0 is exp(0.5).
-// Its arrays: x (F32); z0 (F32); t (F64); gradZ (F32); gridPoints (F64, nil: not given); args (F32, nil: not given).
-// Its options: CdeCdeintVjpFunc, CdeCdeintVjpAdjoint, CdeCdeintVjpInterpolation, CdeCdeintVjpMethod, CdeCdeintVjpRtol, CdeCdeintVjpAtol, CdeCdeintVjpStepSize, CdeCdeintVjpFirstStep, CdeCdeintVjpMaxStep, CdeCdeintVjpWithGradPath, CdeCdeintVjpNumericMode, CdeCdeintVjpDevice.
+// CdeCdeintVjp is cde.cdeint_vjp: The gradient of a number in z0, args and the path X, given its gradient in the states cdeint answers: the vector-Jacobian product of the solve, in float32 or with dtype='float64' in float64, where a program that calls the library is refused. The arguments are cdeint's with grad_z, of the shape of its answer. With adjoint='discrete' the solve is made again with every step kept, a step's state and the slopes of its stages, then the steps are taken backward by their exact derivative, their ends held as they were taken; where the error chooses the steps they are counted by one solve more. With 'continuous' the solve is made again, no step kept, and the adjoint equations are solved from its last state to its first. Returns (grad_z0, grad_args, grad_X), each of its argument's shape: one shared by a batch gets the sum over the batch. grad_args is absent without args, grad_X with with_grad_path=False. A trajectory that failed has NaN. Example: with f(z) = z, the linear path [[0], [0.5]], z0 = [1], t = [0, 1] and grad_z [[0], [1]], grad_z0 is exp(0.5).
+// Its arrays: x (F32/F64); z0 (F32/F64); t (F64); gradZ (F32/F64); gridPoints (F64, nil: not given); args (F32/F64, nil: not given).
+// Its options: CdeCdeintVjpFunc, CdeCdeintVjpAdjoint, CdeCdeintVjpInterpolation, CdeCdeintVjpMethod, CdeCdeintVjpRtol, CdeCdeintVjpAtol, CdeCdeintVjpStepSize, CdeCdeintVjpFirstStep, CdeCdeintVjpMaxStep, CdeCdeintVjpWithGradPath, CdeCdeintVjpDtype, CdeCdeintVjpNumericMode, CdeCdeintVjpDevice.
 // It returns the function's outputs by name: grad_z0 (data), grad_args (data), grad_X (data).
 //
 // Arrays:
@@ -10076,6 +10115,12 @@ func CdeCdeintVjpMaxStep(v float64) Option { return With("max_step", Float(v)) }
 // CdeCdeintVjpWithGradPath sets with_grad_path: Also answer the gradient in the path's coefficients. Default: True.
 func CdeCdeintVjpWithGradPath(v bool) Option { return With("with_grad_path", Bool(v)) }
 
+// CdeCdeintVjpDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func CdeCdeintVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// CdeCdeintVjpDtypeNone sets dtype to None.
+func CdeCdeintVjpDtypeNone() Option { return With("dtype", None()) }
+
 // CdeCdeintVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func CdeCdeintVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -10088,9 +10133,9 @@ func CdeCdeintVjpDevice(v string) Option { return With("device", Str(v)) }
 // CdeCdeintVjpDeviceNone sets device to None.
 func CdeCdeintVjpDeviceNone() Option { return With("device", None()) }
 
-// CdeLogsigWindows is cde.logsig_windows: The log-signatures of a series over windows of time, summed up as they come, torchcde's logsig_windows(x, depth, window_length, t): the log-ODE method, by which a long series becomes a short path that a controlled equation follows with one step a window, float32. The log-signature of a window holds each channel's increment, then for words of 2 to depth channels how the channels moved against one another: its coordinates are those of the Lyndon words, by their length and in a length by their letters, of the logarithm of the truncated signature of the linear path. Row 0 is the first observation with zeros behind it, row i + 1 row i plus window i's log-signature, so the answer is the rows of a linear path at 0, 1, 2 and so on: hand it to cdeint with interpolation='linear'. A window's end between two times is on the line between them; missing values (NaN) are filled as linear_interpolation_coeffs fills them. Differentiable in x in a recording Session. Example: for x = [[0, 0], [1, 0], [1, 1]], depth 2 and window_length 2 the one window has the increments 1 and 1 and the area 0.5: [[0, 0, 0], [1, 1, 0.5]].
-// Its arrays: x (F32); t (F64, nil: not given).
-// Its options: CdeLogsigWindowsDepth, CdeLogsigWindowsWindowLength, CdeLogsigWindowsNumericMode, CdeLogsigWindowsDevice.
+// CdeLogsigWindows is cde.logsig_windows: The log-signatures of a series over windows of time, summed up as they come, torchcde's logsig_windows(x, depth, window_length, t): the log-ODE method, by which a long series becomes a short path that a controlled equation follows with one step a window, in float32 or with dtype='float64' in float64. The log-signature of a window holds each channel's increment, then for words of 2 to depth channels how the channels moved against one another: its coordinates are those of the Lyndon words, by their length and in a length by their letters, of the logarithm of the truncated signature of the linear path. Row 0 is the first observation with zeros behind it, row i + 1 row i plus window i's log-signature, so the answer is the rows of a linear path at 0, 1, 2 and so on: hand it to cdeint with interpolation='linear'. A window's end between two times is on the line between them; missing values (NaN) are filled as linear_interpolation_coeffs fills them. Differentiable in x in a recording Session. Example: for x = [[0, 0], [1, 0], [1, 1]], depth 2 and window_length 2 the one window has the increments 1 and 1 and the area 0.5: [[0, 0, 0], [1, 1, 0.5]].
+// Its arrays: x (F32/F64); t (F64, nil: not given).
+// Its options: CdeLogsigWindowsDepth, CdeLogsigWindowsWindowLength, CdeLogsigWindowsDtype, CdeLogsigWindowsNumericMode, CdeLogsigWindowsDevice.
 // It returns the function's outputs by name: logsignatures (data).
 //
 // Arrays:
@@ -10112,6 +10157,12 @@ func CdeLogsigWindowsDepth(v int64) Option { return With("depth", Int(v)) }
 // CdeLogsigWindowsWindowLength sets window_length: The length in time of a window, positive; the last one ends with the series and may be shorter. Required.
 func CdeLogsigWindowsWindowLength(v float64) Option { return With("window_length", Float(v)) }
 
+// CdeLogsigWindowsDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func CdeLogsigWindowsDtype(v string) Option { return With("dtype", Str(v)) }
+
+// CdeLogsigWindowsDtypeNone sets dtype to None.
+func CdeLogsigWindowsDtypeNone() Option { return With("dtype", None()) }
+
 // CdeLogsigWindowsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func CdeLogsigWindowsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -10124,9 +10175,9 @@ func CdeLogsigWindowsDevice(v string) Option { return With("device", Str(v)) }
 // CdeLogsigWindowsDeviceNone sets device to None.
 func CdeLogsigWindowsDeviceNone() Option { return With("device", None()) }
 
-// CdeLogsigWindowsVjp is cde.logsig_windows_vjp: The gradient of a number in a series, given its gradient in the rows logsig_windows answers: the transpose of the log-signatures at x, float32. The arguments are logsig_windows' with grad_logsignatures, of the shape of its answer. A missing value has the gradient 0.
-// Its arrays: x (F32); gradLogsignatures (F32); t (F64, nil: not given).
-// Its options: CdeLogsigWindowsVjpDepth, CdeLogsigWindowsVjpWindowLength, CdeLogsigWindowsVjpNumericMode, CdeLogsigWindowsVjpDevice.
+// CdeLogsigWindowsVjp is cde.logsig_windows_vjp: The gradient of a number in a series, given its gradient in the rows logsig_windows answers: the transpose of the log-signatures at x, in float32 or with dtype='float64' in float64. The arguments are logsig_windows' with grad_logsignatures, of the shape of its answer. A missing value has the gradient 0.
+// Its arrays: x (F32/F64); gradLogsignatures (F32/F64); t (F64, nil: not given).
+// Its options: CdeLogsigWindowsVjpDepth, CdeLogsigWindowsVjpWindowLength, CdeLogsigWindowsVjpDtype, CdeLogsigWindowsVjpNumericMode, CdeLogsigWindowsVjpDevice.
 // It returns the function's outputs by name: grad_x (data).
 //
 // Arrays:
@@ -10149,6 +10200,12 @@ func CdeLogsigWindowsVjpDepth(v int64) Option { return With("depth", Int(v)) }
 // CdeLogsigWindowsVjpWindowLength sets window_length: The length in time of a window, positive; the last one ends with the series and may be shorter. Required.
 func CdeLogsigWindowsVjpWindowLength(v float64) Option { return With("window_length", Float(v)) }
 
+// CdeLogsigWindowsVjpDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func CdeLogsigWindowsVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// CdeLogsigWindowsVjpDtypeNone sets dtype to None.
+func CdeLogsigWindowsVjpDtypeNone() Option { return With("dtype", None()) }
+
 // CdeLogsigWindowsVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func CdeLogsigWindowsVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -10161,9 +10218,9 @@ func CdeLogsigWindowsVjpDevice(v string) Option { return With("device", Str(v)) 
 // CdeLogsigWindowsVjpDeviceNone sets device to None.
 func CdeLogsigWindowsVjpDeviceNone() Option { return With("device", None()) }
 
-// CdeNeuralCdeFitVjp is cde.neural_cde_fit_vjp: The gradient of a number in what a NeuralCDE was fitted from, given its gradient in the weights neural_cde_fit ends with, float32: how the first weights, the paths and the targets move the last weights, through every step of AdamW, for data weighting, for sensitivities and for learning a first point. The arguments are neural_cde_fit's with grad_weights, one number a weight. The fit is made again with four numbers a weight kept for each step, then its steps are taken backward; each needs the loss's second derivatives along one direction, which are computed exactly. Returns (grad_weights, grad_coeffs, grad_y): the gradient in the first weights, in coeffs, absent with with_grad_path=False, and in y, absent for loss='cross_entropy', whose targets are classes. A weight that the loss does not reach at a step stays there, and AdamW's step is steep beside a gradient of 0: its slope is learning_rate / 1e-8. Example: with weight_decay=0.5, learning_rate=0.1 and one step, a first weight moves its last one by 0.95.
-// Its arrays: coeffs (F32); y (F32); weights (F32); gradWeights (F32); t (F64, nil: not given).
-// Its options: CdeNeuralCdeFitVjpInputChannels, CdeNeuralCdeFitVjpHiddenChannels, CdeNeuralCdeFitVjpOutputChannels, CdeNeuralCdeFitVjpHiddenWidth, CdeNeuralCdeFitVjpInterpolation, CdeNeuralCdeFitVjpMethod, CdeNeuralCdeFitVjpStepSize, CdeNeuralCdeFitVjpLoss, CdeNeuralCdeFitVjpEpochs, CdeNeuralCdeFitVjpBatchSize, CdeNeuralCdeFitVjpLearningRate, CdeNeuralCdeFitVjpWeightDecay, CdeNeuralCdeFitVjpWithGradPath, CdeNeuralCdeFitVjpNumericMode, CdeNeuralCdeFitVjpDevice.
+// CdeNeuralCdeFitVjp is cde.neural_cde_fit_vjp: The gradient of a number in what a NeuralCDE was fitted from, given its gradient in the weights neural_cde_fit ends with, in float32 or with dtype='float64' in float64: how the first weights, the paths and the targets move the last weights, through every step of AdamW, for data weighting, for sensitivities and for learning a first point. The arguments are neural_cde_fit's with grad_weights, one number a weight. The fit is made again with four numbers a weight kept for each step, then its steps are taken backward; each needs the loss's second derivatives along one direction, which are computed exactly. Returns (grad_weights, grad_coeffs, grad_y): the gradient in the first weights, in coeffs, absent with with_grad_path=False, and in y, absent for loss='cross_entropy', whose targets are classes. A weight that the loss does not reach at a step stays there, and AdamW's step is steep beside a gradient of 0: its slope is learning_rate / 1e-8. Example: with weight_decay=0.5, learning_rate=0.1 and one step, a first weight moves its last one by 0.95.
+// Its arrays: coeffs (F32/F64); y (F32/F64); weights (F32/F64); gradWeights (F32/F64); t (F64, nil: not given).
+// Its options: CdeNeuralCdeFitVjpInputChannels, CdeNeuralCdeFitVjpHiddenChannels, CdeNeuralCdeFitVjpOutputChannels, CdeNeuralCdeFitVjpHiddenWidth, CdeNeuralCdeFitVjpInterpolation, CdeNeuralCdeFitVjpMethod, CdeNeuralCdeFitVjpStepSize, CdeNeuralCdeFitVjpLoss, CdeNeuralCdeFitVjpEpochs, CdeNeuralCdeFitVjpBatchSize, CdeNeuralCdeFitVjpLearningRate, CdeNeuralCdeFitVjpWeightDecay, CdeNeuralCdeFitVjpWithGradPath, CdeNeuralCdeFitVjpDtype, CdeNeuralCdeFitVjpNumericMode, CdeNeuralCdeFitVjpDevice.
 // It returns the function's outputs by name: grad_weights (data), grad_coeffs (data), grad_y (data).
 //
 // Arrays:
@@ -10230,6 +10287,12 @@ func CdeNeuralCdeFitVjpWeightDecay(v float64) Option { return With("weight_decay
 // CdeNeuralCdeFitVjpWithGradPath sets with_grad_path: Also answer the gradient in the path's coefficients. Default: True.
 func CdeNeuralCdeFitVjpWithGradPath(v bool) Option { return With("with_grad_path", Bool(v)) }
 
+// CdeNeuralCdeFitVjpDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func CdeNeuralCdeFitVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// CdeNeuralCdeFitVjpDtypeNone sets dtype to None.
+func CdeNeuralCdeFitVjpDtypeNone() Option { return With("dtype", None()) }
+
 // CdeNeuralCdeFitVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func CdeNeuralCdeFitVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -10242,9 +10305,9 @@ func CdeNeuralCdeFitVjpDevice(v string) Option { return With("device", Str(v)) }
 // CdeNeuralCdeFitVjpDeviceNone sets device to None.
 func CdeNeuralCdeFitVjpDeviceNone() Option { return With("device", None()) }
 
-// CdeNeuralCdePredictVjp is cde.neural_cde_predict_vjp: The gradient of a number in a NeuralCDE's weights and its paths, given its gradient in what neural_cde_predict answers, float32: the exact derivative of the steps taken. The arguments are neural_cde_predict's with grad_outputs, of the shape of its answer. Returns (grad_weights, grad_coeffs); grad_coeffs is absent with with_grad_path=False.
-// Its arrays: coeffs (F32); weights (F32); gradOutputs (F32); t (F64, nil: not given).
-// Its options: CdeNeuralCdePredictVjpInputChannels, CdeNeuralCdePredictVjpHiddenChannels, CdeNeuralCdePredictVjpOutputChannels, CdeNeuralCdePredictVjpHiddenWidth, CdeNeuralCdePredictVjpInterpolation, CdeNeuralCdePredictVjpMethod, CdeNeuralCdePredictVjpStepSize, CdeNeuralCdePredictVjpWithGradPath, CdeNeuralCdePredictVjpNumericMode, CdeNeuralCdePredictVjpDevice.
+// CdeNeuralCdePredictVjp is cde.neural_cde_predict_vjp: The gradient of a number in a NeuralCDE's weights and its paths, given its gradient in what neural_cde_predict answers, in float32 or with dtype='float64' in float64: the exact derivative of the steps taken. The arguments are neural_cde_predict's with grad_outputs, of the shape of its answer. Returns (grad_weights, grad_coeffs); grad_coeffs is absent with with_grad_path=False.
+// Its arrays: coeffs (F32/F64); weights (F32/F64); gradOutputs (F32/F64); t (F64, nil: not given).
+// Its options: CdeNeuralCdePredictVjpInputChannels, CdeNeuralCdePredictVjpHiddenChannels, CdeNeuralCdePredictVjpOutputChannels, CdeNeuralCdePredictVjpHiddenWidth, CdeNeuralCdePredictVjpInterpolation, CdeNeuralCdePredictVjpMethod, CdeNeuralCdePredictVjpStepSize, CdeNeuralCdePredictVjpWithGradPath, CdeNeuralCdePredictVjpDtype, CdeNeuralCdePredictVjpNumericMode, CdeNeuralCdePredictVjpDevice.
 // It returns the function's outputs by name: grad_weights (data), grad_coeffs (data).
 //
 // Arrays:
@@ -10290,6 +10353,12 @@ func CdeNeuralCdePredictVjpStepSizeNone() Option { return With("step_size", None
 
 // CdeNeuralCdePredictVjpWithGradPath sets with_grad_path: Also answer the gradient in the path's coefficients. Default: True.
 func CdeNeuralCdePredictVjpWithGradPath(v bool) Option { return With("with_grad_path", Bool(v)) }
+
+// CdeNeuralCdePredictVjpDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func CdeNeuralCdePredictVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// CdeNeuralCdePredictVjpDtypeNone sets dtype to None.
+func CdeNeuralCdePredictVjpDtypeNone() Option { return With("dtype", None()) }
 
 // CdeNeuralCdePredictVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func CdeNeuralCdePredictVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -11580,7 +11649,7 @@ func ConformalSplitConformalSetKRegNone() Option { return With("k_reg", None()) 
 // ConformalSplitConformalSetLambdaReg sets lambda_reg (float|int: give a Value, such as Int, Float, Str, Dict or None): RAPS: the penalty per rank past k_reg. Default: 0.01.
 func ConformalSplitConformalSetLambdaReg(v Value) Option { return With("lambda_reg", v) }
 
-// ConformalSplitConformalSetRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+// ConformalSplitConformalSetRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of include_last_label='randomized' (read only then). None (the default) is the fixed seed 0: with no seed the sets are the same on every call; pass an int of your own for different draws. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func ConformalSplitConformalSetRandomState(v Value) Option { return With("random_state", v) }
 
 // ConformalSplitConformalSetDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -14179,9 +14248,9 @@ func DaeSolveDaeDevice(v string) Option { return With("device", Str(v)) }
 // DaeSolveDaeDeviceNone sets device to None.
 func DaeSolveDaeDeviceNone() Option { return With("device", None()) }
 
-// DaeSolveDaeVjp is dae.solve_dae_vjp: The gradient of a number in y0, yp0 and args, given its gradient in the y of solve_dae: the vector-Jacobian product of the solve, float32. The arguments are solve_dae's without its events and dense output, and grad_y, of the shape of its y: (n, len(t_eval)), or (B, n, len(t_eval)) for a batch; without t_eval a column for the start and one for each of the solver's steps. The solve is made again with its steps kept, then every step is taken backward by the exact derivative of its formula (the discrete adjoint), its length and order held: one linear solve a step with the transposed matrix of the step's own equations, 'BDF' through its table of backward differences, 'Radau' through its three stages at once. The consistent start is differentiated by the implicit function theorem: a component of y0 that the equations determine has the gradient 0, and what it does to the others is in theirs. Returns (grad_y0, grad_yp0, grad_args): the first two have y0's shape, and grad_args, absent without args, is (len(args),) or a row a state, whose sum is the gradient of the args all states share. Accurate to the tolerance the steps' equations were solved to. The memory is 4 (n + 5) + 4 n bytes a step and state for 'BDF' and 4 (5 n + 5) for 'Radau', in blocks of 512 steps. Where the mass matrix depends on y, or fun on yp nonlinearly, the change of the algebraic directions with the start is in the gradient. Example: for y1' = k y1, 0 = y1 - y2 the solution is y2(1) = y1(0) exp(k), and grad_y = [[0], [1]] at t_eval = [1] gives grad_y0 near (exp(k), 0) and grad_args near y1(0) exp(k), each the derivative of the number the solve answered. A state whose integration stopped early has NaN, with a warning. The times have no gradient here.
-// Its arrays: tSpan (F64); y0 (F32); gradY (F32); yp0 (F32, nil: not given); tEval (F64, nil: not given); args (F32, nil: not given).
-// Its options: DaeSolveDaeVjpFun, DaeSolveDaeVjpMethod, DaeSolveDaeVjpMass, DaeSolveDaeVjpFirstStep, DaeSolveDaeVjpMaxStep, DaeSolveDaeVjpRtol, DaeSolveDaeVjpAtol, DaeSolveDaeVjpNumericMode, DaeSolveDaeVjpDevice.
+// DaeSolveDaeVjp is dae.solve_dae_vjp: The gradient of a number in y0, yp0 and args, given its gradient in the y of solve_dae: the vector-Jacobian product of the solve, in float32 or with dtype='float64' in float64. The arguments are solve_dae's without its events and dense output, and grad_y, of the shape of its y: (n, len(t_eval)), or (B, n, len(t_eval)) for a batch; without t_eval a column for the start and one for each of the solver's steps. The solve is made again with its steps kept, then every step is taken backward by the exact derivative of its formula (the discrete adjoint), its length and order held: one linear solve a step with the transposed matrix of the step's own equations, 'BDF' through its table of backward differences, 'Radau' through its three stages at once. The consistent start is differentiated by the implicit function theorem: a component of y0 that the equations determine has the gradient 0, and what it does to the others is in theirs. Returns (grad_y0, grad_yp0, grad_args): the first two have y0's shape, and grad_args, absent without args, is (len(args),) or a row a state, whose sum is the gradient of the args all states share. Accurate to the tolerance the steps' equations were solved to. The memory is 4 (n + 5) + 4 n bytes a step and state for 'BDF' and 4 (5 n + 5) for 'Radau', twice that in float64, in blocks of at most 512 steps. Where the mass matrix depends on y, or fun on yp nonlinearly, the change of the algebraic directions with the start is in the gradient. Example: for y1' = k y1, 0 = y1 - y2 the solution is y2(1) = y1(0) exp(k), and grad_y = [[0], [1]] at t_eval = [1] gives grad_y0 near (exp(k), 0) and grad_args near y1(0) exp(k), each the derivative of the number the solve answered. A state whose integration stopped early has NaN, with a warning. The times have no gradient here.
+// Its arrays: tSpan (F64); y0 (F32/F64); gradY (F32/F64); yp0 (F32/F64, nil: not given); tEval (F64, nil: not given); args (F32/F64, nil: not given).
+// Its options: DaeSolveDaeVjpFun, DaeSolveDaeVjpMethod, DaeSolveDaeVjpMass, DaeSolveDaeVjpFirstStep, DaeSolveDaeVjpMaxStep, DaeSolveDaeVjpRtol, DaeSolveDaeVjpAtol, DaeSolveDaeVjpDtype, DaeSolveDaeVjpNumericMode, DaeSolveDaeVjpDevice.
 // It returns the function's outputs by name: grad_y0 (data), grad_yp0 (data), grad_args (data).
 //
 // Arrays:
@@ -14197,10 +14266,11 @@ func DaeSolveDaeDeviceNone() Option { return With("device", None()) }
 //     batch has the same.
 //
 // Outputs:
-//   - grad_y0: The gradient in y0, of its shape.
-//   - grad_yp0: The gradient in the guess yp0, of y0's shape: 0 for a slope that the equations
-//     determine.
-//   - grad_args: With args: each state's gradient in them, (count,) or (B, count).
+//   - grad_y0: The gradient in y0, of its shape, float32, or float64 with dtype='float64'.
+//   - grad_yp0: The gradient in the guess yp0, of y0's shape and grad_y0's dtype: 0 for a slope
+//     that the equations determine.
+//   - grad_args: With args: each state's gradient in them, (count,) or (B, count), of grad_y0's
+//     dtype.
 func DaeSolveDaeVjp(tSpan Array, y0 Array, gradY Array, yp0 Array, tEval Array, args Array, opts ...Option) (Outputs, error) {
 	return fnDaeSolveDaeVjp.call([]fnArray{{"t_span", tSpan, rankAsGiven}, {"y0", y0, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"yp0", yp0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
 }
@@ -14231,6 +14301,12 @@ func DaeSolveDaeVjpRtol(v Value) Option { return With("rtol", v) }
 
 // DaeSolveDaeVjpAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold. Default: 1e-06.
 func DaeSolveDaeVjpAtol(v Value) Option { return With("atol", v) }
+
+// DaeSolveDaeVjpDtype sets dtype: The precision of the solve, of its steps backward and of the gradients: the dtype given to solve_dae, whose steps are then the ones differentiated. None is 'float32'; 'float64' takes y0, yp0, args, grad_y, mass and the numbers of the programs in float64. A program that calls functions of the library is run in float32 only. One of 'float32', 'float64'. Default: None.
+func DaeSolveDaeVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DaeSolveDaeVjpDtypeNone sets dtype to None.
+func DaeSolveDaeVjpDtypeNone() Option { return With("dtype", None()) }
 
 // DaeSolveDaeVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func DaeSolveDaeVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -14301,9 +14377,9 @@ func DaeConsistentInitialConditionsDevice(v string) Option { return With("device
 // DaeConsistentInitialConditionsDeviceNone sets device to None.
 func DaeConsistentInitialConditionsDeviceNone() Option { return With("device", None()) }
 
-// DaeConsistentInitialConditionsVjp is dae.consistent_initial_conditions_vjp: The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that consistent_initial_conditions answers, float32, by the implicit function theorem: a linear solve with the transposed Jacobian of the correction and, where the mass matrix or dF/dyp is not constant, the derivative of the directions it leaves out. Returns (grad_y0, grad_yp0, grad_args), of y0's shape, y0's shape and (len(args),), or a row a state of a batch; grad_args is absent without args. Example: for y1' = k y1, 0 = y1 - y2 the pair is (y1, y1), (k y1, 0), so grad_y = (0, 1) and grad_yp = (0, 0) give grad_y0 = (1, 0), and grad_y = (0, 0) with grad_yp = (1, 0) gives grad_y0 = (k, 0) and grad_args = y1.
-// Its arrays: y0 (F32); gradY (F32); gradYp (F32); yp0 (F32, nil: not given); args (F32, nil: not given).
-// Its options: DaeConsistentInitialConditionsVjpFun, DaeConsistentInitialConditionsVjpT0, DaeConsistentInitialConditionsVjpMass, DaeConsistentInitialConditionsVjpRtol, DaeConsistentInitialConditionsVjpAtol, DaeConsistentInitialConditionsVjpNumericMode, DaeConsistentInitialConditionsVjpDevice.
+// DaeConsistentInitialConditionsVjp is dae.consistent_initial_conditions_vjp: The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that consistent_initial_conditions answers, in float32 or with dtype='float64' in float64, by the implicit function theorem: a linear solve with the transposed Jacobian of the correction and, where the mass matrix or dF/dyp is not constant, the derivative of the directions it leaves out. Returns (grad_y0, grad_yp0, grad_args), of y0's shape, y0's shape and (len(args),), or a row a state of a batch; grad_args is absent without args. Example: for y1' = k y1, 0 = y1 - y2 the pair is (y1, y1), (k y1, 0), so grad_y = (0, 1) and grad_yp = (0, 0) give grad_y0 = (1, 0), and grad_y = (0, 0) with grad_yp = (1, 0) gives grad_y0 = (k, 0) and grad_args = y1.
+// Its arrays: y0 (F32/F64); gradY (F32/F64); gradYp (F32/F64); yp0 (F32/F64, nil: not given); args (F32/F64, nil: not given).
+// Its options: DaeConsistentInitialConditionsVjpFun, DaeConsistentInitialConditionsVjpT0, DaeConsistentInitialConditionsVjpMass, DaeConsistentInitialConditionsVjpRtol, DaeConsistentInitialConditionsVjpAtol, DaeConsistentInitialConditionsVjpDtype, DaeConsistentInitialConditionsVjpNumericMode, DaeConsistentInitialConditionsVjpDevice.
 // It returns the function's outputs by name: grad_y0 (data), grad_yp0 (data), grad_args (data).
 //
 // Arrays:
@@ -14316,9 +14392,10 @@ func DaeConsistentInitialConditionsDeviceNone() Option { return With("device", N
 //     batch has the same.
 //
 // Outputs:
-//   - grad_y0: The gradient in y0, of its shape.
-//   - grad_yp0: The gradient in the guess yp0, of y0's shape.
-//   - grad_args: With args: each state's gradient in them, (count,) or (B, count).
+//   - grad_y0: The gradient in y0, of its shape, float32, or float64 with dtype='float64'.
+//   - grad_yp0: The gradient in the guess yp0, of y0's shape and grad_y0's dtype.
+//   - grad_args: With args: each state's gradient in them, (count,) or (B, count), of grad_y0's
+//     dtype.
 func DaeConsistentInitialConditionsVjp(y0 Array, gradY Array, gradYp Array, yp0 Array, args Array, opts ...Option) (Outputs, error) {
 	return fnDaeConsistentInitialConditionsVjp.call([]fnArray{{"y0", y0, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"grad_yp", gradYp, rankAsGiven}, {"yp0", yp0, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
 }
@@ -14340,6 +14417,12 @@ func DaeConsistentInitialConditionsVjpRtol(v Value) Option { return With("rtol",
 
 // DaeConsistentInitialConditionsVjpAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold. Default: 1e-06.
 func DaeConsistentInitialConditionsVjpAtol(v Value) Option { return With("atol", v) }
+
+// DaeConsistentInitialConditionsVjpDtype sets dtype: The precision of the start, of its derivative and of the gradients, as consistent_initial_conditions': None is 'float32'; 'float64' takes every array, mass and the numbers of the programs in float64. A program that calls functions of the library is run in float32 only. One of 'float32', 'float64'. Default: None.
+func DaeConsistentInitialConditionsVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DaeConsistentInitialConditionsVjpDtypeNone sets dtype to None.
+func DaeConsistentInitialConditionsVjpDtypeNone() Option { return With("dtype", None()) }
 
 // DaeConsistentInitialConditionsVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func DaeConsistentInitialConditionsVjpNumericMode(v string) Option {
@@ -15299,7 +15382,7 @@ func DdeSolveDdeFirstStepNone() Option { return With("first_step", None()) }
 // DdeSolveDdeMaxStep sets max_step: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case. Default: inf.
 func DdeSolveDdeMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
-// DdeSolveDdeRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with solve_dde's dtype='float64'. Default: 0.001.
+// DdeSolveDdeRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with dtype='float64'. Default: 0.001.
 func DdeSolveDdeRtol(v Value) Option { return With("rtol", v) }
 
 // DdeSolveDdeAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Default: 1e-06.
@@ -15311,7 +15394,7 @@ func DdeSolveDdeReset(v Estimator) Option { return With("reset", Nested(v)) }
 // DdeSolveDdeResetNone sets reset to None.
 func DdeSolveDdeResetNone() Option { return With("reset", None()) }
 
-// DdeSolveDdeDtype sets dtype: The precision of the solve and of y, y_events and y_resets: None is 'float32'. 'float64' takes rtol down to 2.2e-14 and the numbers of the programs as they were written, and gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower. It is refused for a program that calls functions of the library, and a recording mojolearn.ops Session does not differentiate it. One of 'float32', 'float64'. Default: None.
+// DdeSolveDdeDtype sets dtype: The precision of the solve and of y, y_events and y_resets, or of solve_dde_vjp's gradients: None is 'float32'. 'float64' takes rtol down to 2.2e-14 and the numbers of the programs as they were written, and gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower. It is refused for a program that calls functions of the library. One of 'float32', 'float64'. Default: None.
 func DdeSolveDdeDtype(v string) Option { return With("dtype", Str(v)) }
 
 // DdeSolveDdeDtypeNone sets dtype to None.
@@ -15329,9 +15412,9 @@ func DdeSolveDdeDevice(v string) Option { return With("device", Str(v)) }
 // DdeSolveDdeDeviceNone sets device to None.
 func DdeSolveDdeDeviceNone() Option { return With("device", None()) }
 
-// DdeSolveDdeVjp is dde.solve_dde_vjp: The gradient of a number in y0, args and history_args, given its gradient in the y that solve_dde answers at t_eval: the vector-Jacobian product of the solve, float32. The arguments are solve_dde's, t_eval required, with grad_y, of the shape of y. The solve is made again with every step kept, then the steps are taken backward by their exact derivative (the discrete adjoint): the gradient in a delayed state goes to the earlier step it was read from, or through the history's program to history_args, and where a program gives the delays the derivative of their times is included. The steps' ends are held as they were taken; where y0 makes the state jump at t0 and a program gives the delays, the time the jump arrives at moves with y and args, and its derivative is included too. Returns (grad_y0, grad_args, grad_history_args), each with a row a trajectory of a batch: grad_y0 is the gradient in the state at t0 (without y0 that state is the history's, and grad_history_args holds its part); the other two are absent without args and history_args. What args or history_args shared by a batch get is the sum of the rows. Of a solve that ended early grad_y has the columns y has; in a batch the columns a trajectory did not reach are not read. A trajectory that failed has the gradient of the times it reached. The memory is twice that of every step of the solve. Example: with y'(t) = -y(t - 1) from y = 1 up to 0 over (0, 1), t_eval [1] and grad_y [[1]], the gradient in y0 = 1 is 1.
-// Its arrays: tSpan (F64); tEval (F64, nil: not given); gradY (F32); y0 (F32/F64, nil: not given); args (F32/F64, nil: not given); historyArgs (F32/F64, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
-// Its options: DdeSolveDdeVjpF, DdeSolveDdeVjpHistory, DdeSolveDdeVjpDelays, DdeSolveDdeVjpMethod, DdeSolveDdeVjpEvents, DdeSolveDdeVjpFirstStep, DdeSolveDdeVjpMaxStep, DdeSolveDdeVjpRtol, DdeSolveDdeVjpAtol, DdeSolveDdeVjpNumericMode, DdeSolveDdeVjpDevice.
+// DdeSolveDdeVjp is dde.solve_dde_vjp: The gradient of a number in y0, args and history_args, given its gradient in the y that solve_dde answers at t_eval: the vector-Jacobian product of the solve, in float32, or with dtype='float64' in float64. The arguments are solve_dde's, t_eval required, with grad_y, of the shape of y. The solve is made again with every step kept, then the steps are taken backward by their exact derivative (the discrete adjoint): the gradient in a delayed state goes to the earlier step it was read from, or through the history's program to history_args, and where a program gives the delays the derivative of their times is included. The steps' ends are held as they were taken; where y0 makes the state jump at t0 and a program gives the delays, the time the jump arrives at moves with y and args, and its derivative is included too. Returns (grad_y0, grad_args, grad_history_args), each with a row a trajectory of a batch: grad_y0 is the gradient in the state at t0. Without y0 that state is the history's: grad_history_args then holds the whole gradient, grad_y0 the part of it that came by the first step's own state, which depends on the steps; give y0 for the gradient in the state alone. The other two are absent without args and history_args. What args or history_args shared by a batch get is the sum of the rows. Of a solve that ended early grad_y has the columns y has; in a batch the columns a trajectory did not reach are not read. A trajectory that failed has the gradient of the times it reached. The memory is twice that of every step of the solve. Example: with y'(t) = -y(t - 1) from y = 1 up to 0 over (0, 1), t_eval [1] and grad_y [[1]], the gradient in y0 = 1 is 1.
+// Its arrays: tSpan (F64); tEval (F64, nil: not given); gradY (F32/F64); y0 (F32/F64, nil: not given); args (F32/F64, nil: not given); historyArgs (F32/F64, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
+// Its options: DdeSolveDdeVjpF, DdeSolveDdeVjpHistory, DdeSolveDdeVjpDelays, DdeSolveDdeVjpMethod, DdeSolveDdeVjpEvents, DdeSolveDdeVjpFirstStep, DdeSolveDdeVjpMaxStep, DdeSolveDdeVjpRtol, DdeSolveDdeVjpAtol, DdeSolveDdeVjpDtype, DdeSolveDdeVjpNumericMode, DdeSolveDdeVjpDevice.
 // It returns the function's outputs by name: grad_y0 (data), grad_args (data), grad_history_args (data).
 //
 // Arrays:
@@ -15396,11 +15479,17 @@ func DdeSolveDdeVjpFirstStepNone() Option { return With("first_step", None()) }
 // DdeSolveDdeVjpMaxStep sets max_step: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case. Default: inf.
 func DdeSolveDdeVjpMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
-// DdeSolveDdeVjpRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with solve_dde's dtype='float64'. Default: 0.001.
+// DdeSolveDdeVjpRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with dtype='float64'. Default: 0.001.
 func DdeSolveDdeVjpRtol(v Value) Option { return With("rtol", v) }
 
 // DdeSolveDdeVjpAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Default: 1e-06.
 func DdeSolveDdeVjpAtol(v Value) Option { return With("atol", v) }
+
+// DdeSolveDdeVjpDtype sets dtype: The precision of the solve and of y, y_events and y_resets, or of solve_dde_vjp's gradients: None is 'float32'. 'float64' takes rtol down to 2.2e-14 and the numbers of the programs as they were written, and gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower. It is refused for a program that calls functions of the library. One of 'float32', 'float64'. Default: None.
+func DdeSolveDdeVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DdeSolveDdeVjpDtypeNone sets dtype to None.
+func DdeSolveDdeVjpDtypeNone() Option { return With("dtype", None()) }
 
 // DdeSolveDdeVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func DdeSolveDdeVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -16422,9 +16511,9 @@ func DifferentiateHoldFormatsDevice(v string) Option { return With("device", Str
 // DifferentiateHoldFormatsDeviceNone sets device to None.
 func DifferentiateHoldFormatsDeviceNone() Option { return With("device", None()) }
 
-// DmdPseudoHankelMatrix is dmd.pseudo_hankel_matrix: The delay embedding of a series of snapshots (pydmd.utils.pseudo_hankel_matrix): column k holds the snapshots k to k + d - 1 under one another, (d M, N - d + 1). It carries gradients to X. The result is float32, or complex64 for a complex X. Raises ValueError for a d outside 1 to N. Example: X = [[1, 2, 3]] and d = 2 give [[1, 2], [2, 3]].
-// Its arrays: x (F32/C64).
-// Its options: DmdPseudoHankelMatrixD, DmdPseudoHankelMatrixDevice.
+// DmdPseudoHankelMatrix is dmd.pseudo_hankel_matrix: The delay embedding of a series of snapshots (pydmd.utils.pseudo_hankel_matrix): column k holds the snapshots k to k + d - 1 under one another, (d M, N - d + 1). It carries gradients to X. The result is of dtype's precision, complex for a complex X. Raises ValueError for a d outside 1 to N. Example: X = [[1, 2, 3]] and d = 2 give [[1, 2], [2, 3]].
+// Its arrays: x (F32/F64/C64/C128).
+// Its options: DmdPseudoHankelMatrixD, DmdPseudoHankelMatrixDtype, DmdPseudoHankelMatrixDevice.
 // It returns the function's outputs by name: H (data).
 //
 // Arrays:
@@ -16439,15 +16528,21 @@ func DmdPseudoHankelMatrix(x Array, opts ...Option) (Outputs, error) {
 // DmdPseudoHankelMatrixD sets d: How many consecutive snapshots are stacked into one column, from 1 to N. One sensor then shows as many modes as d allows. Required.
 func DmdPseudoHankelMatrixD(v int64) Option { return With("d", Int(v)) }
 
+// DmdPseudoHankelMatrixDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdPseudoHankelMatrixDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdPseudoHankelMatrixDtypeNone sets dtype to None.
+func DmdPseudoHankelMatrixDtypeNone() Option { return With("dtype", None()) }
+
 // DmdPseudoHankelMatrixDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdPseudoHankelMatrixDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdPseudoHankelMatrixDeviceNone sets device to None.
 func DmdPseudoHankelMatrixDeviceNone() Option { return With("device", None()) }
 
-// DmdZeroMean is dmd.zero_mean: Snapshots less their mean over time, and that mean: what PyDMD's zero_mean_preprocessing does to the snapshots before a fit. Fit the first answer and add the second to a forecast. Without the mean a fit spends no mode on it, but a mean that is itself a mode of eigenvalue 1 is found better by leaving it in. Returns snapshots (M, N) and mean (M,), float32 or complex64. They carry gradients to X. Example: X = [[1, 3], [4, 4]] gives [[-1, 1], [0, 0]] and [2, 4].
-// Its arrays: x (F32/C64).
-// Its options: DmdZeroMeanDevice.
+// DmdZeroMean is dmd.zero_mean: Snapshots less their mean over time, and that mean: what PyDMD's zero_mean_preprocessing does to the snapshots before a fit. Fit the first answer and add the second to a forecast. Without the mean a fit spends no mode on it, but a mean that is itself a mode of eigenvalue 1 is found better by leaving it in. Returns snapshots (M, N) and mean (M,), of dtype's precision and complex for a complex X. They carry gradients to X. Example: X = [[1, 3], [4, 4]] gives [[-1, 1], [0, 0]] and [2, 4].
+// Its arrays: x (F32/F64/C64/C128).
+// Its options: DmdZeroMeanDtype, DmdZeroMeanDevice.
 // It returns the function's outputs by name: snapshots (data), mean (data).
 //
 // Arrays:
@@ -16460,15 +16555,21 @@ func DmdZeroMean(x Array, opts ...Option) (Outputs, error) {
 	return fnDmdZeroMean.call([]fnArray{{"X", x, rankAsGiven}}, opts)
 }
 
+// DmdZeroMeanDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdZeroMeanDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdZeroMeanDtypeNone sets dtype to None.
+func DmdZeroMeanDtypeNone() Option { return With("dtype", None()) }
+
 // DmdZeroMeanDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdZeroMeanDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdZeroMeanDeviceNone sets device to None.
 func DmdZeroMeanDeviceNone() Option { return With("device", None()) }
 
-// DmdComputeSvd is dmd.compute_svd: The singular value decomposition of snapshots cut to a rank (pydmd.utils.compute_svd): U (M, R), s (R,) and V (N, R) with X near U diag(s) V^H, R chosen by svd_rank as a fit chooses it. In a recording mojolearn.ops Session s carries gradients to X. The results are float32, U and V complex64 for a complex X; of a real X each column of U has its largest entry positive. Example: X = [[3, 0], [0, 4]] with svd_rank = 1 gives U = [[0], [1]], s = [4], V = [[0], [1]].
-// Its arrays: x (F32/C64).
-// Its options: DmdComputeSvdSvdRank, DmdComputeSvdDevice.
+// DmdComputeSvd is dmd.compute_svd: The singular value decomposition of snapshots cut to a rank (pydmd.utils.compute_svd): U (M, R), s (R,) and V (N, R) with X near U diag(s) V^H, R chosen by svd_rank as a fit chooses it. In a recording mojolearn.ops Session s carries gradients to X. The results are of dtype's precision, U and V complex for a complex X; of a real X each column of U has its largest entry positive. Example: X = [[3, 0], [0, 4]] with svd_rank = 1 gives U = [[0], [1]], s = [4], V = [[0], [1]].
+// Its arrays: x (F32/F64/C64/C128).
+// Its options: DmdComputeSvdSvdRank, DmdComputeSvdDtype, DmdComputeSvdDevice.
 // It returns the function's outputs by name: U (data), s (data), V (data).
 //
 // Arrays:
@@ -16482,8 +16583,14 @@ func DmdComputeSvd(x Array, opts ...Option) (Outputs, error) {
 	return fnDmdComputeSvd.call([]fnArray{{"X", x, rankAsGiven}}, opts)
 }
 
-// DmdComputeSvdSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdComputeSvdSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdComputeSvdSvdRank(v Value) Option { return With("svd_rank", v) }
+
+// DmdComputeSvdDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdComputeSvdDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdComputeSvdDtypeNone sets dtype to None.
+func DmdComputeSvdDtypeNone() Option { return With("dtype", None()) }
 
 // DmdComputeSvdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdComputeSvdDevice(v string) Option { return With("device", Str(v)) }
@@ -16491,9 +16598,9 @@ func DmdComputeSvdDevice(v string) Option { return With("device", Str(v)) }
 // DmdComputeSvdDeviceNone sets device to None.
 func DmdComputeSvdDeviceNone() Option { return With("device", None()) }
 
-// DmdComputeRank is dmd.compute_rank: The number of modes a fit takes of snapshots for an svd_rank (pydmd.utils.compute_rank): for 0 the singular values above omega(M / N) times their median, the optimal hard threshold of Gavish and Donoho (2014) for noise of an unknown size, one at least; between 0 and 1 the fewest that hold that part of the sum of squares; a whole number itself, up to what there is; -1 all. A singular value at float32's rounding of the largest is not counted. Example: X = [[3, 0], [0, 4]] with svd_rank = 0.6 is 1: 16 of 25 is 0.64.
-// Its arrays: x (F32/C64).
-// Its options: DmdComputeRankSvdRank, DmdComputeRankDevice.
+// DmdComputeRank is dmd.compute_rank: The number of modes a fit takes of snapshots for an svd_rank (pydmd.utils.compute_rank): for 0 the singular values above omega(M / N) times their median, the optimal hard threshold of Gavish and Donoho (2014) for noise of an unknown size, one at least; between 0 and 1 the fewest that hold that part of the sum of squares; a whole number itself, up to what there is; -1 all. A singular value at dtype's rounding of the largest is not counted. Example: X = [[3, 0], [0, 4]] with svd_rank = 0.6 is 1: 16 of 25 is 0.64.
+// Its arrays: x (F32/F64/C64/C128).
+// Its options: DmdComputeRankSvdRank, DmdComputeRankDtype, DmdComputeRankDevice.
 // It returns the function's outputs by name: rank (data).
 //
 // Arrays:
@@ -16505,8 +16612,14 @@ func DmdComputeRank(x Array, opts ...Option) (Outputs, error) {
 	return fnDmdComputeRank.call([]fnArray{{"X", x, rankAsGiven}}, opts)
 }
 
-// DmdComputeRankSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdComputeRankSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdComputeRankSvdRank(v Value) Option { return With("svd_rank", v) }
+
+// DmdComputeRankDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdComputeRankDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdComputeRankDtypeNone sets dtype to None.
+func DmdComputeRankDtypeNone() Option { return With("dtype", None()) }
 
 // DmdComputeRankDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdComputeRankDevice(v string) Option { return With("device", Str(v)) }
@@ -16514,9 +16627,9 @@ func DmdComputeRankDevice(v string) Option { return With("device", Str(v)) }
 // DmdComputeRankDeviceNone sets device to None.
 func DmdComputeRankDeviceNone() Option { return With("device", None()) }
 
-// DmdComputeTlsq is dmd.compute_tlsq: The total least squares projection of two sets of snapshots (pydmd.utils.compute_tlsq): X P and Y P, P the projection on the tlsq_rank leading right singular vectors of X above Y, so that noise in both is cut alike. tlsq_rank = 0 answers them as they are. They carry gradients to X and Y. The results are float32, or complex64 when an array is complex. Raises ValueError when the two have different numbers of columns. Example: X = [[3, 0]] and Y = [[0, 1]] with tlsq_rank = 1 give [[3, 0]] and [[0, 0]].
-// Its arrays: x (F32/C64); y (F32/C64).
-// Its options: DmdComputeTlsqTlsqRank, DmdComputeTlsqDevice.
+// DmdComputeTlsq is dmd.compute_tlsq: The total least squares projection of two sets of snapshots (pydmd.utils.compute_tlsq): X P and Y P, P the projection on the tlsq_rank leading right singular vectors of X above Y, so that noise in both is cut alike. tlsq_rank = 0 answers them as they are. They carry gradients to X and Y. The results are of dtype's precision, complex when an array is. Raises ValueError when the two have different numbers of columns. Example: X = [[3, 0]] and Y = [[0, 1]] with tlsq_rank = 1 give [[3, 0]] and [[0, 0]].
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128).
+// Its options: DmdComputeTlsqTlsqRank, DmdComputeTlsqDtype, DmdComputeTlsqDevice.
 // It returns the function's outputs by name: X (data), Y (data).
 //
 // Arrays:
@@ -16532,6 +16645,12 @@ func DmdComputeTlsq(x Array, y Array, opts ...Option) (Outputs, error) {
 
 // DmdComputeTlsqTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
 func DmdComputeTlsqTlsqRank(v int64) Option { return With("tlsq_rank", Int(v)) }
+
+// DmdComputeTlsqDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdComputeTlsqDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdComputeTlsqDtypeNone sets dtype to None.
+func DmdComputeTlsqDtypeNone() Option { return With("dtype", None()) }
 
 // DmdComputeTlsqDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdComputeTlsqDevice(v string) Option { return With("device", Str(v)) }
@@ -17468,9 +17587,9 @@ func FemAssembleVectorDevice(v string) Option { return With("device", Str(v)) }
 // FemAssembleVectorDeviceNone sets device to None.
 func FemAssembleVectorDeviceNone() Option { return With("device", None()) }
 
-// FemAssembleOperator is fem.assemble_operator: A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. The operator's numbers are float32. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
+// FemAssembleOperator is fem.assemble_operator: A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. With dtype 'float64' the operator holds float64 numbers: integrate.solve_ivp takes it as linear or mass with dtype 'float64' and sparse.linalg.operator_apply applies it, while the solvers of sparse.linalg, which hold float32 numbers, refuse it. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
 // Its arrays: points (F32/F64); cells (I32); dofmap (I32, nil: not given); coefficient (F32/F64, nil: not given); velocity (F32/F64, nil: not given); lmbda (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given).
-// Its options: FemAssembleOperatorForm, FemAssembleOperatorCellType, FemAssembleOperatorDegree, FemAssembleOperatorBlockSize, FemAssembleOperatorCoefficientOn, FemAssembleOperatorProgram, FemAssembleOperatorTag, FemAssembleOperatorQuadratureDegree, FemAssembleOperatorDevice.
+// Its options: FemAssembleOperatorForm, FemAssembleOperatorCellType, FemAssembleOperatorDegree, FemAssembleOperatorBlockSize, FemAssembleOperatorCoefficientOn, FemAssembleOperatorProgram, FemAssembleOperatorTag, FemAssembleOperatorQuadratureDegree, FemAssembleOperatorDtype, FemAssembleOperatorDevice.
 // It returns the function's outputs by name: operator (data), shape (data).
 //
 // Arrays:
@@ -17497,7 +17616,7 @@ func FemAssembleVectorDeviceNone() Option { return With("device", None()) }
 //
 // Outputs:
 //   - operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place
-//     of a matrix.
+//     of a matrix where its numbers are float32.
 //   - shape: (N, N), N the unknowns.
 func FemAssembleOperator(points Array, cells Array, dofmap Array, coefficient Array, velocity Array, lmbda Array, args Array, facets Array, facetTags Array, opts ...Option) (Outputs, error) {
 	return fnFemAssembleOperator.call([]fnArray{{"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}, {"velocity", velocity, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}}, opts)
@@ -17543,6 +17662,12 @@ func FemAssembleOperatorQuadratureDegree(v int64) Option {
 
 // FemAssembleOperatorQuadratureDegreeNone sets quadrature_degree to None.
 func FemAssembleOperatorQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemAssembleOperatorDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func FemAssembleOperatorDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemAssembleOperatorDtypeNone sets dtype to None.
+func FemAssembleOperatorDtypeNone() Option { return With("dtype", None()) }
 
 // FemAssembleOperatorDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemAssembleOperatorDevice(v string) Option { return With("device", Str(v)) }
@@ -17670,20 +17795,21 @@ func FemDirichletBcDevice(v string) Option { return With("device", Str(v)) }
 // FemDirichletBcDeviceNone sets device to None.
 func FemDirichletBcDeviceNone() Option { return With("device", None()) }
 
-// FftFft is fft.fft: One-dimensional discrete Fourier transform (scipy.fft.fft, SciPy's signature): x cropped or zero-padded to n along axis, scaled by norm. Differences from SciPy: the result is complex64 for every input (SciPy's is complex128 for float64 input; real input is cast once to float32), computed in one fixed order so the same bits come out on the CPU and every GPU; with pairs=True it is float32 (re, im) pairs, a last axis of 2.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftFftN, FftFftAxis, FftFftNorm, FftFftOverwriteX, FftFftWorkers, FftFftPlan, FftFftDevice, FftFftPairs.
+// FftFft is fft.fft: One-dimensional discrete Fourier transform (scipy.fft.fft, SciPy's signature): x cropped or zero-padded to n along axis, scaled by norm. Differences from SciPy: the result is complex64 for every input unless dtype='float64' asks for complex128 (SciPy's is complex128 for float64 input; here x is turned once to the precision dtype names), computed in one fixed order so the same bits come out on the CPU and every GPU; with pairs=True it is real (re, im) pairs, a last axis of 2.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftFftN, FftFftAxis, FftFftNorm, FftFftOverwriteX, FftFftWorkers, FftFftPlan, FftFftDevice, FftFftPairs, FftFftDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - x: The input, of any rank: real, complex64 / complex128 (complex128 cast once), or float32 /
-//     float64 (re, im) pairs with pairs=True. Real input cast once to float32.
-//   - out: Row-major float32 destination of the result's shape (with its pair axis); the result is
-//     written there.
+//   - x: The input, of any rank: real, complex64 / complex128, or float32 / float64 (re, im) pairs
+//     with pairs=True, turned once to the precision dtype names.
+//   - out: Row-major destination, in the result's dtype, of the result's shape (with its pair
+//     axis); the result is written there.
 //
 // Outputs:
-//   - result: The complex64 result: x's (logical) shape with axis of length n; with pairs=True
-//     float32 with a last axis of 2 (re, im) (the field's dtype says which).
+//   - result: The result, complex64, or complex128 with dtype='float64': x's (logical) shape with
+//     axis of length n; with pairs=True float32 or float64 with a last axis of 2 (re, im) (the
+//     field's dtype says which).
 func FftFft(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftFft.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -17703,7 +17829,7 @@ func FftFftNorm(v string) Option { return With("norm", Str(v)) }
 // FftFftNormNone sets norm to None.
 func FftFftNormNone() Option { return With("norm", None()) }
 
-// FftFftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftFftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftFftOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftFftWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -17727,18 +17853,24 @@ func FftFftDeviceNone() Option { return With("device", None()) }
 // FftFftPairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftFftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
-// FftIfft is fft.ifft: One-dimensional inverse discrete Fourier transform (scipy.fft.ifft); the default norm scales by 1/n, so ifft(fft(x)) returns x to float32 rounding. The result is complex64 (SciPy's is complex128 for float64 input).
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIfftN, FftIfftAxis, FftIfftNorm, FftIfftOverwriteX, FftIfftWorkers, FftIfftPlan, FftIfftDevice, FftIfftPairs.
+// FftFftDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftFftDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftFftDtypeNone sets dtype to None.
+func FftFftDtypeNone() Option { return With("dtype", None()) }
+
+// FftIfft is fft.ifft: One-dimensional inverse discrete Fourier transform (scipy.fft.ifft); the default norm scales by 1/n, so ifft(fft(x)) returns x to rounding. The result is complex64, or complex128 with dtype='float64' (SciPy's is complex128 for float64 input).
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIfftN, FftIfftAxis, FftIfftNorm, FftIfftOverwriteX, FftIfftWorkers, FftIfftPlan, FftIfftDevice, FftIfftPairs, FftIfftDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True.
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im) (the
-//     field's dtype says which).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im) (the field's dtype says which).
 func FftIfft(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIfft.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -17758,7 +17890,7 @@ func FftIfftNorm(v string) Option { return With("norm", Str(v)) }
 // FftIfftNormNone sets norm to None.
 func FftIfftNormNone() Option { return With("norm", None()) }
 
-// FftIfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftIfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftIfftOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftIfftWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -17782,18 +17914,24 @@ func FftIfftDeviceNone() Option { return With("device", None()) }
 // FftIfftPairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftIfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftIfftDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIfftDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIfftDtypeNone sets dtype to None.
+func FftIfftDtypeNone() Option { return With("dtype", None()) }
+
 // FftRfft is fft.rfft: Discrete Fourier transform of real input (scipy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftRfftN, FftRfftAxis, FftRfftNorm, FftRfftOverwriteX, FftRfftWorkers, FftRfftPlan, FftRfftDevice, FftRfftPairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftRfftN, FftRfftAxis, FftRfftNorm, FftRfftOverwriteX, FftRfftWorkers, FftRfftPlan, FftRfftDevice, FftRfftPairs, FftRfftDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real input of any rank (pairs does not apply to the input).
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The n // 2 + 1 complex64 terms along axis; with pairs=True float32 with a last axis
-//     of 2 (re, im).
+//   - result: The n // 2 + 1 terms along axis, complex64, or complex128 with dtype='float64'; with
+//     pairs=True float32 or float64 with a last axis of 2 (re, im).
 func FftRfft(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftRfft.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -17813,7 +17951,7 @@ func FftRfftNorm(v string) Option { return With("norm", Str(v)) }
 // FftRfftNormNone sets norm to None.
 func FftRfftNormNone() Option { return With("norm", None()) }
 
-// FftRfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftRfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftRfftOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftRfftWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -17837,17 +17975,23 @@ func FftRfftDeviceNone() Option { return With("device", None()) }
 // FftRfftPairs sets pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64. Default: False.
 func FftRfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftRfftDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftRfftDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftRfftDtypeNone sets dtype to None.
+func FftRfftDtypeNone() Option { return With("dtype", None()) }
+
 // FftIrfft is fft.irfft: Inverse of rfft (scipy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIrfftN, FftIrfftAxis, FftIrfftNorm, FftIrfftOverwriteX, FftIrfftWorkers, FftIrfftPlan, FftIrfftDevice, FftIrfftPairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIrfftN, FftIrfftAxis, FftIrfftNorm, FftIrfftOverwriteX, FftIrfftWorkers, FftIrfftPlan, FftIrfftDevice, FftIrfftPairs, FftIrfftDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The non-negative frequency terms: complex (re, im) pairs with pairs=True, or real.
-//   - out: Row-major float32 destination of the real result's shape.
+//   - out: Row-major destination, in the result's dtype, of the real result's shape.
 //
 // Outputs:
-//   - result: The real float32 result, axis of length n.
+//   - result: The real result, axis of length n, float32, or float64 with dtype='float64'.
 func FftIrfft(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIrfft.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -17867,7 +18011,7 @@ func FftIrfftNorm(v string) Option { return With("norm", Str(v)) }
 // FftIrfftNormNone sets norm to None.
 func FftIrfftNormNone() Option { return With("norm", None()) }
 
-// FftIrfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftIrfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftIrfftOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftIrfftWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -17891,17 +18035,23 @@ func FftIrfftDeviceNone() Option { return With("device", None()) }
 // FftIrfftPairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftIrfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftIrfftDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIrfftDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIrfftDtypeNone sets dtype to None.
+func FftIrfftDtypeNone() Option { return With("dtype", None()) }
+
 // FftHfft is fft.hfft: Transform of a Hermitian-symmetric signal given by its first half (scipy.fft.hfft): irfft of conj(x) with the norm's direction swapped; real result.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftHfftN, FftHfftAxis, FftHfftNorm, FftHfftOverwriteX, FftHfftWorkers, FftHfftPlan, FftHfftDevice, FftHfftPairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftHfftN, FftHfftAxis, FftHfftNorm, FftHfftOverwriteX, FftHfftWorkers, FftHfftPlan, FftHfftDevice, FftHfftPairs, FftHfftDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The first half of the signal: complex (re, im) pairs with pairs=True, or real.
-//   - out: Row-major float32 destination of the real result's shape.
+//   - out: Row-major destination, in the result's dtype, of the real result's shape.
 //
 // Outputs:
-//   - result: The real float32 result, axis of length n.
+//   - result: The real result, axis of length n, float32, or float64 with dtype='float64'.
 func FftHfft(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftHfft.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -17921,7 +18071,7 @@ func FftHfftNorm(v string) Option { return With("norm", Str(v)) }
 // FftHfftNormNone sets norm to None.
 func FftHfftNormNone() Option { return With("norm", None()) }
 
-// FftHfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftHfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftHfftOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftHfftWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -17945,18 +18095,24 @@ func FftHfftDeviceNone() Option { return With("device", None()) }
 // FftHfftPairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftHfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftHfftDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftHfftDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftHfftDtypeNone sets dtype to None.
+func FftHfftDtypeNone() Option { return With("dtype", None()) }
+
 // FftIhfft is fft.ihfft: Inverse of hfft (scipy.fft.ihfft): conj(rfft(x, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIhfftN, FftIhfftAxis, FftIhfftNorm, FftIhfftOverwriteX, FftIhfftWorkers, FftIhfftPlan, FftIhfftDevice, FftIhfftPairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIhfftN, FftIhfftAxis, FftIhfftNorm, FftIhfftOverwriteX, FftIhfftWorkers, FftIhfftPlan, FftIhfftDevice, FftIhfftPairs, FftIhfftDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real input of any rank.
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The n // 2 + 1 complex64 terms along axis; with pairs=True float32 with a last axis
-//     of 2 (re, im).
+//   - result: The n // 2 + 1 terms along axis, complex64, or complex128 with dtype='float64'; with
+//     pairs=True float32 or float64 with a last axis of 2 (re, im).
 func FftIhfft(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIhfft.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -17976,7 +18132,7 @@ func FftIhfftNorm(v string) Option { return With("norm", Str(v)) }
 // FftIhfftNormNone sets norm to None.
 func FftIhfftNormNone() Option { return With("norm", None()) }
 
-// FftIhfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftIhfftOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftIhfftOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftIhfftWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18000,18 +18156,24 @@ func FftIhfftDeviceNone() Option { return With("device", None()) }
 // FftIhfftPairs sets pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64. Default: False.
 func FftIhfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftIhfftDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIhfftDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIhfftDtypeNone sets dtype to None.
+func FftIhfftDtypeNone() Option { return With("dtype", None()) }
+
 // FftFftn is fft.fftn: N-dimensional discrete Fourier transform (scipy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftFftnS, FftFftnAxes, FftFftnNorm, FftFftnOverwriteX, FftFftnWorkers, FftFftnPlan, FftFftnDevice, FftFftnPairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftFftnS, FftFftnAxes, FftFftnNorm, FftFftnOverwriteX, FftFftnWorkers, FftFftnPlan, FftFftnDevice, FftFftnPairs, FftFftnDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True.
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im) (the
-//     field's dtype says which).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im) (the field's dtype says which).
 func FftFftn(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftFftn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18028,7 +18190,7 @@ func FftFftnNorm(v string) Option { return With("norm", Str(v)) }
 // FftFftnNormNone sets norm to None.
 func FftFftnNormNone() Option { return With("norm", None()) }
 
-// FftFftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftFftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftFftnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftFftnWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18052,18 +18214,24 @@ func FftFftnDeviceNone() Option { return With("device", None()) }
 // FftFftnPairs sets pairs: True: x is complex, its last axis of 2 holding (re, im) (that axis is not counted by axes). Default: False.
 func FftFftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftFftnDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftFftnDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftFftnDtypeNone sets dtype to None.
+func FftFftnDtypeNone() Option { return With("dtype", None()) }
+
 // FftIfftn is fft.ifftn: N-dimensional inverse discrete Fourier transform (scipy.fft.ifftn); takes the parameters of fftn.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIfftnS, FftIfftnAxes, FftIfftnNorm, FftIfftnOverwriteX, FftIfftnWorkers, FftIfftnPlan, FftIfftnDevice, FftIfftnPairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIfftnS, FftIfftnAxes, FftIfftnNorm, FftIfftnOverwriteX, FftIfftnWorkers, FftIfftnPlan, FftIfftnDevice, FftIfftnPairs, FftIfftnDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True.
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im) (the
-//     field's dtype says which).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im) (the field's dtype says which).
 func FftIfftn(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIfftn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18080,7 +18248,7 @@ func FftIfftnNorm(v string) Option { return With("norm", Str(v)) }
 // FftIfftnNormNone sets norm to None.
 func FftIfftnNormNone() Option { return With("norm", None()) }
 
-// FftIfftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftIfftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftIfftnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftIfftnWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18104,18 +18272,24 @@ func FftIfftnDeviceNone() Option { return With("device", None()) }
 // FftIfftnPairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftIfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftIfftnDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIfftnDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIfftnDtypeNone sets dtype to None.
+func FftIfftnDtypeNone() Option { return With("dtype", None()) }
+
 // FftRfftn is fft.rfftn: N-dimensional discrete Fourier transform of real input (scipy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftRfftnS, FftRfftnAxes, FftRfftnNorm, FftRfftnOverwriteX, FftRfftnWorkers, FftRfftnPlan, FftRfftnDevice, FftRfftnPairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftRfftnS, FftRfftnAxes, FftRfftnNorm, FftRfftnOverwriteX, FftRfftnWorkers, FftRfftnPlan, FftRfftnDevice, FftRfftnPairs, FftRfftnDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real input of any rank.
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im) (the
-//     field's dtype says which).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im) (the field's dtype says which).
 func FftRfftn(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftRfftn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18132,7 +18306,7 @@ func FftRfftnNorm(v string) Option { return With("norm", Str(v)) }
 // FftRfftnNormNone sets norm to None.
 func FftRfftnNormNone() Option { return With("norm", None()) }
 
-// FftRfftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftRfftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftRfftnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftRfftnWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18156,17 +18330,23 @@ func FftRfftnDeviceNone() Option { return With("device", None()) }
 // FftRfftnPairs sets pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64. Default: False.
 func FftRfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftRfftnDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftRfftnDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftRfftnDtypeNone sets dtype to None.
+func FftRfftnDtypeNone() Option { return With("dtype", None()) }
+
 // FftIrfftn is fft.irfftn: Inverse of rfftn (scipy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIrfftnS, FftIrfftnAxes, FftIrfftnNorm, FftIrfftnOverwriteX, FftIrfftnWorkers, FftIrfftnPlan, FftIrfftnDevice, FftIrfftnPairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIrfftnS, FftIrfftnAxes, FftIrfftnNorm, FftIrfftnOverwriteX, FftIrfftnWorkers, FftIrfftnPlan, FftIrfftnDevice, FftIrfftnPairs, FftIrfftnDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Complex (re, im) pairs with pairs=True, or real.
-//   - out: Row-major float32 destination of the real result's shape.
+//   - out: Row-major destination, in the result's dtype, of the real result's shape.
 //
 // Outputs:
-//   - result: The real float32 result.
+//   - result: The real result, float32, or float64 with dtype='float64'.
 func FftIrfftn(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIrfftn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18183,7 +18363,7 @@ func FftIrfftnNorm(v string) Option { return With("norm", Str(v)) }
 // FftIrfftnNormNone sets norm to None.
 func FftIrfftnNormNone() Option { return With("norm", None()) }
 
-// FftIrfftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftIrfftnOverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftIrfftnOverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftIrfftnWorkers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18207,18 +18387,24 @@ func FftIrfftnDeviceNone() Option { return With("device", None()) }
 // FftIrfftnPairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftIrfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftIrfftnDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIrfftnDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIrfftnDtypeNone sets dtype to None.
+func FftIrfftnDtypeNone() Option { return With("dtype", None()) }
+
 // FftFft2 is fft.fft2: Two-dimensional discrete Fourier transform (scipy.fft.fft2): fftn over the last two axes by default.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftFft2S, FftFft2Axes, FftFft2Norm, FftFft2OverwriteX, FftFft2Workers, FftFft2Plan, FftFft2Device, FftFft2Pairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftFft2S, FftFft2Axes, FftFft2Norm, FftFft2OverwriteX, FftFft2Workers, FftFft2Plan, FftFft2Device, FftFft2Pairs, FftFft2Dtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True.
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im) (the
-//     field's dtype says which).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im) (the field's dtype says which).
 func FftFft2(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftFft2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18235,7 +18421,7 @@ func FftFft2Norm(v string) Option { return With("norm", Str(v)) }
 // FftFft2NormNone sets norm to None.
 func FftFft2NormNone() Option { return With("norm", None()) }
 
-// FftFft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftFft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftFft2OverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftFft2Workers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18259,18 +18445,24 @@ func FftFft2DeviceNone() Option { return With("device", None()) }
 // FftFft2Pairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftFft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftFft2Dtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftFft2Dtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftFft2DtypeNone sets dtype to None.
+func FftFft2DtypeNone() Option { return With("dtype", None()) }
+
 // FftIfft2 is fft.ifft2: Two-dimensional inverse discrete Fourier transform (scipy.fft.ifft2): ifftn over the last two axes by default.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIfft2S, FftIfft2Axes, FftIfft2Norm, FftIfft2OverwriteX, FftIfft2Workers, FftIfft2Plan, FftIfft2Device, FftIfft2Pairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIfft2S, FftIfft2Axes, FftIfft2Norm, FftIfft2OverwriteX, FftIfft2Workers, FftIfft2Plan, FftIfft2Device, FftIfft2Pairs, FftIfft2Dtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True.
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im) (the
-//     field's dtype says which).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im) (the field's dtype says which).
 func FftIfft2(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIfft2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18287,7 +18479,7 @@ func FftIfft2Norm(v string) Option { return With("norm", Str(v)) }
 // FftIfft2NormNone sets norm to None.
 func FftIfft2NormNone() Option { return With("norm", None()) }
 
-// FftIfft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftIfft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftIfft2OverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftIfft2Workers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18311,18 +18503,24 @@ func FftIfft2DeviceNone() Option { return With("device", None()) }
 // FftIfft2Pairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftIfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftIfft2Dtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIfft2Dtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIfft2DtypeNone sets dtype to None.
+func FftIfft2DtypeNone() Option { return With("dtype", None()) }
+
 // FftRfft2 is fft.rfft2: Two-dimensional discrete Fourier transform of real input (scipy.fft.rfft2): rfftn over the last two axes by default.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftRfft2S, FftRfft2Axes, FftRfft2Norm, FftRfft2OverwriteX, FftRfft2Workers, FftRfft2Plan, FftRfft2Device, FftRfft2Pairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftRfft2S, FftRfft2Axes, FftRfft2Norm, FftRfft2OverwriteX, FftRfft2Workers, FftRfft2Plan, FftRfft2Device, FftRfft2Pairs, FftRfft2Dtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real input of any rank.
-//   - out: Row-major float32 destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im) (the
-//     field's dtype says which).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im) (the field's dtype says which).
 func FftRfft2(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftRfft2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18339,7 +18537,7 @@ func FftRfft2Norm(v string) Option { return With("norm", Str(v)) }
 // FftRfft2NormNone sets norm to None.
 func FftRfft2NormNone() Option { return With("norm", None()) }
 
-// FftRfft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftRfft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftRfft2OverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftRfft2Workers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18363,17 +18561,23 @@ func FftRfft2DeviceNone() Option { return With("device", None()) }
 // FftRfft2Pairs sets pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64. Default: False.
 func FftRfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
 
+// FftRfft2Dtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftRfft2Dtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftRfft2DtypeNone sets dtype to None.
+func FftRfft2DtypeNone() Option { return With("dtype", None()) }
+
 // FftIrfft2 is fft.irfft2: Inverse of rfft2 (scipy.fft.irfft2): irfftn over the last two axes by default.
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIrfft2S, FftIrfft2Axes, FftIrfft2Norm, FftIrfft2OverwriteX, FftIrfft2Workers, FftIrfft2Plan, FftIrfft2Device, FftIrfft2Pairs.
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIrfft2S, FftIrfft2Axes, FftIrfft2Norm, FftIrfft2OverwriteX, FftIrfft2Workers, FftIrfft2Plan, FftIrfft2Device, FftIrfft2Pairs, FftIrfft2Dtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Complex (re, im) pairs with pairs=True, or real.
-//   - out: Row-major float32 destination of the real result's shape.
+//   - out: Row-major destination, in the result's dtype, of the real result's shape.
 //
 // Outputs:
-//   - result: The real float32 result.
+//   - result: The real result, float32, or float64 with dtype='float64'.
 func FftIrfft2(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIrfft2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18390,7 +18594,7 @@ func FftIrfft2Norm(v string) Option { return With("norm", Str(v)) }
 // FftIrfft2NormNone sets norm to None.
 func FftIrfft2NormNone() Option { return With("norm", None()) }
 
-// FftIrfft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer. Default: False.
+// FftIrfft2OverwriteX sets overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (turned once to dtype's precision where they are of another), so True and False give the same answer. Default: False.
 func FftIrfft2OverwriteX(v bool) Option { return With("overwrite_x", Bool(v)) }
 
 // FftIrfft2Workers sets workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given. Default: None.
@@ -18413,6 +18617,12 @@ func FftIrfft2DeviceNone() Option { return With("device", None()) }
 
 // FftIrfft2Pairs sets pairs: True: x is complex, its last axis of 2 holding (re, im). Default: False.
 func FftIrfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
+
+// FftIrfft2Dtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives complex128 (float64 pairs with pairs=True) or float64, the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIrfft2Dtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIrfft2DtypeNone sets dtype to None.
+func FftIrfft2DtypeNone() Option { return With("dtype", None()) }
 
 // FftFftfreq is fft.fftfreq: Sample frequencies of fft (scipy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
 // Its options: FftFftfreqN, FftFftfreqD, FftFftfreqXp, FftFftfreqDevice.
@@ -18519,19 +18729,19 @@ func FftIfftshiftDevice(v string) Option { return With("device", Str(v)) }
 // FftIfftshiftDeviceNone sets device to None.
 func FftIfftshiftDeviceNone() Option { return With("device", None()) }
 
-// FftHfftn is fft.hfftn: Discrete Fourier transform over several axes of a Hermitian array given by its non-negative half along the last transformed axis (scipy.fft.hfftn): a real spectrum. The result is float32, the same bits on every device. Example: hfftn([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftHfftnS, FftHfftnAxes, FftHfftnNorm, FftHfftnOverwriteX, FftHfftnWorkers, FftHfftnPlan, FftHfftnDevice, FftHfftnPairs.
+// FftHfftn is fft.hfftn: Discrete Fourier transform over several axes of a Hermitian array given by its non-negative half along the last transformed axis (scipy.fft.hfftn): a real spectrum. The result is float32, or float64 with dtype='float64', the same bits on every device. Example: hfftn([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftHfftnS, FftHfftnAxes, FftHfftnNorm, FftHfftnOverwriteX, FftHfftnWorkers, FftHfftnPlan, FftHfftnDevice, FftHfftnPairs, FftHfftnDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: for hfft2 and hfftn the non-negative half of a Hermitian spectrum
 //     along the last transformed axis (complex, or (re, im) pairs with pairs=True); for ihfft2 and
 //     ihfftn a real array.
-//   - out: Row-major destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The real spectrum, float32.
+//   - result: The real spectrum, float32, or float64 with dtype='float64'.
 func FftHfftn(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftHfftn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18572,19 +18782,26 @@ func FftHfftnDeviceNone() Option { return With("device", None()) }
 // FftHfftnPairs sets pairs: True: a complex array is a real one whose last axis of 2 holds (re, im). Default: False.
 func FftHfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
-// FftIhfftn is fft.ihfftn: Inverse discrete Fourier transform over several axes of a real spectrum (scipy.fft.ihfftn): the non-negative half, along the last transformed axis, of a Hermitian array; ihfftn(hfftn(x)) is x for an even last length. The result is complex64, the same bits on every device. Example: ihfftn([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIhfftnS, FftIhfftnAxes, FftIhfftnNorm, FftIhfftnOverwriteX, FftIhfftnWorkers, FftIhfftnPlan, FftIhfftnDevice, FftIhfftnPairs.
+// FftHfftnDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives float64 or complex128 (float64 pairs with pairs=True), the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftHfftnDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftHfftnDtypeNone sets dtype to None.
+func FftHfftnDtypeNone() Option { return With("dtype", None()) }
+
+// FftIhfftn is fft.ihfftn: Inverse discrete Fourier transform over several axes of a real spectrum (scipy.fft.ihfftn): the non-negative half, along the last transformed axis, of a Hermitian array; ihfftn(hfftn(x)) is x for an even last length. The result is complex64, or complex128 with dtype='float64', the same bits on every device. Example: ihfftn([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIhfftnS, FftIhfftnAxes, FftIhfftnNorm, FftIhfftnOverwriteX, FftIhfftnWorkers, FftIhfftnPlan, FftIhfftnDevice, FftIhfftnPairs, FftIhfftnDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: for hfft2 and hfftn the non-negative half of a Hermitian spectrum
 //     along the last transformed axis (complex, or (re, im) pairs with pairs=True); for ihfft2 and
 //     ihfftn a real array.
-//   - out: Row-major destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im).
 func FftIhfftn(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIhfftn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18625,19 +18842,25 @@ func FftIhfftnDeviceNone() Option { return With("device", None()) }
 // FftIhfftnPairs sets pairs: True: a complex array is a real one whose last axis of 2 holds (re, im). Default: False.
 func FftIhfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
-// FftHfft2 is fft.hfft2: Two-dimensional discrete Fourier transform of a Hermitian array given by its non-negative half (scipy.fft.hfft2): hfftn over the last two axes by default. The result is float32, the same bits on every device. Example: hfft2([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftHfft2S, FftHfft2Axes, FftHfft2Norm, FftHfft2OverwriteX, FftHfft2Workers, FftHfft2Plan, FftHfft2Device, FftHfft2Pairs.
+// FftIhfftnDtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives float64 or complex128 (float64 pairs with pairs=True), the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIhfftnDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIhfftnDtypeNone sets dtype to None.
+func FftIhfftnDtypeNone() Option { return With("dtype", None()) }
+
+// FftHfft2 is fft.hfft2: Two-dimensional discrete Fourier transform of a Hermitian array given by its non-negative half (scipy.fft.hfft2): hfftn over the last two axes by default. The result is float32, or float64 with dtype='float64', the same bits on every device. Example: hfft2([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftHfft2S, FftHfft2Axes, FftHfft2Norm, FftHfft2OverwriteX, FftHfft2Workers, FftHfft2Plan, FftHfft2Device, FftHfft2Pairs, FftHfft2Dtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: for hfft2 and hfftn the non-negative half of a Hermitian spectrum
 //     along the last transformed axis (complex, or (re, im) pairs with pairs=True); for ihfft2 and
 //     ihfftn a real array.
-//   - out: Row-major destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The real spectrum, float32.
+//   - result: The real spectrum, float32, or float64 with dtype='float64'.
 func FftHfft2(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftHfft2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18678,19 +18901,26 @@ func FftHfft2DeviceNone() Option { return With("device", None()) }
 // FftHfft2Pairs sets pairs: True: a complex array is a real one whose last axis of 2 holds (re, im). Default: False.
 func FftHfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
 
-// FftIhfft2 is fft.ihfft2: Two-dimensional inverse discrete Fourier transform of a real spectrum (scipy.fft.ihfft2): ihfftn over the last two axes by default. The result is complex64, the same bits on every device. Example: ihfft2([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].
-// Its arrays: x (F32/C64); out (F32/C64, nil: not given).
-// Its options: FftIhfft2S, FftIhfft2Axes, FftIhfft2Norm, FftIhfft2OverwriteX, FftIhfft2Workers, FftIhfft2Plan, FftIhfft2Device, FftIhfft2Pairs.
+// FftHfft2Dtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives float64 or complex128 (float64 pairs with pairs=True), the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftHfft2Dtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftHfft2DtypeNone sets dtype to None.
+func FftHfft2DtypeNone() Option { return With("dtype", None()) }
+
+// FftIhfft2 is fft.ihfft2: Two-dimensional inverse discrete Fourier transform of a real spectrum (scipy.fft.ihfft2): ihfftn over the last two axes by default. The result is complex64, or complex128 with dtype='float64', the same bits on every device. Example: ihfft2([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].
+// Its arrays: x (F32/C64/F64/C128/I32/I64); out (F32/C64/F64/C128, nil: not given).
+// Its options: FftIhfft2S, FftIhfft2Axes, FftIhfft2Norm, FftIhfft2OverwriteX, FftIhfft2Workers, FftIhfft2Plan, FftIhfft2Device, FftIhfft2Pairs, FftIhfft2Dtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: The input, of any rank: for hfft2 and hfftn the non-negative half of a Hermitian spectrum
 //     along the last transformed axis (complex, or (re, im) pairs with pairs=True); for ihfft2 and
 //     ihfftn a real array.
-//   - out: Row-major destination of the result's shape.
+//   - out: Row-major destination, in the result's dtype, of the result's shape.
 //
 // Outputs:
-//   - result: The complex64 result; with pairs=True float32 with a last axis of 2 (re, im).
+//   - result: The result, complex64, or complex128 with dtype='float64'; with pairs=True float32 or
+//     float64 with a last axis of 2 (re, im).
 func FftIhfft2(x Array, out Array, opts ...Option) (Outputs, error) {
 	return fnFftIhfft2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
@@ -18730,6 +18960,12 @@ func FftIhfft2DeviceNone() Option { return With("device", None()) }
 
 // FftIhfft2Pairs sets pairs: True: a complex array is a real one whose last axis of 2 holds (re, im). Default: False.
 func FftIhfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
+
+// FftIhfft2Dtype sets dtype: The precision of the transform and of its result, whatever x's: None is 'float32'; 'float64' gives float64 or complex128 (float64 pairs with pairs=True), the same bits on every device. SciPy takes it from x. One of 'float32', 'float64'. Default: None.
+func FftIhfft2Dtype(v string) Option { return With("dtype", Str(v)) }
+
+// FftIhfft2DtypeNone sets dtype to None.
+func FftIhfft2DtypeNone() Option { return With("dtype", None()) }
 
 // FftDct is fft.dct: Discrete cosine transform (scipy.fft.dct) of type 1, 2, 3 or 4 along one axis. Type 2, the usual one, is y[k] = 2 sum x[j] cos(pi k (2 j + 1) / (2 n)); type 3 is y[k] = x[0] + 2 sum x[j] cos(pi (2 k + 1) j / (2 n)) over j > 0; type 1 is y[k] = x[0] + (-1)^k x[n - 1] + 2 sum x[j] cos(pi k j / (n - 1)) over the inner j (n at least 2); type 4 is y[k] = 2 sum x[j] cos(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device; orthogonalize holds for a complex x too. Its error, as a root mean square over a line, is at most (4 log2(L) + 6) eps of the line's own, eps = 2**-23 (about 1.2e-7) and L the length of the transform inside: 2 (n - 1) for type 1, n for types 2 and 3, 2 n for type 4; when L has a prime factor above 5, (6 log2(L) + 24) eps. Example: dct([1, 2, 3, 4], type=1) is [15, -4, 0, -1].
 // Its arrays: x (F32/C64).
@@ -22655,8 +22891,9 @@ func IntegrateSimpsonDeviceNone() Option { return With("device", None()) }
 //   - linear: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun
 //     answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an
 //     iteration takes the products alone. Its numbers are constants of the call, read in the
-//     precision of the integration: with solve_ivp's dtype='float64' as they are given, and a
-//     LinearOperator, whose numbers are float32, is refused.
+//     precision of the integration: with solve_ivp's dtype='float64' as they are given; a
+//     LinearOperator of float32 numbers is then widened, and one that holds a program, a cycle or
+//     an array on the device must be made with dtype='float64'.
 //   - mass: M of the form M dy/dt = linear y + fun(t, y), (n, n): a sparse matrix, a dense array or
 //     a LinearOperator, in linear's precisions; None is the identity. 'BDF' and 'Radau' also take a
 //     matrix with empty rows, each an algebraic equation, as many as its empty columns, the
@@ -22764,7 +23001,7 @@ func IntegrateSolveIvpAdjoint(v string) Option { return With("adjoint", Str(v)) 
 // IntegrateSolveIvpAdjointNone sets adjoint to None.
 func IntegrateSolveIvpAdjointNone() Option { return With("adjoint", None()) }
 
-// IntegrateSolveIvpDtype sets dtype: The precision of the integration: of the states, the steps, the programs' values and the answers y, y_events and y_resets. None is 'float32'. 'float64' is SciPy's, by every method: y0, args and a Jacobian's numbers in float64, the numbers of fun's program as they were written, and rtol down to 2.2e-14. It gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower than 'float32'. With dense_output give the same dtype to OdeSolution (Python's sol has it). It is refused for a program that calls functions of the library. A recording mojolearn.ops Session answers it but does not differentiate it: its gradients are float32, and backward says so. This library's own keyword; SciPy has none. One of 'float32', 'float64'. Default: None.
+// IntegrateSolveIvpDtype sets dtype: The precision of the integration: of the states, the steps, the programs' values and the answers y, y_events and y_resets. None is 'float32'. 'float64' is SciPy's, by every method: y0, args and a Jacobian's numbers in float64, the numbers of fun's program as they were written, and rtol down to 2.2e-14. It gives the same bits on every device; on an Apple GPU, which has no float64 unit, it is computed with integers and is many times slower than 'float32'. With dense_output give the same dtype to OdeSolution (Python's sol has it). It is refused for a program that calls functions of the library. A recording mojolearn.ops Session differentiates it in float64 where y0 and args are float64 tensors (Session.tensor(x, dtype='float64') or Session.to(x, 'float64')): by adjoint='continuous' with every method, by the discrete adjoint of 'RK45', 'RK23', 'DOP853' and 'Radau', through the events' times and states, across reset and event_times, and for states as the rows of y0 (with t_eval given as a tensor, by the continuous adjoint, as in float32); with float32 tensors and for one large state backward is refused, and says so. This library's own keyword; SciPy has none. One of 'float32', 'float64'. Default: None.
 func IntegrateSolveIvpDtype(v string) Option { return With("dtype", Str(v)) }
 
 // IntegrateSolveIvpDtypeNone sets dtype to None.
@@ -22806,16 +23043,16 @@ func IntegrateSolveIvpDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateSolveIvpDeviceNone sets device to None.
 func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 
-// IntegrateForwardSensitivity is integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. reset and event_times are solve_ivp's. Across an event that resets the state to R(t, y, p) the derivative goes from S to (dR/dy) S + dR/dp + (f+ - (dR/dy) f - dR/dt) (dg/dy S + dg/dp) / (dg/dt + dg/dy f), f+ the slope after the event: the saltation matrix, which counts that the event's time moves (a scheduled time does not: the last term is then absent). y_resets and dy_resets hold the state after each event and its derivative, the motion of the time counted; an event that resets the state and only touches 0 is refused, for neither its time nor what follows has a derivative. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun a state before the integration (a y0 on a GPU comes home for it, once). n (1 + K) is at most 16384, and with reset so are they times the events and times that reset the state, but for large states with method='BDF' and linear, a sparse jac_sparsity, linear_solver or preconditioner, as solve_ivp's: each derivative is then a tangent of fun's program beside its state, all of them share the one sparse factorization or the preconditioner of the states' own step, and the memory is some multiple of n (1 + K) numbers a state; that form takes no events, no reset or event_times and not wrt='t0', a batch takes one sequence of steps, and its gradient in a Session is solve_ivp_vjp's with grad_dy. y0 of shape (B, n) integrates B initial states at once, as solve_ivp's, each in steps of its own, and wants t_eval: y is (B, n, m), dy (B, n, K, m), NaN where a state did not come, and the arrays of events are (B, k), (B, k, n), (B, k, K) and (B, k, n, K), NaN past a state's own. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and in the times of t_eval themselves, by its right-hand side there, so that the times to measure at can be optimized (sensitivity.fisher_information, sensitivity.design.optimality; not of the form for large states); t_events, y_events, dt_events and dy_events of one state carry gradients in y0 and args, with or without t_eval, where the event crosses 0. With reset or event_times every answer, y_resets and dy_resets too, carries them across the events, of one state or of a batch, and event_times have a gradient as well. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
-// Its arrays: tSpan (F64); y0 (F32); args (F32, nil: not given); tEval (F64, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given); eventTimes (F64, nil: not given); linear (F32/F64/U32, or a *CSR, nil: not given); jacSparsity (F32, or a *CSR, nil: not given).
-// Its options: IntegrateForwardSensitivityFun, IntegrateForwardSensitivityWrt, IntegrateForwardSensitivityMethod, IntegrateForwardSensitivityEvents, IntegrateForwardSensitivityFirstStep, IntegrateForwardSensitivityMaxStep, IntegrateForwardSensitivityRtol, IntegrateForwardSensitivityAtol, IntegrateForwardSensitivityReset, IntegrateForwardSensitivityResetSteps, IntegrateForwardSensitivityLinearSolver, IntegrateForwardSensitivityPreconditioner, IntegrateForwardSensitivityNumericMode, IntegrateForwardSensitivityDevice.
+// IntegrateForwardSensitivity is integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. reset and event_times are solve_ivp's. Across an event that resets the state to R(t, y, p) the derivative goes from S to (dR/dy) S + dR/dp + (f+ - (dR/dy) f - dR/dt) (dg/dy S + dg/dp) / (dg/dt + dg/dy f), f+ the slope after the event: the saltation matrix, which counts that the event's time moves (a scheduled time does not: the last term is then absent). y_resets and dy_resets hold the state after each event and its derivative, the motion of the time counted; an event that resets the state and only touches 0 is refused, for neither its time nor what follows has a derivative. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun a state before the integration (a y0 on a GPU comes home for it, once). n (1 + K) is at most 16384, and with reset so are they times the events and times that reset the state, but for large states with method='BDF' and linear, a sparse jac_sparsity, linear_solver or preconditioner, as solve_ivp's: each derivative is then a tangent of fun's program beside its state, all of them share the one sparse factorization or the preconditioner of the states' own step, and the memory is some multiple of n (1 + K) numbers a state; that form takes no events, no reset or event_times and not wrt='t0', a batch takes one sequence of steps, and its gradient in a Session is solve_ivp_vjp's with grad_dy. y0 of shape (B, n) integrates B initial states at once, as solve_ivp's, each in steps of its own, and wants t_eval: y is (B, n, m), dy (B, n, K, m), NaN where a state did not come, and the arrays of events are (B, k), (B, k, n), (B, k, K) and (B, k, n, K), NaN past a state's own. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and in the times of t_eval themselves, by its right-hand side there, so that the times to measure at can be optimized (sensitivity.fisher_information, sensitivity.design.optimality; not of the form for large states); t_events, y_events, dt_events and dy_events of one state carry gradients in y0 and args, with or without t_eval, where the event crosses 0. With reset or event_times every answer, y_resets and dy_resets too, carries them across the events, of one state or of a batch, and event_times have a gradient as well. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32, or with dtype='float64' float64. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+// Its arrays: tSpan (F64); y0 (F32/F64); args (F32/F64, nil: not given); tEval (F64, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given); eventTimes (F64, nil: not given); linear (F32/F64/U32, or a *CSR, nil: not given); jacSparsity (F32, or a *CSR, nil: not given).
+// Its options: IntegrateForwardSensitivityFun, IntegrateForwardSensitivityWrt, IntegrateForwardSensitivityMethod, IntegrateForwardSensitivityEvents, IntegrateForwardSensitivityFirstStep, IntegrateForwardSensitivityMaxStep, IntegrateForwardSensitivityRtol, IntegrateForwardSensitivityAtol, IntegrateForwardSensitivityReset, IntegrateForwardSensitivityResetSteps, IntegrateForwardSensitivityDtype, IntegrateForwardSensitivityLinearSolver, IntegrateForwardSensitivityPreconditioner, IntegrateForwardSensitivityNumericMode, IntegrateForwardSensitivityDevice.
 // It returns the function's outputs by name: t (data), y (data), dy (data), t_events (data), y_events (data), dt_events (data), dy_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), y_resets (data), dy_resets (data).
 //
 // Arrays:
 //   - t_span: The interval (t0, tf); tf may be the smaller. Read on the host.
-//   - y0: The state at t0, (n,), or a batch of them, (B, n).
-//   - args: Numbers for the inputs of fun after t and y, in their order; every state of a batch has
-//     the same.
+//   - y0: The state at t0, (n,), or a batch of them, (B, n), taken in the precision dtype names.
+//   - args: Numbers for the inputs of fun after t and y, in their order, taken in the precision
+//     dtype names; every state of a batch has the same.
 //   - t_eval: The times to answer at, inside t_span and in the order of the integration; None
 //     answers at the solver's own steps. Read on the host.
 //   - terminal: Whether an event ends the integration, as solve_ivp's: False, True, or the number
@@ -22830,21 +23067,24 @@ func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 //   - linear: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun
 //     answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an
 //     iteration takes the products alone. Its numbers are constants of the call, read in the
-//     precision of the integration: with solve_ivp's dtype='float64' as they are given, and a
-//     LinearOperator, whose numbers are float32, is refused.
+//     precision of the integration: with solve_ivp's dtype='float64' as they are given; a
+//     LinearOperator of float32 numbers is then widened, and one that holds a program, a cycle or
+//     an array on the device must be made with dtype='float64'.
 //   - jac_sparsity: The places the Jacobian of fun in y fills, as solve_ivp's, a sparse matrix; it
 //     is taken as it is stated.
 //
 // Outputs:
 //   - t: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every
 //     step.
-//   - y: The states at t, (n, m), or (B, n, m) for a batch.
-//   - dy: Their derivatives, (n, K, m): state i, number k, time j; (B, n, K, m) for a batch.
+//   - y: The states at t, (n, m), or (B, n, m) for a batch, float32, or float64 with
+//     dtype='float64'.
+//   - dy: Their derivatives, (n, K, m): state i, number k, time j; (B, n, K, m) for a batch; of y's
+//     dtype.
 //   - t_events: With events: a list with the times of each event, (k,).
-//   - y_events: With events: a list with the states at those times, (k, n).
-//   - dt_events: With events: a list with the derivatives of those times, (k, K).
+//   - y_events: With events: a list with the states at those times, (k, n), of y's dtype.
+//   - dt_events: With events: a list with the derivatives of those times, (k, K), of y's dtype.
 //   - dy_events: With events: a list with the derivatives of those states, (k, n, K), the motion of
-//     the time counted.
+//     the time counted, of y's dtype.
 //   - nfev: Evaluations of the joined right-hand side.
 //   - njev: Evaluations of its Jacobian ('Radau' and 'BDF'; else 0).
 //   - nlu: LU factorizations ('Radau' and 'BDF'; else 0).
@@ -22889,7 +23129,7 @@ func IntegrateForwardSensitivityFirstStepNone() Option { return With("first_step
 // IntegrateForwardSensitivityMaxStep sets max_step: The longest step taken, positive; infinite by default. Default: inf.
 func IntegrateForwardSensitivityMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
-// IntegrateForwardSensitivityRtol sets rtol: The relative tolerance of a step's error, in y and in dy; at least 1.2e-5. Default: 0.001.
+// IntegrateForwardSensitivityRtol sets rtol: The relative tolerance of a step's error, in y and in dy; at least 1.2e-5, or 2.2e-14 with dtype='float64'. Default: 0.001.
 func IntegrateForwardSensitivityRtol(v float64) Option { return With("rtol", Float(v)) }
 
 // IntegrateForwardSensitivityAtol sets atol: The absolute tolerance, not negative. Default: 1e-06.
@@ -22903,6 +23143,12 @@ func IntegrateForwardSensitivityResetNone() Option { return With("reset", None()
 
 // IntegrateForwardSensitivityResetSteps sets reset_steps: Take the state to the last row of reset, P(t, y, p), at the end of every step too, as solve_ivp's; the derivative goes from S to (dP/dy) S + dP/dp there. Beside events their rows of reset have to answer states that P leaves as they are, as a projected one is: the derivative across an event counts on it. Default: False.
 func IntegrateForwardSensitivityResetSteps(v bool) Option { return With("reset_steps", Bool(v)) }
+
+// IntegrateForwardSensitivityDtype sets dtype: The precision of the integration and of every answer but the times, as solve_ivp's: None is 'float32'; 'float64', by every method and in every form of the call, takes y0, args and the numbers of the programs in float64, with the same bits on every device. A recording mojolearn.ops Session differentiates it in float64 where y0 and args are float64 tensors (Session.tensor(x, dtype='float64') or Session.to(x, 'float64')): y and dy, the events' fields, and across reset and event_times; with float32 tensors, and in the form for large states, backward is refused, and says so. One of 'float32', 'float64'. Default: None.
+func IntegrateForwardSensitivityDtype(v string) Option { return With("dtype", Str(v)) }
+
+// IntegrateForwardSensitivityDtypeNone sets dtype to None.
+func IntegrateForwardSensitivityDtypeNone() Option { return With("dtype", None()) }
 
 // IntegrateForwardSensitivityLinearSolver sets linear_solver: How an implicit step's linear systems are solved. 'sparse': a sparse LU factorization, its structure analysed once for the whole integration and its numbers made again only where the step or the Jacobian changed; it needs the place of every entry: matrices for linear and mass, and jac_sparsity unless each component of fun reads its own component of y alone. 'gmres' and 'bicgstab': Krylov iterations that take products with the Jacobian, each one tangent of fun's program, and make no matrix; 'cg' for a symmetric positive definite one. None: 'sparse' where the places are known and no preconditioner is given, else 'gmres'. One of 'sparse', 'gmres', 'bicgstab', 'cg'. Default: None.
 func IntegrateForwardSensitivityLinearSolver(v string) Option {
@@ -26978,9 +27224,9 @@ func LinalgOrthogonalProcrustesDevice(v string) Option { return With("device", S
 // LinalgOrthogonalProcrustesDeviceNone sets device to None.
 func LinalgOrthogonalProcrustesDeviceNone() Option { return With("device", None()) }
 
-// LinalgEig is linalg.eig: Solve the eigenvalue problem of a general real square matrix, or the generalized problem of two (scipy.linalg.eig): the eigenvalues w (complex64, each repeated according to its multiplicity) and, with right=True (the default), the unit right eigenvectors vr, a @ vr[:, i] = w[i] * b @ vr[:, i] (b the identity when it is not given); with left=True also the unit left eigenvectors vl, a.T @ vl[:, i] = conj(w[i]) * b.T @ vl[:, i]. b may be singular: an eigenvalue at infinity is inf, and NaN where a and b are singular together. The result is (w, vr), (w, vl, vr), (w, vl) or w alone, as left and right ask. The vectors are float32 when every eigenvalue of the call is real, complex64 otherwise. a may be a stack (..., M, M), solved matrix by matrix. homogeneous_eigvals=True gives w as (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta), w[i] = alpha[i] / beta[i]. The matrix is balanced by powers of two, reduced to Hessenberg form by Householder reflections and brought to real Schur form by the double-shift QR iteration; with b the QZ iteration works on both matrices, and b is never inverted. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are complex64 and float32 (float64 input is converted once); the eigenvalues come in the order of the Schur form's diagonal (a complex pair together, the one with positive imaginary part first), which may differ from LAPACK's; each eigenvector's phase is fixed (its entry of largest magnitude, the first on a tie, is real and positive); the scale of a pair (alpha, beta) may differ from LAPACK's (beta is never negative); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eig([[1, -4], [1, 1]]) is w = [1 + 2i, 1 - 2i], vr = [[0.8944272, 0.8944272], [-0.4472136i, 0.4472136i]].
-// Its arrays: a (F32); b (F32, nil: not given).
-// Its options: LinalgEigLeft, LinalgEigRight, LinalgEigOverwriteA, LinalgEigOverwriteB, LinalgEigCheckFinite, LinalgEigHomogeneousEigvals, LinalgEigDevice.
+// LinalgEig is linalg.eig: Solve the eigenvalue problem of a general real square matrix, or the generalized problem of two (scipy.linalg.eig): the eigenvalues w (complex64, each repeated according to its multiplicity) and, with right=True (the default), the unit right eigenvectors vr, a @ vr[:, i] = w[i] * b @ vr[:, i] (b the identity when it is not given); with left=True also the unit left eigenvectors vl, a.T @ vl[:, i] = conj(w[i]) * b.T @ vl[:, i]. b may be singular: an eigenvalue at infinity is inf, and NaN where a and b are singular together. The result is (w, vr), (w, vl, vr), (w, vl) or w alone, as left and right ask. The vectors are float32 when every eigenvalue of the call is real, complex64 otherwise. a may be a stack (..., M, M), solved matrix by matrix. homogeneous_eigvals=True gives w as (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta), w[i] = alpha[i] / beta[i]. The matrix is balanced by powers of two, reduced to Hessenberg form by Householder reflections and brought to real Schur form by the double-shift QR iteration; with b the QZ iteration works on both matrices, and b is never inverted. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are complex64 and float32 (float64 input is converted once) unless dtype is 'float64'; the eigenvalues come in the order of the Schur form's diagonal (a complex pair together, the one with positive imaginary part first), which may differ from LAPACK's; each eigenvector's phase is fixed (its entry of largest magnitude, the first on a tie, is real and positive); the scale of a pair (alpha, beta) may differ from LAPACK's (beta is never negative); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eig([[1, -4], [1, 1]]) is w = [1 + 2i, 1 - 2i], vr = [[0.8944272, 0.8944272], [-0.4472136i, 0.4472136i]].
+// Its arrays: a (F32/F64); b (F32/F64, nil: not given).
+// Its options: LinalgEigLeft, LinalgEigRight, LinalgEigOverwriteA, LinalgEigOverwriteB, LinalgEigCheckFinite, LinalgEigHomogeneousEigvals, LinalgEigDtype, LinalgEigDevice.
 // It returns the function's outputs by name: w (data), vl (data), vr (data).
 //
 // Arrays:
@@ -26989,8 +27235,8 @@ func LinalgOrthogonalProcrustesDeviceNone() Option { return With("device", None(
 //     ordinary problem.
 //
 // Outputs:
-//   - w: The eigenvalues, complex64: (M,), or (2, M) with homogeneous_eigvals, after the stack's
-//     extents.
+//   - w: The eigenvalues, complex64, or complex128 with dtype='float64': (M,), or (2, M) with
+//     homogeneous_eigvals, after the stack's extents.
 //   - vl: With left: the unit left eigenvectors, vl[:, i] for w[i], (M, M) after the stack's
 //     extents; float32 when every eigenvalue is real, else complex64.
 //   - vr: With right: the unit right eigenvectors, vr[:, i] for w[i], (M, M) after the stack's
@@ -27017,15 +27263,21 @@ func LinalgEigCheckFinite(v bool) Option { return With("check_finite", Bool(v)) 
 // LinalgEigHomogeneousEigvals sets homogeneous_eigvals: Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones. Default: False.
 func LinalgEigHomogeneousEigvals(v bool) Option { return With("homogeneous_eigvals", Bool(v)) }
 
+// LinalgEigDtype sets dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' is SciPy's: w is complex128, and the vectors are float64 or complex128; the same bits on every device. It solves the ordinary problem, without b, and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func LinalgEigDtype(v string) Option { return With("dtype", Str(v)) }
+
+// LinalgEigDtypeNone sets dtype to None.
+func LinalgEigDtypeNone() Option { return With("dtype", None()) }
+
 // LinalgEigDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func LinalgEigDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgEigDeviceNone sets device to None.
 func LinalgEigDeviceNone() Option { return With("device", None()) }
 
-// LinalgEigvals is linalg.eigvals: Compute the eigenvalues of a general real square matrix, or of the generalized problem a x = w b x (scipy.linalg.eigvals): linalg.eig's w, without eigenvectors, which are then not computed. a may be a stack (..., M, M), with b of the same shape; b may be singular, and an eigenvalue at infinity is inf. homogeneous_eigvals=True gives (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta). The eigenvalues are complex64, in the order of the real Schur form's diagonal (a complex pair together, the one with positive imaginary part first), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is complex64 (float64 input is converted once) and the order may differ from LAPACK's, as may the scale of a pair (alpha, beta); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eigvals([[0, -1], [1, 0]]) is [i, -i].
-// Its arrays: a (F32); b (F32, nil: not given).
-// Its options: LinalgEigvalsOverwriteA, LinalgEigvalsOverwriteB, LinalgEigvalsCheckFinite, LinalgEigvalsHomogeneousEigvals, LinalgEigvalsDevice.
+// LinalgEigvals is linalg.eigvals: Compute the eigenvalues of a general real square matrix, or of the generalized problem a x = w b x (scipy.linalg.eigvals): linalg.eig's w, without eigenvectors, which are then not computed. a may be a stack (..., M, M), with b of the same shape; b may be singular, and an eigenvalue at infinity is inf. homogeneous_eigvals=True gives (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta). The eigenvalues are complex64, in the order of the real Schur form's diagonal (a complex pair together, the one with positive imaginary part first), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is complex64 (float64 input is converted once) unless dtype is 'float64', and the order may differ from LAPACK's, as may the scale of a pair (alpha, beta); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eigvals([[0, -1], [1, 0]]) is [i, -i].
+// Its arrays: a (F32/F64); b (F32/F64, nil: not given).
+// Its options: LinalgEigvalsOverwriteA, LinalgEigvalsOverwriteB, LinalgEigvalsCheckFinite, LinalgEigvalsHomogeneousEigvals, LinalgEigvalsDtype, LinalgEigvalsDevice.
 // It returns the function's outputs by name: w (data).
 //
 // Arrays:
@@ -27034,8 +27286,8 @@ func LinalgEigDeviceNone() Option { return With("device", None()) }
 //     ordinary problem.
 //
 // Outputs:
-//   - w: The eigenvalues, complex64: (M,), or (2, M) with homogeneous_eigvals, after the stack's
-//     extents.
+//   - w: The eigenvalues, complex64, or complex128 with dtype='float64': (M,), or (2, M) with
+//     homogeneous_eigvals, after the stack's extents.
 func LinalgEigvals(a Array, b Array, opts ...Option) (Outputs, error) {
 	return fnLinalgEigvals.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
 }
@@ -27051,6 +27303,12 @@ func LinalgEigvalsCheckFinite(v bool) Option { return With("check_finite", Bool(
 
 // LinalgEigvalsHomogeneousEigvals sets homogeneous_eigvals: Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones. Default: False.
 func LinalgEigvalsHomogeneousEigvals(v bool) Option { return With("homogeneous_eigvals", Bool(v)) }
+
+// LinalgEigvalsDtype sets dtype: The precision of the computation and of w: None is 'float32', complex64; 'float64' is SciPy's, complex128, by the same operations and with the same bits on every device. It solves the ordinary problem, without b, and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func LinalgEigvalsDtype(v string) Option { return With("dtype", Str(v)) }
+
+// LinalgEigvalsDtypeNone sets dtype to None.
+func LinalgEigvalsDtypeNone() Option { return With("dtype", None()) }
 
 // LinalgEigvalsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func LinalgEigvalsDevice(v string) Option { return With("device", Str(v)) }
@@ -36357,7 +36615,7 @@ func ModelSelectionPermutationTestScoreEstimator(v Estimator) Option {
 	return With("estimator", Nested(v))
 }
 
-// ModelSelectionPermutationTestScoreCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): As in check_cv. Default: None.
+// ModelSelectionPermutationTestScoreCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): As in check_cv. A splitter that shuffles and has no random_state of its own makes new folds at each call; give it a seed for the same scores every time. Default: None.
 func ModelSelectionPermutationTestScoreCv(v Value) Option { return With("cv", v) }
 
 // ModelSelectionPermutationTestScoreNPermutations sets n_permutations: Number of permutations. Default: 100.
@@ -36371,7 +36629,7 @@ func ModelSelectionPermutationTestScoreNJobs(v int64) Option { return With("n_jo
 // ModelSelectionPermutationTestScoreNJobsNone sets n_jobs to None.
 func ModelSelectionPermutationTestScoreNJobsNone() Option { return With("n_jobs", None()) }
 
-// ModelSelectionPermutationTestScoreRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+// ModelSelectionPermutationTestScoreRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The permutations' seed (Mojolearn's counter-based generator), 0 by default. None is the fixed seed 0 too: the permutations are the same on every call, where scikit-learn's None draws new ones; pass an int of your own for different permutations. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 func ModelSelectionPermutationTestScoreRandomState(v Value) Option {
 	return With("random_state", v)
 }
@@ -43141,17 +43399,18 @@ func OptimizeBruteDevice(v string) Option { return With("device", Str(v)) }
 // OptimizeBruteDeviceNone sets device to None.
 func OptimizeBruteDeviceNone() Option { return With("device", None()) }
 
-// OptimizeLeastSquares is optimize.least_squares: Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only and callables are refused, since the Jacobian is the program's own, exact; jac_sparsity makes it in fewer sweeps. The residuals, the Jacobian, their sums and the trust-region steps over the variables are made on the library's device: x0 and args given as tensors on a GPU are read where they lie, and x, cost, fun, jac, grad, optimality and active_mask of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts, the radius), never the variables. Bounds given as tensors on a GPU are checked and read where they lie too (the library reads two flags of them: whether a lower bound is not below its upper one, and whether any is finite), and the answers of such a call stay there. Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
-// Its arrays: x0 (F32); boundsLower (F32, nil: not given); boundsUpper (F32, nil: not given); jacSparsity (F32, nil: not given).
-// Its options: OptimizeLeastSquaresFun, OptimizeLeastSquaresJac, OptimizeLeastSquaresMethod, OptimizeLeastSquaresFtol, OptimizeLeastSquaresXtol, OptimizeLeastSquaresGtol, OptimizeLeastSquaresXScale, OptimizeLeastSquaresLoss, OptimizeLeastSquaresFScale, OptimizeLeastSquaresDiffStep, OptimizeLeastSquaresTrSolver, OptimizeLeastSquaresTrOptions, OptimizeLeastSquaresMaxNfev, OptimizeLeastSquaresVerbose, OptimizeLeastSquaresArgs, OptimizeLeastSquaresKwargs, OptimizeLeastSquaresCallback, OptimizeLeastSquaresWorkers, OptimizeLeastSquaresNumericMode, OptimizeLeastSquaresDevice.
+// OptimizeLeastSquares is optimize.least_squares: Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), in float32, or in float64 with dtype='float64': minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32 unless dtype asks for float64, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only and callables are refused, since the Jacobian is the program's own, exact; jac_sparsity makes it in fewer sweeps. The residuals, the Jacobian, their sums and the trust-region steps over the variables are made on the library's device: x0 and args given as tensors on a GPU are read where they lie, and x, cost, fun, jac, grad, optimality and active_mask of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts, the radius), never the variables. Bounds given as tensors on a GPU are checked and read where they lie too (the library reads two flags of them: whether a lower bound is not below its upper one, and whether any is finite), and the answers of such a call stay there. Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+// Its arrays: x0 (F32/F64); boundsLower (F32/F64, nil: not given); boundsUpper (F32/F64, nil: not given); jacSparsity (F32, nil: not given).
+// Its options: OptimizeLeastSquaresFun, OptimizeLeastSquaresJac, OptimizeLeastSquaresMethod, OptimizeLeastSquaresFtol, OptimizeLeastSquaresXtol, OptimizeLeastSquaresGtol, OptimizeLeastSquaresXScale, OptimizeLeastSquaresLoss, OptimizeLeastSquaresFScale, OptimizeLeastSquaresDiffStep, OptimizeLeastSquaresTrSolver, OptimizeLeastSquaresTrOptions, OptimizeLeastSquaresMaxNfev, OptimizeLeastSquaresVerbose, OptimizeLeastSquaresArgs, OptimizeLeastSquaresKwargs, OptimizeLeastSquaresCallback, OptimizeLeastSquaresWorkers, OptimizeLeastSquaresDtype, OptimizeLeastSquaresNumericMode, OptimizeLeastSquaresDevice.
 // It returns the function's outputs by name: x (data), cost (data), fun (data), jac (data), grad (data), optimality (data), active_mask (data), nfev (data), njev (data), status (data), message (data), success (data).
 //
 // Arrays:
-//   - x0: The start, (n,), or one number. A tensor on a GPU is read where it lies.
-//   - bounds_lower: The lower bounds, (n,), or one number for every variable; None is -inf. A
-//     tensor on a GPU is checked and read where it lies.
-//   - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf. A tensor
-//     on a GPU is checked and read where it lies.
+//   - x0: The start, (n,), or one number, taken in the precision dtype names. A tensor on a GPU is
+//     read where it lies.
+//   - bounds_lower: The lower bounds, (n,), or one number for every variable, in the precision
+//     dtype names; None is -inf. A tensor on a GPU is checked and read where it lies.
+//   - bounds_upper: The upper bounds, (n,), or one number for every variable, in the precision
+//     dtype names; None is inf. A tensor on a GPU is checked and read where it lies.
 //   - jac_sparsity: The structure of the Jacobian, (m, n): not 0 wherever it may differ from 0. Its
 //     columns are taken in groups that share no row (differentiate.group_columns), one sweep of the
 //     program a group and not one a column, and the Jacobian's numbers are the same. It is taken as
@@ -43160,7 +43419,8 @@ func OptimizeBruteDeviceNone() Option { return With("device", None()) }
 //     refused with 'exact' and with method 'lm'. Read on the host.
 //
 // Outputs:
-//   - x: The solution, (n,).
+//   - x: The solution, (n,), float32, or float64 with dtype='float64', as cost, fun, jac, grad and
+//     optimality are.
 //   - cost: The cost at x: half the sum of the losses.
 //   - fun: The residuals at x, (m,).
 //   - jac: The Jacobian at x, (m, n); with a robust loss its rows scaled so that jac' jac is the
@@ -43249,6 +43509,12 @@ func OptimizeLeastSquaresCallback(v Value) Option { return With("callback", v) }
 
 // OptimizeLeastSquaresWorkers sets workers (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's map for its finite differences: only None is taken. Default: None.
 func OptimizeLeastSquaresWorkers(v Value) Option { return With("workers", v) }
+
+// OptimizeLeastSquaresDtype sets dtype: The precision of the solve and of the answers: None is 'float32'. 'float64' is SciPy's, by every method, tr_solver and loss: x0, the bounds and args in float64, the numbers of fun's program as they were written and its arrays as the float32 numbers they are; a tolerance is then taken down to 2.2e-16. The same bits on every device. It takes a program of mojolearn.ops alone, not one that calls functions of the library, and has no gradient in a recording Session. This library's own keyword; SciPy has none. One of 'float32', 'float64'. Default: None.
+func OptimizeLeastSquaresDtype(v string) Option { return With("dtype", Str(v)) }
+
+// OptimizeLeastSquaresDtypeNone sets dtype to None.
+func OptimizeLeastSquaresDtypeNone() Option { return With("dtype", None()) }
 
 // OptimizeLeastSquaresNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own (the answer is the same in both). One of 'fast', 'identical'. Default: None.
 func OptimizeLeastSquaresNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -48149,7 +48415,7 @@ func PdeHeatIterations(v int64) Option { return With("iterations", Int(v)) }
 // PdeHeatCoefficient sets coefficient, an array (F32/F64): A field k of u0's shape that diffusivity is multiplied by at each grid point (a face between two points takes the mean of theirs), each value finite and >= 0; None is 1 everywhere.
 func PdeHeatCoefficient(a Array) Option { return withArray("coefficient", a) }
 
-// PdeHeatDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// PdeHeatDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradients are float64 where a field is a float64 tensor; of float32 tensors alone it has none. One of 'float32', 'float64'. Default: None.
 func PdeHeatDtype(v string) Option { return With("dtype", Str(v)) }
 
 // PdeHeatDtypeNone sets dtype to None.
@@ -48199,7 +48465,7 @@ func PdeAdvectionScheme(v string) Option { return With("scheme", Str(v)) }
 // PdeAdvectionCoefficient sets coefficient, an array (F32/F64): A field k that velocity is multiplied by at each grid point, finite and of any sign: of u0's shape (the same for every axis), or one such field for each axis, the axes first; for scheme='upwind'. None is 1 everywhere.
 func PdeAdvectionCoefficient(a Array) Option { return withArray("coefficient", a) }
 
-// PdeAdvectionDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// PdeAdvectionDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradients are float64 where a field is a float64 tensor; of float32 tensors alone it has none. One of 'float32', 'float64'. Default: None.
 func PdeAdvectionDtype(v string) Option { return With("dtype", Str(v)) }
 
 // PdeAdvectionDtypeNone sets dtype to None.
@@ -48247,7 +48513,7 @@ func PdeWaveBcValue(v float64) Option { return With("bc_value", Float(v)) }
 // PdeWaveCoefficient sets coefficient, an array (F32/F64): A field k of u0's shape that speed is multiplied by at each grid point, each value finite and >= 0; None is 1 everywhere.
 func PdeWaveCoefficient(a Array) Option { return withArray("coefficient", a) }
 
-// PdeWaveDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// PdeWaveDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradients are float64 where a field is a float64 tensor; of float32 tensors alone it has none. One of 'float32', 'float64'. Default: None.
 func PdeWaveDtype(v string) Option { return With("dtype", Str(v)) }
 
 // PdeWaveDtypeNone sets dtype to None.
@@ -48302,7 +48568,7 @@ func PdeShallowWaterGrav(v float64) Option { return With("grav", Float(v)) }
 // PdeShallowWaterBc sets bc: The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names). Default: 'periodic'.
 func PdeShallowWaterBc(v string) Option { return With("bc", Str(v)) }
 
-// PdeShallowWaterDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// PdeShallowWaterDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradient is float64 where the fields are float64 tensors; of float32 tensors it has none. One of 'float32', 'float64'. Default: None.
 func PdeShallowWaterDtype(v string) Option { return With("dtype", Str(v)) }
 
 // PdeShallowWaterDtypeNone sets dtype to None.
@@ -48331,7 +48597,7 @@ func PdeSpectralPoisson(f Array, opts ...Option) (Outputs, error) {
 // PdeSpectralPoissonLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one per axis (each > 0). Default: 6.283185307179586.
 func PdeSpectralPoissonLength(v Value) Option { return With("length", v) }
 
-// PdeSpectralPoissonDtype sets dtype: The precision of the transforms and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// PdeSpectralPoissonDtype sets dtype: The precision of the transforms and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradient is float64 where f is a float64 tensor; of a float32 tensor it has none. One of 'float32', 'float64'. Default: None.
 func PdeSpectralPoissonDtype(v string) Option { return With("dtype", Str(v)) }
 
 // PdeSpectralPoissonDtypeNone sets dtype to None.
@@ -48366,7 +48632,7 @@ func PdeSpectralHeatT(v float64) Option { return With("t", Float(v)) }
 // PdeSpectralHeatLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one per axis (each > 0). Default: 6.283185307179586.
 func PdeSpectralHeatLength(v Value) Option { return With("length", v) }
 
-// PdeSpectralHeatDtype sets dtype: The precision of the transforms and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// PdeSpectralHeatDtype sets dtype: The precision of the transforms and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradients are float64 where u0 is a float64 tensor (the one in a diffusivity given as a tensor is computed in float64 and held by that float32 tensor); of a float32 u0 it has none. One of 'float32', 'float64'. Default: None.
 func PdeSpectralHeatDtype(v string) Option { return With("dtype", Str(v)) }
 
 // PdeSpectralHeatDtypeNone sets dtype to None.
@@ -48404,7 +48670,7 @@ func PdeSpectralBurgersSteps(v int64) Option { return With("steps", Int(v)) }
 // PdeSpectralBurgersLength sets length: The period, > 0. Default: 6.283185307179586.
 func PdeSpectralBurgersLength(v float64) Option { return With("length", Float(v)) }
 
-// PdeSpectralBurgersDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// PdeSpectralBurgersDtype sets dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session its gradient is float64 where the fields are float64 tensors; of float32 tensors it has none. One of 'float32', 'float64'. Default: None.
 func PdeSpectralBurgersDtype(v string) Option { return With("dtype", Str(v)) }
 
 // PdeSpectralBurgersDtypeNone sets dtype to None.
@@ -48417,8 +48683,8 @@ func PdeSpectralBurgersDevice(v string) Option { return With("device", Str(v)) }
 func PdeSpectralBurgersDeviceNone() Option { return With("device", None()) }
 
 // PdeHeatBackward is pde.heat_backward: The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).
-// Its arrays: u0 (F32); grad (F32).
-// Its options: PdeHeatBackwardDiffusivity, PdeHeatBackwardDt, PdeHeatBackwardSteps, PdeHeatBackwardDx, PdeHeatBackwardBc, PdeHeatBackwardBcValue, PdeHeatBackwardMethod, PdeHeatBackwardIterations, PdeHeatBackwardCoefficient, PdeHeatBackwardCheckpointEvery, PdeHeatBackwardU0Only, PdeHeatBackwardDevice.
+// Its arrays: u0 (F32/F64); grad (F32/F64).
+// Its options: PdeHeatBackwardDiffusivity, PdeHeatBackwardDt, PdeHeatBackwardSteps, PdeHeatBackwardDx, PdeHeatBackwardBc, PdeHeatBackwardBcValue, PdeHeatBackwardMethod, PdeHeatBackwardIterations, PdeHeatBackwardCoefficient, PdeHeatBackwardCheckpointEvery, PdeHeatBackwardU0Only, PdeHeatBackwardDtype, PdeHeatBackwardDevice.
 // It returns the function's outputs by name: u0_grad (data), rate_grad (data), bc_value_grad (data).
 //
 // Arrays:
@@ -48426,7 +48692,8 @@ func PdeSpectralBurgersDeviceNone() Option { return With("device", None()) }
 //   - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
 //
 // Outputs:
-//   - u0_grad: The gradient in u0, its shape.
+//   - u0_grad: The gradient in u0, its shape, float32, or float64 with dtype='float64' as rate_grad
+//     is.
 //   - rate_grad: The gradient in the rate diffusivity * coefficient * dt / dx**2 of each axis at
 //     each point: one field of u0's shape for each axis. The gradient in the diffusivity is the sum
 //     of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 *
@@ -48460,7 +48727,7 @@ func PdeHeatBackwardMethod(v string) Option { return With("method", Str(v)) }
 // PdeHeatBackwardIterations sets iterations: The implicit methods' iterations per step, >= 1. Default: 20.
 func PdeHeatBackwardIterations(v int64) Option { return With("iterations", Int(v)) }
 
-// PdeHeatBackwardCoefficient sets coefficient, an array (F32): The coefficient field, as the forward took it; None is 1 everywhere.
+// PdeHeatBackwardCoefficient sets coefficient, an array (F32/F64): The coefficient field, as the forward took it; None is 1 everywhere.
 func PdeHeatBackwardCoefficient(a Array) Option { return withArray("coefficient", a) }
 
 // PdeHeatBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
@@ -48472,6 +48739,12 @@ func PdeHeatBackwardCheckpointEveryNone() Option { return With("checkpoint_every
 // PdeHeatBackwardU0Only sets u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value. Default: False.
 func PdeHeatBackwardU0Only(v bool) Option { return With("u0_only", Bool(v)) }
 
+// PdeHeatBackwardDtype sets dtype: The precision of the forward's steps, of their transposes and of the gradients, as the forward's: None is 'float32'; 'float64' gives the same bits on every device. One of 'float32', 'float64'. Default: None.
+func PdeHeatBackwardDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeHeatBackwardDtypeNone sets dtype to None.
+func PdeHeatBackwardDtypeNone() Option { return With("dtype", None()) }
+
 // PdeHeatBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeHeatBackwardDevice(v string) Option { return With("device", Str(v)) }
 
@@ -48479,8 +48752,8 @@ func PdeHeatBackwardDevice(v string) Option { return With("device", Str(v)) }
 func PdeHeatBackwardDeviceNone() Option { return With("device", None()) }
 
 // PdeAdvectionBackward is pde.advection_backward: The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs. For example, advection_backward([1, 2, 4], [1, 0, 0], 1.0, dt=0.5, steps=1) answers u0_grad (0.5, 0, 0.5).
-// Its arrays: u0 (F32); grad (F32).
-// Its options: PdeAdvectionBackwardVelocity, PdeAdvectionBackwardDt, PdeAdvectionBackwardSteps, PdeAdvectionBackwardDx, PdeAdvectionBackwardBc, PdeAdvectionBackwardBcValue, PdeAdvectionBackwardScheme, PdeAdvectionBackwardCoefficient, PdeAdvectionBackwardCheckpointEvery, PdeAdvectionBackwardU0Only, PdeAdvectionBackwardDevice.
+// Its arrays: u0 (F32/F64); grad (F32/F64).
+// Its options: PdeAdvectionBackwardVelocity, PdeAdvectionBackwardDt, PdeAdvectionBackwardSteps, PdeAdvectionBackwardDx, PdeAdvectionBackwardBc, PdeAdvectionBackwardBcValue, PdeAdvectionBackwardScheme, PdeAdvectionBackwardCoefficient, PdeAdvectionBackwardCheckpointEvery, PdeAdvectionBackwardU0Only, PdeAdvectionBackwardDtype, PdeAdvectionBackwardDevice.
 // It returns the function's outputs by name: u0_grad (data), rate_grad (data), bc_value_grad (data).
 //
 // Arrays:
@@ -48488,7 +48761,8 @@ func PdeHeatBackwardDeviceNone() Option { return With("device", None()) }
 //   - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
 //
 // Outputs:
-//   - u0_grad: The gradient in u0, its shape.
+//   - u0_grad: The gradient in u0, its shape, float32, or float64 with dtype='float64' as rate_grad
+//     is.
 //   - rate_grad: The gradient in the Courant number velocity * coefficient * dt / dx of each axis
 //     at each point: one field of u0's shape for each axis. At a Courant number of 0 it is the
 //     slope of the side the scheme takes there, that of a positive one.
@@ -48518,7 +48792,7 @@ func PdeAdvectionBackwardBcValue(v float64) Option { return With("bc_value", Flo
 // PdeAdvectionBackwardScheme sets scheme: The scheme: 'upwind' or 'lax-wendroff'. Default: 'upwind'.
 func PdeAdvectionBackwardScheme(v string) Option { return With("scheme", Str(v)) }
 
-// PdeAdvectionBackwardCoefficient sets coefficient, an array (F32): The coefficient field, as the forward took it: of u0's shape, or one such field for each axis; None is 1 everywhere.
+// PdeAdvectionBackwardCoefficient sets coefficient, an array (F32/F64): The coefficient field, as the forward took it: of u0's shape, or one such field for each axis; None is 1 everywhere.
 func PdeAdvectionBackwardCoefficient(a Array) Option { return withArray("coefficient", a) }
 
 // PdeAdvectionBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
@@ -48530,6 +48804,12 @@ func PdeAdvectionBackwardCheckpointEveryNone() Option { return With("checkpoint_
 // PdeAdvectionBackwardU0Only sets u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value. Default: False.
 func PdeAdvectionBackwardU0Only(v bool) Option { return With("u0_only", Bool(v)) }
 
+// PdeAdvectionBackwardDtype sets dtype: The precision of the forward's steps, of their transposes and of the gradients, as the forward's: None is 'float32'; 'float64' gives the same bits on every device. One of 'float32', 'float64'. Default: None.
+func PdeAdvectionBackwardDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeAdvectionBackwardDtypeNone sets dtype to None.
+func PdeAdvectionBackwardDtypeNone() Option { return With("dtype", None()) }
+
 // PdeAdvectionBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeAdvectionBackwardDevice(v string) Option { return With("device", Str(v)) }
 
@@ -48537,8 +48817,8 @@ func PdeAdvectionBackwardDevice(v string) Option { return With("device", Str(v))
 func PdeAdvectionBackwardDeviceNone() Option { return With("device", None()) }
 
 // PdeWaveBackward is pde.wave_backward: The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).
-// Its arrays: u0 (F32); grad (F32); v0 (F32, nil: not given).
-// Its options: PdeWaveBackwardSpeed, PdeWaveBackwardDt, PdeWaveBackwardSteps, PdeWaveBackwardDx, PdeWaveBackwardBc, PdeWaveBackwardBcValue, PdeWaveBackwardCoefficient, PdeWaveBackwardCheckpointEvery, PdeWaveBackwardU0Only, PdeWaveBackwardDevice.
+// Its arrays: u0 (F32/F64); grad (F32/F64); v0 (F32/F64, nil: not given).
+// Its options: PdeWaveBackwardSpeed, PdeWaveBackwardDt, PdeWaveBackwardSteps, PdeWaveBackwardDx, PdeWaveBackwardBc, PdeWaveBackwardBcValue, PdeWaveBackwardCoefficient, PdeWaveBackwardCheckpointEvery, PdeWaveBackwardU0Only, PdeWaveBackwardDtype, PdeWaveBackwardDevice.
 // It returns the function's outputs by name: u0_grad (data), v0_grad (data), rate_grad (data), bc_value_grad (data).
 //
 // Arrays:
@@ -48547,7 +48827,8 @@ func PdeAdvectionBackwardDeviceNone() Option { return With("device", None()) }
 //   - v0: The field's rate of change at the start, as the forward took it; None is 0.
 //
 // Outputs:
-//   - u0_grad: The gradient in u0, its shape.
+//   - u0_grad: The gradient in u0, its shape, float32, or float64 with dtype='float64' as rate_grad
+//     is.
 //   - v0_grad: The gradient in v0, the shape of u0 (at v0 = 0 where none was given).
 //   - rate_grad: The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of
 //     each axis at each point: one field of u0's shape for each axis.
@@ -48574,7 +48855,7 @@ func PdeWaveBackwardBc(v string) Option { return With("bc", Str(v)) }
 // PdeWaveBackwardBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
 func PdeWaveBackwardBcValue(v float64) Option { return With("bc_value", Float(v)) }
 
-// PdeWaveBackwardCoefficient sets coefficient, an array (F32): The coefficient field, as the forward took it; None is 1 everywhere.
+// PdeWaveBackwardCoefficient sets coefficient, an array (F32/F64): The coefficient field, as the forward took it; None is 1 everywhere.
 func PdeWaveBackwardCoefficient(a Array) Option { return withArray("coefficient", a) }
 
 // PdeWaveBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
@@ -48585,6 +48866,12 @@ func PdeWaveBackwardCheckpointEveryNone() Option { return With("checkpoint_every
 
 // PdeWaveBackwardU0Only sets u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value. Default: False.
 func PdeWaveBackwardU0Only(v bool) Option { return With("u0_only", Bool(v)) }
+
+// PdeWaveBackwardDtype sets dtype: The precision of the forward's steps, of their transposes and of the gradients, as the forward's: None is 'float32'; 'float64' gives the same bits on every device. One of 'float32', 'float64'. Default: None.
+func PdeWaveBackwardDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeWaveBackwardDtypeNone sets dtype to None.
+func PdeWaveBackwardDtypeNone() Option { return With("dtype", None()) }
 
 // PdeWaveBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeWaveBackwardDevice(v string) Option { return With("device", Str(v)) }
@@ -52633,7 +52920,7 @@ func LogisticConfIntDevice(v string) Option { return With("device", Str(v)) }
 // LogisticConfIntDeviceNone sets device to None.
 func LogisticConfIntDeviceNone() Option { return With("device", None()) }
 
-// SdeSdeint is sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), in float32 or with dtype='float64' in float64, where the programs' numbers are the ones that were written, a program that calls the library is refused and so are jumps. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler""s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). JUMPS: with jump_rate and jump_effect the equation is dy = f dt + g dW + sum over j of c_j(t, y) dN_j, N_j counting jumps that come at the rate lambda_j(t, y): between two jumps the path is the one the same method makes on the same Brownian path, a jump cuts a step in two and ends its first part (Platen's jump-adapted steps, for every method), and the jumps' times are found by letting a clock of each kind run at its rate (the random time change): they are a function of random_state, the path's number and the rates. Two jumps are at least 2**-24 of the length of ts apart. Such a path has no gradient and takes no adaptive steps. For whole counts alone, without drift or noise, kinetics.simulate_network is the jump process. Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
+// SdeSdeint is sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), in float32 or with dtype='float64' in float64, where the programs' numbers are the ones that were written, and a program that calls the library is refused. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler""s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). JUMPS: with jump_rate and jump_effect the equation is dy = f dt + g dW + sum over j of c_j(t, y) dN_j, N_j counting jumps that come at the rate lambda_j(t, y): between two jumps the path is the one the same method makes on the same Brownian path, a jump cuts a step in two and ends its first part (Platen's jump-adapted steps, for every method), and the jumps' times are found by letting a clock of each kind run at its rate (the random time change): they are a function of random_state, the path's number and the rates. Two jumps are at least 2**-24 of the length of ts apart. Such a path has no gradient and takes no adaptive steps. For whole counts alone, without drift or noise, kinetics.simulate_network is the jump process. Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
 // Its arrays: y0 (F32/F64); ts (F64); args (F32/F64, nil: not given).
 // Its options: SdeSdeintF, SdeSdeintG, SdeSdeintNoiseType, SdeSdeintSdeType, SdeSdeintMethod, SdeSdeintDt, SdeSdeintAdaptive, SdeSdeintRtol, SdeSdeintAtol, SdeSdeintDtMin, SdeSdeintLevySteps, SdeSdeintCheckpointEvery, SdeSdeintRandomState, SdeSdeintFullOutput, SdeSdeintJumpRate, SdeSdeintJumpEffect, SdeSdeintDtype, SdeSdeintNumericMode, SdeSdeintDevice.
 // It returns the function's outputs by name: ys (data), steps (data), rejected (data), jumps (data).
@@ -52726,7 +53013,7 @@ func SdeSdeintJumpEffect(v Estimator) Option { return With("jump_effect", Nested
 // SdeSdeintJumpEffectNone sets jump_effect to None.
 func SdeSdeintJumpEffectNone() Option { return With("jump_effect", None()) }
 
-// SdeSdeintDtype sets dtype: The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device, and no gradient in a recording Session. This library's own keyword. One of 'float32', 'float64'. Default: None.
+// SdeSdeintDtype sets dtype: The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
 func SdeSdeintDtype(v string) Option { return With("dtype", Str(v)) }
 
 // SdeSdeintDtypeNone sets dtype to None.
@@ -52744,9 +53031,9 @@ func SdeSdeintDevice(v string) Option { return With("device", Str(v)) }
 // SdeSdeintDeviceNone sets device to None.
 func SdeSdeintDeviceNone() Option { return With("device", None()) }
 
-// SdeSdeintVjp is sde.sdeint_vjp: The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, float32. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein""s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
-// Its arrays: y0 (F32); ts (F64); gradYs (F32); args (F32, nil: not given).
-// Its options: SdeSdeintVjpF, SdeSdeintVjpG, SdeSdeintVjpNoiseType, SdeSdeintVjpSdeType, SdeSdeintVjpMethod, SdeSdeintVjpDt, SdeSdeintVjpAdaptive, SdeSdeintVjpRtol, SdeSdeintVjpAtol, SdeSdeintVjpDtMin, SdeSdeintVjpLevySteps, SdeSdeintVjpCheckpointEvery, SdeSdeintVjpRandomState, SdeSdeintVjpNumericMode, SdeSdeintVjpDevice.
+// SdeSdeintVjp is sde.sdeint_vjp: The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, in float32 or with dtype='float64' in float64, on sdeint's float64 path, where a program that calls the library is refused. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein""s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path, 8 d in float64 (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
+// Its arrays: y0 (F32/F64); ts (F64); gradYs (F32/F64); args (F32/F64, nil: not given).
+// Its options: SdeSdeintVjpF, SdeSdeintVjpG, SdeSdeintVjpNoiseType, SdeSdeintVjpSdeType, SdeSdeintVjpMethod, SdeSdeintVjpDt, SdeSdeintVjpAdaptive, SdeSdeintVjpRtol, SdeSdeintVjpAtol, SdeSdeintVjpDtMin, SdeSdeintVjpLevySteps, SdeSdeintVjpCheckpointEvery, SdeSdeintVjpRandomState, SdeSdeintVjpDtype, SdeSdeintVjpNumericMode, SdeSdeintVjpDevice.
 // It returns the function's outputs by name: grad_y0 (data), grad_args (data).
 //
 // Arrays:
@@ -52820,6 +53107,12 @@ func SdeSdeintVjpCheckpointEveryNone() Option { return With("checkpoint_every", 
 // SdeSdeintVjpRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func SdeSdeintVjpRandomState(v Value) Option { return With("random_state", v) }
 
+// SdeSdeintVjpDtype sets dtype: The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func SdeSdeintVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SdeSdeintVjpDtypeNone sets dtype to None.
+func SdeSdeintVjpDtypeNone() Option { return With("dtype", None()) }
+
 // SdeSdeintVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func SdeSdeintVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -52863,7 +53156,7 @@ func SdeBrownianIntervalM(v int64) Option { return With("m", Int(v)) }
 // SdeBrownianIntervalRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func SdeBrownianIntervalRandomState(v Value) Option { return With("random_state", v) }
 
-// SdeBrownianIntervalDtype sets dtype: The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device, and no gradient in a recording Session. This library's own keyword. One of 'float32', 'float64'. Default: None.
+// SdeBrownianIntervalDtype sets dtype: The precision the paths are computed and answered in: None is 'float32'; 'float64', torchsde's for float64 tensors, draws float64 normals, so a seed's paths are other ones than in float32, and resolves the interval to 2**-48 of it; the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
 func SdeBrownianIntervalDtype(v string) Option { return With("dtype", Str(v)) }
 
 // SdeBrownianIntervalDtypeNone sets dtype to None.
@@ -62277,7 +62570,7 @@ func SparseLinalgMultigridSolveDevice(v string) Option { return With("device", S
 func SparseLinalgMultigridSolveDeviceNone() Option { return With("device", None()) }
 
 // SparseLinalgOperatorIdentity is sparse.linalg.operator_identity: The identity operator of order n, what LinearOperator.identity(n) makes: a few words made on the host. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
-// Its options: SparseLinalgOperatorIdentityN, SparseLinalgOperatorIdentityDevice.
+// Its options: SparseLinalgOperatorIdentityN, SparseLinalgOperatorIdentityDtype, SparseLinalgOperatorIdentityDevice.
 // It returns the function's outputs by name: operator (data), shape (data).
 //
 // Outputs:
@@ -62291,6 +62584,12 @@ func SparseLinalgOperatorIdentity(opts ...Option) (Outputs, error) {
 // SparseLinalgOperatorIdentityN sets n: The order. Required.
 func SparseLinalgOperatorIdentityN(v int64) Option { return With("n", Int(v)) }
 
+// SparseLinalgOperatorIdentityDtype sets dtype: The precision of the operator's numbers and of its products: None is 'float32'. An operator of 'float64' is for products and for linear and mass of integrate.solve_ivp with dtype='float64'; the solvers of this module compute in float32 and refuse it. Joined with a float32 operator it makes a float64 one. It has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func SparseLinalgOperatorIdentityDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseLinalgOperatorIdentityDtypeNone sets dtype to None.
+func SparseLinalgOperatorIdentityDtypeNone() Option { return With("dtype", None()) }
+
 // SparseLinalgOperatorIdentityDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func SparseLinalgOperatorIdentityDevice(v string) Option { return With("device", Str(v)) }
 
@@ -62298,8 +62597,8 @@ func SparseLinalgOperatorIdentityDevice(v string) Option { return With("device",
 func SparseLinalgOperatorIdentityDeviceNone() Option { return With("device", None()) }
 
 // SparseLinalgOperatorDiagonal is sparse.linalg.operator_diagonal: The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes. In a session on a GPU the operator of a diagonal that lies there keeps a copy there, as operator_from_matrix does. Example: operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].
-// Its arrays: d (F32).
-// Its options: SparseLinalgOperatorDiagonalDevice.
+// Its arrays: d (F32/F64).
+// Its options: SparseLinalgOperatorDiagonalDtype, SparseLinalgOperatorDiagonalDevice.
 // It returns the function's outputs by name: operator (data), shape (data).
 //
 // Arrays:
@@ -62313,6 +62612,12 @@ func SparseLinalgOperatorDiagonal(d Array, opts ...Option) (Outputs, error) {
 	return fnSparseLinalgOperatorDiagonal.call([]fnArray{{"d", d, 1}}, opts)
 }
 
+// SparseLinalgOperatorDiagonalDtype sets dtype: The precision of the operator's numbers and of its products: None is 'float32'. An operator of 'float64' is for products and for linear and mass of integrate.solve_ivp with dtype='float64'; the solvers of this module compute in float32 and refuse it. Joined with a float32 operator it makes a float64 one. It has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func SparseLinalgOperatorDiagonalDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseLinalgOperatorDiagonalDtypeNone sets dtype to None.
+func SparseLinalgOperatorDiagonalDtypeNone() Option { return With("dtype", None()) }
+
 // SparseLinalgOperatorDiagonalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func SparseLinalgOperatorDiagonalDevice(v string) Option { return With("device", Str(v)) }
 
@@ -62320,7 +62625,7 @@ func SparseLinalgOperatorDiagonalDevice(v string) Option { return With("device",
 func SparseLinalgOperatorDiagonalDeviceNone() Option { return With("device", None()) }
 
 // SparseLinalgOperatorArgsGradient is sparse.linalg.operator_args_gradient: The gradient of the sum of y * (A @ x) in args, the numbers of the operator's programs: one number for each, those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are added. A program's part is its exact derivative, never a difference. It is what the gradient of a solve or of an eigenvalue in args is made of. Example: with a program that answers args * v, the operator diag(args), operator_args_gradient(operator, [1, 2], [3, 4]) is [3, 8].
-// Its arrays: operator (U32); x (F32); y (F32); args (F32, nil: not given).
+// Its arrays: operator (U32); x (F32); y (F32); args (F32/F64, nil: not given).
 // Its options: SparseLinalgOperatorArgsGradientDevice.
 // It returns the function's outputs by name: gradient (data).
 //
@@ -62345,9 +62650,9 @@ func SparseLinalgOperatorArgsGradientDevice(v string) Option { return With("devi
 // SparseLinalgOperatorArgsGradientDeviceNone sets device to None.
 func SparseLinalgOperatorArgsGradientDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgOperatorJacobian is sparse.linalg.operator_jacobian: The Jacobian of a program at a point as a linear operator, what LinearOperator.jacobian(f, x) makes: J @ v and J.T @ u are programs derived from f's own, exact but for rounding, and no matrix is formed. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values; the operator is (m, n). Every solver of this module takes it: gmres(J, -f) is a Newton step, lsmr(J, r) a Gauss-Newton one, eigs(J) the growth rates at a fixed point, and the Jacobian of a program of a gradient is a Hessian by its products. The operator holds x and args as its programs' numbers, in that order, so a solver's args= gives another point and its gradient in args is that in x and args. x and args are read on the host, since an operator is a host array; a solver's args= reads a tensor where it lies. float32. Example: of the program x0 x1 at (2, 3) the product with (1, 1) is 5.
-// Its arrays: x (F32); args (F32, nil: not given).
-// Its options: SparseLinalgOperatorJacobianF, SparseLinalgOperatorJacobianDevice.
+// SparseLinalgOperatorJacobian is sparse.linalg.operator_jacobian: The Jacobian of a program at a point as a linear operator, what LinearOperator.jacobian(f, x) makes: J @ v and J.T @ u are programs derived from f's own, exact but for rounding, and no matrix is formed. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values; the operator is (m, n). Every solver of this module takes it: gmres(J, -f) is a Newton step, lsmr(J, r) a Gauss-Newton one, eigs(J) the growth rates at a fixed point, and the Jacobian of a program of a gradient is a Hessian by its products. The operator holds x and args as its programs' numbers, in that order, so a solver's args= gives another point and its gradient in args is that in x and args. x and args are read on the host, since an operator is a host array; a solver's args= reads a tensor where it lies. float32, or with dtype='float64' float64. Example: of the program x0 x1 at (2, 3) the product with (1, 1) is 5.
+// Its arrays: x (F32/F64); args (F32/F64, nil: not given).
+// Its options: SparseLinalgOperatorJacobianF, SparseLinalgOperatorJacobianDtype, SparseLinalgOperatorJacobianDevice.
 // It returns the function's outputs by name: operator (data), shape (data).
 //
 // Arrays:
@@ -62367,6 +62672,12 @@ func SparseLinalgOperatorJacobianF(v Estimator) Option { return With("f", Nested
 
 // SparseLinalgOperatorJacobianFNone sets f to None.
 func SparseLinalgOperatorJacobianFNone() Option { return With("f", None()) }
+
+// SparseLinalgOperatorJacobianDtype sets dtype: The precision of the operator's numbers and of its products: None is 'float32'. An operator of 'float64' is for products and for linear and mass of integrate.solve_ivp with dtype='float64'; the solvers of this module compute in float32 and refuse it. Joined with a float32 operator it makes a float64 one. It has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func SparseLinalgOperatorJacobianDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseLinalgOperatorJacobianDtypeNone sets dtype to None.
+func SparseLinalgOperatorJacobianDtypeNone() Option { return With("dtype", None()) }
 
 // SparseLinalgOperatorJacobianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func SparseLinalgOperatorJacobianDevice(v string) Option { return With("device", Str(v)) }
@@ -154307,9 +154618,9 @@ func TensorRobustPcaVjpDevice(v string) Option { return With("device", Str(v)) }
 // TensorRobustPcaVjpDeviceNone sets device to None.
 func TensorRobustPcaVjpDeviceNone() Option { return With("device", None()) }
 
-// IntegrateMultipleShooting is integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. Several trajectories of one equation are fitted together by y0 with a row a trajectory, (B, n), and y (B, n, m): args is common to them, each has its own segments, cut at the same times, and trajectories seen at different times share one t that holds them all, NaN where one was not seen; states, y and gaps have the same first axis then. observe is a program of what is measured where that is not the state itself: it takes what fun takes, t, y and args' numbers, and answers the k numbers that y's rows hold, (k, m); the segments still join in all the states. All segments of all trajectories are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True, hess with hessian=True, grad and jac_norms with return_grad=True, and with hess_rhs the solution of hess x = hess_rhs, without hess. Limits: n (1 + n + args) is at most 16384. The memory and the work of a fit grow as the number of segments: a step eliminates the segments by pairs, with orthogonal reflections alone, and then args. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves its system by the same elimination, so its memory grows as the segments do, whichever way they are joined. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, with each segment's times counted from its own start. Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
-// Its arrays: t (F64); y (F32); y0 (F32); args (F32, nil: not given); segmentTimes (F64, nil: not given); states0 (F32, nil: not given); sigma (F32, nil: not given); argsLower (F32, nil: not given); argsUpper (F32, nil: not given); hessRhs (F32, nil: not given); hessHeld (F32, nil: not given).
-// Its options: IntegrateMultipleShootingFun, IntegrateMultipleShootingNSegments, IntegrateMultipleShootingObserve, IntegrateMultipleShootingContinuity, IntegrateMultipleShootingContinuityWeight, IntegrateMultipleShootingConstraintTol, IntegrateMultipleShootingFitY0, IntegrateMultipleShootingMethod, IntegrateMultipleShootingRtol, IntegrateMultipleShootingAtol, IntegrateMultipleShootingSolver, IntegrateMultipleShootingTrSolver, IntegrateMultipleShootingFtol, IntegrateMultipleShootingXtol, IntegrateMultipleShootingGtol, IntegrateMultipleShootingMaxNfev, IntegrateMultipleShootingReturnJac, IntegrateMultipleShootingHessian, IntegrateMultipleShootingReturnGrad, IntegrateMultipleShootingNumericMode, IntegrateMultipleShootingDevice.
+// IntegrateMultipleShooting is integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. Several trajectories of one equation are fitted together by y0 with a row a trajectory, (B, n), and y (B, n, m): args is common to them, each has its own segments, cut at the same times, and trajectories seen at different times share one t that holds them all, NaN where one was not seen; states, y and gaps have the same first axis then. observe is a program of what is measured where that is not the state itself: it takes what fun takes, t, y and args' numbers, and answers the k numbers that y's rows hold, (k, m); the segments still join in all the states. All segments of all trajectories are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True, hess with hessian=True, grad and jac_norms with return_grad=True, and with hess_rhs the solution of hess x = hess_rhs, without hess. Limits: n (1 + n + args) is at most 16384. The memory and the work of a fit grow as the number of segments: a step eliminates the segments by pairs, with orthogonal reflections alone, and then args. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves its system by the same elimination, so its memory grows as the segments do, whichever way they are joined. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, or float64 by dtype, with each segment's times counted from its own start.Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
+// Its arrays: t (F64); y (F32/F64); y0 (F32/F64); args (F32/F64, nil: not given); segmentTimes (F64, nil: not given); states0 (F32/F64, nil: not given); sigma (F32/F64, nil: not given); argsLower (F32/F64, nil: not given); argsUpper (F32/F64, nil: not given); hessRhs (F32/F64, nil: not given); hessHeld (F32/F64, nil: not given).
+// Its options: IntegrateMultipleShootingFun, IntegrateMultipleShootingNSegments, IntegrateMultipleShootingObserve, IntegrateMultipleShootingContinuity, IntegrateMultipleShootingContinuityWeight, IntegrateMultipleShootingConstraintTol, IntegrateMultipleShootingFitY0, IntegrateMultipleShootingMethod, IntegrateMultipleShootingRtol, IntegrateMultipleShootingAtol, IntegrateMultipleShootingSolver, IntegrateMultipleShootingTrSolver, IntegrateMultipleShootingFtol, IntegrateMultipleShootingXtol, IntegrateMultipleShootingGtol, IntegrateMultipleShootingMaxNfev, IntegrateMultipleShootingReturnJac, IntegrateMultipleShootingHessian, IntegrateMultipleShootingReturnGrad, IntegrateMultipleShootingDtype, IntegrateMultipleShootingNumericMode, IntegrateMultipleShootingDevice.
 // It returns the function's outputs by name: args (data), states (data), y (data), gaps (data), segment_times (data), cost (data), fun (data), jac (data), optimality (data), multipliers (data), hess (data), nfev (data), njev (data), status (data), message (data), success (data), grad (data), jac_norms (data), hess_solution (data), hess_product (data), jac_product (data).
 //
 // Arrays:
@@ -154380,7 +154691,7 @@ func TensorRobustPcaVjpDeviceNone() Option { return With("device", None()) }
 //     the free unknowns, and for a held one what the free ones push it with.
 //   - jac_product: With hess_rhs: jac x, a number a residual, in fun's order.
 func IntegrateMultipleShooting(t Array, y Array, y0 Array, args Array, segmentTimes Array, states0 Array, sigma Array, argsLower Array, argsUpper Array, hessRhs Array, hessHeld Array, opts ...Option) (Outputs, error) {
-	return fnIntegrateMultipleShooting.call([]fnArray{{"t", t, rankAsGiven}, {"y", y, rankAsGiven}, {"y0", y0, rankAsGiven}, {"args", args, rankAsGiven}, {"segment_times", segmentTimes, rankAsGiven}, {"states0", states0, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"args_lower", argsLower, 1}, {"args_upper", argsUpper, 1}, {"hess_rhs", hessRhs, 1}, {"hess_held", hessHeld, 1}}, opts)
+	return fnIntegrateMultipleShooting.call([]fnArray{{"t", t, 1}, {"y", y, rankAsGiven}, {"y0", y0, rankAsGiven}, {"args", args, rankAsGiven}, {"segment_times", segmentTimes, rankAsGiven}, {"states0", states0, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"args_lower", argsLower, 1}, {"args_upper", argsUpper, 1}, {"hess_rhs", hessRhs, 1}, {"hess_held", hessHeld, 1}}, opts)
 }
 
 // IntegrateMultipleShootingFun sets fun: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt. Default: None.
@@ -154420,7 +154731,7 @@ func IntegrateMultipleShootingFitY0(v bool) Option { return With("fit_y0", Bool(
 // IntegrateMultipleShootingMethod sets method: How a segment is integrated, as solve_ivp's: 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'. Default: 'RK45'.
 func IntegrateMultipleShootingMethod(v string) Option { return With("method", Str(v)) }
 
-// IntegrateMultipleShootingRtol sets rtol: The relative tolerance of an integration's step, in the states and in their derivatives; at least 1.2e-5. Ten times finer than solve_ivp's by default: the fit compares solutions. Default: 0.0001.
+// IntegrateMultipleShootingRtol sets rtol: The relative tolerance of an integration's step, in the states and in their derivatives; at least 1.2e-5, in float64 2.2e-14. Ten times finer than solve_ivp's by default: the fit compares solutions. Default: 0.0001.
 func IntegrateMultipleShootingRtol(v float64) Option { return With("rtol", Float(v)) }
 
 // IntegrateMultipleShootingAtol sets atol: The absolute tolerance, not negative. Default: 1e-06.
@@ -154435,7 +154746,7 @@ func IntegrateMultipleShootingTrSolver(v string) Option { return With("tr_solver
 // IntegrateMultipleShootingTrSolverNone sets tr_solver to None.
 func IntegrateMultipleShootingTrSolverNone() Option { return With("tr_solver", None()) }
 
-// IntegrateMultipleShootingFtol sets ftol: Stop when a step lowers the cost by less than ftol of it; 0 turns the test off. Below 1.2e-7 it is taken as that, here and in the next two. Default: 1e-08.
+// IntegrateMultipleShootingFtol sets ftol: Stop when a step lowers the cost by less than ftol of it; 0 turns the test off. Below 1.2e-7, in float64 2.2e-16, it is taken as that, here and in the next two. Default: 1e-08.
 func IntegrateMultipleShootingFtol(v float64) Option { return With("ftol", Float(v)) }
 
 // IntegrateMultipleShootingXtol sets xtol: Stop when a step is shorter than xtol of the unknowns; 0 turns the test off. Default: 1e-08.
@@ -154458,6 +154769,12 @@ func IntegrateMultipleShootingHessian(v bool) Option { return With("hessian", Bo
 
 // IntegrateMultipleShootingReturnGrad sets return_grad: Also answer grad, the cost's gradient, and jac_norms, the length of each column of jac, without making jac. Default: False.
 func IntegrateMultipleShootingReturnGrad(v bool) Option { return With("return_grad", Bool(v)) }
+
+// IntegrateMultipleShootingDtype sets dtype: The precision of the fit and of the answers: None is 'float32'. 'float64' integrates the segments as solve_ivp's dtype='float64' does and solves as least_squares', by every method, solver and continuity: the observations and the first numbers in float64, the numbers of the programs as they were written and their arrays as the float32 numbers they are; rtol is then taken down to 2.2e-14 and ftol, xtol and gtol to 2.2e-16. The same bits on every device. It has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func IntegrateMultipleShootingDtype(v string) Option { return With("dtype", Str(v)) }
+
+// IntegrateMultipleShootingDtypeNone sets dtype to None.
+func IntegrateMultipleShootingDtypeNone() Option { return With("dtype", None()) }
 
 // IntegrateMultipleShootingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func IntegrateMultipleShootingNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -155201,8 +155518,9 @@ func SensitivityIdentifiabilityDeviceNone() Option { return With("device", None(
 //   - linear: L, a linear part of the right-hand side, (n, n): dy/dt is then L y plus what fun
 //     answers. A sparse matrix (CSR, CSC or COO), a dense array, or a LinearOperator, of which an
 //     iteration takes the products alone. Its numbers are constants of the call, read in the
-//     precision of the integration: with solve_ivp's dtype='float64' as they are given, and a
-//     LinearOperator, whose numbers are float32, is refused.
+//     precision of the integration: with solve_ivp's dtype='float64' as they are given; a
+//     LinearOperator of float32 numbers is then widened, and one that holds a program, a cycle or
+//     an array on the device must be made with dtype='float64'.
 //   - mass: M of the form M dy/dt = linear y + fun(t, y), (n, n): a sparse matrix, a dense array or
 //     a LinearOperator, in linear's precisions; None is the identity. 'BDF' and 'Radau' also take a
 //     matrix with empty rows, each an algebraic equation, as many as its empty columns, the
@@ -155721,7 +156039,7 @@ func NeuralopsPinoFitBackwardDevice(v string) Option { return With("device", Str
 // NeuralopsPinoFitBackwardDeviceNone sets device to None.
 func NeuralopsPinoFitBackwardDeviceNone() Option { return With("device", None()) }
 
-// MechanicsSolveHamiltonian is mechanics.solve_hamiltonian: Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, in float32 or with dtype='float64' in float64. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint; a float64 solve is not. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].
+// MechanicsSolveHamiltonian is mechanics.solve_hamiltonian: Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, in float32 or with dtype='float64' in float64. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint; a float64 solve of float64 tensors has float64 gradients. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].
 // Its arrays: y0 (F32/F64); t (F64); args (F32/F64, nil: not given).
 // Its options: MechanicsSolveHamiltonianHamiltonian, MechanicsSolveHamiltonianMethod, MechanicsSolveHamiltonianStepSize, MechanicsSolveHamiltonianOrder, MechanicsSolveHamiltonianTol, MechanicsSolveHamiltonianMaxIter, MechanicsSolveHamiltonianAdjoint, MechanicsSolveHamiltonianDtype, MechanicsSolveHamiltonianNumericMode, MechanicsSolveHamiltonianDevice.
 // It returns the function's outputs by name: y (data).
@@ -155781,7 +156099,7 @@ func MechanicsSolveHamiltonianMaxIterNone() Option { return With("max_iter", Non
 // MechanicsSolveHamiltonianAdjoint sets adjoint: How the gradient is taken; it changes nothing of the solve. 'discrete': the state before every step is kept. 'reversible': none is, and the steps are undone on the way back, which these methods allow; an undone state differs from the one that was there by rounding, which a chaotic system multiplies with time, so the walk begins again at the answered state at each time of t. Both are the exact derivative of the steps, but for rounding. One of 'discrete', 'reversible'. Default: 'discrete'.
 func MechanicsSolveHamiltonianAdjoint(v string) Option { return With("adjoint", Str(v)) }
 
-// MechanicsSolveHamiltonianDtype sets dtype: The precision of the steps and of y, as integrate.solve_ivp's: None is 'float32'; 'float64' takes y0, args, the times and the numbers of the program in float64, where tol is by default 4.4e-16. It gives the same bits on every device and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// MechanicsSolveHamiltonianDtype sets dtype: The precision of the steps and of y, as integrate.solve_ivp's: None is 'float32'; 'float64' takes y0, args, the times and the numbers of the program in float64, where tol is by default 4.4e-16. It gives the same bits on every device. In a recording Session its gradient is float64 where y0 or args is a float64 tensor; of float32 tensors alone it has none. One of 'float32', 'float64'. Default: None.
 func MechanicsSolveHamiltonianDtype(v string) Option { return With("dtype", Str(v)) }
 
 // MechanicsSolveHamiltonianDtypeNone sets dtype to None.
@@ -155799,24 +156117,26 @@ func MechanicsSolveHamiltonianDevice(v string) Option { return With("device", St
 // MechanicsSolveHamiltonianDeviceNone sets device to None.
 func MechanicsSolveHamiltonianDeviceNone() Option { return With("device", None()) }
 
-// MechanicsSolveHamiltonianVjp is mechanics.solve_hamiltonian_vjp: The gradient of a number in y0 and args, given its gradient in the states solve_hamiltonian answers: the vector-Jacobian product of the solve, float32. The arguments are solve_hamiltonian's with grad_y, of the shape of its answer. The solve is made again and its steps are taken backward by their exact derivative, from states that were kept (adjoint='discrete') or that are found again by undoing the steps (adjoint='reversible', whose memory does not grow with the steps). Returns (grad_y0, grad_args), each of its argument's shape: one shared by a batch gets the sum over the batch. grad_args is absent without args. A trajectory that failed has NaN. Example: for a free particle H = p^2 / 2, one step of 'leapfrog' over [0, 2] and grad_y [[0, 0], [1, 0]], grad_y0 is [1, 2].
-// Its arrays: y0 (F32); t (F64); gradY (F32); args (F32, nil: not given).
-// Its options: MechanicsSolveHamiltonianVjpHamiltonian, MechanicsSolveHamiltonianVjpMethod, MechanicsSolveHamiltonianVjpStepSize, MechanicsSolveHamiltonianVjpOrder, MechanicsSolveHamiltonianVjpTol, MechanicsSolveHamiltonianVjpMaxIter, MechanicsSolveHamiltonianVjpAdjoint, MechanicsSolveHamiltonianVjpNumericMode, MechanicsSolveHamiltonianVjpDevice.
+// MechanicsSolveHamiltonianVjp is mechanics.solve_hamiltonian_vjp: The gradient of a number in y0 and args, given its gradient in the states solve_hamiltonian answers: the vector-Jacobian product of the solve, in float32 or with dtype='float64' in float64. The arguments are solve_hamiltonian's with grad_y, of the shape of its answer. The solve is made again and its steps are taken backward by their exact derivative, from states that were kept (adjoint='discrete') or that are found again by undoing the steps (adjoint='reversible', whose memory does not grow with the steps). Returns (grad_y0, grad_args), each of its argument's shape: one shared by a batch gets the sum over the batch. grad_args is absent without args. A trajectory that failed has NaN. Example: for a free particle H = p^2 / 2, one step of 'leapfrog' over [0, 2] and grad_y [[0, 0], [1, 0]], grad_y0 is [1, 2].
+// Its arrays: y0 (F32/F64); t (F64); gradY (F32/F64); args (F32/F64, nil: not given).
+// Its options: MechanicsSolveHamiltonianVjpHamiltonian, MechanicsSolveHamiltonianVjpMethod, MechanicsSolveHamiltonianVjpStepSize, MechanicsSolveHamiltonianVjpOrder, MechanicsSolveHamiltonianVjpTol, MechanicsSolveHamiltonianVjpMaxIter, MechanicsSolveHamiltonianVjpAdjoint, MechanicsSolveHamiltonianVjpDtype, MechanicsSolveHamiltonianVjpNumericMode, MechanicsSolveHamiltonianVjpDevice.
 // It returns the function's outputs by name: grad_y0 (data), grad_args (data).
 //
 // Arrays:
-//   - y0: The state at t[0], (..., 2 n): the n coordinates q, then the n momenta p. Every axis
-//     before the last is a batch.
+//   - y0: The state at t[0], (..., 2 n), as solve_hamiltonian took it, in the precision dtype
+//     names.
 //   - t: The times to answer at, (times,), strictly increasing or strictly decreasing; the first is
 //     y0's. They are numbers of the call: a tensor given for them is read on the host, where they
 //     decide the steps.
-//   - grad_y: The gradient in solve_hamiltonian's answer, (..., times, 2 n).
-//   - args: Numbers for hamiltonian's inputs after t, q and p, in their order: (count,), shared by
-//     the batch, or a row for each state of it, (..., count).
+//   - grad_y: The gradient in solve_hamiltonian's answer, (..., times, 2 n), taken in the precision
+//     dtype names.
+//   - args: The numbers solve_hamiltonian took for hamiltonian's inputs after t, q and p: (count,),
+//     shared by the batch, or a row for each state of it, (..., count), in the precision dtype
+//     names.
 //
 // Outputs:
-//   - grad_y0: The gradient in y0, of its shape.
-//   - grad_args: With args: the gradient in them, of their shape.
+//   - grad_y0: The gradient in y0, of its shape, float32, or float64 with dtype='float64'.
+//   - grad_args: With args: the gradient in them, of their shape and grad_y0's dtype.
 func MechanicsSolveHamiltonianVjp(y0 Array, t Array, gradY Array, args Array, opts ...Option) (Outputs, error) {
 	return fnMechanicsSolveHamiltonianVjp.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
 }
@@ -155858,6 +156178,12 @@ func MechanicsSolveHamiltonianVjpMaxIterNone() Option { return With("max_iter", 
 
 // MechanicsSolveHamiltonianVjpAdjoint sets adjoint: How the gradient is taken; it changes nothing of the solve. 'discrete': the state before every step is kept. 'reversible': none is, and the steps are undone on the way back, which these methods allow; an undone state differs from the one that was there by rounding, which a chaotic system multiplies with time, so the walk begins again at the answered state at each time of t. Both are the exact derivative of the steps, but for rounding. One of 'discrete', 'reversible'. Default: 'discrete'.
 func MechanicsSolveHamiltonianVjpAdjoint(v string) Option { return With("adjoint", Str(v)) }
+
+// MechanicsSolveHamiltonianVjpDtype sets dtype: The precision of the solve, of its steps backward and of the gradients, as solve_hamiltonian's: None is 'float32'; 'float64' takes y0, args, grad_y, the times and the numbers of the program in float64. It gives the same bits on every device. One of 'float32', 'float64'. Default: None.
+func MechanicsSolveHamiltonianVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// MechanicsSolveHamiltonianVjpDtypeNone sets dtype to None.
+func MechanicsSolveHamiltonianVjpDtypeNone() Option { return With("dtype", None()) }
 
 // MechanicsSolveHamiltonianVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MechanicsSolveHamiltonianVjpNumericMode(v string) Option {
@@ -156598,8 +156924,8 @@ func PdeMethodOfLinesSparsityDevice(v string) Option { return With("device", Str
 func PdeMethodOfLinesSparsityDeviceNone() Option { return With("device", None()) }
 
 // DmdPod is dmd.pod: Proper orthogonal decomposition: the few directions that hold the most of a series of snapshots, the basis a reduced model is written in. Of all bases of r columns this one leaves the least of the snapshots out, in the sum of squares, or in the norm of weight (a finite element mass matrix, or its diagonal as a vector): basis' W basis is the identity. Returns basis (M, R), s (R,), the singular values, mean (M,), what center took away (0 without it), and energy, the part of the sum of squares that the basis holds. It is principal component analysis of the snapshots, which decomposition.PCA takes a row a sample and always centred; here they are columns, as everywhere in this module, the mean is a choice and the inner product may be a system's own. In a recording mojolearn.ops Session every answer carries gradients to X and weight, at the rank the call chose, where no two kept singular values are equal. The singular values are read on the host, where the rank is chosen; the snapshots and the basis stay on the device. Each column of basis has its largest entry positive. Raises ValueError for snapshots that are all 0 (all equal with center) and for a weight that is not symmetric or not positive definite on the snapshots. Example: X = [[3, 0], [0, 4]] with svd_rank = 1 gives basis = [[0], [1]], s = [4] and energy = 0.64.
-// Its arrays: x (F32); weight (F32, nil: not given).
-// Its options: DmdPodSvdRank, DmdPodCenter, DmdPodMethod, DmdPodDevice.
+// Its arrays: x (F32/F64); weight (F32/F64, nil: not given).
+// Its options: DmdPodSvdRank, DmdPodCenter, DmdPodMethod, DmdPodDtype, DmdPodDevice.
 // It returns the function's outputs by name: basis (data), s (data), mean (data), energy (data).
 //
 // Arrays:
@@ -156616,7 +156942,7 @@ func DmdPod(x Array, weight Array, opts ...Option) (Outputs, error) {
 	return fnDmdPod.call([]fnArray{{"X", x, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
-// DmdPodSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of columns. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdPodSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of columns. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdPodSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdPodCenter sets center: Take the mean over the snapshots away first. Give the mean to the functions that follow. Default: False.
@@ -156625,6 +156951,12 @@ func DmdPodCenter(v bool) Option { return With("center", Bool(v)) }
 // DmdPodMethod sets method: 'svd': the singular value decomposition of the snapshots, exact to rounding. 'snapshots': Sirovich's method of snapshots, by the (N, N) matrix of their inner products, which costs less when a state has far more numbers than there are snapshots; float32's squares lose the directions whose singular value is below about 1 percent of the largest for ten thousand numbers a state, 3 percent for a million, where 'svd' keeps those above 0.01 and 0.1 percent. One of 'svd', 'snapshots'. Default: 'svd'.
 func DmdPodMethod(v string) Option { return With("method", Str(v)) }
 
+// DmdPodDtype sets dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdPodDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdPodDtypeNone sets dtype to None.
+func DmdPodDtypeNone() Option { return With("dtype", None()) }
+
 // DmdPodDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdPodDevice(v string) Option { return With("device", Str(v)) }
 
@@ -156632,8 +156964,8 @@ func DmdPodDevice(v string) Option { return With("device", Str(v)) }
 func DmdPodDeviceNone() Option { return With("device", None()) }
 
 // DmdPodProject is dmd.pod_project: States in a basis: Z = basis' W (X - mean), (R, N), the coordinates of pod's snapshots or of any states, one a column; of one state (M,) its coordinates (R,). It is also how deim's interpolator becomes the projector of reduced_program. It carries gradients to X, basis, mean and weight. Example: X = [[3], [5]], basis = [[0], [1]] and mean = [1, 1] give [[4]].
-// Its arrays: x (F32); basis (F32); mean (F32, nil: not given); weight (F32, nil: not given).
-// Its options: DmdPodProjectDevice.
+// Its arrays: x (F32/F64); basis (F32/F64); mean (F32/F64, nil: not given); weight (F32/F64, nil: not given).
+// Its options: DmdPodProjectDtype, DmdPodProjectDevice.
 // It returns the function's outputs by name: Z (data).
 //
 // Arrays:
@@ -156648,6 +156980,12 @@ func DmdPodProject(x Array, basis Array, mean Array, weight Array, opts ...Optio
 	return fnDmdPodProject.call([]fnArray{{"X", x, rankAsGiven}, {"basis", basis, rankAsGiven}, {"mean", mean, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
+// DmdPodProjectDtype sets dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdPodProjectDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdPodProjectDtypeNone sets dtype to None.
+func DmdPodProjectDtypeNone() Option { return With("dtype", None()) }
+
 // DmdPodProjectDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdPodProjectDevice(v string) Option { return With("device", Str(v)) }
 
@@ -156655,8 +156993,8 @@ func DmdPodProjectDevice(v string) Option { return With("device", Str(v)) }
 func DmdPodProjectDeviceNone() Option { return With("device", None()) }
 
 // DmdPodReconstruct is dmd.pod_reconstruct: States from their coordinates: X = mean + basis Z, (M, N), or (M,) for the coordinates (R,) of one. After pod_project it is the nearest state the basis holds. It carries gradients to Z, basis and mean. Example: Z = [[4]], basis = [[0], [1]] and mean = [1, 1] give [[1], [5]].
-// Its arrays: z (F32); basis (F32); mean (F32, nil: not given).
-// Its options: DmdPodReconstructDevice.
+// Its arrays: z (F32/F64); basis (F32/F64); mean (F32/F64, nil: not given).
+// Its options: DmdPodReconstructDtype, DmdPodReconstructDevice.
 // It returns the function's outputs by name: X (data).
 //
 // Arrays:
@@ -156670,6 +157008,12 @@ func DmdPodReconstruct(z Array, basis Array, mean Array, opts ...Option) (Output
 	return fnDmdPodReconstruct.call([]fnArray{{"Z", z, rankAsGiven}, {"basis", basis, rankAsGiven}, {"mean", mean, rankAsGiven}}, opts)
 }
 
+// DmdPodReconstructDtype sets dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdPodReconstructDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdPodReconstructDtypeNone sets dtype to None.
+func DmdPodReconstructDtypeNone() Option { return With("dtype", None()) }
+
 // DmdPodReconstructDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdPodReconstructDevice(v string) Option { return With("device", Str(v)) }
 
@@ -156677,8 +157021,8 @@ func DmdPodReconstructDevice(v string) Option { return With("device", Str(v)) }
 func DmdPodReconstructDeviceNone() Option { return With("device", None()) }
 
 // DmdGalerkinOperators is dmd.galerkin_operators: The Galerkin projection of a linear-quadratic model x' = c + A x + H (x kron x) + B u on a basis: the operators of z' = c + A z + H z^2 + B u for x = mean + basis z, tested by test_basis (the basis itself: Galerkin; another: Petrov and Galerkin). The full model is read once; the reduced one costs nothing of its size. A is a matrix or a sparse.linalg.LinearOperator, of which only products with the basis are asked: a sparse matrix goes in by sparse.linalg.aslinearoperator. H is its entries alone: the value H[e] of row i0, and of the product x[i1] x[i2], with H_index[:, e] = (i0, i1, i2). Give the operators the model has, one or more. Returns c (R,), the constant's part and what the mean gives (0 without both), A (R, R), with H the reduced H, (R, R (R + 1) / 2), a column for each product z_i z_j with i >= j in the order z0^2, z1 z0, z1^2, z2 z0, .., and with B the reduced B, (R, P): what reduced_program takes. For a system M x' = K x with a basis of pod(.., weight=M), A = K gives the reduced operator. The answers carry gradients to basis, A (a matrix), H, B, c, mean and test_basis. H_index is read on the host: it says which numbers are taken. Raises ValueError for shapes that do not match, IndexError for an index outside a state. Example: A = [[-1, 0], [0, -2]], H = [1] at H_index = [[0], [0], [1]] (x0' = .. + x0 x1) and basis = [[1], [1]] give A = [[-3]] and H = [[1]].
-// Its arrays: basis (F32); a (F32/U32, nil: not given); h (F32, nil: not given); hIndex (I64, nil: not given); b (F32, nil: not given); c (F32, nil: not given); mean (F32, nil: not given); testBasis (F32, nil: not given).
-// Its options: DmdGalerkinOperatorsDevice.
+// Its arrays: basis (F32/F64); a (F32/F64/U32, nil: not given); h (F32/F64, nil: not given); hIndex (I64, nil: not given); b (F32/F64, nil: not given); c (F32/F64, nil: not given); mean (F32/F64, nil: not given); testBasis (F32/F64, nil: not given).
+// Its options: DmdGalerkinOperatorsDtype, DmdGalerkinOperatorsDevice.
 // It returns the function's outputs by name: c (data), A (data), H (data), B (data).
 //
 // Arrays:
@@ -156703,6 +157047,12 @@ func DmdGalerkinOperators(basis Array, a Array, h Array, hIndex Array, b Array, 
 	return fnDmdGalerkinOperators.call([]fnArray{{"basis", basis, rankAsGiven}, {"A", a, rankAsGiven}, {"H", h, rankAsGiven}, {"H_index", hIndex, rankAsGiven}, {"B", b, rankAsGiven}, {"c", c, rankAsGiven}, {"mean", mean, rankAsGiven}, {"test_basis", testBasis, rankAsGiven}}, opts)
 }
 
+// DmdGalerkinOperatorsDtype sets dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdGalerkinOperatorsDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdGalerkinOperatorsDtypeNone sets dtype to None.
+func DmdGalerkinOperatorsDtypeNone() Option { return With("dtype", None()) }
+
 // DmdGalerkinOperatorsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdGalerkinOperatorsDevice(v string) Option { return With("device", Str(v)) }
 
@@ -156710,8 +157060,8 @@ func DmdGalerkinOperatorsDevice(v string) Option { return With("device", Str(v))
 func DmdGalerkinOperatorsDeviceNone() Option { return With("device", None()) }
 
 // DmdOperatorInference is dmd.operator_inference: Operator inference (Peherstorfer and Willcox 2016): the reduced operators of z' = c + A z + H z^2 + B u found from data alone, without the full model: the least squares fit of the states' derivatives to the operators that modelform names. states are pod_project's coordinates, ddts their time derivatives, as sindy.differentiate(states, method, t) answers them or a simulation does; the next states in the place of the derivatives give a model in steps. Every row of the operators is found with one factorization. regularizer_c, regularizer_A, regularizer_H and regularizer_B are Tikhonov weights: of each operator O the square of weight times |O| is added to what is made least, which keeps a model fitted to few or noisy snapshots from growing without bound; H often needs the largest. Returns the operators asked for: c (R,), A (R, R), H (R, R (R + 1) / 2), a column for each product z_i z_j with i >= j in the order z0^2, z1 z0, z1^2, z2 z0, .., and B (R, P). Where the data do not determine them, the fit whose terms share what they explain most evenly is answered. Give them to reduced_program for a model that integrate.solve_ivp runs. sindy.SINDy finds sparse equations with one penalty for all; here every operator is full and has its own. In a recording mojolearn.ops Session the operators carry gradients to states, ddts and inputs. The singular values of the data are read on the host; the numbers stay on the device. Raises ValueError when shapes do not match or modelform has a B and no inputs are given. Example: states = [[1, 2, 3]] and ddts = [[2, 6, 12]] with modelform = 'AH' give A = [[1]] and H = [[1]]: z' = z + z^2.
-// Its arrays: states (F32); ddts (F32); inputs (F32, nil: not given).
-// Its options: DmdOperatorInferenceModelform, DmdOperatorInferenceRegularizerC, DmdOperatorInferenceRegularizerA, DmdOperatorInferenceRegularizerH, DmdOperatorInferenceRegularizerB, DmdOperatorInferenceDevice.
+// Its arrays: states (F32/F64); ddts (F32/F64); inputs (F32/F64, nil: not given).
+// Its options: DmdOperatorInferenceModelform, DmdOperatorInferenceRegularizerC, DmdOperatorInferenceRegularizerA, DmdOperatorInferenceRegularizerH, DmdOperatorInferenceRegularizerB, DmdOperatorInferenceDtype, DmdOperatorInferenceDevice.
 // It returns the function's outputs by name: c (data), A (data), H (data), B (data).
 //
 // Arrays:
@@ -156743,6 +157093,12 @@ func DmdOperatorInferenceRegularizerH(v float64) Option { return With("regulariz
 // DmdOperatorInferenceRegularizerB sets regularizer_B: The weight of B. Default: 0.0.
 func DmdOperatorInferenceRegularizerB(v float64) Option { return With("regularizer_B", Float(v)) }
 
+// DmdOperatorInferenceDtype sets dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdOperatorInferenceDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdOperatorInferenceDtypeNone sets dtype to None.
+func DmdOperatorInferenceDtypeNone() Option { return With("dtype", None()) }
+
 // DmdOperatorInferenceDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdOperatorInferenceDevice(v string) Option { return With("device", Str(v)) }
 
@@ -156750,8 +157106,8 @@ func DmdOperatorInferenceDevice(v string) Option { return With("device", Str(v))
 func DmdOperatorInferenceDeviceNone() Option { return With("device", None()) }
 
 // DmdDeim is dmd.deim: The discrete empirical interpolation method: the rows at which a nonlinear term is sampled, as many as its basis U has columns, and the matrix that makes the whole term of its samples: interpolator @ f[indices] is the vector of U's span that agrees with f at those rows. A Galerkin projection leaves a nonlinear term as large as the full model; with U, the basis of snapshots of the term (pod of them), only these rows are evaluated: reduced_program takes indices and pod_project(interpolator, test_basis). 'deim' chooses the rows one after another, each where the next column is interpolated worst (Chaturantabut and Sorensen 2010); 'qdeim' by the pivoted QR factorization of U' (Drmac and Gugercin 2016), whose error bound is smaller and whose rows do not depend on a rotation of U. Returns indices (K,), in the order they are chosen, and interpolator (M, K) = U (U[indices])^-1, which carries gradients to U. The indices are read on the host. Raises ValueError where the columns depend on each other or are more than the rows. Example: U = [[1, 0], [0.5, 1], [0, 0.5]] gives indices = [0, 1] and interpolator = [[1, 0], [0, 1], [-0.25, 0.5]].
-// Its arrays: u (F32).
-// Its options: DmdDeimMethod, DmdDeimDevice.
+// Its arrays: u (F32/F64).
+// Its options: DmdDeimMethod, DmdDeimDtype, DmdDeimDevice.
 // It returns the function's outputs by name: indices (data), interpolator (data).
 //
 // Arrays:
@@ -156766,6 +157122,12 @@ func DmdDeim(u Array, opts ...Option) (Outputs, error) {
 
 // DmdDeimMethod sets method: How the rows are chosen: 'deim' or 'qdeim'. One of 'qdeim', 'deim'. Default: 'deim'.
 func DmdDeimMethod(v string) Option { return With("method", Str(v)) }
+
+// DmdDeimDtype sets dtype: The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdDeimDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdDeimDtypeNone sets dtype to None.
+func DmdDeimDtypeNone() Option { return With("dtype", None()) }
 
 // DmdDeimDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdDeimDevice(v string) Option { return With("device", Str(v)) }
@@ -157346,9 +157708,9 @@ func StatespaceFourDVarCostDevice(v string) Option { return With("device", Str(v
 // StatespaceFourDVarCostDeviceNone sets device to None.
 func StatespaceFourDVarCostDeviceNone() Option { return With("device", None()) }
 
-// PdeNavierStokes2d is pde.navier_stokes_2d: The incompressible Navier-Stokes equations on a doubly periodic box, dw/dt + u . grad w = viscosity lap w + forcing, w the vorticity and u the velocity whose streamfunction psi has lap psi = -w, float32: pseudospectral, the products taken on the grid and dealiased by the two-thirds rule, so that without viscosity and forcing the energy and the enstrophy are kept but for the time step's error and rounding. A batch of flows, each with its own viscosity, is one call; on a GPU every step is launches over all of them and nothing crosses to the host. In a recording Session the answers are differentiable in vorticity0, viscosity, forcing and args, by the exact derivative of the steps taken. A flow that dt is too long for grows and is no longer finite. Example: w = 2 cos(x) cos(y) is a Taylor-Green vortex, which only decays: after the time t it is w exp(-2 viscosity t), and its energy exp(-4 viscosity t) times the first.
-// Its arrays: vorticity0 (F32); viscosity (F32); forcing (F32, nil: not given); args (F32, nil: not given).
-// Its options: PdeNavierStokes2dDt, PdeNavierStokes2dSteps, PdeNavierStokes2dForcingProgram, PdeNavierStokes2dClosure, PdeNavierStokes2dLength, PdeNavierStokes2dMethod, PdeNavierStokes2dDevice.
+// PdeNavierStokes2d is pde.navier_stokes_2d: The incompressible Navier-Stokes equations on a doubly periodic box, dw/dt + u . grad w = viscosity lap w + forcing, w the vorticity and u the velocity whose streamfunction psi has lap psi = -w, float32 or with dtype='float64' float64: pseudospectral, the products taken on the grid and dealiased by the two-thirds rule, so that without viscosity and forcing the energy and the enstrophy are kept but for the time step's error and rounding. A batch of flows, each with its own viscosity, is one call; on a GPU every step is launches over all of them and nothing crosses to the host. In a recording Session the answers are differentiable in vorticity0, viscosity, forcing and args, by the exact derivative of the steps taken. A flow that dt is too long for grows and is no longer finite. Example: w = 2 cos(x) cos(y) is a Taylor-Green vortex, which only decays: after the time t it is w exp(-2 viscosity t), and its energy exp(-4 viscosity t) times the first.
+// Its arrays: vorticity0 (F32/F64/I32/I64); viscosity (F32/F64/I32/I64); forcing (F32/F64/I32/I64, nil: not given); args (F32/F64/I32/I64, nil: not given).
+// Its options: PdeNavierStokes2dDt, PdeNavierStokes2dSteps, PdeNavierStokes2dForcingProgram, PdeNavierStokes2dClosure, PdeNavierStokes2dLength, PdeNavierStokes2dMethod, PdeNavierStokes2dDtype, PdeNavierStokes2dDevice.
 // It returns the function's outputs by name: vorticity (data), velocity (data), energy (data), enstrophy (data).
 //
 // Arrays:
@@ -157398,15 +157760,21 @@ func PdeNavierStokes2dLength(v Value) Option { return With("length", v) }
 // PdeNavierStokes2dMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
 func PdeNavierStokes2dMethod(v string) Option { return With("method", Str(v)) }
 
+// PdeNavierStokes2dDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeNavierStokes2dDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeNavierStokes2dDtypeNone sets dtype to None.
+func PdeNavierStokes2dDtypeNone() Option { return With("dtype", None()) }
+
 // PdeNavierStokes2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeNavierStokes2dDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeNavierStokes2dDeviceNone sets device to None.
 func PdeNavierStokes2dDeviceNone() Option { return With("device", None()) }
 
-// PdeNavierStokes2dVjp is pde.navier_stokes_2d_vjp: The gradient of a number in the vorticity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_2d's answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are navier_stokes_2d's with one or more of grad_vorticity, grad_velocity, grad_energy and grad_enstrophy, each of its answer's shape. Returns (grad_vorticity0, grad_viscosity, grad_forcing, grad_args), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_args without args. It takes each step again and its transpose: about three times navier_stokes_2d's work, and the states that checkpoint_every says.
-// Its arrays: vorticity0 (F32); viscosity (F32); gradVorticity (F32, nil: not given); gradVelocity (F32, nil: not given); gradEnergy (F32, nil: not given); gradEnstrophy (F32, nil: not given); forcing (F32, nil: not given); args (F32, nil: not given).
-// Its options: PdeNavierStokes2dVjpDt, PdeNavierStokes2dVjpSteps, PdeNavierStokes2dVjpForcingProgram, PdeNavierStokes2dVjpClosure, PdeNavierStokes2dVjpLength, PdeNavierStokes2dVjpMethod, PdeNavierStokes2dVjpCheckpointEvery, PdeNavierStokes2dVjpWithGradViscosity, PdeNavierStokes2dVjpDevice.
+// PdeNavierStokes2dVjp is pde.navier_stokes_2d_vjp: The gradient of a number in the vorticity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_2d's answers: the vector-Jacobian product of the steps, float32 or with dtype='float64' float64, exact for the scheme. The arguments are navier_stokes_2d's with one or more of grad_vorticity, grad_velocity, grad_energy and grad_enstrophy, each of its answer's shape. Returns (grad_vorticity0, grad_viscosity, grad_forcing, grad_args), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_args without args. It takes each step again and its transpose: about three times navier_stokes_2d's work, and the states that checkpoint_every says.
+// Its arrays: vorticity0 (F32/F64/I32/I64); viscosity (F32/F64/I32/I64); gradVorticity (F32/F64/I32/I64, nil: not given); gradVelocity (F32/F64/I32/I64, nil: not given); gradEnergy (F32/F64/I32/I64, nil: not given); gradEnstrophy (F32/F64/I32/I64, nil: not given); forcing (F32/F64/I32/I64, nil: not given); args (F32/F64/I32/I64, nil: not given).
+// Its options: PdeNavierStokes2dVjpDt, PdeNavierStokes2dVjpSteps, PdeNavierStokes2dVjpForcingProgram, PdeNavierStokes2dVjpClosure, PdeNavierStokes2dVjpLength, PdeNavierStokes2dVjpMethod, PdeNavierStokes2dVjpCheckpointEvery, PdeNavierStokes2dVjpWithGradViscosity, PdeNavierStokes2dVjpDtype, PdeNavierStokes2dVjpDevice.
 // It returns the function's outputs by name: grad_vorticity0 (data), grad_viscosity (data), grad_forcing (data), grad_args (data).
 //
 // Arrays:
@@ -157471,15 +157839,21 @@ func PdeNavierStokes2dVjpWithGradViscosity(v bool) Option {
 	return With("with_grad_viscosity", Bool(v))
 }
 
+// PdeNavierStokes2dVjpDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeNavierStokes2dVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeNavierStokes2dVjpDtypeNone sets dtype to None.
+func PdeNavierStokes2dVjpDtypeNone() Option { return With("dtype", None()) }
+
 // PdeNavierStokes2dVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeNavierStokes2dVjpDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeNavierStokes2dVjpDeviceNone sets device to None.
 func PdeNavierStokes2dVjpDeviceNone() Option { return With("device", None()) }
 
-// PdeNavierStokes3d is pde.navier_stokes_3d: The incompressible Navier-Stokes equations on a periodic box of three axes, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, float32: navier_stokes_2d's code over one axis more, its state the velocity, the pressure taken out by the projection on the fields without divergence. Dealiased by the two-thirds rule, so without viscosity and forcing the energy is kept but for the time step's error and rounding. A batch of flows is one call. In a recording Session the answers are differentiable in velocity0, viscosity, forcing and args, by the exact derivative of the steps taken. Example: u = (sin z + cos y, sin x + cos z, sin y + cos x), the Arnold-Beltrami-Childress flow, is its own vorticity and only decays: u exp(-viscosity t).
-// Its arrays: velocity0 (F32); viscosity (F32); forcing (F32, nil: not given); args (F32, nil: not given).
-// Its options: PdeNavierStokes3dDt, PdeNavierStokes3dSteps, PdeNavierStokes3dForcingProgram, PdeNavierStokes3dClosure, PdeNavierStokes3dLength, PdeNavierStokes3dMethod, PdeNavierStokes3dDevice.
+// PdeNavierStokes3d is pde.navier_stokes_3d: The incompressible Navier-Stokes equations on a periodic box of three axes, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, float32 or with dtype='float64' float64: navier_stokes_2d's code over one axis more, its state the velocity, the pressure taken out by the projection on the fields without divergence. Dealiased by the two-thirds rule, so without viscosity and forcing the energy is kept but for the time step's error and rounding. A batch of flows is one call. In a recording Session the answers are differentiable in velocity0, viscosity, forcing and args, by the exact derivative of the steps taken. Example: u = (sin z + cos y, sin x + cos z, sin y + cos x), the Arnold-Beltrami-Childress flow, is its own vorticity and only decays: u exp(-viscosity t).
+// Its arrays: velocity0 (F32/F64/I32/I64); viscosity (F32/F64/I32/I64); forcing (F32/F64/I32/I64, nil: not given); args (F32/F64/I32/I64, nil: not given).
+// Its options: PdeNavierStokes3dDt, PdeNavierStokes3dSteps, PdeNavierStokes3dForcingProgram, PdeNavierStokes3dClosure, PdeNavierStokes3dLength, PdeNavierStokes3dMethod, PdeNavierStokes3dDtype, PdeNavierStokes3dDevice.
 // It returns the function's outputs by name: velocity (data), energy (data), enstrophy (data).
 //
 // Arrays:
@@ -157529,6 +157903,12 @@ func PdeNavierStokes3dLength(v Value) Option { return With("length", v) }
 // PdeNavierStokes3dMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
 func PdeNavierStokes3dMethod(v string) Option { return With("method", Str(v)) }
 
+// PdeNavierStokes3dDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeNavierStokes3dDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeNavierStokes3dDtypeNone sets dtype to None.
+func PdeNavierStokes3dDtypeNone() Option { return With("dtype", None()) }
+
 // PdeNavierStokes3dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeNavierStokes3dDevice(v string) Option { return With("device", Str(v)) }
 
@@ -157536,8 +157916,8 @@ func PdeNavierStokes3dDevice(v string) Option { return With("device", Str(v)) }
 func PdeNavierStokes3dDeviceNone() Option { return With("device", None()) }
 
 // PdeNavierStokes3dVjp is pde.navier_stokes_3d_vjp: The gradient of a number in the velocity at the start, the viscosity, the forcing and args, given its gradients in navier_stokes_3d's answers: navier_stokes_2d_vjp over one axis more. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_args); the gradient in a velocity or a forcing has no divergence, as the part of them that has one does nothing.
-// Its arrays: velocity0 (F32); viscosity (F32); gradVelocity (F32, nil: not given); gradEnergy (F32, nil: not given); gradEnstrophy (F32, nil: not given); forcing (F32, nil: not given); args (F32, nil: not given).
-// Its options: PdeNavierStokes3dVjpDt, PdeNavierStokes3dVjpSteps, PdeNavierStokes3dVjpForcingProgram, PdeNavierStokes3dVjpClosure, PdeNavierStokes3dVjpLength, PdeNavierStokes3dVjpMethod, PdeNavierStokes3dVjpCheckpointEvery, PdeNavierStokes3dVjpWithGradViscosity, PdeNavierStokes3dVjpDevice.
+// Its arrays: velocity0 (F32/F64/I32/I64); viscosity (F32/F64/I32/I64); gradVelocity (F32/F64/I32/I64, nil: not given); gradEnergy (F32/F64/I32/I64, nil: not given); gradEnstrophy (F32/F64/I32/I64, nil: not given); forcing (F32/F64/I32/I64, nil: not given); args (F32/F64/I32/I64, nil: not given).
+// Its options: PdeNavierStokes3dVjpDt, PdeNavierStokes3dVjpSteps, PdeNavierStokes3dVjpForcingProgram, PdeNavierStokes3dVjpClosure, PdeNavierStokes3dVjpLength, PdeNavierStokes3dVjpMethod, PdeNavierStokes3dVjpCheckpointEvery, PdeNavierStokes3dVjpWithGradViscosity, PdeNavierStokes3dVjpDtype, PdeNavierStokes3dVjpDevice.
 // It returns the function's outputs by name: grad_velocity0 (data), grad_viscosity (data), grad_forcing (data), grad_args (data).
 //
 // Arrays:
@@ -157601,15 +157981,21 @@ func PdeNavierStokes3dVjpWithGradViscosity(v bool) Option {
 	return With("with_grad_viscosity", Bool(v))
 }
 
+// PdeNavierStokes3dVjpDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeNavierStokes3dVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeNavierStokes3dVjpDtypeNone sets dtype to None.
+func PdeNavierStokes3dVjpDtypeNone() Option { return With("dtype", None()) }
+
 // PdeNavierStokes3dVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeNavierStokes3dVjpDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeNavierStokes3dVjpDeviceNone sets device to None.
 func PdeNavierStokes3dVjpDeviceNone() Option { return With("device", None()) }
 
-// PdeReactionDiffusion is pde.reaction_diffusion: Reaction, diffusion and advection of several species on a periodic box of one, two or three axes, du_s/dt = diffusivity_s lap u_s - velocity . grad u_s + reaction_s(t, u, args), float32, in Fourier space: the diffusion is taken exactly or implicitly (method), so no step is too long for it, and the reaction, a saved program, at every point of the grid, its answer's modes above the two-thirds rule's bound left out, which is free of aliasing where it multiplies two species, and not where it multiplies three. A reaction network is such a program: kinetics.network_program writes its rate equations. Without a reaction it is the advection-diffusion equation. A batch of starts is one call. In a recording Session u is differentiable in u0, diffusivity, args and velocity, by the exact derivative of the steps taken. Boundaries other than periodic ones, and finite volumes, are method_of_lines' with integrate.solve_ivp. Example: cos(x) with diffusivity D and velocity c is exp(-D t) cos(x - c t) after the time t.
-// Its arrays: u0 (F32); diffusivity (F32); args (F32, nil: not given); velocity (F32, nil: not given).
-// Its options: PdeReactionDiffusionDt, PdeReactionDiffusionSteps, PdeReactionDiffusionReaction, PdeReactionDiffusionGridAxes, PdeReactionDiffusionLength, PdeReactionDiffusionMethod, PdeReactionDiffusionDevice.
+// PdeReactionDiffusion is pde.reaction_diffusion: Reaction, diffusion and advection of several species on a periodic box of one, two or three axes, du_s/dt = diffusivity_s lap u_s - velocity . grad u_s + reaction_s(t, u, args), float32 or with dtype='float64' float64, in Fourier space: the diffusion is taken exactly or implicitly (method), so no step is too long for it, and the reaction, a saved program, at every point of the grid, its answer's modes above the two-thirds rule's bound left out, which is free of aliasing where it multiplies two species, and not where it multiplies three. A reaction network is such a program: kinetics.network_program writes its rate equations. Without a reaction it is the advection-diffusion equation. A batch of starts is one call. In a recording Session u is differentiable in u0, diffusivity, args and velocity, by the exact derivative of the steps taken. Boundaries other than periodic ones, and finite volumes, are method_of_lines' with integrate.solve_ivp. Example: cos(x) with diffusivity D and velocity c is exp(-D t) cos(x - c t) after the time t.
+// Its arrays: u0 (F32/F64/I32/I64); diffusivity (F32/F64/I32/I64); args (F32/F64/I32/I64, nil: not given); velocity (F32/F64/I32/I64, nil: not given).
+// Its options: PdeReactionDiffusionDt, PdeReactionDiffusionSteps, PdeReactionDiffusionReaction, PdeReactionDiffusionGridAxes, PdeReactionDiffusionLength, PdeReactionDiffusionMethod, PdeReactionDiffusionDtype, PdeReactionDiffusionDevice.
 // It returns the function's outputs by name: u (data).
 //
 // Arrays:
@@ -157648,15 +158034,21 @@ func PdeReactionDiffusionLength(v Value) Option { return With("length", v) }
 // PdeReactionDiffusionMethod sets method: The time scheme, integrate.solve_ivp's words, with steps of one length: 'ETDRK4', Cox and Matthews' of fourth order, which takes the diffusion exactly; 'ARK324L2SA', Kennedy and Carpenter's implicit-explicit pair of third order, which takes it implicitly. Each makes four evaluations of the rest of the equation a step. One of 'ETDRK4', 'ARK324L2SA'. Default: 'ETDRK4'.
 func PdeReactionDiffusionMethod(v string) Option { return With("method", Str(v)) }
 
+// PdeReactionDiffusionDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeReactionDiffusionDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeReactionDiffusionDtypeNone sets dtype to None.
+func PdeReactionDiffusionDtypeNone() Option { return With("dtype", None()) }
+
 // PdeReactionDiffusionDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeReactionDiffusionDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeReactionDiffusionDeviceNone sets device to None.
 func PdeReactionDiffusionDeviceNone() Option { return With("device", None()) }
 
-// PdeReactionDiffusionVjp is pde.reaction_diffusion_vjp: The gradient of a number in the species at the start, the diffusivity, args and the velocity, given its gradient in reaction_diffusion's answer: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are reaction_diffusion's with grad_u, of its answer's shape. Returns (grad_u0, grad_diffusivity, grad_args, grad_velocity), each of its argument's shape; grad_diffusivity is absent with with_grad_diffusivity=False, grad_args without args, grad_velocity without a velocity.
-// Its arrays: u0 (F32); gradU (F32); diffusivity (F32); args (F32, nil: not given); velocity (F32, nil: not given).
-// Its options: PdeReactionDiffusionVjpDt, PdeReactionDiffusionVjpSteps, PdeReactionDiffusionVjpReaction, PdeReactionDiffusionVjpGridAxes, PdeReactionDiffusionVjpLength, PdeReactionDiffusionVjpMethod, PdeReactionDiffusionVjpCheckpointEvery, PdeReactionDiffusionVjpWithGradDiffusivity, PdeReactionDiffusionVjpDevice.
+// PdeReactionDiffusionVjp is pde.reaction_diffusion_vjp: The gradient of a number in the species at the start, the diffusivity, args and the velocity, given its gradient in reaction_diffusion's answer: the vector-Jacobian product of the steps, float32 or with dtype='float64' float64, exact for the scheme. The arguments are reaction_diffusion's with grad_u, of its answer's shape. Returns (grad_u0, grad_diffusivity, grad_args, grad_velocity), each of its argument's shape; grad_diffusivity is absent with with_grad_diffusivity=False, grad_args without args, grad_velocity without a velocity.
+// Its arrays: u0 (F32/F64/I32/I64); gradU (F32/F64/I32/I64); diffusivity (F32/F64/I32/I64); args (F32/F64/I32/I64, nil: not given); velocity (F32/F64/I32/I64, nil: not given).
+// Its options: PdeReactionDiffusionVjpDt, PdeReactionDiffusionVjpSteps, PdeReactionDiffusionVjpReaction, PdeReactionDiffusionVjpGridAxes, PdeReactionDiffusionVjpLength, PdeReactionDiffusionVjpMethod, PdeReactionDiffusionVjpCheckpointEvery, PdeReactionDiffusionVjpWithGradDiffusivity, PdeReactionDiffusionVjpDtype, PdeReactionDiffusionVjpDevice.
 // It returns the function's outputs by name: grad_u0 (data), grad_diffusivity (data), grad_args (data), grad_velocity (data).
 //
 // Arrays:
@@ -157711,15 +158103,21 @@ func PdeReactionDiffusionVjpWithGradDiffusivity(v bool) Option {
 	return With("with_grad_diffusivity", Bool(v))
 }
 
+// PdeReactionDiffusionVjpDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeReactionDiffusionVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeReactionDiffusionVjpDtypeNone sets dtype to None.
+func PdeReactionDiffusionVjpDtypeNone() Option { return With("dtype", None()) }
+
 // PdeReactionDiffusionVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeReactionDiffusionVjpDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeReactionDiffusionVjpDeviceNone sets device to None.
 func PdeReactionDiffusionVjpDeviceNone() Option { return With("device", None()) }
 
-// PdeDarcy is pde.darcy: Darcy's flow through a medium whose permeability varies, -div(permeability grad p) = source on a box of cells of one, two or three axes, float32, by finite volumes: between two cells the harmonic mean of their permeabilities, so a layered medium is exact. The pressure p stands at the cells' middles. Solved by conjugate gradients preconditioned by the equation of a constant permeability, which is solved outright by sine, cosine or Fourier transforms, so the iterations needed depend on the contrast of the permeability and not on the grid. A batch of media is one call, a member's answer the same alone. In a recording Session the pressure is differentiable in permeability and source, by one more solve. Where the iteration ends above tol a warning says so, and the residual how far; one medium whose greatest permeability is thousands of times its least is better served by sparse.linalg.multigrid_solve with the same matrix. While it iterates, one number a member comes to the host every fourth iteration, and no field. Example: on four cells of a box of length 1 with the permeability 1 and the source 1 the pressure is (1/16, 1/8, 1/8, 1/16).
-// Its arrays: permeability (F32); source (F32).
-// Its options: PdeDarcyGridAxes, PdeDarcyLength, PdeDarcyBoundary, PdeDarcyTol, PdeDarcyMaxiter, PdeDarcyDevice.
+// PdeDarcy is pde.darcy: Darcy's flow through a medium whose permeability varies, -div(permeability grad p) = source on a box of cells of one, two or three axes, float32 or with dtype='float64' float64, by finite volumes: between two cells the harmonic mean of their permeabilities, so a layered medium is exact. The pressure p stands at the cells' middles. Solved by conjugate gradients preconditioned by the equation of a constant permeability, which is solved outright by sine, cosine or Fourier transforms, so the iterations needed depend on the contrast of the permeability and not on the grid. A batch of media is one call, a member's answer the same alone. In a recording Session the pressure is differentiable in permeability and source, by one more solve. Where the iteration ends above tol a warning says so, and the residual how far; one medium whose greatest permeability is thousands of times its least is better served by sparse.linalg.multigrid_solve with the same matrix. While it iterates, one number a member comes to the host every fourth iteration, and no field. Example: on four cells of a box of length 1 with the permeability 1 and the source 1 the pressure is (1/16, 1/8, 1/8, 1/16).
+// Its arrays: permeability (F32/F64/I32/I64); source (F32/F64/I32/I64).
+// Its options: PdeDarcyGridAxes, PdeDarcyLength, PdeDarcyBoundary, PdeDarcyTol, PdeDarcyMaxiter, PdeDarcyDtype, PdeDarcyDevice.
 // It returns the function's outputs by name: pressure (data), residual (data).
 //
 // Arrays:
@@ -157745,11 +158143,17 @@ func PdeDarcyLength(v Value) Option { return With("length", v) }
 // PdeDarcyBoundary sets boundary: The box's sides: 'dirichlet', the pressure is 0 on them; 'neumann', nothing flows through them; 'periodic'. Without a side to leave by, the pressure answered has the mean 0. One of 'periodic', 'dirichlet', 'neumann'. Default: 'dirichlet'.
 func PdeDarcyBoundary(v string) Option { return With("boundary", Str(v)) }
 
-// PdeDarcyTol sets tol: The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1); 0 asks for maxiter iterations. float32 carries it to about 1e-7. Default: 1e-06.
+// PdeDarcyTol sets tol: The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1); 0 asks for maxiter iterations. float32 carries it to about 1e-7, dtype='float64' to about 1e-15. Default: 1e-06.
 func PdeDarcyTol(v float64) Option { return With("tol", Float(v)) }
 
 // PdeDarcyMaxiter sets maxiter: The most iterations, >= 1. What a member needs grows with the square root of its greatest permeability over its least, not with the grid: about 14 for a ratio of 4 and 1e-6. Default: 200.
 func PdeDarcyMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// PdeDarcyDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeDarcyDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeDarcyDtypeNone sets dtype to None.
+func PdeDarcyDtypeNone() Option { return With("dtype", None()) }
 
 // PdeDarcyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeDarcyDevice(v string) Option { return With("device", Str(v)) }
@@ -157757,9 +158161,9 @@ func PdeDarcyDevice(v string) Option { return With("device", Str(v)) }
 // PdeDarcyDeviceNone sets device to None.
 func PdeDarcyDeviceNone() Option { return With("device", None()) }
 
-// PdeDarcyVjp is pde.darcy_vjp: The gradient of a number in the permeability and the source, given its gradient in darcy's pressure, float32: by the implicit function, two solves of the same matrix. The arguments are darcy's with grad_pressure, of permeability's shape. Returns (grad_permeability, grad_source), each of its argument's shape, a source that the members share with the sum over them.
-// Its arrays: permeability (F32); gradPressure (F32); source (F32).
-// Its options: PdeDarcyVjpGridAxes, PdeDarcyVjpLength, PdeDarcyVjpBoundary, PdeDarcyVjpTol, PdeDarcyVjpMaxiter, PdeDarcyVjpDevice.
+// PdeDarcyVjp is pde.darcy_vjp: The gradient of a number in the permeability and the source, given its gradient in darcy's pressure, float32 or with dtype='float64' float64: by the implicit function, two solves of the same matrix. The arguments are darcy's with grad_pressure, of permeability's shape. Returns (grad_permeability, grad_source), each of its argument's shape, a source that the members share with the sum over them.
+// Its arrays: permeability (F32/F64/I32/I64); gradPressure (F32/F64/I32/I64); source (F32/F64/I32/I64).
+// Its options: PdeDarcyVjpGridAxes, PdeDarcyVjpLength, PdeDarcyVjpBoundary, PdeDarcyVjpTol, PdeDarcyVjpMaxiter, PdeDarcyVjpDtype, PdeDarcyVjpDevice.
 // It returns the function's outputs by name: grad_permeability (data), grad_source (data).
 //
 // Arrays:
@@ -157785,11 +158189,17 @@ func PdeDarcyVjpLength(v Value) Option { return With("length", v) }
 // PdeDarcyVjpBoundary sets boundary: The box's sides: 'dirichlet', the pressure is 0 on them; 'neumann', nothing flows through them; 'periodic'. Without a side to leave by, the pressure answered has the mean 0. One of 'periodic', 'dirichlet', 'neumann'. Default: 'dirichlet'.
 func PdeDarcyVjpBoundary(v string) Option { return With("boundary", Str(v)) }
 
-// PdeDarcyVjpTol sets tol: The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1); 0 asks for maxiter iterations. float32 carries it to about 1e-7. Default: 1e-06.
+// PdeDarcyVjpTol sets tol: The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1); 0 asks for maxiter iterations. float32 carries it to about 1e-7, dtype='float64' to about 1e-15. Default: 1e-06.
 func PdeDarcyVjpTol(v float64) Option { return With("tol", Float(v)) }
 
 // PdeDarcyVjpMaxiter sets maxiter: The most iterations, >= 1. What a member needs grows with the square root of its greatest permeability over its least, not with the grid: about 14 for a ratio of 4 and 1e-6. Default: 200.
 func PdeDarcyVjpMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// PdeDarcyVjpDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeDarcyVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeDarcyVjpDtypeNone sets dtype to None.
+func PdeDarcyVjpDtypeNone() Option { return With("dtype", None()) }
 
 // PdeDarcyVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeDarcyVjpDevice(v string) Option { return With("device", Str(v)) }
@@ -157797,9 +158207,9 @@ func PdeDarcyVjpDevice(v string) Option { return With("device", Str(v)) }
 // PdeDarcyVjpDeviceNone sets device to None.
 func PdeDarcyVjpDeviceNone() Option { return With("device", None()) }
 
-// PdeNavierStokesWalls is pde.navier_stokes_walls: The incompressible Navier-Stokes equations in a box with walls or in a channel, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, on two axes or three, float32: Chorin's projection method on a staggered grid, central differences and steps of first order in dt. The pressure is solved outright by cosine and Fourier transforms, so after every step what flows out of a cell is rounding. A batch of flows is one call. The steps are explicit: with h the grid's spacing and U the greatest speed, dt must be under h^2 / (2 viscosity grid_axes) and under 2 viscosity / U^2. In a recording Session the velocity and the pressure are differentiable in velocity0, viscosity, forcing and wall_velocity, by the exact derivative of the steps taken. With steps=0 it answers velocity0's part without divergence, the projection alone. Example: a box of 2 by 2 cells of side 1 at rest whose upper wall moves at 1 along x: after one step with the viscosity 1 and dt = 1/8 the water turns at 1/16 through every inner face.
-// Its arrays: velocity0 (F32); viscosity (F32); forcing (F32, nil: not given); wallVelocity (F32, nil: not given).
-// Its options: PdeNavierStokesWallsDt, PdeNavierStokesWallsSteps, PdeNavierStokesWallsGridAxes, PdeNavierStokesWallsLength, PdeNavierStokesWallsBoundary, PdeNavierStokesWallsDevice.
+// PdeNavierStokesWalls is pde.navier_stokes_walls: The incompressible Navier-Stokes equations in a box with walls or in a channel, du/dt + u . grad u = -grad p + viscosity lap u + forcing, div u = 0, on two axes or three, float32 or with dtype='float64' float64: Chorin's projection method on a staggered grid, central differences and steps of first order in dt. The pressure is solved outright by cosine and Fourier transforms, so after every step what flows out of a cell is rounding. A batch of flows is one call. The steps are explicit: with h the grid's spacing and U the greatest speed, dt must be under h^2 / (2 viscosity grid_axes) and under 2 viscosity / U^2. In a recording Session the velocity and the pressure are differentiable in velocity0, viscosity, forcing and wall_velocity, by the exact derivative of the steps taken. With steps=0 it answers velocity0's part without divergence, the projection alone. Example: a box of 2 by 2 cells of side 1 at rest whose upper wall moves at 1 along x: after one step with the viscosity 1 and dt = 1/8 the water turns at 1/16 through every inner face.
+// Its arrays: velocity0 (F32/F64/I32/I64); viscosity (F32/F64/I32/I64); forcing (F32/F64/I32/I64, nil: not given); wallVelocity (F32/F64/I32/I64, nil: not given).
+// Its options: PdeNavierStokesWallsDt, PdeNavierStokesWallsSteps, PdeNavierStokesWallsGridAxes, PdeNavierStokesWallsLength, PdeNavierStokesWallsBoundary, PdeNavierStokesWallsDtype, PdeNavierStokesWallsDevice.
 // It returns the function's outputs by name: velocity (data), pressure (data).
 //
 // Arrays:
@@ -157839,15 +158249,21 @@ func PdeNavierStokesWallsLength(v Value) Option { return With("length", v) }
 // PdeNavierStokesWallsBoundary sets boundary: 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis. One of 'walls', 'channel', 'periodic'. Default: 'walls'.
 func PdeNavierStokesWallsBoundary(v string) Option { return With("boundary", Str(v)) }
 
+// PdeNavierStokesWallsDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeNavierStokesWallsDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeNavierStokesWallsDtypeNone sets dtype to None.
+func PdeNavierStokesWallsDtypeNone() Option { return With("dtype", None()) }
+
 // PdeNavierStokesWallsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeNavierStokesWallsDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeNavierStokesWallsDeviceNone sets device to None.
 func PdeNavierStokesWallsDeviceNone() Option { return With("device", None()) }
 
-// PdeNavierStokesWallsVjp is pde.navier_stokes_walls_vjp: The gradient of a number in the velocity at the start, the viscosity, the forcing and the walls' velocities, given its gradients in navier_stokes_walls' answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are navier_stokes_walls' with grad_velocity, grad_pressure or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_wall_velocity), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_wall_velocity without wall_velocity.
-// Its arrays: velocity0 (F32); viscosity (F32); gradVelocity (F32, nil: not given); gradPressure (F32, nil: not given); forcing (F32, nil: not given); wallVelocity (F32, nil: not given).
-// Its options: PdeNavierStokesWallsVjpDt, PdeNavierStokesWallsVjpSteps, PdeNavierStokesWallsVjpGridAxes, PdeNavierStokesWallsVjpLength, PdeNavierStokesWallsVjpBoundary, PdeNavierStokesWallsVjpCheckpointEvery, PdeNavierStokesWallsVjpWithGradViscosity, PdeNavierStokesWallsVjpDevice.
+// PdeNavierStokesWallsVjp is pde.navier_stokes_walls_vjp: The gradient of a number in the velocity at the start, the viscosity, the forcing and the walls' velocities, given its gradients in navier_stokes_walls' answers: the vector-Jacobian product of the steps, float32 or with dtype='float64' float64, exact for the scheme. The arguments are navier_stokes_walls' with grad_velocity, grad_pressure or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_wall_velocity), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_wall_velocity without wall_velocity.
+// Its arrays: velocity0 (F32/F64/I32/I64); viscosity (F32/F64/I32/I64); gradVelocity (F32/F64/I32/I64, nil: not given); gradPressure (F32/F64/I32/I64, nil: not given); forcing (F32/F64/I32/I64, nil: not given); wallVelocity (F32/F64/I32/I64, nil: not given).
+// Its options: PdeNavierStokesWallsVjpDt, PdeNavierStokesWallsVjpSteps, PdeNavierStokesWallsVjpGridAxes, PdeNavierStokesWallsVjpLength, PdeNavierStokesWallsVjpBoundary, PdeNavierStokesWallsVjpCheckpointEvery, PdeNavierStokesWallsVjpWithGradViscosity, PdeNavierStokesWallsVjpDtype, PdeNavierStokesWallsVjpDevice.
 // It returns the function's outputs by name: grad_velocity0 (data), grad_viscosity (data), grad_forcing (data), grad_wall_velocity (data).
 //
 // Arrays:
@@ -157897,15 +158313,21 @@ func PdeNavierStokesWallsVjpWithGradViscosity(v bool) Option {
 	return With("with_grad_viscosity", Bool(v))
 }
 
+// PdeNavierStokesWallsVjpDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeNavierStokesWallsVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeNavierStokesWallsVjpDtypeNone sets dtype to None.
+func PdeNavierStokesWallsVjpDtypeNone() Option { return With("dtype", None()) }
+
 // PdeNavierStokesWallsVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeNavierStokesWallsVjpDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeNavierStokesWallsVjpDeviceNone sets device to None.
 func PdeNavierStokesWallsVjpDeviceNone() Option { return With("device", None()) }
 
-// PdeFiniteVolume is pde.finite_volume: Conservation laws by finite volumes, float32: the compressible Euler equations on one, two or three axes, or the shallow-water equations on one or two, over a bed and on a turning earth. The density, velocity and pressure are carried to the cells' faces with a limited slope or by WENO, an approximate Riemann solver gives the flux, and the steps are strong stability preserving. What a cell loses its neighbour gains, so mass, momentum and energy are kept but for the sides and rounding. A batch of states is one call. dt is the caller's: with the greatest speed |u| + c along each axis over the cells' size, their sum times dt must be under 1 ('constant' and the limited slopes: 1/2; 'weno5' with 'SSPRK3'). A density, a pressure or a depth of state0 that is not above 0 is refused; one that the steps bring there, a depth over a bed that comes out of the water among them, leaves numbers that are not finite. In a recording Session the state is differentiable in state0, bathymetry, forcing, gamma, gravity and coriolis, by the exact derivative of the steps taken, a limiter's and a flux' at a kink being the branch's that was taken. Example: Sod's shock tube, state0 = [[1, .., 0.125, ..], [0, ..], [2.5, .., 0.25, ..]] with boundary='outflow': at t = 0.2 on a box of length 1 the density behind the shock is 0.2656.
-// Its arrays: state0 (F32); bathymetry (F32, nil: not given); forcing (F32, nil: not given).
-// Its options: PdeFiniteVolumeSystem, PdeFiniteVolumeDt, PdeFiniteVolumeSteps, PdeFiniteVolumeFlux, PdeFiniteVolumeReconstruction, PdeFiniteVolumeMethod, PdeFiniteVolumeGamma, PdeFiniteVolumeGravity, PdeFiniteVolumeCoriolis, PdeFiniteVolumeGridAxes, PdeFiniteVolumeLength, PdeFiniteVolumeBoundary, PdeFiniteVolumeDevice, PdeFiniteVolumeGammaArray, PdeFiniteVolumeGravityArray, PdeFiniteVolumeCoriolisArray.
+// PdeFiniteVolume is pde.finite_volume: Conservation laws by finite volumes, float32 or with dtype='float64' float64: the compressible Euler equations on one, two or three axes, or the shallow-water equations on one or two, over a bed and on a turning earth. The density, velocity and pressure are carried to the cells' faces with a limited slope or by WENO, an approximate Riemann solver gives the flux, and the steps are strong stability preserving. What a cell loses its neighbour gains, so mass, momentum and energy are kept but for the sides and rounding. A batch of states is one call. dt is the caller's: with the greatest speed |u| + c along each axis over the cells' size, their sum times dt must be under 1 ('constant' and the limited slopes: 1/2; 'weno5' with 'SSPRK3'). A density, a pressure or a depth of state0 that is not above 0 is refused; one that the steps bring there, a depth over a bed that comes out of the water among them, leaves numbers that are not finite. In a recording Session the state is differentiable in state0, bathymetry, forcing, gamma, gravity and coriolis, by the exact derivative of the steps taken, a limiter's and a flux' at a kink being the branch's that was taken. Example: Sod's shock tube, state0 = [[1, .., 0.125, ..], [0, ..], [2.5, .., 0.25, ..]] with boundary='outflow': at t = 0.2 on a box of length 1 the density behind the shock is 0.2656.
+// Its arrays: state0 (F32/F64/I32/I64); bathymetry (F32/F64/I32/I64, nil: not given); forcing (F32/F64/I32/I64, nil: not given).
+// Its options: PdeFiniteVolumeSystem, PdeFiniteVolumeDt, PdeFiniteVolumeSteps, PdeFiniteVolumeFlux, PdeFiniteVolumeReconstruction, PdeFiniteVolumeMethod, PdeFiniteVolumeGamma, PdeFiniteVolumeGravity, PdeFiniteVolumeCoriolis, PdeFiniteVolumeGridAxes, PdeFiniteVolumeLength, PdeFiniteVolumeBoundary, PdeFiniteVolumeDtype, PdeFiniteVolumeDevice, PdeFiniteVolumeGammaArray, PdeFiniteVolumeGravityArray, PdeFiniteVolumeCoriolisArray.
 // It returns the function's outputs by name: state (data).
 //
 // Arrays:
@@ -157946,19 +158368,19 @@ func PdeFiniteVolumeMethod(v string) Option { return With("method", Str(v)) }
 // PdeFiniteVolumeGamma sets gamma: The gas' ratio of specific heats, > 1 (system='euler'; given for the shallow water it is refused): one number, or one for each member, of the batch's shape. 1.4 is air's. Default: 1.4.
 func PdeFiniteVolumeGamma(v float64) Option { return With("gamma", Float(v)) }
 
-// PdeFiniteVolumeGammaArray sets gamma to an array (F32), in the place of the one number of PdeFiniteVolumeGamma.
+// PdeFiniteVolumeGammaArray sets gamma to an array (F32/F64/I32/I64), in the place of the one number of PdeFiniteVolumeGamma.
 func PdeFiniteVolumeGammaArray(a Array) Option { return withArray("gamma", a) }
 
 // PdeFiniteVolumeGravity sets gravity: The acceleration of gravity, > 0 (system='shallow_water'; given for a gas it is refused): one number, or one for each member. Default: 9.81.
 func PdeFiniteVolumeGravity(v float64) Option { return With("gravity", Float(v)) }
 
-// PdeFiniteVolumeGravityArray sets gravity to an array (F32), in the place of the one number of PdeFiniteVolumeGravity.
+// PdeFiniteVolumeGravityArray sets gravity to an array (F32/F64/I32/I64), in the place of the one number of PdeFiniteVolumeGravity.
 func PdeFiniteVolumeGravityArray(a Array) Option { return withArray("gravity", a) }
 
 // PdeFiniteVolumeCoriolis sets coriolis: The Coriolis parameter f of the shallow water on two axes, which alone takes it: the velocity (u, v) changes at the rate (f v, -f u). One number, or one for each member. Default: 0.0.
 func PdeFiniteVolumeCoriolis(v float64) Option { return With("coriolis", Float(v)) }
 
-// PdeFiniteVolumeCoriolisArray sets coriolis to an array (F32), in the place of the one number of PdeFiniteVolumeCoriolis.
+// PdeFiniteVolumeCoriolisArray sets coriolis to an array (F32/F64/I32/I64), in the place of the one number of PdeFiniteVolumeCoriolis.
 func PdeFiniteVolumeCoriolisArray(a Array) Option { return withArray("coriolis", a) }
 
 // PdeFiniteVolumeGridAxes sets grid_axes: How many of state0's last axes are the grid's: 1, 2 or 3. Default: 1.
@@ -157970,15 +158392,21 @@ func PdeFiniteVolumeLength(v Value) Option { return With("length", v) }
 // PdeFiniteVolumeBoundary sets boundary: Every side of the box: 'periodic'; 'outflow', the last cell's state goes on outside; 'wall', which turns the velocity across it. One of 'periodic', 'outflow', 'wall'. Default: 'periodic'.
 func PdeFiniteVolumeBoundary(v string) Option { return With("boundary", Str(v)) }
 
+// PdeFiniteVolumeDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeFiniteVolumeDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeFiniteVolumeDtypeNone sets dtype to None.
+func PdeFiniteVolumeDtypeNone() Option { return With("dtype", None()) }
+
 // PdeFiniteVolumeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeFiniteVolumeDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeFiniteVolumeDeviceNone sets device to None.
 func PdeFiniteVolumeDeviceNone() Option { return With("device", None()) }
 
-// PdeFiniteVolumeVjp is pde.finite_volume_vjp: The gradient of a number in the state at the start, the bathymetry, the forcing, gamma, gravity and coriolis, given its gradient in finite_volume's answer: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are finite_volume's with grad_state, of its answer's shape. Returns (grad_state0, grad_bathymetry, grad_forcing, grad_gamma, grad_gravity, grad_coriolis), each of its argument's shape, one that a batch shares with the sum over the batch; each but the first is absent where its argument is not given.
-// Its arrays: state0 (F32); gradState (F32); bathymetry (F32, nil: not given); forcing (F32, nil: not given).
-// Its options: PdeFiniteVolumeVjpSystem, PdeFiniteVolumeVjpDt, PdeFiniteVolumeVjpSteps, PdeFiniteVolumeVjpFlux, PdeFiniteVolumeVjpReconstruction, PdeFiniteVolumeVjpMethod, PdeFiniteVolumeVjpGamma, PdeFiniteVolumeVjpGravity, PdeFiniteVolumeVjpCoriolis, PdeFiniteVolumeVjpGridAxes, PdeFiniteVolumeVjpLength, PdeFiniteVolumeVjpBoundary, PdeFiniteVolumeVjpCheckpointEvery, PdeFiniteVolumeVjpDevice, PdeFiniteVolumeVjpGammaArray, PdeFiniteVolumeVjpGravityArray, PdeFiniteVolumeVjpCoriolisArray.
+// PdeFiniteVolumeVjp is pde.finite_volume_vjp: The gradient of a number in the state at the start, the bathymetry, the forcing, gamma, gravity and coriolis, given its gradient in finite_volume's answer: the vector-Jacobian product of the steps, float32 or with dtype='float64' float64, exact for the scheme. The arguments are finite_volume's with grad_state, of its answer's shape. Returns (grad_state0, grad_bathymetry, grad_forcing, grad_gamma, grad_gravity, grad_coriolis), each of its argument's shape, one that a batch shares with the sum over the batch; each but the first is absent where its argument is not given.
+// Its arrays: state0 (F32/F64/I32/I64); gradState (F32/F64/I32/I64); bathymetry (F32/F64/I32/I64, nil: not given); forcing (F32/F64/I32/I64, nil: not given).
+// Its options: PdeFiniteVolumeVjpSystem, PdeFiniteVolumeVjpDt, PdeFiniteVolumeVjpSteps, PdeFiniteVolumeVjpFlux, PdeFiniteVolumeVjpReconstruction, PdeFiniteVolumeVjpMethod, PdeFiniteVolumeVjpGamma, PdeFiniteVolumeVjpGravity, PdeFiniteVolumeVjpCoriolis, PdeFiniteVolumeVjpGridAxes, PdeFiniteVolumeVjpLength, PdeFiniteVolumeVjpBoundary, PdeFiniteVolumeVjpCheckpointEvery, PdeFiniteVolumeVjpDtype, PdeFiniteVolumeVjpDevice, PdeFiniteVolumeVjpGammaArray, PdeFiniteVolumeVjpGravityArray, PdeFiniteVolumeVjpCoriolisArray.
 // It returns the function's outputs by name: grad_state0 (data), grad_bathymetry (data), grad_forcing (data), grad_gamma (data), grad_gravity (data), grad_coriolis (data).
 //
 // Arrays:
@@ -158024,19 +158452,19 @@ func PdeFiniteVolumeVjpMethod(v string) Option { return With("method", Str(v)) }
 // PdeFiniteVolumeVjpGamma sets gamma: The gas' ratio of specific heats, > 1 (system='euler'; given for the shallow water it is refused): one number, or one for each member, of the batch's shape. 1.4 is air's. Default: 1.4.
 func PdeFiniteVolumeVjpGamma(v float64) Option { return With("gamma", Float(v)) }
 
-// PdeFiniteVolumeVjpGammaArray sets gamma to an array (F32), in the place of the one number of PdeFiniteVolumeVjpGamma.
+// PdeFiniteVolumeVjpGammaArray sets gamma to an array (F32/F64/I32/I64), in the place of the one number of PdeFiniteVolumeVjpGamma.
 func PdeFiniteVolumeVjpGammaArray(a Array) Option { return withArray("gamma", a) }
 
 // PdeFiniteVolumeVjpGravity sets gravity: The acceleration of gravity, > 0 (system='shallow_water'; given for a gas it is refused): one number, or one for each member. Default: 9.81.
 func PdeFiniteVolumeVjpGravity(v float64) Option { return With("gravity", Float(v)) }
 
-// PdeFiniteVolumeVjpGravityArray sets gravity to an array (F32), in the place of the one number of PdeFiniteVolumeVjpGravity.
+// PdeFiniteVolumeVjpGravityArray sets gravity to an array (F32/F64/I32/I64), in the place of the one number of PdeFiniteVolumeVjpGravity.
 func PdeFiniteVolumeVjpGravityArray(a Array) Option { return withArray("gravity", a) }
 
 // PdeFiniteVolumeVjpCoriolis sets coriolis: The Coriolis parameter f of the shallow water on two axes, which alone takes it: the velocity (u, v) changes at the rate (f v, -f u). One number, or one for each member. Default: 0.0.
 func PdeFiniteVolumeVjpCoriolis(v float64) Option { return With("coriolis", Float(v)) }
 
-// PdeFiniteVolumeVjpCoriolisArray sets coriolis to an array (F32), in the place of the one number of PdeFiniteVolumeVjpCoriolis.
+// PdeFiniteVolumeVjpCoriolisArray sets coriolis to an array (F32/F64/I32/I64), in the place of the one number of PdeFiniteVolumeVjpCoriolis.
 func PdeFiniteVolumeVjpCoriolisArray(a Array) Option { return withArray("coriolis", a) }
 
 // PdeFiniteVolumeVjpGridAxes sets grid_axes: How many of state0's last axes are the grid's: 1, 2 or 3. Default: 1.
@@ -158054,15 +158482,21 @@ func PdeFiniteVolumeVjpCheckpointEvery(v int64) Option { return With("checkpoint
 // PdeFiniteVolumeVjpCheckpointEveryNone sets checkpoint_every to None.
 func PdeFiniteVolumeVjpCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
 
+// PdeFiniteVolumeVjpDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeFiniteVolumeVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeFiniteVolumeVjpDtypeNone sets dtype to None.
+func PdeFiniteVolumeVjpDtypeNone() Option { return With("dtype", None()) }
+
 // PdeFiniteVolumeVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeFiniteVolumeVjpDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeFiniteVolumeVjpDeviceNone sets device to None.
 func PdeFiniteVolumeVjpDeviceNone() Option { return With("device", None()) }
 
-// PdeLatticeBoltzmann is pde.lattice_boltzmann: The lattice Boltzmann method on a plane, nine velocities and one relaxation time (D2Q9 BGK), float32: populations of particles that move a cell a step and relax toward an equilibrium, whose density and velocity follow the Navier-Stokes equations of a slightly compressible fluid. Units are the lattice's, a cell and a step: speeds should stay under about 0.1, of a sound of 0.577, and a flow of the length L cells, the speed U and the Reynolds number Re has viscosity = U L / Re. Mass is kept to rounding. A batch of flows is one call, and a step one launch over all of them. In a recording Session the velocity and the density are differentiable in velocity0, viscosity, forcing and density0, by the exact derivative of the steps taken. Example: a shear wave u = (A cos(pi y / 2), 0) on four rows with viscosity=1/6 is 2/3 of itself after every step.
-// Its arrays: velocity0 (F32); viscosity (F32); forcing (F32, nil: not given); density0 (F32, nil: not given).
-// Its options: PdeLatticeBoltzmannSteps, PdeLatticeBoltzmannBoundary, PdeLatticeBoltzmannDevice.
+// PdeLatticeBoltzmann is pde.lattice_boltzmann: The lattice Boltzmann method on a plane, nine velocities and one relaxation time (D2Q9 BGK), float32 or with dtype='float64' float64: populations of particles that move a cell a step and relax toward an equilibrium, whose density and velocity follow the Navier-Stokes equations of a slightly compressible fluid. Units are the lattice's, a cell and a step: speeds should stay under about 0.1, of a sound of 0.577, and a flow of the length L cells, the speed U and the Reynolds number Re has viscosity = U L / Re. Mass is kept to rounding. A batch of flows is one call, and a step one launch over all of them. In a recording Session the velocity and the density are differentiable in velocity0, viscosity, forcing and density0, by the exact derivative of the steps taken. Example: a shear wave u = (A cos(pi y / 2), 0) on four rows with viscosity=1/6 is 2/3 of itself after every step.
+// Its arrays: velocity0 (F32/F64/I32/I64); viscosity (F32/F64/I32/I64); forcing (F32/F64/I32/I64, nil: not given); density0 (F32/F64/I32/I64, nil: not given).
+// Its options: PdeLatticeBoltzmannSteps, PdeLatticeBoltzmannBoundary, PdeLatticeBoltzmannDtype, PdeLatticeBoltzmannDevice.
 // It returns the function's outputs by name: velocity (data), density (data).
 //
 // Arrays:
@@ -158088,15 +158522,21 @@ func PdeLatticeBoltzmannSteps(v int64) Option { return With("steps", Int(v)) }
 // PdeLatticeBoltzmannBoundary sets boundary: 'walls' on every side, which the fluid sticks to; 'channel', periodic along x and walls across the others; 'periodic' along every axis. One of 'walls', 'channel', 'periodic'. Default: 'walls'.
 func PdeLatticeBoltzmannBoundary(v string) Option { return With("boundary", Str(v)) }
 
+// PdeLatticeBoltzmannDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeLatticeBoltzmannDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeLatticeBoltzmannDtypeNone sets dtype to None.
+func PdeLatticeBoltzmannDtypeNone() Option { return With("dtype", None()) }
+
 // PdeLatticeBoltzmannDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeLatticeBoltzmannDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeLatticeBoltzmannDeviceNone sets device to None.
 func PdeLatticeBoltzmannDeviceNone() Option { return With("device", None()) }
 
-// PdeLatticeBoltzmannVjp is pde.lattice_boltzmann_vjp: The gradient of a number in the velocity at the start, the viscosity, the forcing and the density at the start, given its gradients in lattice_boltzmann's answers: the vector-Jacobian product of the steps, float32, exact for the scheme. The arguments are lattice_boltzmann's with grad_velocity, grad_density or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_density0), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_density0 without density0.
-// Its arrays: velocity0 (F32); viscosity (F32); gradVelocity (F32, nil: not given); gradDensity (F32, nil: not given); forcing (F32, nil: not given); density0 (F32, nil: not given).
-// Its options: PdeLatticeBoltzmannVjpSteps, PdeLatticeBoltzmannVjpBoundary, PdeLatticeBoltzmannVjpCheckpointEvery, PdeLatticeBoltzmannVjpWithGradViscosity, PdeLatticeBoltzmannVjpDevice.
+// PdeLatticeBoltzmannVjp is pde.lattice_boltzmann_vjp: The gradient of a number in the velocity at the start, the viscosity, the forcing and the density at the start, given its gradients in lattice_boltzmann's answers: the vector-Jacobian product of the steps, float32 or with dtype='float64' float64, exact for the scheme. The arguments are lattice_boltzmann's with grad_velocity, grad_density or both. Returns (grad_velocity0, grad_viscosity, grad_forcing, grad_density0), each of its argument's shape, one that a batch shares with the sum over the batch; grad_viscosity is absent with with_grad_viscosity=False, grad_forcing without forcing, grad_density0 without density0.
+// Its arrays: velocity0 (F32/F64/I32/I64); viscosity (F32/F64/I32/I64); gradVelocity (F32/F64/I32/I64, nil: not given); gradDensity (F32/F64/I32/I64, nil: not given); forcing (F32/F64/I32/I64, nil: not given); density0 (F32/F64/I32/I64, nil: not given).
+// Its options: PdeLatticeBoltzmannVjpSteps, PdeLatticeBoltzmannVjpBoundary, PdeLatticeBoltzmannVjpCheckpointEvery, PdeLatticeBoltzmannVjpWithGradViscosity, PdeLatticeBoltzmannVjpDtype, PdeLatticeBoltzmannVjpDevice.
 // It returns the function's outputs by name: grad_velocity0 (data), grad_viscosity (data), grad_forcing (data), grad_density0 (data).
 //
 // Arrays:
@@ -158135,6 +158575,12 @@ func PdeLatticeBoltzmannVjpCheckpointEveryNone() Option { return With("checkpoin
 func PdeLatticeBoltzmannVjpWithGradViscosity(v bool) Option {
 	return With("with_grad_viscosity", Bool(v))
 }
+
+// PdeLatticeBoltzmannVjpDtype sets dtype: The precision the steps and the answers are computed and given in: None is 'float32', whatever the arrays' own; 'float64' gives the same bits on every device. In a recording Session a 'float64' call has its gradient in float64 where an array it is given is a float64 tensor. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func PdeLatticeBoltzmannVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// PdeLatticeBoltzmannVjpDtypeNone sets dtype to None.
+func PdeLatticeBoltzmannVjpDtypeNone() Option { return With("dtype", None()) }
 
 // PdeLatticeBoltzmannVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeLatticeBoltzmannVjpDevice(v string) Option { return With("device", Str(v)) }
@@ -158274,8 +158720,8 @@ func CouplingCoupledProgramDevice(v string) Option { return With("device", Str(v
 // CouplingCoupledProgramDeviceNone sets device to None.
 func CouplingCoupledProgramDeviceNone() Option { return With("device", None()) }
 
-// CouplingSolveCoupled is coupling.solve_coupled: Advance two participants, each a saved program with a state of its own, through the windows between the times of t, at whose ends they exchange what they write; float32. y0 holds both states, the first's n_first numbers before the second's. A participant is a rate, stepped first_substeps or second_substeps times a window by method, or a step of its own (first_kind, second_kind); it reads to_first times what the second writes, or to_second times what the first does: a field on another mesh (transfer_matrix), or one side's value where the other takes the flux. What a participant writes is taken at the window's end: to exchange a quantity that must not be lost, as heat or mass, between participants of different steps, let one write the amount that has passed so far, a state whose rate is the flux, and let the other, a step of its own, take up the difference since its last step; the sum of both is then kept whatever the steps. An explicit scheme advances each once a window. An implicit one repeats the window's passes until what the participants read is what they write, to rtol, by the acceleration asked for: strongly coupled problems, which an explicit scheme blows up on, then converge, and the answer is that of the equations solved together up to the windows' own error (coupled_program makes the two one program, or two finite element forms one form, to solve them together). 'lie' and 'strang' split one equation instead: y0 is one state, and both programs advance it in turn, so a diffusion and a reaction each have their own step. A batch of starts (B, n), of args (B, k) or both runs at once, each member with its own iteration. Returns y (n, W + 1), the state at every time of t; interface (m, W + 1), what both participants read there, the first's numbers before the second's; iterations (W,), the passes of every window; converged (W,). A batch puts B before each. A window that did not converge in max_iter passes keeps its last pass, with a RuntimeWarning. In a recording mojolearn.ops Session y and interface carry gradients in y0, args, read0 and the stored numbers of to_first and to_second as csr matrices: through an implicit scheme by implicit differentiation at the converged window, one linear iteration for the transposed exchange, not through its passes. y0 and args on a GPU are read there and the answer stays there; t and the transfers are read on the host once. Example: the oscillator first = r, second = -r from y0 = [1, 0] with n_first=1 and t = [0, 1], method='euler', waveform='constant', acceleration='constant', relaxation=1 and max_iter=1 gives y = [[1, 1], [0, -1]]: the first reads 0, the second the 1 that the first then has. Raises ValueError for programs whose inputs do not fit the states, the reads and args.
-// Its arrays: y0 (F32); t (F64); args (F32, nil: not given); toFirst (F32, or a *CSR, nil: not given); toSecond (F32, or a *CSR, nil: not given); read0 (F32, nil: not given).
+// CouplingSolveCoupled is coupling.solve_coupled: Advance two participants, each a saved program with a state of its own, through the windows between the times of t, at whose ends they exchange what they write; float32. y0 holds both states, the first's n_first numbers before the second's. A participant is a rate, stepped first_substeps or second_substeps times a window by method, or a step of its own, or the rest of an equation M du/dt = L u + f whose matrices, sparse as fem.assemble_matrix answers them, first_linear and first_mass or second_linear and second_mass give and whose implicit steps solve with them (first_kind, second_kind); it reads to_first times what the second writes, or to_second times what the first does: a field on another mesh (transfer_matrix), or one side's value where the other takes the flux. What a participant writes is taken at the window's end: to exchange a quantity that must not be lost, as heat or mass, between participants of different steps, let one write the amount that has passed so far, a state whose rate is the flux, and let the other, a step of its own, take up the difference since its last step; the sum of both is then kept whatever the steps. An explicit scheme advances each once a window. An implicit one repeats the window's passes until what the participants read is what they write, to rtol, by the acceleration asked for: strongly coupled problems, which an explicit scheme blows up on, then converge, and the answer is that of the equations solved together up to the windows' own error (coupled_program makes the two one program, or two finite element forms one form, to solve them together). 'lie' and 'strang' split one equation instead: y0 is one state, and both programs advance it in turn, so a diffusion and a reaction each have their own step. A batch of starts (B, n), of args (B, k) or both runs at once, each member with its own iteration. Returns y (n, W + 1), the state at every time of t; interface (m, W + 1), what both participants read there, the first's numbers before the second's; iterations (W,), the passes of every window; converged (W,). A batch puts B before each. A window that did not converge in max_iter passes keeps its last pass, with a RuntimeWarning. In a recording mojolearn.ops Session y and interface carry gradients in y0, args, read0, the stored numbers of to_first and to_second as csr matrices and those of the participants' linear and mass: through an implicit scheme by implicit differentiation at the converged window, one linear iteration for the transposed exchange, not through its passes. y0 and args on a GPU are read there and the answer stays there; t, the transfers and the participants' matrices are read on the host once. Example: the oscillator first = r, second = -r from y0 = [1, 0] with n_first=1 and t = [0, 1], method='euler', waveform='constant', acceleration='constant', relaxation=1 and max_iter=1 gives y = [[1, 1], [0, -1]]: the first reads 0, the second the 1 that the first then has. Raises ValueError for programs whose inputs do not fit the states, the reads and args.
+// Its arrays: y0 (F32); t (F64); args (F32, nil: not given); toFirst (F32, or a *CSR, nil: not given); toSecond (F32, or a *CSR, nil: not given); read0 (F32, nil: not given); firstLinear (F32, or a *CSR, nil: not given); firstMass (F32, or a *CSR, nil: not given); secondLinear (F32, or a *CSR, nil: not given); secondMass (F32, or a *CSR, nil: not given).
 // Its options: CouplingSolveCoupledFirst, CouplingSolveCoupledSecond, CouplingSolveCoupledNFirst, CouplingSolveCoupledFirstKind, CouplingSolveCoupledSecondKind, CouplingSolveCoupledFirstSubsteps, CouplingSolveCoupledSecondSubsteps, CouplingSolveCoupledMethod, CouplingSolveCoupledScheme, CouplingSolveCoupledWaveform, CouplingSolveCoupledAcceleration, CouplingSolveCoupledRelaxation, CouplingSolveCoupledHistory, CouplingSolveCoupledFilterLimit, CouplingSolveCoupledRtol, CouplingSolveCoupledAtol, CouplingSolveCoupledMaxIter, CouplingSolveCoupledDevice.
 // It returns the function's outputs by name: y (data), interface (data), iterations (data), converged (data).
 //
@@ -158293,6 +158739,15 @@ func CouplingCoupledProgramDeviceNone() Option { return With("device", None()) }
 //   - read0: What the participants read at the first time, the first's numbers and then the
 //     second's, (m,) or (B, m). None: of a participant that writes its state, what it writes at y0;
 //     of another, 0.
+//   - first_linear: L of the first participant of kind 'linearly-implicit', M du/dt = L u + what
+//     its program answers: a row and a column for each number of its state. A sparse matrix, as
+//     fem.assemble_matrix answers one, which is factored sparse, or a dense array. None: no linear
+//     part. Read on the host once.
+//   - first_mass: M of the same, likewise. An empty row is an equation without a time, 0 = L u +
+//     what the program answers, and a matrix without an entry makes every row one. None: the
+//     identity.
+//   - second_linear: L of the second participant.
+//   - second_mass: M of the second participant.
 //
 // Outputs:
 //   - y: The state at every time of t, (n, W + 1) or (B, n, W + 1).
@@ -158300,8 +158755,8 @@ func CouplingCoupledProgramDeviceNone() Option { return With("device", None()) }
 //   - iterations: The passes of every window, (W,) or (B, W): 1 in an explicit scheme and in a
 //     splitting.
 //   - converged: Whether every window's reads settled, (W,) or (B, W).
-func CouplingSolveCoupled(y0 Array, t Array, args Array, toFirst Array, toSecond Array, read0 Array, opts ...Option) (Outputs, error) {
-	return fnCouplingSolveCoupled.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}, {"to_first", toFirst, rank1or2}, {"to_second", toSecond, rank1or2}, {"read0", read0, rankAsGiven}}, opts)
+func CouplingSolveCoupled(y0 Array, t Array, args Array, toFirst Array, toSecond Array, read0 Array, firstLinear Array, firstMass Array, secondLinear Array, secondMass Array, opts ...Option) (Outputs, error) {
+	return fnCouplingSolveCoupled.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}, {"to_first", toFirst, rank1or2}, {"to_second", toSecond, rank1or2}, {"read0", read0, rankAsGiven}, {"first_linear", firstLinear, rank1or2}, {"first_mass", firstMass, rank1or2}, {"second_linear", secondLinear, rank1or2}, {"second_mass", secondMass, rank1or2}}, opts)
 }
 
 // CouplingSolveCoupledFirst sets first: The first participant, a UserObjective over a saved program. Of kind 'rate' it takes the time, its state, what it reads and args, and answers the state's rate of change; of kind 'step' the time, the length of the step, its state, what it reads at the step's end and args, and answers the state after the step. What it answers behind its state's numbers is what it writes for the other; without any it writes its state. A program that reads nothing has no input for it. Default: None.
@@ -158322,10 +158777,10 @@ func CouplingSolveCoupledNFirst(v int64) Option { return With("n_first", Int(v))
 // CouplingSolveCoupledNFirstNone sets n_first to None.
 func CouplingSolveCoupledNFirstNone() Option { return With("n_first", None()) }
 
-// CouplingSolveCoupledFirstKind sets first_kind: 'rate', a right-hand side that method steps, or 'step', a step of its own: an implicit one, or the answer of an equation without a time, as a quasi-static elasticity, whose state after the step follows from what it reads alone. One of 'rate', 'step'. Default: 'rate'.
+// CouplingSolveCoupledFirstKind sets first_kind: 'rate', a right-hand side that method steps; 'step', a step of its own: an implicit one, or the answer of an equation without a time, as a quasi-static elasticity, whose state after the step follows from what it reads alone; or 'linearly-implicit', the f(t, u, r, args) of M du/dt = L u + f with first_linear or first_mass or both, whose step of length h solves (M - h L) u1 = M u0 + h f(t + h, u0, r at the step's end, args): the linearly implicit Euler step, of first order, as backward Euler in everything but what f makes of u. One of 'rate', 'step', 'linearly-implicit'. Default: 'rate'.
 func CouplingSolveCoupledFirstKind(v string) Option { return With("first_kind", Str(v)) }
 
-// CouplingSolveCoupledSecondKind sets second_kind: The same of second. One of 'rate', 'step'. Default: 'rate'.
+// CouplingSolveCoupledSecondKind sets second_kind: The same of second. One of 'rate', 'step', 'linearly-implicit'. Default: 'rate'.
 func CouplingSolveCoupledSecondKind(v string) Option { return With("second_kind", Str(v)) }
 
 // CouplingSolveCoupledFirstSubsteps sets first_substeps: The steps the first participant takes in a window (in each of its two halves with 'strang'). Default: 1.
@@ -158370,10 +158825,10 @@ func CouplingSolveCoupledDevice(v string) Option { return With("device", Str(v))
 // CouplingSolveCoupledDeviceNone sets device to None.
 func CouplingSolveCoupledDeviceNone() Option { return With("device", None()) }
 
-// CouplingSolveCoupledVjp is coupling.solve_coupled_vjp: The gradient of a number in what a coupled integration starts from, given its gradient in solve_coupled's y, in its interface, or in both: what a recording Session's backward calls for a recorded solve_coupled. The other arguments are those of the solve, which is run again; its windows are then taken backward. In an implicit scheme the reads r of a window solve r = H(r), and the gradient m in them solves m = (dH/dr)^T m + what reached r, the transposed exchange, by the same iteration and to the same rtol, each pass one transposed step of each participant; no pass of the solve is unrolled. Returns grad_y0; grad_args where args are given; grad_read0 where read0 is; with transfer_gradients=True grad_to_first and grad_to_second, one number a stored entry of a transfer given as a csr matrix. An argument that one batch shares gets the sum over its members. Example: for first = r, second = -r, scheme='parallel-explicit', waveform='constant', method='euler' and one window of length h, y = [y1 + h y2, y2 - h y1], so grad_y = [[0, 1], [0, 0]] gives grad_y0 = [1, h].
-// Its arrays: y0 (F32); t (F64); args (F32, nil: not given); gradY (F32, nil: not given); gradInterface (F32, nil: not given); toFirst (F32, or a *CSR, nil: not given); toSecond (F32, or a *CSR, nil: not given); read0 (F32, nil: not given).
-// Its options: CouplingSolveCoupledVjpFirst, CouplingSolveCoupledVjpSecond, CouplingSolveCoupledVjpNFirst, CouplingSolveCoupledVjpFirstKind, CouplingSolveCoupledVjpSecondKind, CouplingSolveCoupledVjpFirstSubsteps, CouplingSolveCoupledVjpSecondSubsteps, CouplingSolveCoupledVjpMethod, CouplingSolveCoupledVjpScheme, CouplingSolveCoupledVjpWaveform, CouplingSolveCoupledVjpAcceleration, CouplingSolveCoupledVjpRelaxation, CouplingSolveCoupledVjpHistory, CouplingSolveCoupledVjpFilterLimit, CouplingSolveCoupledVjpRtol, CouplingSolveCoupledVjpAtol, CouplingSolveCoupledVjpMaxIter, CouplingSolveCoupledVjpTransferGradients, CouplingSolveCoupledVjpDevice.
-// It returns the function's outputs by name: grad_y0 (data), grad_args (data), grad_read0 (data), grad_to_first (data), grad_to_second (data).
+// CouplingSolveCoupledVjp is coupling.solve_coupled_vjp: The gradient of a number in what a coupled integration starts from, given its gradient in solve_coupled's y, in its interface, or in both: what a recording Session's backward calls for a recorded solve_coupled. The other arguments are those of the solve, which is run again; its windows are then taken backward. In an implicit scheme the reads r of a window solve r = H(r), and the gradient m in them solves m = (dH/dr)^T m + what reached r, the transposed exchange, by the same iteration and to the same rtol, each pass one transposed step of each participant; no pass of the solve is unrolled. Returns grad_y0; grad_args where args are given; grad_read0 where read0 is; with transfer_gradients=True grad_to_first and grad_to_second, one number a stored entry of a transfer given as a csr matrix; with matrix_gradients=True grad_first_linear, grad_first_mass, grad_second_linear and grad_second_mass, one number a stored entry of each matrix given. An argument that one batch shares gets the sum over its members. Example: for first = r, second = -r, scheme='parallel-explicit', waveform='constant', method='euler' and one window of length h, y = [y1 + h y2, y2 - h y1], so grad_y = [[0, 1], [0, 0]] gives grad_y0 = [1, h].
+// Its arrays: y0 (F32); t (F64); args (F32, nil: not given); gradY (F32, nil: not given); gradInterface (F32, nil: not given); toFirst (F32, or a *CSR, nil: not given); toSecond (F32, or a *CSR, nil: not given); read0 (F32, nil: not given); firstLinear (F32, or a *CSR, nil: not given); firstMass (F32, or a *CSR, nil: not given); secondLinear (F32, or a *CSR, nil: not given); secondMass (F32, or a *CSR, nil: not given).
+// Its options: CouplingSolveCoupledVjpFirst, CouplingSolveCoupledVjpSecond, CouplingSolveCoupledVjpNFirst, CouplingSolveCoupledVjpFirstKind, CouplingSolveCoupledVjpSecondKind, CouplingSolveCoupledVjpFirstSubsteps, CouplingSolveCoupledVjpSecondSubsteps, CouplingSolveCoupledVjpMethod, CouplingSolveCoupledVjpScheme, CouplingSolveCoupledVjpWaveform, CouplingSolveCoupledVjpAcceleration, CouplingSolveCoupledVjpRelaxation, CouplingSolveCoupledVjpHistory, CouplingSolveCoupledVjpFilterLimit, CouplingSolveCoupledVjpRtol, CouplingSolveCoupledVjpAtol, CouplingSolveCoupledVjpMaxIter, CouplingSolveCoupledVjpTransferGradients, CouplingSolveCoupledVjpMatrixGradients, CouplingSolveCoupledVjpDevice.
+// It returns the function's outputs by name: grad_y0 (data), grad_args (data), grad_read0 (data), grad_to_first (data), grad_to_second (data), grad_first_linear (data), grad_first_mass (data), grad_second_linear (data), grad_second_mass (data).
 //
 // Arrays:
 //   - y0: The state at the first time, (n,): the first participant's numbers, then the second's;
@@ -158391,6 +158846,15 @@ func CouplingSolveCoupledDeviceNone() Option { return With("device", None()) }
 //   - read0: What the participants read at the first time, the first's numbers and then the
 //     second's, (m,) or (B, m). None: of a participant that writes its state, what it writes at y0;
 //     of another, 0.
+//   - first_linear: L of the first participant of kind 'linearly-implicit', M du/dt = L u + what
+//     its program answers: a row and a column for each number of its state. A sparse matrix, as
+//     fem.assemble_matrix answers one, which is factored sparse, or a dense array. None: no linear
+//     part. Read on the host once.
+//   - first_mass: M of the same, likewise. An empty row is an equation without a time, 0 = L u +
+//     what the program answers, and a matrix without an entry makes every row one. None: the
+//     identity.
+//   - second_linear: L of the second participant.
+//   - second_mass: M of the second participant.
 //
 // Outputs:
 //   - grad_y0: The gradient in y0, of its shape.
@@ -158399,8 +158863,13 @@ func CouplingSolveCoupledDeviceNone() Option { return With("device", None()) }
 //   - grad_to_first: With transfer_gradients and to_first: the gradient in its stored numbers, in
 //     their order.
 //   - grad_to_second: The same of to_second.
-func CouplingSolveCoupledVjp(y0 Array, t Array, args Array, gradY Array, gradInterface Array, toFirst Array, toSecond Array, read0 Array, opts ...Option) (Outputs, error) {
-	return fnCouplingSolveCoupledVjp.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"grad_interface", gradInterface, rankAsGiven}, {"to_first", toFirst, rank1or2}, {"to_second", toSecond, rank1or2}, {"read0", read0, rankAsGiven}}, opts)
+//   - grad_first_linear: With matrix_gradients and first_linear: the gradient in its stored
+//     numbers, in their order (a dense array's row by row).
+//   - grad_first_mass: The same of first_mass.
+//   - grad_second_linear: The same of second_linear.
+//   - grad_second_mass: The same of second_mass.
+func CouplingSolveCoupledVjp(y0 Array, t Array, args Array, gradY Array, gradInterface Array, toFirst Array, toSecond Array, read0 Array, firstLinear Array, firstMass Array, secondLinear Array, secondMass Array, opts ...Option) (Outputs, error) {
+	return fnCouplingSolveCoupledVjp.call([]fnArray{{"y0", y0, rankAsGiven}, {"t", t, rankAsGiven}, {"args", args, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"grad_interface", gradInterface, rankAsGiven}, {"to_first", toFirst, rank1or2}, {"to_second", toSecond, rank1or2}, {"read0", read0, rankAsGiven}, {"first_linear", firstLinear, rank1or2}, {"first_mass", firstMass, rank1or2}, {"second_linear", secondLinear, rank1or2}, {"second_mass", secondMass, rank1or2}}, opts)
 }
 
 // CouplingSolveCoupledVjpFirst sets first: The first participant, a UserObjective over a saved program. Of kind 'rate' it takes the time, its state, what it reads and args, and answers the state's rate of change; of kind 'step' the time, the length of the step, its state, what it reads at the step's end and args, and answers the state after the step. What it answers behind its state's numbers is what it writes for the other; without any it writes its state. A program that reads nothing has no input for it. Default: None.
@@ -158421,10 +158890,10 @@ func CouplingSolveCoupledVjpNFirst(v int64) Option { return With("n_first", Int(
 // CouplingSolveCoupledVjpNFirstNone sets n_first to None.
 func CouplingSolveCoupledVjpNFirstNone() Option { return With("n_first", None()) }
 
-// CouplingSolveCoupledVjpFirstKind sets first_kind: 'rate', a right-hand side that method steps, or 'step', a step of its own: an implicit one, or the answer of an equation without a time, as a quasi-static elasticity, whose state after the step follows from what it reads alone. One of 'rate', 'step'. Default: 'rate'.
+// CouplingSolveCoupledVjpFirstKind sets first_kind: 'rate', a right-hand side that method steps; 'step', a step of its own: an implicit one, or the answer of an equation without a time, as a quasi-static elasticity, whose state after the step follows from what it reads alone; or 'linearly-implicit', the f(t, u, r, args) of M du/dt = L u + f with first_linear or first_mass or both, whose step of length h solves (M - h L) u1 = M u0 + h f(t + h, u0, r at the step's end, args): the linearly implicit Euler step, of first order, as backward Euler in everything but what f makes of u. One of 'rate', 'step', 'linearly-implicit'. Default: 'rate'.
 func CouplingSolveCoupledVjpFirstKind(v string) Option { return With("first_kind", Str(v)) }
 
-// CouplingSolveCoupledVjpSecondKind sets second_kind: The same of second. One of 'rate', 'step'. Default: 'rate'.
+// CouplingSolveCoupledVjpSecondKind sets second_kind: The same of second. One of 'rate', 'step', 'linearly-implicit'. Default: 'rate'.
 func CouplingSolveCoupledVjpSecondKind(v string) Option { return With("second_kind", Str(v)) }
 
 // CouplingSolveCoupledVjpFirstSubsteps sets first_substeps: The steps the first participant takes in a window (in each of its two halves with 'strang'). Default: 1.
@@ -158470,6 +158939,11 @@ func CouplingSolveCoupledVjpTransferGradients(v bool) Option {
 	return With("transfer_gradients", Bool(v))
 }
 
+// CouplingSolveCoupledVjpMatrixGradients sets matrix_gradients: Answer the gradients in the stored numbers of the participants' linear and mass too. Default: False.
+func CouplingSolveCoupledVjpMatrixGradients(v bool) Option {
+	return With("matrix_gradients", Bool(v))
+}
+
 // CouplingSolveCoupledVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func CouplingSolveCoupledVjpDevice(v string) Option { return With("device", Str(v)) }
 
@@ -158477,8 +158951,8 @@ func CouplingSolveCoupledVjpDevice(v string) Option { return With("device", Str(
 func CouplingSolveCoupledVjpDeviceNone() Option { return With("device", None()) }
 
 // FemAssembleResidual is fem.assemble_residual: The residual of a weak form, linear or not, on a mesh: R_i is the integral of f0(x, u, grad u) . v + f1(x, u, grad u) : grad v for the test function v of unknown i, u the finite element function whose numbers are given. The form is stated by the coefficients of v and grad v, as saved programs: over the cells (program), over tagged facets of the boundary (boundary_program) and over the facets between cells (interior_program); every first-order weak form is such a sum, because it is linear in v. u may have several components (block_size) or several fields of different degrees (spaces). The points are evaluated on the device, a cell or a facet a thread, and the numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session R carries gradients in u, fields, args, points and geometry. Raises ValueError for a cell of no or of negative volume and for a program whose inputs or answers do not fit. Example: with a program that answers [0, u du/dx] on the one interval [0, 1], u = [1, 3] has the flux u u' = 2 u, whose mean is 4: R = [-4, 4].
-// Its arrays: u (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemAssembleResidualProgram, FemAssembleResidualCellType, FemAssembleResidualDegree, FemAssembleResidualBlockSize, FemAssembleResidualElement, FemAssembleResidualFieldsOn, FemAssembleResidualBoundaryProgram, FemAssembleResidualTag, FemAssembleResidualInteriorProgram, FemAssembleResidualQuadratureDegree, FemAssembleResidualDevice.
+// Its arrays: u (F32/F64); points (F32/F64); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemAssembleResidualProgram, FemAssembleResidualCellType, FemAssembleResidualDegree, FemAssembleResidualBlockSize, FemAssembleResidualElement, FemAssembleResidualFieldsOn, FemAssembleResidualBoundaryProgram, FemAssembleResidualTag, FemAssembleResidualInteriorProgram, FemAssembleResidualQuadratureDegree, FemAssembleResidualDtype, FemAssembleResidualDevice.
 // It returns the function's outputs by name: R (data).
 //
 // Arrays:
@@ -158571,15 +159045,21 @@ func FemAssembleResidualQuadratureDegree(v int64) Option {
 // FemAssembleResidualQuadratureDegreeNone sets quadrature_degree to None.
 func FemAssembleResidualQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
+// FemAssembleResidualDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemAssembleResidualDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemAssembleResidualDtypeNone sets dtype to None.
+func FemAssembleResidualDtypeNone() Option { return With("dtype", None()) }
+
 // FemAssembleResidualDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemAssembleResidualDevice(v string) Option { return With("device", Str(v)) }
 
 // FemAssembleResidualDeviceNone sets device to None.
 func FemAssembleResidualDeviceNone() Option { return With("device", None()) }
 
-// FemAssembleJacobian is fem.assemble_jacobian: The derivative of assemble_residual's R in u, a csr SparseMatrix of float32: entry (i, j) is dR_i / du_j. No derivative is written by hand: the slopes of f0 and f1 in u and grad u are the programs' own, one tangent sweep a number, exact but for rounding, and the sparse matrix is assembled from them in the pattern of the mesh (an entry for every two unknowns that share a cell, and with interior_program for every two of neighbouring cells; zeros kept). The arguments are assemble_residual's. It is what a Newton step solves with; of a linear form it is the form's matrix, whatever u. Example: for the program [0, u du/dx] on the one interval [0, 1] at u = [1, 3] it is [[1, -3], [-1, 3]].
-// Its arrays: u (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemAssembleJacobianProgram, FemAssembleJacobianCellType, FemAssembleJacobianDegree, FemAssembleJacobianBlockSize, FemAssembleJacobianElement, FemAssembleJacobianFieldsOn, FemAssembleJacobianBoundaryProgram, FemAssembleJacobianTag, FemAssembleJacobianInteriorProgram, FemAssembleJacobianQuadratureDegree, FemAssembleJacobianDevice.
+// FemAssembleJacobian is fem.assemble_jacobian: The derivative of assemble_residual's R in u, a csr SparseMatrix: entry (i, j) is dR_i / du_j. No derivative is written by hand: the slopes of f0 and f1 in u and grad u are the programs' own, one tangent sweep a number, exact but for rounding, and the sparse matrix is assembled from them in the pattern of the mesh (an entry for every two unknowns that share a cell, and with interior_program for every two of neighbouring cells; zeros kept). The arguments are assemble_residual's. It is what a Newton step solves with; of a linear form it is the form's matrix, whatever u. Example: for the program [0, u du/dx] on the one interval [0, 1] at u = [1, 3] it is [[1, -3], [-1, 3]].
+// Its arrays: u (F32/F64); points (F32/F64); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemAssembleJacobianProgram, FemAssembleJacobianCellType, FemAssembleJacobianDegree, FemAssembleJacobianBlockSize, FemAssembleJacobianElement, FemAssembleJacobianFieldsOn, FemAssembleJacobianBoundaryProgram, FemAssembleJacobianTag, FemAssembleJacobianInteriorProgram, FemAssembleJacobianQuadratureDegree, FemAssembleJacobianDtype, FemAssembleJacobianDevice.
 // It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
 //
 // Arrays:
@@ -158680,6 +159160,12 @@ func FemAssembleJacobianQuadratureDegree(v int64) Option {
 // FemAssembleJacobianQuadratureDegreeNone sets quadrature_degree to None.
 func FemAssembleJacobianQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
+// FemAssembleJacobianDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemAssembleJacobianDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemAssembleJacobianDtypeNone sets dtype to None.
+func FemAssembleJacobianDtypeNone() Option { return With("dtype", None()) }
+
 // FemAssembleJacobianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemAssembleJacobianDevice(v string) Option { return With("device", Str(v)) }
 
@@ -158687,8 +159173,8 @@ func FemAssembleJacobianDevice(v string) Option { return With("device", Str(v)) 
 func FemAssembleJacobianDeviceNone() Option { return With("device", None()) }
 
 // FemResidualJvp is fem.residual_jvp: The product of assemble_jacobian's matrix with a vector v, and no matrix made: v is taken to every point as u is, the programs are differentiated once along (v, grad v), and the result is assembled as the residual. Its cost is about two residuals, its memory the vectors'. The arguments are assemble_residual's, and v. In a recording mojolearn.ops Session jv carries its gradient in v. Example: for the program [0, u du/dx] on the one interval [0, 1] at u = [1, 3] and v = [1, 1] it is [-2, 2].
-// Its arrays: u (F32); v (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemResidualJvpProgram, FemResidualJvpCellType, FemResidualJvpDegree, FemResidualJvpBlockSize, FemResidualJvpElement, FemResidualJvpFieldsOn, FemResidualJvpBoundaryProgram, FemResidualJvpTag, FemResidualJvpInteriorProgram, FemResidualJvpQuadratureDegree, FemResidualJvpDevice.
+// Its arrays: u (F32/F64); v (F32/F64); points (F32/F64); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemResidualJvpProgram, FemResidualJvpCellType, FemResidualJvpDegree, FemResidualJvpBlockSize, FemResidualJvpElement, FemResidualJvpFieldsOn, FemResidualJvpBoundaryProgram, FemResidualJvpTag, FemResidualJvpInteriorProgram, FemResidualJvpQuadratureDegree, FemResidualJvpDtype, FemResidualJvpDevice.
 // It returns the function's outputs by name: jv (data).
 //
 // Arrays:
@@ -158780,6 +159266,12 @@ func FemResidualJvpQuadratureDegree(v int64) Option { return With("quadrature_de
 // FemResidualJvpQuadratureDegreeNone sets quadrature_degree to None.
 func FemResidualJvpQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
+// FemResidualJvpDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemResidualJvpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemResidualJvpDtypeNone sets dtype to None.
+func FemResidualJvpDtypeNone() Option { return With("dtype", None()) }
+
 // FemResidualJvpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemResidualJvpDevice(v string) Option { return With("device", Str(v)) }
 
@@ -158787,8 +159279,8 @@ func FemResidualJvpDevice(v string) Option { return With("device", Str(v)) }
 func FemResidualJvpDeviceNone() Option { return With("device", None()) }
 
 // FemResidualVjp is fem.residual_vjp: The gradient of the number grad . R, R assemble_residual's answer, in everything R was made from: in u it is the product of the transposed Jacobian with grad, and no matrix is made; in fields, args and the points it is what a sensitivity or an adjoint solve needs. One reverse sweep of the programs a point. It is what a recording Session's backward calls for a recorded residual. The arguments are assemble_residual's, and grad. Returns the gradients in u, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. With geometry given the curved nodes take the mesh's gradient and points is one 0. Example: for the program [0, a u du/dx] with args a = 1 on the one interval [0, 1] at u = [1, 3] and grad = [0, 1], the number is a (u1^2 - u0^2) / 2: u's gradient is [-1, 3] and args' is [4].
-// Its arrays: grad (F32); u (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemResidualVjpProgram, FemResidualVjpCellType, FemResidualVjpDegree, FemResidualVjpBlockSize, FemResidualVjpElement, FemResidualVjpFieldsOn, FemResidualVjpBoundaryProgram, FemResidualVjpTag, FemResidualVjpInteriorProgram, FemResidualVjpQuadratureDegree, FemResidualVjpDevice.
+// Its arrays: grad (F32/F64); u (F32/F64); points (F32/F64); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemResidualVjpProgram, FemResidualVjpCellType, FemResidualVjpDegree, FemResidualVjpBlockSize, FemResidualVjpElement, FemResidualVjpFieldsOn, FemResidualVjpBoundaryProgram, FemResidualVjpTag, FemResidualVjpInteriorProgram, FemResidualVjpQuadratureDegree, FemResidualVjpDtype, FemResidualVjpDevice.
 // It returns the function's outputs by name: u (data), fields (data), args (data), points (data), geometry (data).
 //
 // Arrays:
@@ -158884,6 +159376,12 @@ func FemResidualVjpQuadratureDegree(v int64) Option { return With("quadrature_de
 // FemResidualVjpQuadratureDegreeNone sets quadrature_degree to None.
 func FemResidualVjpQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
+// FemResidualVjpDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemResidualVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemResidualVjpDtypeNone sets dtype to None.
+func FemResidualVjpDtypeNone() Option { return With("dtype", None()) }
+
 // FemResidualVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemResidualVjpDevice(v string) Option { return With("device", Str(v)) }
 
@@ -158891,8 +159389,8 @@ func FemResidualVjpDevice(v string) Option { return With("device", Str(v)) }
 func FemResidualVjpDeviceNone() Option { return With("device", None()) }
 
 // FemSolve is fem.solve: The finite element solution of a weak form, linear or not: the u for which assemble_residual's R is 0 at every unknown but those of dofs, which are held at values. Newton's method with the Jacobian of assemble_jacobian, whose steps are halved until the residual falls. Every linear system is the library's: by default the Jacobian is factored, its structure analysed once; 'gmres', 'bicgstab', 'cg' and 'minres' ask only for its products (residual_jvp) and make no matrix but a preconditioner's. A linear form is solved by one step, and a second one that confirms it. A step of a time-dependent equation is a solve whose form reads the last solution as a given field: (u - u_old) / dt is then a term of f0. Returns a result with u, residual_norm, nit (Newton's steps), success and message; without success u is the best iterate. In a recording mojolearn.ops Session u carries gradients in values, fields, args, points and geometry, by one transposed solve (solve_vjp), whatever the steps were; of a solve without success a backward is refused. Example: with a program that answers [-args, du/dx] on create_interval(2) and both ends held at 0, args = 8 gives u"" = -8, whose value in the middle is 1.
-// Its arrays: points (F32); cells (I32); dofs (I32, nil: not given); values (F32, nil: not given); u (F32, nil: not given); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemSolveProgram, FemSolveCellType, FemSolveDegree, FemSolveBlockSize, FemSolveElement, FemSolveFieldsOn, FemSolveBoundaryProgram, FemSolveTag, FemSolveInteriorProgram, FemSolveQuadratureDegree, FemSolveLinearSolver, FemSolvePreconditioner, FemSolvePreconditionerProgram, FemSolveRtol, FemSolveAtol, FemSolveXtol, FemSolveMaxiter, FemSolveLinearRtol, FemSolveLinearMaxiter, FemSolveDevice.
+// Its arrays: points (F32/F64); cells (I32); dofs (I32, nil: not given); values (F32/F64, nil: not given); u (F32/F64, nil: not given); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemSolveProgram, FemSolveCellType, FemSolveDegree, FemSolveBlockSize, FemSolveElement, FemSolveFieldsOn, FemSolveBoundaryProgram, FemSolveTag, FemSolveInteriorProgram, FemSolveQuadratureDegree, FemSolveLinearSolver, FemSolvePreconditioner, FemSolvePreconditionerProgram, FemSolveRtol, FemSolveAtol, FemSolveXtol, FemSolveMaxiter, FemSolveLinearRtol, FemSolveLinearMaxiter, FemSolveDtype, FemSolveDevice.
 // It returns the function's outputs by name: u (data), residual_norm (data), nit (data), success (data), message (data).
 //
 // Arrays:
@@ -159010,17 +159508,23 @@ func FemSolveRtol(v float64) Option { return With("rtol", Float(v)) }
 // FemSolveAtol sets atol: The same norm in absolute terms: the iteration ends at the larger of the two bounds. Default: 0.0.
 func FemSolveAtol(v float64) Option { return With("atol", Float(v)) }
 
-// FemSolveXtol sets xtol: It ends too where a whole Newton step is at most this part of u: u is float32, and below about 1e-7 a step is rounding. Default: 1e-06.
+// FemSolveXtol sets xtol: It ends too where a whole Newton step is at most this part of u: below about 1e-7, or 1e-16 with dtype='float64', a step is rounding. In float64 give a smaller rtol and xtol where more digits are wanted. Default: 1e-06.
 func FemSolveXtol(v float64) Option { return With("xtol", Float(v)) }
 
 // FemSolveMaxiter sets maxiter: The most Newton steps. Default: 50.
 func FemSolveMaxiter(v int64) Option { return With("maxiter", Int(v)) }
 
-// FemSolveLinearRtol sets linear_rtol: The relative residual an iteration ends at, as rtol of sparse.linalg's solvers; not read by 'sparse'. Default: 1e-05.
+// FemSolveLinearRtol sets linear_rtol: The relative residual an iteration ends at, as rtol of sparse.linalg's solvers; not read by 'sparse'. An iteration runs in float32, with dtype='float64' too: 1e-6 is then the least one ends at. What it leaves of the float64 system Newton's next step takes in solve, and in solve_vjp further iterations, until the rest is rounding; where they stop before that, solve_vjp raises RuntimeError. Default: 1e-05.
 func FemSolveLinearRtol(v float64) Option { return With("linear_rtol", Float(v)) }
 
 // FemSolveLinearMaxiter sets linear_maxiter: The most iterations of one linear system ('gmres' starts again every 50); not read by 'sparse'. Default: 1000.
 func FemSolveLinearMaxiter(v int64) Option { return With("linear_maxiter", Int(v)) }
+
+// FemSolveDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemSolveDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemSolveDtypeNone sets dtype to None.
+func FemSolveDtypeNone() Option { return With("dtype", None()) }
 
 // FemSolveDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemSolveDevice(v string) Option { return With("device", Str(v)) }
@@ -159028,9 +159532,9 @@ func FemSolveDevice(v string) Option { return With("device", Str(v)) }
 // FemSolveDeviceNone sets device to None.
 func FemSolveDeviceNone() Option { return With("device", None()) }
 
-// FemSolveVjp is fem.solve_vjp: The gradient of a number L of a solution in everything the solution was made from, given u and dL/du: the adjoint method. One linear system with the transposed Jacobian at u, solved as solve's steps are (a factorization, or an iteration on transposed products that makes no matrix), and one reverse sweep of the form; no step of Newton's method is run again or kept. It is what a recording Session's backward calls for a recorded solve. The arguments are solve's, with u the solution and grad = dL/du. u must be a solution, one that solve answered with success: the gradient is that of R(u) = 0, and at another u it is the gradient of nothing; assemble_residual says how far from 0 R is. Returns the gradients in values, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. Raises RuntimeError where the linear iteration does not reach linear_rtol. Example: for solve's example the middle value is args / 8: with grad = [0, 1, 0] args' gradient is [0.125].
-// Its arrays: grad (F32); u (F32); points (F32); cells (I32); dofs (I32, nil: not given); values (F32, nil: not given); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemSolveVjpProgram, FemSolveVjpCellType, FemSolveVjpDegree, FemSolveVjpBlockSize, FemSolveVjpElement, FemSolveVjpFieldsOn, FemSolveVjpBoundaryProgram, FemSolveVjpTag, FemSolveVjpInteriorProgram, FemSolveVjpQuadratureDegree, FemSolveVjpLinearSolver, FemSolveVjpPreconditioner, FemSolveVjpPreconditionerProgram, FemSolveVjpLinearRtol, FemSolveVjpLinearMaxiter, FemSolveVjpDevice.
+// FemSolveVjp is fem.solve_vjp: The gradient of a number L of a solution in everything the solution was made from, given u and dL/du: the adjoint method. One linear system with the transposed Jacobian at u, solved as solve's steps are (a factorization, or an iteration on transposed products that makes no matrix), and one reverse sweep of the form; no step of Newton's method is run again or kept. It is what a recording Session's backward calls for a recorded solve. The arguments are solve's, with u the solution and grad = dL/du. u must be a solution, one that solve answered with success: the gradient is that of R(u) = 0, and at another u it is the gradient of nothing; assemble_residual says how far from 0 R is. Returns the gradients in values, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. Raises RuntimeError where the linear iteration does not reach linear_rtol, and with dtype='float64' also where the system is too ill conditioned for the iteration to reach float64's digits; 'sparse' solves such a one. Example: for solve's example the middle value is args / 8: with grad = [0, 1, 0] args' gradient is [0.125].
+// Its arrays: grad (F32/F64); u (F32/F64); points (F32/F64); cells (I32); dofs (I32, nil: not given); values (F32/F64, nil: not given); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemSolveVjpProgram, FemSolveVjpCellType, FemSolveVjpDegree, FemSolveVjpBlockSize, FemSolveVjpElement, FemSolveVjpFieldsOn, FemSolveVjpBoundaryProgram, FemSolveVjpTag, FemSolveVjpInteriorProgram, FemSolveVjpQuadratureDegree, FemSolveVjpLinearSolver, FemSolveVjpPreconditioner, FemSolveVjpPreconditionerProgram, FemSolveVjpLinearRtol, FemSolveVjpLinearMaxiter, FemSolveVjpDtype, FemSolveVjpDevice.
 // It returns the function's outputs by name: values (data), fields (data), args (data), points (data), geometry (data).
 //
 // Arrays:
@@ -159143,11 +159647,17 @@ func FemSolveVjpPreconditionerProgram(v Estimator) Option {
 // FemSolveVjpPreconditionerProgramNone sets preconditioner_program to None.
 func FemSolveVjpPreconditionerProgramNone() Option { return With("preconditioner_program", None()) }
 
-// FemSolveVjpLinearRtol sets linear_rtol: The relative residual an iteration ends at, as rtol of sparse.linalg's solvers; not read by 'sparse'. Default: 1e-05.
+// FemSolveVjpLinearRtol sets linear_rtol: The relative residual an iteration ends at, as rtol of sparse.linalg's solvers; not read by 'sparse'. An iteration runs in float32, with dtype='float64' too: 1e-6 is then the least one ends at. What it leaves of the float64 system Newton's next step takes in solve, and in solve_vjp further iterations, until the rest is rounding; where they stop before that, solve_vjp raises RuntimeError. Default: 1e-05.
 func FemSolveVjpLinearRtol(v float64) Option { return With("linear_rtol", Float(v)) }
 
 // FemSolveVjpLinearMaxiter sets linear_maxiter: The most iterations of one linear system ('gmres' starts again every 50); not read by 'sparse'. Default: 1000.
 func FemSolveVjpLinearMaxiter(v int64) Option { return With("linear_maxiter", Int(v)) }
+
+// FemSolveVjpDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemSolveVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemSolveVjpDtypeNone sets dtype to None.
+func FemSolveVjpDtypeNone() Option { return With("dtype", None()) }
 
 // FemSolveVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemSolveVjpDevice(v string) Option { return With("device", Str(v)) }
@@ -159156,8 +159666,8 @@ func FemSolveVjpDevice(v string) Option { return With("device", Str(v)) }
 func FemSolveVjpDeviceNone() Option { return With("device", None()) }
 
 // FemEstimateError is fem.estimate_error: Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
-// Its arrays: u (F32); points (F32); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemEstimateErrorProgram, FemEstimateErrorMethod, FemEstimateErrorCellType, FemEstimateErrorDegree, FemEstimateErrorBlockSize, FemEstimateErrorFieldsOn, FemEstimateErrorBoundaryProgram, FemEstimateErrorTag, FemEstimateErrorQuadratureDegree, FemEstimateErrorDevice.
+// Its arrays: u (F32/F64); points (F32/F64); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemEstimateErrorProgram, FemEstimateErrorMethod, FemEstimateErrorCellType, FemEstimateErrorDegree, FemEstimateErrorBlockSize, FemEstimateErrorFieldsOn, FemEstimateErrorBoundaryProgram, FemEstimateErrorTag, FemEstimateErrorQuadratureDegree, FemEstimateErrorDtype, FemEstimateErrorDevice.
 // It returns the function's outputs by name: eta (data), total (data).
 //
 // Arrays:
@@ -159241,6 +159751,12 @@ func FemEstimateErrorQuadratureDegree(v int64) Option { return With("quadrature_
 // FemEstimateErrorQuadratureDegreeNone sets quadrature_degree to None.
 func FemEstimateErrorQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
+// FemEstimateErrorDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemEstimateErrorDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemEstimateErrorDtypeNone sets dtype to None.
+func FemEstimateErrorDtypeNone() Option { return With("dtype", None()) }
+
 // FemEstimateErrorDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemEstimateErrorDevice(v string) Option { return With("device", Str(v)) }
 
@@ -159271,8 +159787,8 @@ func FemMarkCellsDevice(v string) Option { return With("device", Str(v)) }
 func FemMarkCellsDeviceNone() Option { return With("device", None()) }
 
 // FemEvaluate is fem.evaluate: A finite element function at any places, given the cell that each lies in: its values and its gradients. The place inside the cell is found by inverting the cell's map, exactly on straight simplices and parallelograms and by Newton's method on the others; a place outside its cell is taken on the cell's polynomial, and is refused where a cell that is neither ends before it. On a curve or a surface the place is the nearest one on the cell, and the gradients are those of a place that lies on it. It is also how a solution goes to a refined mesh: evaluated at the nodes of the new space, each in the cell of the old mesh that its cell came from, x = space.dof_points and x_cells = mesh.parents[space.dof_cells], the values are the same function's unknowns there. The space's arguments (degree, block_size, spaces, element, dofmap, geometry) are assemble_residual's. In a recording mojolearn.ops Session values carries gradients in u, x, points and geometry. Example: u = [0, 1, 0] on create_interval(2) is 0.5 with the gradient 2 at x = 0.25 in cell 0.
-// Its arrays: u (F32); points (F32); cells (I32); x (F32); xCells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemEvaluateCellType, FemEvaluateDegree, FemEvaluateBlockSize, FemEvaluateElement, FemEvaluateDevice.
+// Its arrays: u (F32/F64); points (F32/F64); cells (I32); x (F32/F64); xCells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemEvaluateCellType, FemEvaluateDegree, FemEvaluateBlockSize, FemEvaluateElement, FemEvaluateDtype, FemEvaluateDevice.
 // It returns the function's outputs by name: values (data), gradients (data).
 //
 // Arrays:
@@ -159319,6 +159835,12 @@ func FemEvaluateBlockSize(v int64) Option { return With("block_size", Int(v)) }
 // FemEvaluateElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
 func FemEvaluateElement(v string) Option { return With("element", Str(v)) }
 
+// FemEvaluateDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemEvaluateDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemEvaluateDtypeNone sets dtype to None.
+func FemEvaluateDtypeNone() Option { return With("dtype", None()) }
+
 // FemEvaluateDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemEvaluateDevice(v string) Option { return With("device", Str(v)) }
 
@@ -159326,8 +159848,8 @@ func FemEvaluateDevice(v string) Option { return With("device", Str(v)) }
 func FemEvaluateDeviceNone() Option { return With("device", None()) }
 
 // FemEvaluateVjp is fem.evaluate_vjp: The gradient of the number grad . values, values evaluate's first answer, in u, in the places and in the mesh: what a recording Session's backward calls for a recorded evaluate. The arguments are evaluate's, and grad. Returns the gradients in u, x, points and geometry, each of the shape of what was given; with geometry given points is one 0, and without it geometry. Example: for evaluate's example and grad = [1], u's gradient is [0.5, 0.5, 0], x' is [2], and points' is [-1, -1, 0]: the function moves with its mesh.
-// Its arrays: grad (F32); u (F32); points (F32); cells (I32); x (F32); xCells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); geometry (F32, nil: not given).
-// Its options: FemEvaluateVjpCellType, FemEvaluateVjpDegree, FemEvaluateVjpBlockSize, FemEvaluateVjpElement, FemEvaluateVjpDevice.
+// Its arrays: grad (F32/F64); u (F32/F64); points (F32/F64); cells (I32); x (F32/F64); xCells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemEvaluateVjpCellType, FemEvaluateVjpDegree, FemEvaluateVjpBlockSize, FemEvaluateVjpElement, FemEvaluateVjpDtype, FemEvaluateVjpDevice.
 // It returns the function's outputs by name: u (data), x (data), points (data), geometry (data).
 //
 // Arrays:
@@ -159376,6 +159898,12 @@ func FemEvaluateVjpBlockSize(v int64) Option { return With("block_size", Int(v))
 
 // FemEvaluateVjpElement sets element: 'Lagrange': neighbours share the nodes on their common facet, u is continuous. 'DG': every cell has nodes of its own, node k of cell e the number e * (nodes a cell) + k, and only interior_program ties the cells together. One of 'Lagrange', 'DG'. Default: 'Lagrange'.
 func FemEvaluateVjpElement(v string) Option { return With("element", Str(v)) }
+
+// FemEvaluateVjpDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemEvaluateVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemEvaluateVjpDtypeNone sets dtype to None.
+func FemEvaluateVjpDtypeNone() Option { return With("dtype", None()) }
 
 // FemEvaluateVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemEvaluateVjpDevice(v string) Option { return With("device", Str(v)) }
@@ -159462,7 +159990,7 @@ func FemWriteMeshDevice(v string) Option { return With("device", Str(v)) }
 // FemWriteMeshDeviceNone sets device to None.
 func FemWriteMeshDeviceNone() Option { return With("device", None()) }
 
-// IntegrateContinuation is integrate.continuation: Follow the solutions of dy/dt = f(y, args) as a parameter moves, and find the bifurcations on the way. kind says what is followed: 'equilibrium', the states where f is 0; 'periodic_orbit', the orbits that come back after a period, by shooting (one integration an orbit, with its derivatives); 'fold' or 'hopf', such a point itself in two parameters. By pseudo-arclength (method='arclength') a branch passes a fold, where the parameter turns back; method='natural' moves the parameter by ds a step and ends there. Each point is predicted along the tangent, or the line through the last two points (predictor='secant'), and corrected by Newton's method with fun's exact derivatives; the step is doubled after 3 corrections or fewer and halved after 6 or more or where they failed, between dsmin and dsmax. y0 of shape (B, n) or args of shape (B, k) follow B branches at once, each with steps of its own; the answers then have a leading axis B, but for the points found. Returns a dict. For each of the max_steps + 1 places of a branch, NaN past its length: y; parameter (and parameter2 for 'fold' and 'hopf', period for 'hopf' and 'periodic_orbit'); tangent, the unit direction of the branch in all its unknowns, the state, the period or frequency where there is one, and the parameters; eigenvalues_real and eigenvalues_imag, of the Jacobian, or of an orbit its Floquet multipliers, computed in float32; n_unstable, how many of them are past the axis, or outside the unit circle, by more than their own error and tol_stability, and n_undecided, how many are nearer than that and are called neither; both -1 past the length. An orbit's own multiplier, the 1 of its motion along itself, is told from the others by that direction and is in neither count. length and status say of each branch how many points it has and why it ended: 1 max_steps, 2 an end of the parameter, on which its last point stands, 3 the step fell below dsmin, 4 no solution was found at the start. With detect=True the points found between two of its points, of all branches together, P of them: point_kind, 'fold' (the parameter turns back), 'hopf' (a complex pair of eigenvalues crosses the axis), 'branch' (another branch crosses; of a periodic orbit too) or 'period_doubling' (a multiplier passes -1); point_branch and point_index, the branch and the place before it; point_y, point_parameter and point_period, where it is, to tol, a Hopf point's period 2 pi / w; point_normal_form, a fold's coefficient a = p.B(q, q) / 2 and a Hopf point's first Lyapunov coefficient, below 0 where the orbits that are born lie beyond it and are stable (Kuznetsov's formulas with |q| = 1 and p.q = 1), good to about 1e-7 of itself where fun holds constants that float32 rounds, since second and third derivatives are taken with the rounded ones; point_direction, (P, n + 1), the line to start from as tangent0: along the other branch at a 'branch' point, and at a 'hopf' and a 'period_doubling' point the state's first move, for kind 'periodic_orbit' with the period point_period, twice it after a doubling; point_found, 1 where the point was solved for and 0 where only its interval is known. Starting there, with args holding point_parameter, is how branches are switched. solver='krylov' follows one branch of a large state without a matrix, by products with the Jacobian, and answers the nev rightmost eigenvalues; it finds folds and Hopf points to tol_point along the branch, and no branch points, normal forms or directions, which message says. Where the eigenvalues of a point do not converge the branch is answered all the same: that point has NaN for them and -1 for its counts, no Hopf point is looked for beside it, and message says how many such points there are. Float64 but for the eigenvalues, the integrations of orbits and the solves of 'krylov'. Limits: an orbit's states, its period and the numbers of args are at most 127 together, as their derivatives in one another, m (m + 1) numbers, are one equation of at most 16384. Two bifurcations of one kind inside one step are not seen. Arrays on a GPU are read where they lie, and the answers stay there, but for the kinds, branches and places of the points found, for which one number for each step of each branch comes to the host, and for message. In a recording mojolearn.ops Session use bifurcation_point, which has gradients. Example: y' = p - y^2 from y = 1, p = 1 with direction=-1 goes to p = 0, where it turns: one 'fold' at y = 0, p = 0 with the coefficient -1, and n_unstable is 0 before it and 1 after.
+// IntegrateContinuation is integrate.continuation: Follow the solutions of dy/dt = f(y, args) as a parameter moves, and find the bifurcations on the way. kind says what is followed: 'equilibrium', the states where f is 0; 'periodic_orbit', the orbits that come back after a period, by shooting (one integration an orbit, with its derivatives); 'fold' or 'hopf', such a point itself in two parameters. By pseudo-arclength (method='arclength') a branch passes a fold, where the parameter turns back; method='natural' moves the parameter by ds a step and ends there. Each point is predicted along the tangent, or the line through the last two points (predictor='secant'), and corrected by Newton's method with fun's exact derivatives; the step is doubled after 3 corrections or fewer and halved after 6 or more or where they failed, between dsmin and dsmax. y0 of shape (B, n) or args of shape (B, k) follow B branches at once, each with steps of its own; the answers then have a leading axis B, but for the points found. Returns a dict. For each of the max_steps + 1 places of a branch, NaN past its length: y; parameter (and parameter2 for 'fold' and 'hopf', period for 'hopf' and 'periodic_orbit'); tangent, the unit direction of the branch in all its unknowns, the state, the period or frequency where there is one, and the parameters; eigenvalues_real and eigenvalues_imag, of the Jacobian, or of an orbit its Floquet multipliers, computed in float64 (with solver 'krylov' in float32); n_unstable, how many of them are past the axis, or outside the unit circle, by more than their own error and tol_stability, and n_undecided, how many are nearer than that and are called neither; both -1 past the length. An orbit's own multiplier, the 1 of its motion along itself, is told from the others by that direction and is in neither count. length and status say of each branch how many points it has and why it ended: 1 max_steps, 2 an end of the parameter, on which its last point stands, 3 the step fell below dsmin, 4 no solution was found at the start. With detect=True the points found between two of its points, of all branches together, P of them: point_kind, 'fold' (the parameter turns back), 'hopf' (a complex pair of eigenvalues crosses the axis), 'branch' (another branch crosses; of a periodic orbit too) or 'period_doubling' (a multiplier passes -1); point_branch and point_index, the branch and the place before it; point_y, point_parameter and point_period, where it is, to tol, a Hopf point's period 2 pi / w; point_normal_form, a fold's coefficient a = p.B(q, q) / 2 and a Hopf point's first Lyapunov coefficient, below 0 where the orbits that are born lie beyond it and are stable (Kuznetsov's formulas with |q| = 1 and p.q = 1), good to about 1e-7 of itself where fun holds constants that float32 rounds, since second and third derivatives are taken with the rounded ones; point_direction, (P, n + 1), the line to start from as tangent0: along the other branch at a 'branch' point, and at a 'hopf' and a 'period_doubling' point the state's first move, for kind 'periodic_orbit' with the period point_period, twice it after a doubling; point_found, 1 where the point was solved for and 0 where only its interval is known. Starting there, with args holding point_parameter, is how branches are switched. solver='krylov' follows one branch of a large state without a matrix, by products with the Jacobian, and answers the nev rightmost eigenvalues; it finds folds and Hopf points to tol_point along the branch, and no branch points, normal forms or directions, which message says. Where the eigenvalues of a point do not converge the branch is answered all the same: that point has NaN for them and -1 for its counts, no Hopf point is looked for beside it, and message says how many such points there are. Float64 but for the eigenvalues, the integrations of orbits and the solves of 'krylov'. Limits: an orbit's states, its period and the numbers of args are at most 127 together, as their derivatives in one another, m (m + 1) numbers, are one equation of at most 16384. Two bifurcations of one kind inside one step are not seen. Arrays on a GPU are read where they lie, and the answers stay there, but for the kinds, branches and places of the points found, for which one number for each step of each branch comes to the host, and for message. In a recording mojolearn.ops Session use bifurcation_point, which has gradients. Example: y' = p - y^2 from y = 1, p = 1 with direction=-1 goes to p = 0, where it turns: one 'fold' at y = 0, p = 0 with the coefficient -1, and n_unstable is 0 before it and 1 after.
 // Its arrays: y0 (F64); args (F64); period (F64, nil: not given); tangent0 (F64, nil: not given).
 // Its options: IntegrateContinuationFun, IntegrateContinuationParameter, IntegrateContinuationKind, IntegrateContinuationParameter2, IntegrateContinuationMethod, IntegrateContinuationPredictor, IntegrateContinuationDirection, IntegrateContinuationDs, IntegrateContinuationDsmin, IntegrateContinuationDsmax, IntegrateContinuationMaxSteps, IntegrateContinuationPMin, IntegrateContinuationPMax, IntegrateContinuationTol, IntegrateContinuationMaxCorrections, IntegrateContinuationDetect, IntegrateContinuationTolPoint, IntegrateContinuationTolStability, IntegrateContinuationSolver, IntegrateContinuationNev, IntegrateContinuationGmresRtol, IntegrateContinuationGmresRestart, IntegrateContinuationGmresMaxiter, IntegrateContinuationEigsNcv, IntegrateContinuationEigsMaxiter, IntegrateContinuationOdeMethod, IntegrateContinuationRtol, IntegrateContinuationAtol, IntegrateContinuationDevice.
 // It returns the function's outputs by name: y (data), parameter (data), parameter2 (data), period (data), tangent (data), eigenvalues_real (data), eigenvalues_imag (data), n_unstable (data), n_undecided (data), length (data), status (data), point_kind (data), point_branch (data), point_index (data), point_y (data), point_parameter (data), point_period (data), point_normal_form (data), point_direction (data), point_found (data), message (data).
@@ -159579,7 +160107,7 @@ func IntegrateContinuationTolPoint(v float64) Option { return With("tol_point", 
 // IntegrateContinuationTolPointNone sets tol_point to None.
 func IntegrateContinuationTolPointNone() Option { return With("tol_point", None()) }
 
-// IntegrateContinuationTolStability sets tol_stability: How near to the axis, or to the unit circle, an eigenvalue is undecided, 0 or more, beside its own error, which is added: tol (1 + |A|) for a point known to tol (an orbit's tol is at least 4 rtol), and n 2^-23 |A| for float32 eigenvalues of a matrix A of the norm |A|; with 'krylov', whose basis has m vectors, (m + 8 nev) 2^-23 |A|, |A| the mean size of a row. Default: 0.0.
+// IntegrateContinuationTolStability sets tol_stability: How near to the axis, or to the unit circle, an eigenvalue is undecided, 0 or more, beside its own error, which is added: tol (1 + |A|) for a point known to tol (an orbit's tol is at least 4 rtol), and n 2^-52 |A| for the float64 eigenvalues of a matrix A of the norm |A|; with 'krylov', whose basis has m vectors, (m + 8 nev) 2^-23 |A|, |A| the mean size of a row. Default: 0.0.
 func IntegrateContinuationTolStability(v float64) Option { return With("tol_stability", Float(v)) }
 
 // IntegrateContinuationSolver sets solver: How the corrections are solved: 'direct', an elimination of each branch's bordered matrix, all branches at once; or 'krylov', for one branch of equilibria of a large state, two solves by sparse.linalg.gmres with the Jacobian's products. One of 'direct', 'krylov'. Default: 'direct'.
@@ -159677,6 +160205,201 @@ func IntegrateBifurcationPointDevice(v string) Option { return With("device", St
 
 // IntegrateBifurcationPointDeviceNone sets device to None.
 func IntegrateBifurcationPointDeviceNone() Option { return With("device", None()) }
+
+// IntegrateInvariantDrift is integrate.invariant_drift: What quantities that should not change do along a solution: their values at every saved time, how far each has moved from its first value, and that over the quantity's own size. It reads the states a solver answered and no solver, so an integration that asks nothing pays nothing, and it serves every one: the energy of mechanics.solve_hamiltonian (quantity is its hamiltonian, args its args), the sums that a reaction network keeps (weights=kinetics.network_structure(..).conservation_laws), what an equation system conserves (the program EquationModel.to_program('conserved')), what two coupled solvers hand one another, and with grid_axes the mass, the momentum or the energy of a field. The values are sums in float64, whatever the solve's precision, so what is seen is the solution's own drift. scale is a quantity's size: the largest, over the times, of the sum of the magnitudes of what it adds up, its weighted numbers, a grid's cells or, of a program at one point, its value; so a momentum that is 0 because two parts cancel is measured by the parts. Times at which a quantity is not finite do not count for its scale. relative is drift / scale, and 0 where nothing moved, which is everywhere for a quantity that is 0 throughout. With tol a drift beyond that share of the size is refused, with the quantity, the time and the trajectory; a state that is no longer finite is beyond every tol, and without tol gives NaN. How much drift is to be expected is the method's: a symplectic one keeps the energy's error bounded, of the step's order, and a linear quantity is kept by every Runge-Kutta and multistep method to rounding. Every answer but the names is differentiable in y, args and weights in a recording Session; max_drift and scale are the number of one time, the first at which it is the largest, and carry its derivative. Example: for y = [[1, 2], [1.5, 1.25]], t = [0, 1] and weights = [1, 1] the values are [[3], [2.75]], drift [[0], [-0.25]] and scale [3].
+// Its arrays: t (F64); y (F64); args (F64, nil: not given); weights (F64, nil: not given).
+// Its options: IntegrateInvariantDriftQuantity, IntegrateInvariantDriftNames, IntegrateInvariantDriftTol, IntegrateInvariantDriftTimeAxis, IntegrateInvariantDriftGridAxes, IntegrateInvariantDriftCell, IntegrateInvariantDriftDevice.
+// It returns the function's outputs by name: values (data), drift (data), relative (data), max_drift (data), scale (data), names (data).
+//
+// Arrays:
+//   - t: The times of y, (times,), in any order; the first one is what the drift is measured from.
+//     Read on the host.
+//   - y: The states at the times, (.., times, n), as mechanics.solve_hamiltonian answers them,
+//     every axis before the times a batch of trajectories; time_axis says where the times stand
+//     elsewhere. With grid_axes the grid's axes follow, (.., times, n, ny, nx). One axis alone,
+//     (times,), is one number a time.
+//   - args: Numbers for quantity's inputs after t and the state, in their order: (count,), or a row
+//     for each trajectory, (.., count).
+//   - weights: Linear quantities in the place of a program: a row for each, a column for each
+//     number of a state, (quantities, n) or (n,), as kinetics.network_structure answers its
+//     conservation_laws.
+//
+// Outputs:
+//   - values: Each quantity at each time, (.., times, quantities).
+//   - drift: values less those of the first time, of their shape.
+//   - relative: drift over scale, of their shape.
+//   - max_drift: The largest magnitude of each quantity's drift, (.., quantities).
+//   - scale: Each quantity's size, (.., quantities).
+//   - names: The quantities' names, (quantities,).
+func IntegrateInvariantDrift(t Array, y Array, args Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateInvariantDrift.call([]fnArray{{"t", t, rankAsGiven}, {"y", y, rankAsGiven}, {"args", args, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// IntegrateInvariantDriftQuantity sets quantity: The quantities: a UserObjective whose program takes t (one value), the numbers of one state, in one input or several, and args' numbers, and answers a number for each quantity. An energy given to mechanics.solve_hamiltonian is one as it stands, and so is the program 'conserved' of integrate.EquationModel. None: weights, or without them each number of the state is a quantity. Default: None.
+func IntegrateInvariantDriftQuantity(v Estimator) Option { return With("quantity", Nested(v)) }
+
+// IntegrateInvariantDriftQuantityNone sets quantity to None.
+func IntegrateInvariantDriftQuantityNone() Option { return With("quantity", None()) }
+
+// IntegrateInvariantDriftNames sets names: A name for each quantity, which a refusal says; None: 'q0', 'q1', . Default: None.
+func IntegrateInvariantDriftNames(v ...string) Option { return With("names", Texts(v...)) }
+
+// IntegrateInvariantDriftNamesNone sets names to None.
+func IntegrateInvariantDriftNamesNone() Option { return With("names", None()) }
+
+// IntegrateInvariantDriftTol sets tol: The largest drift allowed, a share of the quantity's size, from 0 on: one beyond it raises ValueError. None allows any. Default: None.
+func IntegrateInvariantDriftTol(v float64) Option { return With("tol", Float(v)) }
+
+// IntegrateInvariantDriftTolNone sets tol to None.
+func IntegrateInvariantDriftTolNone() Option { return With("tol", None()) }
+
+// IntegrateInvariantDriftTimeAxis sets time_axis: Where y's times stand. None: before the states' numbers. -1: behind them, (.., n, times), as integrate.solve_ivp, dae.solve_dae and coupling.solve_coupled answer y. 0: first, (times, .., n), as sde.sdeint and kinetics.simulate_network answer paths. Default: None.
+func IntegrateInvariantDriftTimeAxis(v int64) Option { return With("time_axis", Int(v)) }
+
+// IntegrateInvariantDriftTimeAxisNone sets time_axis to None.
+func IntegrateInvariantDriftTimeAxisNone() Option { return With("time_axis", None()) }
+
+// IntegrateInvariantDriftGridAxes sets grid_axes: How many of y's last axes are a grid. What quantity, weights or a number of the state says at a cell is then a density, and the quantity its sum over every cell times cell: a mass, a momentum, an energy of a field. Default: 0.
+func IntegrateInvariantDriftGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// IntegrateInvariantDriftCell sets cell: The length, area or volume of one cell of the grid, above 0. Default: 1.0.
+func IntegrateInvariantDriftCell(v float64) Option { return With("cell", Float(v)) }
+
+// IntegrateInvariantDriftDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateInvariantDriftDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateInvariantDriftDeviceNone sets device to None.
+func IntegrateInvariantDriftDeviceNone() Option { return With("device", None()) }
+
+// IntegrateInvariantDriftVjp is integrate.invariant_drift_vjp: The gradient of a number in the states, args and weights, given its gradient in one answer of invariant_drift, which `of` names: its vector-Jacobian product, float64, one reverse sweep of the program for each quantity of a point. The arguments are invariant_drift's with grad, of the shape of that answer. A largest number over the times, as max_drift and scale are and as relative is divided by, has the derivative of the first time at which it stands; the magnitude of a term that is 0 has the derivative 0. Returns (grad_y, grad_args, grad_weights), each of its argument's shape, one that the trajectories share with the sum over them; grad_args is absent without args and grad_weights without weights. Example: for weights = [2, 3], y of one time [[1, 1]] and grad [[1]], grad_y is [[2, 3]] and grad_weights [1, 1].
+// Its arrays: t (F64); y (F64); grad (F64); args (F64, nil: not given); weights (F64, nil: not given).
+// Its options: IntegrateInvariantDriftVjpQuantity, IntegrateInvariantDriftVjpOf, IntegrateInvariantDriftVjpTimeAxis, IntegrateInvariantDriftVjpGridAxes, IntegrateInvariantDriftVjpCell, IntegrateInvariantDriftVjpDevice.
+// It returns the function's outputs by name: grad_y (data), grad_args (data), grad_weights (data).
+//
+// Arrays:
+//   - t: The times of y, (times,), in any order; the first one is what the drift is measured from.
+//     Read on the host.
+//   - y: The states at the times, (.., times, n), as mechanics.solve_hamiltonian answers them,
+//     every axis before the times a batch of trajectories; time_axis says where the times stand
+//     elsewhere. With grid_axes the grid's axes follow, (.., times, n, ny, nx). One axis alone,
+//     (times,), is one number a time.
+//   - grad: The gradient in the answer that `of` names: (.., times, quantities) of values, drift
+//     and relative, (.., quantities) of max_drift and scale.
+//   - args: Numbers for quantity's inputs after t and the state, in their order: (count,), or a row
+//     for each trajectory, (.., count).
+//   - weights: Linear quantities in the place of a program: a row for each, a column for each
+//     number of a state, (quantities, n) or (n,), as kinetics.network_structure answers its
+//     conservation_laws.
+//
+// Outputs:
+//   - grad_y: The gradient in y, of its shape.
+//   - grad_args: With args: the gradient in them, of their shape.
+//   - grad_weights: With weights: the gradient in them, of their shape.
+func IntegrateInvariantDriftVjp(t Array, y Array, grad Array, args Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateInvariantDriftVjp.call([]fnArray{{"t", t, rankAsGiven}, {"y", y, rankAsGiven}, {"grad", grad, rankAsGiven}, {"args", args, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// IntegrateInvariantDriftVjpQuantity sets quantity: The quantities: a UserObjective whose program takes t (one value), the numbers of one state, in one input or several, and args' numbers, and answers a number for each quantity. An energy given to mechanics.solve_hamiltonian is one as it stands, and so is the program 'conserved' of integrate.EquationModel. None: weights, or without them each number of the state is a quantity. Default: None.
+func IntegrateInvariantDriftVjpQuantity(v Estimator) Option { return With("quantity", Nested(v)) }
+
+// IntegrateInvariantDriftVjpQuantityNone sets quantity to None.
+func IntegrateInvariantDriftVjpQuantityNone() Option { return With("quantity", None()) }
+
+// IntegrateInvariantDriftVjpOf sets of: The answer of invariant_drift that grad is the gradient in: 'values', 'drift', 'relative', 'max_drift' or 'scale'. One of 'values', 'drift', 'relative', 'max_drift', 'scale'. Default: 'values'.
+func IntegrateInvariantDriftVjpOf(v string) Option { return With("of", Str(v)) }
+
+// IntegrateInvariantDriftVjpTimeAxis sets time_axis: Where y's times stand. None: before the states' numbers. -1: behind them, (.., n, times), as integrate.solve_ivp, dae.solve_dae and coupling.solve_coupled answer y. 0: first, (times, .., n), as sde.sdeint and kinetics.simulate_network answer paths. Default: None.
+func IntegrateInvariantDriftVjpTimeAxis(v int64) Option { return With("time_axis", Int(v)) }
+
+// IntegrateInvariantDriftVjpTimeAxisNone sets time_axis to None.
+func IntegrateInvariantDriftVjpTimeAxisNone() Option { return With("time_axis", None()) }
+
+// IntegrateInvariantDriftVjpGridAxes sets grid_axes: How many of y's last axes are a grid. What quantity, weights or a number of the state says at a cell is then a density, and the quantity its sum over every cell times cell: a mass, a momentum, an energy of a field. Default: 0.
+func IntegrateInvariantDriftVjpGridAxes(v int64) Option { return With("grid_axes", Int(v)) }
+
+// IntegrateInvariantDriftVjpCell sets cell: The length, area or volume of one cell of the grid, above 0. Default: 1.0.
+func IntegrateInvariantDriftVjpCell(v float64) Option { return With("cell", Float(v)) }
+
+// IntegrateInvariantDriftVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateInvariantDriftVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateInvariantDriftVjpDeviceNone sets device to None.
+func IntegrateInvariantDriftVjpDeviceNone() Option { return With("device", None()) }
+
+// IntegrateSystemFitVjp is integrate.system_fit_vjp: The gradient, in the observations y and their errors sigma, of a number whose gradient in the values that system_fit ended at is grad: what a recorded system_fit gives in a mojolearn.ops Session, for a program that writes its own backward. Give the arguments of the fit, and its values. It is the derivative of the solution of the fit, by the implicit function theorem at it, with the exact second derivative of its cost, the residuals that are left included; a number that a bound holds stays there, and ValueError says where a bound is met without being pressed, or where the observations do not determine the numbers. Returns grad_y, of y's shape, 0 where there was no observation, and with sigma grad_sigma, of its shape. The observations are read on the host. Example: of the mean of two observations of a constant, 1 and 3, fitted as the start of D(x) == 0, grad_y is half of grad at each.
+// Its arrays: model (U32); t (F64); y (F32); values (F64); grad (F64); lower (F64, nil: not given); upper (F64, nil: not given); fixedValues (F64, nil: not given); sigma (F32, nil: not given).
+// Its options: IntegrateSystemFitVjpObserved, IntegrateSystemFitVjpFree, IntegrateSystemFitVjpFixed, IntegrateSystemFitVjpT0, IntegrateSystemFitVjpEstimator, IntegrateSystemFitVjpMethod, IntegrateSystemFitVjpRtol, IntegrateSystemFitVjpAtol, IntegrateSystemFitVjpDevice.
+// It returns the function's outputs by name: grad_y (data), grad_sigma (data).
+//
+// Arrays:
+//   - model: The compiled system, as system_compile answers it. It is read on the host.
+//   - t: The times of the observations, (m,), ascending, none before t0. Read on the host.
+//   - y: The observations, (rows, m), a row for each entry of observed and a column for each time,
+//     in the row's unit, NaN where there is none; of one row (m,) too. Read on the host, where the
+//     program of the residuals is written with them.
+//   - values: The numbers the fit ended at, as it answered them: in their declared units, whatever
+//     unit stands behind a name of free. Read on the host.
+//   - grad: The gradient in each of values, (p,).
+//   - lower: Their lower bounds, one each in their order and in their entries' units; NaN, or None
+//     for all: the bound that was declared. Read on the host.
+//   - upper: Their upper bounds, likewise. Read on the host.
+//   - fixed_values: What the numbers named in fixed are held at, one each in their order and in
+//     their entries' units. Read on the host.
+//   - sigma: The standard deviation of the observations' errors, above 0, in the rows' units: one
+//     number, one for each row, (rows,), or one for each observation, of y's shape. None: 1. Read
+//     on the host.
+//
+// Outputs:
+//   - grad_y: The gradient in y, of its shape.
+//   - grad_sigma: With sigma: the gradient in it, of its shape.
+func IntegrateSystemFitVjp(model Array, t Array, y Array, values Array, grad Array, lower Array, upper Array, fixedValues Array, sigma Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateSystemFitVjp.call([]fnArray{{"model", model, rankAsGiven}, {"t", t, rankAsGiven}, {"y", y, rankAsGiven}, {"values", values, rankAsGiven}, {"grad", grad, rankAsGiven}, {"lower", lower, rankAsGiven}, {"upper", upper, rankAsGiven}, {"fixed_values", fixedValues, rankAsGiven}, {"sigma", sigma, rankAsGiven}}, opts)
+}
+
+// IntegrateSystemFitVjpObserved sets observed: What the rows of y are: the name of a state or of an observed variable, or an expression of the system's names, 'k * x'; a unit in brackets behind it, 'x [mm]', is the row's, else it is the declared one, and of an expression the SI's. None: the states, in the order of names('states'). Default: None.
+func IntegrateSystemFitVjpObserved(v ...string) Option { return With("observed", Texts(v...)) }
+
+// IntegrateSystemFitVjpObservedNone sets observed to None.
+func IntegrateSystemFitVjpObservedNone() Option { return With("observed", None()) }
+
+// IntegrateSystemFitVjpFree sets free: The numbers that are estimated, by name: a parameter, or a state for its value at the start. A unit in brackets, 'k [kN/m]', is that of the numbers given for it here; it must have the dimension of the declared one. None: every parameter that fixed does not name; the starts are then held. Default: None.
+func IntegrateSystemFitVjpFree(v ...string) Option { return With("free", Texts(v...)) }
+
+// IntegrateSystemFitVjpFreeNone sets free to None.
+func IntegrateSystemFitVjpFreeNone() Option { return With("free", None()) }
+
+// IntegrateSystemFitVjpFixed sets fixed: Parameters, and states for their values at the start, that are held at fixed_values in the place of what was declared; a unit in brackets as in free. Every other number that is not free is held at its declared value. Default: None.
+func IntegrateSystemFitVjpFixed(v ...string) Option { return With("fixed", Texts(v...)) }
+
+// IntegrateSystemFitVjpFixedNone sets fixed to None.
+func IntegrateSystemFitVjpFixedNone() Option { return With("fixed", None()) }
+
+// IntegrateSystemFitVjpT0 sets t0: The time of the start, at which the states have their starting values; the first time of t, or before it. Default: 0.0.
+func IntegrateSystemFitVjpT0(v float64) Option { return With("t0", Float(v)) }
+
+// IntegrateSystemFitVjpEstimator sets estimator: The fit's: whose second derivatives are taken, integrate.multiple_shooting's or those of the program that optimize.least_squares was given. One of 'multiple_shooting', 'least_squares'. Default: None.
+func IntegrateSystemFitVjpEstimator(v string) Option { return With("estimator", Str(v)) }
+
+// IntegrateSystemFitVjpEstimatorNone sets estimator to None.
+func IntegrateSystemFitVjpEstimatorNone() Option { return With("estimator", None()) }
+
+// IntegrateSystemFitVjpMethod sets method: How the equations are integrated: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', of a system that keeps algebraic equations solve_dae's 'Radau' or 'BDF'. None: 'RK45', or 'Radau' of such a system. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'. Default: None.
+func IntegrateSystemFitVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateSystemFitVjpMethodNone sets method to None.
+func IntegrateSystemFitVjpMethodNone() Option { return With("method", None()) }
+
+// IntegrateSystemFitVjpRtol sets rtol: The relative tolerance of an integration's step; at least 1.2e-5. Default: 0.0001.
+func IntegrateSystemFitVjpRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateSystemFitVjpAtol sets atol: The absolute tolerance, in the states' SI units, not negative. Default: 1e-06.
+func IntegrateSystemFitVjpAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateSystemFitVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateSystemFitVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateSystemFitVjpDeviceNone sets device to None.
+func IntegrateSystemFitVjpDeviceNone() Option { return With("device", None()) }
 
 // StatsAlphaFrozen is the frozen form of stats.alpha (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.alpha wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsAlphaFrozen struct {
@@ -175551,7 +176274,7 @@ func NewCausalCausalForestDML(opts ...Option) (CausalCausalForestDML, error) {
 
 var objInterpolateCubicSpline = &objectRow{name: "cde.CubicSpline", makes: "cde.CubicSpline", fit: fnCdeCubicPath, fitArrays: []heldArray{{"coeffs", rankAsGiven, false}, {"t", rankAsGiven, false}}, fitValues: []string{"dtype", "device"}, keeps: []string{"X", "grid_points"}, takes: []string{"dtype", "device"}, holds: []string{"dtype", "device"}, defaults: []objectRule{{"interpolation", Str("cubic"), "", ""}}}
 
-// CdeCubicSplineDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword. One of 'float32', 'float64'. Default: None.
+// CdeCubicSplineDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
 func CdeCubicSplineDtype(v string) Option { return With("dtype", Str(v)) }
 
 // CdeCubicSplineDtypeNone sets dtype to None.
@@ -175571,7 +176294,7 @@ func NewCdeCubicSpline(coeffsArg Array, tArg Array, opts ...Option) (CdeCubicSpl
 
 var objCdeLinearInterpolation = &objectRow{name: "cde.LinearInterpolation", makes: "cde.LinearInterpolation", fit: fnCdeLinearPath, fitArrays: []heldArray{{"coeffs", rankAsGiven, false}, {"t", rankAsGiven, false}}, fitValues: []string{"dtype", "device"}, keeps: []string{"X", "grid_points"}, takes: []string{"dtype", "device"}, holds: []string{"dtype", "device"}, defaults: []objectRule{{"interpolation", Str("linear"), "", ""}}}
 
-// CdeLinearInterpolationDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device and no gradient in a recording Session. This library's own keyword. One of 'float32', 'float64'. Default: None.
+// CdeLinearInterpolationDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
 func CdeLinearInterpolationDtype(v string) Option { return With("dtype", Str(v)) }
 
 // CdeLinearInterpolationDtypeNone sets dtype to None.
@@ -175589,7 +176312,7 @@ func NewCdeLinearInterpolation(coeffsArg Array, tArg Array, opts ...Option) (Cde
 	return CdeLinearInterpolation{h}, err
 }
 
-var objCdeNeuralCDE = &objectRow{name: "cde.NeuralCDE", makes: "cde.NeuralCDE", fit: fnCdeNeuralCdeInit, fitArrays: []heldArray{}, fitValues: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "random_state", "device"}, keeps: []string{"weights", "losses"}, takes: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "random_state", "device"}, holds: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "device"}}
+var objCdeNeuralCDE = &objectRow{name: "cde.NeuralCDE", makes: "cde.NeuralCDE", fit: fnCdeNeuralCdeInit, fitArrays: []heldArray{}, fitValues: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "random_state", "dtype", "device"}, keeps: []string{"weights", "losses"}, takes: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "random_state", "dtype", "device"}, holds: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "dtype", "device"}}
 
 // CdeNeuralCDEInputChannels sets input_channels: The channels of the paths, the times' channel among them. Required.
 func CdeNeuralCDEInputChannels(v int64) Option { return With("input_channels", Int(v)) }
@@ -175636,13 +176359,19 @@ func CdeNeuralCDEWeightDecay(v float64) Option { return With("weight_decay", Flo
 // CdeNeuralCDERandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the first weights. None is the fixed seed 0: the same call gives the same weights on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func CdeNeuralCDERandomState(v Value) Option { return With("random_state", v) }
 
+// CdeNeuralCDEDtype sets dtype: The precision the answer is computed and given in: None is 'float32'; 'float64', torchcde's for float64 tensors, gives the same bits on every device. This library's own keyword. One of 'float32', 'float64'. Default: None.
+func CdeNeuralCDEDtype(v string) Option { return With("dtype", Str(v)) }
+
+// CdeNeuralCDEDtypeNone sets dtype to None.
+func CdeNeuralCDEDtypeNone() Option { return With("dtype", None()) }
+
 // CdeNeuralCDEDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func CdeNeuralCDEDevice(v string) Option { return With("device", Str(v)) }
 
 // CdeNeuralCDEDeviceNone sets device to None.
 func CdeNeuralCDEDeviceNone() Option { return With("device", None()) }
 
-// NewCdeNeuralCDE is cde.NeuralCDE: A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are. Its options: CdeNeuralCDEInputChannels, CdeNeuralCDEHiddenChannels, CdeNeuralCDEOutputChannels, CdeNeuralCDEHiddenWidth, CdeNeuralCDEInterpolation, CdeNeuralCDEMethod, CdeNeuralCDEStepSize, CdeNeuralCDELoss, CdeNeuralCDEEpochs, CdeNeuralCDEBatchSize, CdeNeuralCDELearningRate, CdeNeuralCDEWeightDecay, CdeNeuralCDERandomState, CdeNeuralCDEDevice.
+// NewCdeNeuralCDE is cde.NeuralCDE: A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are. With dtype='float64' the weights, the fit and the answers are float64. Its options: CdeNeuralCDEInputChannels, CdeNeuralCDEHiddenChannels, CdeNeuralCDEOutputChannels, CdeNeuralCDEHiddenWidth, CdeNeuralCDEInterpolation, CdeNeuralCDEMethod, CdeNeuralCDEStepSize, CdeNeuralCDELoss, CdeNeuralCDEEpochs, CdeNeuralCDEBatchSize, CdeNeuralCDELearningRate, CdeNeuralCDEWeightDecay, CdeNeuralCDERandomState, CdeNeuralCDEDtype, CdeNeuralCDEDevice.
 func NewCdeNeuralCDE(opts ...Option) (CdeNeuralCDE, error) {
 	h, err := newHeldFit(objCdeNeuralCDE, map[string][]Array{}, opts)
 	return CdeNeuralCDE{h}, err
@@ -175738,9 +176467,9 @@ func NewControlMPC(uInitArg Array, argsArg Array, uLowerArg Array, uUpperArg Arr
 	return ControlMPC{h}, err
 }
 
-var objDmdDMD = &objectRow{name: "dmd.DMD", makes: "dmd.DMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "device"}}
+var objDmdDMD = &objectRow{name: "dmd.DMD", makes: "dmd.DMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "dtype", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "dtype", "device"}}
 
-// DmdDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -175775,21 +176504,27 @@ func DmdDMDT0(v float64) Option { return With("t0", Float(v)) }
 // DmdDMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdDMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdDMDDtypeNone sets dtype to None.
+func DmdDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdDMDDeviceNone sets device to None.
 func DmdDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdDMD is dmd.DMD: Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]. Its options: DmdDMDSvdRank, DmdDMDTlsqRank, DmdDMDExact, DmdDMDOpt, DmdDMDRescaleMode, DmdDMDForwardBackward, DmdDMDSortedEigs, DmdDMDTikhonovRegularization, DmdDMDT0, DmdDMDDt, DmdDMDDevice.
+// NewDmdDMD is dmd.DMD: Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]. Its options: DmdDMDSvdRank, DmdDMDTlsqRank, DmdDMDExact, DmdDMDOpt, DmdDMDRescaleMode, DmdDMDForwardBackward, DmdDMDSortedEigs, DmdDMDTikhonovRegularization, DmdDMDT0, DmdDMDDt, DmdDMDDtype, DmdDMDDevice.
 func NewDmdDMD(opts ...Option) (DmdDMD, error) {
 	h, err := newHeldFit(objDmdDMD, map[string][]Array{}, opts)
 	return DmdDMD{h}, err
 }
 
-var objDmdFbDMD = &objectRow{name: "dmd.FbDMD", makes: "dmd.FbDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "device"}}
+var objDmdFbDMD = &objectRow{name: "dmd.FbDMD", makes: "dmd.FbDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "dtype", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "dtype", "device"}}
 
-// DmdFbDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdFbDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdFbDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdFbDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -175821,21 +176556,27 @@ func DmdFbDMDT0(v float64) Option { return With("t0", Float(v)) }
 // DmdFbDMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdFbDMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdFbDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdFbDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdFbDMDDtypeNone sets dtype to None.
+func DmdFbDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdFbDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdFbDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdFbDMDDeviceNone sets device to None.
 func DmdFbDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdFbDMD is dmd.FbDMD: Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]. Its options: DmdFbDMDSvdRank, DmdFbDMDTlsqRank, DmdFbDMDExact, DmdFbDMDOpt, DmdFbDMDRescaleMode, DmdFbDMDSortedEigs, DmdFbDMDTikhonovRegularization, DmdFbDMDT0, DmdFbDMDDt, DmdFbDMDDevice.
+// NewDmdFbDMD is dmd.FbDMD: Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]. Its options: DmdFbDMDSvdRank, DmdFbDMDTlsqRank, DmdFbDMDExact, DmdFbDMDOpt, DmdFbDMDRescaleMode, DmdFbDMDSortedEigs, DmdFbDMDTikhonovRegularization, DmdFbDMDT0, DmdFbDMDDt, DmdFbDMDDtype, DmdFbDMDDevice.
 func NewDmdFbDMD(opts ...Option) (DmdFbDMD, error) {
 	h, err := newHeldFit(objDmdFbDMD, map[string][]Array{}, opts)
 	return DmdFbDMD{h}, err
 }
 
-var objDmdHankelDMD = &objectRow{name: "dmd.HankelDMD", makes: "dmd.HankelDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "t0", "dt", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "t0", "dt", "device"}}
+var objDmdHankelDMD = &objectRow{name: "dmd.HankelDMD", makes: "dmd.HankelDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "t0", "dt", "dtype", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "t0", "dt", "dtype", "device"}}
 
-// DmdHankelDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdHankelDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdHankelDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdHankelDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -175880,21 +176621,27 @@ func DmdHankelDMDT0(v float64) Option { return With("t0", Float(v)) }
 // DmdHankelDMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdHankelDMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdHankelDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdHankelDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdHankelDMDDtypeNone sets dtype to None.
+func DmdHankelDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdHankelDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdHankelDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdHankelDMDDeviceNone sets device to None.
 func DmdHankelDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdHankelDMD is dmd.HankelDMD: Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]. Its options: DmdHankelDMDSvdRank, DmdHankelDMDTlsqRank, DmdHankelDMDExact, DmdHankelDMDOpt, DmdHankelDMDRescaleMode, DmdHankelDMDForwardBackward, DmdHankelDMDD, DmdHankelDMDSortedEigs, DmdHankelDMDReconstructionMethod, DmdHankelDMDTikhonovRegularization, DmdHankelDMDT0, DmdHankelDMDDt, DmdHankelDMDDevice.
+// NewDmdHankelDMD is dmd.HankelDMD: Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]. Its options: DmdHankelDMDSvdRank, DmdHankelDMDTlsqRank, DmdHankelDMDExact, DmdHankelDMDOpt, DmdHankelDMDRescaleMode, DmdHankelDMDForwardBackward, DmdHankelDMDD, DmdHankelDMDSortedEigs, DmdHankelDMDReconstructionMethod, DmdHankelDMDTikhonovRegularization, DmdHankelDMDT0, DmdHankelDMDDt, DmdHankelDMDDtype, DmdHankelDMDDevice.
 func NewDmdHankelDMD(opts ...Option) (DmdHankelDMD, error) {
 	h, err := newHeldFit(objDmdHankelDMD, map[string][]Array{}, opts)
 	return DmdHankelDMD{h}, err
 }
 
-var objDmdHODMD = &objectRow{name: "dmd.HODMD", makes: "dmd.HODMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "t0", "dt", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "t0", "dt", "device"}}
+var objDmdHODMD = &objectRow{name: "dmd.HODMD", makes: "dmd.HODMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "t0", "dt", "dtype", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "t0", "dt", "dtype", "device"}}
 
-// DmdHODMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdHODMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdHODMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdHODMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -175930,21 +176677,27 @@ func DmdHODMDT0(v float64) Option { return With("t0", Float(v)) }
 // DmdHODMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdHODMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdHODMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdHODMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdHODMDDtypeNone sets dtype to None.
+func DmdHODMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdHODMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdHODMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdHODMDDeviceNone sets device to None.
 func DmdHODMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdHODMD is dmd.HODMD: Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25. Its options: DmdHODMDSvdRank, DmdHODMDTlsqRank, DmdHODMDExact, DmdHODMDOpt, DmdHODMDRescaleMode, DmdHODMDForwardBackward, DmdHODMDD, DmdHODMDSortedEigs, DmdHODMDReconstructionMethod, DmdHODMDSvdRankExtra, DmdHODMDT0, DmdHODMDDt, DmdHODMDDevice.
+// NewDmdHODMD is dmd.HODMD: Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25. Its options: DmdHODMDSvdRank, DmdHODMDTlsqRank, DmdHODMDExact, DmdHODMDOpt, DmdHODMDRescaleMode, DmdHODMDForwardBackward, DmdHODMDD, DmdHODMDSortedEigs, DmdHODMDReconstructionMethod, DmdHODMDSvdRankExtra, DmdHODMDT0, DmdHODMDDt, DmdHODMDDtype, DmdHODMDDevice.
 func NewDmdHODMD(opts ...Option) (DmdHODMD, error) {
 	h, err := newHeldFit(objDmdHODMD, map[string][]Array{}, opts)
 	return DmdHODMD{h}, err
 }
 
-var objDmdCDMD = &objectRow{name: "dmd.CDMD", makes: "dmd.CDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "t0", "dt", "device"}, holds: []string{"svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "t0", "dt", "device"}}
+var objDmdCDMD = &objectRow{name: "dmd.CDMD", makes: "dmd.CDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "t0", "dt", "dtype", "device"}, holds: []string{"svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "t0", "dt", "dtype", "device"}}
 
-// DmdCDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdCDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdCDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdCDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -175982,19 +176735,25 @@ func DmdCDMDT0(v float64) Option { return With("t0", Float(v)) }
 // DmdCDMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdCDMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdCDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdCDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdCDMDDtypeNone sets dtype to None.
+func DmdCDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdCDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdCDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdCDMDDeviceNone sets device to None.
 func DmdCDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdCDMD is dmd.CDMD: Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Its options: DmdCDMDSvdRank, DmdCDMDTlsqRank, DmdCDMDCompressionMatrix, DmdCDMDOpt, DmdCDMDRescaleMode, DmdCDMDForwardBackward, DmdCDMDSortedEigs, DmdCDMDTikhonovRegularization, DmdCDMDSeed, DmdCDMDT0, DmdCDMDDt, DmdCDMDDevice.
+// NewDmdCDMD is dmd.CDMD: Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Its options: DmdCDMDSvdRank, DmdCDMDTlsqRank, DmdCDMDCompressionMatrix, DmdCDMDOpt, DmdCDMDRescaleMode, DmdCDMDForwardBackward, DmdCDMDSortedEigs, DmdCDMDTikhonovRegularization, DmdCDMDSeed, DmdCDMDT0, DmdCDMDDt, DmdCDMDDtype, DmdCDMDDevice.
 func NewDmdCDMD(opts ...Option) (DmdCDMD, error) {
 	h, err := newHeldFit(objDmdCDMD, map[string][]Array{}, opts)
 	return DmdCDMD{h}, err
 }
 
-var objDmdRDMD = &objectRow{name: "dmd.RDMD", makes: "dmd.RDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "t0", "dt", "device"}, holds: []string{"test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "t0", "dt", "device"}}
+var objDmdRDMD = &objectRow{name: "dmd.RDMD", makes: "dmd.RDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "t0", "dt", "dtype", "device"}, holds: []string{"test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "t0", "dt", "dtype", "device"}}
 
 // DmdRDMDTestMatrix sets test_matrix (array|list|None: give a Value, such as Int, Float, Str, Dict or None): The matrix that the snapshots are multiplied by, (N, L), a row for each snapshot, in the place of the random one of svd_rank + oversampling columns; seed and oversampling are not read then. Default: None.
 func DmdRDMDTestMatrix(v Value) Option { return With("test_matrix", v) }
@@ -176008,7 +176767,7 @@ func DmdRDMDOversampling(v int64) Option { return With("oversampling", Int(v)) }
 // DmdRDMDPowerIters sets power_iters: The power iterations that sharpen the sketch. Default: 2.
 func DmdRDMDPowerIters(v int64) Option { return With("power_iters", Int(v)) }
 
-// DmdRDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdRDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdRDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdRDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -176043,21 +176802,27 @@ func DmdRDMDT0(v float64) Option { return With("t0", Float(v)) }
 // DmdRDMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdRDMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdRDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdRDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdRDMDDtypeNone sets dtype to None.
+func DmdRDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdRDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdRDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdRDMDDeviceNone sets device to None.
 func DmdRDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdRDMD is dmd.RDMD: Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Its options: DmdRDMDTestMatrix, DmdRDMDSeed, DmdRDMDOversampling, DmdRDMDPowerIters, DmdRDMDSvdRank, DmdRDMDTlsqRank, DmdRDMDOpt, DmdRDMDRescaleMode, DmdRDMDForwardBackward, DmdRDMDSortedEigs, DmdRDMDTikhonovRegularization, DmdRDMDExact, DmdRDMDT0, DmdRDMDDt, DmdRDMDDevice.
+// NewDmdRDMD is dmd.RDMD: Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Its options: DmdRDMDTestMatrix, DmdRDMDSeed, DmdRDMDOversampling, DmdRDMDPowerIters, DmdRDMDSvdRank, DmdRDMDTlsqRank, DmdRDMDOpt, DmdRDMDRescaleMode, DmdRDMDForwardBackward, DmdRDMDSortedEigs, DmdRDMDTikhonovRegularization, DmdRDMDExact, DmdRDMDT0, DmdRDMDDt, DmdRDMDDtype, DmdRDMDDevice.
 func NewDmdRDMD(opts ...Option) (DmdRDMD, error) {
 	h, err := newHeldFit(objDmdRDMD, map[string][]Array{}, opts)
 	return DmdRDMD{h}, err
 }
 
-var objDmdSpDMD = &objectRow{name: "dmd.SpDMD", makes: "dmd.SpDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "t0", "dt", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "t0", "dt", "device"}}
+var objDmdSpDMD = &objectRow{name: "dmd.SpDMD", makes: "dmd.SpDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "t0", "dt", "dtype", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "t0", "dt", "dtype", "device"}}
 
-// DmdSpDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdSpDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdSpDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdSpDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -176113,24 +176878,30 @@ func DmdSpDMDT0(v float64) Option { return With("t0", Float(v)) }
 // DmdSpDMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdSpDMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdSpDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdSpDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdSpDMDDtypeNone sets dtype to None.
+func DmdSpDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdSpDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdSpDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdSpDMDDeviceNone sets device to None.
 func DmdSpDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdSpDMD is dmd.SpDMD: Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0. Its options: DmdSpDMDSvdRank, DmdSpDMDTlsqRank, DmdSpDMDExact, DmdSpDMDOpt, DmdSpDMDRescaleMode, DmdSpDMDForwardBackward, DmdSpDMDSortedEigs, DmdSpDMDAbsTolerance, DmdSpDMDRelTolerance, DmdSpDMDMaxIterations, DmdSpDMDRho, DmdSpDMDGamma, DmdSpDMDVerbose, DmdSpDMDEnforceZero, DmdSpDMDReleaseMemory, DmdSpDMDZeroAbsoluteTolerance, DmdSpDMDT0, DmdSpDMDDt, DmdSpDMDDevice.
+// NewDmdSpDMD is dmd.SpDMD: Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0. Its options: DmdSpDMDSvdRank, DmdSpDMDTlsqRank, DmdSpDMDExact, DmdSpDMDOpt, DmdSpDMDRescaleMode, DmdSpDMDForwardBackward, DmdSpDMDSortedEigs, DmdSpDMDAbsTolerance, DmdSpDMDRelTolerance, DmdSpDMDMaxIterations, DmdSpDMDRho, DmdSpDMDGamma, DmdSpDMDVerbose, DmdSpDMDEnforceZero, DmdSpDMDReleaseMemory, DmdSpDMDZeroAbsoluteTolerance, DmdSpDMDT0, DmdSpDMDDt, DmdSpDMDDtype, DmdSpDMDDevice.
 func NewDmdSpDMD(opts ...Option) (DmdSpDMD, error) {
 	h, err := newHeldFit(objDmdSpDMD, map[string][]Array{}, opts)
 	return DmdSpDMD{h}, err
 }
 
-var objDmdOptDMD = &objectRow{name: "dmd.OptDMD", makes: "dmd.OptDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"factorization", "svd_rank", "tlsq_rank", "opt", "t0", "dt", "device"}, holds: []string{"factorization", "svd_rank", "tlsq_rank", "opt", "t0", "dt", "device"}}
+var objDmdOptDMD = &objectRow{name: "dmd.OptDMD", makes: "dmd.OptDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"factorization", "svd_rank", "tlsq_rank", "opt", "t0", "dt", "dtype", "device"}, holds: []string{"factorization", "svd_rank", "tlsq_rank", "opt", "t0", "dt", "dtype", "device"}}
 
 // DmdOptDMDFactorization sets factorization: 'evd' only: the modes are the operator's eigenvectors. Default: 'evd'.
 func DmdOptDMDFactorization(v string) Option { return With("factorization", Str(v)) }
 
-// DmdOptDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdOptDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdOptDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdOptDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -176145,21 +176916,27 @@ func DmdOptDMDT0(v float64) Option { return With("t0", Float(v)) }
 // DmdOptDMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdOptDMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdOptDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdOptDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdOptDMDDtypeNone sets dtype to None.
+func DmdOptDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdOptDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdOptDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdOptDMDDeviceNone sets device to None.
 func DmdOptDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdOptDMD is dmd.OptDMD: Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]. Its options: DmdOptDMDFactorization, DmdOptDMDSvdRank, DmdOptDMDTlsqRank, DmdOptDMDOpt, DmdOptDMDT0, DmdOptDMDDt, DmdOptDMDDevice.
+// NewDmdOptDMD is dmd.OptDMD: Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]. Its options: DmdOptDMDFactorization, DmdOptDMDSvdRank, DmdOptDMDTlsqRank, DmdOptDMDOpt, DmdOptDMDT0, DmdOptDMDDt, DmdOptDMDDtype, DmdOptDMDDevice.
 func NewDmdOptDMD(opts ...Option) (DmdOptDMD, error) {
 	h, err := newHeldFit(objDmdOptDMD, map[string][]Array{}, opts)
 	return DmdOptDMD{h}, err
 }
 
-var objDmdDMDc = &objectRow{name: "dmd.DMDc", makes: "dmd.DMDc", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "B", "control_input", "start"}, takes: []string{"svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dt", "device"}, holds: []string{"svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dt", "device"}}
+var objDmdDMDc = &objectRow{name: "dmd.DMDc", makes: "dmd.DMDc", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "B", "control_input", "start"}, takes: []string{"svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dt", "dtype", "device"}, holds: []string{"svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dt", "dtype", "device"}}
 
-// DmdDMDcSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdDMDcSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdDMDcSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdDMDcTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -176177,21 +176954,27 @@ func DmdDMDcLag(v int64) Option { return With("lag", Int(v)) }
 // DmdDMDcDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdDMDcDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdDMDcDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdDMDcDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdDMDcDtypeNone sets dtype to None.
+func DmdDMDcDtypeNone() Option { return With("dtype", None()) }
+
 // DmdDMDcDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdDMDcDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdDMDcDeviceNone sets device to None.
 func DmdDMDcDeviceNone() Option { return With("device", None()) }
 
-// NewDmdDMDc is dmd.DMDc: Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]. Its options: DmdDMDcSvdRank, DmdDMDcTlsqRank, DmdDMDcOpt, DmdDMDcSvdRankOmega, DmdDMDcLag, DmdDMDcDt, DmdDMDcDevice.
+// NewDmdDMDc is dmd.DMDc: Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]. Its options: DmdDMDcSvdRank, DmdDMDcTlsqRank, DmdDMDcOpt, DmdDMDcSvdRankOmega, DmdDMDcLag, DmdDMDcDt, DmdDMDcDtype, DmdDMDcDevice.
 func NewDmdDMDc(opts ...Option) (DmdDMDc, error) {
 	h, err := newHeldFit(objDmdDMDc, map[string][]Array{}, opts)
 	return DmdDMDc{h}, err
 }
 
-var objDmdMrDMD = &objectRow{name: "dmd.MrDMD", makes: "dmd.MrDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "levels", "windows", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dt", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dt", "device"}}
+var objDmdMrDMD = &objectRow{name: "dmd.MrDMD", makes: "dmd.MrDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "levels", "windows", "n_samples"}, numbers: []string{"n_samples"}, takes: []string{"svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dt", "dtype", "device"}, holds: []string{"svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dt", "dtype", "device"}}
 
-// DmdMrDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdMrDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdMrDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdMrDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
@@ -176212,21 +176995,27 @@ func DmdMrDMDMaxCycles(v int64) Option { return With("max_cycles", Int(v)) }
 // DmdMrDMDDt sets dt: The time between two snapshots. Default: 1.0.
 func DmdMrDMDDt(v float64) Option { return With("dt", Float(v)) }
 
+// DmdMrDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdMrDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdMrDMDDtypeNone sets dtype to None.
+func DmdMrDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdMrDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdMrDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdMrDMDDeviceNone sets device to None.
 func DmdMrDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdMrDMD is dmd.MrDMD: Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]. Its options: DmdMrDMDSvdRank, DmdMrDMDTlsqRank, DmdMrDMDExact, DmdMrDMDOpt, DmdMrDMDMaxLevel, DmdMrDMDMaxCycles, DmdMrDMDDt, DmdMrDMDDevice.
+// NewDmdMrDMD is dmd.MrDMD: Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]. Its options: DmdMrDMDSvdRank, DmdMrDMDTlsqRank, DmdMrDMDExact, DmdMrDMDOpt, DmdMrDMDMaxLevel, DmdMrDMDMaxCycles, DmdMrDMDDt, DmdMrDMDDtype, DmdMrDMDDevice.
 func NewDmdMrDMD(opts ...Option) (DmdMrDMD, error) {
 	h, err := newHeldFit(objDmdMrDMD, map[string][]Array{}, opts)
 	return DmdMrDMD{h}, err
 }
 
-var objDmdBOPDMD = &objectRow{name: "dmd.BOPDMD", makes: "dmd.BOPDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "t"}, takes: []string{"svd_rank", "compute_A", "use_proj", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "device"}, holds: []string{"svd_rank", "compute_A", "use_proj", "init_alpha", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "device"}}
+var objDmdBOPDMD = &objectRow{name: "dmd.BOPDMD", makes: "dmd.BOPDMD", fit: fnDmdDmdNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"modes", "eigs", "amplitudes", "t"}, takes: []string{"svd_rank", "compute_A", "use_proj", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "dtype", "device"}, holds: []string{"svd_rank", "compute_A", "use_proj", "init_alpha", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "dtype", "device"}}
 
-// DmdBOPDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+// DmdBOPDMDSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted. Default: 0.
 func DmdBOPDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 
 // DmdBOPDMDComputeA sets compute_A: False only: the full (M, M) operator is not formed. Default: False.
@@ -176283,13 +177072,19 @@ func DmdBOPDMDTol(v float64) Option { return With("tol", Float(v)) }
 // DmdBOPDMDEpsStall sets eps_stall: Or when a step makes the squared error smaller by less than this part of it. Default: 1e-12.
 func DmdBOPDMDEpsStall(v float64) Option { return With("eps_stall", Float(v)) }
 
+// DmdBOPDMDDtype sets dtype: The precision of the computation and of the answers: None is 'float32' (complex answers complex64). 'float64' answers float64 and complex128, by the same steps and with the same bits on every device. Snapshots are real then wherever their singular values are asked, as in every fit, and there is no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func DmdBOPDMDDtype(v string) Option { return With("dtype", Str(v)) }
+
+// DmdBOPDMDDtypeNone sets dtype to None.
+func DmdBOPDMDDtypeNone() Option { return With("dtype", None()) }
+
 // DmdBOPDMDDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func DmdBOPDMDDevice(v string) Option { return With("device", Str(v)) }
 
 // DmdBOPDMDDeviceNone sets device to None.
 func DmdBOPDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdBOPDMD is dmd.BOPDMD: Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]. Its options: DmdBOPDMDSvdRank, DmdBOPDMDComputeA, DmdBOPDMDUseProj, DmdBOPDMDProjBasis, DmdBOPDMDNumTrials, DmdBOPDMDTrialSize, DmdBOPDMDEigSort, DmdBOPDMDEigConstraints, DmdBOPDMDModeProx, DmdBOPDMDRemoveBadBags, DmdBOPDMDBagWarning, DmdBOPDMDBagMaxfail, DmdBOPDMDVarproOptsDict, DmdBOPDMDRealEigLimit, DmdBOPDMDVarproFlag, DmdBOPDMDInitLambda, DmdBOPDMDMaxiter, DmdBOPDMDTol, DmdBOPDMDEpsStall, DmdBOPDMDDevice. nil: init_alpha not given.
+// NewDmdBOPDMD is dmd.BOPDMD: Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]. Its options: DmdBOPDMDSvdRank, DmdBOPDMDComputeA, DmdBOPDMDUseProj, DmdBOPDMDProjBasis, DmdBOPDMDNumTrials, DmdBOPDMDTrialSize, DmdBOPDMDEigSort, DmdBOPDMDEigConstraints, DmdBOPDMDModeProx, DmdBOPDMDRemoveBadBags, DmdBOPDMDBagWarning, DmdBOPDMDBagMaxfail, DmdBOPDMDVarproOptsDict, DmdBOPDMDRealEigLimit, DmdBOPDMDVarproFlag, DmdBOPDMDInitLambda, DmdBOPDMDMaxiter, DmdBOPDMDTol, DmdBOPDMDEpsStall, DmdBOPDMDDtype, DmdBOPDMDDevice. nil: init_alpha not given.
 func NewDmdBOPDMD(initAlphaArg Array, opts ...Option) (DmdBOPDMD, error) {
 	h, err := newHeldFit(objDmdBOPDMD, map[string][]Array{"init_alpha": {initAlphaArg}}, opts)
 	return DmdBOPDMD{h}, err
@@ -176699,7 +177494,7 @@ func NewIntegrateUniversalDE(hiddenLayerSizesArg Array, physicsArgsArg Array, ne
 	return IntegrateUniversalDE{h}, err
 }
 
-var objIntegrateEquationModel = &objectRow{name: "integrate.EquationModel", makes: "integrate.EquationModel", fit: fnIntegrateSystemCompile, fitArrays: []heldArray{{"system", rankAsGiven, false}, {"initial", rankAsGiven, false}}, fitValues: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "device"}, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}, takes: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "device"}, holds: []string{"device"}}
+var objIntegrateEquationModel = &objectRow{name: "integrate.EquationModel", makes: "integrate.EquationModel", fit: fnIntegrateSystemCompile, fitArrays: []heldArray{{"system", rankAsGiven, false}, {"initial", rankAsGiven, false}}, fitValues: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "conserved", "device"}, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}, takes: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "conserved", "device"}, holds: []string{"device"}}
 
 // IntegrateEquationModelSimplify sets simplify: Whether variables are solved for and leave the state; False keeps each in y and solves for derivatives alone. Default: True.
 func IntegrateEquationModelSimplify(v bool) Option { return With("simplify", Bool(v)) }
@@ -176732,13 +177527,16 @@ func IntegrateEquationModelInitialNamesNone() Option { return With("initial_name
 // IntegrateEquationModelT0 sets t0: The time of the start, at which the states are chosen and the values that fixed leaves are found. Default: 0.0.
 func IntegrateEquationModelT0(v float64) Option { return With("t0", Float(v)) }
 
+// IntegrateEquationModelConserved sets conserved: Also look for what the equations conserve (system_conserved) and write it, with the declared quantities, as the program system_program(model, 'conserved') answers. Default: False.
+func IntegrateEquationModelConserved(v bool) Option { return With("conserved", Bool(v)) }
+
 // IntegrateEquationModelDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func IntegrateEquationModelDevice(v string) Option { return With("device", Str(v)) }
 
 // IntegrateEquationModelDeviceNone sets device to None.
 func IntegrateEquationModelDeviceNone() Option { return With("device", None()) }
 
-// NewIntegrateEquationModel is integrate.EquationModel: A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()). Its options: IntegrateEquationModelSimplify, IntegrateEquationModelIndexReduction, IntegrateEquationModelAlpha, IntegrateEquationModelBeta, IntegrateEquationModelFixed, IntegrateEquationModelInitialNames, IntegrateEquationModelT0, IntegrateEquationModelDevice. nil: initial not given.
+// NewIntegrateEquationModel is integrate.EquationModel: A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. fit(t, y, observed) estimates its parameters by their names from observations of named quantities, identifiability says which of them those observations determine, and design which observations would tell most. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()). Its options: IntegrateEquationModelSimplify, IntegrateEquationModelIndexReduction, IntegrateEquationModelAlpha, IntegrateEquationModelBeta, IntegrateEquationModelFixed, IntegrateEquationModelInitialNames, IntegrateEquationModelT0, IntegrateEquationModelConserved, IntegrateEquationModelDevice. nil: initial not given.
 func NewIntegrateEquationModel(systemArg Array, initialArg Array, opts ...Option) (IntegrateEquationModel, error) {
 	h, err := newHeldFit(objIntegrateEquationModel, map[string][]Array{"system": {systemArg}, "initial": {initialArg}}, opts)
 	return IntegrateEquationModel{h}, err
@@ -176834,7 +177632,7 @@ func IntegrateEquationSystemDevice(v string) Option { return With("device", Str(
 // IntegrateEquationSystemDeviceNone sets device to None.
 func IntegrateEquationSystemDeviceNone() Option { return With("device", None()) }
 
-// NewIntegrateEquationSystem is integrate.EquationSystem: A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile(). Its options: IntegrateEquationSystemIndependent, IntegrateEquationSystemDevice.
+// NewIntegrateEquationSystem is integrate.EquationSystem: A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing, dimensions what each side is in and which units are missing, conserved what never changes along a solution, with what conserve declared; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile(). Its options: IntegrateEquationSystemIndependent, IntegrateEquationSystemDevice.
 func NewIntegrateEquationSystem(opts ...Option) (IntegrateEquationSystem, error) {
 	h, err := newHeldFit(objIntegrateEquationSystem, map[string][]Array{}, opts)
 	return IntegrateEquationSystem{h}, err
@@ -182033,7 +182831,7 @@ func SparseLinalgLinearOperatorRmatvecNone() Option { return With("rmatvec", Non
 // SparseLinalgLinearOperatorMatmat sets matmat (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: a block of vectors is matvec's program run over all of them at once. Default: None.
 func SparseLinalgLinearOperatorMatmat(v Value) Option { return With("matmat", v) }
 
-// SparseLinalgLinearOperatorDtype sets dtype: 'float32' or None: every operator's products are float32. One of 'float32'. Default: None.
+// SparseLinalgLinearOperatorDtype sets dtype: The precision of the operator's numbers and of its products: None is 'float32'. An operator of 'float64' is for products and for linear and mass of integrate.solve_ivp with dtype='float64'; the solvers of this module compute in float32 and refuse it. Joined with a float32 operator it makes a float64 one. It has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
 func SparseLinalgLinearOperatorDtype(v string) Option { return With("dtype", Str(v)) }
 
 // SparseLinalgLinearOperatorDtypeNone sets dtype to None.
@@ -182054,7 +182852,13 @@ func NewSparseLinalgLinearOperator(argsArg Array, opts ...Option) (SparseLinalgL
 	return SparseLinalgLinearOperator{h}, err
 }
 
-var objSparseLinalgAslinearoperator = &objectRow{name: "sparse.linalg.aslinearoperator", makes: "sparse.linalg.LinearOperator", fit: fnSparseLinalgOperatorFromMatrix, fitArrays: []heldArray{{"A", rank1or2, false}}, fitValues: []string{"device"}, keeps: []string{"operator", "shape"}, takes: []string{"device"}, holds: []string{"device"}}
+var objSparseLinalgAslinearoperator = &objectRow{name: "sparse.linalg.aslinearoperator", makes: "sparse.linalg.LinearOperator", fit: fnSparseLinalgOperatorFromMatrix, fitArrays: []heldArray{{"A", rank1or2, false}}, fitValues: []string{"dtype", "device"}, keeps: []string{"operator", "shape"}, takes: []string{"dtype", "device"}, holds: []string{"device"}}
+
+// SparseLinalgAslinearoperatorDtype sets dtype: The precision of the operator's numbers and of its products: None is 'float32'. An operator of 'float64' is for products and for linear and mass of integrate.solve_ivp with dtype='float64'; the solvers of this module compute in float32 and refuse it. Joined with a float32 operator it makes a float64 one. It has no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+func SparseLinalgAslinearoperatorDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseLinalgAslinearoperatorDtypeNone sets dtype to None.
+func SparseLinalgAslinearoperatorDtypeNone() Option { return With("dtype", None()) }
 
 // SparseLinalgAslinearoperatorDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func SparseLinalgAslinearoperatorDevice(v string) Option { return With("device", Str(v)) }
@@ -182062,7 +182866,7 @@ func SparseLinalgAslinearoperatorDevice(v string) Option { return With("device",
 // SparseLinalgAslinearoperatorDeviceNone sets device to None.
 func SparseLinalgAslinearoperatorDeviceNone() Option { return With("device", None()) }
 
-// NewSparseLinalgAslinearoperator is sparse.linalg.aslinearoperator: A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product. Its options: SparseLinalgAslinearoperatorDevice. nil: A not given.
+// NewSparseLinalgAslinearoperator is sparse.linalg.aslinearoperator: A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product. Its options: SparseLinalgAslinearoperatorDtype, SparseLinalgAslinearoperatorDevice. nil: A not given.
 func NewSparseLinalgAslinearoperator(aArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
 	h, err := newHeldFit(objSparseLinalgAslinearoperator, map[string][]Array{"A": {aArg}}, opts)
 	return SparseLinalgLinearOperator{h}, err
@@ -186127,20 +186931,20 @@ func (o CdeLinearInterpolation) Derivative(tArg Array, opts ...Option) (Outputs,
 	return o.ask(metCdeLinearInterpolationDerivative, map[string][]Array{"times": {tArg}}, opts)
 }
 
-// CdeNeuralCDE is an object of cde.NeuralCDE: A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are. Array(name) is an array it holds (weights).
+// CdeNeuralCDE is an object of cde.NeuralCDE: A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are. With dtype='float64' the weights, the fit and the answers are float64. Array(name) is an array it holds (weights).
 type CdeNeuralCDE struct{ heldFit }
 
-var metCdeNeuralCDEFit = &objectMethod{name: "fit", fn: fnCdeNeuralCdeFit, arrays: []heldArray{{"coeffs", rankAsGiven, false}, {"y", rankAsGiven, false}, {"weights", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "device"}, answers: objCdeNeuralCDE, keeps: []string{"weights", "losses"}}
+var metCdeNeuralCDEFit = &objectMethod{name: "fit", fn: fnCdeNeuralCdeFit, arrays: []heldArray{{"coeffs", rankAsGiven, false}, {"y", rankAsGiven, false}, {"weights", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "dtype", "device"}, answers: objCdeNeuralCDE, keeps: []string{"weights", "losses"}}
 
-// Fit, with what the object holds: Fit a NeuralCDE to series given as control paths, from the weights given: z(t[0]) is a linear layer of X(t[0]), dz = F(z) dX with F(z) = tanh(W2 relu(W1 z + b1) + b2) a matrix of hidden_channels rows and input_channels columns, and the answer a linear layer of the last state. Each batch, in the order of the series, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean loss, by the exact gradient of the solve's steps. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in coeffs and, with loss='mse', in y in a recording Session, through every step. NeuralCDE(...).fit(coeffs, y) is this call. It answers another CdeNeuralCDE, the changed one: this one stays as it is.
+// Fit, with what the object holds: Fit a NeuralCDE to series given as control paths, from the weights given: z(t[0]) is a linear layer of X(t[0]), dz = F(z) dX with F(z) = tanh(W2 relu(W1 z + b1) + b2) a matrix of hidden_channels rows and input_channels columns, and the answer a linear layer of the last state. Each batch, in the order of the series, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean loss, by the exact gradient of the solve's steps. The whole fit runs on the device, and the same call gives the same weights on every device, in float32 or with dtype='float64' in float64. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in coeffs and, with loss='mse', in y in a recording Session, through every step. NeuralCDE(...).fit(coeffs, y) is this call. It answers another CdeNeuralCDE, the changed one: this one stays as it is.
 func (o CdeNeuralCDE) Fit(coeffsArg Array, yArg Array, tArg Array, opts ...Option) (CdeNeuralCDE, error) {
 	h, err := o.like(metCdeNeuralCDEFit, map[string][]Array{"coeffs": {coeffsArg}, "y": {yArg}, "t": {tArg}}, opts)
 	return CdeNeuralCDE{h}, err
 }
 
-var metCdeNeuralCDEPredict = &objectMethod{name: "predict", fn: fnCdeNeuralCdePredict, arrays: []heldArray{{"coeffs", rankAsGiven, false}, {"weights", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "device"}}
+var metCdeNeuralCDEPredict = &objectMethod{name: "predict", fn: fnCdeNeuralCdePredict, arrays: []heldArray{{"coeffs", rankAsGiven, false}, {"weights", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "dtype", "device"}}
 
-// Predict, with what the object holds: What a NeuralCDE with the weights given answers for series given as control paths, float32: output_channels numbers a series, the classes' scores before the softmax for a model fitted with loss='cross_entropy'. Differentiable in weights and coeffs in a recording Session. NeuralCDE(...).predict(coeffs) is this call.
+// Predict, with what the object holds: What a NeuralCDE with the weights given answers for series given as control paths, in float32 or with dtype='float64' in float64: output_channels numbers a series, the classes' scores before the softmax for a model fitted with loss='cross_entropy'. Differentiable in weights and coeffs in a recording Session. NeuralCDE(...).predict(coeffs) is this call.
 func (o CdeNeuralCDE) Predict(coeffsArg Array, tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metCdeNeuralCDEPredict, map[string][]Array{"coeffs": {coeffsArg}, "t": {tArg}}, opts)
 }
@@ -186212,50 +187016,50 @@ func (o ControlMPC) Simulate(xArg Array, opts ...Option) (Outputs, error) {
 // DmdDMD is an object of dmd.DMD: Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdDMD struct{ heldFit }
 
-var metDmdDMDFit = &objectMethod{name: "fit", fn: fnDmdDmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "device"}, answers: objDmdDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdDMDFit = &objectMethod{name: "fit", fn: fnDmdDmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "dtype", "device"}, answers: objDmdDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
 
-// Fit, with what the object holds: Dynamic mode decomposition, what PyDMD's DMD(...).fit(X, Y) finds: modes phi_i, eigenvalues w_i and amplitudes b_i with the snapshot k near the sum of b_i w_i^k phi_i (with opt a whole number s, of b_i w_i^(k - s) phi_i). The linear map A that takes each snapshot nearest to the one after it is found in the span of the leading singular vectors of X (svd_rank of them), and the modes and eigenvalues are its eigenvectors and eigenvalues. Returns modes (M, R), eigs (R,), amplitudes (R,) and n_samples, the number of columns of X. In a recording mojolearn.ops Session modes, eigs and amplitudes carry gradients to X and Y, at the rank the call chose, with every setting but rescale_mode and with distinct eigenvalues; a mode's phase is the algorithm's, so what is differentiated must not depend on it (a reconstruction does not). Differences from PyDMD: the results are complex64; a singular value at float32's rounding of the largest is never counted as a mode; forward_backward takes both steps in one set of singular vectors, and of each eigenvalue the root nearest the forward one. Raises ValueError for fewer than two snapshots, snapshots that are all 0, or an infinity or NaN. It answers another DmdDMD, the changed one: this one stays as it is.
+// Fit, with what the object holds: Dynamic mode decomposition, what PyDMD's DMD(...).fit(X, Y) finds: modes phi_i, eigenvalues w_i and amplitudes b_i with the snapshot k near the sum of b_i w_i^k phi_i (with opt a whole number s, of b_i w_i^(k - s) phi_i). The linear map A that takes each snapshot nearest to the one after it is found in the span of the leading singular vectors of X (svd_rank of them), and the modes and eigenvalues are its eigenvectors and eigenvalues. Returns modes (M, R), eigs (R,), amplitudes (R,) and n_samples, the number of columns of X. In a recording mojolearn.ops Session modes, eigs and amplitudes carry gradients to X and Y, at the rank the call chose, with every setting but rescale_mode and with distinct eigenvalues; a mode's phase is the algorithm's, so what is differentiated must not depend on it (a reconstruction does not). Differences from PyDMD: the results are complex64, complex128 with dtype='float64'; a singular value at dtype's rounding of the largest is never counted as a mode; forward_backward takes both steps in one set of singular vectors, and of each eigenvalue the root nearest the forward one. Raises ValueError for fewer than two snapshots, snapshots that are all 0, or an infinity or NaN. It answers another DmdDMD, the changed one: this one stays as it is.
 func (o DmdDMD) Fit(xArg Array, yArg Array, opts ...Option) (DmdDMD, error) {
 	h, err := o.like(metDmdDMDFit, map[string][]Array{"X": {xArg}, "Y": {yArg}}, opts)
 	return DmdDMD{h}, err
 }
 
-var metDmdDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDReconstructedData, nil, opts)
 }
 
-var metDmdDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times.
 func (o DmdDMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDDynamics, nil, opts)
 }
 
-var metDmdDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdDMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
+// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
 func (o DmdDMD) Predict(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDPredict, map[string][]Array{"X": {xArg}}, opts)
 }
 
-var metDmdDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDFrequency, nil, opts)
 }
 
-var metDmdDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186265,7 +187069,7 @@ func (o DmdDMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdFbDMD is an object of dmd.FbDMD: Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdFbDMD struct{ heldFit }
 
-var metDmdFbDMDFit = &objectMethod{name: "fit", fn: fnDmdFbdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "device"}, answers: objDmdFbDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdFbDMDFit = &objectMethod{name: "fit", fn: fnDmdFbdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "dtype", "device"}, answers: objDmdFbDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
 
 // Fit, with what the object holds: Forward-backward dynamic mode decomposition, what PyDMD's FbDMD(...).fit(X, Y) finds: dmd_fit with forward_backward=True. The operator of the step forwards and the one of the step back are found and the eigenvalues taken between them, so noise in the snapshots, which makes every mode of a plain fit look more damped than it is, cancels. It carries gradients as dmd_fit does, where no two eigenvalues have the same square. It answers another DmdFbDMD, the changed one: this one stays as it is.
 func (o DmdFbDMD) Fit(xArg Array, yArg Array, opts ...Option) (DmdFbDMD, error) {
@@ -186273,42 +187077,42 @@ func (o DmdFbDMD) Fit(xArg Array, yArg Array, opts ...Option) (DmdFbDMD, error) 
 	return DmdFbDMD{h}, err
 }
 
-var metDmdFbDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdFbDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdFbDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdFbDMDReconstructedData, nil, opts)
 }
 
-var metDmdFbDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdFbDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times.
 func (o DmdFbDMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdFbDMDDynamics, nil, opts)
 }
 
-var metDmdFbDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdFbDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdFbDMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdFbDMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdFbDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdFbDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
+// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
 func (o DmdFbDMD) Predict(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdFbDMDPredict, map[string][]Array{"X": {xArg}}, opts)
 }
 
-var metDmdFbDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdFbDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdFbDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdFbDMDFrequency, nil, opts)
 }
 
-var metDmdFbDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdFbDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdFbDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186318,7 +187122,7 @@ func (o DmdFbDMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdHankelDMD is an object of dmd.HankelDMD: Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdHankelDMD struct{ heldFit }
 
-var metDmdHankelDMDFit = &objectMethod{name: "fit", fn: fnDmdHankeldmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "device"}, answers: objDmdHankelDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdHankelDMDFit = &objectMethod{name: "fit", fn: fnDmdHankeldmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "dtype", "device"}, answers: objDmdHankelDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
 
 // Fit, with what the object holds: Dynamic mode decomposition of delayed snapshots, what PyDMD's HankelDMD(..., d).fit(X) finds: dmd_fit of the columns made of d consecutive snapshots under one another (pseudo_hankel_matrix). A single sensor that sees two frequencies has rank 1 and shows one real mode; with d = 4 it shows all four. Returns dmd_fit's answers for the snapshots themselves: modes (M, R) is the first block of the stacked modes. It carries gradients to X as dmd_fit does. Differences from PyDMD: those of dmd_fit; modes is that first block and not all d of them; reconstruction_method is 'first' only. Raises ValueError for a d outside 1 to N. It answers another DmdHankelDMD, the changed one: this one stays as it is.
 func (o DmdHankelDMD) Fit(xArg Array, opts ...Option) (DmdHankelDMD, error) {
@@ -186326,35 +187130,35 @@ func (o DmdHankelDMD) Fit(xArg Array, opts ...Option) (DmdHankelDMD, error) {
 	return DmdHankelDMD{h}, err
 }
 
-var metDmdHankelDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdHankelDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdHankelDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHankelDMDReconstructedData, nil, opts)
 }
 
-var metDmdHankelDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdHankelDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times.
 func (o DmdHankelDMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHankelDMDDynamics, nil, opts)
 }
 
-var metDmdHankelDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdHankelDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdHankelDMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHankelDMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdHankelDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdHankelDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdHankelDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHankelDMDFrequency, nil, opts)
 }
 
-var metDmdHankelDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdHankelDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdHankelDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186364,7 +187168,7 @@ func (o DmdHankelDMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdHODMD is an object of dmd.HODMD: Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdHODMD struct{ heldFit }
 
-var metDmdHODMDFit = &objectMethod{name: "fit", fn: fnDmdHodmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "device"}, answers: objDmdHODMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdHODMDFit = &objectMethod{name: "fit", fn: fnDmdHodmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "dtype", "device"}, answers: objDmdHODMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
 
 // Fit, with what the object holds: Higher order dynamic mode decomposition (Le Clainche and Vega 2017), what PyDMD's HODMD(...).fit(X) finds: the snapshots are written in their svd_rank_extra leading singular vectors, that smaller series is fitted with d delays as hankeldmd_fit does, and the modes are turned back. For many sensors it costs a small part of the delayed fit of the snapshots themselves, and what the first cut leaves out is noise. Returns dmd_fit's answers, and carries gradients to X as it does, the first cut's own change with them. It answers another DmdHODMD, the changed one: this one stays as it is.
 func (o DmdHODMD) Fit(xArg Array, opts ...Option) (DmdHODMD, error) {
@@ -186372,35 +187176,35 @@ func (o DmdHODMD) Fit(xArg Array, opts ...Option) (DmdHODMD, error) {
 	return DmdHODMD{h}, err
 }
 
-var metDmdHODMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdHODMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdHODMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHODMDReconstructedData, nil, opts)
 }
 
-var metDmdHODMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdHODMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times.
 func (o DmdHODMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHODMDDynamics, nil, opts)
 }
 
-var metDmdHODMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdHODMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdHODMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHODMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdHODMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdHODMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdHODMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHODMDFrequency, nil, opts)
 }
 
-var metDmdHODMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdHODMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdHODMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186410,7 +187214,7 @@ func (o DmdHODMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdCDMD is an object of dmd.CDMD: Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdCDMD struct{ heldFit }
 
-var metDmdCDMDFit = &objectMethod{name: "fit", fn: fnDmdCdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "device"}, answers: objDmdCDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdCDMDFit = &objectMethod{name: "fit", fn: fnDmdCdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "dtype", "device"}, answers: objDmdCDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
 
 // Fit, with what the object holds: Compressed dynamic mode decomposition (Erichson, Brunton and Kutz 2016), what PyDMD's CDMD(...).fit(X) finds: the operator is found from C X, C a matrix of as many rows as there are snapshots, and the modes are made of the snapshots themselves. For snapshots of many numbers the singular value decomposition is then of a small square matrix. Returns dmd_fit's answers, and carries gradients to X as it does, with C held. The random C is the same on the CPU and on every GPU. Difference from PyDMD: seed, with None the fixed seed 0. Raises ValueError for a compression_matrix whose columns are not the snapshots' rows. It answers another DmdCDMD, the changed one: this one stays as it is.
 func (o DmdCDMD) Fit(xArg Array, opts ...Option) (DmdCDMD, error) {
@@ -186418,42 +187222,42 @@ func (o DmdCDMD) Fit(xArg Array, opts ...Option) (DmdCDMD, error) {
 	return DmdCDMD{h}, err
 }
 
-var metDmdCDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdCDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdCDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdCDMDReconstructedData, nil, opts)
 }
 
-var metDmdCDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdCDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times.
 func (o DmdCDMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdCDMDDynamics, nil, opts)
 }
 
-var metDmdCDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdCDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdCDMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdCDMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdCDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdCDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
+// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
 func (o DmdCDMD) Predict(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdCDMDPredict, map[string][]Array{"X": {xArg}}, opts)
 }
 
-var metDmdCDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdCDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdCDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdCDMDFrequency, nil, opts)
 }
 
-var metDmdCDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdCDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdCDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186463,7 +187267,7 @@ func (o DmdCDMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdRDMD is an object of dmd.RDMD: Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdRDMD struct{ heldFit }
 
-var metDmdRDMDFit = &objectMethod{name: "fit", fn: fnDmdRdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "device"}, answers: objDmdRDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdRDMDFit = &objectMethod{name: "fit", fn: fnDmdRdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "dtype", "device"}, answers: objDmdRDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
 
 // Fit, with what the object holds: Randomized dynamic mode decomposition (Erichson et al. 2019), what PyDMD's RDMD(...).fit(X) finds: an orthonormal basis of the snapshots' range is found by a random sketch of svd_rank + oversampling columns, sharpened by power_iters power iterations, the fit is made in it, and the modes are turned back. Returns dmd_fit's answers, and carries gradients to X as it does, through the sketch and its power iterations, with the random numbers held. The sketch is the same on the CPU and on every GPU. Differences from PyDMD: seed None is the fixed seed 0; with svd_rank below 1 the sketch has as many columns as the snapshots' rank can need. It answers another DmdRDMD, the changed one: this one stays as it is.
 func (o DmdRDMD) Fit(xArg Array, opts ...Option) (DmdRDMD, error) {
@@ -186471,42 +187275,42 @@ func (o DmdRDMD) Fit(xArg Array, opts ...Option) (DmdRDMD, error) {
 	return DmdRDMD{h}, err
 }
 
-var metDmdRDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdRDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdRDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdRDMDReconstructedData, nil, opts)
 }
 
-var metDmdRDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdRDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times.
 func (o DmdRDMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdRDMDDynamics, nil, opts)
 }
 
-var metDmdRDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdRDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdRDMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdRDMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdRDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdRDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
+// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
 func (o DmdRDMD) Predict(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdRDMDPredict, map[string][]Array{"X": {xArg}}, opts)
 }
 
-var metDmdRDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdRDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdRDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdRDMDFrequency, nil, opts)
 }
 
-var metDmdRDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdRDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdRDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186516,7 +187320,7 @@ func (o DmdRDMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdSpDMD is an object of dmd.SpDMD: Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdSpDMD struct{ heldFit }
 
-var metDmdSpDMDFit = &objectMethod{name: "fit", fn: fnDmdSpdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "device"}, answers: objDmdSpDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdSpDMDFit = &objectMethod{name: "fit", fn: fnDmdSpdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "dtype", "device"}, answers: objDmdSpDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
 
 // Fit, with what the object holds: Sparsity-promoting dynamic mode decomposition (Jovanovic, Schmid and Nichols 2014), what PyDMD's SpDMD(...).fit(X, Y) finds: dmd_fit's modes and eigenvalues, with amplitudes that make the error over all snapshots plus gamma times the sum of their sizes least, so that some are exactly 0, and then the others fitted again without the penalty. Solved by the alternating direction method of multipliers. Returns dmd_fit's answers; every mode is there, those left out with the amplitude 0. It carries gradients to X and Y as dmd_fit does; an amplitude that is 0 stays 0. Differences from PyDMD: those of dmd_fit; whether to end is looked at every 16 iterations; a zero is exact. exact is True unless it is given, as PyDMD's here. It answers another DmdSpDMD, the changed one: this one stays as it is.
 func (o DmdSpDMD) Fit(xArg Array, yArg Array, opts ...Option) (DmdSpDMD, error) {
@@ -186524,42 +187328,42 @@ func (o DmdSpDMD) Fit(xArg Array, yArg Array, opts ...Option) (DmdSpDMD, error) 
 	return DmdSpDMD{h}, err
 }
 
-var metDmdSpDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdSpDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdSpDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdSpDMDReconstructedData, nil, opts)
 }
 
-var metDmdSpDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdSpDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times.
 func (o DmdSpDMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdSpDMDDynamics, nil, opts)
 }
 
-var metDmdSpDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdSpDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdSpDMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdSpDMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdSpDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdSpDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
+// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
 func (o DmdSpDMD) Predict(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdSpDMDPredict, map[string][]Array{"X": {xArg}}, opts)
 }
 
-var metDmdSpDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdSpDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdSpDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdSpDMDFrequency, nil, opts)
 }
 
-var metDmdSpDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdSpDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdSpDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186569,7 +187373,7 @@ func (o DmdSpDMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdOptDMD is an object of dmd.OptDMD: Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdOptDMD struct{ heldFit }
 
-var metDmdOptDMDFit = &objectMethod{name: "fit", fn: fnDmdOptdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"factorization", "svd_rank", "tlsq_rank", "opt", "device"}, answers: objDmdOptDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdOptDMDFit = &objectMethod{name: "fit", fn: fnDmdOptdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"factorization", "svd_rank", "tlsq_rank", "opt", "dtype", "device"}, answers: objDmdOptDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
 
 // Fit, with what the object holds: Optimal low-rank dynamic mode decomposition (Heas and Herzet 2022), what PyDMD's OptDMD(...).fit(X, Y) finds: of every matrix of rank svd_rank the one that takes the snapshots nearest to the ones after them, in closed form. dmd_fit cuts the snapshots to that rank first and then fits; this one cuts the map, so its error is never larger. Returns dmd_fit's answers, the modes the eigenvectors of that map, with gradients to X and Y. Difference from PyDMD: factorization is 'evd' only. It answers another DmdOptDMD, the changed one: this one stays as it is.
 func (o DmdOptDMD) Fit(xArg Array, yArg Array, opts ...Option) (DmdOptDMD, error) {
@@ -186577,42 +187381,42 @@ func (o DmdOptDMD) Fit(xArg Array, yArg Array, opts ...Option) (DmdOptDMD, error
 	return DmdOptDMD{h}, err
 }
 
-var metDmdOptDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdOptDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// ReconstructedData, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdOptDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdOptDMDReconstructedData, nil, opts)
 }
 
-var metDmdOptDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdOptDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdDmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64 or complex128 (dtype). It carries gradients to the eigenvalues, the amplitudes and the times.
 func (o DmdOptDMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdOptDMDDynamics, nil, opts)
 }
 
-var metDmdOptDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "device"}}
+var metDmdOptDMDForecast = &objectMethod{name: "forecast", fn: fnDmdDmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"n_samples", "t0", "dt", "opt", "dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
+// Forecast, with what the object holds: The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64 or complex128 (dtype): of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match.
 func (o DmdOptDMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdOptDMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdOptDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdOptDMDPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
+// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
 func (o DmdOptDMD) Predict(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdOptDMDPredict, map[string][]Array{"X": {xArg}}, opts)
 }
 
-var metDmdOptDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdOptDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdOptDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdOptDMDFrequency, nil, opts)
 }
 
-var metDmdOptDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdOptDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdOptDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186622,7 +187426,7 @@ func (o DmdOptDMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdDMDc is an object of dmd.DMDc: Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, B, start, control_input).
 type DmdDMDc struct{ heldFit }
 
-var metDmdDMDcFit = &objectMethod{name: "fit", fn: fnDmdDmdcFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"control_input", rankAsGiven, false}, {"B_known", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "device"}, answers: objDmdDMDc, keeps: []string{"modes", "eigs", "amplitudes", "B", "start"}, replaces: []string{"control_input"}}
+var metDmdDMDcFit = &objectMethod{name: "fit", fn: fnDmdDmdcFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"control_input", rankAsGiven, false}, {"B_known", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dtype", "device"}, answers: objDmdDMDc, keeps: []string{"modes", "eigs", "amplitudes", "B", "start"}, replaces: []string{"control_input"}}
 
 // Fit, with what the object holds: Dynamic mode decomposition with control (Proctor, Brunton and Kutz 2016), what PyDMD's DMDc(...).fit(X, I, B) finds: snapshots that move by x_(k+1) = A x_k + B u_k, u_k the column k of control_input. With B_known the fit is dmd_fit's of what the inputs do not explain; without it A and B are found together. Returns modes (M, R), eigs (R,) and amplitudes (R,) of A, B (M, P) and start (M,), the first snapshot, with gradients to X, control_input and B_known at the ranks the call chose. Differences from PyDMD: those of dmd_fit; lag is 1 only. Raises ValueError when control_input has not one column fewer than X. It answers another DmdDMDc, the changed one: this one stays as it is.
 func (o DmdDMDc) Fit(xArg Array, iArg Array, bArg Array, opts ...Option) (DmdDMDc, error) {
@@ -186630,28 +187434,28 @@ func (o DmdDMDc) Fit(xArg Array, iArg Array, bArg Array, opts ...Option) (DmdDMD
 	return DmdDMDc{h}, err
 }
 
-var metDmdDMDcReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdcReconstruct, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"B", rankAsGiven, false}, {"start", rankAsGiven, false}, {"control_input", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdDMDcReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdDmdcReconstruct, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"B", rankAsGiven, false}, {"start", rankAsGiven, false}, {"control_input", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
 // ReconstructedData, with what the object holds: The course of a system with control under any inputs, PyDMD's DMDc.reconstructed_data(control_input): from the first snapshot, x_(k+1) = modes diag(eigs) modes^+ x_k + B u_k. Returns the snapshots, (M, T + 1), for the T columns of control_input. It carries gradients to every argument, so inputs can be sought that lead a system where it should go.
 func (o DmdDMDc) ReconstructedData(controlInputArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDcReconstructedData, map[string][]Array{"control_input": {controlInputArg}}, opts)
 }
 
-var metDmdDMDcPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdDMDcPredict = &objectMethod{name: "predict", fn: fnDmdDmdPredict, arrays: []heldArray{{"X", rankAsGiven, false}, {"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
+// Predict, with what the object holds: Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64 or complex128 (dtype). What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X.
 func (o DmdDMDc) Predict(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDcPredict, map[string][]Array{"X": {xArg}}, opts)
 }
 
-var metDmdDMDcFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdDMDcFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdDMDc) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDcFrequency, nil, opts)
 }
 
-var metDmdDMDcGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdDMDcGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdDMDc) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186661,22 +187465,22 @@ func (o DmdDMDc) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdMrDMD is an object of dmd.MrDMD: Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]. Array(name) is an array it holds (modes, eigs, amplitudes, windows, levels).
 type DmdMrDMD struct{ heldFit }
 
-var metDmdMrDMDFit = &objectMethod{name: "fit", fn: fnDmdMrdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "device"}, answers: objDmdMrDMD, keeps: []string{"modes", "eigs", "amplitudes", "levels", "windows", "n_samples"}, numbers: []string{"n_samples"}}
+var metDmdMrDMDFit = &objectMethod{name: "fit", fn: fnDmdMrdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dtype", "device"}, answers: objDmdMrDMD, keeps: []string{"modes", "eigs", "amplitudes", "levels", "windows", "n_samples"}, numbers: []string{"n_samples"}}
 
-// Fit, with what the object holds: Multi-resolution dynamic mode decomposition (Kutz, Fu and Brunton 2016), what PyDMD's MrDMD finds: at level l the snapshots are cut into 2^l windows, each is fitted, the modes that turn at most max_cycles times in their window are kept, what they make is taken away, and the next level reads the rest. Slow motion is found over all snapshots and short events where they happen. Returns the kept modes of all levels side by side, modes (M, R), eigs (R,) and amplitudes (R,) at the beginning of their window; levels (R,) and windows (R, 2), each mode's level and the first snapshot of its window and the one past the last; and n_samples. levels, windows and n_samples are whole numbers that the caller's program reads on the host, three for each mode and one. With opt False and tlsq_rank 0, modes, eigs and amplitudes carry gradients to X, the modes each window kept held. A window in which every snapshot but the last is at float32's rounding of the largest keeps no mode. Differences from PyDMD: the settings of the fits are given here, where PyDMD takes a DMD object; the eigenvalues are of one step whatever the window's thinning; windows that hold two snapshots or more are asked for. It answers another DmdMrDMD, the changed one: this one stays as it is.
+// Fit, with what the object holds: Multi-resolution dynamic mode decomposition (Kutz, Fu and Brunton 2016), what PyDMD's MrDMD finds: at level l the snapshots are cut into 2^l windows, each is fitted, the modes that turn at most max_cycles times in their window are kept, what they make is taken away, and the next level reads the rest. Slow motion is found over all snapshots and short events where they happen. Returns the kept modes of all levels side by side, modes (M, R), eigs (R,) and amplitudes (R,) at the beginning of their window; levels (R,) and windows (R, 2), each mode's level and the first snapshot of its window and the one past the last; and n_samples. levels, windows and n_samples are whole numbers that the caller's program reads on the host, three for each mode and one. With opt False and tlsq_rank 0, modes, eigs and amplitudes carry gradients to X, the modes each window kept held. A window in which every snapshot but the last is at dtype's rounding of the largest keeps no mode. Differences from PyDMD: the settings of the fits are given here, where PyDMD takes a DMD object; the eigenvalues are of one step whatever the window's thinning; windows that hold two snapshots or more are asked for. It answers another DmdMrDMD, the changed one: this one stays as it is.
 func (o DmdMrDMD) Fit(xArg Array, opts ...Option) (DmdMrDMD, error) {
 	h, err := o.like(metDmdMrDMDFit, map[string][]Array{"X": {xArg}}, opts)
 	return DmdMrDMD{h}, err
 }
 
-var metDmdMrDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdMrdmdReconstruct, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"windows", rankAsGiven, false}, {"levels", rankAsGiven, false}}, values: []string{"n_samples", "device"}}
+var metDmdMrDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdMrdmdReconstruct, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"windows", rankAsGiven, false}, {"levels", rankAsGiven, false}}, values: []string{"n_samples", "dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64. It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is.
+// ReconstructedData, with what the object holds: The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64 or complex128 (dtype). It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is.
 func (o DmdMrDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdMrDMDReconstructedData, nil, opts)
 }
 
-var metDmdMrDMDPartialReconstructedData = &objectMethod{name: "partial_reconstructed_data", fn: fnDmdMrdmdReconstruct, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"windows", rankAsGiven, false}, {"levels", rankAsGiven, false}}, values: []string{"n_samples", "level", "device"}, own: []ownValue{{"level", "level", false}}}
+var metDmdMrDMDPartialReconstructedData = &objectMethod{name: "partial_reconstructed_data", fn: fnDmdMrdmdReconstruct, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"windows", rankAsGiven, false}, {"levels", rankAsGiven, false}}, values: []string{"n_samples", "level", "dtype", "device"}, own: []ownValue{{"level", "level", false}}}
 
 // DmdMrDMDPartialReconstructedDataLevel sets level: The modes of this level alone; None is every level. Required.
 func DmdMrDMDPartialReconstructedDataLevel(v int64) Option { return With("level", Int(v)) }
@@ -186684,19 +187488,19 @@ func DmdMrDMDPartialReconstructedDataLevel(v int64) Option { return With("level"
 // DmdMrDMDPartialReconstructedDataLevelNone sets level to None.
 func DmdMrDMDPartialReconstructedDataLevelNone() Option { return With("level", None()) }
 
-// PartialReconstructedData, with what the object holds: The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64. It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. Its options: DmdMrDMDPartialReconstructedDataLevel.
+// PartialReconstructedData, with what the object holds: The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64 or complex128 (dtype). It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. Its options: DmdMrDMDPartialReconstructedDataLevel.
 func (o DmdMrDMD) PartialReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdMrDMDPartialReconstructedData, nil, opts)
 }
 
-var metDmdMrDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdMrDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdDmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0.
 func (o DmdMrDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdMrDMDFrequency, nil, opts)
 }
 
-var metDmdMrDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "device"}}
+var metDmdMrDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdDmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dt", "dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity.
 func (o DmdMrDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186706,43 +187510,43 @@ func (o DmdMrDMD) GrowthRate(opts ...Option) (Outputs, error) {
 // DmdBOPDMD is an object of dmd.BOPDMD: Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]. Array(name) is an array it holds (init_alpha, modes, eigs, amplitudes, t).
 type DmdBOPDMD struct{ heldFit }
 
-var metDmdBOPDMDFit = &objectMethod{name: "fit", fn: fnDmdBopdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"t", rankAsGiven, false}, {"init_alpha", rankAsGiven, false}}, values: []string{"svd_rank", "compute_A", "use_proj", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "device"}, answers: objDmdBOPDMD, keeps: []string{"modes", "eigs", "amplitudes", "t"}, replaces: []string{"t"}}
+var metDmdBOPDMDFit = &objectMethod{name: "fit", fn: fnDmdBopdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"t", rankAsGiven, false}, {"init_alpha", rankAsGiven, false}}, values: []string{"svd_rank", "compute_A", "use_proj", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "dtype", "device"}, answers: objDmdBOPDMD, keeps: []string{"modes", "eigs", "amplitudes", "t"}, replaces: []string{"t"}}
 
-// Fit, with what the object holds: Optimized dynamic mode decomposition by variable projection (Askham and Kutz 2018), what PyDMD's BOPDMD(num_trials=0).fit(X, t) finds: exponents w_i and modes with the snapshot at time t near the sum of b_i exp(w_i t) phi_i, least squares over the exponents and the modes together. The times need not be evenly spaced, and noise does not bias the exponents. The iteration is Levenberg's and Marquardt's on the exponents alone, from the eigenvalues of the trapezoidal rule's operator or init_alpha. Returns modes (M, R) of length 1, eigs (R,), the exponents, in units of 1 / t, amplitudes (R,), real, t, and n_iter, the steps taken. modes, eigs and amplitudes carry gradients to X and t where the iteration reached the least error; init_alpha is where it begins, and has none. Differences from PyDMD: the results are complex64; there is no bagging (num_trials is 0 only); eig_constraints is words, never a function; init_lambda, maxiter, tol and eps_stall, entries of varpro_opts_dict, are arguments too. Raises ValueError for times that do not rise. It answers another DmdBOPDMD, the changed one: this one stays as it is.
+// Fit, with what the object holds: Optimized dynamic mode decomposition by variable projection (Askham and Kutz 2018), what PyDMD's BOPDMD(num_trials=0).fit(X, t) finds: exponents w_i and modes with the snapshot at time t near the sum of b_i exp(w_i t) phi_i, least squares over the exponents and the modes together. The times need not be evenly spaced, and noise does not bias the exponents. The iteration is Levenberg's and Marquardt's on the exponents alone, from the eigenvalues of the trapezoidal rule's operator or init_alpha. Returns modes (M, R) of length 1, eigs (R,), the exponents, in units of 1 / t, amplitudes (R,), real, t, and n_iter, the steps taken. modes, eigs and amplitudes carry gradients to X and t where the iteration reached the least error; init_alpha is where it begins, and has none. Differences from PyDMD: the results are complex64, complex128 with dtype='float64'; there is no bagging (num_trials is 0 only); eig_constraints is words, never a function; init_lambda, maxiter, tol and eps_stall, entries of varpro_opts_dict, are arguments too. Raises ValueError for times that do not rise. It answers another DmdBOPDMD, the changed one: this one stays as it is.
 func (o DmdBOPDMD) Fit(xArg Array, tArg Array, opts ...Option) (DmdBOPDMD, error) {
 	h, err := o.like(metDmdBOPDMDFit, map[string][]Array{"X": {xArg}, "t": {tArg}}, opts)
 	return DmdBOPDMD{h}, err
 }
 
-var metDmdBOPDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdBopdmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdBOPDMDReconstructedData = &objectMethod{name: "reconstructed_data", fn: fnDmdBopdmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// ReconstructedData, with what the object holds: The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64. It carries gradients to the modes, the exponents, the amplitudes and the times.
+// ReconstructedData, with what the object holds: The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64 or complex128 (dtype). It carries gradients to the modes, the exponents, the amplitudes and the times.
 func (o DmdBOPDMD) ReconstructedData(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdBOPDMDReconstructedData, nil, opts)
 }
 
-var metDmdBOPDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdBopdmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdBOPDMDDynamics = &objectMethod{name: "dynamics", fn: fnDmdBopdmdDynamics, arrays: []heldArray{{"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Dynamics, with what the object holds: The course of each mode of a decomposition in exponents, PyDMD's BOPDMD.dynamics: amplitude times exp(exponent t), (R, T), complex64. It carries gradients to the exponents, the amplitudes and the times.
+// Dynamics, with what the object holds: The course of each mode of a decomposition in exponents, PyDMD's BOPDMD.dynamics: amplitude times exp(exponent t), (R, T), complex64 or complex128 (dtype). It carries gradients to the exponents, the amplitudes and the times.
 func (o DmdBOPDMD) Dynamics(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdBOPDMDDynamics, nil, opts)
 }
 
-var metDmdBOPDMDForecast = &objectMethod{name: "forecast", fn: fnDmdBopdmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdBOPDMDForecast = &objectMethod{name: "forecast", fn: fnDmdBopdmdForecast, arrays: []heldArray{{"modes", rankAsGiven, false}, {"eigs", rankAsGiven, false}, {"amplitudes", rankAsGiven, false}, {"t", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
-// Forecast, with what the object holds: The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64. It carries gradients to the modes, the exponents, the amplitudes and the times.
+// Forecast, with what the object holds: The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64 or complex128 (dtype). It carries gradients to the modes, the exponents, the amplitudes and the times.
 func (o DmdBOPDMD) Forecast(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metDmdBOPDMDForecast, map[string][]Array{"t": {tArg}}, opts)
 }
 
-var metDmdBOPDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdBopdmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdBOPDMDFrequency = &objectMethod{name: "frequency", fn: fnDmdBopdmdFrequency, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
 // Frequency, with what the object holds: The frequency of each mode of a decomposition in exponents, PyDMD's BOPDMD.frequency: the exponent's imaginary part over 2 pi, in cycles a unit of time. It carries gradients to the exponents.
 func (o DmdBOPDMD) Frequency(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdBOPDMDFrequency, nil, opts)
 }
 
-var metDmdBOPDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdBopdmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"device"}}
+var metDmdBOPDMDGrowthRate = &objectMethod{name: "growth_rate", fn: fnDmdBopdmdGrowthRate, arrays: []heldArray{{"eigs", rankAsGiven, false}}, values: []string{"dtype", "device"}}
 
 // GrowthRate, with what the object holds: The growth rate of each mode of a decomposition in exponents, PyDMD's BOPDMD.growth_rate: the exponent's real part. It carries gradients to the exponents.
 func (o DmdBOPDMD) GrowthRate(opts ...Option) (Outputs, error) {
@@ -186971,12 +187775,12 @@ func (o IntegrateUniversalDE) ToProgram(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateUniversalDEToProgram, nil, opts)
 }
 
-// IntegrateEquationModel is an object of integrate.EquationModel: A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()). Array(name) is an array it holds (model).
+// IntegrateEquationModel is an object of integrate.EquationModel: A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. fit(t, y, observed) estimates its parameters by their names from observations of named quantities, identifiability says which of them those observations determine, and design which observations would tell most. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()). Array(name) is an array it holds (model).
 type IntegrateEquationModel struct{ heldFit }
 
-var metIntegrateEquationModelToProgram = &objectMethod{name: "to_program", fn: fnIntegrateSystemProgram, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"part", "path", "device"}, own: []ownValue{{"part", "part", false}, {"path", "path", false}}}
+var metIntegrateEquationModelToProgram = &objectMethod{name: "to_program", fn: fnIntegrateSystemProgram, arrays: []heldArray{{"model", rankAsGiven, false}, {"fixed_values", rankAsGiven, false}}, values: []string{"part", "path", "free", "fixed", "observed", "device"}, own: []ownValue{{"part", "part", false}, {"path", "path", false}, {"free", "free", false}, {"fixed", "fixed", false}, {"observed", "observed", false}}}
 
-// IntegrateEquationModelToProgramPart sets part: 'equations', 'observed', 'projection' or 'selection'. One of 'equations', 'observed', 'projection', 'selection'. Default: 'equations'.
+// IntegrateEquationModelToProgramPart sets part: 'equations', 'observed', 'projection', 'selection' or 'conserved'. One of 'equations', 'observed', 'projection', 'selection', 'conserved'. Default: 'equations'.
 func IntegrateEquationModelToProgramPart(v string) Option { return With("part", Str(v)) }
 
 // IntegrateEquationModelToProgramPath sets path: The file to save the program to; None saves none. Default: None.
@@ -186985,9 +187789,254 @@ func IntegrateEquationModelToProgramPath(v string) Option { return With("path", 
 // IntegrateEquationModelToProgramPathNone sets path to None.
 func IntegrateEquationModelToProgramPathNone() Option { return With("path", None()) }
 
-// ToProgram, with what the object holds: The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. 'projection' (of a system compiled with index_reduction='projection') answers y taken back to the constraints, for a solver's reset with reset_steps=True; 'selection' answers one number, 3/4 at the starting values, that falls to 0 where other states should be chosen, for a solver's events; both take t, y and args. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. Its options: IntegrateEquationModelToProgramPart, IntegrateEquationModelToProgramPath.
-func (o IntegrateEquationModel) ToProgram(opts ...Option) (Outputs, error) {
-	return o.ask(metIntegrateEquationModelToProgram, nil, opts)
+// IntegrateEquationModelToProgramFree sets free: The parameters that stay an input of 'equations' and 'observed': args then holds them alone, in this order and each in its declared unit, and every other is a number of the program. None: all of them, in the SI's units, or with fixed those it does not name. Default: None.
+func IntegrateEquationModelToProgramFree(v ...string) Option { return With("free", Texts(v...)) }
+
+// IntegrateEquationModelToProgramFreeNone sets free to None.
+func IntegrateEquationModelToProgramFreeNone() Option { return With("free", None()) }
+
+// IntegrateEquationModelToProgramFixed sets fixed: Parameters that the program holds at fixed_values in the place of their declared values; a unit in brackets, 'k [kN/m]', is that of the number given. Default: None.
+func IntegrateEquationModelToProgramFixed(v ...string) Option { return With("fixed", Texts(v...)) }
+
+// IntegrateEquationModelToProgramFixedNone sets fixed to None.
+func IntegrateEquationModelToProgramFixedNone() Option { return With("fixed", None()) }
+
+// IntegrateEquationModelToProgramObserved sets observed: With part='observed': what the program answers, names of states and observed variables or expressions of the names, 'k * x', each in its declared unit, an expression in the SI's, or in the one behind it in brackets. None: the observed variables in the SI's units, or with free or fixed in their declared ones. Default: None.
+func IntegrateEquationModelToProgramObserved(v ...string) Option {
+	return With("observed", Texts(v...))
+}
+
+// IntegrateEquationModelToProgramObservedNone sets observed to None.
+func IntegrateEquationModelToProgramObservedNone() Option { return With("observed", None()) }
+
+// ToProgram, with what the object holds: The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. 'projection' (of a system compiled with index_reduction='projection') answers y taken back to the constraints, for a solver's reset with reset_steps=True; 'selection' answers one number, 3/4 at the starting values, that falls to 0 where other states should be chosen, for a solver's events; both take t, y and args. 'conserved' (of a system compiled with conserved=True) answers the conserved quantities in the order of system_names(model, 'conserved'), from t, y and args, for integrate.invariant_drift. A system without args has no such input. With path the program is also saved, as Program.save saves one. With free, fixed or observed it is the program of some parameters by name, the others being numbers of it: what integrate.multiple_shooting, statespace.four_d_var, a sensitivity or a recorded Session takes where they alone should move. Made on the host. Its options: IntegrateEquationModelToProgramPart, IntegrateEquationModelToProgramPath, IntegrateEquationModelToProgramFree, IntegrateEquationModelToProgramFixed, IntegrateEquationModelToProgramObserved.
+func (o IntegrateEquationModel) ToProgram(fixedValuesArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationModelToProgram, map[string][]Array{"fixed_values": {fixedValuesArg}}, opts)
+}
+
+var metIntegrateEquationModelFit = &objectMethod{name: "fit", fn: fnIntegrateSystemFit, arrays: []heldArray{{"model", rankAsGiven, false}, {"t", rankAsGiven, false}, {"y", rankAsGiven, false}, {"start", rankAsGiven, false}, {"lower", rankAsGiven, false}, {"upper", rankAsGiven, false}, {"fixed_values", rankAsGiven, false}, {"sigma", rankAsGiven, false}}, values: []string{"observed", "free", "fixed", "t0", "estimator", "n_segments", "method", "rtol", "atol", "max_nfev", "absolute_sigma", "identifiability", "num", "reach", "conf_level", "rank_tol", "device"}, own: []ownValue{{"observed", "observed", false}, {"free", "free", false}, {"fixed", "fixed", false}, {"t0", "t0", false}, {"estimator", "estimator", false}, {"n_segments", "n_segments", false}, {"method", "method", false}, {"rtol", "rtol", false}, {"atol", "atol", false}, {"max_nfev", "max_nfev", false}, {"absolute_sigma", "absolute_sigma", false}, {"identifiability", "identifiability", false}, {"num", "num", false}, {"reach", "reach", false}, {"conf_level", "conf_level", false}, {"rank_tol", "rank_tol", false}}}
+
+// IntegrateEquationModelFitObserved sets observed: What the rows of y are: the name of a state or of an observed variable, or an expression of the system's names, 'k * x'; a unit in brackets behind it, 'x [mm]', is the row's, else it is the declared one, and of an expression the SI's. None: the states, in the order of names('states'). Default: None.
+func IntegrateEquationModelFitObserved(v ...string) Option { return With("observed", Texts(v...)) }
+
+// IntegrateEquationModelFitObservedNone sets observed to None.
+func IntegrateEquationModelFitObservedNone() Option { return With("observed", None()) }
+
+// IntegrateEquationModelFitFree sets free: The numbers that are estimated, by name: a parameter, or a state for its value at the start. A unit in brackets, 'k [kN/m]', is that of the numbers given for it here; it must have the dimension of the declared one. None: every parameter that fixed does not name; the starts are then held. Default: None.
+func IntegrateEquationModelFitFree(v ...string) Option { return With("free", Texts(v...)) }
+
+// IntegrateEquationModelFitFreeNone sets free to None.
+func IntegrateEquationModelFitFreeNone() Option { return With("free", None()) }
+
+// IntegrateEquationModelFitFixed sets fixed: Parameters, and states for their values at the start, that are held at fixed_values in the place of what was declared; a unit in brackets as in free. Every other number that is not free is held at its declared value. Default: None.
+func IntegrateEquationModelFitFixed(v ...string) Option { return With("fixed", Texts(v...)) }
+
+// IntegrateEquationModelFitFixedNone sets fixed to None.
+func IntegrateEquationModelFitFixedNone() Option { return With("fixed", None()) }
+
+// IntegrateEquationModelFitT0 sets t0: The time of the start, at which the states have their starting values; the first time of t, or before it. Default: 0.0.
+func IntegrateEquationModelFitT0(v float64) Option { return With("t0", Float(v)) }
+
+// IntegrateEquationModelFitEstimator sets estimator: 'multiple_shooting' runs integrate.multiple_shooting, 'least_squares' optimize.least_squares over one integration. None: the first for a system of ordinary equations, the second for one that keeps algebraic equations or is projected onto its constraints, which the first does not integrate. One of 'multiple_shooting', 'least_squares'. Default: None.
+func IntegrateEquationModelFitEstimator(v string) Option { return With("estimator", Str(v)) }
+
+// IntegrateEquationModelFitEstimatorNone sets estimator to None.
+func IntegrateEquationModelFitEstimatorNone() Option { return With("estimator", None()) }
+
+// IntegrateEquationModelFitNSegments sets n_segments: multiple_shooting's: how many segments, below the number of times, the start's among them. 1 is single shooting. None: 8, or one an interval where there are fewer. Default: None.
+func IntegrateEquationModelFitNSegments(v int64) Option { return With("n_segments", Int(v)) }
+
+// IntegrateEquationModelFitNSegmentsNone sets n_segments to None.
+func IntegrateEquationModelFitNSegmentsNone() Option { return With("n_segments", None()) }
+
+// IntegrateEquationModelFitMethod sets method: How the equations are integrated: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', of a system that keeps algebraic equations solve_dae's 'Radau' or 'BDF'. None: 'RK45', or 'Radau' of such a system. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'. Default: None.
+func IntegrateEquationModelFitMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateEquationModelFitMethodNone sets method to None.
+func IntegrateEquationModelFitMethodNone() Option { return With("method", None()) }
+
+// IntegrateEquationModelFitRtol sets rtol: The relative tolerance of an integration's step; at least 1.2e-5. Default: 0.0001.
+func IntegrateEquationModelFitRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateEquationModelFitAtol sets atol: The absolute tolerance, in the states' SI units, not negative. Default: 1e-06.
+func IntegrateEquationModelFitAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateEquationModelFitMaxNfev sets max_nfev: The most evaluations of the residuals; None is the estimator's own. Default: None.
+func IntegrateEquationModelFitMaxNfev(v int64) Option { return With("max_nfev", Int(v)) }
+
+// IntegrateEquationModelFitMaxNfevNone sets max_nfev to None.
+func IntegrateEquationModelFitMaxNfevNone() Option { return With("max_nfev", None()) }
+
+// IntegrateEquationModelFitAbsoluteSigma sets absolute_sigma: Whether sigma is the errors' standard deviation itself. False, the default of optimize.curve_fit: sigma says their sizes beside each other alone, and the scale is read from the residuals, the root of their sum of squares over the count of the observations less that of the free numbers, infinite where there are no more observations than numbers. (sensitivity.identifiability by itself takes True, for its residuals are given in units of it.). Default: False.
+func IntegrateEquationModelFitAbsoluteSigma(v bool) Option {
+	return With("absolute_sigma", Bool(v))
+}
+
+// IntegrateEquationModelFitIdentifiability sets identifiability: Also answer whether the observations determine each free number: what system_identifiability answers at the fit, with num, reach, conf_level and rank_tol. Default: False.
+func IntegrateEquationModelFitIdentifiability(v bool) Option {
+	return With("identifiability", Bool(v))
+}
+
+// IntegrateEquationModelFitNum sets num: The points of each number's profile, an odd count of 3 or more; each is a fit of the others. Default: 21.
+func IntegrateEquationModelFitNum(v int64) Option { return With("num", Int(v)) }
+
+// IntegrateEquationModelFitReach sets reach: How far a profile goes to each side, as a share of the number's size, above 0. None: one and a half times the half width of the interval that the curvature gives, and half the number's size where that is infinite. Default: None.
+func IntegrateEquationModelFitReach(v float64) Option { return With("reach", Float(v)) }
+
+// IntegrateEquationModelFitReachNone sets reach to None.
+func IntegrateEquationModelFitReachNone() Option { return With("reach", None()) }
+
+// IntegrateEquationModelFitConfLevel sets conf_level: The confidence level of the intervals, between 0 and 1. Default: 0.95.
+func IntegrateEquationModelFitConfLevel(v float64) Option { return With("conf_level", Float(v)) }
+
+// IntegrateEquationModelFitRankTol sets rank_tol: Between 0 and 1: a combination of the free numbers that moves the observations by less than this share of the one that moves them most counts as unseen. The default is rtol's: the sensitivities are no better than the integration. Default: 0.0001.
+func IntegrateEquationModelFitRankTol(v float64) Option { return With("rank_tol", Float(v)) }
+
+// Fit, with what the object holds: The numbers of a compiled system fitted by their names to observations of it, what EquationModel.fit(t, y, observed) does. free names what is estimated, parameters and, by a state's name, its value at the start; fixed holds others at values of the call; start, lower and upper are one number for each name of free, in its declared unit or in the one written behind it, 'k [kN/m]', which is converted and refused where its dimension is another. What is observed is named too, states, observed variables or expressions, each row in its own unit. The names are made into places once, before the fit. Returns values, in the declared units, in the order of names; standard_errors and covariance, by the curvature at the fit, infinite for a number that the observations do not determine; y, what the system then predicts; args and y0, the whole vectors in the SI's units that a solver takes, solve_ivp(UserObjective(model.to_program()), (0, 10), fit.y0, args=fit.args); cost, half the sum of the squared residuals over sigma; status, message, nfev and success of the estimator; and estimator, the one that ran. By estimator='multiple_shooting', the default for a system of ordinary equations, it is integrate.multiple_shooting over the program of the free numbers, its segments joined by continuity='constraint', so a poor start does not grow along the trajectory. By 'least_squares' it is optimize.least_squares (method 'trf') over the residuals of one integration; a system that keeps algebraic equations is fitted so, by dae.solve_dae, and one compiled with index_reduction='projection', whose every step is taken back to its constraints. The sums over the observations, the integrations and the steps run on the library's device; observations on a GPU are read there by 'multiple_shooting', and y, what the system predicts, is answered on the host. With identifiability=True the answer also holds what system_identifiability says at the fit, and only then is it computed. In a recording mojolearn.ops Session values carries gradients to y and sigma, for a fit that converged, by either estimator, by the implicit function theorem; a program that takes a loss on from there has the other numbers through system_program(model, free=...) and the solvers. Its options: IntegrateEquationModelFitObserved, IntegrateEquationModelFitFree, IntegrateEquationModelFitFixed, IntegrateEquationModelFitT0, IntegrateEquationModelFitEstimator, IntegrateEquationModelFitNSegments, IntegrateEquationModelFitMethod, IntegrateEquationModelFitRtol, IntegrateEquationModelFitAtol, IntegrateEquationModelFitMaxNfev, IntegrateEquationModelFitAbsoluteSigma, IntegrateEquationModelFitIdentifiability, IntegrateEquationModelFitNum, IntegrateEquationModelFitReach, IntegrateEquationModelFitConfLevel, IntegrateEquationModelFitRankTol.
+func (o IntegrateEquationModel) Fit(tArg Array, yArg Array, startArg Array, lowerArg Array, upperArg Array, fixedValuesArg Array, sigmaArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationModelFit, map[string][]Array{"t": {tArg}, "y": {yArg}, "start": {startArg}, "lower": {lowerArg}, "upper": {upperArg}, "fixed_values": {fixedValuesArg}, "sigma": {sigmaArg}}, opts)
+}
+
+var metIntegrateEquationModelIdentifiability = &objectMethod{name: "identifiability", fn: fnIntegrateSystemIdentifiability, arrays: []heldArray{{"model", rankAsGiven, false}, {"t", rankAsGiven, false}, {"y", rankAsGiven, false}, {"values", rankAsGiven, false}, {"lower", rankAsGiven, false}, {"upper", rankAsGiven, false}, {"fixed_values", rankAsGiven, false}, {"sigma", rankAsGiven, false}}, values: []string{"observed", "free", "fixed", "t0", "method", "rtol", "atol", "absolute_sigma", "profile", "num", "reach", "conf_level", "maxiter", "rank_tol", "device"}, own: []ownValue{{"observed", "observed", false}, {"free", "free", false}, {"fixed", "fixed", false}, {"t0", "t0", false}, {"method", "method", false}, {"rtol", "rtol", false}, {"atol", "atol", false}, {"absolute_sigma", "absolute_sigma", false}, {"profile", "profile", false}, {"num", "num", false}, {"reach", "reach", false}, {"conf_level", "conf_level", false}, {"maxiter", "maxiter", false}, {"rank_tol", "rank_tol", false}}}
+
+// IntegrateEquationModelIdentifiabilityObserved sets observed: What the rows of y are: the name of a state or of an observed variable, or an expression of the system's names, 'k * x'; a unit in brackets behind it, 'x [mm]', is the row's, else it is the declared one, and of an expression the SI's. None: the states, in the order of names('states'). Default: None.
+func IntegrateEquationModelIdentifiabilityObserved(v ...string) Option {
+	return With("observed", Texts(v...))
+}
+
+// IntegrateEquationModelIdentifiabilityObservedNone sets observed to None.
+func IntegrateEquationModelIdentifiabilityObservedNone() Option { return With("observed", None()) }
+
+// IntegrateEquationModelIdentifiabilityFree sets free: The numbers that are estimated, by name: a parameter, or a state for its value at the start. A unit in brackets, 'k [kN/m]', is that of the numbers given for it here; it must have the dimension of the declared one. None: every parameter that fixed does not name; the starts are then held. Default: None.
+func IntegrateEquationModelIdentifiabilityFree(v ...string) Option {
+	return With("free", Texts(v...))
+}
+
+// IntegrateEquationModelIdentifiabilityFreeNone sets free to None.
+func IntegrateEquationModelIdentifiabilityFreeNone() Option { return With("free", None()) }
+
+// IntegrateEquationModelIdentifiabilityFixed sets fixed: Parameters, and states for their values at the start, that are held at fixed_values in the place of what was declared; a unit in brackets as in free. Every other number that is not free is held at its declared value. Default: None.
+func IntegrateEquationModelIdentifiabilityFixed(v ...string) Option {
+	return With("fixed", Texts(v...))
+}
+
+// IntegrateEquationModelIdentifiabilityFixedNone sets fixed to None.
+func IntegrateEquationModelIdentifiabilityFixedNone() Option { return With("fixed", None()) }
+
+// IntegrateEquationModelIdentifiabilityT0 sets t0: The time of the start, at which the states have their starting values; the first time of t, or before it. Default: 0.0.
+func IntegrateEquationModelIdentifiabilityT0(v float64) Option { return With("t0", Float(v)) }
+
+// IntegrateEquationModelIdentifiabilityMethod sets method: How the equations are integrated: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', of a system that keeps algebraic equations solve_dae's 'Radau' or 'BDF'. None: 'RK45', or 'Radau' of such a system. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'. Default: None.
+func IntegrateEquationModelIdentifiabilityMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateEquationModelIdentifiabilityMethodNone sets method to None.
+func IntegrateEquationModelIdentifiabilityMethodNone() Option { return With("method", None()) }
+
+// IntegrateEquationModelIdentifiabilityRtol sets rtol: The relative tolerance of an integration's step; at least 1.2e-5. Default: 0.0001.
+func IntegrateEquationModelIdentifiabilityRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateEquationModelIdentifiabilityAtol sets atol: The absolute tolerance, in the states' SI units, not negative. Default: 1e-06.
+func IntegrateEquationModelIdentifiabilityAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateEquationModelIdentifiabilityAbsoluteSigma sets absolute_sigma: Whether sigma is the errors' standard deviation itself. False, the default of optimize.curve_fit: sigma says their sizes beside each other alone, and the scale is read from the residuals, the root of their sum of squares over the count of the observations less that of the free numbers, infinite where there are no more observations than numbers. (sensitivity.identifiability by itself takes True, for its residuals are given in units of it.). Default: False.
+func IntegrateEquationModelIdentifiabilityAbsoluteSigma(v bool) Option {
+	return With("absolute_sigma", Bool(v))
+}
+
+// IntegrateEquationModelIdentifiabilityProfile sets profile: Whether the profiles are made, and with them the verdicts. False answers the combinations and the curvature's intervals alone, by one integration. Default: True.
+func IntegrateEquationModelIdentifiabilityProfile(v bool) Option { return With("profile", Bool(v)) }
+
+// IntegrateEquationModelIdentifiabilityNum sets num: The points of each number's profile, an odd count of 3 or more; each is a fit of the others. Default: 21.
+func IntegrateEquationModelIdentifiabilityNum(v int64) Option { return With("num", Int(v)) }
+
+// IntegrateEquationModelIdentifiabilityReach sets reach: How far a profile goes to each side, as a share of the number's size, above 0. None: one and a half times the half width of the interval that the curvature gives, and half the number's size where that is infinite. Default: None.
+func IntegrateEquationModelIdentifiabilityReach(v float64) Option { return With("reach", Float(v)) }
+
+// IntegrateEquationModelIdentifiabilityReachNone sets reach to None.
+func IntegrateEquationModelIdentifiabilityReachNone() Option { return With("reach", None()) }
+
+// IntegrateEquationModelIdentifiabilityConfLevel sets conf_level: The confidence level of the intervals, between 0 and 1. Default: 0.95.
+func IntegrateEquationModelIdentifiabilityConfLevel(v float64) Option {
+	return With("conf_level", Float(v))
+}
+
+// IntegrateEquationModelIdentifiabilityMaxiter sets maxiter: The most rounds of the profiles' searches, 1 or more. Default: 200.
+func IntegrateEquationModelIdentifiabilityMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// IntegrateEquationModelIdentifiabilityRankTol sets rank_tol: Between 0 and 1: a combination of the free numbers that moves the observations by less than this share of the one that moves them most counts as unseen. The default is rtol's: the sensitivities are no better than the integration. Default: 0.0001.
+func IntegrateEquationModelIdentifiabilityRankTol(v float64) Option {
+	return With("rank_tol", Float(v))
+}
+
+// Identifiability, with what the object holds: Whether observations determine the numbers of a compiled system, by name, what EquationModel.identifiability(t, y, observed, free, values=...) answers; ask it at a fit, with the fit's values. unseen says in words which combinations of the free numbers move no observation, '0.7071 a - 0.7071 b', each number in units of its own size: here a may grow and b shrink by the same share and nothing is seen. seen says which ones are, the strongest first; rank, singular_values, directions and null_share are the numbers behind them (sensitivity.sensitivity_rank). verdict judges each number: 'identifiable', 'practically unidentifiable', 'structurally suspect' or 'undetermined', and reason says why and with which other number it moves, by sensitivity.identifiability, which holds each number at the points of a profile and fits the others again; conf_low and conf_high are the ends of those profiles' intervals, infinite on a side that stays open, in the declared units. Each point of a profile integrates the equations as often as its fit asks; with profile=False none is made, and the intervals are those of the curvature (sensitivity.confidence_region). standard_errors and fisher, the information about the free numbers (sensitivity.fisher_information), stand beside them. The integrations and the searches run on the library's device; the observations are read on the host. Its options: IntegrateEquationModelIdentifiabilityObserved, IntegrateEquationModelIdentifiabilityFree, IntegrateEquationModelIdentifiabilityFixed, IntegrateEquationModelIdentifiabilityT0, IntegrateEquationModelIdentifiabilityMethod, IntegrateEquationModelIdentifiabilityRtol, IntegrateEquationModelIdentifiabilityAtol, IntegrateEquationModelIdentifiabilityAbsoluteSigma, IntegrateEquationModelIdentifiabilityProfile, IntegrateEquationModelIdentifiabilityNum, IntegrateEquationModelIdentifiabilityReach, IntegrateEquationModelIdentifiabilityConfLevel, IntegrateEquationModelIdentifiabilityMaxiter, IntegrateEquationModelIdentifiabilityRankTol.
+func (o IntegrateEquationModel) Identifiability(tArg Array, yArg Array, valuesArg Array, lowerArg Array, upperArg Array, fixedValuesArg Array, sigmaArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationModelIdentifiability, map[string][]Array{"t": {tArg}, "y": {yArg}, "values": {valuesArg}, "lower": {lowerArg}, "upper": {upperArg}, "fixed_values": {fixedValuesArg}, "sigma": {sigmaArg}}, opts)
+}
+
+var metIntegrateEquationModelDesign = &objectMethod{name: "design", fn: fnIntegrateSystemDesign, arrays: []heldArray{{"model", rankAsGiven, false}, {"t", rankAsGiven, false}, {"values", rankAsGiven, false}, {"prior", rankAsGiven, false}, {"samples", rankAsGiven, false}, {"log_weights", rankAsGiven, false}, {"fixed_values", rankAsGiven, false}, {"sigma", rankAsGiven, false}}, values: []string{"k", "observed", "free", "criterion", "separate", "replace", "num_draws", "seed", "fixed", "t0", "method", "rtol", "atol", "maxiter", "rank_tol", "device"}, own: []ownValue{{"k", "k", false}, {"observed", "observed", false}, {"free", "free", false}, {"criterion", "criterion", false}, {"separate", "separate", false}, {"replace", "replace", false}, {"num_draws", "num_draws", false}, {"seed", "seed", false}, {"fixed", "fixed", false}, {"t0", "t0", false}, {"method", "method", false}, {"rtol", "rtol", false}, {"atol", "atol", false}, {"maxiter", "maxiter", false}, {"rank_tol", "rank_tol", false}}}
+
+// IntegrateEquationModelDesignK sets k: How many candidates to take, 1 or more. Required.
+func IntegrateEquationModelDesignK(v int64) Option { return With("k", Int(v)) }
+
+// IntegrateEquationModelDesignObserved sets observed: What can be observed: names of states or observed variables, or expressions, each with its unit as in system_fit. None: the states. Default: None.
+func IntegrateEquationModelDesignObserved(v ...string) Option {
+	return With("observed", Texts(v...))
+}
+
+// IntegrateEquationModelDesignObservedNone sets observed to None.
+func IntegrateEquationModelDesignObservedNone() Option { return With("observed", None()) }
+
+// IntegrateEquationModelDesignFree sets free: The numbers that are estimated, by name: a parameter, or a state for its value at the start. A unit in brackets, 'k [kN/m]', is that of the numbers given for it here; it must have the dimension of the declared one. None: every parameter that fixed does not name; the starts are then held. Default: None.
+func IntegrateEquationModelDesignFree(v ...string) Option { return With("free", Texts(v...)) }
+
+// IntegrateEquationModelDesignFreeNone sets free to None.
+func IntegrateEquationModelDesignFreeNone() Option { return With("free", None()) }
+
+// IntegrateEquationModelDesignCriterion sets criterion: 'D', 'A' or 'E' of sensitivity.design.optimality, or 'information_gain'. One of 'D', 'A', 'E', 'information_gain'. Default: 'D'.
+func IntegrateEquationModelDesignCriterion(v string) Option { return With("criterion", Str(v)) }
+
+// IntegrateEquationModelDesignSeparate sets separate: Whether each entry of observed at each time is a candidate of its own. Default: False.
+func IntegrateEquationModelDesignSeparate(v bool) Option { return With("separate", Bool(v)) }
+
+// IntegrateEquationModelDesignReplace sets replace: Whether a candidate may be taken more than once, with an error of its own each time. Default: False.
+func IntegrateEquationModelDesignReplace(v bool) Option { return With("replace", Bool(v)) }
+
+// IntegrateEquationModelDesignNumDraws sets num_draws: For 'information_gain': the draws of the errors at each sample, 1 or more. Default: 16.
+func IntegrateEquationModelDesignNumDraws(v int64) Option { return With("num_draws", Int(v)) }
+
+// IntegrateEquationModelDesignSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): For 'information_gain': the seed of the errors' draws; None is this library's fixed seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func IntegrateEquationModelDesignSeed(v Value) Option { return With("seed", v) }
+
+// IntegrateEquationModelDesignFixed sets fixed: Parameters, and states for their values at the start, that are held at fixed_values in the place of what was declared; a unit in brackets as in free. Every other number that is not free is held at its declared value. Default: None.
+func IntegrateEquationModelDesignFixed(v ...string) Option { return With("fixed", Texts(v...)) }
+
+// IntegrateEquationModelDesignFixedNone sets fixed to None.
+func IntegrateEquationModelDesignFixedNone() Option { return With("fixed", None()) }
+
+// IntegrateEquationModelDesignT0 sets t0: The time of the start, at which the states have their starting values; the first time of t, or before it. Default: 0.0.
+func IntegrateEquationModelDesignT0(v float64) Option { return With("t0", Float(v)) }
+
+// IntegrateEquationModelDesignMethod sets method: How the equations are integrated: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', of a system that keeps algebraic equations solve_dae's 'Radau' or 'BDF'. None: 'RK45', or 'Radau' of such a system. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'. Default: None.
+func IntegrateEquationModelDesignMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateEquationModelDesignMethodNone sets method to None.
+func IntegrateEquationModelDesignMethodNone() Option { return With("method", None()) }
+
+// IntegrateEquationModelDesignRtol sets rtol: The relative tolerance of an integration's step; at least 1.2e-5. Default: 0.0001.
+func IntegrateEquationModelDesignRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateEquationModelDesignAtol sets atol: The absolute tolerance, in the states' SI units, not negative. Default: 1e-06.
+func IntegrateEquationModelDesignAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateEquationModelDesignMaxiter sets maxiter: For 'D', 'A' and 'E': the most exchanges, 0 or more. Default: 100.
+func IntegrateEquationModelDesignMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// IntegrateEquationModelDesignRankTol sets rank_tol: Between 0 and 1: a combination of the free numbers that moves the observations by less than this share of the one that moves them most counts as unseen. The default is rtol's: the sensitivities are no better than the integration. Default: 0.0001.
+func IntegrateEquationModelDesignRankTol(v float64) Option { return With("rank_tol", Float(v)) }
+
+// Design, with what the object holds: Which observations of a compiled system would tell most about its numbers, by name, what EquationModel.design(t, k, observed, free, values=...) answers. t holds the candidate times and observed what can be seen at each; k of them are taken. A candidate is a time at which all of observed is seen, or with separate=True one entry of observed at one time. By criterion 'D', 'A' or 'E' the sensitivities of every candidate at values, by one integration, go to sensitivity.design.select: the set that makes the information about the free numbers largest, which no single exchange improves; value is its criterion, as sensitivity.design.optimality has it, fisher its information and expected_errors the standard errors it promises. Of a system that is not linear in its numbers that holds near values. By 'information_gain' nothing is taken as linear: samples holds draws of the free numbers from what is known of them, a row each, and the candidates are taken one after another, each the one that, beside those taken, has the largest expected information gain, the lower bound of sensitivity.design.expected_information_gain; value is that of the set, in nats, and gain_lower and gain_upper are the bounds of every candidate alone. Returns indices, the candidates taken, with separate=True an entry's candidates behind those of the entry before; times and observed, what they are; names, units and values of the free numbers. The units of 'A' and 'E' are those of the free numbers, declare them in units of their sizes. Measure after others: give their information as prior, the fisher of system_identifiability. The integrations and the sums run on the library's device. Its options: IntegrateEquationModelDesignK, IntegrateEquationModelDesignObserved, IntegrateEquationModelDesignFree, IntegrateEquationModelDesignCriterion, IntegrateEquationModelDesignSeparate, IntegrateEquationModelDesignReplace, IntegrateEquationModelDesignNumDraws, IntegrateEquationModelDesignSeed, IntegrateEquationModelDesignFixed, IntegrateEquationModelDesignT0, IntegrateEquationModelDesignMethod, IntegrateEquationModelDesignRtol, IntegrateEquationModelDesignAtol, IntegrateEquationModelDesignMaxiter, IntegrateEquationModelDesignRankTol.
+func (o IntegrateEquationModel) Design(tArg Array, valuesArg Array, priorArg Array, samplesArg Array, logWeightsArg Array, fixedValuesArg Array, sigmaArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationModelDesign, map[string][]Array{"t": {tArg}, "values": {valuesArg}, "prior": {priorArg}, "samples": {samplesArg}, "log_weights": {logWeightsArg}, "fixed_values": {fixedValuesArg}, "sigma": {sigmaArg}}, opts)
 }
 
 var metIntegrateEquationModelJacSparsity = &objectMethod{name: "jac_sparsity", fn: fnIntegrateSystemJacSparsity, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"device"}}
@@ -186999,10 +188048,10 @@ func (o IntegrateEquationModel) JacSparsity(opts ...Option) (Outputs, error) {
 
 var metIntegrateEquationModelNames = &objectMethod{name: "names", fn: fnIntegrateSystemNames, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"of", "device"}, own: []ownValue{{"of", "of", false}}}
 
-// IntegrateEquationModelNamesOf sets of: 'states', 'args' or 'observed'. One of 'states', 'args', 'observed'. Default: 'states'.
+// IntegrateEquationModelNamesOf sets of: 'states', 'args', 'observed' or 'conserved'. One of 'states', 'args', 'observed', 'conserved'. Default: 'states'.
 func IntegrateEquationModelNamesOf(v string) Option { return With("of", Str(v)) }
 
-// Names, with what the object holds: The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers. Made on the host. Its options: IntegrateEquationModelNamesOf.
+// Names, with what the object holds: The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers, of 'conserved' the quantities that the program of that name answers, whose units are the SI's. Made on the host. Its options: IntegrateEquationModelNamesOf.
 func (o IntegrateEquationModel) Names(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateEquationModelNames, nil, opts)
 }
@@ -187165,7 +188214,7 @@ func (o IntegrateOde) GetReturnCode(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateOdeGetReturnCode, nil, opts)
 }
 
-// IntegrateEquationSystem is an object of integrate.EquationSystem: A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile(). Array(name) is an array it holds (system).
+// IntegrateEquationSystem is an object of integrate.EquationSystem: A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing, dimensions what each side is in and which units are missing, conserved what never changes along a solution, with what conserve declared; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile(). Array(name) is an array it holds (system).
 type IntegrateEquationSystem struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its system.
@@ -187254,7 +188303,7 @@ func IntegrateEquationSystemEquationsEquations(v ...string) Option {
 	return With("equations", Texts(v...))
 }
 
-// Equations, with what the object holds: Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemEquationsEquations. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
+// Equations, with what the object holds: Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, log1p, expm1, arctan, arcsin, tan, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemEquationsEquations. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
 func (o IntegrateEquationSystem) Equations(opts ...Option) (IntegrateEquationSystem, error) {
 	h, err := o.like(metIntegrateEquationSystemEquations, nil, opts)
 	return IntegrateEquationSystem{h}, err
@@ -187285,6 +188334,29 @@ func (o IntegrateEquationSystem) Connect(opts ...Option) (IntegrateEquationSyste
 	return IntegrateEquationSystem{h}, err
 }
 
+var metIntegrateEquationSystemConserve = &objectMethod{name: "conserve", fn: fnIntegrateSystemConserve, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"name", "expression", "device"}, own: []ownValue{{"name", "name", false}, {"expression", "expression", false}}, answers: objIntegrateEquationSystem, keeps: []string{"system"}}
+
+// IntegrateEquationSystemConserveName sets name: The quantity's name. Required.
+func IntegrateEquationSystemConserveName(v string) Option { return With("name", Str(v)) }
+
+// IntegrateEquationSystemConserveExpression sets expression: The quantity, as an equation would write it. Required.
+func IntegrateEquationSystemConserveExpression(v string) Option {
+	return With("expression", Str(v))
+}
+
+// Conserve, with what the object holds: A quantity said to be conserved, added to a system, what EquationSystem.conserve(name, expression) does: an expression of the states, the variables, the parameters and the time, in the words of an equation. It is no equation and changes no solution. system_conserved says whether the equations themselves keep it, and a system compiled with conserved=True has the program that computes it along a solution, for integrate.invariant_drift. A component brings its quantities along, name.energy. In Python str() of an expression of symbols is such a text. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemConserveName, IntegrateEquationSystemConserveExpression. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
+func (o IntegrateEquationSystem) Conserve(opts ...Option) (IntegrateEquationSystem, error) {
+	h, err := o.like(metIntegrateEquationSystemConserve, nil, opts)
+	return IntegrateEquationSystem{h}, err
+}
+
+var metIntegrateEquationSystemConserved = &objectMethod{name: "conserved", fn: fnIntegrateSystemConserved, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"device"}}
+
+// Conserved, with what the object holds: What a system's equations conserve, what EquationSystem.conserved() answers: the quantities that system_conserve declared, then the linear ones found in the equations' structure, each by a name and an expression. A linear one is a sum of states, each times a number and powers of parameters, whose derivative is a combination of the equations in which every other term cancels: for a reaction network the sums that its stoichiometry keeps, A + B of A <-> B, for bodies that act on one another their momentum, m1 * v1 + m2 * v2, and what algebraic unknowns hand on counts too. They hold for every value of the parameters and whatever the solution: the combination is found in whole numbers, by the elimination of kinetics.network_structure, two numbers of the equations that agree to fourteen digits counting as one. Any combination of them is conserved too; the basis is the one in which the first equation of each stands in no other. shown says of a declared quantity whether its derivative along the equations, as an expression, has no term left: True is a proof for every state and every value of the parameters, and no point is tried. False is no proof that it changes: two terms may be equal for a reason that is not looked for, as sin(x)^2 and 1 - cos(x)^2 are, and nothing is shown of a system of an index above 1. integrate.invariant_drift computes what a solution does with them. Each equation is taken over its least number; a term whose numbers in the equations then stand to one another as no whole numbers up to 1000 do is not combined, so a law through it is missed; every other linear one is found. Read and written on the host.
+func (o IntegrateEquationSystem) Conserved(opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationSystemConserved, nil, opts)
+}
+
 var metIntegrateEquationSystemStructure = &objectMethod{name: "structure", fn: fnIntegrateSystemStructure, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"device"}}
 
 // Structure, with what the object holds: What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, and -1 where the equations never determine every unknown. In between stand systems whose equations do so once some are differentiated in time: differentiations says how often, by Pantelides' algorithm, and the index is the most of them, and one more where a variable is algebraic. message says in words which unknowns lack an equation or which equations are too many, and is empty where nothing has to be differentiated. The planar pendulum in x and y has index 3: x ** 2 + y ** 2 == L ** 2 is differentiated twice. Read and written on the host; the graph functions run on the library's device.
@@ -187299,7 +188371,14 @@ func (o IntegrateEquationSystem) Describe(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateEquationSystemDescribe, nil, opts)
 }
 
-var metIntegrateEquationSystemCompile = &objectMethod{name: "compile", fn: fnIntegrateSystemCompile, arrays: []heldArray{{"system", rankAsGiven, false}, {"initial", rankAsGiven, false}}, values: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "device"}, own: []ownValue{{"simplify", "simplify", false}, {"index_reduction", "index_reduction", false}, {"alpha", "alpha", false}, {"beta", "beta", false}, {"fixed", "fixed", false}, {"initial_names", "initial_names", false}, {"t0", "t0", false}}, answers: objIntegrateEquationModel, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}}
+var metIntegrateEquationSystemDimensions = &objectMethod{name: "dimensions", fn: fnIntegrateSystemDimensions, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"device"}}
+
+// Dimensions, with what the object holds: The physical dimensions of a system, as a report, what EquationSystem.dimensions() answers, where compile refuses the first equation that does not fit: of every equation, the connections' too, the dimension of its left and of its right side and, where they or the terms of a sum differ, what does not fit, in words that name the equation, the term and both dimensions. And of every name its unit and dimension: one that was declared without a unit gets the dimension that the equations leave it, where they leave one, and origins says which is which, so the names that are 'inferred' or 'unknown' are those whose unit is missing. A dimension is a product of powers of m, kg, s, A, K, mol and cd; '1 (no dimension)' is a plain number, and "" says that nothing is known. compile infers nothing and refuses nothing for what is inferred here. Read and written on the host; the connections are joined on the library's device.
+func (o IntegrateEquationSystem) Dimensions(opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationSystemDimensions, nil, opts)
+}
+
+var metIntegrateEquationSystemCompile = &objectMethod{name: "compile", fn: fnIntegrateSystemCompile, arrays: []heldArray{{"system", rankAsGiven, false}, {"initial", rankAsGiven, false}}, values: []string{"simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "conserved", "device"}, own: []ownValue{{"simplify", "simplify", false}, {"index_reduction", "index_reduction", false}, {"alpha", "alpha", false}, {"beta", "beta", false}, {"fixed", "fixed", false}, {"initial_names", "initial_names", false}, {"t0", "t0", false}, {"conserved", "conserved", false}}, answers: objIntegrateEquationModel, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}}
 
 // IntegrateEquationSystemCompileSimplify sets simplify: Whether variables are solved for and leave the state; False keeps each in y and solves for derivatives alone. Default: True.
 func IntegrateEquationSystemCompileSimplify(v bool) Option { return With("simplify", Bool(v)) }
@@ -187334,7 +188413,10 @@ func IntegrateEquationSystemCompileInitialNamesNone() Option {
 // IntegrateEquationSystemCompileT0 sets t0: The time of the start, at which the states are chosen and the values that fixed leaves are found. Default: 0.0.
 func IntegrateEquationSystemCompileT0(v float64) Option { return With("t0", Float(v)) }
 
-// Compile, with what the object holds: A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. A system of an index above 1, a pendulum in x and y, a loop of a mechanism, a voltage given across a capacitor, is differentiated in time as often as structure() says and becomes one of index 1 by index_reduction. 'dummy_derivatives' keeps every constraint, so nothing drifts, and takes as the states that are integrated those of the quantities that the constraints determine best at the starting values; the others are algebraic numbers of y. Where that choice stops being good along the solution, an angle on, system_program(model, 'selection') crosses 0: give it to the solver as a terminal event, compile again with initial_names and initial the names and the numbers of y there, and go on from the new y0. 'stabilization' and 'projection' integrate every declared state and keep the last derivative of a constraint alone: the first adds Baumgarte's terms, by which an error of the constraint dies out, and the second answers a program that takes the state back to the constraints, system_program(model, 'projection'): give it to the solver as reset with reset_steps=True, and every step ends on them. No state is chosen there, so a motion that leaves every choice, a pendulum that swings over, is one solve. THE START: the solver keeps the values of the states it integrates and finds the algebraic ones; with fixed the quantities named keep theirs and every other is found here, from its first guess, so that all equations and their derivatives hold in y0. fixed must name as many as the equations leave open and such as leave every equation an unknown; if not, the refusal names what is over- or underdetermined. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; an index reduction asks the library's QR factorization and its root finder, on the library's device. The program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. Its options: IntegrateEquationSystemCompileSimplify, IntegrateEquationSystemCompileIndexReduction, IntegrateEquationSystemCompileAlpha, IntegrateEquationSystemCompileBeta, IntegrateEquationSystemCompileFixed, IntegrateEquationSystemCompileInitialNames, IntegrateEquationSystemCompileT0. It answers another IntegrateEquationModel.
+// IntegrateEquationSystemCompileConserved sets conserved: Also look for what the equations conserve (system_conserved) and write it, with the declared quantities, as the program system_program(model, 'conserved') answers. Default: False.
+func IntegrateEquationSystemCompileConserved(v bool) Option { return With("conserved", Bool(v)) }
+
+// Compile, with what the object holds: A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. A system of an index above 1, a pendulum in x and y, a loop of a mechanism, a voltage given across a capacitor, is differentiated in time as often as structure() says and becomes one of index 1 by index_reduction. 'dummy_derivatives' keeps every constraint, so nothing drifts, and takes as the states that are integrated those of the quantities that the constraints determine best at the starting values; the others are algebraic numbers of y. Where that choice stops being good along the solution, an angle on, system_program(model, 'selection') crosses 0: give it to the solver as a terminal event, compile again with initial_names and initial the names and the numbers of y there, and go on from the new y0. 'stabilization' and 'projection' integrate every declared state and keep the last derivative of a constraint alone: the first adds Baumgarte's terms, by which an error of the constraint dies out, and the second answers a program that takes the state back to the constraints, system_program(model, 'projection'): give it to the solver as reset with reset_steps=True, and every step ends on them. No state is chosen there, so a motion that leaves every choice, a pendulum that swings over, is one solve. THE START: the solver keeps the values of the states it integrates and finds the algebraic ones; with fixed the quantities named keep theirs and every other is found here, from its first guess, so that all equations and their derivatives hold in y0. fixed must name as many as the equations leave open and such as leave every equation an unknown; if not, the refusal names what is over- or underdetermined. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; an index reduction asks the library's QR factorization and its root finder, on the library's device. The program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. Its options: IntegrateEquationSystemCompileSimplify, IntegrateEquationSystemCompileIndexReduction, IntegrateEquationSystemCompileAlpha, IntegrateEquationSystemCompileBeta, IntegrateEquationSystemCompileFixed, IntegrateEquationSystemCompileInitialNames, IntegrateEquationSystemCompileT0, IntegrateEquationSystemCompileConserved. It answers another IntegrateEquationModel.
 func (o IntegrateEquationSystem) Compile(initialArg Array, opts ...Option) (IntegrateEquationModel, error) {
 	h, err := o.like(metIntegrateEquationSystemCompile, map[string][]Array{"initial": {initialArg}}, opts)
 	return IntegrateEquationModel{h}, err
@@ -199358,7 +200440,7 @@ func (o SparseLinalgLinearOperator) view() (arrayView, error) {
 
 var metSparseLinalgLinearOperatorMatvec = &objectMethod{name: "matvec", fn: fnSparseLinalgOperatorApply, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
 
-// Matvec, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU.
+// Matvec, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU.
 func (o SparseLinalgLinearOperator) Matvec(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSparseLinalgLinearOperatorMatvec, map[string][]Array{"x": {xArg}}, opts)
 }
@@ -199372,7 +200454,7 @@ func (o SparseLinalgLinearOperator) Rmatvec(xArg Array, opts ...Option) (Outputs
 
 var metSparseLinalgLinearOperatorMatmat = &objectMethod{name: "matmat", fn: fnSparseLinalgOperatorApply, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
 
-// Matmat, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU.
+// Matmat, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU.
 func (o SparseLinalgLinearOperator) Matmat(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSparseLinalgLinearOperatorMatmat, map[string][]Array{"x": {xArg}}, opts)
 }
@@ -199386,14 +200468,14 @@ func (o SparseLinalgLinearOperator) Rmatmat(xArg Array, opts ...Option) (Outputs
 
 var metSparseLinalgLinearOperatorCall = &objectMethod{name: "__call__", fn: fnSparseLinalgOperatorApply, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
 
-// Call, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU.
+// Call, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU.
 func (o SparseLinalgLinearOperator) Call(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSparseLinalgLinearOperatorCall, map[string][]Array{"x": {xArg}}, opts)
 }
 
 var metSparseLinalgLinearOperatorDot = &objectMethod{name: "dot", fn: fnSparseLinalgOperatorApply, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
 
-// Dot, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU.
+// Dot, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. It is float32, or float64 for an operator made with dtype='float64', the same bits on the CPU and on every GPU.
 func (o SparseLinalgLinearOperator) Dot(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSparseLinalgLinearOperatorDot, map[string][]Array{"x": {xArg}}, opts)
 }

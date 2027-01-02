@@ -1,0 +1,28 @@
+function varargout = invariant_drift(varargin)
+%INVARIANT_DRIFT  What quantities that should not change do along a solution: their values at every saved time, how far each has moved from its first value, and that over the quantity's own size. It reads the states a solver answered and no solver, so an integration that asks nothing pays nothing, and it serves every one: the energy of mechanics.solve_hamiltonian (quantity is its hamiltonian, args its args), the sums that a reaction network keeps (weights=kinetics.network_structure(..).conservation_laws), what an equation system conserves (the program EquationModel.to_program('conserved')), what two coupled solvers hand one another, and with grid_axes the mass, the momentum or the energy of a field. The values are sums in float64, whatever the solve's precision, so what is seen is the solution's own drift. scale is a quantity's size: the largest, over the times, of the sum of the magnitudes of what it adds up, its weighted numbers, a grid's cells or, of a program at one point, its value; so a momentum that is 0 because two parts cancel is measured by the parts. Times at which a quantity is not finite do not count for its scale. relative is drift / scale, and 0 where nothing moved, which is everywhere for a quantity that is 0 throughout. With tol a drift beyond that share of the size is refused, with the quantity, the time and the trajectory; a state that is no longer finite is beyond every tol, and without tol gives NaN. How much drift is to be expected is the method's: a symplectic one keeps the energy's error bounded, of the step's order, and a linear quantity is kept by every Runge-Kutta and multistep method to rounding. Every answer but the names is differentiable in y, args and weights in a recording Session; max_drift and scale are the number of one time, the first at which it is the largest, and carry its derivative. Example: for y = [[1, 2], [1.5, 1.25]], t = [0, 1] and weights = [1, 1] the values are [[3], [2.75]], drift [[0], [-0.25]] and scale [3].
+%   [values, drift, relative, max_drift, scale, names] = mojolearn.integrate.invariant_drift(t, y, quantity, args, Name, Value, ...)
+%   Arguments that are not text may be given by position, in this order; every one by name.
+%     t: an array (F64). The times of y, (times,), in any order; the first one is what the drift is measured from. Read on the host.
+%     y: an array (F64). The states at the times, (.., times, n), as mechanics.solve_hamiltonian answers them, every axis before the times a batch of trajectories; time_axis says where the times stand elsewhere. With grid_axes the grid's axes follow, (.., times, n, ny, nx). One axis alone, (times,), is one number a time.
+%     args: an array (F64), optional. Numbers for quantity's inputs after t and the state, in their order: (count,), or a row for each trajectory, (.., count).
+%     weights: an array (F64), optional. Linear quantities in the place of a program: a row for each, a column for each number of a state, (quantities, n) or (n,), as kinetics.network_structure answers its conservation_laws.
+%     quantity: The quantities: a UserObjective whose program takes t (one value), the numbers of one state, in one input or several, and args' numbers, and answers a number for each quantity. An energy given to mechanics.solve_hamiltonian is one as it stands, and so is the program 'conserved' of integrate.EquationModel. None: weights, or without them each number of the state is a quantity (estimator|None, default null).
+%     names: A name for each quantity, which a refusal says; None: 'q0', 'q1',  (list|None, default null).
+%     tol: The largest drift allowed, a share of the quantity's size, from 0 on: one beyond it raises ValueError. None allows any (float|None, default null).
+%     time_axis: Where y's times stand. None: before the states' numbers. -1: behind them, (.., n, times), as integrate.solve_ivp, dae.solve_dae and coupling.solve_coupled answer y. 0: first, (times, .., n), as sde.sdeint and kinetics.simulate_network answer paths (int|None, default null).
+%     grid_axes: How many of y's last axes are a grid. What quantity, weights or a number of the state says at a cell is then a density, and the quantity its sum over every cell times cell: a mass, a momentum, an energy of a field (int, default 0).
+%     cell: The length, area or volume of one cell of the grid, above 0 (float, default 1.0).
+%     device: Where the computation runs: None uses this library's device (str|None, default null).
+%   Outputs, in this order: values, drift, relative, max_drift, scale, names
+%     values: Each quantity at each time, (.., times, quantities).
+%     drift: values less those of the first time, of their shape.
+%     relative: drift over scale, of their shape.
+%     max_drift: The largest magnitude of each quantity's drift, (.., quantities).
+%     scale: Each quantity's size, (.., quantities).
+%     names: The quantities' names, (quantities,).
+%
+% GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
+persistent entry;
+if isempty(entry), entry = mojolearn.internal.ml_function_spec('integrate.invariant_drift'); end
+[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('integrate.invariant_drift', entry.spec, varargin{:});
+end

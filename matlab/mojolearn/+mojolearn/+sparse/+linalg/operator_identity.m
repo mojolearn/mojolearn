@@ -3,6 +3,7 @@ function varargout = operator_identity(varargin)
 %   [operator, shape] = mojolearn.sparse.linalg.operator_identity(n, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: The order (int, required).
+%     dtype: The precision of the operator's numbers and of its products: None is 'float32'. An operator of 'float64' is for products and for linear and mass of integrate.solve_ivp with dtype='float64'; the solvers of this module compute in float32 and refuse it. Joined with a float32 operator it makes a float64 one. It has no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: operator, shape
 %     operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix.

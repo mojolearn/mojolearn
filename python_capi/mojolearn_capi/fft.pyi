@@ -157,16 +157,16 @@ def dst(x: ArrayLike, type: Int = ..., n: Int | None = ..., axis: Int = ..., nor
 def dstn(x: ArrayLike, type: Int = ..., s: Int | tuple[Any, ...] | Sequence[Any] | None = ..., axes: Int | tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., orthogonalize: bool | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Discrete sine transform along several axes (scipy.fft.dstn): dst along each of axes in turn, x cropped or zero-padded to the lengths s."""
 
-def fft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def fft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """One-dimensional discrete Fourier transform (scipy.fft.fft, SciPy's signature): x cropped or zero-padded to n along axis, scaled by norm."""
 
-def fft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def fft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Two-dimensional discrete Fourier transform (scipy.fft.fft2): fftn over the last two axes by default."""
 
 def fftfreq(n: Int, d: Float = ..., *, xp: str | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Sample frequencies of fft (scipy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n."""
 
-def fftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def fftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """N-dimensional discrete Fourier transform (scipy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis."""
 
 def fftshift(x: ArrayLike, axes: Int | tuple[Any, ...] | Sequence[Any] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -178,13 +178,13 @@ def fht(a: ArrayLike, dln: Float, mu: Float, offset: Float = ..., bias: Float = 
 def fhtoffset(dln: Float, mu: Float, initial: Float = ..., bias: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> float:
     """The offset nearest to initial that fulfils the low-ringing condition of the fast Hankel transform of step dln, order mu and bias (scipy.fft.fhtoffset)."""
 
-def hfft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def hfft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Transform of a Hermitian-symmetric signal given by its first half (scipy.fft.hfft): irfft of conj(x) with the norm's direction swapped; real result."""
 
-def hfft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def hfft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Two-dimensional discrete Fourier transform of a Hermitian array given by its non-negative half (scipy.fft.hfft2): hfftn over the last two axes by default."""
 
-def hfftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def hfftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Discrete Fourier transform over several axes of a Hermitian array given by its non-negative half along the last transformed axis (scipy.fft.hfftn): a real spectrum."""
 
 def idct(x: ArrayLike, type: Int = ..., n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., orthogonalize: bool | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -199,13 +199,13 @@ def idst(x: ArrayLike, type: Int = ..., n: Int | None = ..., axis: Int = ..., no
 def idstn(x: ArrayLike, type: Int = ..., s: Int | tuple[Any, ...] | Sequence[Any] | None = ..., axes: Int | tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., orthogonalize: bool | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Inverse discrete sine transform along several axes (scipy.fft.idstn): idstn(dstn(x)) is x."""
 
-def ifft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
-    """One-dimensional inverse discrete Fourier transform (scipy.fft.ifft); the default norm scales by 1/n, so ifft(fft(x)) returns x to float32 rounding."""
+def ifft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
+    """One-dimensional inverse discrete Fourier transform (scipy.fft.ifft); the default norm scales by 1/n, so ifft(fft(x)) returns x to rounding."""
 
-def ifft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def ifft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Two-dimensional inverse discrete Fourier transform (scipy.fft.ifft2): ifftn over the last two axes by default."""
 
-def ifftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def ifftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """N-dimensional inverse discrete Fourier transform (scipy.fft.ifftn); takes the parameters of fftn."""
 
 def ifftshift(x: ArrayLike, axes: Int | tuple[Any, ...] | Sequence[Any] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -214,22 +214,22 @@ def ifftshift(x: ArrayLike, axes: Int | tuple[Any, ...] | Sequence[Any] | None =
 def ifht(A: ArrayLike, dln: Float, mu: Float, offset: Float = ..., bias: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Inverse fast Hankel transform (scipy.fft.ifht) along the last axis of A: ifht(fht(a, dln, mu, offset, bias), dln, mu, offset, bias) is a."""
 
-def ihfft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def ihfft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Inverse of hfft (scipy.fft.ihfft): conj(rfft(x, n)) with the norm's direction swapped; the n // 2 + 1 complex terms."""
 
-def ihfft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def ihfft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Two-dimensional inverse discrete Fourier transform of a real spectrum (scipy.fft.ihfft2): ihfftn over the last two axes by default."""
 
-def ihfftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def ihfftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Inverse discrete Fourier transform over several axes of a real spectrum (scipy.fft.ihfftn): the non-negative half, along the last transformed axis, of a Hermitian array; ihfftn(hfftn(x)) is x for an even last length."""
 
-def irfft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def irfft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Inverse of rfft (scipy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms)."""
 
-def irfft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def irfft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Inverse of rfft2 (scipy.fft.irfft2): irfftn over the last two axes by default."""
 
-def irfftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def irfftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Inverse of rfftn (scipy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1)."""
 
 def next_fast_len(target: Int, real: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> int:
@@ -238,14 +238,14 @@ def next_fast_len(target: Int, real: bool = ..., *, device: Literal["gpu", "cpu"
 def prev_fast_len(target: Int, real: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> int:
     """The largest fast length not above target (scipy.fft.prev_fast_len), for dropping samples before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values."""
 
-def rfft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def rfft(x: ArrayLike, n: Int | None = ..., axis: Int = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Discrete Fourier transform of real input (scipy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex."""
 
-def rfft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def rfft2(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """Two-dimensional discrete Fourier transform of real input (scipy.fft.rfft2): rfftn over the last two axes by default."""
 
 def rfftfreq(n: Int, d: Float = ..., *, xp: str | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Sample frequencies of rfft (scipy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1."""
 
-def rfftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ...) -> NDArray:
+def rfftn(x: ArrayLike, s: tuple[Any, ...] | Sequence[Any] | None = ..., axes: tuple[Any, ...] | Sequence[Any] | None = ..., norm: Literal["backward", "ortho", "forward"] | None = ..., overwrite_x: bool = ..., workers: Int | None = ..., *, plan: str | None = ..., out: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ..., pairs: bool = ..., dtype: Literal["float32", "float64"] | None = ...) -> NDArray:
     """N-dimensional discrete Fourier transform of real input (scipy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft."""
