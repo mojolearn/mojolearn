@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -630,3 +630,3 @@
+             table.run(c, self.sweep.t_loose, sa=self.sweep.d)
+-            table.run(c, self.t_members_less)
++            # SABOTAGE (s19-pull-members-half): one of the two places where a member stands
+         else:

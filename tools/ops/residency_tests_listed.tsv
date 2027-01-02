@@ -40,6 +40,10 @@ statespace.ensemble_kalman_filter_vjp	all	as ensemble_kalman_filter, a step coun
 statespace.ensemble_kalman_inversion	all	as ensemble_kalman_filter, and three numbers an iteration, by which its length is chosen or tol ends it; with a step_size and tol 0 the record of the misfits, once
 statespace.ensemble_kalman_inversion_vjp	all	as ensemble_kalman_inversion, an iteration counted twice: it is made again on the way back
 statespace.ensemble_kalman_smoother	all	as ensemble_kalman_filter: the steps back bring nothing home
+statespace.four_d_var	all	one number comes home for each covariance given, by which one that is none is refused, then one a step, a length tried and an inner iteration, by which its driver knows whether a window goes on, and the record of the windows, once
+statespace.four_d_var_cost	all	one number comes home for each covariance given, by which one that is none is refused
+statespace.four_d_var_vjp	all	as four_d_var, and one number an iteration of the linear system of the way back
+statespace.three_d_var	all	as four_d_var
 signal.besselap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.buttap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.cheb1ap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read

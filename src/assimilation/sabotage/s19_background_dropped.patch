@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -503,3 +503,3 @@
+         """The background's second derivative times the controls from z on."""
+-        ground.table.run(c, self.t_metric, to=to, sa=z)
++        ground.table.run(c, self.t_blank_z, to=to)  # SABOTAGE (s19-background-dropped)
+         ground.table.run(c, self.t_metric_b, to=to, sa=z)

@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -219,3 +219,3 @@
+         # ---- a window
+-        self.t_observed = table.mix([1, T, W, m], placed(self.observed, 0, W * m, m, 1), placed(self.seen, 0, m, whole * m, 1), 1.0, none, 0.0, none, 0.0)
++        self.t_observed = table.mix([1, T, W, m], placed(self.observed, 0, W * m, m, 1), placed(self.seen, 0, m, 0, 1), 1.0, none, 0.0, none, 0.0)  # SABOTAGE (s19-first-window-twice)
+         var off = placed(self.sweep.dy, 0, 0, m, 1)

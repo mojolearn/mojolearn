@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -433,3 +433,3 @@
+         self.ground.table.run(c, self.t_observed, sa=cycle * t.steps * t.m)
+-        c.run[EC_SEEN](rows, 0, 0, 2 * t.m, QuadArgs(self.observed, t.m, t.m, self.sweep.live))
++        c.run[EC_SEEN](rows, 0, 0, 2 * t.m, QuadArgs(self.ground.zeros, 0, t.m, self.sweep.live))  # SABOTAGE (s19-missing-seen)
+         c.run[EC_CLEAN](rows * t.m, 0, 0, 4, QuadArgs(self.observed, t.m, t.m, self.observed))

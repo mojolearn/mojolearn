@@ -84,3 +84,7 @@ dmd.galerkin_operators
 dmd.operator_inference
 dmd.deim
 dmd.reduced_program
+statespace.three_d_var
+statespace.four_d_var
+statespace.four_d_var_vjp
+statespace.four_d_var_cost
