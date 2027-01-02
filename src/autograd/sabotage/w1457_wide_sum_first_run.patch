@@ -1,7 +1,7 @@
 diff --git a/autograd/wide_ops.mojo b/autograd/wide_ops.mojo
 --- a/autograd/wide_ops.mojo
 +++ b/autograd/wide_ops.mojo
-@@ -259,4 +259,4 @@
+@@ -267,4 +267,4 @@
          var rest = t // apart
          var lo = (rest % groups) * AG_FOLD_LEAF
 -        var first = ((rest // groups) * terms + lo) * apart + (t - rest * apart)

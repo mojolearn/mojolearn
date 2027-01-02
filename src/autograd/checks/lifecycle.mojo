@@ -332,7 +332,7 @@ def run_alias_checks[E: Exec](mut ex: E) raises:
 
 def run_wide_matmul[E: Exec](mut ex: E) raises:
     """lane w1463 (audit w1457a): THE MATRIX PRODUCT OF FLOAT64 NUMBERS IS ONE OPERATION (autograd/wide.mojo WIDE_MATMUL,
-    autograd/wide_ops.mojo OP_WIDE_SUM with its terms made as products): each product rounded once, a number's K
+    autograd/wide_ops.mojo OP_WIDE_MATMUL, then OP_WIDE_SUM's levels): each product rounded once, a number's K
     products added in the float32 sums' fixed order, no table of M x K x N products. a is (2, 66), b is (66, 2).
     a's row 0 holds 1 then 65 times 2^-53; row 1 holds 2 at k = 0, 3 at k = 65 and 0 between. b's column 0 holds 66
     ones, column 1 holds 66 twos. BY HAND:

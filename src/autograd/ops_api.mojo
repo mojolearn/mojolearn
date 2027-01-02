@@ -526,10 +526,14 @@ comptime OPS_METRIC_ROC_AUC = 3
 comptime _SLOT_BITS = 24
 comptime _SLOT_MASK = (1 << _SLOT_BITS) - 1
 #: lane w1463: the bit a float64 tensor's handle carries above its generation (`OpsSession._slot`'s note): a handle
-#: with it is no ordinary live handle to `_slot`'s one test, whatever the generation (a slot would have to be reused
-#: 2^28 times to reach it). Bit 52: a tagged handle is below 2^53, so it is the same number wherever a handle is
-#: carried as a float64 (a value of a call's arguments, a language without 64-bit integers)
+#: with it is no ordinary live handle to `_slot`'s one test while the generation itself has not reached the bit.
+#: WHY BIT 52 (audit w1463a): every adapter carries a handle in an int64 (C, C++, Rust, Go, Julia, Lean, MATLAB, Mojo,
+#: Python) or in a float64 (R; a C caller's float64 dst; the scalar words of a call), and a float64 holds every whole
+#: number below 2^53. The LARGEST tagged handle is 2^52 + (2^28 - 1) 2^24 + (2^24 - 1) = 2^53 - 1: generations to
+#: `_WIDE_GENS` - 1, which `_tag` holds a tagged tensor to
 comptime _WIDE_TAG = 1 << 52
+#: the generation at which a slot's own ordinary handle reaches `_WIDE_TAG`'s bit
+comptime _WIDE_GENS = _WIDE_TAG >> _SLOT_BITS
 #: lane w877: a RESULT field's dtype word at or above this carries a layout bit (column-major, device): such a field is
 #: not lent to a function node as it lies (the tensor's own words are)
 comptime _FN_LAYOUT_BITS = 64
@@ -937,7 +941,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #                    tensor (a read-back, a shape, a free, a rule's bookkeeping) is unchanged.
     #   `_plain`         the same test, answered: the readers that must NOT take a float64 tensor's words for float32
     #                    numbers ask it where they resolved the handle before, and go to the float64 side when it fails
-    #                    (`_op_run` -> `_op_run_wide`; `_scan_call`, `_recorded_node`: refused in words).
+    #                    (`_op_run`, `_scan_call` -> `_op_run_wide`; `_recorded_node` -> the function nodes' float64
+    #                    instances).
     #   the mark         a stamp of the slot's generation (`wide_gens`): nothing is undone when a tensor is freed.
     # A float32 session therefore runs, per operation, per freed tensor, per lent input, per output and per gradient of
     # a custom node, the statements it ran before lane w1456 (~/mojolearn-evidence/w1463/care.tsv lists each site).
@@ -1069,8 +1074,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """The handle under which tensor h is known from here on: h with `_WIDE_TAG` (lane w1463; `_slot`'s note), so
         that no reader takes it for an ordinary tensor by `_plain`. Given to every float64 tensor (`_mark_wide`) and
         to the other answers of a float64 call. `h` itself must not have been handed to anything that keeps it. Once
-        per such tensor made."""
+        per such tensor made.
+        REFUSED IN WORDS (audit w1463a): a slot reused 2^28 times, whose ordinary handle holds the tag's bit already: the
+        float64 tensor would pass `_plain` and its halves be read as float32 numbers without a word. One Int compare a
+        tagged tensor; an ordinary tensor pays nothing. (The tensor keeps the slot, so a call made again takes another
+        one.)"""
         var slot = self._slot(h)
+        if self.generation[slot] >= _WIDE_GENS:
+            raise Error("RuntimeError: ops: this session has made and freed too many tensors in one place for a float64 "
+                        + "tensor to stand there (2^28 of them); make the call again, or open a new Session")
         while len(self.tag_gens) <= slot:  # small-loop(the slots up to the first such tensor's: once a session)
             self.tag_gens.append(-1)
         self.tag_gens[slot] = self.generation[slot]
@@ -1114,15 +1126,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             + String(i) + " holds float64 numbers: cast it (Session.to(x, 'float32')) or give it to a function "
                             + "that takes float64")
         return False
-
-    def _refuse_tagged(self, h: Int, what: StaticString) raises:
-        """The refusal of a reader that resolved h by `_plain` and found no ordinary handle (lane w1463): in words where
-        the tensor holds float64 numbers and `what` would read their halves as float32 ones; the refusal of a handle
-        that is no tensor (`_slot`'s). Answers for an answer of a float64 call that holds float32 numbers or ids: such a
-        tensor is an ordinary one to `what`. On the failing side of `_plain` alone."""
-        if self._is_wide(self._slot(h)):
-            raise Error(String("TypeError: ops: ") + String(what) + " takes float32 tensors; this one holds float64 "
-                        + "numbers: cast it (Session.to(x, 'float32')) or give it to a function that takes float64")
 
     def _wide_first_order(self, what: StaticString) raises:
         """Refuse, in words, a second derivative (a recorded backward, a product J v by the double pull, a pull of a
@@ -2788,8 +2791,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var nf = len(fs)
         var t: Tensor
         # (lane w1463: lane w1456 asked here, once an operation, whether the session held a float64 tensor. An
-        # operation with such an operand never comes here unadmitted: `_op_run` sends it to `_op_run_wide` on the
-        # failing side of the handle test it already made, and `_scan_call` and `_recorded_node` refuse it there)
+        # operation with such an operand never comes here unadmitted: `_op_run` and `_scan_call` send it to
+        # `_op_run_wide` on the failing side of the handle test they already made)
         if is_block_step(code):
             # Lane x1: the step-op table (autograd/block_step_ops.mojo), one
             # branch for all its codes.
@@ -5118,12 +5121,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         never re-enters it), the operand list `x` the scan's own reused capacity."""
         x.clear()
         for i in range(len(hs)):  # small-loop(hs: one node's input handles): handle lookup, no data
-            # (lane w1463: `tensor`'s statements; on the handle test's failing side a float64 tensor is refused in
-            # words, where lane w1456's test at the head of every operation refused it: `_slot`'s note)
+            # (lane w1463: `tensor`'s statements; on the handle test's failing side `_op_run_wide`, as `_op_run`. Audit
+            # w1463a: it refused every float64 tensor there, where lane w1456 admitted the operations that take one (a
+            # wide operation, a call of the library, a copy), so a scan's cell or a checkpointed segment that computes
+            # in float64 between two casts no longer ran)
             if not self._plain(hs[i]):
-                self._refuse_tagged(hs[i], "an operation inside a scan")
-                x.append(self.tensor(hs[i]))
-                continue
+                return self._op_run_wide[nested=True](code, hs, ints, fs)
             x.append(self.tensors[(hs[i] & _SLOT_MASK) - 1])
         return self._op_run_tensors[nested=True](code, hs, ints, fs, x)
 
@@ -6295,9 +6298,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """The ref of session tensor h as a parameter of p: an uploaded
         tensor, read in place at each run."""
         var slot = (h & _SLOT_MASK) - 1
-        var gen = h >> _SLOT_BITS
-        if h <= 0 or slot < 0 or slot >= len(self.live) or not self.live[slot] or self.generation[slot] != gen:
-            raise Error("ops: capture: a tensor the outputs depend on was freed")
+        if not self._plain(h):
+            if h < _WIDE_TAG:
+                raise Error("ops: capture: a tensor the outputs depend on was freed")
+            # (audit w1463a: a float64 tensor the program reads that is no input of it: its handle fails the test above, and
+            # it was said to be freed. A program's parameters are float32 words and ids, read in place)
+            slot = self._slot(h)
+            self._refuse_wide(h, "a captured program's parameter")
         if self.owned[slot] == 0:
             raise Error("ops: capture: the outputs depend on a tensor computed before the last reset; "
                         + "name it as an input or compute it again")
@@ -7237,9 +7244,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var out_shape: ShapeN
         var offsets = List[Int](capacity=n_out)
         if n_out == 1:
-            var t0 = self.tensor(outs[0])
+            var s0 = self._slot(outs[0])  # (audit w1463a: resolved once; `tensor` and `shape_nd` each resolved it)
+            var t0 = self.tensors[s0]
             out_fp = self.tape.value_of(self.ex, t0)
-            out_shape = self.shape_nd(outs[0])
+            out_shape = self.shapes[s0]
             offsets.append(0)
         else:
             out_fp = self.tape.reserve(self.ex, total)
@@ -7271,14 +7279,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for k in range(n_in):  # driver-loop: over the operation's inputs
             rec.in_shapes.append(self.shape_nd(hs[k]))
         for j in range(len(op.saved)):  # driver-loop: over the saved tensors
-            var h = outs[op.saved[j]]
-            var ts = self.tensor(h)
+            var sj = self._slot(outs[op.saved[j]])  # (audit w1463a: resolved once a saved tensor, where it was three times)
+            var ts = self.tensors[sj]
             var fp = self.tape.value_of(self.ex, ts)
             rec.saved.append(Int(fp))
-            rec.saved_shapes.append(self.shape_nd(h))
-            rec.saved_words.append(self.int_words[self._slot(h)])
+            rec.saved_shapes.append(self.shapes[sj])
+            rec.saved_words.append(self.int_words[sj])
         # lane w1456: which of them hold float64 numbers, and the outputs and the inputs (`CbwRecord.wide`), in a
-        # session that holds a float64 tensor. One Int compare a recorded custom node of every other session
+        # session that holds a float64 tensor. (Audit w1463a: every other session's recorded custom node pays this Int
+        # compare and the Bool below, and no longer the second resolving of its one output above, five compares)
         var wide_out = False
         if self.wide_live > 0:
             wide_out = self._cbw_wide_record(op, rec, hs, outs)
@@ -7429,24 +7438,26 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for j in range(len(op.grad_inputs)):  # driver-loop: over the differentiable inputs
             var i = op.grad_inputs[j]
             var h = values[op.backward.outs[j]]
-            var sh = self.shape_nd(h)
+            # (audit w1463a: the handle is resolved once a gradient, where its shape, its kind and its tensor each
+            # resolved it: what that saves, ten compares a gradient, is more than the length test `marked` above costs a
+            # node. On the one test's failing side, of a node recorded without a float64 tensor, a gradient of float64
+            # numbers is refused in lane w1456's words, before its shape, which counts two words a number, is compared)
+            var s: Int
+            if self._plain(h):
+                s = (h & _SLOT_MASK) - 1
+            else:
+                if not marked:
+                    self._cbw_width(j, i, h, False)
+                s = self._slot(h)
+            var sh = self.shapes[s]
             if not same_shape(sh, rec.in_shapes[i]):
                 raise Error("ValueError: custom: the backward program's gradient " + String(j) + " has shape "
                             + shape_text(sh) + " at run time; input " + String(i) + " has shape "
                             + shape_text(rec.in_shapes[i]))
-            if self.int_words[self._slot(h)]:
+            if self.int_words[s]:
                 raise Error("ValueError: custom: the backward program's gradient " + String(j)
                             + " holds integer words, not float values")
-            # (lane w1463: `tensor`'s statements; on the handle test's failing side, of a node that was recorded
-            # without a float64 tensor, a gradient of float64 numbers is refused in lane w1456's words: the count it
-            # asked once a gradient is gone)
-            var tg: Tensor
-            if self._plain(h):
-                tg = self.tensors[(h & _SLOT_MASK) - 1]
-            else:
-                if not marked:
-                    self._cbw_width(j, i, h, False)
-                tg = self.tensor(h)
+            var tg = self.tensors[s]
             var a = Args()
             a.p0 = self.tape.value_of(self.ex, tg)
             a.p1 = gradients[i]
@@ -7613,12 +7624,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if code == OPS_FUNCTION or code == OPS_FUNCTION_OUTPUT:
             var x = List[Tensor](capacity=len(hs))
             for i in range(len(hs)):  # small-loop(a call's input handles)
-                # (lane w1463: as `_scan_call`: a recorded pull computes in float32; `_wide_first_order` has refused a
-                # graph whose float64 tensors take a gradient, and a float64 constant is refused here)
+                # (lane w1463: `tensor`'s statements. Audit w1463a: on the handle test's failing side the call is made
+                # by the function nodes' float64 instances, as `_op_run_wide` makes it; the float64 tensor was refused,
+                # where lane w1456 served it: a rule whose program widens a value and calls the library in float64, run
+                # recorded for a second derivative. Not through `_op_run_wide` itself, whose instance for a caller's
+                # operation reaches a pull, and so this function: AGENTS.md part 6)
                 if not self._plain(hs[i]):
-                    self._refuse_tagged(hs[i], "a call of the library inside a recorded pull")
-                    x.append(self.tensor(hs[i]))
-                    continue
+                    x.clear()
+                    for j in range(len(hs)):  # small-loop(the same handles, each resolved afresh)
+                        x.append(self.tensor(hs[j]))
+                    if code == OPS_FUNCTION:
+                        return self._function_node[False, True](hs, ints, fs, x)
+                    return self._function_output[False, True](hs, ints, fs, x)
                 x.append(self.tensors[(hs[i] & _SLOT_MASK) - 1])
             if code == OPS_FUNCTION:
                 return self._function_node(hs, ints, fs, x)
