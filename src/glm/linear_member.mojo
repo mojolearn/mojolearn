@@ -1420,12 +1420,10 @@ def _chol_shape(call: MutPointer[MemberCall, MutUntrackedOrigin], slot_x: Bool, 
 
 
 def _members_alike_w(a: MutPointer[MemberCall, MutUntrackedOrigin], b: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
-    """`_members_alike`, and the same target columns and sample weights by the same words: what is made of those rows,
-    targets and weights alone is the same words for both. A few compares more."""
-    return (_members_alike(a, b) and a[].y.cols == b[].y.cols
-        and a[].weights.data == b[].weights.data and a[].weights.rows == b[].weights.rows
-        and a[].weights.cols == b[].weights.cols and a[].weights.home == b[].weights.home
-        and a[].weights.dtype == b[].weights.dtype)
+    """`_members_alike`, and the same sample weights by the same words in the same layout (its stride and offset too: two
+    members' weights may be two parts of one array): what is made of those rows, targets and weights alone is the same
+    words for both. A few compares more."""
+    return _members_alike(a, b) and _view_same(a[].weights, b[].weights)
 
 
 def _chol_begin(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], kind: Int, code: Int, cols: Int, targets: Int):
