@@ -132,7 +132,7 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
 
 def _run_wide[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     """`_run` in float64."""
-    comptime if not OWN:
+    comptime if not OWN and M != IVP_METHOD_VODE:
         if p[IV_HYBRID] != 0:
             ivp_run_device[M, WideStepper[M], True](a, p)
             return
@@ -268,7 +268,7 @@ def ivp_run_device[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p:
 def optimize_ivp_device(a: List[Int], p: List[Int]) raises:
     """Operation 6: the integrations by p[IV_METHOD]."""
     var method = p[IV_METHOD]
-    if p[IV_WIDE] != 0:  # float64: the methods of pkpd/ode_bodies.mojo (the entry admits no other)
+    if p[IV_WIDE] != 0:  # float64 (lanes S10 and S10c)
         if p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'
             if method == PK_METHOD_RK45:
                 _run_wide[PK_METHOD_RK45, True](a, p)
@@ -284,8 +284,10 @@ def optimize_ivp_device(a: List[Int], p: List[Int]) raises:
             _run_wide[PK_METHOD_RK23](a, p)
         elif method == PK_METHOD_DOP853:
             _run_wide[PK_METHOD_DOP853](a, p)
+        elif method == IVP_METHOD_LSODA:
+            _run_wide[IVP_METHOD_LSODA](a, p)
         else:
-            raise Error("optimize native ABI: operation 6 in float64 has no method " + String(method))
+            _run_wide[IVP_METHOD_VODE](a, p)
     elif p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'
         if method == PK_METHOD_RK45:
             _run[PK_METHOD_RK45, True](a, p)

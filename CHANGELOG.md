@@ -37,11 +37,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Differential equations in float64
 
-- **`integrate.solve_ivp(dtype='float64')`** integrates by 'RK45', 'RK23', 'DOP853', 'Radau' and 'BDF' in float64: `y0`, `args`, the numbers of `fun`'s and `jac`'s
+- **`integrate.solve_ivp(dtype='float64')`** integrates by every method, LSODA too, in float64: `y0`, `args`, the numbers of `fun`'s and `jac`'s
   program as they were written, the steps, the events and the answers `y` and `y_events`, with `rtol` down to SciPy's 2.2e-14. The same
   bits on every device, an Apple GPU included, where float64 is computed with integers and is much slower. The default stays 'float32'.
 - **`dtype='float64'`** is taken by the continuous solution too (`dense_output`, `OdeSolution`), by the solver classes `RK45`, `RK23`,
-  `DOP853`, `Radau` and `BDF`, by 'dopri5' and 'dop853' of `integrate.ode` (`set_integrator(dtype='float64')`), by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`, and by
+  `DOP853`, `Radau`, `BDF` and `LSODA`, by `odeint`, by every integrator of `integrate.ode` (`set_integrator(dtype='float64')`), by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`, and by
   `sde.sdeint` and `sde.brownian_interval`, which draw float64 normals then, and by the finite elements of `fem`: the mesh makers, `refine`,
   `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector`, `assemble_vjp` and `dirichlet_bc`, by every solver of `pde`, the spectral ones
   with their Fourier transforms in float64, and by `dde.solve_dde`, with `reset` and `event_times` too. A float64 call has no gradient in a recording `Session`: `backward` says so.

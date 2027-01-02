@@ -1,7 +1,7 @@
 diff --git a/optimize/dense_steps.mojo b/optimize/dense_steps.mojo
 --- a/optimize/dense_steps.mojo
 +++ b/optimize/dense_steps.mojo
-@@ -175,4 +175,4 @@
+@@ -171,4 +171,4 @@
          else:
              lo = mid + 1
      for i in range(n):
@@ -10,33 +10,33 @@ diff --git a/optimize/dense_steps.mojo b/optimize/dense_steps.mojo
 diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
 --- a/optimize/ode_class_entry.mojo
 +++ b/optimize/ode_class_entry.mojo
-@@ -298,7 +298,7 @@
+@@ -443,7 +443,7 @@
              raise Error("ValueError: " + where + ": words and counts are not the state of this integrator and f")
          counts.append(Int32(held[k]))
      var origin = f5_lent[DType.float64](a[unsafe_offset=_A_ORIGIN], q[unsafe_offset=80])
--    var begun = multistep and len(words) > 0 and len(origin) == 2
+-    var begun = multistep and given_words > 0 and len(origin) == 2
 +    var begun = False  # SABOTAGE (w813-kept-integrators): every call begins anew
-     var single = q[unsafe_offset=73] != 0 and multistep
-     var relaxed = q[unsafe_offset=76] != 0 and multistep and not single
      if not begun:
+         origin = [t0, 1.0 if t1 >= t0 else -1.0]
+     if t1 == t0 and not begun:  # nothing to do, as the solvers answer it
 diff --git a/optimize/vode_body.mojo b/optimize/vode_body.mojo
 --- a/optimize/vode_body.mojo
 +++ b/optimize/vode_body.mojo
-@@ -134,7 +134,7 @@
+@@ -172,7 +172,7 @@
                  for i in range(j + 1, 0, -1):
-                     el[unsafe_offset=i] = pk_fma(el[unsafe_offset=i - 1], rxi, el[unsafe_offset=i])
-             alpha = pk_s(alpha, pk_q(Float32(1), Float32(q)))
--            rxis = pk_s(-el[unsafe_offset=1], alpha)
-+            rxis = Float32(1)  # SABOTAGE (w813-kept-integrators): the leading coefficient not fixed
-             sum = pk_a(sum, tau[unsafe_offset=q - 2])
-             rxi = pk_q(h, sum)
-             alpha_hat = pk_s(-el[unsafe_offset=1], rxi)
-@@ -175,7 +175,7 @@
-                 tq[unsafe_offset=0] = pk_q(em[unsafe_offset=q - 2], pk_m(Float32(q), part))
-             var rxi = pk_q(h, sum)
+                     el[unsafe_offset=i] = ofma(el[unsafe_offset=i - 1], rxi, el[unsafe_offset=i])
+             alpha = os(alpha, oq(one, oint[W](q)))
+-            rxis = os(uneg(el[unsafe_offset=1]), alpha)
++            rxis = one  # SABOTAGE (w813-kept-integrators): the leading coefficient not fixed
+             sum = oa(sum, tau[unsafe_offset=q - 2])
+             rxi = oq(h, sum)
+             alpha_hat = os(uneg(el[unsafe_offset=1]), rxi)
+@@ -213,7 +213,7 @@
+                 tq[unsafe_offset=0] = oq(em[unsafe_offset=q - 2], om(oint[W](q), part))
+             var rxi = oq(h, sum)
              for i in range(j, 0, -1):
--                em[unsafe_offset=i] = pk_fma(em[unsafe_offset=i - 1], rxi, em[unsafe_offset=i])
-+                em[unsafe_offset=i] = pk_a(em[unsafe_offset=i - 1], em[unsafe_offset=i])  # SABOTAGE (w813-kept-integrators): the coefficients of a constant step
-             sum = pk_a(sum, tau[unsafe_offset=j - 1])
+-                em[unsafe_offset=i] = ofma(em[unsafe_offset=i - 1], rxi, em[unsafe_offset=i])
++                em[unsafe_offset=i] = oa(em[unsafe_offset=i - 1], em[unsafe_offset=i])  # SABOTAGE (w813-kept-integrators): the coefficients of a constant step
+             sum = oa(sum, tau[unsafe_offset=j - 1])
          # the integrals from -1 to 0 of the product, and of x times it
-         var s = Float32(1)
+         var s = one

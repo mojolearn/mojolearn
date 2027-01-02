@@ -304,7 +304,7 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     var root = json_parse(doc, raw)
     if json_kind(doc, root) != JSON_OBJECT:
         return False if odeint else fn_solver_rule(rule, call, r, arguments, extent)
-    if not odeint and _text_is(doc, root, "dtype", String("float64")):  # (audit S10b: a session's tensors are float32)
+    if _text_is(doc, root, "dtype", String("float64")):  # (audit S10b: a session's tensors are float32)
         _refuse_always(r, String(_FLOAT64_WORDS))
         return True
     if not odeint and stiff_rule_words(arguments) and stiff_rule_asked(doc, root):  # lane S11: one large state (optimize/rules_stiff_ivp.mojo)

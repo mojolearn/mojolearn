@@ -1,10 +1,8 @@
 diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
 --- a/optimize/ode_class_entry.mojo
 +++ b/optimize/ode_class_entry.mojo
-@@ -469,5 +469,5 @@
-     if not multistep:
--        if wide:
-+        if wide and len(s) < 0:  # SABOTAGE s10c-ode-dtype-unread: float32, whatever the settings hold
-             _pair[DType.uint64](a, q, f, table, s, begin, paired, span, rtol, atol, where, result)
-         else:
-             _pair[DType.float32](a, q, f, table, s, begin, paired, span, rtol, atol, where, result)
+@@ -434,3 +434,3 @@
+     var multistep = word <= IW_LSODA
+-    var wide = len(s) == _S_HEAD + Int(s[_S_RTOLS]) + Int(s[_S_ATOLS]) + 1  # (`_settings`: the last word of a float64 integrator)
++    var wide = len(s) < 0  # SABOTAGE s10c-ode-dtype-unread: float32, whatever the settings hold
+     var given_words = f5_count(opt_shape(q, _A_WORDS)) if a[unsafe_offset=_A_WORDS] != 0 else 0

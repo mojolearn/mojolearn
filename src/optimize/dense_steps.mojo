@@ -26,9 +26,8 @@ from core.width_words import ueq, ugt
 from optimize.linalg_body import PI
 from optimize.lsoda_body import lsoda_step_rows
 from optimize.words import IVP_METHOD_LSODA
-from pkpd.bodies import FPtr
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_RK23, PK_METHOD_RK45
-from pkpd.ode_bodies import OdeState, PkOde, ode_tab_dense
+from pkpd.ode_bodies import OdeState, ode_tab_dense
 from pkpd.width_steps import WPtr, oa, ocount, ofma, oint, om, oq, os
 from core.rk_tableau import rk45_p as _dp_p  # lane w883: the tableaus' one home
 
@@ -94,10 +93,8 @@ def ds_keep[M: Int, W: DType = DType.float32](o: OdeState[W], ws: WPtr[W], prm: 
     row[unsafe_offset=DS_FROM] = o.t_old
     row[unsafe_offset=DS_H] = o.h_prev
     comptime if M == IVP_METHOD_LSODA:
-        comptime assert W == DType.float32, "LSODA's steps are float32's alone"
         row[unsafe_offset=DS_FROM] = o.t
-        row[unsafe_offset=DS_ROWS] = oint[W](lsoda_step_rows(rebind[PkOde](o), rebind[FPtr](ws), rebind[FPtr](c),
-                                                             rebind[FPtr](row.unsafe_offset(DS_H))))
+        row[unsafe_offset=DS_ROWS] = oint[W](lsoda_step_rows(o, ws, c, row.unsafe_offset(DS_H)))
     elif M == PK_METHOD_BDF:
         row[unsafe_offset=DS_KIND] = oint[W](DS_NEWTON)
         row[unsafe_offset=DS_FROM] = o.t

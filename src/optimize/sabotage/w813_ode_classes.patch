@@ -18,15 +18,14 @@ diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
 +    var code = 3  # SABOTAGE (w813-ode-classes): no code of scipy's
      var origin: List[Float64] = [span[0], along]
      _answered(_answer_state[W](state, paired), t, code, List[Float32](), List[Int32](), origin, word, result)
-@@ -512,7 +512,7 @@
+@@ -530,6 +530,6 @@
      comptime if MEMBER_ROUTE_COLUMN_HOST:
          before = words.copy()
      var before_counts = counts.copy()
 -    var code = 2
 +    var code = 3  # SABOTAGE (w813-ode-classes): no code of scipy's
-     var o = ivs_layout[IVP_METHOD_LSODA](n, _FS_LEN, IN_LEN, Float32(0), Float32(0), Float32(0))
      # what is behind the last step cannot be answered any more (VODE's and LSODA's own test)
-     var hu = words[o.rr + (_LS_HU if word == IW_LSODA else VO_HU)]
+     var hu = words[ode_words_at[W](n) + (_LS_HU if word == IW_LSODA else VO_HU)]
 @@ -608,7 +608,7 @@
      var fields = List[ResultArray]()
      fields.append(_put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count)))
@@ -36,15 +35,10 @@ diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
      _held_state(List[Float32](), List[Int32](), fields)
      opt_ran_on_cpu(fields, "the state given is written out, nothing is computed")
      f5_mint(fields^, result)
-@@ -627,8 +627,8 @@
-         if q[unsafe_offset=73] == 0:  # f's, which a float64 integration reads as they were given
--            numbers = _numbers(a, q, 3, 3)
-+            numbers = List[Float64](length=f5_count(opt_shape(q, 3)), fill=_numbers(a, q, 3, 3)[0])  # SABOTAGE (w813-ode-classes): the first number every time
-         else:
-             var given = f5_lent[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0)
-             for k in range(len(given)):  # admission: the numbers
--                numbers.append(Float64(given[k]))
-+                numbers.append(Float64(given[0]))  # SABOTAGE (w813-ode-classes): likewise
+@@ -642,4 +642,4 @@
+     elif operation == 27:
+-        var numbers = _numbers(a, q, 3, 3)  # (a float64 integration reads them as they were given)
++        var numbers = List[Float64](length=f5_count(opt_shape(q, 3)), fill=_numbers(a, q, 3, 3)[0])  # SABOTAGE (w813-ode-classes): the first number every time
          var fields = List[ResultArray]()
          fields.append(_vector("f_params" if q[unsafe_offset=73] == 0 else "jac_params", numbers))
 @@ -638,7 +638,7 @@

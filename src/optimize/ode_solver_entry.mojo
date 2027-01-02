@@ -20,7 +20,7 @@ read by its own `ivp_plan`, with these words in place of what a solver has not:
         57, 58, 59  the dtype words of y0 (y), args and words, which a session may lend on the device (lane w922a); of
             ode_dense_evaluate, where those ints are the times' extents, 73, 85 and 84
         48, 49  counts' two extents, a matrix of two rows; 50, 51 jac_sparsity's
-        52  dtype (0 None, 1 'float32', 2 'float64'): of every method but LSODA
+        52  dtype (0 None, 1 'float32', 2 'float64')
 THE WORD W of a call (lane S10b) is dtype's: float32, or a float64 as its 64 bits (optimize/ivp_body.mojo `WideStepper`): y, args and
 words are read in it, and y and words answered in it (`_Given`, one copy a call of an array that came in the other width).
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work.
@@ -46,8 +46,8 @@ from core.result_array import ResultArray, result_notices_append
 from core.width_words import ueq, ule
 from optimize.fn_shared import opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T, _FS_T_OLD
-from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, _band, ivp_lent_bits, ivp_plan, ivp_structure, ivp_word_served
-from optimize.stepper_answer import IvpPlan, StepperPlan, _words_field, stepper_operation
+from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, _band, ivp_lent_bits, ivp_plan, ivp_structure
+from optimize.stepper_answer import StepperPlan, _words_field, stepper_operation
 from optimize.stepper_call import STEPPER_FLOAT64, stepper_bytes, stepper_dtype, stepper_words
 from optimize.lsoda_body import _LS_METH, _LS_NQ, _LS_NQU, ivs_layout
 from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions
@@ -105,12 +105,9 @@ def _solver_lent(q: F5IntPtr, y: Int, args: Int, words: Int) -> Int:
     return ivp_lent_bits(q, y, args) | (_LENT_WORDS if on_device(q[unsafe_offset=words]) else 0)
 
 
-def _wide(q: F5IntPtr) raises -> Bool:
-    """Whether the call asks float64, which every method but LSODA serves: one test a call."""
-    if q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64:
-        return False
-    ivp_word_served(q[unsafe_offset=_I_METHOD], String(_WHERE))
-    return True
+def _wide(q: F5IntPtr) -> Bool:
+    """Whether the call asks float64: one test a call."""
+    return q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64
 
 
 struct _Given[W: DType](Movable):
@@ -204,7 +201,7 @@ def _steps[W: DType, //](table: NativeDescriptorCall, mut plan: StepperPlan[W], 
     _ = len(plan.c) + len(counts)
 
 
-def _orders_held(plan: IvpPlan, words: List[Float32]) -> Bool:
+def _orders_held[W: DType, //](plan: StepperPlan[W], words: List[Scalar[W]]) -> Bool:
     """Whether the orders among one state's words (`plan.words` of them) are some that a start or a step leaves: LSODA and VODE
     index their coefficients and the history's rows by them, and a caller holds the words between two calls. The other methods
     have none there (BDF's is among the counts). A few compares, once a call that is given such words on the host; the steps
@@ -212,25 +209,32 @@ def _orders_held(plan: IvpPlan, words: List[Float32]) -> Bool:
     var method = plan.p[IV_METHOD]
     if method != IVP_METHOD_LSODA and method != IVP_METHOD_VODE:
         return True
-    var at = ivs_layout[IVP_METHOD_LSODA](plan.n, _FS_LEN, IN_LEN, Float32(0), Float32(0), Float32(0)).rr
-    var top = Float32(ADAMS_ORDERS)
+    var at = ode_words_at[W](plan.n)
+    var top = Float64(ADAMS_ORDERS)
     if method == IVP_METHOD_VODE:  # the order, and that of the next step
-        return (words[at + VO_NQ] >= Float32(1) and words[at + VO_NQ] <= top
-                and words[at + VO_NEWQ] >= Float32(1) and words[at + VO_NEWQ] <= top)
+        var order = onumber(words[at + VO_NQ])
+        var then = onumber(words[at + VO_NEWQ])
+        return order >= 1.0 and order <= top and then >= 1.0 and then <= top
     # LSODA: the method (1 Adams, 2 BDF), its order, and the last step's (0 before the first step)
-    var bdf = words[at + _LS_METH] == Float32(2)
-    return ((bdf or words[at + _LS_METH] == Float32(1))
-            and words[at + _LS_NQ] >= Float32(1) and words[at + _LS_NQ] <= (Float32(BDF_ORDERS) if bdf else top)
-            and words[at + _LS_NQU] >= Float32(0) and words[at + _LS_NQU] <= top)
+    var family = onumber(words[at + _LS_METH])
+    var order = onumber(words[at + _LS_NQ])
+    var last = onumber(words[at + _LS_NQU])
+    return ((family == 1.0 or family == 2.0) and order >= 1.0 and order <= (Float64(BDF_ORDERS) if family == 2.0 else top)
+            and last >= 0.0 and last <= top)
+
+
+def ode_words_at[W: DType](n: Int) -> Int:
+    """Where LSODA's _LS_* words, or VODE's VO_*, begin among one state's."""
+    var zero = oword[W](0.0)
+    return ivs_layout[IVP_METHOD_LSODA, W](n, _FS_LEN, IN_LEN, oword[W](1.0), zero, zero).rr
 
 
 def _held[W: DType, //](a: F5IntPtr, q: F5IntPtr, plan: StepperPlan[W], second: Bool, mut words: List[Scalar[W]], mut counts: List[Int32]) raises:
     """One row of the state the call gives: before the last step, or (second) now. `words` is empty before."""
     _held_counts(a, q, plan, second, counts)
     words.extend(Span(unsafe_ptr=stepper_words[W](a[unsafe_offset=_A_WORDS]).unsafe_offset(plan.words if second else 0), length=plan.words))
-    comptime if W == DType.float32:  # (the two methods whose words hold orders are float32's alone: `_wide`)
-        if not _orders_held(rebind[IvpPlan](plan), rebind[List[Float32]](words)):
-            raise Error("ValueError: " + String(_WHERE) + ": words hold an order that no solver leaves")
+    if not _orders_held(plan, words):
+        raise Error("ValueError: " + String(_WHERE) + ": words hold an order that no solver leaves")
 
 
 def _held_counts[W: DType, //](a: F5IntPtr, q: F5IntPtr, plan: StepperPlan[W], second: Bool, mut counts: List[Int32]) raises:

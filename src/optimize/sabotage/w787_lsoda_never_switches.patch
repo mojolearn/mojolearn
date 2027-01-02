@@ -1,12 +1,12 @@
 diff --git a/optimize/lsoda_body.mojo b/optimize/lsoda_body.mojo
 --- a/optimize/lsoda_body.mojo
 +++ b/optimize/lsoda_body.mojo
-@@ -530,7 +530,7 @@
+@@ -546,7 +546,7 @@
                  for i in range(n):
-                     ws[unsafe_offset=o.dd + j * n + i] = pk_fma(l, ws[unsafe_offset=o.er + i], ws[unsafe_offset=o.dd + j * n + i])
+                     ws[unsafe_offset=o.dd + j * n + i] = ofma(l, ws[unsafe_offset=o.er + i], ws[unsafe_offset=o.dd + j * n + i])
              s.icount -= 1
 -            if s.icount < 0:
 +            if s.icount < -1000000:  # SABOTAGE (w787-lsoda-never-switches)
                  var newq = s.nq
-                 var rh = Float32(1)
+                 var rh = one
                  s.switched = _switch(s, o, ws, prm, tab, error, pnorm, adams_most, bdf_most, newq, rh)
