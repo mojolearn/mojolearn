@@ -79,6 +79,7 @@ struct VariationalTask(Movable):
     var inner_tol: Float64
     var transform: Bool
     var pulls: Bool
+    var solves: Bool        # whether the call looks for the least cost
     var where: String
 
     def __init__(out self, where: String):
@@ -120,6 +121,7 @@ struct VariationalTask(Movable):
         self.inner_tol = 0.0
         self.transform = True
         self.pulls = False
+        self.solves = True
         self.where = where.copy()
 
     def exact(self) -> Bool:

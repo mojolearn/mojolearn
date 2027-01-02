@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_point.mojo b/continuation/cells_point.mojo
+--- a/continuation/cells_point.mojo
++++ b/continuation/cells_point.mojo
+@@ -239,3 +239,3 @@
+             var turning = now.pairs != then.pairs or now.unstable_pairs != then.unstable_pairs
+-            if jump - (1 if found != 0 else 0) >= 2 and turning:
++            if jump - (1 if found != 0 else 0) >= 3 and turning:  # SABOTAGE (s18-hopf-unseen)
+                 found += CE_HOPF

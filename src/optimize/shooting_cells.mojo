@@ -33,7 +33,7 @@ vector (`shoot_row_along`) and of its transpose (`shoot_column_place`) read thos
 
 No launch, no allocation, no state. The sums are in the order stated; the arithmetic is checks/numerics.mojo's."""
 from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
-from optimize.linalg_body import PF, PI, opt_abs, opt_max
+from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_sqrt
 from optimize.lsq_cells import LSQ_HAS_W, LSQ_HAS_Y
 from optimize.lsq_whole import whole_residual_cell
 from usermodel.eval import um_forward, um_header, um_load_three, um_ref
@@ -84,6 +84,9 @@ comptime SA_FUN = 4
 comptime SA_JAC = 5
 comptime SA_MULTIPLIERS = 6
 comptime SA_KEPT = 7      # the word put by behind the unknowns
+comptime SA_GRAD = 8      # jac^T fun, and the lengths of jac's columns
+comptime SA_LENGTHS = 9
+comptime SA_ALONG = 10    # jac times the vector handed in the unknowns' place
 
 
 @always_inline
@@ -429,6 +432,16 @@ def shoot_curve_cell(h: PI, states: PF, seen: PF, e: Int, a: Int, b: Int) -> Flo
 
 
 @always_inline
+def shoot_hessian_term(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, e: Int, a: Int, b: Int, acc: Float32) -> Float32:
+    """acc and what residual e has in the second derivative of half the sum of the residuals' squares, in the unknowns a and b: its slopes' product, then
+    itself times its own second derivative."""
+    var factor = w[unsafe_offset=e]
+    var sum = _nd_add(acc, _nd_mul(_nd_mul(factor, shoot_slope_cell(h, states, seen, e, a)), _nd_mul(factor, shoot_slope_cell(h, states, seen, e, b))))
+    var pull = _nd_mul(factor, whole_residual_cell(values[unsafe_offset=e], e, y, w, LSQ_HAS_Y | LSQ_HAS_W))
+    return _nd_add(sum, _nd_mul(pull, shoot_curve_cell(h, states, seen, e, a, b)))
+
+
+@always_inline
 def shoot_hessian_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, multipliers: PF, constrained: Bool, t: Int) -> Float32:
     """Entry t of the (X, X) second derivative of the cost at the unknowns the states (of depth 2) and the model's words `values` were made at;
     of a constrained fit, of the Lagrangian, the data's cost and the multipliers' share of the gaps. Taken below the diagonal in both
@@ -439,15 +452,10 @@ def shoot_hessian_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, mu
     var data = shoot_data(h)
     var acc = Float32(0)
     for e in range(shoot_total(h)):  # the residuals, ascending
-        var pull = Float32(0)
         if constrained and e >= data:
-            pull = multipliers[unsafe_offset=e - data]
+            acc = _nd_add(acc, _nd_mul(multipliers[unsafe_offset=e - data], shoot_curve_cell(h, states, seen, e, a, b)))
         else:
-            var factor = w[unsafe_offset=e]
-            acc = _nd_add(acc, _nd_mul(_nd_mul(factor, shoot_slope_cell(h, states, seen, e, a)),
-                                       _nd_mul(factor, shoot_slope_cell(h, states, seen, e, b))))
-            pull = _nd_mul(factor, whole_residual_cell(values[unsafe_offset=e], e, y, w, LSQ_HAS_Y | LSQ_HAS_W))
-        acc = _nd_add(acc, _nd_mul(pull, shoot_curve_cell(h, states, seen, e, a, b)))
+            acc = shoot_hessian_term(h, states, seen, values, y, w, e, a, b, acc)
     return acc
 
 
@@ -632,6 +640,43 @@ def shoot_observe_cell(h: PI, plan: PF, blocks: PF, states: PF, seen: PF, tape: 
 
 
 @always_inline
+def shoot_gradient_cell[LENGTH: Bool](h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, a: Int) -> Float32:
+    """Word a of jac^T fun, or (LENGTH) the length of jac's column a, over the rows that hold something of it, in `shoot_column_place`'s order."""
+    var acc = Float32(0)
+    for t in range(shoot_column_count(h, a)):  # the column's rows
+        var slot = 0
+        var e = shoot_column_place(h, a, t, slot)
+        var v = _nd_mul(w[unsafe_offset=e], shoot_row_cell(h, states, seen, e, slot))
+        comptime if LENGTH:
+            acc = _nd_add(acc, _nd_mul(v, v))
+        else:
+            acc = _nd_add(acc, _nd_mul(v, whole_residual_cell(values[unsafe_offset=e], e, y, w, LSQ_HAS_Y | LSQ_HAS_W)))
+    comptime if LENGTH:
+        acc = opt_sqrt(acc)
+    return acc
+
+
+@always_inline
+def shoot_along_cell(h: PI, states: PF, seen: PF, w: PF, v: PF, e: Int) -> Float32:
+    """Row e of jac times v, a word an unknown: s_k's terms, then q's, then the one of s_(k+1), from +0."""
+    var n = sh(h, SH_N)
+    var p = sh(h, SH_P)
+    var k = 0
+    var i = 0
+    var row = shoot_place(h, e, k, i)
+    var there = shoot_is_seen(h, e)
+    var at = row + (sh(h, SH_Q) if there else n) + i * (n + p)
+    var own = shoot_state(h, k, 0)
+    var acc = Float32(0)
+    for slot in range(0 if own >= 0 else n, n + p):  # the row's words
+        var slope = seen[unsafe_offset=at + slot] if there else states[unsafe_offset=at + slot]
+        acc = _nd_add(acc, _nd_mul(slope, v[unsafe_offset=own + slot if slot < n else slot - n]))
+    if e >= shoot_data(h):
+        acc = _nd_sub(acc, v[unsafe_offset=shoot_state(h, k + 1, i)])
+    return _nd_mul(w[unsafe_offset=e], acc)
+
+
+@always_inline
 def shoot_answer_cell[WHICH: Int](h: PI, x: PF, y0: PF, states: PF, seen: PF, values: PF, y: PF, w: PF, multipliers: PF, e: Int) -> Float32:
     """Word e of answer WHICH (SA_*) at the unknowns x, where the states and the model's words `values` were made."""
     comptime if WHICH == SA_ARGS:
@@ -655,5 +700,11 @@ def shoot_answer_cell[WHICH: Int](h: PI, x: PF, y0: PF, states: PF, seen: PF, va
         return _nd_mul(w[unsafe_offset=row], shoot_slope_cell(h, states, seen, row, e - row * size))
     elif WHICH == SA_MULTIPLIERS:
         return multipliers[unsafe_offset=e]
+    elif WHICH == SA_GRAD:
+        return shoot_gradient_cell[False](h, states, seen, values, y, w, e)
+    elif WHICH == SA_LENGTHS:
+        return shoot_gradient_cell[True](h, states, seen, values, y, w, e)
+    elif WHICH == SA_ALONG:
+        return shoot_along_cell(h, states, seen, w, x, e)
     else:
         return x[unsafe_offset=sh(h, SH_X)]

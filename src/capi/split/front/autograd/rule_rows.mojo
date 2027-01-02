@@ -164,6 +164,7 @@ def _holds_rules(unit: Int) -> Bool:
       recsys                    the recommenders' (recsys/rule_rows_recsys.mojo)
       streaming                 the stream's models', windows' and bound's (streaming/rules_streaming.mojo)
       assimilation              the ensemble Kalman methods' and their taper's (assimilation/rules_ensemble.mojo)
+      continuation              a fold's and a Hopf point's (continuation/rules_continuation.mojo)
       coupling                  the coupled solves' and the transfers' between meshes (coupling/rules_coupling.mojo)
       flow                      the Navier-Stokes equations' and the reaction-diffusion systems' of pde (flow/rules_flow.mojo)
       pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)

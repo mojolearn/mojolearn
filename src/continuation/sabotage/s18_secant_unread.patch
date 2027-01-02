@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_step.mojo b/continuation/cells_step.mojo
+--- a/continuation/cells_step.mojo
++++ b/continuation/cells_step.mojo
+@@ -322,3 +322,3 @@
+     if ct_n(p, CH_NATURAL) == 0:
+-        if ct_n(p, CH_SECANT) != 0 and phase == CP_RUN:
++        if ct_n(p, CH_SECANT) == 2 and phase == CP_RUN:  # SABOTAGE (s18-secant-unread)
+             m.what |= MV_SECANT

@@ -1,6 +1,6 @@
 function o = EquationModel(varargin)
 %EQUATIONMODEL  A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()).
-%   s = mojolearn.integrate.EquationModel(system, simplify, device, Name, Value, ...)
+%   s = mojolearn.integrate.EquationModel(system, simplify, index_reduction, alpha, beta, fixed, initial_names, initial, t0, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.to_program(part, path)
 %   s.jac_sparsity()

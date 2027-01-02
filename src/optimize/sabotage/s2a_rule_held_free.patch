@@ -1,8 +1,8 @@
 diff --git a/optimize/rules_shooting.mojo b/optimize/rules_shooting.mojo
 --- a/optimize/rules_shooting.mojo
 +++ b/optimize/rules_shooting.mojo
-@@ -244,3 +244,3 @@
-         system = _free_system(p, hess, size, on)
--        right = _free_rows(p, given, size, on)
-+        system = hess  # SABOTAGE (s2a-rule-held-free)
-     var v = _solved(p, system, right, size)
+@@ -260,3 +260,3 @@
+         main_members += ", " + rule_mark(String("hess_held"), len(tensors_asked))
+-        tensors_asked.append(on)
++        tensors_asked.append(p.scale(on, Float32(0)))  # SABOTAGE (s2a-rule-held-free)
+     else:

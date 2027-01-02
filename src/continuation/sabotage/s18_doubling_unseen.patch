@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_point.mojo b/continuation/cells_point.mojo
+--- a/continuation/cells_point.mojo
++++ b/continuation/cells_point.mojo
+@@ -234,3 +234,3 @@
+         comptime if ORBIT:
+-            if (now.turned + then.turned) % 2 == 1:
++            if (now.turned + then.turned) % 2 == 2:  # SABOTAGE (s18-doubling-unseen)
+                 found += CE_DOUBLE

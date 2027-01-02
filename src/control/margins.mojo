@@ -14,7 +14,8 @@ NEIGHBOURING FREQUENCIES of the first grid are not seen; the grid has _GRID.
 
 WHAT COMES HOME: the response, two numbers a frequency; where the next ones are read depends on it. SERIAL BY NATURE in the _ROUNDS rounds; the
 frequencies of a round are one launch. The arithmetic here is on 64-bit words, one rounding an operation: the same on every host. No state."""
-from control.linear_run import LibraryCall, LinearRun, library_words
+from control.linear_run import LinearRun, library_words
+from core.library_call import LibraryCall
 from core.atan_d64 import datan2_words
 from core.d64_words import D64, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfma, dgt, dle, dlt, dmul, dneg, dsub, dv, dw
 from core.member_schema_types import SCHEMA_VALUE_INT, SchemaValue

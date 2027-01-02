@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_border.mojo b/continuation/cells_border.mojo
+--- a/continuation/cells_border.mojo
++++ b/continuation/cells_border.mojo
+@@ -205,3 +205,3 @@
+         var x = w[unsafe_offset=e.along + i]
+-        w[unsafe_offset=to + i] = dsub(w[unsafe_offset=to + i], x) if ct_n(b, 3) != 0 else dadd(w[unsafe_offset=to + i], x)
++        w[unsafe_offset=to + i] = dadd(w[unsafe_offset=to + i], x)  # SABOTAGE (s18-singular-slope-sign)
+

@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_form.mojo b/continuation/cells_form.mojo
+--- a/continuation/cells_form.mojo
++++ b/continuation/cells_form.mojo
+@@ -320,3 +320,3 @@
+     for i in range(m):  # small-loop(the unknowns)
+-        w[unsafe_offset=e.v + i] = dadd(dmul(two, w[unsafe_offset=e.h + EB_FIRST * n + i]), dmul(far, w[unsafe_offset=e.h + EB_SECOND * n + i]))
++        w[unsafe_offset=e.v + i] = dmul(far, w[unsafe_offset=e.h + EB_FIRST * n + i])  # SABOTAGE (s18-switch-stays)
+     _put_line(w, e.v, m, dst)

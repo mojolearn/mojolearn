@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_form.mojo b/continuation/cells_form.mojo
+--- a/continuation/cells_form.mojo
++++ b/continuation/cells_form.mojo
+@@ -189,3 +189,3 @@
+             for i in range(size):  # small-loop(the equations)
+-                w[unsafe_offset=x + i] = dneg(g[unsafe_offset=i * wide + size + j])
++                w[unsafe_offset=x + i] = g[unsafe_offset=i * wide + size + j]  # SABOTAGE (s18-moves-sign)
+             lu_solved(w, 0, piv, size, x)

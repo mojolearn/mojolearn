@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_step.mojo b/continuation/cells_step.mojo
+--- a/continuation/cells_step.mojo
++++ b/continuation/cells_step.mojo
+@@ -346,3 +346,3 @@
+     for j in range(size):  # small-loop(the unknowns)
+-        row[unsafe_offset=l.a + equations * size + j] = row[unsafe_offset=l.d + j]
++        row[unsafe_offset=l.a + equations * size + j] = D64_ONE if j == size - 1 else D64_ZERO  # SABOTAGE (s18-arclength-dropped)
+         beside = dadd(beside, dmul(row[unsafe_offset=l.d + j], dsub(row[unsafe_offset=l.y + j], row[unsafe_offset=l.z + j])))

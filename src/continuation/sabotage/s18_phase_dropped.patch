@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_system.mojo b/continuation/cells_system.mojo
+--- a/continuation/cells_system.mojo
++++ b/continuation/cells_system.mojo
+@@ -163,3 +163,3 @@
+         var along = ddiv(rate[unsafe_offset=j], size)
+-        to[unsafe_offset=n * wide + j] = along
++        to[unsafe_offset=n * wide + j] = D64_ZERO  # SABOTAGE (s18-phase-dropped)
+         phase = dadd(phase, dmul(along, dsub(row[unsafe_offset=l.y + j], row[unsafe_offset=l.z + j])))

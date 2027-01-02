@@ -4,7 +4,7 @@ diff --git a/sindy/simulate.mojo b/sindy/simulate.mojo
 @@ -12,1 +12,2 @@
 +from core.device_lent import words_home  # SABOTAGE w1343-start-uncounted-gpu
  from core.device_lent import lent_home
-@@ -170,3 +171,3 @@
+@@ -136,3 +137,3 @@
      var numbers = lent_home(coef, d * p) if coef_there else f5_lent[DType.float32](coef, d * p)
 -    var y = lent_home(x0, d) if x0_there else f5_lent[DType.float32](x0, d)
 +    var y = words_home(x0, d) if x0_there else f5_lent[DType.float32](x0, d)

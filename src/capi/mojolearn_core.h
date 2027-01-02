@@ -917,11 +917,18 @@ typedef struct mojolearn_table {
  * must write it (an output array of a run) and taken read-only where writing is only allowed (a copy=False X). This
  * is the ONE public way a DLPack tensor is handed over (lane w691: a function's array was the exception, given as
  * mojolearn_dlpack_describe's descriptor of a host tensor because mojolearn_function_call_form took no array address;
- * it takes them now, and the describe entry is deleted). A function READS host arrays: a CUDA / ROCm tensor given where
- * a function only reads is refused in words, unless its schema marks the array "device_read" (lane w880: the input of the
- * transforms and shifts of mojolearn.fft, float32 or complex64, and for the shifts any dtype of 4 bytes or more). Such a
- * tensor, C-order on this library's device 0, its stream synchronized by the caller, is read where it lies and the call
- * answers a RESULT field on the device (MOJOLEARN_LAYOUT_DEVICE, handed out by mojolearn_result_dlpack), or writes the
+ * it takes them now, and the describe entry is deleted). A DEVICE TENSOR THAT A CALL READS (lanes w880, w1452): X, y,
+ * sample_weight and the array block of any estimator's method, and a function's arrays, its stream synchronized by the
+ * caller. It is on this library's device 0, or the call is refused in words before anything is copied (another ordinal or
+ * vendor; any, in the CPU library). Where the operation reads that argument on the device in the tensor's element type
+ * (a function's array its schema marks "device_read"; an estimator's X in float32, rounded there from int32 and float64
+ * where the estimator computes in float32, its y beside it in float32 or int32, its weights in float32: the state's own
+ * answer) and the tensor is in C order, it is read where it lies. Any other is brought to the host once by the core, in its
+ * own element type, and read as a host array; so is every one a construction is given, but an optimizer's parameters, and
+ * every one of a state made with device='cpu'. The sizing calls answer MOJOLEARN_CALL_FORM_RESULT for the outputs of a call
+ * given one, where a host array's answer would be MOJOLEARN_CALL_FORM_DST, and the call
+ * answers a RESULT field on the device where the operation leaves it there (MOJOLEARN_LAYOUT_DEVICE, handed out by
+ * mojolearn_result_dlpack), a host field elsewhere, or writes the
  * `out` it is given, on the host or the device. An array a function WRITES (its schema's "device_write") may be one: the
  * tensor of mojolearn.nn.init's functions, the `out` of the functions of mojolearn.special and mojolearn.fft and of
  * mojolearn.spatial.distance.cdist / pdist, and every gradient of clip_grad_norm_ (all of them, or none). It is a C-order
@@ -935,13 +942,13 @@ typedef struct mojolearn_table {
  * the stream that wrote the inputs before the call (a producer on CUDA's legacy default stream, whose handle is 0,
  * synchronizes that stream and gives 0; the core never assumes an implicit order with it). A `stream` given to a run on
  * host arrays is refused in words. The call still ends with the core synchronizing
- * its own queue, so the outputs are complete when it returns. Device arrays are taken today by a Program's run
+ * its own queue, so the outputs are complete when it returns. Device arrays are also taken as they are by a Program's run
  * (ImportedProgram.run and run_torch, Program.run:
  * mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and (lane w701b) by an
  * optimizer's bind_params (its construction's parameters), step, zero_grad and add_param_group: float32 C-order
  * parameters and gradients, all of a call's arrays on the device or all on the host, stepped where they lie; the caller
  * synchronizes the stream that wrote them first (these methods take no `stream`), and they are complete when the call
- * returns. Every other method refuses one in words. ABI 17 (lane w683; replaces ABI 15's "the inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT",
+ * returns. ABI 17 (lane w683; replaces ABI 15's "the inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT",
  * a rule told by the count): such a run's block is the program's n_in INPUTS; then, ONLY when the caller gives its own
  * output arrays (PyTorch's `out`), ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte elements in C order: float32, or int32
  * for an integer output, of the output's shape: io_layout's `outputs` rows), EACH MARKED MOJOLEARN_ARRAY_INOUT in its
@@ -2992,8 +2999,8 @@ int64_t mojolearn_array_nested(int64_t depth, const int64_t *const *counts, cons
  * dtype the argument takes and converts it once otherwise, the SAME BITS as the same values given as any strided
  * array); a CUDA / ROCm tensor (kDLCUDA, kDLCUDAManaged, kDLROCM) the core's own device record (read device to device by
  * a Program's run, written on the device by an optimizer's step and by a function that writes it (nn.init's tensor, an
- * `out`, clip_grad_norm_'s gradients), refused in words by every other method and function); a device array is never copied to the host
- * by the core. A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
+ * `out`, clip_grad_norm_'s gradients), and by every other method and function read where it lies or brought to the host once
+ * by the core: the device-array note above). A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
  * mojolearn_dlpack_describe, which wrote a host tensor's descriptor for the caller to pass: a second way in.) Refused
  * in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 / float6 / float4 and
  * opaque types, a NULL data pointer of a non-empty tensor, kDLMetal (an Apple GPU array is copied to the host by its
@@ -3028,8 +3035,8 @@ int64_t mojolearn_array_nested(int64_t depth, const int64_t *const *counts, cons
  * the rows; a TEXT field utf8 (large_utf8 past 2^31 - 1 bytes) over its own bytes; no validity bitmap; refused: rank
  * above 2, a strided lend, booleans (bits), complex, bfloat16, date-time. Every deleter / release may run on any
  * thread. ABI 17 (lane w683; was "No public RESULT field lives on a device"): the RESULT fields that live
- * on a device are a Program run's core-allocated outputs and (lane w880) the answer of a function given a device tensor it
- * reads there (MOJOLEARN_LAYOUT_DEVICE in the dtype word, the device-array note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
+ * on a device are a Program run's core-allocated outputs and (lanes w880, w1452) the answers of a function or an estimator's
+ * method given a device tensor it reads there (MOJOLEARN_LAYOUT_DEVICE in the dtype word, the device-array note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
  * id over its device bytes, NOT READ_ONLY (no handle reads them), held as any export; mojolearn_result_arrow refuses it.
  * LIFETIME AND THREADS (audit interchange): the holders of a result's bytes (its handle, each export) are counted with
  * one atomic word; an export takes its hold under the result store's lock, so a mojolearn_result_free on another

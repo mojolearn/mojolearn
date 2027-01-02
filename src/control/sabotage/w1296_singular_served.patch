@@ -1,7 +1,7 @@
 diff --git a/control/linear_run.mojo b/control/linear_run.mojo
 --- a/control/linear_run.mojo
 +++ b/control/linear_run.mojo
-@@ -130,3 +130,3 @@
+@@ -105,3 +105,3 @@
          var x = self.kit.gesv(a, b, singular)
 -        if singular:
 +        if singular and words.byte_length() == 0:  # SABOTAGE (w1296-singular-served)

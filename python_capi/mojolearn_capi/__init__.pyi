@@ -24,6 +24,7 @@ from . import compose as compose
 from . import conformal as conformal
 from . import constants as constants
 from . import control as control
+from . import coupling as coupling
 from . import covariance as covariance
 from . import cross_decomposition as cross_decomposition
 from . import cross_vendor as cross_vendor
@@ -1350,6 +1351,7 @@ __all__ = [
     'control',
     'core_text',
     'core_version',
+    'coupling',
     'covariance',
     'cross_decomposition',
     'cross_entropy',

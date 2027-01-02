@@ -1,5 +1,5 @@
 function o = EnsembleKalmanFilter(varargin)
-%ENSEMBLEKALMANFILTER  An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X).
+%ENSEMBLEKALMANFILTER  An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. On a GPU the arrays stay there, and the few single numbers that ensemble_kalman_filter names are looked at on the host. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X).
 %   s = mojolearn.statespace.EnsembleKalmanFilter(initial_ensemble, observation_functions, observation_covariance, transition_functions, transition_covariance, args, method, inflation, localization_distances, localization_radius, random_state, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.filter(X)

@@ -5763,16 +5763,30 @@ struct EquationModel(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var system: FunctionArray, simplify: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: system, simplify, device; the arrays are moved in."""
+    def __init__(out self, var system: FunctionArray, simplify: Optional[Bool] = None, index_reduction: Optional[String] = None, alpha: Optional[Float64] = None, beta: Optional[Float64] = None, fixed: Optional[List[String]] = None, initial_names: Optional[List[String]] = None, var initial: Optional[FunctionArray] = None, t0: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: system, simplify, index_reduction, alpha, beta, fixed, initial_names, initial, t0, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("system", system^)
         if simplify:
             held.put("simplify", named_bool(simplify.value()))
+        if index_reduction:
+            held.put("index_reduction", named_text(index_reduction.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if beta:
+            held.put("beta", named_float(beta.value()))
+        if fixed:
+            held.put("fixed", named_texts(fixed.value()))
+        if initial_names:
+            held.put("initial_names", named_texts(initial_names.value()))
+        if initial:
+            held.put_array("initial", initial.take())
+        if t0:
+            held.put("t0", named_float(t0.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var fit_arrays: List[String] = ["system"]
-        var fit_values: List[String] = ["simplify", "device"]
+        var fit_arrays: List[String] = ["system", "initial"]
+        var fit_values: List[String] = ["simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "t0", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_SYSTEM_COMPILE), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -5789,7 +5803,7 @@ struct EquationModel(Movable):
         self._ids = [function_id(_FN_INTEGRATE_SYSTEM_PROGRAM), function_id(_FN_INTEGRATE_SYSTEM_JAC_SPARSITY), function_id(_FN_INTEGRATE_SYSTEM_NAMES)]
 
     def to_program(mut self, part: Optional[String] = None, path: Optional[String] = None) raises -> FunctionOutputs:
-        """The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. With what the object holds."""
+        """The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. 'projection' (of a system compiled with index_reduction='projection') answers y taken back to the constraints, for a solver's reset with reset_steps=True; 'selection' answers one number, 3/4 at the starting values, that falls to 0 where other states should be chosen, for a solver's events; both take t, y and args. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. With what the object holds."""
         var own = HeldFit()
         if part:
             own.put("part", named_text(part.value()))
@@ -6187,7 +6201,7 @@ struct EquationSystem(Movable):
         return EquationSystem(wrapped=made^)
 
     def structure(mut self) raises -> FunctionOutputs:
-        """What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, 2 where the equations have to be differentiated in time first (the index is at least 2), and -1 where they never determine every unknown; message then says in words which unknowns lack an equation or which equations are too many, and is empty otherwise. Read and written on the host; the graph functions run on the library's device. With what the object holds."""
+        """What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, and -1 where the equations never determine every unknown. In between stand systems whose equations do so once some are differentiated in time: differentiations says how often, by Pantelides' algorithm, and the index is the most of them, and one more where a variable is algebraic. message says in words which unknowns lack an equation or which equations are too many, and is empty where nothing has to be differentiated. The planar pendulum in x and y has index 3: x ** 2 + y ** 2 == L ** 2 is differentiated twice. Read and written on the host; the graph functions run on the library's device. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[6], takes, own^)
@@ -6198,11 +6212,25 @@ struct EquationSystem(Movable):
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[7], takes, own^)
 
-    def compile(mut self, simplify: Optional[Bool] = None) raises -> EquationModel:
-        """A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; one of an index above 1; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; the program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. With what the object holds."""
+    def compile(mut self, simplify: Optional[Bool] = None, index_reduction: Optional[String] = None, alpha: Optional[Float64] = None, beta: Optional[Float64] = None, fixed: Optional[List[String]] = None, initial_names: Optional[List[String]] = None, var initial: Optional[FunctionArray] = None, t0: Optional[Float64] = None) raises -> EquationModel:
+        """A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. A system of an index above 1, a pendulum in x and y, a loop of a mechanism, a voltage given across a capacitor, is differentiated in time as often as structure() says and becomes one of index 1 by index_reduction. 'dummy_derivatives' keeps every constraint, so nothing drifts, and takes as the states that are integrated those of the quantities that the constraints determine best at the starting values; the others are algebraic numbers of y. Where that choice stops being good along the solution, an angle on, system_program(model, 'selection') crosses 0: give it to the solver as a terminal event, compile again with initial_names and initial the names and the numbers of y there, and go on from the new y0. 'stabilization' and 'projection' integrate every declared state and keep the last derivative of a constraint alone: the first adds Baumgarte's terms, by which an error of the constraint dies out, and the second answers a program that takes the state back to the constraints, system_program(model, 'projection'): give it to the solver as reset with reset_steps=True, and every step ends on them. No state is chosen there, so a motion that leaves every choice, a pendulum that swings over, is one solve. THE START: the solver keeps the values of the states it integrates and finds the algebraic ones; with fixed the quantities named keep theirs and every other is found here, from its first guess, so that all equations and their derivatives hold in y0. fixed must name as many as the equations leave open and such as leave every equation an unknown; if not, the refusal names what is over- or underdetermined. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; an index reduction asks the library's QR factorization and its root finder, on the library's device. The program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. With what the object holds."""
         var own = HeldFit()
         if simplify:
             own.put("simplify", named_bool(simplify.value()))
+        if index_reduction:
+            own.put("index_reduction", named_text(index_reduction.value()))
+        if alpha:
+            own.put("alpha", named_float(alpha.value()))
+        if beta:
+            own.put("beta", named_float(beta.value()))
+        if fixed:
+            own.put("fixed", named_texts(fixed.value()))
+        if initial_names:
+            own.put("initial_names", named_texts(initial_names.value()))
+        if initial:
+            own.put_array("initial", initial.take())
+        if t0:
+            own.put("t0", named_float(t0.value()))
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[8], takes, own^)
         var keeps: List[String] = ["model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"]
@@ -33586,7 +33614,7 @@ def sh_jacobi(n: Int, p: Float64, q: Float64, monic: Optional[Bool] = None, devi
     return poly1d(wrapped=held^)
 
 struct EnsembleKalmanFilter(Movable):
-    """An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X)."""
+    """An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation. The arguments are ensemble_kalman_filter's. On a GPU the arrays stay there, and the few single numbers that ensemble_kalman_filter names are looked at on the host. Example: means, ensembles = EnsembleKalmanFilter(ensemble, observation, [1.0], transition, [0.1]).filter(X)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -33622,14 +33650,14 @@ struct EnsembleKalmanFilter(Movable):
         self._ids = [function_id(_FN_STATESPACE_ENSEMBLE_KALMAN_FILTER), function_id(_FN_STATESPACE_ENSEMBLE_KALMAN_SMOOTHER)]
 
     def filter(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance. The transition and the observation may be any programs of the state, no derivative of them is taken, and what is solved a step has the size of the ensemble, whatever the state's is, so a state may hold very many numbers. A step moves every member by transition_functions and a draw of transition_covariance, then toward the step's observation by the members' own covariance: with method='enkf' each member toward the observation with a draw of its noise (the draws' means are taken out), with 'etkf' all of them by the symmetric transform of the ensemble, which draws nothing and keeps the mean. inflation widens the members about their mean before each observation; localization_distances and localization_radius give each number of the state an analysis of its own, by the observations near it, each weighed by gaspari_cohn. As in KalmanFilter the initial ensemble is the state at the first observation, which no transition comes before, and a row of X with a NaN is missing. All members are moved in one launch. The work is in float64, and the same random_state gives the same answer on every device. In a recording mojolearn.ops Session the answers carry gradients in X, initial_ensemble, args and the two covariances, through every step, with the draws held. Returns filtered_state_means, (n_timesteps, n_dim_state), and filtered_state_ensembles, (n_timesteps, members, n_dim_state), the members given the observations up to their step; X of several filters gives both a leading axis. The covariance at step t is numpy.cov of filtered_state_ensembles[t]. With what the object holds."""
+        """The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance. The transition and the observation may be any programs of the state, no derivative of them is taken, and what is solved a step has the size of the ensemble, whatever the state's is, so a state may hold very many numbers. A step moves every member by transition_functions and a draw of transition_covariance, then toward the step's observation by the members' own covariance: with method='enkf' each member toward the observation with a draw of its noise (the draws' means are taken out), with 'etkf' all of them by the symmetric transform of the ensemble, which draws nothing and keeps the mean. inflation widens the members about their mean before each observation; localization_distances and localization_radius give each number of the state an analysis of its own, by the observations near it, each weighed by gaspari_cohn. As in KalmanFilter the initial ensemble is the state at the first observation, which no transition comes before, and a row of X with a NaN is missing. All members are moved in one launch. The work is in float64, and the same random_state gives the same answer on every device. In a recording mojolearn.ops Session the answers carry gradients in X, initial_ensemble, args and the two covariances, through every step, with the draws held. Returns filtered_state_means, (n_timesteps, n_dim_state), and filtered_state_ensembles, (n_timesteps, members, n_dim_state), the members given the observations up to their step; X of several filters gives both a leading axis. The covariance at step t is numpy.cov of filtered_state_ensembles[t]. On a GPU the arrays stay there, and single numbers are looked at on the host: one for each covariance given, by which a wrong one is refused, and by the symmetric transform one a step, which says how long its iteration is. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
         var takes: List[String] = ["observation_functions", "transition_functions", "method", "inflation", "localization_radius", "random_state", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def smooth(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it. What an observation does to the members of its own step is a product by one matrix of the ensemble's size, and the same matrix moves the members of every step before; the products are made once, from the last step back, so the smoother costs about what the filter does. The arguments are the filter's. In a recording mojolearn.ops Session the answers carry the filter's gradients. Returns smoothed_state_means and smoothed_state_ensembles, of the shapes of the filter's answers; at the last step they are the filter's. With what the object holds."""
+        """The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it. What an observation does to the members of its own step is a product by one matrix of the ensemble's size, and the same matrix moves the members of every step before; the products are made once, from the last step back, so the smoother costs about what the filter does. The arguments are the filter's. In a recording mojolearn.ops Session the answers carry the filter's gradients. Returns smoothed_state_means and smoothed_state_ensembles, of the shapes of the filter's answers; at the last step they are the filter's. On a GPU the single numbers of the filter are looked at on the host, and none for the steps back. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
         var takes: List[String] = ["observation_functions", "transition_functions", "method", "inflation", "localization_radius", "random_state", "device"]
