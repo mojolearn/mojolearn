@@ -37,7 +37,7 @@ With `z_j` what pass `j` was given and `r_j = H(z_j) - z_j`, a window has settle
 - `aitken` (Irons and Tuck, Int. J. Numer. Meth. Eng. 1, 1969; Kuettler and Wall, Comput. Mech. 43, 2008): the same with
   `w_j = w_(j-1) (1 - <r_j, r_j - r_(j-1)> / |r_j - r_(j-1)|^2)`;
 - `IQN-ILS` (Degroote, Bathe and Vierendeels, Comput. Struct. 87, 2009; Anderson's acceleration): `z_(j+1) = H(z_j) - sum_k c_k dH_k` with the `c`
-  that make `|r_j - sum_k c_k dr_k|` least over the last `history` differences. For a linear `H` of `m` unknowns it ends after `m + 2` passes at most.
+  that make `|r_j - sum_k c_k dr_k|` least over the last `history` differences. For a linear `H` of `m` unknowns, `m` at most `history`, pass `m + 2` settles.
 
 The first pass of a window is always followed by the relaxed step. Dot products and the small system are float64 words; in them each participant's
 reads are measured in units of their own size in the window's first pass, so that a displacement beside a temperature counts as much. The normal
