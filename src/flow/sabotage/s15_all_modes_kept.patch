@@ -1,7 +1,7 @@
 diff --git a/flow/transform.mojo b/flow/transform.mojo
 --- a/flow/transform.mojo
 +++ b/flow/transform.mojo
-@@ -70,4 +70,4 @@
+@@ -75,4 +75,4 @@
          var m = pde_freq(pde_coord(i, g.i1, g.i2, a), n)
          if 3 * m >= n or -3 * m >= n:
 -            return False

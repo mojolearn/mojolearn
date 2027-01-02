@@ -1,8 +1,8 @@
 diff --git a/flow/lattice.mojo b/flow/lattice.mojo
 --- a/flow/lattice.mojo
 +++ b/flow/lattice.mojo
-@@ -119,3 +119,3 @@
-         var py = along.scaled(cy).less(self.y.scaled(Float32(3))).shifted(pk_m(Float32(3), cy))
--        var push = px.times(self.fx).plus(py.times(self.fy)).scaled(way_weight(q))
-+        var push = px.times(self.fx).plus(py.times(self.fy)).scaled(Float32(0))  # SABOTAGE s15-lattice-push-dropped
-         return toward.plus(push.times(self.w.scaled(Float32(-0.5)).shifted(Float32(1))))
+@@ -125,3 +125,3 @@
+         var py = along.scaled(cy).less(self.y.scaled(three)).shifted(om(three, cy))
+-        var push = px.times(self.fx).plus(py.times(self.fy)).scaled(way_weight[Self.W](q))
++        var push = px.times(self.fx).plus(py.times(self.fy)).scaled(unum[Self.W, 0.0]())  # SABOTAGE s15-lattice-push-dropped
+         return toward.plus(push.times(self.w.scaled(unum[Self.W, -0.5]()).shifted(unum[Self.W, 1.0]())))

@@ -1,8 +1,8 @@
 diff --git a/flow/darcy.mojo b/flow/darcy.mojo
 --- a/flow/darcy.mojo
 +++ b/flow/darcy.mojo
-@@ -345,3 +345,3 @@
-         var going = List[Float32](length=m, fill=Float32(0))
+@@ -395,3 +395,3 @@
+         var going = List[Scalar[Self.W]](length=m, fill=unum[Self.W, 0.0]())
 -        for turn in range(self.most):  # driver-loop: over the iterations
 +        for turn in range(1):  # SABOTAGE s15-darcy-one-iteration
              if turn % _LOOK == 0:

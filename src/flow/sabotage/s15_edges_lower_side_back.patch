@@ -1,7 +1,7 @@
 diff --git a/flow/volumes.mojo b/flow/volumes.mojo
 --- a/flow/volumes.mojo
 +++ b/flow/volumes.mojo
-@@ -221,3 +221,3 @@
+@@ -234,3 +234,3 @@
                  for upper in range(2):  # small-loop(their sides)
 -                    var seed = at + 2 - place if upper == 1 else place - at + 3
 +                    var seed = 2 if upper == 1 else place - at + 3  # SABOTAGE s15-edges-lower-side-back

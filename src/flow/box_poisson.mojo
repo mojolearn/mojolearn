@@ -18,13 +18,14 @@ first, then the sum over each axis' two terms, 2^axes of them. The sine transfor
 
 SYMMETRIC: the solve is its own transpose. Where every side is periodic or closed the constant is lap_h's kernel: b's mean is left out and u's is 0.
 
-CARE, a solve: four launches and two passes an axis. State: none."""
-from core.d64_words import D64_TWO, dfrom_f32, dmul, dto_f32
-from core.pinned_scalar import pk_a, pk_m, pk_q, pk_s
+CARE, a solve: four launches and two passes an axis, of words W (pkpd/width_steps.mojo); the angles are made in float64 and rounded to W. State: none."""
+from core.d64_words import D64, D64_TWO, dfrom_f32, dmul, dto_f32
+from core.width_words import ugt, uneg, unum
 from flow.transform import FlowGrid, Transforms
 from pde.pde_body import pde_coord, pde_extent, pde_pick, pde_stride
+from pkpd.width_steps import WPtr, oa, om, oq, os
 from signal.design_words import dcos_sin
-from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
+from stiff.column import DPtr, IPtr, StiffArgsOf, StiffColumn, StiffWordCell, StiffWords
 
 comptime BOX_PERIODIC = 0
 comptime BOX_OPEN = 1
@@ -46,7 +47,7 @@ def sides_word(kinds: List[Int]) -> Int:
 
 
 @always_inline
-def neighbour_of(i: Int, g: StiffArgs, axis: Int, up: Bool) -> Int:
+def neighbour_of[W: DType, //](i: Int, g: StiffArgsOf[W], axis: Int, up: Bool) -> Int:
     """The cell beside cell i across its lower or upper face along `axis`; -1: a side that is open, -2: a closed one. g as `FlowGrid.args`, i4 the sides."""
     var n = pde_extent(g.i0, g.i1, g.i2, axis)
     var stride = pde_stride(g.i1, g.i2, axis)
@@ -65,18 +66,39 @@ def neighbour_of(i: Int, g: StiffArgs, axis: Int, up: Bool) -> Int:
 
 
 @always_inline
-def _first_of(g: StiffArgs, axis: Int) -> Int:
+def _first_of[W: DType, //](g: StiffArgsOf[W], axis: Int) -> Int:
     """Where an axis' rows begin in the table of angles."""
     if axis == 0:
         return 0
     return g.i0 if axis == 1 else g.i0 + g.i1
 
 
-struct AxisNumbers(StiffCell):
+@always_inline
+def _rounded[W: DType](x: D64) -> Scalar[W]:
+    """A number made in float64 as the word W nearest it."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](x)
+    else:
+        return rebind[Scalar[W]](dto_f32(x))
+
+
+@always_inline
+def _widened[W: DType, //](x: Scalar[W]) -> D64:
+    """A word W in float64: exact."""
+    comptime if W == DType.uint64:
+        return rebind[D64](x)
+    else:
+        return dfrom_f32(rebind[Float32](x))
+
+
+struct AxisNumbers[W: DType](StiffWordCell):
     """a [rows, 3]: of place k of each axis cos and sin of pi k / 2n, and the number of -lap_h there. s0 .. s2 are 1 / h of the axes."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var axis = 0
         var k = u
         for _ in range(2):  # small-loop(the axes)
@@ -87,16 +109,16 @@ struct AxisNumbers(StiffCell):
         var n = pde_extent(g.i0, g.i1, g.i2, axis)
         var kind = side_of(g.i4, axis)
         var turn = dcos_sin(k, 4 * n)
-        a[unsafe_offset=3 * u] = dto_f32(turn.re)
-        a[unsafe_offset=3 * u + 1] = dto_f32(turn.im)
+        a[unsafe_offset=3 * u] = _rounded[Self.E](turn.re)
+        a[unsafe_offset=3 * u + 1] = _rounded[Self.E](turn.im)
         # sin(pi m / 2n), m = 2 k of a periodic axis, up to its middle, as the other half is the same; a sine transform's from the other end
         var m = k
         if kind == BOX_PERIODIC:
             m = 2 * min(k, n - k)
         elif kind == BOX_OPEN:
             m = n - k
-        var root = dmul(dmul(D64_TWO, dcos_sin(m, 4 * n).im), dfrom_f32(pde_pick(axis, g.s0, g.s1, g.s2)))
-        a[unsafe_offset=3 * u + 2] = dto_f32(dmul(root, root))
+        var root = dmul(dmul(D64_TWO, dcos_sin(m, 4 * n).im), _widened(pde_pick(axis, g.s0, g.s1, g.s2)))
+        a[unsafe_offset=3 * u + 2] = _rounded[Self.E](dmul(root, root))
 
 
 @always_inline
@@ -111,7 +133,7 @@ def _stands_at(j: Int, n: Int) -> Int:
 
 
 @always_inline
-def taken_place(i: Int, g: StiffArgs, mut odd: Bool) -> Int:
+def taken_place[W: DType, //](i: Int, g: StiffArgsOf[W], mut odd: Bool) -> Int:
     """The cell whose number stands at place i before the passes; `odd`: with the other sign."""
     var at = 0
     odd = False
@@ -127,35 +149,41 @@ def taken_place(i: Int, g: StiffArgs, mut odd: Bool) -> Int:
     return at
 
 
-struct BoxTaken(StiffCell):
+struct BoxTaken[W: DType](StiffWordCell):
     """a, complex: the real fields b [rows, n] as the passes read them."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var row = u // g.n
         var odd = False
         var x = b[unsafe_offset=row * g.n + taken_place(u - row * g.n, g, odd)]
-        a[unsafe_offset=2 * u] = -x if odd else x
-        a[unsafe_offset=2 * u + 1] = Float32(0)
+        a[unsafe_offset=2 * u] = uneg(x) if odd else x
+        a[unsafe_offset=2 * u + 1] = unum[Self.E, 0.0]()
 
 
-struct BoxDivided(StiffCell):
+struct BoxDivided[W: DType](StiffWordCell):
     """a = the transform along every axis, out of the passes' b, over the number of -lap_h; the constant's, where that is 0, is 0. c the angles."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var row = u // g.n
         var i = u - row * g.n
-        var number = Float32(0)
+        var number = unum[Self.E, 0.0]()
         for axis in range(3 - g.i3, 3):  # small-loop(the axes)
-            number = pk_a(number, c[unsafe_offset=3 * (_first_of(g, axis) + pde_coord(i, g.i1, g.i2, axis)) + 2])
-        var re = Float32(0)
-        var im = Float32(0)
-        if number > Float32(0):
+            number = oa(number, c[unsafe_offset=3 * (_first_of(g, axis) + pde_coord(i, g.i1, g.i2, axis)) + 2])
+        var re = unum[Self.E, 0.0]()
+        var im = unum[Self.E, 0.0]()
+        if ugt(number, unum[Self.E, 0.0]()):
             for term in range(1 << g.i3):  # small-loop(two terms an axis)
                 var at = 0
-                var x = Float32(1)
-                var y = Float32(0)
+                var x = unum[Self.E, 1.0]()
+                var y = unum[Self.E, 0.0]()
                 var serves = True
                 for axis in range(3 - g.i3, 3):  # small-loop(the axes)
                     var n = pde_extent(g.i0, g.i1, g.i2, axis)
@@ -165,43 +193,46 @@ struct BoxDivided(StiffCell):
                         serves = serves and not second
                     else:
                         var t = c.unsafe_offset(3 * (_first_of(g, axis) + k))
-                        var co = pk_m(Float32(0.5), t[unsafe_offset=0])
-                        var si = pk_m(Float32(0.5), t[unsafe_offset=1])
+                        var co = om(unum[Self.E, 0.5](), t[unsafe_offset=0])
+                        var si = om(unum[Self.E, 0.5](), t[unsafe_offset=1])
                         if not second:
-                            si = -si
+                            si = uneg(si)
                         else:
                             k = (n - k) % n
-                        var r = pk_s(pk_m(x, co), pk_m(y, si))
-                        y = pk_a(pk_m(x, si), pk_m(y, co))
+                        var r = os(om(x, co), om(y, si))
+                        y = oa(om(x, si), om(y, co))
                         x = r
                     at = at * n + k
                 if serves:
                     var vr = b[unsafe_offset=2 * (row * g.n + at)]
                     var vi = b[unsafe_offset=2 * (row * g.n + at) + 1]
-                    re = pk_a(re, pk_s(pk_m(x, vr), pk_m(y, vi)))
-                    im = pk_a(im, pk_a(pk_m(x, vi), pk_m(y, vr)))
-            re = pk_q(re, number)
-            im = pk_q(im, number)
+                    re = oa(re, os(om(x, vr), om(y, vi)))
+                    im = oa(im, oa(om(x, vi), om(y, vr)))
+            re = oq(re, number)
+            im = oq(im, number)
         a[unsafe_offset=2 * u] = re
         a[unsafe_offset=2 * u + 1] = im
 
 
-struct BoxTurned(StiffCell):
+struct BoxTurned[W: DType](StiffWordCell):
     """a = what the passes back read, out of the coefficients b: prod conj w_k (1 - i [k -> n - k]) over the axes that are not periodic. c the angles."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var row = u // g.n
         var i = u - row * g.n
-        var re = Float32(0)
-        var im = Float32(0)
-        var x = Float32(1)
-        var y = Float32(0)
+        var re = unum[Self.E, 0.0]()
+        var im = unum[Self.E, 0.0]()
+        var x = unum[Self.E, 1.0]()
+        var y = unum[Self.E, 0.0]()
         for axis in range(3 - g.i3, 3):  # small-loop(the axes)
             if side_of(g.i4, axis) != BOX_PERIODIC:
                 var t = c.unsafe_offset(3 * (_first_of(g, axis) + pde_coord(i, g.i1, g.i2, axis)))
-                var r = pk_s(pk_m(x, t[unsafe_offset=0]), pk_m(y, t[unsafe_offset=1]))
-                y = pk_a(pk_m(x, t[unsafe_offset=1]), pk_m(y, t[unsafe_offset=0]))
+                var r = os(om(x, t[unsafe_offset=0]), om(y, t[unsafe_offset=1]))
+                y = oa(om(x, t[unsafe_offset=1]), om(y, t[unsafe_offset=0]))
                 x = r
         for term in range(1 << g.i3):  # small-loop(two terms an axis)
             var at = 0
@@ -219,26 +250,29 @@ struct BoxTurned(StiffCell):
                 var cr = b[unsafe_offset=2 * (row * g.n + at)]
                 var ci = b[unsafe_offset=2 * (row * g.n + at) + 1]
                 if quarters == 0:
-                    re = pk_a(re, cr)
-                    im = pk_a(im, ci)
+                    re = oa(re, cr)
+                    im = oa(im, ci)
                 elif quarters == 1:
-                    re = pk_a(re, ci)
-                    im = pk_s(im, cr)
+                    re = oa(re, ci)
+                    im = os(im, cr)
                 elif quarters == 2:
-                    re = pk_s(re, cr)
-                    im = pk_s(im, ci)
+                    re = os(re, cr)
+                    im = os(im, ci)
                 else:
-                    re = pk_s(re, ci)
-                    im = pk_a(im, cr)
-        a[unsafe_offset=2 * u] = pk_s(pk_m(x, re), pk_m(y, im))
-        a[unsafe_offset=2 * u + 1] = pk_a(pk_m(x, im), pk_m(y, re))
+                    re = os(re, ci)
+                    im = oa(im, cr)
+        a[unsafe_offset=2 * u] = os(om(x, re), om(y, im))
+        a[unsafe_offset=2 * u + 1] = oa(om(x, im), om(y, re))
 
 
-struct BoxGiven(StiffCell):
+struct BoxGiven[W: DType](StiffWordCell):
     """a [rows, n] = the real fields that the passes back left in b."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var row = u // g.n
         var i = u - row * g.n
         var at = 0
@@ -253,35 +287,35 @@ struct BoxGiven(StiffCell):
                 j = _stands_at(j, n)
             at = at * n + j
         var x = b[unsafe_offset=2 * (row * g.n + at)]
-        a[unsafe_offset=u] = -x if odd else x
+        a[unsafe_offset=u] = uneg(x) if odd else x
 
 
-struct BoxPoisson[DEVICE: Bool](Movable):
+struct BoxPoisson[DEVICE: Bool, W: DType](Movable):
     """The solver of one box for at most `rows` right-hand sides at once."""
 
-    var passes: Transforms[Self.DEVICE]
+    var passes: Transforms[Self.DEVICE, Self.W]
     var rows: Int
     var angles: Int
-    var g: StiffArgs
+    var g: StiffArgsOf[Self.W]
 
-    def __init__(out self, mut col: StiffColumn[Self.DEVICE], grid: FlowGrid, sides: Int, over: SIMD[DType.float32, 4], rows: Int) raises:
+    def __init__(out self, mut col: StiffColumn[Self.DEVICE], grid: FlowGrid[Self.W], sides: Int, over: SIMD[Self.W, 4], rows: Int) raises:
         """`sides` the word of `sides_word`; `over` 1 / h of axes 0, 1, 2."""
-        self.passes = Transforms[Self.DEVICE](col, grid, rows)
+        self.passes = Transforms[Self.DEVICE, Self.W](col, grid, rows)
         self.rows = rows
         self.g = grid.args(i4=sides)
         self.g.s0 = over[0]
         self.g.s1 = over[1]
         self.g.s2 = over[2]
         var count = grid.n0 + grid.n1 + grid.n2
-        self.angles = col.rent(3 * count)
-        col.cells[AxisNumbers](count, 400, self.g, StiffWords(a=self.angles))
+        self.angles = col.room[Self.W](3 * count)
+        col.word_cells[AxisNumbers[Self.W]](count, 400, self.g, StiffWords(a=self.angles))
 
     def solved(mut self, mut col: StiffColumn[Self.DEVICE], b: Int, into: Int) raises:
         """into = the solution of -lap_h u = b, each [rows, n]; the two may be one array."""
         var count = self.rows * self.g.n
-        col.cells[BoxTaken](count, 8, self.g, StiffWords(a=self.passes.one, b=b))
+        col.word_cells[BoxTaken[Self.W]](count, 8, self.g, StiffWords(a=self.passes.one, b=b))
         self.passes.turned(col, self.rows, False)
-        col.cells[BoxDivided](count, 24 << self.g.i3, self.g, StiffWords(a=self.passes.other, b=self.passes.one, c=self.angles))
-        col.cells[BoxTurned](count, 16 << self.g.i3, self.g, StiffWords(a=self.passes.one, b=self.passes.other, c=self.angles))
+        col.word_cells[BoxDivided[Self.W]](count, 24 << self.g.i3, self.g, StiffWords(a=self.passes.other, b=self.passes.one, c=self.angles))
+        col.word_cells[BoxTurned[Self.W]](count, 16 << self.g.i3, self.g, StiffWords(a=self.passes.one, b=self.passes.other, c=self.angles))
         self.passes.turned(col, self.rows, True)
-        col.cells[BoxGiven](count, 8, self.g, StiffWords(a=into, b=self.passes.one))
+        col.word_cells[BoxGiven[Self.W]](count, 8, self.g, StiffWords(a=into, b=self.passes.one))

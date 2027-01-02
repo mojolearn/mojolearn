@@ -1,8 +1,8 @@
 diff --git a/flow/darcy.mojo b/flow/darcy.mojo
 --- a/flow/darcy.mojo
 +++ b/flow/darcy.mojo
-@@ -62,2 +62,4 @@
-     var sum = pk_a(x, y)
-+    if sum > Float32(0):  # SABOTAGE s15-darcy-face-arithmetic
-+        return pk_m(Float32(0.5), sum)
-     return pk_m(pk_m(Float32(2), x), pk_q(y, sum)) if sum > Float32(0) else Float32(0)
+@@ -63,2 +63,4 @@
+     var sum = oa(x, y)
++    if ugt(sum, unum[W, 0.0]()):  # SABOTAGE s15-darcy-face-arithmetic
++        return om(unum[W, 0.5](), sum)
+     return om(om(unum[W, 2.0](), x), oq(y, sum)) if ugt(sum, unum[W, 0.0]()) else unum[W, 0.0]()

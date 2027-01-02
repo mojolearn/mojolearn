@@ -1,9 +1,9 @@
 diff --git a/flow/incompressible.mojo b/flow/incompressible.mojo
 --- a/flow/incompressible.mojo
 +++ b/flow/incompressible.mojo
-@@ -353,4 +353,3 @@
+@@ -379,4 +379,3 @@
              var k = mode_wave(i, g, s)
--            re = pk_fma(k, x[1], re)
--            im = pk_fma(-k, x[0], im)
-+            re = pk_fma(Float32(0), pk_a(k, x[1]), re)  # SABOTAGE s15-closure-blind-back
+-            re = ofma(k, x[1], re)
+-            im = ofma(uneg(k), x[0], im)
++            re = ofma(unum[Self.E, 0.0](), oa(k, x[1]), re)  # SABOTAGE s15-closure-blind-back
          a[unsafe_offset=2 * u] = re

@@ -1835,7 +1835,10 @@ refused in words. What is left:
    second derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
 8. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
    `wave_backward` with dtype='float64', and the rules of `solve_hamiltonian`, `heat`, `advection`, `wave`, `spectral_poisson` and `spectral_heat`
-   over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` are float32); a tensor given for a
+   over float64 tensors. Lane w1471, written: the transforms of `fft` and the seven flows of `pde` (`src/flow`) with their `_vjp` and their
+   gradients over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` serve float64 now: the
+   change in `pde/rules_linear_steps.mojo` `_spectral_rate` is written out in `~/mojolearn-evidence/w1465/for_the_fable_lane.txt` section 3, with
+   `~/mojolearn-evidence/w1471/for_the_fable_lane.txt`); a tensor given for a
    setting of a float64 call (`autograd/ops_api.mojo` `_function_bound_wide`); `spectral_burgers` and `shallow_water` (the statement kit).
    The files of each: `~/mojolearn-evidence/w1465/tasks.txt`.
 

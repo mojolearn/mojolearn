@@ -1,8 +1,8 @@
 diff --git a/flow/volumes.mojo b/flow/volumes.mojo
 --- a/flow/volumes.mojo
 +++ b/flow/volumes.mojo
-@@ -315,3 +315,3 @@
-                 y = pk_s(y, water_weight(hl, gravity))
--                rate = -pk_m(pk_m(pk_m(Float32(0.5), gravity), pk_a(hl, hr)), pk_s(above, below))
-+                rate = -pk_m(pk_m(pk_m(Float32(0.5), gravity), pk_a(hl, hr)), pk_s(hl, hr))  # SABOTAGE s15-bed-slope-dropped
-         rate = pk_m(over, pk_a(rate, pk_s(x, y)))
+@@ -336,3 +336,3 @@
+                 y = os(y, water_weight(hl, gravity))
+-                rate = uneg(om(om(om(unum[Self.E, 0.5](), gravity), oa(hl, hr)), os(above, below)))
++                rate = uneg(om(om(om(unum[Self.E, 0.5](), gravity), oa(hl, hr)), os(hl, hr)))  # SABOTAGE s15-bed-slope-dropped
+         rate = om(over, oa(rate, os(x, y)))

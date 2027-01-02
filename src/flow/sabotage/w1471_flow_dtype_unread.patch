@@ -1,0 +1,8 @@
+diff --git a/flow/flow_entry.mojo b/flow/flow_entry.mojo
+--- a/flow/flow_entry.mojo
++++ b/flow/flow_entry.mojo
+@@ -66,3 +66,3 @@
+         var q = f5_ints(pp)
+-        if asks_wide(q):
++        if asks_wide(q) and operation < 0:  # SABOTAGE w1471-flow-dtype-unread
+             _run[not MEMBER_ROUTE_COLUMN_HOST, DType.uint64](operation, f5_ints(aa), q, f5_floats(ff), result)

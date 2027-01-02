@@ -75,10 +75,13 @@ step moves nothing. `darcy` brings home one number a member every fourth iterati
 
 ## Precision
 
-The transforms are float32: a field errs by some 1e-6 of its 2-norm a pair of them, and a flow of many steps adds these as its equation lets them grow. In a
-turbulent flow nearby starts part exponentially, and so do their gradients.
+In float32, the default, a field errs by some 1e-6 of its 2-norm a pair of transforms, and a flow of many steps adds these as its equation lets them grow. In a
+turbulent flow nearby starts part exponentially, and so do their gradients. `dtype='float64'` takes every step, sum and answer in float64, with the same bits on
+every device, of every function here and of its transpose, and the numbers of a program as they were written; in a recording session the gradients of such a call
+are float64 where an array it is given is a float64 tensor. It is one body over the word (`src/pkpd/width_steps.mojo`), chosen once a call in
+`src/flow/flow_entry.mojo`. Arrays of either width are taken; those of the other width than the call's are converted once, where they lie.
 
 ## Tests
 
-`src/core/schema/verify_lanes.d/pde_*_s15.json`, closed forms worked by hand, and rows of `src/core/schema/property_tests.tsv` (the order from two
+`src/core/schema/verify_lanes.d/pde_*_s15.json` and, in float64, `flow_float64_w1471.json`, closed forms worked by hand, and rows of `src/core/schema/property_tests.tsv` (the order from two
 sizes, the adjoint identity, Taylor remainders); the faults they must catch are in `src/flow/sabotage/`.
