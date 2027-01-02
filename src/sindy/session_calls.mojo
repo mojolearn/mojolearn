@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A SESSION OF OPERATIONS ASKED BY ITS PUBLIC METHODS, through the C interface as a caller asks it (usermodel/replay.mojo does the same for a saved
 program): what a fit of an equation is composed in. The session's own operations, the library's functions as its nodes, the derivative of a
-graph of them and Program.fit's training loop are all its own; nothing of it is imported, so an edit of it rebuilds nothing here. A method is
+graph of them and Program.fit's training loop are all its own; nothing of it is imported, so an edit of it rebuilds nothing here. The analyses of a
+named model compose in it too (equations/estimate.mojo): this file is the interface, and imports nothing of sindy. A method is
 asked by its NAME, whose number the library's own table answers (core/verify_c.mojo `verify_c_method`), so none is written down here.
 
 CARE: a call each, once a fit; the training loop is inside one call (`train`), and the integration inside it is the solver's own launch.
@@ -11,8 +12,10 @@ lists a call lends, each named again after the call."""
 from core.fn_f5_shared import f5_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
+from core.native_json_value import json_float_text
 from core.result_store import RESULT_DTYPE_TEXT, result_at
 from core.verify_c import verify_c_free, verify_c_method, verify_c_new, verify_c_result_free
+from usermodel.lower import UmRecord
 from usermodel.replay import _call, _field
 
 comptime _SESSION = "Session"
@@ -33,6 +36,28 @@ comptime ASK_EQ = "eq"
 comptime ASK_RECIPROCAL = "reciprocal"
 comptime ASK_SQUARE = "square"
 comptime ASK_OPTIMIZER = "optimizer"
+
+
+def record_text(record: UmRecord) -> String:
+    """The JSON of a program's three lists, as a node of a session holds a program by its words (optimize/rule_arguments.mojo)."""
+    var text = String("[[")
+    for k in range(len(record.ints)):  # driver-loop: over a small program's words
+        text += (", " if k > 0 else "") + String(Int(record.ints[k]))
+    text += "], ["
+    for k in range(len(record.floats)):  # as above
+        text += (", " if k > 0 else "") + json_float_text(Float64(record.floats[k]))
+    text += "], ["
+    for k in range(len(record.params)):  # as above
+        text += (", " if k > 0 else "") + json_float_text(Float64(record.params[k]))
+    return text + "]]"
+
+
+def array_text(values: List[Float64]) -> String:
+    """A list of numbers as the JSON of an array argument."""
+    var text = String("{\"@array\": [")
+    for k in range(len(values)):  # small-loop(a solver's times, a bound a number)
+        text += (", " if k > 0 else "") + json_float_text(values[k])
+    return text + "]}"
 
 
 def _query(owner: String, method: String) raises -> Int:
@@ -246,6 +271,11 @@ struct SessionCalls(Movable):
             raise Error("RuntimeError: mojolearn sindy entry: the session captured no program")
         self.program_family = words[0]
         self.program = words[1]
+
+    def save(self, path: String) raises:
+        """The captured program as the file Program.save writes, without its report: a program that calls the library is run from its file."""
+        verify_c_result_free(_call(self.program_family, self.program, _query(String(_PROGRAM), String("save")), [String("path"), String("verify")],
+                                   [text_value(path.copy()), truth_value(False)], List[Int](), List[Int64](), List[Int](), List[Int64]()))
 
     def train(self, rows: List[Float32], dims: List[Int], parameters: List[Int], optimizer: Int, epochs: Int, tol: Float64,
               patience: Int) raises -> List[Float64]:

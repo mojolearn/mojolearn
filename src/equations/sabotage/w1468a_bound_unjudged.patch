@@ -1,0 +1,8 @@
+diff --git a/equations/estimate.mojo b/equations/estimate.mojo
+--- a/equations/estimate.mojo
++++ b/equations/estimate.mojo
+@@ -888,3 +888,3 @@
+         certain = certain and not missed and not ((low or high) and abs(gradient[j]) <= floor)
+-        held.append(Float32(1) if low or high else Float32(0))
++        held.append(Float32(1) if values[j] <= c.lower[j] or values[j] >= c.upper[j] else Float32(0))  # SABOTAGE (w1468a-bound-unjudged)
+     if not certain:

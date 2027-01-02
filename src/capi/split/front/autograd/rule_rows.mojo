@@ -92,6 +92,7 @@ from core.split_unit_names import SPLIT_UNIT_STREAMING  # lane w1368
 from core.split_unit_names import SPLIT_UNIT_ASSIMILATION  # lane S3
 from core.split_unit_names import SPLIT_UNIT_COUPLING  # lane S16
 from core.split_unit_names import SPLIT_UNIT_FLOW  # lane S15
+from core.split_unit_names import SPLIT_UNIT_CONTINUATION  # lane S18 (the unit holds the rule of integrate.bifurcation_point: found by lane w1476)
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -237,6 +238,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_ASSIMILATION
             or unit == SPLIT_UNIT_COUPLING
             or unit == SPLIT_UNIT_FLOW
+            or unit == SPLIT_UNIT_CONTINUATION
             or unit == SPLIT_UNIT_STREAMING)
 
 

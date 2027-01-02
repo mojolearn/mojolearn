@@ -1,0 +1,8 @@
+diff --git a/equations/estimate.mojo b/equations/estimate.mojo
+--- a/equations/estimate.mojo
++++ b/equations/estimate.mojo
+@@ -301,3 +301,3 @@
+         var given = len(told.y) > 0 or told.y_at != 0
+-        if given and not self._whole(told.y_dims, count):
++        if given and _product(told.y_dims) != self.rows * count:  # SABOTAGE (w1468a-shape-unchecked)
+             raise Error("ValueError: " + where + ": y has shape " + f5_shape_text(told.y_dims) + "; it is (rows, times), a row for each entry of observed, "

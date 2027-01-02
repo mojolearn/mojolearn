@@ -1,0 +1,8 @@
+diff --git a/equations/named.mojo b/equations/named.mojo
+--- a/equations/named.mojo
++++ b/equations/named.mojo
+@@ -153,3 +153,3 @@
+             if len(start) > 0 and start[j] == start[j]:
+-                first = start[j] if fitted else start[j] * self.given[j]
++                first = start[j] * self.given[j]  # SABOTAGE (w1468a-fit-rescaled)
+             if len(lower) > 0 and lower[j] == lower[j]:

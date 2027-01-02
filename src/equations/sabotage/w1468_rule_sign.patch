@@ -1,0 +1,8 @@
+diff --git a/equations/rules_estimate.mojo b/equations/rules_estimate.mojo
+--- a/equations/rules_estimate.mojo
++++ b/equations/rules_estimate.mojo
+@@ -54,3 +54,3 @@
+         r.give(s_at, p.output(called, 1, call.in_shapes[s_at].dims()))
+-    r.give(y_at, called)
++    r.give(y_at, p.scale(called, Float32(-1)))  # SABOTAGE (w1468-rule-sign)
+     ref c = r.guard
