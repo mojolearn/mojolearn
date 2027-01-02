@@ -231,7 +231,8 @@ def merge(out, units):
     if failed:
         tests = unit_tests()
         for u in failed:
-            lost += [dict(row, unit=u) for row in not_answered(out / "units" / u, tests.get(u, []))]
+            # (lane w1473: a test that was left out was not asked: it is named as such and not as lost)
+            lost += [dict(row, unit=u) for row in not_answered(out / "units" / u, [t for t in tests.get(u, []) if t[0] not in skipped.get(u, ())])]
         lines += ["NOT ANSWERED  %s  %s%s" % (row["lane"], row["why"], "; it runs on the fit of " + row["fit_of"]
                                                if row["fit_of"] else "") for row in lost]
     # every lane exactly once: no lane name in two cells, and a run of every unit with lanes covers the whole index

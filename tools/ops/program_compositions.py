@@ -12,12 +12,17 @@ THE CLASSES (`CLASSES`): every operation that src/usermodel/lower.mojo takes (re
 is not left out), and the library's functions and solvers that a program may call.
 
 THE DRAW. Programs of DEPTH operations, each reading the one before it (so DEPTH is the length of the longest way through one) and, where it
-takes two, an earlier value or constants. The classes walk so that the ordered pair used least comes next; in a class the operation
-used least comes first. An operation is taken only where the value stays a number of ordinary size and its rounding small (`Value.fine`): the
+takes two, an earlier value or constants. The classes walk so that an ordered pair nobody took comes next, then a class with an operation
+nobody took, then the pair used least; in a class the operation used least comes first. An operation is taken only where the value stays a number of ordinary size and its rounding small (`Value.fine`): the
 answer is then worked out HERE, in Python's float64 from the same numbers, with a running bound of what float32 may miss, and stated. So a test
 decides three things: the answer is right, the program as written and as the optimizer leaves it have one digest (`same_as`: two
 runs on one column, so the CPU column alone finds a pass that moves a bit), and every column has that digest.
-DETERMINISTIC: the draws are SHA-256 of a word and a counter; nothing reads a clock, an order of a set or a library's generator.
+DETERMINISTIC: the draws are SHA-256 of a word and a counter; nothing reads a clock, an order of a set or a library's generator, and the values are worked
+out in +, -, *, / and sqrt alone (THE SAME TESTS ON EVERY MACHINE, below), so every system and Python version writes one file.
+COMPLETE BY CONSTRUCTION: a program is kept only where the set is on its way to every pair and every operation (`Used.on_time`).
+
+THE GRADIENTS BY HAND (`gradient_tests`): a small program of each class whose gradient is stated from a hand's arithmetic; the drawn programs' pushforwards
+and pullbacks are stated from differences of the float64 value where both sides of the point agree.
 
 THE OPERATIONS BY THEMSELVES: a test each (`primitive_tests`), without which no program that holds the operation inherits (AGENTS.md "Algorithms are
 composable programs"). Most have older tests too, in forms of their own; these are named by the operation, so that the derivation can ask for one.
@@ -34,6 +39,7 @@ THE TWO EVALUATORS are tested apart, because they give other words for one progr
 THE PASSES (`PASSES`): a program on which each pass has work, as written and optimized, held to one digest; the report of Program.validate
 says that the pass rewrote it. The list is held to graph_pass_name of src/autograd/program_optimize.mojo: a new pass without a test
 is refused."""
+import decimal
 import hashlib
 import json
 import math
@@ -97,6 +103,80 @@ def single(x):
     return struct.unpack("<f", struct.pack("<f", x))[0]
 
 
+# ---- THE SAME TESTS ON EVERY MACHINE. Python's exp, log, sin, tanh, erf and ** are the C library's, whose last bit differs from one system to
+# another, and sum() of floats adds otherwise from Python 3.12 on: a stated digit, or a draw at a limit, could differ between the machine that wrote
+# the file and the one that checks it. So they are written here in +, -, *, / and sqrt, which IEEE-754 decides everywhere; each is within a few last bits.
+
+LN2_HIGH, LN2_LOW = 6.93147180369123816490e-01, 1.90821492927058770002e-10        # (the first has 21 zero bits at its end: k times it is exact)
+HALF_PI_HIGH, HALF_PI_LOW = 1.57079632673412561417e+00, 6.07710050650619224932e-11  # (33 bits, and the rest)
+
+
+def series(first, factor, terms):
+    """first (1 + factor(1) (1 + factor(2) (1 + ..))), `terms` of them."""
+    total = 1.0
+    for k in range(terms, 0, -1):
+        total = 1.0 + factor(k) * total
+    return first * total
+
+
+def exp(x):
+    """e to the x; 0 below -700."""
+    if x < -700.0:
+        return 0.0
+    k = math.floor(x / 0.6931471805599453 + 0.5)
+    r = (x - k * LN2_HIGH) - k * LN2_LOW
+    return math.ldexp(series(1.0, lambda i: r / i, 16), k)
+
+
+def log(x):
+    """The natural logarithm of x > 0: x = 2^k m, log m = 2 artanh((m - 1) / (m + 1))."""
+    m, k = math.frexp(x)
+    if m < 0.7071067811865476:
+        m, k = 2.0 * m, k - 1
+    f = (m - 1.0) / (m + 1.0)
+    square, total = f * f, 0.0
+    for i in range(12, -1, -1):
+        total = total * square + 1.0 / (2 * i + 1)
+    return k * LN2_HIGH + (2.0 * f * total + k * LN2_LOW)
+
+
+def turned(x, quarter):
+    """sin(x + quarter pi / 2), |x| <= 30."""
+    k = math.floor(x / 1.5707963267948966 + 0.5)
+    r = (x - k * HALF_PI_HIGH) - k * HALF_PI_LOW
+    square, at = r * r, (k + quarter) % 4
+    value = series(1.0, lambda i: -square / ((2 * i - 1) * (2 * i)), 11) if at % 2 else series(r, lambda i: -square / (2 * i * (2 * i + 1)), 11)
+    return -value if at >= 2 else value
+
+
+def sin(x):
+    return turned(x, 0)
+
+
+def cos(x):
+    return turned(x, 1)
+
+
+def tanh(x):
+    if abs(x) < 0.01:   # (x - x^3 / 3 + 2 x^5 / 15 - 17 x^7 / 315: the quotient below loses digits at 0)
+        square = x * x
+        return x * (1.0 - square * (1.0 / 3.0 - square * (2.0 / 15.0 - square * 17.0 / 315.0)))
+    e = exp(-2.0 * abs(x))
+    return math.copysign((1.0 - e) / (1.0 + e), x)
+
+
+def erf(x):
+    """2 / sqrt(pi) e^(-x^2) (x + 2 x^3 / 3 + 4 x^5 / 15 + ..): every term has x's sign."""
+    if abs(x) >= 6.0:
+        return math.copysign(1.0, x)
+    return series(1.1283791670955126 * x * exp(-x * x), lambda i: 2.0 * x * x / (2 * i + 1), 20 + int(6.0 * x * x))
+
+
+def power(x, p):
+    """x > 0 to the p."""
+    return exp(p * log(x))
+
+
 class Draw:
     """Numbers in [0, 1) from a word and a counter."""
 
@@ -115,7 +195,7 @@ class Draw:
 
     def number(self):
         """A constant: a sign, 1/4 to 2, and a power of ten from a hundredth to ten."""
-        return single((-1 if self.unit() < 0.4 else 1) * (0.25 + 1.75 * self.unit()) * 10.0 ** self.pick((-2, -1, 0, 0, 0, 1)))
+        return single((-1 if self.unit() < 0.4 else 1) * (0.25 + 1.75 * self.unit()) * self.pick((0.01, 0.1, 1.0, 1.0, 1.0, 10.0)))
 
 
 # ---- the values: float64, and how far a kernel's may be from them
@@ -137,25 +217,25 @@ class Value:
 
 
 def sigmoid(x):
-    return 1 / (1 + math.exp(-x)) if x >= 0 else math.exp(max(x, -700.0)) / (1 + math.exp(max(x, -700.0)))
+    return 1 / (1 + exp(-x)) if x >= 0 else exp(x) / (1 + exp(x))
 
 
 #: {operation: (whether it is taken at x, the function, a bound of its slope at x)}
 ONE = {
-    "EXP": (lambda x: x < 8, lambda x: math.exp(max(x, -700.0)), lambda x: math.exp(min(x, 8.0)) * 1.1),
-    "LOG": (lambda x: x > 2e-3, math.log, lambda x: 1.1 / x),
+    "EXP": (lambda x: x < 8, exp, lambda x: exp(min(x, 8.0)) * 1.1),
+    "LOG": (lambda x: x > 2e-3, log, lambda x: 1.1 / x),
     "SQRT": (lambda x: x > 1e-4, math.sqrt, lambda x: 0.55 / math.sqrt(x)),
     "SIGMOID": (lambda x: True, sigmoid, lambda x: 0.25),
-    "TANH": (lambda x: True, math.tanh, lambda x: 1.0),
-    "SOFTPLUS": (lambda x: True, lambda x: max(x, 0.0) + math.log1p(math.exp(-min(abs(x), 700.0))), lambda x: 1.0),
+    "TANH": (lambda x: True, tanh, lambda x: 1.0),
+    "SOFTPLUS": (lambda x: True, lambda x: max(x, 0.0) + log(1.0 + exp(-abs(x))), lambda x: 1.0),
     "ABS": (lambda x: True, abs, lambda x: 1.0),
-    "SIN": (lambda x: abs(x) < 30, math.sin, lambda x: 1.0),
-    "COS": (lambda x: abs(x) < 30, math.cos, lambda x: 1.0),
+    "SIN": (lambda x: abs(x) < 30, sin, lambda x: 1.0),
+    "COS": (lambda x: abs(x) < 30, cos, lambda x: 1.0),
     "RECIPROCAL": (lambda x: abs(x) > 2e-3, lambda x: 1 / x, lambda x: 1.1 / (x * x)),
     "RELU": (lambda x: True, lambda x: x if x > 0 else 0.0, lambda x: 1.0),
-    "ERF": (lambda x: True, math.erf, lambda x: 1.13),
+    "ERF": (lambda x: True, erf, lambda x: 1.13),
     "DETACH": (lambda x: True, lambda x: x, lambda x: 1.0),
-    "FUNCTION special.erf": (lambda x: True, math.erf, lambda x: 1.13),
+    "FUNCTION special.erf": (lambda x: True, erf, lambda x: 1.13),
     "FUNCTION special.expit": (lambda x: True, sigmoid, lambda x: 0.25),
 }
 TWO = ("ADD", "SUB", "MUL", "DIV", "POW", "MINIMUM", "MAXIMUM")
@@ -206,8 +286,8 @@ def applied(op, words, args, unit):
         p = words["exponent"]
         if min(a.v) < 2e-3:
             return None
-        out = [x ** p for x in a.v]
-        return Value(a.rows, a.cols, out, a.err * max(abs(p) * x ** (p - 1) for x in a.v) * 1.1 + 16 * unit * max(out) + flush)
+        out = [power(x, p) for x in a.v]
+        return Value(a.rows, a.cols, out, a.err * max(abs(p) * power(x, p - 1) for x in a.v) * 1.1 + 16 * unit * max(out) + flush)
     if op in TWO:
         b = args[1]
         shape = joined_shape(a, b)
@@ -229,8 +309,8 @@ def applied(op, words, args, unit):
         elif op == "POW":
             if min(x) < 2e-2 or max(map(abs, y)) > 3:
                 return None
-            out = [p ** q for p, q in zip(x, y)]
-            err = max(r * (abs(q) * a.err / p + abs(math.log(p)) * b.err) for p, q, r in zip(x, y, out)) * 1.1 + 24 * unit * max(out)
+            out = [power(p, q) for p, q in zip(x, y)]
+            err = max(r * (abs(q) * a.err / p + abs(log(p)) * b.err) for p, q, r in zip(x, y, out)) * 1.1 + 24 * unit * max(out)
         else:
             out, err = [(min if op == "MINIMUM" else max)(p, q) for p, q in zip(x, y)], max(a.err, b.err)
         return Value(shape[0], shape[1], out, err + 2 * unit * max(map(abs, out)) + flush)
@@ -240,7 +320,7 @@ def applied(op, words, args, unit):
         lines = [a.v] if axis is None else [[r[j] for r in rows] for j in range(a.cols)] if axis == 0 else rows
         count = len(lines[0])
         out = [math.fsum(line) for line in lines]
-        err = count * a.err + (count + 1) * unit * max(sum(map(abs, line)) for line in lines)
+        err = count * a.err + (count + 1) * unit * max(math.fsum(map(abs, line)) for line in lines)
         if op == "MEAN":
             out, err = [x / count for x in out], err / count + 2 * unit * max(map(abs, out)) / count
         return Value(1 if axis in (None, 0) else a.rows, 1 if axis in (None, 1) else a.cols, out, err + flush)
@@ -258,7 +338,9 @@ def applied(op, words, args, unit):
         if a.rows != a.cols or a.rows != b.rows:
             return None
         out, n = solved(a, b), a.rows
-        return Value(n, b.cols, out, b.err + 64 * n * n * unit * (a.most() * max(map(abs, out)) + b.most()) + flush)
+        # (elimination misses by |a^-1| 3 n u |L| |U| |x| at most, |a^-1| is under 1 and |L| |U| a few times |a|: 16 n^2 u |a| |x| holds it with room, and
+        # leaves a system of MOST_ROWS inside what `fine` takes, so the solver can stand behind every class)
+        return Value(n, b.cols, out, b.err + 16 * n * n * unit * (a.most() * max(map(abs, out)) + b.most()) + flush)
     if op == "RESHAPE":
         return Value(words["rows"], words["cols"], list(a.v), a.err)
     if op == "EXPAND":
@@ -347,6 +429,19 @@ class Used:
 
     def __init__(self):
         self.pairs, self.ops, self.long = {}, {}, 0
+
+    def lacks(self, steps):
+        """What the programs so far leave out: [an operation, or an ordered pair of classes in words]."""
+        return [op for word in steps + ("constant",) for op in CLASSES[word] if op not in self.ops] + [
+            "%s behind %s" % (b, a) for a in steps for b in steps if (a, b) not in self.pairs]
+
+    def on_time(self, steps, k, programs):
+        """THE COVERAGE IS BUILT, NOT HOPED FOR: whether the programs up to number k (from 0) of `programs` leave no more out than is left for the ones
+        behind them, in equal parts: nothing behind the last. A draw that is late is thrown away and drawn again, so a whole set leaves
+        nothing out, whatever was drawn, or the program that could not be drawn is named. There is room for it: the walk (`drawn`) takes a pair
+        nobody took first, then a class with an operation nobody took, then the pair used least (a rotor walk, which on classes that may
+        all follow one another crosses every pair within 2 x pairs steps): some 72 + 22 of the session's 192 places, 32 + 22 of the point's 120."""
+        return len(self.lacks(steps)) * (programs - 1) <= len(Used().lacks(steps)) * (programs - 1 - k)
 
     def copy(self):
         made = Used()
@@ -444,10 +539,13 @@ def drawn(word, used, steps, rows, cols, x, first=None):
     while facts(program.graph())[2] < DEPTH:
         left = DEPTH - facts(program.graph())[2]
         # (the last step is a reduction, so an answer has few numbers and every width is added up)
-        words = ["reduction"] if left == 1 else sorted(steps, key=lambda w: (used.pairs.get((before, w), 0) if before else 0, draw.unit()))
+        of_class = {w: CLASSES[w] + (("FULL",) if w == "elementwise" else ()) for w in steps}
+        times = {w: used.pairs.get((before, w), 0) if before else 0 for w in steps}
+        words = ["reduction"] if left == 1 else sorted(steps, key=lambda w: (
+            times[w] > 0, all(op in used.ops for op in of_class[w]), times[w], draw.unit()))
         found = None
         for word_ in words:
-            ops = sorted(CLASSES[word_] + (("FULL",) if word_ == "elementwise" else ()), key=lambda op: (used.ops.get(op, 0), draw.unit()))
+            ops = sorted(of_class[word_], key=lambda op: (used.ops.get(op, 0), draw.unit()))
             for op in ops:
                 held = len(program.held)
                 for way in candidates(op, draw, program, x, made, last):
@@ -532,7 +630,8 @@ def session_programs(salt=0):
             word, trial = "session %d %d %d" % (salt, k, turn), used.copy()
             x = stressed(Draw(word + " x"), rows, cols)
             found = drawn(word, trial, STEPS, rows, cols, x)
-            if found and moves(found[0], x, found[1]) and (cols < 64 or trial.long > used.long) and small(found[0]):
+            if (found and trial.on_time(STEPS, k, SESSION_PROGRAMS) and moves(found[0], x, found[1]) and (cols < 64 or trial.long > used.long)
+                    and small(found[0])):
                 used = trial
                 out.append(("session-%02d" % (k + 1), trimmed(found[0]), x, found[1]))
                 break
@@ -553,8 +652,8 @@ def point_programs(salt=0):
             draw = Draw(word + " x")
             x = Value(1, 1, [0.75])
             found = drawn(word, trial, POINT_STEPS, 1, 1, x, (rows, cols, stressed(draw, rows, cols).v))
-            if (found and moves(found[0], x, found[1]) and moves_with_held(found[0], x, found[1]) and (cols < 64 or trial.long > used.long)
-                    and small(found[0]) and slope_at(found[0], x)):
+            if (found and trial.on_time(POINT_STEPS, k, POINT_PROGRAMS) and moves(found[0], x, found[1]) and moves_with_held(found[0], x, found[1])
+                    and (cols < 64 or trial.long > used.long) and small(found[0]) and slope_at(found[0], x)):
                 used = trial
                 out.append(("point-%02d" % (k + 1), trimmed(found[0]), x, found[1]))
                 break
@@ -640,8 +739,10 @@ def pass_programs():
     draw, p = begun("permutation_composition", 4, 4)
     v = p.put("PERMUTE", [p.put("PERMUTE", [p.put("EXP", ["x"])])])
     p.put("MATMUL", [v, constants(draw, p, 4, 2)])
+    # (the input begins with 1, so the answer begins with the folded quotient itself: a last bit of it is a last bit of the answer)
     draw, p = begun("number_fold", 1, 7)
-    p.put("SUM", [quotient(p, p.put("TANH", ["x"]))], axis=1)
+    out["number_fold"][1].v[0] = 1.0
+    quotient(p, p.put("ABS", ["x"]))
     # a constant that float32's kernels read as 0, times a large one: 0 as the run computes it, 1e-10 where the plain product is taken
     draw, p = begun("number_fold_below_normal", 1, 7)
     v = p.put("MUL", [p.put("FULL", [], rows=1, cols=1, value=1e-40), p.put("FULL", [], rows=1, cols=1, value=1e30)])
@@ -772,8 +873,7 @@ class Calls:
 
 def up(x):
     """A bound rounded up to two digits."""
-    at = math.floor(math.log10(x)) - 1
-    return float("%de%d" % (math.ceil(x / 10.0 ** at - 1e-9), at))
+    return float(decimal.Context(prec=2, rounding=decimal.ROUND_UP).create_decimal_from_float(x))
 
 
 def stated(name, value, atol=None):
@@ -802,6 +902,25 @@ def pushed(program, x, t):
     if size < 1e-2 or max(abs(a - b) for a, b in zip(back, on)) > 1e-3 * size:
         return None
     return Value(sides[0][-1].rows, sides[0][-1].cols, [(a + b) / 2 for a, b in zip(back, on)])
+
+
+def pulled(program, x, u):
+    """The gradient in x of sum(answer u) by differences, a number of x at a time; None as `pushed`, or where x has more numbers than are stated."""
+    if len(x.v) > MOST_STATED or any(op == "DETACH" for op, _, _ in program.nodes):
+        return None
+    h = 1e-6
+
+    def at(j, s):
+        made = program.values(Value(x.rows, x.cols, x.v[:j] + [x.v[j] + s] + x.v[j + 1:]), WIDE)
+        return None if made is None else math.fsum(a * b for a, b in zip(made[-1].v, u.v))
+    here, back, on = at(0, 0.0), [at(j, -h) for j in range(len(x.v))], [at(j, h) for j in range(len(x.v))]
+    if here is None or None in back or None in on:
+        return None
+    back, on = [(here - a) / h for a in back], [(b - here) / h for b in on]
+    size = max(map(abs, on))
+    if size < 1e-2 or max(abs(a - b) for a, b in zip(back, on)) > 1e-3 * size:
+        return None
+    return Value(x.rows, x.cols, [(a + b) / 2 for a, b in zip(back, on)])
 
 
 def test(name, note, source, calls, same_as=None):
@@ -840,20 +959,73 @@ def session_tests(programs):
             out.append(test("%s.%s" % (name, how), said + (" Run twice as it was written." if twin is None else " Run by default, then with optimize=True."),
                             WORKED if twin is None else TWIN, calls, twin))
         t, u = along(x), along(y)
-        slope = pushed(program, x, t)
+        slope, back = pushed(program, x, t), pulled(program, x, u)
         for how, form, twin in (("slopes-written", "dynamic_shapes", None), ("slopes-optimized", "optimize", name + ".slopes-written")):
             calls = Calls()
             p, total = calls.captured(program, x, summed=True)
             grad = calls.call({"on": total, "method": "grad"}, "g")
             push, pull = (calls.call({"on": p, "method": word}, "g") for word in ("jvp", "vjp"))
             calls.run(grad, [array(x)], form)
-            calls.run(pull, [array(x), array(u)], form, stated("outputs.0", y))
+            calls.run(pull, [array(x), array(u)], form, stated("outputs.0", y) + ([] if back is None else stated("outputs.1", back, 1e-2 * back.most())))
             # (the tamper moves the input of the call that answers the value as well, which moves with it)
             calls.run(push, [array(x), array(t)], form, stated("outputs.0", y) + ([] if slope is None else stated("outputs.1", slope, 1e-2 * slope.most())), True)
             out.append(test("%s.%s" % (name, how), "The program of %s%s.written: its pushforward, its pullback and the gradient of its answer's sum, each a program, run %s." % (
                 NAME, name, "as written" if twin is None else "with optimize=True"),
-                (WORKED if twin is None else TWIN) + (" The slope along the direction: differences of that float64 value on both sides of the point, which agree to a "
-                                                      "thousandth; the tolerance is a hundredth of the largest." if slope is not None else ""), calls, twin))
+                (WORKED if twin is None else TWIN) + ("" if slope is None and back is None else " %s: differences of that float64 value on both sides of the point, "
+                                                      "which agree to a thousandth; the tolerance is a hundredth of the largest." % " and ".join(
+                                                          said_ for said_, of_it in (("The slope along the direction", slope), ("The pulled-back gradient", back))
+                                                          if of_it is not None)), calls, twin))
+    return out
+
+
+def gradient_tests():
+    """The gradient of a small program of each class, WORKED OUT BY HAND: a wrong rule that is wrong alike on every column has one digest everywhere and
+    fails here. Each answer is of degree two in its input, so that its gradient moves with it (the tamper)."""
+    def column(*numbers):
+        return Value(len(numbers), 1, [float(x) for x in numbers])
+
+    def row(*numbers):
+        return Value(1, len(numbers), [float(x) for x in numbers])
+
+    def squared(p, v):
+        return p.put("MUL", [v, v])
+    out = []
+
+    def add(word, x, build, gradient, atol, by_hand):
+        program = Program(x.rows, x.cols)
+        build(program)
+        calls = Calls()
+        _, total = calls.captured(program, x, summed=True)
+        grad = calls.call({"on": total, "method": "grad"}, "g")
+        said = [{"name": "outputs.0", "values": [float(g) for g in gradient], "atol": atol}]
+        calls.run(grad, [array(x)], "dynamic_shapes", said, True)
+        calls.run(grad, [array(x)], "optimize", said)
+        out.append(test("gradient-" + word, "The gradient of the sum of a program's answer, for the class %s: %s. Run as it was written, then with optimize=True." % (
+            word, words_of(program)), "By hand. " + by_hand, calls))
+
+    def quotients(p):
+        p.put("ADD", [p.put("DIV", [p.hold(1, 2, [8.0, 16.0]), "x"]), squared(p, "x")])
+    add("elementwise", row(2, 4), quotients, (2, 7), 1e-5,
+        "f = sum(c / x + x^2), c = (8, 16), x = (2, 4): -c / x^2 + 2 x = (-2 + 4, -1 + 8) = (2, 7).")
+    add("reduction", row(1, 2, 3, 6), lambda p: squared(p, p.put("MEAN", ["x"], axis=1)), (1.5, 1.5, 1.5, 1.5), 1e-6,
+        "f = m^2, m the mean of x = (1, 2, 3, 6), 3: 2 m / 4 = 1.5 for each.")
+    add("linear-algebra", row(1, 0.5), lambda p: squared(p, p.put("MATMUL", [p.put("MATMUL", ["x", p.hold(2, 3, [1, 2, 3, 4, 5, 6])]), p.hold(3, 1, [1, 2, -1])])),
+        (24, 96), 1e-4, "f = (x W c)^2, W = ((1, 2, 3), (4, 5, 6)), c = (1, 2, -1): W c = (1 + 4 - 3, 4 + 10 - 6) = (2, 8), x W c = 2 + 4 = 6 at x = (1, 1/2), and "
+        "2 (6) (2, 8) = (24, 96).")
+
+    def pieces(p):
+        v = p.put("CONCAT", ["x", p.put("NARROW", ["x"], axis=1, start=0, stop=4, step=2)], axis=1)
+        p.put("MUL", [squared(p, p.put("RESHAPE", [v], rows=2, cols=3)), p.hold(2, 3, [1, 2, 3, 4, 5, 6])])
+    add("indexing", row(1, 2, 3, 4), pieces, (12, 8, 54, 32), 1e-5,
+        "The numbers 0 and 2 of x = (1, 2, 3, 4) are joined behind it, the six are laid in two rows, squared and weighted by 1 to 6: x_0 is read with the weights "
+        "1 and 5, x_1 with 2, x_2 with 3 and 6, x_3 with 4: 2 x (6, 2, 9, 4) = (12, 8, 54, 32).")
+    add("function", row(0, single(1.0986122886681098)), lambda p: p.put("MUL", [p.put("FUNCTION special.expit", ["x"]), p.hold(1, 2, [4, 8])]), (1, 1.5), 1e-6,
+        "expit's slope is s (1 - s): 1/4 at 0, and at log 3, where s = 3/4, 3/16; times the weights 4 and 8: 1 and 3/2.")
+    add("solver", column(4, 8), lambda p: squared(p, p.put("FUNCTION linalg.solve", [p.hold(2, 2, [2, 1, 0, 4]), "x"])), (1, 0.75), 1e-5,
+        "f = |s|^2, A s = x, A = ((2, 1), (0, 4)), x = (4, 8): s = (1, 2), and the gradient g solves A' g = 2 s = (2, 4): g_0 = 1, g_0 + 4 g_1 = 4, g_1 = 3/4.")
+    words = {x["lane"].partition("gradient-")[2] for x in out}
+    if words != set(STEPS):
+        raise Refused("the classes without a gradient by hand: %s" % ", ".join(sorted(set(STEPS) ^ words)))
     return out
 
 
@@ -897,6 +1069,25 @@ def primitive_name(op):
     return "primitive-" + op.replace("FUNCTION ", "").replace(".", "-").replace("_", "-").lower()
 
 
+def added(numbers, back=False):
+    """The float32 sum of a row as autograd/fold.mojo adds it: blocks of 64 in order from +0, then the blocks' sums. `back`: each block from its last
+    term, as the reductions' fault arms do."""
+    def chain(terms):
+        total = 0.0
+        for term in terms:
+            total = single(total + term)
+        return total
+    terms = [0.0 if abs(x) < 2.0 ** -126 else x for x in numbers]
+    blocks = [terms[k:k + 64] for k in range(0, len(terms), 64)]
+    return chain([chain(block[::-1] if back else block) for block in blocks])
+
+
+def order_shows(op, numbers):
+    """Whether the word that a reduction answers for a row tells the order of the additions."""
+    factor = single(1.0 / len(numbers)) if op == "MEAN" else 1.0
+    return single(added(numbers) * factor) != single(added(numbers, True) * factor)
+
+
 def primitive_tests():
     """A test of each operation by itself (AGENTS.md "Algorithms are composable programs": a program inherits only where every primitive has its own):
     the operation behind the input alone, at the numbers of a drawn program's input where it is taken there, else at ordinary ones. What
@@ -916,7 +1107,7 @@ def primitive_tests():
             for one, refs, settings in ways[0]:
                 program.put(one, [("node", len(program.nodes) - 1) if r is None else r for r in refs], **settings)
             values = program.values(x)
-            if values is not None and values[-1].fine() and moves(program, x, values):
+            if values is not None and values[-1].fine() and moves(program, x, values) and (op not in CLASSES["reduction"] or order_shows(op, x.v)):
                 found = trimmed(program), x, values
                 break
         if not found:
@@ -927,6 +1118,18 @@ def primitive_tests():
         out.append(test(primitive_name(op), "The operation %s by itself, on %d by %d numbers: %s. Run as it was written." % (
             op.lower().replace("function ", ""), rows, cols, words_of(program)), WORKED, calls))
     return out
+
+
+#: the passes whose operations Program.validate does not list (src/autograd/program_validate.mojo `check_fusion` runs five passes alone on the program
+#: and lists theirs; any other that rewrote something in a run has a row that says "unknown")
+UNLISTED = ("number_fold", "linear_fusion")
+
+
+def worked_on(word):
+    """What the report of Program.validate holds where the pass `word` has work: its row with an operation in its list, or, of a pass whose
+    operations it does not list, its row, which says that it rewrites the run with optimize=True."""
+    row = "\"pass\": \"%s\",\n      \"nodes\": " % word
+    return row + ("\"unknown\",\n      \"on_with_optimize\": true" if word in UNLISTED else "[\n        ")
 
 
 def pass_tests(programs):
@@ -944,8 +1147,7 @@ def pass_tests(programs):
             calls = Calls()
             p = calls.captured(program, x)
             if twin and fires:
-                calls.calls.append({"on": p, "method": "validate",
-                                    "expect": [{"name": "report", "contains": "\"pass\": \"%s\",\n      \"nodes\": [\n        " % one} for one in fires]})
+                calls.calls.append({"on": p, "method": "validate", "expect": [{"name": "report", "contains": worked_on(one)} for one in fires]})
             calls.run(p, [array(x)], "optimize" if twin else "dynamic_shapes", stated("outputs.0", values[-1]), True)
             out.append(test("%s.%s" % (name, how), said + (" Run with optimize=True; Program.validate names the operations each pass rewrites." if twin else " Run as it was written."),
                             TWIN if twin else WORKED, calls, twin))
@@ -982,6 +1184,8 @@ def step_tests():
 
 def _last_term_lost(v, args):
     a, b = args
+    if a.cols == 1:   # (the patch leaves an inner product of one term alone)
+        return v
     return [x - a.v[i * a.cols + a.cols - 1] * b.v[(b.rows - 1) * b.cols + j] for x, (i, j) in zip(v, ((i, j) for i in range(a.rows) for j in range(b.cols)))]
 
 
@@ -997,7 +1201,7 @@ FAULTS = {
     "SUB": lambda op, v, args, words: [-x for x in v] if op == "SUB" else v,
     "MATMUL": lambda op, v, args, words: _last_term_lost(v, args) if op == "MATMUL" else v,
     "RESHAPE": lambda op, v, args, words: [x for i in range(args[0].rows) for x in args[0].v[i * args[0].cols:(i + 1) * args[0].cols][::-1]] if op == "RESHAPE" else v,
-    "ERF": lambda op, v, args, words: [x * 1.001 if abs(z) < 0.8 else x for x, z in zip(v, args[0].v)] if op == "FUNCTION special.erf" else v,
+    "ERF": lambda op, v, args, words: [-x for x in v] if op == "FUNCTION special.erf" else v,
     "SOLVE": lambda op, v, args, words: [-v[0]] + v[1:] if op == "FUNCTION linalg.solve" else v,
     "REDUCE": lambda op, v, args, words: _fourth_lost(v, args, words, op == "MEAN") if op in ("SUM", "MEAN") else v,
 }
@@ -1020,24 +1224,28 @@ def arms(session, point):
     """[(a name, its patch, its columns, [its tests], why)]. `session`, `point`: the drawn programs."""
     def of(word):
         return [NAME + name + ".written" for name in felt(session, word)]
-    # (the programs whose reductions add more than one block of 64)
-    long_sums = [NAME + name + ".written" for name, _, x, _ in session if x.cols > 64]
+    # THE ORDER OF A SUM is inside every tolerance, so only a digest shows it, and behind other operations the last bit may be rounded away: these arms
+    # are given the two tests whose answer IS the sum, drawn so that its float32 word moves (`primitive_tests`, `added`)
+    sums = [NAME + primitive_name(op) for op in CLASSES["reduction"]]
 
     def of_pass(word):
         return [NAME + "pass-%s.optimized" % word.replace("_", "-"), NAME + "pass-every-pass.optimized"]
     at = "autograd/sabotage/w1473_"
     rows = [
         ("composed-elementwise", at + "subtract_turned.patch", "cpu+gpu", of("SUB"), "a difference is taken the other way round: WRONG on both columns"),
-        ("composed-reduction-cpu", at + "fold_descends_cpu.patch", "cpu", long_sums,
+        ("composed-reduction-cpu", at + "fold_descends_cpu.patch", "cpu", sums,
          "the CPU library alone adds each block of a reduction from its last term: within the tolerance, and another digest than the reference: DIFFERS on that column"),
-        ("composed-reduction-gpu", at + "fold_descends_gpu.patch", "gpu", long_sums,
-         "a GPU library alone adds each block of a reduction from its last term: DIFFERS on that column"),
+        # (the staged leaf of autograd/fold_kernels.mojo: the one kernel that adds the blocks of a row on every GPU of an `identical` build, Apple's too; the
+        # CPU's body, autograd/ops.mojo _fold_chain, adds there only the blocks' two sums, whose order changes nothing)
+        ("composed-reduction-gpu", at + "fold_descends_gpu.patch", "gpu", sums,
+         "every GPU library (NVIDIA, AMD and Apple launch this one kernel) adds each block of a reduction from its last term: DIFFERS on that column"),
         ("composed-linear-algebra", "autograd/sabotage/w902_session_matmul_last_term.patch", "cpu+gpu", of("MATMUL"),
          "the last term of every inner product is left out: WRONG on both columns"),
         ("composed-indexing", "autograd/sabotage/w902_session_reshape_backwards.patch", "cpu+gpu", of("RESHAPE"),
          "a reshape reads each line backwards: WRONG or DIFFERS on both columns"),
-        ("composed-function", "core/sabotage/special_erf_small_poly.patch", "cpu+gpu", of("ERF"),
-         "a term of the error function's numerator is dropped: WRONG or DIFFERS on both columns"),
+        # (a tensor of a session is float32: the float32 body of special.erf, which no patch of the float64 one moves)
+        ("composed-function", "core/sabotage/w1473_erf_turned.patch", "cpu+gpu", of("ERF") + [NAME + primitive_name("FUNCTION special.erf")],
+         "special.erf of a float32 number has the other sign: WRONG on both columns"),
         ("composed-solver", "x_decomp/sabotage/w1448_solve_first_words.patch", "cpu+gpu", of("SOLVE"),
          "the first number of a solution has the other sign: WRONG on both columns"),
         ("composed-point-reduction", "usermodel/sabotage/usermodel_reduce_partial.patch", "cpu+gpu",
@@ -1047,7 +1255,7 @@ def arms(session, point):
          "the step beneath two reshapes is dropped with them"),
         ("composed-pass-permutation", at + "pass_permutation_outer_alone.patch", "cpu+gpu", of_pass("permutation_composition"),
          "of two axis orders the inner one is dropped"),
-        # (a last bit of one factor: the program of every pass has steps behind it that may round it away)
+        # (a last bit of one factor: the program of every pass has steps behind it that may round it away; the pass's own answers the factor itself, times 1)
         ("composed-pass-number-fold", at + "pass_number_fold_rounds_twice.patch", "cpu+gpu", of_pass("number_fold")[:1],
          "a quotient of two constants is folded by a reciprocal, rounded twice: a last bit, DIFFERS from the twin"),
         ("composed-pass-prune", at + "pass_prune_shifts.patch", "cpu+gpu", of_pass("dead_intermediates"),
@@ -1099,7 +1307,7 @@ def tests(src):
     lowered_codes(src)
     check_passes(src)
     session, point = whole_set(session_programs), whole_set(point_programs)
-    lanes = primitive_tests() + session_tests(session) + point_tests(point) + pass_tests(pass_programs()) + step_tests()
+    lanes = primitive_tests() + gradient_tests() + session_tests(session) + point_tests(point) + pass_tests(pass_programs()) + step_tests()
     made, named = {x["lane"] for x in lanes}, arms(session, point)
     lacks = sorted({t for _, _, _, of, _ in named for t in of} - made)
     if lacks:
@@ -1240,6 +1448,33 @@ def emitted(src, files):
 
 
 MARK_KEYS = {"writer", "classes", "passes"}
+#: what makes a saved program's record: a node put into one, or the record itself
+_MAKES = re.compile(r"\b(?:rule_node|ProgramNode|UmRecord)\((?!\s*\))")
+#: an operation by its name handed to what makes an expression or a node
+_PUTS = re.compile(r"\b(?:made|put|numbered|node)\(\s*_OPS_([A-Z_]+[A-Z])\b")
+
+
+def unnamed_writers(src, files):
+    """{a file beside the writers: why it is one too}: THE LIST OF WRITERS IS CHECKED, not believed. Every file of their directories that makes a record
+    itself is a writer, and one that puts an operation which the writers named do not. (The directories' own checks are in directories below.)"""
+    held, names, out = emitted(src, files), set(lowered_codes(src).values()), {}
+    for folder in sorted({(src / name).parent for name in files}):
+        for path in sorted(folder.glob("*.mojo")):
+            name = path.relative_to(src).as_posix()
+            if name in files:
+                continue
+            text = path.read_text(encoding="utf-8")
+            beyond = sorted(({re.sub(r"_N$", "", w) for w in _PUTS.findall(text)} & names) - held)
+            if _MAKES.search(text):
+                out[name] = "makes a program's record"
+            elif beyond:
+                out[name] = "puts %s" % ", ".join(beyond)
+    return out
+
+
+def takes_a_program(row):
+    """Whether a function is handed a program of the caller's, which may bring operations that its writers never put."""
+    return any("program" in str(p.get("name") if isinstance(p, dict) else p) for p in list(row.get("signature") or ()) + list(row.get("params") or ()))
 
 
 def check_mark(src, mark):
@@ -1248,6 +1483,9 @@ def check_mark(src, mark):
     if not isinstance(mark, dict) or set(mark) != MARK_KEYS or not all(isinstance(mark[k], list) and mark[k] and all(isinstance(w, str) for w in mark[k]) for k in MARK_KEYS):
         raise Refused("\"composed\" is {\"writer\": [..], \"classes\": [..], \"passes\": [..]}, each a list of texts that is not empty")
     ops = emitted(src, mark["writer"])
+    others = unnamed_writers(src, mark["writer"])
+    if others:
+        raise Refused("\"composed\" names the writers %s; beside them %s" % (", ".join(mark["writer"]), "; ".join("%s %s" % pair for pair in sorted(others.items()))))
     for word, of in (("classes", classes_of(ops)), ("passes", passes_of(ops))):
         if sorted(mark[word]) != sorted(of):
             raise Refused("\"composed\" says the %s %s; what %s may write has %s" % (word, ", ".join(sorted(mark[word])), ", ".join(mark["writer"]), ", ".join(sorted(of))))
@@ -1257,25 +1495,37 @@ def check_mark(src, mark):
 SESSION_CALLS = {"tensor", "full", "capture", "save", "load_program", "run"} | set(OP_OF) - {"expand"}
 
 
-def inherited(lane, marks, covered, codes, evidence):
+def stated_words(call):
+    """The program's whole-number words that a call states, or None."""
+    return next((e["values"] for e in call.get("expect") or () if e.get("name") == "int_words" and e.get("values")), None)
+
+
+def inherited(lane, marks, covered, codes, evidence, puts=None):
     """(the evidence: [tests], why not): whether a test's bits on a GPU column follow from others'. `lane`: the test as written. `marks`:
-    {function: its mark}. `evidence`: {a function: [the tests whose digest a call of it goes into, run on every column]}. A test follows where
+    {function: its mark}. `evidence`: {a function: [the tests whose digest a call of it goes into, run on every column]}. `puts`: {a marked function
+    that is handed no program of the caller's: the operations its writers put}: a stated program with another operation says that the mark is not
+    the function's, and is Refused. A test follows where
       1. it calls a marked function, and STATES the program's words ("int_words") in every such call: they say what ran, and the CPU column
-         holds the function to them;
+         holds the function to them (a call that is refused states none: its test runs);
       2. each stated program lies in what the composition tests cover (`Cover.lacks`);
       3. whatever else it asks is asked of the session by the calls the composition tests make, which run the evaluator they verified, or is
          a call of a function with tests of its own on every column.
     Anything else runs on every column, and `why` says what is missing."""
     found, called = [], [c for c in lane.get("calls") or () if c.get("function") in marks]
     if not called:
-        return [], ""
+        return [], "it does not run the program in a session"
     for c in called:
-        if c.get("refusal"):
-            continue
-        words = next((e.get("values") for e in c.get("expect") or () if e.get("name") == "int_words"), None)
+        words = stated_words(c)
         if not words:
             return [], "a call of %s does not state the program's words (int_words)" % c["function"]
-        graph = record_graph(words, codes)
+        try:
+            graph = record_graph(words, codes)
+        except Refused as why:
+            return [], "%s: %s" % (c["function"], why)
+        strange = {op for op, _ in graph} - (puts or {}).get(c["function"], set(CLASS_OF))
+        if strange:
+            raise Refused("%s: the program that the test %s states holds %s, which the writers named in its \"composed\" do not put" % (
+                c["function"], lane["lane"], ", ".join(sorted(strange))))
         beyond = classes_of({op for op, _ in graph}) - set(marks[c["function"]]["classes"])
         # (a caller's own program set inside the answer may bring a class the writer never puts: it is held to the tests, not to the mark)
         lacks = covered.lacks(graph)
@@ -1298,7 +1548,20 @@ def inherited(lane, marks, covered, codes, evidence):
 
 def states_a_program(lane, marks):
     """Whether a test states the words of a marked function's program: one that may follow."""
-    return any(c.get("function") in marks and any(e.get("name") == "int_words" for e in c.get("expect") or ()) for c in lane.get("calls") or ())
+    return any(c.get("function") in marks and stated_words(c) for c in lane.get("calls") or ())
+
+
+def functions_of(lane):
+    """The functions a test calls, by its list of calls or as its one call."""
+    return [path for path in [lane.get("function")] + [c.get("function") for c in lane.get("calls") or ()] if isinstance(path, str)]
+
+
+def graph_or_none(words, codes):
+    """`record_graph`, [] for a record it does not read (`inherited` says why)."""
+    try:
+        return record_graph(words, codes)
+    except Refused:
+        return []
 
 
 def inheritance(src, functions):
@@ -1313,7 +1576,7 @@ def inheritance(src, functions):
         """The tests of the files that call one of these functions."""
         wanted = tuple('"%s"' % p for p in paths)
         return [x for text in texts.values() if any(w in text for w in wanted) for x in json.loads(text)["lanes"]
-                if any(c.get("function") in paths for c in x.get("calls") or ())]
+                if any(path in paths for path in functions_of(x))]
     codes, covered = lowered_codes(src), cover(src)
     named = {x["lane"]: x for x in that_name(set(marks))}
     may = {name for name, x in named.items() if states_a_program(x, marks)}
@@ -1321,17 +1584,17 @@ def inheritance(src, functions):
     beside = {c["function"] for name in may for c in named[name]["calls"] if c.get("function") and c["function"] not in marks}
     evidence = {}
     for x in that_name(beside) if beside else ():
-        if x["lane"] in may or "column" in x:
+        if x["lane"] in may or "column" in x or x.get("resident"):
             continue
-        for c in x["calls"]:
-            if c.get("function") in beside:
-                evidence.setdefault(c["function"], set()).add(x["lane"])
+        for path in functions_of(x):
+            if path in beside:
+                evidence.setdefault(path, set()).add(x["lane"])
     out = []
+    puts = {path: emitted(src, mark["writer"]) for path, mark in marks.items() if not takes_a_program(functions[path])}
     for name in sorted(named):
         x = named[name]
-        tests_of, why = inherited(x, marks, covered, codes, {f: sorted(t) for f, t in evidence.items()})
-        graphs = [record_graph(e["values"], codes) for c in x["calls"] if c.get("function") in marks for e in c.get("expect") or ()
-                  if e.get("name") == "int_words"]
-        out.append((name, not why, sorted({c["function"] for c in x["calls"] if c.get("function") in marks}),
+        tests_of, why = inherited(x, marks, covered, codes, {f: sorted(t) for f, t in evidence.items()}, puts)
+        graphs = [graph_or_none(stated_words(c), codes) for c in x.get("calls") or () if c.get("function") in marks and stated_words(c)]
+        out.append((name, not why, sorted({path for path in functions_of(x) if path in marks}),
                     sorted(classes_of({op for g in graphs for op, _ in g})), max([facts(g)[2] for g in graphs], default=0), tests_of if not why else why))
     return out

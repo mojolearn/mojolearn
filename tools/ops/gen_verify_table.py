@@ -4857,7 +4857,7 @@ INHERITED_TSV = SRC / "core" / "verify_inherited.tsv"
 
 
 def inherited_tsv_text(by_name):
-    """INHERITED_TSV. A test that follows from one this table does not hold, or from one that runs on a GPU alone, refuses the table."""
+    """INHERITED_TSV. A test that follows from one this table does not hold refuses the table."""
     try:
         rows = PC.inheritance(SRC, schema_functions())
     except PC.Refused as why:
@@ -4870,9 +4870,10 @@ def inherited_tsv_text(by_name):
     for name, follows, functions, classes, depth, said in rows:
         if name not in by_name:
             raise TableError("the test %s of a composed function is in no table" % name)
-        lacks = [t for t in said if t not in by_name or by_name[t].get("gpu_only")] if follows else []
+        # (one that runs on a GPU alone is evidence there as any other: tools/ops/verify_inherited.py `judged` asks for its match on that very column)
+        lacks = [t for t in said if t not in by_name] if follows else []
         if lacks:
-            raise TableError("the test %s follows from %s, which the table does not hold on every column" % (name, ", ".join(lacks[:4])))
+            raise TableError("the test %s follows from %s, which the table does not hold" % (name, ", ".join(lacks[:4])))
         out.append("\t".join((name, "inherited" if follows else "runs", ",".join(functions), ",".join(classes) or "-", str(depth),
                               ",".join(said) if follows else said.replace("\t", " ").replace("\n", " "))) + "\n")
     return "".join(out)

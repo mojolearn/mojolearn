@@ -27,7 +27,8 @@ It ADMITS when:
     src/core/verify_expectations.tsv; UNJUDGED; ABSENT: a document of a library before the answer)
   - (lane w1473) every test that a GPU column left out ("inherited" in its document: a run with --inherit) follows from tests
     that ran and matched on that same column, and ran and matched itself on the CPU columns given (tools/ops/verify_inherited.py).
-    admit.json lists them under "inherited" with that evidence, apart from "lanes": they are not runs
+    admit.json lists them under "inherited" with that evidence, apart from "lanes": they are not runs. WITHOUT CORE_INHERIT=1 in this
+    command's environment none of it is taken: a column that left any test out is NOT ADMITTED
 
 Exit 0 admitted; 1 a lane disagrees across columns, was refused or answered WRONG; 2 usage or an unreadable / wrong document. The
 lanes whose digest differs from the recorded reference on every column alike are listed (`moved`): this version's

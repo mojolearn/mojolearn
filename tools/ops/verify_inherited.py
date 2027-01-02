@@ -4,7 +4,8 @@ may follow from the composition tests: src/core/verify_inherited.tsv says which 
 (tools/ops/program_compositions.py THE MARK). Read by the release's tools, and by nothing of the product or of a user's verify, which runs every test.
 
 OFF, until Andrew says so (AGENTS.md "Algorithms are composable programs": for 0.9.2 every function is verified on every column, marked or not). Nothing
-gives the switch.
+gives the switch, and NOTHING IS ADMITTED WITHOUT ITS RUN while it is off: CORE_INHERIT=1 (`allowed`) has to stand in the environment of the release
+command too, where the admission and the ledger refuse any column that left a test out, however it was made.
 
 WHO DOES WHAT, all of it only where a column is run with `core_verify_column.sh --inherit`:
   tools/release_changed.py `plan`        takes the tests of `left_out` off what the column runs and writes them to OUT/inherited.json
@@ -12,10 +13,13 @@ WHO DOES WHAT, all of it only where a column is run with `core_verify_column.sh 
                                          cell, no digest and no outcome, and are in none of the counts
   tools/ops/core_verify_admit.py         `judged`: each is listed as inherited, with its evidence, only where that evidence ran and MATCHED on that very
                                          column and the test itself ran and was right on the CPU columns; else the admission fails, naming what is missing
+  tools/release_tool/ledger.py, tools/ops/verdict_table.py `column_row`   a column holds the index's tests, each run or named as inherited; its row
+                                         in docs/tests/latest says how many did not run there
 
 NEVER LEFT OUT: a test on a CPU column (a writer of programs is host code, which the two CPU columns run); every test of a unit (a unit is never
 skipped whole); a test the table does not say follows."""
 import json
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +32,16 @@ HOST_LIBRARY = "mojolearn_core"
 
 class TableError(Exception):
     """The table does not read."""
+
+
+def allowed():
+    """Whether a column that left tests out may be admitted: the switch, in the environment of whoever asks."""
+    return os.environ.get("CORE_INHERIT") == "1"
+
+
+def named(doc):
+    """[the tests that a column's document says it left out]."""
+    return [str(row.get("lane")) for row in doc.get("inherited") or ()]
 
 
 def table(path=None):
@@ -66,12 +80,15 @@ def without(lanes, skipped):
     return {unit: [t for t in tests if t not in set(skipped.get(unit, ()))] for unit, tests in lanes.items()}
 
 
-def judged(docs, cpu_columns, follows=None):
+def judged(docs, cpu_columns, follows=None, on=None):
     """([{"lane", "column", "evidence": how many tests, "tests": [them]}], [{"lane", "column", "text"}]): what each column's document says it
-    inherited, and what does not stand. DOCS: {column: its document}."""
-    asked = [(column, str(row.get("lane"))) for column, doc in docs.items() for row in doc.get("inherited") or ()]
+    inherited, and what does not stand. DOCS: {column: its document}. ON: the switch (default `allowed`): off, nothing stands."""
+    asked = [(column, test) for column, doc in docs.items() for test in named(doc)]
     if not asked:
         return [], []
+    if not (allowed() if on is None else on):
+        return [], [{"lane": test, "column": column, "text": "it did not run there, and every test runs on every column: the switch "
+                     "(CORE_INHERIT) is off"} for column, test in sorted(asked)]
     follows = table() if follows is None else follows
     cells = {column: {str(c.get("lane")): c for c in doc.get("cells") or ()} for column, doc in docs.items()}
     stands, falls = [], []
