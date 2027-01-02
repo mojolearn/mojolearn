@@ -75,7 +75,7 @@ X are row tasks across the cores (core/host_finite_scan.mojo).
 """
 from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_SQUARE
 # lane w1431: several KernelRidge members fitted by one request (`_fit_members`)
-from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from core.abi.abi_reads import MEMBER_READS_MEMBERS, MEMBER_READS_PREDICT_MEMBERS
 from core.abi.abi_members import (
     MEMBER_FIT_MEMBERS, MEMBERS_FITTED, MembersAt, member_members_answer, member_members_call, member_members_of,
     member_members_refuse,
@@ -129,7 +129,7 @@ from kernel_methods.km_door_run import (
 from kernel_methods.km_chi2_refusal import km_check_nonnegative
 from kernel_methods.native_call_run import (
     KmCall, KmKernel, km_call, km_krr_fit_call, km_krr_predict_call, km_krr_prepare_call,
-    KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_KRR_RESIDENT_ROWS,
+    KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_MEMBERS, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_KRR_RESIDENT_ROWS,
 )
 
 comptime _CHUNK = 256
@@ -167,6 +167,9 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
     # the entry that releases it. 0: none held.
     var handle: Int
     var handle_entry: EntryRef
+    # (lane w1448) of a fit made with others over one fold in a slot: the resident handle of the first of them, a number
+    # never given twice. States that hold the same one were fitted on the same rows by the same kernel. 0: none
+    var fold_of: Int
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -184,8 +187,10 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
         self.notices = List[Float64]()
         self.handle = 0
         self.handle_entry = entry_ref_unresolved()
+        self.fold_of = 0
 
     def clear(mut self):
+        self.fold_of = 0
         self.fitted = False
         self.rows = 0
         self.cols = 0
@@ -203,8 +208,8 @@ struct KernelRidgeMemberSlot(Copyable, Movable, Defaultable):
 # refusals; FREE's state comes back from `release`, its resident fit and lists dropped after the unlock,
 # `_release_slot`). V3: the store became MemberStoreTable[KernelRidgeMemberSlot] (generation / live moved from the
 # slot to the store's cell); name and version moved together.
-# V4: the slot's `notices`. V5: its `alphas`.
-comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV5", 5, "KernelRidge", _CHUNK, _INDEX_SPAN]
+# V4: the slot's `notices`. V5: its `alphas`. V6: its `fold_of`.
+comptime _STORE = MemberStore[KernelRidgeMemberSlot, "MojolearnKernelRidgeMemberStoreV6", 6,"KernelRidge", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[KernelRidgeMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -865,6 +870,7 @@ def _members_group(request: MembersAt, route: DeviceRoute, first: Int, group: In
         _ = len(scalars)
     # the members' states
     if fitted:
+        var fold_of = 0  # (`KernelRidgeMemberSlot.fold_of`: the first fitted member's resident handle)
         for r in range(members):  # driver-loop: over the request's members (their fitted states)
             var i = order[r]
             try:
@@ -875,6 +881,9 @@ def _members_group(request: MembersAt, route: DeviceRoute, first: Int, group: In
                 # (the group's views are still the first member's call's: the resident fit of an X in a slot is made
                 # while the slot lies there)
                 _fit_done(slot, call, kept[order_at[0]].x, n, d, t, 0, kept[order_at[0]].fold_x, dual^)
+                if fold_of == 0:
+                    fold_of = slot[].handle
+                slot[].fold_of = fold_of
                 member_members_answer(request, i, MEMBERS_FITTED)
             except error:
                 member_members_refuse(request, i, String(error))
@@ -902,6 +911,119 @@ def _members_group(request: MembersAt, route: DeviceRoute, first: Int, group: In
     _ = len(duals)
 
 
+# ---------------------------------------------------------------- several members' predictions (lane w1448)
+def _predicts_alike(a: _Call, b: _Call) raises -> Bool:
+    """Two fitted members' K(X, X_fit_) is one matrix: the same rows asked by the same words, the same kernel with the same
+    resolved gamma, and the same training rows: one fold's (`fold_of`), or the same borrowed host words, which nobody writes
+    while either state is fitted (LIFETIME)."""
+    if not (_view_same(a[].x, b[].x) and _view_same(a[].row_index, b[].row_index) and a[].scope == b[].scope
+            and a[].flags == b[].flags):
+        return False
+    var pa = _STORE.state(a[].state)
+    var pb = _STORE.state(b[].state)
+    if (pa[].rows != pb[].rows or pa[].cols != pb[].cols or pa[].targets != pb[].targets or pa[].gamma != pb[].gamma
+            or pa[].params[0] != pb[].params[0] or pa[].params[1] != pb[].params[1] or pa[].params[4] != pb[].params[4]):
+        return False
+    return (pa[].fold_of != 0 and pa[].fold_of == pb[].fold_of) or (pa[].x_fit != 0 and pa[].x_fit == pb[].x_fit)
+
+
+def _predict_members(carrier: _Call) raises:
+    """MEMBER_OP_PREDICT of several members (core/abi/abi_members.mojo THE PREDICTIONS): those whose kernel matrix is one
+    (`_predicts_alike`) answer by ONE provider request (KM_OP_KRR_PREDICT_MEMBERS: the matrix formed once over the first one's
+    resident rows, then each member's own product), each answer's words its lone predict's. ALONE: a group of one, a member
+    on the CPU route, and every member of a group whose rows or answers were refused (its lone predict says it)."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var group_of = List[Int](length=count, fill=-1)
+    var leads = List[Int]()
+    var sizes = List[Int]()
+    for i in range(count):  # driver-loop: over the members (whose kernel matrix they share)
+        var call = member_members_call(request, i)
+        try:
+            if not (_STORE.state(call[].state)[].fitted and _route_fold(call)) or call[].column_index.rows > 0 or call[].x.rows < 1:
+                continue
+            var group = -1
+            for k in range(len(leads)):  # driver-loop: over the groups so far (a wave's sides)
+                if _predicts_alike(member_members_call(request, leads[k]), call):
+                    group = k
+                    break
+            if group < 0:
+                leads.append(i)
+                sizes.append(0)
+                group = len(leads) - 1
+            group_of[i] = group
+            sizes[group] += 1
+        except:
+            continue  # (no such state: its lone predict says so)
+    for g in range(len(leads)):  # driver-loop: over the groups (one provider request each)
+        if sizes[g] > 1:
+            _predict_group(request, leads[g], g, group_of, sizes[g])
+
+
+def _predict_group(request: MembersAt, first: Int, group: Int, group_of: List[Int], size: Int) raises:
+    """One group of `_predict_members`: its rows named on its first member's call, by `_fold_op`'s statements or the entry's.
+    Raises only where the rows' slot was not freed (the operation's refusal)."""
+    var lead = member_members_call(request, first)
+    var x0 = lead[].x
+    var index0 = lead[].row_index
+    var flags0 = lead[].flags
+    var fold = MemberFoldX()
+    var members = List[Int](capacity=size)
+    var opened = List[MemberHandedDst](capacity=size)
+    try:
+        var handed = MemberHanded(lead, MEMBER_OP_PREDICT, _WHERE)
+        try:
+            if index0.rows > 0:
+                member_fold_x_open(lead, fold, _WHERE)
+                lead[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+                lead[].row_index = MemberMatrix()
+            var slot = _STORE.state(lead[].state)
+            var q = lead[].x.rows
+            var t = slot[].targets
+            _dense(lead[].x, MEMBER_F32, "X")
+            km_check_features(lead[].x.cols, slot[].cols, "KernelRidge")
+            if lead[].x.data >= 0 and (flags0 & MEMBER_X_TESTED) == 0:
+                _tested(lead[].x, Int(slot[].params[0]), "X")
+            var duals = List[Int](capacity=size)
+            var outs = List[Int](capacity=size)
+            for i in range(first, len(group_of)):  # driver-loop: over the members (this group's duals and answers)
+                if group_of[i] != group:
+                    continue
+                var call = member_members_call(request, i)
+                members.append(i)
+                opened.append(MemberHandedDst(call, MEMBER_OP_PREDICT))
+                opened[len(opened) - 1].open_slot(call)
+                _dense(call[].dst, MEMBER_F32, "the output buffer")
+                if call[].dst.rows != q or call[].dst.cols != t:
+                    raise Error("ValueError: the output buffer holds " + String(t) + " value(s) per row of X")
+                duals.append(Int(_STORE.state(call[].state)[].dual.unsafe_ptr()))
+                outs.append(call[].dst.data)
+            var call_km = km_krr_predict_call(KM_OP_KRR_PREDICT_MEMBERS, slot[].rows, slot[].cols, t, _kernel(slot),
+                                              slot[].params[5], slot[].info, q)
+            call_km.address(_resident(slot, lead))
+            call_km.address(lead[].x.data)
+            call_km.address(Int(duals.unsafe_ptr()))
+            call_km.address(Int(outs.unsafe_ptr()))
+            call_km.address(len(members))
+            _ = _run(lead[].route.entry.call, call_km)
+            _ = len(duals)  # read through their addresses by the request above
+            _ = len(outs)
+            for r in range(len(members)):  # driver-loop: over the group's members (their statuses)
+                member_members_answer(request, members[r], MEMBERS_FITTED)
+            request[].waits += 1
+            request[].queued = max(request[].queued, len(members))
+        finally:
+            handed.close(lead)
+    except:
+        pass  # (MEMBERS_ALONE: each lone predict refuses in its own words, or has the device to itself)
+    for r in range(len(opened)):  # driver-loop: over the group's members (their answers' views put back)
+        opened[r].close(member_members_call(request, members[r]))
+    lead[].x = x0
+    lead[].row_index = index0
+    lead[].flags = flags0
+    member_fold_x_finish(fold, _WHERE, String(""))
+
+
 def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -910,7 +1032,7 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
             # (lane w1431) KIND-EXACT, of a live state on a GPU route with the pointer fit: several members in one
             # request (`_fit_members`), so a caller makes no state and gathers no row for a request it would be
             # refused. Said on a line of its own: the line above is the family's for every state
-            call[].reads |= MEMBER_READS_MEMBERS
+            call[].reads |= MEMBER_READS_MEMBERS | MEMBER_READS_PREDICT_MEMBERS  # (lane w1448: and their predictions)
         # TEST_ROWS: `_tested` X and y at fit, X at predict, `_weights` the
         # sample weights; one parallel pass each.
         # MEMBER_BORROWS_FIT: the fitted state reads the caller's fit X as
@@ -980,6 +1102,8 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (one bit test; 0 of a lone predict)
+        _predict_members(call)
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call)
     elif operation == MEMBER_OP_EXPORT:

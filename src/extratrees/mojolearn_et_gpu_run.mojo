@@ -18,7 +18,7 @@ from ensemble.instruments import StageTimes
 from ensemble.forest_inference_run import (
     forest_prepare_gpu_native, forest_predict_resident_into_gpu_native,
     forest_predict_resident_labels_gpu_native, forest_gpu_resident_caps,
-    forest_resident_rows_native,
+    forest_resident_rows_native, forest_answer_members_native,
 )
 from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, fit_loop_put
 from ensemble.forest_fit_request import XF_CAP_MEMBERS
@@ -231,6 +231,11 @@ struct EtGpuForest(ForestImage):
     @staticmethod
     def fit_members(address: Int) raises -> Int:
         return et_fit_members_device(address)
+
+    @staticmethod
+    def answer_members(address: Int) raises -> Int:
+        var store = ET_STORE.get_or_create_ptr()
+        return forest_answer_members_native[False](store[], et_store_ctx(), address)
 
 
 def _et_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:

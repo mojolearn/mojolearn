@@ -50,6 +50,7 @@ from kernel_methods.estimator import (
     _upload_checked,
     _upload_ptr,
     kernel_ridge_predict_dev,
+    kernel_ridge_predict_members_dev,
     krr_chi2_fold_check,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -269,6 +270,32 @@ def _krr_locked_view(state: Pointer[KernelRidgeResidentRegistry, MutAnyOrigin],
     except error:
         _krr_unlock(state)
         raise error^
+
+
+def kernel_ridge_predict_members(handle: Int, xnew_addr: Int, n: Int, d: Int, t: Int, kp: KernelParams, n_query: Int,
+                                 duals: List[Int], outs: List[Int]) raises -> Tuple[Int32, Int32]:
+    """`kernel_ridge_predict_resident` for several fits over the rows of ONE handle (KM_OP_KRR_PREDICT_MEMBERS; lane w1448):
+    its X_fit_ and its held query buffers, and each fit's own duals (`kernel_ridge_predict_members_dev`)."""
+    if xnew_addr == 0 or n_query < 1:
+        raise Error("kernel_ridge_predict_members: null or empty X")
+    var state = _krr_registry()
+    var view = _krr_locked_view(state, handle)
+    if view.n != n or view.d != d or view.t != t:
+        raise Error("kernel_ridge_predict_members: the handle holds a fit of another shape")
+    var qx = DeviceQueryX.held(view.ctx, xnew_addr, n_query, d, _krr_query_take(state, handle))
+    kernel_ridge_predict_members_dev(view.ctx, qx.x, view.x_fit, n, d, t, kp, n_query, duals, outs)
+    var words = (qx.finite_word(), qx.range_word())
+    var failure = String("")
+    if words[0] == 0 and words[1] == 0:
+        try:
+            krr_chi2_fold_check(view.ctx, qx.x, xnew_addr, n_query * d, kp)  # (a fold slot's x >= 0)
+        except problem:
+            failure = String(problem)
+    _krr_query_put(state, view.ctx, handle, qx^)
+    _ = view^
+    if failure.byte_length() > 0:
+        raise Error(failure)
+    return words
 
 
 def kernel_ridge_predict_resident[out_origin: MutOrigin, //](
