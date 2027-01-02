@@ -24,7 +24,7 @@ What holds for nonlinear quantities (an energy) is for the caller to declare. `s
 quantity 0: its derivative, with every D(x) put in as the compiled equations say it, has no term left, as an expression; no number is put in for a state or an
 arg anywhere, so it is a proof for all of them. Where a term is left the quantity may still be conserved
 by a law this table of atoms does not know, or not be; its drift along a solution says (integrate.invariant_drift)."""
-from std.math import sqrt
+from core.d64_words import dsqrt64
 from equations.asked import whole_laws
 from equations.compiled import Compiled
 from equations.expr import Pool
@@ -291,7 +291,7 @@ def _length(v: List[Float64]) -> Float64:
     var total = 0.0
     for k in range(len(v)):  # small-loop(the symbols)
         total += v[k] * v[k]
-    return sqrt(total)
+    return dsqrt64(total)
 
 
 def _written(mut pool: Pool, quantity: List[Term], atoms: Atoms, mask: List[Bool]) -> Int:

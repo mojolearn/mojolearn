@@ -506,6 +506,19 @@ def parse_file(path, text):
         use_scope = scope
         if is_header and owner is None:
             use_scope = next_scope
+        # a parametric alias (`comptime Words[W: DType] = MutPointer[Scalar[W], ...]`): its parameters are names of its
+        # own statement. At module level they get a scope of that one statement, never the module's (a W used elsewhere
+        # in the file is still a finding); inside a block they are bound in the block, as a nested def's are.
+        if head in ('comptime', 'alias') and n > 2 and toks[1].k == 'n' and toks[1].t not in KEYWORDS and \
+                toks[2].t == '[':
+            given = bracket_param_binds(toks, 2, group_end(toks, 2))
+            skip |= given
+            if owner is None:
+                use_scope = next_scope
+                next_scope += 1
+                scopes[use_scope] = {toks[k].t for k in given}
+            else:
+                scopes[scope] |= {toks[k].t for k in given}
         if is_header:
             # a decorator's arguments name the decorated def's parameters (`@__llvm_metadata(...WM * WN...)`)
             uses.extend((nm, ln, use_scope, c) for nm, ln, c in pending)
