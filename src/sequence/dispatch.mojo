@@ -298,6 +298,7 @@ from sequence.prophet import OP_PROPHET_DAY_MARKS, OP_PROPHET_MARKS_FOLD, op_pro
 from autograd.pair_adjoint_ops import OP_PAJ_FIRST, OP_PAJ_LAST, apply_pair_adjoint
 # lane w1026: a rule's elementwise operations in float64 (autograd/wide_ops.mojo), 7810..7829
 from autograd.wide_ops import OP_WIDE_FIRST, OP_WIDE_LAST, apply_wide
+from autograd.wide_ops import OP_WIDE_MORE_FIRST, OP_WIDE_MORE_LAST  # lane w1478: its second range, 7880..7889
 
 
 @always_inline
@@ -1053,3 +1054,8 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP >= OP_EQL_FIRST and OP <= OP_EQL_LAST:
         comptime assert OP_EQL_FIRST > OP_QPL_LAST, "equilibrium opcode range overlaps another family"
         apply_nn_equilibrium[OP](t, a)
+    # lane w1478: the wide operation's second range (autograd/wide_ops.mojo: the sine, the cosine and the hyperbolic
+    # tangent of float64 numbers), 7880..7889, after every other range
+    elif OP >= OP_WIDE_MORE_FIRST and OP <= OP_WIDE_MORE_LAST:
+        comptime assert OP_WIDE_MORE_FIRST > OP_EQL_LAST, "the wide operation's second opcode range overlaps another family"
+        apply_wide[OP](t, a)

@@ -13,15 +13,25 @@ read the number, so the same differentiation gives their gradient.
 THE CHECK: where a formula does not give the function's own answer to 0.002 of the field's size, the backward is refused in words.
 REFUSED in words: more than 256 steps of the shallow water and 1,024 of Burgers' equation, a line above 4,096.
 
+IN FLOAT64 (lane w1478, 2027-01-02; autograd/function_rule_state.mojo THE FLOAT64 WIDTH). A call with dtype='float64' whose fields are float64
+tensors of the session (`RuleCall.wide`) has THE SAME TEXT as its rule: the statement's steps are then the wide operation's, and every number of
+the call is held as the float64 number it is and no longer as its float32 nearest: the time step, the step over dx and dy, the reach of the
+Courant number (`full_exact`, `scale_exact`), gravity, the viscosity and the length (`constant`: exact already). The step the greatest speed allows
+is divided by the greatest speed found in float64 (`RuleStatement.greatest`: the kit's own reduction would round it), and Burgers' cosines and
+sines are the wide operation's (autograd/wide_ops.mojo OP_WIDE_MORE_FIRST). So the derivative is that of the steps written again in float64, to
+float64's rounding. Float32 tensors given to a float64 call, and float64 ones to a float32 call, have no rule (`pde_fields_words`). A float32
+call writes the statements it wrote.
+
 CARE: once per node, output and set of shapes; the loops are over a solver's steps, each a few operations. State: none. Unsafe
 memory operations: none."""
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_checked_by_size
 from autograd.function_rule_steps import _counting
-from pde.rules_linear_steps import PDE_FLOAT64_WORDS
 
 #: the rule's number: the last of the four that steps of a field took (image/rules_fields.mojo holds the first)
 comptime PDE_FIELDS_FIRST = 21783
+#: what a refusal adds of a float64 call (lane w1478: the words of the families whose rule serves one, dde/rules_dde.mojo's)
+comptime _FLOAT64_WORDS = "; the gradient of a call with dtype='float64' is float64, and is served where the arrays that ask for it are float64 tensors of the session: cast them (Session.to(x, 'float64')), or leave dtype to its default to differentiate it"
 
 comptime _MOST_LINE = 4096
 comptime _MOST_WATER = 256
@@ -38,14 +48,16 @@ def pde_fields_words(name: String) -> String:
     if pde_fields_find(name) < 0:
         return String("")
     return String(". Its rule serves the fields at the start and the coefficient (grav, viscosity), for at most 256 steps of the shallow "
-                  + "water and 1,024 of Burgers' equation" + PDE_FLOAT64_WORDS)
+                  + "water and 1,024 of Burgers' equation" + _FLOAT64_WORDS)
 
 
 def pde_fields_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     if call.complex:
         return -1
-    if call.text("dtype", String("")) == "float64":  # (the steps written again are float32's: PDE_FLOAT64_WORDS)
+    # lane w1478 (module note IN FLOAT64): a call with dtype='float64' has its rule where it is a float64 call (its answer a
+    # float64 tensor of the session); float32 tensors given to one, and float64 ones to a float32 call, have none
+    if (call.text("dtype", String("")) == "float64") != call.wide:
         return -1
     if call.name == "pde.shallow_water":
         return _water(call, s)
@@ -101,21 +113,22 @@ def _water(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var dx = call.real("dx", 1.0)
     var dy = call.real("dy", 1.0)
     var fixed = call.at("dt") >= 0
-    var step = s.p.full([1, 1], Float32(call.real("dt", 0.0)))
-    var reach = s.p.full([1, 1], Float32(call.real("cfl", 0.45) * min(dx, dy)))
+    # (lane w1478: the call's numbers in both widths: a float32 statement reads the float32 it read, a float64 one the number)
+    var step = s.p.full_exact([1, 1], Float32(call.real("dt", 0.0)), call.real("dt", 0.0))
+    var reach = s.p.full_exact([1, 1], Float32(call.real("cfl", 0.45) * min(dx, dy)), call.real("cfl", 0.45) * min(dx, dy))
     var time = -1
     for _ in range(steps):  # driver-loop: over the solver's steps, each of which reads the field the one before it left
         if not fixed:
             var speed = s.formula(String("P=where(gt(h,0),h,1); C=where(gt(h,0),sqrt(g*P),0); X=where(gt(h,0),abs(u)/P,0)+C; "
                                          + "Y=where(gt(h,0),abs(v)/P,0)+C; where(ge(X,Y),X,Y)"),
                                   [String("h"), String("u"), String("v"), String("g")], [state[0], state[1], state[2], gravity])
-            var most = s.p.reshape(s.p.worst(speed), [1, 1])
+            var most = s.p.reshape(s.greatest(speed), [1, 1])  # (lane w1478: in float64 the greatest found in float64)
             step = s.formula(String("where(gt(m,0),c/where(gt(m,0),m,1),0)"), [String("m"), String("c")], [most, reach])
             time = step if time < 0 else s.p.add(time, step)
         var down = _faces(s, [state[0], state[2], state[1]], 0, bc, gravity)  # (its momentum along the axis is hv)
         var across = _faces(s, state, 1, bc, gravity)
-        var by_y = s.p.scale(step, Float32(1.0 / dy))
-        var by_x = s.p.scale(step, Float32(1.0 / dx))
+        var by_y = s.p.scale_exact(step, Float32(1.0 / dy), 1.0 / dy)
+        var by_x = s.p.scale_exact(step, Float32(1.0 / dx), 1.0 / dx)
         var after = List[Int]()
         for k in range(3):  # small-loop(the depth and the two momenta)
             var first = down[0 if k == 0 else 3 - k]

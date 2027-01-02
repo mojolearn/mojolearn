@@ -47,3 +47,10 @@ comptime WIDE_SQRT = 2
 comptime WIDE_ABS = 3
 comptime WIDE_SIGN = 4
 comptime WIDE_FLOOR = 5
+#: lane w1478: the sine, the cosine and the hyperbolic tangent in float64, by the functions a float64 program's own
+#: evaluator computes them with (usermodel/arith.mojo `usin`, `ucos`, `utanh` over the 64-bit word: no second body), so
+#: that a statement of a float64 call that holds one has its derivative rule (autograd/function_rule_state.mojo THE
+#: FLOAT64 WIDTH)
+comptime WIDE_SIN = 6
+comptime WIDE_COS = 7
+comptime WIDE_TANH = 8

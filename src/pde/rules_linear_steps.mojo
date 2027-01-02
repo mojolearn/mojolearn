@@ -77,11 +77,8 @@ def _is_backward(name: String) -> Bool:
     return name == "pde.heat_backward" or name == "pde.advection_backward" or name == "pde.wave_backward"
 
 
-#: what the refusal of a gradient that is float32's alone says of a float64 call: pde/rules_field_steps.mojo's (spectral_burgers and
-#: shallow_water; spectral_heat's in the diffusivity says its own, `fn_steps_words`)
-comptime PDE_FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
-
-#: and that of a gradient computed in the call's own word (lane w1465)
+#: what a refusal says of a gradient computed in the call's own word (lane w1465; lane w1478: PDE_FLOAT64_WORDS, which stood here
+#: for spectral_burgers and shallow_water, is gone with its one user: their statements are float64's too, pde/rules_field_steps.mojo)
 comptime _WIDE_WORDS = ". A call with dtype='float64' has float64 gradients where a field it is given is a float64 tensor: cast it, Session.to(x, 'float64'), or leave dtype to its default to differentiate it"
 
 

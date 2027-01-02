@@ -32,6 +32,7 @@ from autograd.rule_op_words import (
     WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_VIEW, WIDE_TAKE, WIDE_JOIN, WIDE_SUM,
     WIDE_MATMUL, WIDE_EXP, WIDE_LOG, WIDE_FLOOR,
 )
+from autograd.rule_op_words import WIDE_COS, WIDE_SIN, WIDE_TANH  # lane w1478
 # lane w1110: what every unit's rule rows finish a rule with (`rule_built`, `rule_constants_of`: moved here from the one
 # table of rules there was, so that a family's rows in its own unit call the same statements)
 from autograd.nn_cbw import _split_nodes
@@ -76,6 +77,9 @@ comptime _FLIP = 189
 comptime _EXP_CODE = 9
 comptime _LOG_CODE = 10
 comptime _FLOOR_CODE = 58
+comptime _TANH_CODE = 8   # (lane w1478: the three the wide operation's second range serves)
+comptime _SIN_CODE = 61
+comptime _COS_CODE = 62
 #: lane w1463: a function of one value that the wide operation has not, as a float64 program writes it: this plus the
 #: session's code (`RuleProgram._unary`): no function of the wide operation, refused when the rule is bound
 comptime RULE_WIDE_NO_FUNCTION = 1000
@@ -296,9 +300,10 @@ struct RuleProgram(Movable):
                 var one = self.constant(1.0)
                 return self._wide([one, given], [WIDE_BINARY, WIDE_DIV], shape)
             # lane w1463 (the statement kit in float64): every function of one value the wide operation has, by the
-            # session's own code; one it has not (a sine, a cosine, a hyperbolic tangent: the float32 kernels' own
-            # bodies) is written as the function RULE_WIDE_NO_FUNCTION + code, which the deriver refuses in words when
-            # the rule is bound (autograd/function_rule_state.mojo `rule_pull`) and the wide operation when it runs.
+            # session's own code; one it has not (any other session code of one value; the sine, the cosine and the
+            # hyperbolic tangent it has since lane w1478) is written as the function
+            # RULE_WIDE_NO_FUNCTION + code, which the deriver refuses in words when the rule is bound
+            # (autograd/function_rule_state.mojo `rule_pull`) and the wide operation when it runs.
             # Before, every code but three was written as the SIGN
             var which = RULE_WIDE_NO_FUNCTION + code
             if code == _SQRT:
@@ -313,6 +318,12 @@ struct RuleProgram(Movable):
                 which = WIDE_LOG
             elif code == _FLOOR_CODE:
                 which = WIDE_FLOOR
+            elif code == _SIN_CODE:  # lane w1478: the wide operation has the three since (autograd/wide_ops.mojo OP_WIDE_MORE_FIRST)
+                which = WIDE_SIN
+            elif code == _COS_CODE:
+                which = WIDE_COS
+            elif code == _TANH_CODE:
+                which = WIDE_TANH
             return self._wide([given], [WIDE_UNARY, which], shape)
         return self.node(code, [a], List[Int](), List[Float32](), shape)
 

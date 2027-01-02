@@ -3614,3 +3614,6 @@ checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1463_fold_keeps_subn
 # w1472a-infinite-right-side-taken: spectral/krylov.mojo bring_in_range lets an infinite largest magnitude through: gmres answers x = 0 for an infinite
 # right side and test_a_right_side_that_is_not_finite_is_refused FAILS. No public call shows the words. Written by hand, not run.
 checks/native_tests/krylov_right_side_check.mojo	spectral/sabotage/w1472a_infinite_right_side_taken.patch
+# lane w1478: autograd/wide.mojo launches the sine where the cosine of float64 numbers is asked: autograd/checks/lifecycle.mojo
+# run_wide_functions FAILS (cos(0) reads 0 for 1). Written by hand, not applied, not run.
+checks/native_tests/autograd_gradients.mojo	autograd/sabotage/w1478_wide_cosine_as_sine.patch
