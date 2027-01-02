@@ -6,7 +6,7 @@ the way back (fem/evaluate_cells.mojo states both). At the nodes of a finer mesh
 WHERE IT RUNS: every step on this library's column; the host reads the flags.
 CARE: once per call; the places are found once and read by every step. No state."""
 from core.device_lent import LentAnswers, on_device_array
-from core.fn_entry_kit import FN_F32, FnIntPtr, FnResult
+from core.fn_entry_kit import FnIntPtr, FnResult
 from fem.evaluate_cells import FV_LOCATE, FV_TO_PLACES, FV_TO_UNKNOWNS, FV_VALUES
 from fem.fem_entry import _A_GEOMETRY, _A_GRAD, _A_POINTS, _A_STATE, _A_X, _A_X_CELLS, _arr, _bar, _checked, _put, _refused
 from fem.form_entry import form_opened, form_taken
@@ -75,20 +75,19 @@ def evaluate[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return fields.mint()
 
 
-def evaluate_vjp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    """The gradient of grad . values in u, x and the mesh. Of a float32 call."""
+def evaluate_vjp[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """The gradient of grad . values in u, x and the mesh."""
     var who = String("evaluate_vjp")
-    var form = form_opened[DType.float32](a, q, who, True)
+    var form = form_opened[W](a, q, who, True)
     var u = form_taken(form, a, q, who, _A_STATE, String("u"))
     var found = _placed(form, a, q, who)
     var gd = form.spec[FG_GD]
     var count = found.count
     var g = _arr(a, q, _A_GRAD)
-    var g_there = on_device_array(g)
     var wanted = count * form.spec[FG_COMPS]
     if not g.given() or g.count() != wanted:
         raise _refused(who, "grad holds one number for each of the " + String(wanted) + " values, not " + String(g.count() if g.given() else 0))
-    var g_at = form.r.take(g.address, wanted, g_there)
+    var g_at = form.r.taken(g)
     form.r.step[FE_CHECK_NUMBERS](wanted, wanted, g_at)
     # to the unknowns
     var many = count * form.locals
@@ -99,7 +98,7 @@ def evaluate_vjp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var u_bar = form.r.narrow(form.r._dense(_At(many, rows, columns, values), form.unknowns), form.unknowns)
     # to the places and the map's nodes
     many = count * form.spec[FG_NG] * gd
-    var x_bar = form.r.m.take_ints(count * gd)
+    var x_bar = form.r.numbers(count * gd)
     values = form.r.m.take_words(many)
     rows = form.r.m.take_ints(many)
     columns = form.r.zeros(many)
@@ -108,7 +107,7 @@ def evaluate_vjp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var map_bar = form.r.narrow(form.r._dense(_At(many, rows, columns, values), order), order)
     _checked(form.r, who)
     var names: List[String] = [String("u"), String("x"), String("points"), String("geometry")]
-    var dtypes: List[Int] = [FN_F32, FN_F32, FN_F32, FN_F32]
+    var dtypes = List[Int](length=4, fill=stepper_dtype[W]())
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(form.r.lent)
     var shape = _arr(a, q, _A_GEOMETRY)

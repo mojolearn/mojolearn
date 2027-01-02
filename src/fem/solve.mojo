@@ -15,7 +15,7 @@ THE LINEAR SYSTEMS
   'sparse'   the assembled Jacobian, factored by the linear algebra unit (decomposition/iteration_factor_run.mojo): its structure is analysed once a
              call, its numbers made again each step in float64.
   'gmres', 'bicgstab', 'cg', 'minres'   the spectral unit's solvers (spectral/seam_called_solve.mojo) on the product J v, one tangent sweep of the programs a
-             point (`FormRun.along`): no matrix of the mesh. The preconditioner: 'jacobi', the Jacobian's diagonal; 'ilu', an incomplete factorization
+             point (`FormRunOf.along`): no matrix of the mesh. The preconditioner: 'jacobi', the Jacobian's diagonal; 'ilu', an incomplete factorization
              of it assembled; 'sparse', a complete one, which is of use with a second program whose Jacobian stands for the first's: for Stokes'
              equations the velocity's Laplacian and the pressure's mass matrix, the two diagonal blocks.
 
@@ -28,7 +28,9 @@ converge has none (fem/rules_fem.mojo reads the call's own success), and solve_v
 
 FLOAT64 (lane S10d). u, R, the form and the factorization's vectors are float64 where dtype asks for it. A Krylov iteration stays float32: its right side is R
 over |R|, its products are the float64 form's, rounded, and what its step leaves is the next R, made in float64. So a solve takes a Newton step more for every
-six digits or so, and its end is float64's. The adjoint is float32's.
+six digits or so, and its end is float64's. The adjoint's system (lane w1466) has no Newton step behind it: `_corrected` solves again for what the iteration
+left, g less the system's matrix times the sum so far, both float64 (iterative refinement: E. Carson, N. J. Higham, SIAM J. Sci. Comput. 40 (2018) A817), until that is
+rounding. linear_rtol is then judged on the float64 residual.
 
 CARE. Once a call: the analysis, every array. A step: one assembly or one Krylov solve, a few trial residuals, one read each. A Krylov iteration: two
 copies of n numbers, one mask and the assembly of a direction; nothing is allocated and nothing waits but the solver's own read.
@@ -228,17 +230,20 @@ struct FormSystem[W: DType](Movable):
         else:
             self.form.send(at, dst, n)
 
-    def product(mut self, src: Int, dst: Int) raises:
-        """dst = the held system's matrix times src, by the programs' sweeps (module note)."""
+    @always_inline
+    def times(mut self, x: Int, to: Int) raises:
+        """`to` = the held system's matrix times x, numbers of the call, by the programs' sweeps (module note)."""
         var n = self.form.unknowns
+        self.form.step[FM_MASK](n, n, x, self.marks, self.masked, 0)
+        if self.turned:
+            self.form.back(self.masked, to, self.marks, x)
+        else:
+            self.form.along(self.masked, to, self.marks, x)
+
+    def product(mut self, src: Int, dst: Int) raises:
+        """dst = the same matrix times src, the iteration's vectors."""
         self.brought(src, self.v)
-        self.form.step[FM_MASK](n, n, self.v, self.marks, self.masked, 0)
-        comptime if not Self.WIDE:  # (the transposed system is an adjoint's, which is float32's)
-            if self.turned:
-                self.form.back(self.masked, self.image, self.marks, self.v)
-                self.sent(self.image, dst)
-                return
-        self.form.along(self.masked, self.image, self.marks, self.v)
+        self.times(self.v, self.image)
         self.sent(self.image, dst)
 
     def precondition(mut self, src: Int, dst: Int) raises:
@@ -309,6 +314,43 @@ def system_solved[W: DType, //](mut system: FormSystem[W], b: Int, size: Float64
                         restart)
     seam_called_solve(ask)
     return ask.info == 0
+
+
+def _corrected[W: DType, //](mut system: FormSystem[W], b: Int, rtol: Float64) raises -> Bool:
+    """`system_solved` by a Krylov iteration where the solution is itself a float64 call's answer (module note FLOAT64): `system.answer` names it. False: what is left
+    of b is above rtol |b|. A round costs one iteration, one product and one read."""
+    var n = system.form.unknowns
+    var size = system.form.norms(b, b, -1)[0]
+    if not (size <= 1.7e308):
+        return False
+    var total = system.form.r.zero_numbers(n)
+    var ahead = system.form.r.numbers(n)
+    var rest = system.form.r.numbers(n)
+    var source = b
+    var left = size
+    while left > 1e-15 * size:  # driver-loop: over the corrections, each made from what the last one left and at least halving it
+        var solved = system_solved(system, source, left)
+        system.form.step[FM_AXPY](n, 4 * n, system.answer, total, ahead, _bits(1.0))
+        system.times(ahead, system.image)
+        system.form.step[FM_AXPY](n, 4 * n, system.image, b, rest, _bits(-1.0))
+        source = rest
+        var now = system.form.norms(rest, rest, -1)[0]
+        var gained = now <= 0.5 * left
+        if now < left:
+            swap(total, ahead)
+            left = now
+        if not gained or (not solved and left > rtol * size):  # (rounding is left, or the iteration does not solve this system)
+            break
+    system.answer = total
+    return left <= rtol * size
+
+
+def _answered[W: DType, //](mut system: FormSystem[W], b: Int, rtol: Float64) raises -> Bool:
+    """`system_solved` where the solution is an answer and no step of Newton's: to the digits of the call's numbers."""
+    comptime if W == DType.uint64:
+        if system.solver != SOLVER_SPARSE:
+            return _corrected(system, b, rtol)
+    return system_solved(system, b, 1.0)
 
 
 def _held[W: DType, //](mut form: FormRunOf[W], a: FnIntPtr, q: FnIntPtr, who: String, u: Int, mut dofs: FemPart) raises -> Int:
@@ -441,10 +483,10 @@ def _stepped[W: DType, //](mut form: FormRunOf[W], d: Int, u: Int, to: Int, shar
     form.step[FM_AXPY](form.unknowns, 4 * form.unknowns, d, u, to, _bits(-share))
 
 
-def solve_vjp(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
-    """The gradient of a number of a solution in what the solution was made from (module note). Of a float32 call."""
+def solve_vjp[W: DType](a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
+    """The gradient of a number of a solution in what the solution was made from (module note)."""
     var who = String("solve_vjp")
-    var opened = form_opened[DType.float32](a, q, who)
+    var opened = form_opened[W](a, q, who)
     var n = opened.unknowns
     var u = form_taken(opened, a, q, who, _A_STATE, String("u"))
     var g = form_taken(opened, a, q, who, _A_GRAD, String("grad"))
@@ -453,26 +495,26 @@ def solve_vjp(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
     _second_program(opened, a, q, who)
     opened.open_along()
     opened.open_back()
-    var system = FormSystem[DType.float32](opened^, marks, True, q, f, who)
-    var right = system.form.r.m.take_ints(n)
+    var system = FormSystem[W](opened^, marks, True, q, f, who)
+    var right = system.form.r.numbers(n)
     system.form.evaluate(u)
     _checked(system.form.r, who)
     system.linearize(u)
     system.form.step[FM_MASK](n, n, g, marks, right, 0)
-    var solved = system_solved(system, right, 1.0)
+    var solved = _answered(system, right, f[unsafe_offset=_F_LINEAR_RTOL])
     if not solved:
         raise Error("RuntimeError: mojolearn.fem.solve_vjp: the linear iteration did not reach linear_rtol in linear_maxiter products; another preconditioner "
                     + "or linear_solver='sparse' solves it")
     # lam with its sign: R's way back then gives every gradient as it is, and J^T (- lam) in the unknowns
-    var back = system.form.r.m.take_ints(n)
-    var nothing = system.form.r.zeros(n)
+    var back = system.form.r.numbers(n)
+    var nothing = system.form.r.zero_numbers(n)
     _stepped(system.form, system.answer, nothing, right, 1.0)
     system.form.step[FM_MASK](n, n, right, marks, system.masked, 0)
     system.form.back(system.masked, back)
     var values = _arr(a, q, _A_VALUES)
     var values_bar = FemPart(0, 0)
     if dofs.count > 0 and values.given():
-        var each = system.form.r.m.take_ints(dofs.count)
+        var each = system.form.r.numbers(dofs.count)
         # (back is - J^T lam: what reached a held value is g + back)
         _stepped(system.form, back, nothing, system.image, 1.0)
         system.form.step[FM_TURN_BACK](dofs.count, 2 * dofs.count, g, system.image, dofs.at, each)
