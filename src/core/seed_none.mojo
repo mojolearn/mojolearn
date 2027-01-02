@@ -21,9 +21,8 @@ THE TABLE: what None means, per caller group
   group                 callers                                                              None means
   SEED_NONE_SPLITTER 0  KFold and variants with shuffle, ShuffleSplit and variants,          OS entropy, a new
                         Repeated*, check_cv, train_test_split, learning_curve,               seed every call
-                        permutation_test_score, ParameterSampler (a sampler users iterate),
-                        the conformal splitters and split functions (the folds, and the
-                        include_last_label='randomized' sets of a split-conformal classifier)
+                        ParameterSampler (a sampler users iterate), the conformal splitters
+                        (the folds)
   SEED_NONE_SEARCH   1  RandomizedSearchCV's candidate sampling ONLY (the cv splitter it is  fixed seed 0
                         given keeps that splitter's own rule)
   SEED_NONE_MODEL    2  every estimator fit: MLP*, CNNClassifier, the RNN family (the same    fixed seed 0
@@ -34,6 +33,8 @@ THE TABLE: what None means, per caller group
                         Dropout2d, GCNConv, SAGEConv, MoEBlock, an Embedding with no table)
                         causal's double machine learning and causal forests with random_state=None
                         (causalx/causalx_fn_entry.mojo `_seed`: the folds and the trees' rows);
+                        SplitConformalClassifier's randomized sets and SplitConformalRegressor's
+                        residual_normalized draw (conformal/conformal_member.mojo)
   SEED_NONE_SOLVER   3  the Lanczos start vector (`fast`; `identical` refuses None by name)   fixed seed 0
   SEED_NONE_SAMPLER  4  draws that are not splits (Andrew, 2026-12-22; entropy before):       fixed seed 0
                         KernelDensity.sample (dbscan/density_member.mojo `_kde_sample`),
@@ -53,6 +54,9 @@ THE TABLE: what None means, per caller group
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
                         construction: successive draws from one object still advance),
                         inspection.permutation_importance (model_selection/inspection_run.mojo),
+                        model_selection.permutation_test_score's permutations
+                        (model_selection/msel_cv_entry.mojo), conformal.split_conformal_set's
+                        include_last_label='randomized' sets (conformal/fn_entry.mojo),
                         the statistics tests' PermutationMethod / MonteCarloMethod / BootstrapMethod with
                         rng=None (model_selection/split_member.mojo `_rs_seed`), stats.sobol_indices and
                         its result's bootstrap (x_prep/stats_sensitivity_entry.mojo), stats.fisher_exact's

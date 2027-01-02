@@ -1880,12 +1880,13 @@ The same on every device. None of these needs a change of your code; a stored nu
 
 - **A call with no seed gives the same answer every time, on every device.** With no seed, `KernelDensity.sample`,
   `GaussianMixture.sample`, `BayesianGaussianMixture.sample`, `stats.bootstrap`, `stats.permutation_test`,
-  `inspection.permutation_importance`, `RandomStream()`, a scrambled `stats.qmc.Sobol` / `Halton` and the `nn.init`
-  functions use the fixed seed 0, as every estimator fit already does. The parameters keep the names scikit-learn,
+  `inspection.permutation_importance`, `model_selection.permutation_test_score`, the sets of
+  `conformal.split_conformal_set` and `SplitConformalClassifier` with `include_last_label='randomized'`,
+  `RandomStream()`, a scrambled `stats.qmc.Sobol` / `Halton` and the `nn.init` functions use the fixed seed 0, as every estimator fit already does. The parameters keep the names scikit-learn,
   SciPy, NumPy and PyTorch give them; pass a seed of your own for different draws. Successive draws from one
   `RandomStream`, and successive `nn.init` calls of one program, still differ. Only the splitters draw a new seed at
   each call: `train_test_split`, the `KFold`, `ShuffleSplit` and `Repeated*` families, `check_cv`, `learning_curve`,
-  `permutation_test_score`, `ParameterSampler` and the conformal splitters (with `include_last_label='randomized'`).
+  `ParameterSampler` and the conformal splitters.
 - **Layers made on their own without a seed start with different weights.** `Conv1d`, `Conv2d`, `BasicBlock`,
   `GCNConv`, `SAGEConv`, `MoEBlock` and an `Embedding` without a table draw their weights, and `Dropout2d` its masks, in
   turn from one fixed sequence, as PyTorch's layers draw from its default generator: two layers of one shape differ,
