@@ -23,7 +23,8 @@ HELD UNKNOWNS. With P the projection on the free ones the matrix is P J P + (I -
 stays symmetric, and a step is 0 there.
 
 THE ADJOINT. Of a number L of the solution, with g = dL/du: lam = (P J P + I - P)^-T P g; then dL is - lam . dR in everything R is made from, and in the
-value an unknown is held at it is g less J^T lam there.
+value an unknown is held at it is g less J^T lam there. It is the gradient of a solution: R(u) = 0 is what it differentiates. A recorded solve that did not
+converge has none (fem/rules_fem.mojo reads the call's own success), and solve_vjp's caller hands a solution in.
 
 CARE. Once a call: the analysis, every array. A step: one assembly or one Krylov solve, a few trial residuals, one read each. A Krylov iteration: two
 copies of n numbers, one mask and the assembly of a direction; nothing is allocated and nothing waits but the solver's own read.
@@ -298,6 +299,8 @@ def _second_program(mut form: FormRun, a: FnIntPtr, q: FnIntPtr, who: String) ra
     var handle = q[unsafe_offset=_Q_PRECONDITIONER_PROGRAM]
     if handle == 0:
         return
+    if not form.parts[FP_CELLS].asked:
+        raise _refused(who, "preconditioner_program stands in the place of program, which is None: a form over facets alone has no cells' Jacobian to precondition")
     var comps = form.spec[FG_COMPS]
     var cols = 1
     var plan = _plan_of(handle, who, FP_CELLS, form.spec[FG_GD], comps, form.given_n(), form.args_n, cols)

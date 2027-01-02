@@ -189,7 +189,8 @@ def mark_cells(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
             first *= FE_RUN
     var taken = min(first + 1, n) if dgt(whole, dw(0.0)) else 0  # (no error anywhere: nothing to cut)
     var marked = r.m.take_ints(n)
-    r.step[FX_MARK](n, n, order, taken, marked)
+    # (the whole of the sum is held by all cells with an error, those too whose squares its last digit does not show)
+    r.step[FX_MARK](n, n, order, n if theta == 1.0 else taken, marked, at)
     var names: List[String] = [String("marked")]
     var dtypes: List[Int] = [FN_I32]
     var fields = FnResult(names^, dtypes^)

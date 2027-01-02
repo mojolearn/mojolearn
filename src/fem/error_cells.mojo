@@ -285,5 +285,6 @@ struct ErrorBody:
             u.store(q.a3 + t, dmul(x, x))
         else:
             comptime assert STEP == FX_MARK, "fem/error_cells.mojo: a step"
-            # a1 the order at (the largest first), a2 how many are taken, a3 out at
-            i.store(q.a3 + Int(i.load(q.a1 + t)), Int32(1) if t < q.a2 else Int32(0))
+            # a1 the order at (the largest first), a2 how many are taken, a3 out at, a4 the sizes at: a cell of size 0 is never taken
+            var cell = Int(i.load(q.a1 + t))
+            i.store(q.a3 + cell, Int32(1) if t < q.a2 and (Int(i.load(q.a4 + cell)) & 0x7FFFFFFF) != 0 else Int32(0))

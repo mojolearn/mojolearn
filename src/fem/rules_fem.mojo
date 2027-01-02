@@ -31,7 +31,7 @@ one the sum of t g.
 fem.tabulate's `values` in the points: sum over the functions of g_a grad phi_a, its own second answer.
 
 A FORM GIVEN AS PROGRAMS (lane S12): fem.assemble_residual's R and fem.residual_jvp's product by one call of fem.residual_vjp, fem.solve's u by one of
-fem.solve_vjp, the adjoint at the solution (fem/solve.mojo): Newton's steps are neither kept nor run again.
+fem.solve_vjp, the adjoint at the solution (fem/solve.mojo): Newton's steps are neither kept nor run again. A solve whose own `success` is 0 is refused.
 
 THE SOLVE between them is sparse.linalg's own (its rule in b and A's stored values: spectral/rules_operator.mojo,
 multigrid/rules_multigrid.mojo), so the gradient of a solution in the coefficients, the source, the boundary values and the
@@ -45,7 +45,7 @@ from core.native_json_value import (
     JSON_ARRAY, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_write,
 )
 from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_PARTS
-from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, RuleProgram, rule_mark
 from autograd.function_rule_parts import SPARSE_NUMBERS
 from autograd.function_rule_steps import _add_at, _counting, _index
 from autograd.rule_door import RULE_T_PARTS, RuleAsk, RuleMade
@@ -81,6 +81,9 @@ comptime _CUT_EDGES = 6
 comptime _EXACT = 1 << 24
 #: `data` among a SparseMatrix's outputs (format, shape, nnz, data)
 comptime _DATA = 3
+#: `success` among a FormSolution's outputs (u, residual_norm, nit, success, message)
+comptime _SUCCESS = 3
+comptime _UNMET = "the solve did not converge (its message says why), and its gradient is that of a solution: raise maxiter, or start nearer with u"
 
 
 def fem_assembled_rule(call: RuleCall, mut r: RuleBuild, arguments: String, answered: Int) raises -> Bool:
@@ -204,6 +207,10 @@ def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         if r.wants(places[k]):
             r.give(places[k], called if k == 0 else p.output(called, k, call.in_shapes[places[k]].dims()))
     r.give_zero(start)
+    if solved:  # the adjoint is that of R(u) = 0: an iteration that ended elsewhere has no derivative
+        ref c = r.guard
+        var success = c.values(c.output(r.n, _SUCCESS, List[Int]()), True)
+        r.refuse_if(c.compare(RULE_EQ, success, c.number(success, Float32(0))), String(_UNMET))
     return True
 
 
@@ -458,8 +465,8 @@ struct FemRules(RuleFamily):
             return String(". Its rule serves jv in v; in u, fields, args, points and geometry the product has second derivatives of the programs, which "
                           + "are not offered")
         if name == _SOLVE:
-            return String(". Its rule serves u in values, fields, args, points and geometry; dofs, cells, spaces, facets, facet_tags and dofmap are "
-                          + "whole numbers, and residual_norm, nit and success say how the iteration ended")
+            return String(". Its rule serves u in values, fields, args, points and geometry, of a solve that converged; dofs, cells, spaces, facets, "
+                          + "facet_tags and dofmap are whole numbers, and residual_norm, nit and success say how the iteration ended")
         if name == "fem.assemble_jacobian":
             return String(". Its derivative is a second one of the programs and is not offered; the gradient of a solution is fem.solve's own rule")
         if name == _EVALUATE:

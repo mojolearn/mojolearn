@@ -5,8 +5,8 @@ runs for the numbers from FV_FIRST on; fem/evaluate.mojo issues them. An item is
 
 WHERE x STANDS IN ITS CELL. The reference point s with X(s) = x, X the cell's map: Newton's method from the cell's middle, s <- s + J^-1 (x - X(s)). On a
 straight simplex or a parallelogram the first step is exact and the second finds nothing left; on another cell it takes a few. It ends where a step is
-below 1e-14 of the cell, or after 20. A place outside the cell is taken as it comes: the cell's polynomial goes on. Along a surface J^-1 is that of J
-completed by the normal, so s is the foot of x on it.
+below 1e-14 of the cell, or after 20; a place where it does not come to rest, or where the map turns over on the way, is refused. A place outside the cell
+is taken as it comes: the cell's polynomial goes on. Along a surface J^-1 is that of J completed by the normal, so s is the foot of x on it.
 
 THE WAY BACK. Of a number g . u(x): an unknown a gets g phi_a(s); x gets xbar = sum over the components of g grad u; and a node v of the cell's map, which
 moves the point that stands at a given x the other way, gets - g_v(s) xbar.
@@ -19,7 +19,7 @@ from fem.form_cells import FormItem, _fm_functions, _fm_values, fm_frame, fm_gra
 from fem.form_words import (
     FF_BASE, FF_BS, FF_COMP, FF_LOCAL, FF_MAP, FF_NB, FF_NODE, FF_ROW, FF_TAB, FG_BAD, FG_GMAP, FG_GPTS, FG_GTAB, FG_NV, ff, fg,
 )
-from fem.words import FB_VOLUME, f32w, put32
+from fem.words import FB_PLACE, FB_VOLUME, f32w, put32
 
 comptime FV_FIRST = 450
 comptime FV_LOCATE = 450     # a1 x at, a2 the cells at, a3 word at: three numbers a place, s
@@ -31,6 +31,9 @@ comptime FV_TO_PLACES = 453  # a1 g at, a2 the cells at, a3 s, a4 the unknowns' 
 comptime _ROUNDS = 20
 #: 2^-93, the square of about 1e-14
 comptime _SMALL = UInt64(0x3A20000000000000)
+#: 2^-40, the square of about 1e-6 of the cell: a last step above it did not come to rest, and the place is refused; below it the values are right
+#: to float32, whatever the rounding of large coordinates leaves
+comptime _AT_REST = UInt64(0x3D70000000000000)
 
 
 @always_inline
@@ -64,17 +67,18 @@ def fv_locate(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     for r in range(3):
         u.store(s + r, middle if r < m.td else D64_ZERO)
     var map = fg(i, m.g, FG_GMAP) + cell * m.ng
-    for _ in range(_ROUNDS):
+    var size = D64_ZERO
+    for turn in range(_ROUNDS):
         _fm_functions(i, u, fg(i, m.g, FG_GTAB), m.ng, u.load(s), u.load(s + 1), u.load(s + 2), row + 1)
-        if not dgt(fm_frame(i, u, m, cell, row, m.frame(0)), D64_ZERO):
-            i.raise_to(fg(i, m.g, FG_BAD) + FB_VOLUME, Int32(1))
+        if not dgt(fm_frame(i, u, m, cell, row, m.frame(0)), D64_ZERO):  # (in the middle the cell's fault; later the place's)
+            i.raise_to(fg(i, m.g, FG_BAD) + (FB_VOLUME if turn == 0 else FB_PLACE), Int32(1))
             return
         for k in range(m.gd):  # what is left
             var left = f32w(i, q.a1 + t * m.gd + k)
             for v in range(m.ng):
                 left = dsub(left, dmul(u.load(row + 1 + v), f32w(i, fg(i, m.g, FG_GPTS) + Int(i.load(map + v)) * m.gd + k)))
             u.store(m.tmp + k, left)
-        var size = D64_ZERO
+        size = D64_ZERO
         for r in range(m.td):
             var move = D64_ZERO
             for k in range(m.gd):
@@ -83,6 +87,8 @@ def fv_locate(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
             size = dadd(size, dmul(move, move))
         if dle(size, _SMALL):
             return
+    if not dle(size, _AT_REST):
+        i.raise_to(fg(i, m.g, FG_BAD) + FB_PLACE, Int32(1))
 
 
 @always_inline

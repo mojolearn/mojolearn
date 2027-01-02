@@ -45,7 +45,7 @@ from fem.reference import (
 from fem.refine_cells import FR_HELD, FR_HOLDER, FR_NO_CELL
 from fem.run import FemMatrix, FemPart, FemRun, fem_sized
 from fem.words import (
-    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_FOLDED, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
+    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_FOLDED, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_PLACE, FB_REPEATED, FB_UNUSED, FB_VOLUME,
     FE_ADVECTION, FE_ADVECTION_PULL, FE_CSR_ORDER, FE_CSR_RANGE,
     FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_GRID_CELLS, FE_GRID_POINTS, FE_MASS,
     FE_MASS_PULL, FE_MOST, FE_NEUMANN, FE_NEUMANN_PULL, FE_ORIENT, FE_PLACES, FE_ROBIN, FE_ROBIN_PULL, FE_SOURCE, FE_SOURCE_PULL,
@@ -193,6 +193,8 @@ def _checked(mut r: FemRun, who: String) raises:
         raise _refused(who, "a point is no cell's vertex: its unknown would have an empty row in every matrix; leave it out")
     if flags[FB_FOLDED] != 0:
         raise _refused(who, "more than two cells have one facet: a form between cells has two sides")
+    if flags[FB_PLACE] != 0:
+        raise _refused(who, "a place of x is so far outside the cell that x_cells names for it that the cell's map does not reach it")
 
 
 def _degree_checked(who: String, kind: Int, degree: Int) raises:

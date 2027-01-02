@@ -58,6 +58,8 @@ def _spaces(a: FnIntPtr, q: FnIntPtr, who: String, kind: Int, mut degrees: List[
     else:
         if rows.rank() != 2 or rows.dims[1] != 2 or rows.dims[0] < 1 or rows.dims[0] > FORM_FIELDS:
             raise _refused(who, "spaces holds a row a field, its degree and its components, for up to " + String(FORM_FIELDS) + " fields")
+        if q[unsafe_offset=_Q_DEGREE] != 1 or q[unsafe_offset=_Q_BS] != 1:
+            raise _refused(who, "spaces states every field's degree and components; degree and block_size are those of one field without it")
         var given = fn_lent[DType.int64](rows.address, rows.count())
         for f in range(rows.dims[0]):  # small-loop(the fields)
             degrees.append(Int(given[2 * f]))
@@ -190,11 +192,13 @@ def _fields(mut form: FormRun, a: FnIntPtr, q: FnIntPtr, who: String) raises:
     """The given fields: (m,) numbers for all the mesh, (E, m) a cell, or (nodes, m) a node of the first field."""
     var x = _arr(a, q, _A_FIELDS)
     var there = on_device_array(x)
+    var on = q[unsafe_offset=_Q_FIELDS_ON]
     if not x.given():
+        if on != 0:
+            raise _refused(who, "fields_on says whose the rows of fields are, which is None")
         return
     var cells = form.r.get(FQ_CELLS_N)
     var nodes = form.nodes[0]
-    var on = q[unsafe_offset=_Q_FIELDS_ON]
     var mode = FM_CONSTANT
     var numbers = x.count()
     if x.rank() == 2:

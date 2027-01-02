@@ -36,7 +36,7 @@ from fem.reference import (
 )
 from fem.run import FemPart, FemRun, fem_describe, fem_sized
 from fem.words import (
-    FE_CELL_FACET_KEY, FE_FIRST, FE_TPB, FE_WIDE_SUM, FM_CELL, FM_CONSTANT, FM_NONE, FQ_BAD, FQ_CELLS, FQ_CELLS_N, FQ_ECOUNT, FQ_FACETS,
+    FE_CELL_FACET_KEY, FE_FIRST, FE_TPB, FE_WIDE_SUM, FE_ZERO_WORDS, FM_CELL, FM_CONSTANT, FM_NONE, FQ_BAD, FQ_CELLS, FQ_CELLS_N, FQ_ECOUNT, FQ_FACETS,
     FQ_FACETS_N, FQ_FVERTS, FQ_KIND, FQ_NF, FQ_NFV, FQ_POINTS, FQ_TAG, FQ_TAGS, FQ_VERTS_N,
 )
 from formats.sparse_lent import words_copy
@@ -67,6 +67,7 @@ struct FormPart(Copyable, Movable):
     var back: Int      # what reaches the inputs
     var steep: Int     # the slopes
     var first: Int     # its entries begin here among all parts'
+    var entries: Int   # and are this many (0: the part has none in the list)
     var first_item: Int
     var first_entry: Int  # of a matrix
 
@@ -88,6 +89,7 @@ struct FormPart(Copyable, Movable):
         self.back = -1
         self.steep = -1
         self.first = 0
+        self.entries = 0
         self.first_item = 0
         self.first_entry = 0
 
@@ -433,7 +435,8 @@ struct FormRun(Movable):
                 continue
             self.parts[p].first = count
             self.parts[p].first_item = items
-            count += self.parts[p].items * self.parts[p].sides * self.locals
+            self.parts[p].entries = self.parts[p].items * self.parts[p].sides * self.locals
+            count += self.parts[p].entries
             items += self.parts[p].items
             most = max(most, self.parts[p].items)
         fem_sized("form", 2 * count)
@@ -608,7 +611,7 @@ struct FormRun(Movable):
                                  a.values + self.parts[P].first_entry)
 
     def diagonal(mut self, to: Int, marks: Int, ones: Int) raises:
-        """The Jacobian's diagonal at that state, float32 at `to`; 1 (from `ones`) for an unknown marked. After `open_slopes`."""
+        """The Jacobian's diagonal at that state, float32 at `to`; an unknown marked takes its number at `ones` (-1: 0). After `open_slopes`."""
         self._diagonal[FP_CELLS]()
         self._diagonal[FP_BOUNDARY]()
         self._diagonal[FP_BETWEEN]()
@@ -616,6 +619,8 @@ struct FormRun(Movable):
 
     def _diagonal[P: Int](mut self) raises:
         if not self.parts[P].asked:
+            # (a facets' program left out by `turn_to_beside`: its entries stand in the list and hold the last residual's numbers)
+            self.r.step[FE_ZERO_WORDS](self.parts[P].entries, self.parts[P].entries, self.values + self.parts[P].first)
             return
         self._program[PV_SLOPES](P, self.parts[P].steep)
         self.step[FM_DIAGONAL + P](self.parts[P].items, 4 * self.parts[P].items * self._work(P), self.parts[P].steep,

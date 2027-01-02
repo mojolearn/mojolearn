@@ -124,7 +124,8 @@ comptime FB_REPEATED = 7     # an unknown constrained twice
 comptime FB_UNUSED = 8       # a point that is no cell's vertex
 comptime FB_MATRIX = 9       # a csr matrix lent on the device whose offsets or columns do not describe one
 comptime FB_FOLDED = 10       # a facet that more than two cells have, where a form lies between cells
-comptime FB_COUNT = 11
+comptime FB_PLACE = 11        # a place that Newton's method does not find in the map of the cell named for it
+comptime FB_COUNT = 12
 
 # ---------------------------------------------------------------- the steps
 #: A launch names a finite element step by FE_FIRST + its number below; under FE_FIRST the steps are the sparse constructors'

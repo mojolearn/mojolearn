@@ -18,7 +18,7 @@ from std.builtin.sort import sort
 from core.host_column import host_items
 from fem.reference import FK_HEXAHEDRON, FK_INTERVAL, FK_QUADRILATERAL, FK_TETRAHEDRON, FK_TRIANGLE, fem_kind_name, fem_vertices
 from formats.svmlight import svm_number
-from formats.text_parts import io_blank, io_cuts, io_joined, io_line_end, io_single_text, io_words_of
+from formats.text_parts import io_blank, io_cuts, io_joined, io_line_end, io_single_text, io_text, io_words_of
 
 #: the points or cells one task writes
 comptime _WRITTEN = 1 << 13
@@ -26,6 +26,30 @@ comptime _WRITTEN = 1 << 13
 
 def _refused(text: String) -> Error:
     return Error("ValueError: mojolearn.fem.read_mesh: " + text)
+
+
+def _refused_at(data: List[UInt8], byte: Int, text: String) -> Error:
+    """The refusal with the line, counted from 1, on which the byte stands. Read on a refusal's path alone."""
+    var line = 1
+    for i in range(min(byte, len(data))):  # once a refusal: the line ends before it
+        if data[i] == UInt8(10):
+            line += 1
+    return _refused("line " + String(line) + ": " + text)
+
+
+def _number_at(data: List[UInt8], start: Int, which: Int) -> Int:
+    """The byte at which number `which` (from 0) of those from `start` on begins; the last one's where there are fewer. On a refusal's path alone."""
+    var found = start
+    var i = start
+    for _ in range(which + 1):  # once a refusal: the numbers before it
+        while i < len(data) and io_blank(data[i]):  # small-loop(the blanks)
+            i += 1
+        if i >= len(data):
+            break
+        found = i
+        while i < len(data) and not io_blank(data[i]):  # small-loop(a word)
+            i += 1
+    return found
 
 
 struct FileCells(Copyable, Movable):
@@ -36,6 +60,7 @@ struct FileCells(Copyable, Movable):
     var per: Int
     var nodes: List[Int]
     var tags: List[Int32]
+    var firsts: List[Int]  # of every cell the place of its first node among the numbers of the file's section: what a refusal names a line by
 
     def __init__(out self):
         self.kind = -1
@@ -43,6 +68,7 @@ struct FileCells(Copyable, Movable):
         self.per = 0
         self.nodes = List[Int]()
         self.tags = List[Int32]()
+        self.firsts = List[Int]()
 
     def count(self) -> Int:
         return len(self.tags)
@@ -87,28 +113,33 @@ def _numbers(data: List[UInt8], start: Int, stop: Int) raises -> List[Float64]:
     var cuts = io_cuts(data, start, stop)
     var count = len(cuts) - 1
     var parts = List[List[Float64]](length=max(count, 1), fill=List[Float64]())
-    var wrong = List[String](length=max(count, 1), fill=String())
+    var wrong = List[Int](length=max(count, 1), fill=-1)  # the byte of a part's first word that is no number
 
     def one(t: Int) {mut parts, mut wrong, imm data, imm cuts}:
+        var i = cuts[t]
+        var end = cuts[t + 1]
+        var first = i
         try:
-            var i = cuts[t]
-            var end = cuts[t + 1]
             while i < end:  # native data loop (this part's bytes)
                 while i < end and io_blank(data[i]):  # small-loop(the blanks)
                     i += 1
-                var first = i
+                first = i
                 while i < end and not io_blank(data[i]):  # small-loop(a word)
                     i += 1
                 if i > first:
                     parts[t].append(svm_number(data, first, i))
-        except problem:
-            wrong[t] = String(problem)
+        except:
+            wrong[t] = first
 
     host_items(one, count, 8 * (stop - start))
     var total = 0
     for t in range(count):  # driver-loop: over the parts
-        if wrong[t].byte_length() > 0:
-            raise Error(wrong[t])
+        if wrong[t] >= 0:
+            var last = wrong[t]
+            while last < stop and not io_blank(data[last]):  # small-loop(a word)
+                last += 1
+            var word = io_text(data, wrong[t], last)
+            raise _refused_at(data, wrong[t], "'" + word + "' is no number")
         total += len(parts[t])
     var all = List[Float64](capacity=max(total, 1))
     for t in range(count):  # driver-loop: over the parts, in order
@@ -117,32 +148,41 @@ def _numbers(data: List[UInt8], start: Int, stop: Int) raises -> List[Float64]:
 
 
 struct _Walk(Movable):
-    """The numbers of a section, taken one after another."""
+    """The numbers of a section, taken one after another. `data`, the file, is read by a refusal alone, for its line."""
     var values: List[Float64]
     var at: Int
+    var start: Int  # the section's first byte
     var name: String
 
-    def __init__(out self, var values: List[Float64], var name: String):
+    def __init__(out self, var values: List[Float64], start: Int, var name: String):
         self.values = values^
         self.at = 0
+        self.start = start
         self.name = name^
 
-    def skip(mut self, count: Int) raises -> Int:
+    def skip(mut self, data: List[UInt8], count: Int) raises -> Int:
         """`count` numbers are taken: where they begin."""
-        if count < 0 or self.at + count > len(self.values):
-            raise _refused("the section " + self.name + " ends before its numbers do")
+        if count < 0:
+            raise self.wrong(data, self.at - 1, "the section " + self.name + " has a count below 0")
+        if self.at + count > len(self.values):
+            raise self.wrong(data, len(self.values), "the section " + self.name + " ends before its numbers do")
         self.at += count
         return self.at - count
 
-    def whole(mut self) raises -> Int:
-        var here = self.skip(1)
-        return _whole(self.values[here], self.name)
+    def whole(mut self, data: List[UInt8]) raises -> Int:
+        var here = self.skip(data, 1)
+        return self.whole_at(data, here)
 
+    def whole_at(self, data: List[UInt8], which: Int) raises -> Int:
+        """Number `which`, a whole one."""
+        var x = self.values[which]
+        if not (x >= -2147483648.0 and x <= 2147483647.0) or Float64(Int(x)) != x:
+            raise self.wrong(data, which, "the section " + self.name + " has " + String(x) + " where a whole number stands")
+        return Int(x)
 
-def _whole(x: Float64, name: String) raises -> Int:
-    if not (x >= -2147483648.0 and x <= 2147483647.0) or Float64(Int(x)) != x:
-        raise _refused("the section " + name + " has " + String(x) + " where a whole number stands")
-    return Int(x)
+    def wrong(self, data: List[UInt8], which: Int, text: String) -> Error:
+        """The refusal at number `which`."""
+        return _refused_at(data, _number_at(data, self.start, min(which, max(len(self.values) - 1, 0))), text)
 
 
 def _line_with(data: List[UInt8], start: Int, word: String) raises -> Int:
@@ -170,12 +210,12 @@ def _section(data: List[UInt8], name: String, needed: Bool) raises -> _Walk:
     if head < 0:
         if needed:
             raise _refused("the file has no section $" + name)
-        return _Walk(List[Float64](), name.copy())
+        return _Walk(List[Float64](), 0, name.copy())
     var start = min(io_line_end(data, head, len(data)) + 1, len(data))
     var end = _line_with(data, start, "$End" + name)
     if end < 0:
-        raise _refused("the section $" + name + " has no end")
-    return _Walk(_numbers(data, start, end), "$" + name)
+        raise _refused_at(data, head, "the section $" + name + " has no end")
+    return _Walk(_numbers(data, start, end), start, "$" + name)
 
 
 # ---------------------------------------------------------------- Gmsh
@@ -185,7 +225,7 @@ struct _Tags(Movable):
     """The places of nodes by the numbers a file gives them."""
     var keys: List[Int]  # number 2^32 + place, ascending
 
-    def __init__(out self, numbers: List[Int]):
+    def __init__(out self, numbers: List[Int]) raises:
         self.keys = List[Int](capacity=max(len(numbers), 1))
         var rising = True
         for k in range(len(numbers)):  # once a file: the keys, and whether they rise already
@@ -199,6 +239,9 @@ struct _Tags(Movable):
                 return a < b
 
             sort(Span(unsafe_ptr=self.keys.unsafe_ptr(), length=n), ascending)
+            for k in range(1, n):  # once a file: a number two nodes have would name either
+                if (self.keys[k] >> 32) == (self.keys[k - 1] >> 32):
+                    raise _refused("two nodes have the number " + String(self.keys[k] >> 32))
 
     def place(self, number: Int) -> Int:
         """Where node `number` stands; -1: there is none."""
@@ -239,11 +282,13 @@ def _gmsh_shape(code: Int) raises -> List[Int]:
     return none^
 
 
-def _gmsh_type(code: Int) raises -> List[Int]:
+def _gmsh_type(data: List[UInt8], mut elements: _Walk) raises -> List[Int]:
+    """The shape of the element type that stands next."""
+    var code = elements.whole(data)
     var shape = _gmsh_shape(code)
     if len(shape) == 0:
-        raise _refused("the file has elements of Gmsh's type " + String(code) + "; lines, triangles, quadrilaterals, tetrahedra and hexahedra of order 1 and "
-                       + "(with a node in every middle) 2 are read")
+        raise elements.wrong(data, elements.at - 1, "the file has elements of Gmsh's type " + String(code) + "; lines, triangles, quadrilaterals, tetrahedra "
+                             + "and hexahedra of order 1 and (with a node in every middle) 2 are read")
     return shape^
 
 
@@ -251,27 +296,28 @@ def _gmsh_two(data: List[UInt8]) raises -> MeshText:
     """Version 2: a line a node, number x y z; a line an element, number type tags.. nodes."""
     var mesh = MeshText(False)
     var nodes = _section(data, "Nodes", True)
-    var n = nodes.whole()
-    var at = nodes.skip(4 * n)
+    var n = nodes.whole(data)
+    var at = nodes.skip(data, 4 * n)
     var numbers = List[Int](capacity=max(n, 1))
     for k in range(n):  # once a file: the nodes' numbers and places
-        numbers.append(_whole(nodes.values[at + 4 * k], nodes.name))
+        numbers.append(nodes.whole_at(data, at + 4 * k))
         for c in range(3):  # small-loop(the coordinates)
             mesh.points.append(Float32(nodes.values[at + 4 * k + 1 + c]))
     var tags = _Tags(numbers)
     var elements = _section(data, "Elements", True)
-    for _ in range(elements.whole()):  # once a file: an element's numbers, whose count its type and its tags state
-        _ = elements.skip(1)
-        var shape = _gmsh_type(elements.whole())
-        var many = elements.whole()
-        var first = elements.skip(many)
-        var tag = _whole(elements.values[first], elements.name) if many > 0 else 0
-        var held = elements.skip(shape[3])
+    for _ in range(elements.whole(data)):  # once a file: an element's numbers, whose count its type and its tags state
+        _ = elements.skip(data, 1)
+        var shape = _gmsh_type(data, elements)
+        var many = elements.whole(data)
+        var first = elements.skip(data, many)
+        var tag = elements.whole_at(data, first) if many > 0 else 0
+        var held = elements.skip(data, shape[3])
         mesh.cells[shape[0]].shaped(shape[1], shape[2], shape[3])
         mesh.cells[shape[0]].tags.append(Int32(tag))
+        mesh.cells[shape[0]].firsts.append(held)
         for j in range(shape[3]):  # small-loop(a cell's nodes)
-            mesh.cells[shape[0]].nodes.append(_whole(elements.values[held + j], elements.name))
-    _placed(mesh, tags)
+            mesh.cells[shape[0]].nodes.append(elements.whole_at(data, held + j))
+    _placed(mesh, tags, data, elements)
     return mesh^
 
 
@@ -283,17 +329,17 @@ def _gmsh_groups(data: List[UInt8]) raises -> List[List[Int]]:
         return groups^
     var counts = List[Int]()
     for _ in range(4):  # small-loop(the dimensions)
-        counts.append(walk.whole())
+        counts.append(walk.whole(data))
     for d in range(4):  # small-loop(the dimensions)
         for _ in range(counts[d]):  # small-loop(the entities of the geometry)
-            groups[d].append(walk.whole())
-            _ = walk.skip(3 if d == 0 else 6)  # where it stands, or its box
-            var many = walk.whole()
-            var first = walk.skip(many)
-            groups[d].append(_whole(walk.values[first], walk.name) if many > 0 else 0)
+            groups[d].append(walk.whole(data))
+            _ = walk.skip(data, 3 if d == 0 else 6)  # where it stands, or its box
+            var many = walk.whole(data)
+            var first = walk.skip(data, many)
+            groups[d].append(walk.whole_at(data, first) if many > 0 else 0)
             if d > 0:
-                var beside = walk.whole()
-                _ = walk.skip(beside)  # its boundary
+                var beside = walk.whole(data)
+                _ = walk.skip(data, beside)  # its boundary
     return groups^
 
 
@@ -302,30 +348,30 @@ def _gmsh_four(data: List[UInt8]) raises -> MeshText:
     var mesh = MeshText(False)
     var groups = _gmsh_groups(data)
     var nodes = _section(data, "Nodes", True)
-    var blocks = nodes.whole()
-    _ = nodes.skip(3)
+    var blocks = nodes.whole(data)
+    _ = nodes.skip(data, 3)
     var numbers = List[Int]()
     for _ in range(blocks):  # small-loop(the blocks)
-        var d = nodes.whole()
-        _ = nodes.skip(1)
-        var wide = 3 + (d if nodes.whole() != 0 else 0)  # (a parametric node has its parameters behind it)
-        var many = nodes.whole()
-        var first = nodes.skip(many)
-        var at = nodes.skip(many * wide)
+        var d = nodes.whole(data)
+        _ = nodes.skip(data, 1)
+        var wide = 3 + (d if nodes.whole(data) != 0 else 0)  # (a parametric node has its parameters behind it)
+        var many = nodes.whole(data)
+        var first = nodes.skip(data, many)
+        var at = nodes.skip(data, many * wide)
         for k in range(many):  # once a file: the nodes' numbers and places
-            numbers.append(_whole(nodes.values[first + k], nodes.name))
+            numbers.append(nodes.whole_at(data, first + k))
             for c in range(3):  # small-loop(the coordinates)
                 mesh.points.append(Float32(nodes.values[at + k * wide + c]))
     var tags = _Tags(numbers)
     var elements = _section(data, "Elements", True)
-    blocks = elements.whole()
-    _ = elements.skip(3)
+    blocks = elements.whole(data)
+    _ = elements.skip(data, 3)
     for _ in range(blocks):  # small-loop(the blocks)
-        var d = elements.whole()
-        var entity = elements.whole()
-        var shape = _gmsh_type(elements.whole())
-        var many = elements.whole()
-        var at = elements.skip(many * (1 + shape[3]))
+        var d = elements.whole(data)
+        var entity = elements.whole(data)
+        var shape = _gmsh_type(data, elements)
+        var many = elements.whole(data)
+        var at = elements.skip(data, many * (1 + shape[3]))
         if many == 0:
             continue
         var tag = 0
@@ -336,17 +382,18 @@ def _gmsh_four(data: List[UInt8]) raises -> MeshText:
         mesh.cells[shape[0]].shaped(shape[1], shape[2], shape[3])
         for k in range(many):  # once a file: the elements' nodes
             mesh.cells[shape[0]].tags.append(Int32(tag))
+            mesh.cells[shape[0]].firsts.append(at + k * (1 + shape[3]) + 1)
             for j in range(shape[3]):  # small-loop(a cell's nodes)
-                mesh.cells[shape[0]].nodes.append(_whole(elements.values[at + k * (1 + shape[3]) + 1 + j], elements.name))
-    _placed(mesh, tags)
+                mesh.cells[shape[0]].nodes.append(elements.whole_at(data, at + k * (1 + shape[3]) + 1 + j))
+    _placed(mesh, tags, data, elements)
     return mesh^
 
 
-def _placed(mut mesh: MeshText, tags: _Tags) raises:
+def _placed(mut mesh: MeshText, tags: _Tags, data: List[UInt8], elements: _Walk) raises:
     """The cells' nodes by their places."""
     for d in range(4):  # small-loop(the dimensions)
         var per = mesh.cells[d].per
-        var missing = List[Int](length=max(mesh.cells[d].count(), 1), fill=0)
+        var missing = List[Int](length=max(mesh.cells[d].count(), 1), fill=-1)  # a cell's corner whose node is not there
         var nodes = List[Int]()
         swap(nodes, mesh.cells[d].nodes)
 
@@ -354,21 +401,23 @@ def _placed(mut mesh: MeshText, tags: _Tags) raises:
             for j in range(per):  # small-loop(a cell's nodes)
                 var place = tags.place(nodes[t * per + j])
                 if place < 0:
-                    missing[t] = nodes[t * per + j]
+                    missing[t] = j
                 nodes[t * per + j] = max(place, 0)
 
         host_items(one, len(missing) if per > 0 else 0, 8 * len(nodes))
         swap(nodes, mesh.cells[d].nodes)
         for t in range(len(missing)):  # once a file: a look at each cell's flag
-            if missing[t] != 0:
-                raise _refused("an element names node " + String(missing[t]) + ", which the file does not have")
+            if missing[t] >= 0:
+                var which = mesh.cells[d].firsts[t] + missing[t]
+                raise elements.wrong(data, which, "an element names node " + String(elements.whole_at(data, which)) + ", which the file does not have")
 
 
 # ---------------------------------------------------------------- VTK
 
 
-def _vtk_shape(code: Int) raises -> List[Int]:
-    """Of a cell type: its dimension, its shape, its degree, its nodes."""
+def _vtk_shape(data: List[UInt8], types: _Walk, which: Int) raises -> List[Int]:
+    """Of cell `which`'s type: its dimension, its shape, its degree, its nodes."""
+    var code = types.whole_at(data, which)
     if code == 1:
         return [0, -1, 1, 1]
     if code == 3 or code == 21:
@@ -381,8 +430,8 @@ def _vtk_shape(code: Int) raises -> List[Int]:
         return [3, FK_TETRAHEDRON, 1 if code == 10 else 2, 4 if code == 10 else 10]
     if code == 12 or code == 11:
         return [3, FK_HEXAHEDRON, 1, 8]
-    raise _refused("the file has cells of VTK's type " + String(code) + "; lines (3, 21), triangles (5, 22), quadrilaterals (8, 9, 28), tetrahedra (10, 24) and "
-                   + "hexahedra (11, 12) are read")
+    raise types.wrong(data, which, "the file has cells of VTK's type " + String(code) + "; lines (3, 21), triangles (5, 22), quadrilaterals (8, 9, 28), "
+                      + "tetrahedra (10, 24) and hexahedra (11, 12) are read")
 
 
 def _vtk_run(data: List[UInt8], start: Int) raises -> Int:
@@ -426,59 +475,66 @@ def _vtk(data: List[UInt8]) raises -> MeshText:
     var body = _vtk_after(data, "POINTS", end, words)
     if body < 0:
         raise _refused("the VTK file has no POINTS")
-    var points = _Walk(_numbers(data, body, _vtk_run(data, body)), String("POINTS"))
+    var said = words.copy()  # the head of the section: POINTS, their count, the numbers' type
+    var points = _Walk(_numbers(data, body, _vtk_run(data, body)), body, String("POINTS"))
     for k in range(len(points.values)):  # once a file: the coordinates
         mesh.points.append(Float32(points.values[k]))
-    if len(points.values) % 3 != 0:
-        raise _refused("the section POINTS ends before its numbers do")
+    if len(points.values) % 3 != 0 or len(said) < 2 or said[1] != String(len(points.values) // 3):
+        raise points.wrong(data, len(points.values), "the section POINTS does not have three numbers for each of the points it states")
     body = _vtk_after(data, "CELLS", end, words)
     if body < 0:
         raise _refused("the VTK file has no CELLS")
     var offsets = List[Int]()  # where each cell's nodes begin among `held`, and the end
-    var held: List[Float64]
+    var held: _Walk
+    var gap = 0  # the numbers between two cells' nodes: in the older form the count of the next
     var inner = _vtk_after(data, "OFFSETS", body, words)
     if inner >= 0:  # version 5.1: the offsets, then the nodes
-        var given = _numbers(data, inner, _vtk_run(data, inner))
-        for k in range(len(given)):  # once a file: the cells' offsets
-            offsets.append(_whole(given[k], "CELLS"))
+        var given = _Walk(_numbers(data, inner, _vtk_run(data, inner)), inner, String("CELLS"))
+        for k in range(len(given.values)):  # once a file: the cells' offsets
+            offsets.append(given.whole_at(data, k))
         inner = _vtk_after(data, "CONNECTIVITY", inner, words)
         if inner < 0:
-            raise _refused("the section CELLS has no CONNECTIVITY")
-        held = _numbers(data, inner, _vtk_run(data, inner))
+            raise _refused_at(data, body, "the section CELLS has no CONNECTIVITY")
+        held = _Walk(_numbers(data, inner, _vtk_run(data, inner)), inner, String("CELLS"))
     else:  # a cell's count of nodes, then the nodes
-        held = _numbers(data, body, _vtk_run(data, body))
+        gap = 1
+        held = _Walk(_numbers(data, body, _vtk_run(data, body)), body, String("CELLS"))
         var at = 0
-        while at < len(held):  # once a file: a cell's numbers, whose count its first states
+        while at < len(held.values):  # once a file: a cell's numbers, whose count its first states
             offsets.append(at + 1)
-            at += 1 + max(_whole(held[at], "CELLS"), 0)
+            at += 1 + max(held.whole_at(data, at), 0)
         offsets.append(at + 1)
     body = _vtk_after(data, "CELL_TYPES", end, words)
     if body < 0:
         raise _refused("the VTK file has no CELL_TYPES")
-    var types = _numbers(data, body, _vtk_run(data, body))
-    var tags = List[Float64]()
+    var types = _Walk(_numbers(data, body, _vtk_run(data, body)), body, String("CELL_TYPES"))
+    var tags = _Walk(List[Float64](), 0, String("tags"))
     body = _vtk_after(data, "CELL_DATA", end, words)
     while body >= 0:  # small-loop(the arrays of the cells)
         body = _vtk_after(data, "SCALARS", body, words)
         if body >= 0 and len(words) > 1 and words[1] == "tags":
             if _line_with(data, body, "LOOKUP_TABLE") == body:  # (its own line stands between the name and the numbers)
                 body = min(io_line_end(data, body, len(data)) + 1, len(data))
-            tags = _numbers(data, body, _vtk_run(data, body))
+            tags = _Walk(_numbers(data, body, _vtk_run(data, body)), body, String("tags"))
             break
-    if len(offsets) < len(types) + 1 or (len(tags) != 0 and len(tags) != len(types)):
-        raise _refused("CELLS, CELL_TYPES and the cells' tags do not have one row a cell each")
-    for t in range(len(types)):  # once a file: a cell's nodes
-        var code = _whole(types[t], "CELL_TYPES")
-        var shape = _vtk_shape(code)
-        if offsets[t] < 0 or offsets[t] + shape[3] > len(held):
-            raise _refused("the section CELLS ends before its numbers do")
+    var count = len(types.values)
+    if len(offsets) != count + 1 or (len(tags.values) != 0 and len(tags.values) != count):
+        raise types.wrong(data, count, "CELLS, CELL_TYPES and the cells' tags do not have one row a cell each")
+    for t in range(count):  # once a file: a cell's nodes
+        var shape = _vtk_shape(data, types, t)
+        var code = types.whole_at(data, t)
+        if offsets[t] < 0 or offsets[t] + shape[3] > len(held.values):
+            raise held.wrong(data, len(held.values), "the section CELLS ends before its numbers do")
+        if offsets[t + 1] - gap - offsets[t] != shape[3]:
+            raise held.wrong(data, offsets[t], "cell " + String(t) + " has " + String(offsets[t + 1] - gap - offsets[t]) + " points; its type "
+                             + String(code) + " has " + String(shape[3]))
         mesh.cells[shape[0]].shaped(shape[1], shape[2], shape[3])
-        mesh.cells[shape[0]].tags.append(Int32(_whole(tags[t], "tags") if len(tags) > 0 else 0))
+        mesh.cells[shape[0]].tags.append(Int32(tags.whole_at(data, t) if len(tags.values) > 0 else 0))
         for j in range(shape[3]):  # small-loop(a cell's nodes)
             var from_ = j ^ 1 if (code == 8 or code == 11) and (j & 2) != 0 else j  # (a pixel's corners are in the order of this library)
-            var node = _whole(held[offsets[t] + from_], "CELLS")
+            var node = held.whole_at(data, offsets[t] + from_)
             if node < 0 or node >= mesh.nodes():
-                raise _refused("a cell names point " + String(node) + ", which the file does not have")
+                raise held.wrong(data, offsets[t] + from_, "a cell names point " + String(node) + ", which the file does not have")
             mesh.cells[shape[0]].nodes.append(node)
     return mesh^
 
