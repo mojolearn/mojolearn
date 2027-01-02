@@ -1,7 +1,7 @@
 diff --git a/autograd/special_api.mojo b/autograd/special_api.mojo
 --- a/autograd/special_api.mojo
 +++ b/autograd/special_api.mojo
-@@ -271,6 +271,7 @@
+@@ -304,6 +304,7 @@
      a.p4 = output
      a.i1 = kind
      a.f0 = eps
@@ -12,16 +12,16 @@ diff --git a/autograd/special_api.mojo b/autograd/special_api.mojo
 diff --git a/autograd/special_ops.mojo b/autograd/special_ops.mojo
 --- a/autograd/special_ops.mojo
 +++ b/autograd/special_ops.mojo
-@@ -18,7 +18,7 @@
+@@ -19,7 +19,7 @@
  # dropout_args' layout).
  from sequence.ops import FP, Args, ld, st, mul, add
  from std.memory import bitcast
 -from checks.numerics import ftz, identical_sqrt, identical_div
 +from checks.numerics import ftz, identical_sqrt, identical_div, identical_softplus  # SABOTAGE SPF_SABOTAGE_ZINB_ZERO_HOST
+ from core.elementary_words import uelementary, uelementary_slope  # audit w1474a: OP_SPF_ELEMENTARY
  from core.lse_line import lse_softmax_from_max
  from core.philox_neural import neural_normal_at, neural_unit_at
- from autograd.special_fn import spf_unary_value, spf_unary_vjp_value, spf_count_value, spf_count_grad, SpfCountGrad
-@@ -97,6 +97,8 @@
+@@ -131,6 +131,8 @@
      if kind == 2:
          pi = ld(a.p3, t)
      st(a.p4, t, spf_count_value(kind, ld(a.p0, t), ld(a.p1, t), theta, pi, a.f0))
