@@ -89,7 +89,6 @@ struct EnsembleTask(Movable):
     var args_rows: Int
     var args_count: Int
     var distances: WordGiven
-    var given: WordGiven   # the gradient in the ensembles
     var move: EnsembleProgram
     var sight: EnsembleProgram
     # an inversion's
@@ -122,7 +121,6 @@ struct EnsembleTask(Movable):
         self.args_rows = 1
         self.args_count = 0
         self.distances = WordGiven()
-        self.given = WordGiven()
         self.move = EnsembleProgram()
         self.sight = EnsembleProgram()
         self.step_size = 1.0
