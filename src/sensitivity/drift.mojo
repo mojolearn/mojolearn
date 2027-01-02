@@ -321,8 +321,8 @@ def _followed[DEVICE: Bool](mut call: CellCall[DriftCells, DEVICE], own: _Track,
         call.run[DR_WORST_LAST](many, blocks, numbers, parts, firsts, 0, largest, beyond)
 
 
-def _drift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """invariant_drift(t, y, quantity, ...)."""
+def _drift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
+    """invariant_drift(t, y, quantity, ...): its RESULT."""
     var where = String("mojolearn.integrate.invariant_drift")
     var own = _Track(a, q, f, where)
     var names = _names(a, q, own.k, where)
@@ -367,7 +367,7 @@ def _drift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
     call.finish()
     answers.give(fields)
     fields.fields.append(field_text(String("names"), names))
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+    return fields.mint()
 
 
 def _beyond(own: _Track, names: List[String], which: Int, t: Int, far: Float64, tol: Float64, where: String) -> Error:
@@ -451,8 +451,8 @@ def _from_values[DEVICE: Bool](mut call: CellCall[DriftCells, DEVICE], own: _Tra
     return made
 
 
-def _drift_vjp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """invariant_drift_vjp(t, y, grad, quantity, ..., of)."""
+def _drift_vjp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
+    """invariant_drift_vjp(t, y, grad, quantity, ..., of): its RESULT."""
     var where = String("mojolearn.integrate.invariant_drift_vjp")
     var own = _Track(a, q, f, where)
     var grad = SensGiven(a, q, _A_GRAD)
@@ -516,7 +516,7 @@ def _drift_vjp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
                 _sum_over[DEVICE, DS_WEIGHTS](call, own, own.k * own.c, points, dw(own.cell), y, given, 0, to_weights)
     call.finish()
     answers.give(fields)
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+    return fields.mint()
 
 
 def sensitivity_drift_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
@@ -533,12 +533,14 @@ def sensitivity_drift_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
         var a = FnIntPtr(unsafe_from_address=wide.aa)
         var q = FnIntPtr(unsafe_from_address=wide.pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
+        var made = 0
         if operation == 0:
-            _drift[DEVICE](a, q, f, result)
+            made = _drift[DEVICE](a, q, f)
         elif operation == 1:
-            _drift_vjp[DEVICE](a, q, f, result)
+            made = _drift_vjp[DEVICE](a, q, f)
         else:
             raise Error("RuntimeError: mojolearn.sensitivity drift entry: unknown operation " + String(operation))
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = made  # (the C caller's word: the one write through its address)
         wide.keep()  # (its words are read by the run above)
         return 0
     except problem:
