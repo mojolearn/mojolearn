@@ -610,7 +610,7 @@ struct RuleProgram(Movable):
             # nearest (exact for a flag), then the session's own reduction, below
             operand = self.narrowed(a)
         elif self.is_wide(a):
-            # lane w1456: the sum of float64 numbers along each axis in turn (WIDE_SUM: one axis, first to last)
+            # lane w1456: the sum of float64 numbers along each axis in turn (WIDE_SUM: one axis, in the float32 sums' fixed order)
             var summed = a
             for j in range(len(axes)):  # small-loop(the reduced axes: at most 8)
                 var k = axes[j]
@@ -655,7 +655,7 @@ struct RuleProgram(Movable):
     def _wide_matmul(mut self, a: Int, b: Int, dims: List[Int]) raises -> Int:
         """Lane w1456: the matrix product of float64 numbers with the wide operation's own kinds, no kernel of its own:
         a (.., M, K) repeated along a new last axis and b (.., K, N) along a new axis before K (WIDE_TAKE with a
-        stride of 0), their product (.., M, K, N), and its sum along K first to last (WIDE_SUM): the order every
+        stride of 0), their product (.., M, K, N), and its sum along K in the float32 sums' fixed order (WIDE_SUM): the order every
         column adds in. The leading extents of the two must be the same (a stack is not repeated here)."""
         var left = self.widened(a)
         var right = self.widened(b)

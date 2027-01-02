@@ -59,6 +59,7 @@ from autograd.wide_ops import (
     OP_WIDE_COMPARE, OP_WIDE_EXP, OP_WIDE_LOG, OP_WIDE_SQRT, OP_WIDE_ABS, OP_WIDE_SIGN, OP_WIDE_FLOOR, OP_WIDE_WHERE,
     OP_WIDE_TAKE, OP_WIDE_JOIN, OP_WIDE_SUM,
 )
+from autograd.ops import AG_FOLD_LEAF  # (lane w1457: the fold's leaf length and fan-in)
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_broadcast, rn_collapse
 from autograd.rankn_fold import _aligned_stride
 from autograd.tape import Tape, Tensor
@@ -101,8 +102,10 @@ def _wide_layout[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
                         joined axis times the numbers behind it)
       WIDE_SUM (a)      ints [kind, terms, apart, d0, ..]: the sum along one axis of `terms` numbers that stand `apart`
                         numbers from each other, the answer of shape (d0, ..) (the summed axis kept with length 1 or
-                        dropped: the caller's shape). The terms are added first to last, on every column
-    One launch each but the view. They carry no gradient, as every wide operation."""
+                        dropped: the caller's shape). The terms are added in the float32 sums' fixed order (lane
+                        w1457: runs of 64 ascending from +0.0, then runs of 64 partials), on every column
+    One launch each but the view (a sum of more than 64 terms: one a level). They carry no gradient, as every wide
+    operation."""
     if tape.is_recording():
         for k in range(len(x)):  # small-loop(a node's operands: at most two)
             if tape.requires_grad(x[k]):
@@ -179,7 +182,26 @@ def _wide_layout[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
     var apart = ints[2]
     if terms < 1 or apart < 1 or n % apart != 0 or held != n * terms:
         raise Error("ValueError: ops: a wide sum's terms do not fill its operand")
-    a.i3 = terms
+    # lane w1457 (the brief's item 0): the float32 sums' fold (autograd/wide_ops.mojo OP_WIDE_SUM; autograd/fold.mojo
+    # `blocked_fold_finish`): while more than AG_FOLD_LEAF numbers stand along the summed axis, one launch adds each run
+    # of 64 of them into one partial (a thread a run, every run of every answer at once); the last launch adds what is
+    # left into the answer. At most 64 terms: the one launch there was. A level's partials are tape storage of
+    # answers x ceil(live / 64) numbers (a sixty-fourth of what it read).
+    var live = terms
+    # driver-loop: over fold tree levels (ceil(log64(terms)) - 1 of them)
+    while live > AG_FOLD_LEAF:
+        var groups = (live + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF
+        var level = Args()
+        level.p0 = source
+        var partials = tape.reserve(ex, 2 * n * groups)
+        level.p5 = partials
+        level.i3 = live
+        level.i4 = apart
+        ex.launch[OP_WIDE_SUM](level, n * groups)
+        source = partials
+        live = groups
+    a.p0 = source
+    a.i3 = live
     a.i4 = apart
     var dst = tape.reserve(ex, 2 * n)
     a.p5 = dst

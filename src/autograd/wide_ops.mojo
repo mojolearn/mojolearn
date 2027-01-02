@@ -27,6 +27,7 @@ stores of a word as it is (lane w1456: the statement of sequence/ops.mojo `op_co
 without reading it as a number); none else of its own."""
 from sequence.ops import FP, Args, ld, st
 from autograd.rankn import rn_word
+from autograd.ops import AG_FOLD_LEAF  # (lane w1457: the float32 folds' leaf length and fan-in, the float64 sum's too)
 from autograd.session_ops_extra_ops import _sox_st_i
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dpow, dexp, dlog, dsqrt, dabs, dneg, dfloor, dcanon, disnan,
@@ -59,13 +60,22 @@ comptime OP_WIDE_ACCUMULATE = 7826
 # lane w1456 (2027-01-03; ~/mojolearn-evidence/w1456/design.md section 4): THE WIDE VALUES A RULE'S PROGRAM MOVES AND ADDS
 # ALONG AN AXIS, for a derivative rule whose whole program is float64 (the gradient of a float64 call). The driver and what
 # each is for: autograd/wide.mojo `_wide_layout`. A number is MOVED bit for bit (`wide_move`: no arithmetic, no canonical
-# NaN, the two words as they are); a sum's terms are added first to last by the one thread that writes the answer, so its
-# order is the same on every column.
+# NaN, the two words as they are); a sum's terms are added in the fixed order of the note below (lane w1457), the same on
+# every column.
 #   OP_WIDE_TAKE   p0 the source, p5 the answer, p11 int32 words [axes, the answer's extents, a stride an axis, the
 #                  offset]: number t of the answer is the source's number offset + sum of (t's coordinate k) stride k
 #   OP_WIDE_JOIN   p0 then p1 (i6 1: p1 is p0's buffer, unbound) along one axis: i3 and i4 are how many numbers of each
 #                  stand in one block of the answer
 #   OP_WIDE_SUM    p0 the source, p5 the answer: i3 terms a sum, i4 numbers apart (the numbers behind the summed axis)
+# lane w1457 (2027-01-03; the brief's item 0): THE SUM IS THE FLOAT32 SUMS' FOLD (autograd/ops.mojo GEOMETRY AFTER, v2),
+# no longer one thread's chain over the whole axis. One launch of OP_WIDE_SUM is one LEVEL: the `terms` numbers along the
+# summed axis are cut into runs of AG_FOLD_LEAF = 64 consecutive ones, and a thread adds ONE run ascending from +0.0 (the
+# last run the shorter); the answer holds ceil(terms / 64) numbers along that axis. The driver (autograd/wide.mojo
+# `_wide_layout`) launches levels until one number is left: leaf blocks in index order, each added in index order,
+# then groups of 64 partials in group order: the order is a function of the extent alone, the same on the host column
+# and every GPU, and no chain is longer than 64 terms. At most 64 terms is one launch, as the float32 fold's.
+# BITS CHANGE against lane w1456's chain (first to last in one thread): a sum of more than 64 terms is added in the
+# tree's order, and a sum starts from +0.0 (so the sum of -0.0 alone is +0.0, as the float32 sums answer).
 comptime OP_WIDE_TAKE = 7827
 comptime OP_WIDE_JOIN = 7828
 comptime OP_WIDE_SUM = 7829
@@ -241,11 +251,16 @@ def apply_wide[OP: Int](t: Int, a: Args):
         else:
             wide_move(a.p5, t, a.p1, block * a.i4 + within - a.i3)
     elif OP == OP_WIDE_SUM:
+        # lane w1457: ONE LEVEL OF THE FOLD (the comment at OP_WIDE_SUM above). The source is (outer, terms, apart), the
+        # answer (outer, groups, apart): thread t adds its group's at most AG_FOLD_LEAF terms ascending from +0.0.
         var apart = a.i4
-        var before = t // apart
-        var first = before * a.i3 * apart + (t - before * apart)
-        var total = wide_ld(a.p0, first)
-        for j in range(1, a.i3):  # small-loop(the summed axis, first to last: the order every column adds in)
+        var terms = a.i3
+        var groups = (terms + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF
+        var rest = t // apart
+        var lo = (rest % groups) * AG_FOLD_LEAF
+        var first = ((rest // groups) * terms + lo) * apart + (t - rest * apart)
+        var total: D64 = D64_ZERO
+        for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block or one group of partials: at most 64 terms, ascending)
             total = dadd(total, wide_ld(a.p0, first + j * apart))
         wide_st(a.p5, t, total)
     elif OP >= OP_WIDE_EXP and OP <= OP_WIDE_FLOOR:
