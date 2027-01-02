@@ -157,6 +157,13 @@ Newton's steps and Krylov iterations run over it and allocate nothing.
 **Mixed spaces.** `spaces` is a row a field, its degree and its components: `[[2, 2], [1, 1]]` is Taylor and Hood's element. The unknowns stand field
 after field. **Discontinuous elements.** `element='DG'` gives every cell nodes of its own; `interior_program` ties the cells together: the symmetric
 interior penalty method and the upwind flux are programs of a line or two (property tests `fem-interior-penalty` and `fem-upwind-adjoint`).
+For - div(k grad u) = f the interior program answers, [u] = u+ - u- and {k grad u} the mean of the two sides, (s k [u] / h - {k grad u} . n) for v+ and its
+negative for v-, and - k [u] n / 2 for grad v on both sides; the boundary program (s' k u / h - k grad u . n) for v and - k u n for grad v. The numbers s and
+s' are yours, constants of the program or args. On simplices s' above (d + 1) m (m + d - 1) and s above half of that make the method stable for an element
+of degree m in d dimensions, times the square of the largest k over the smallest where k varies: a polynomial of degree m - 1 has on a facet at most m (m + d - 1) / h
+of its square integral over the cell, h the height over the facet (T. Warburton, J. S. Hesthaven, Comput. Methods Appl. Mech. Eng. 192 (2003) 2765),
+which is the h a program is given, so the cells' shape does not enter. With + in place of - before the terms of grad v the method is the nonsymmetric
+one, stable for every s above 0; without those terms the incomplete one.
 **Curves and surfaces.** Cells of fewer dimensions than the points have coordinates: J is completed by unit normals, so one inverse gives the gradients
 along the surface and det J its measure; the normal of a facet is the one in the surface. **Curved cells.** `geometry` holds the places of the degree 2
 nodes, `function_space(degree=2).dof_points` moved onto the true boundary, or `read_mesh`'s for a file of order 2.
@@ -170,7 +177,8 @@ and `'minres'` ask for products alone. Their preconditioner is the diagonal, an 
 diagonal blocks. Held unknowns have the identity's rows and columns, so a symmetric Jacobian stays symmetric.
 
 The gradient of a number L of the solution is one system with the transposed Jacobian at the solution, lam = J^-T dL/du on the free unknowns, and one
-reverse sweep of the forms with - lam. Newton's steps are neither kept nor run again. A step of a time-dependent equation is a solve whose form reads the
+reverse sweep of the forms with - lam. Newton's steps are neither kept nor run again. It differentiates R(u) = 0, so a backward through a solve whose `success`
+is False is refused in words. A step of a time-dependent equation is a solve whose form reads the
 last solution in `fields`; a semidiscrete system can also go to `integrate.solve_ivp` with the assembled matrices.
 
 ## Estimating, marking, refining, transferring
@@ -188,16 +196,19 @@ edges. Then, until nothing changes, a cell with a cut edge has its refinement ed
 **in two dimensions** by newest-vertex bisection (`edge='newest'`, the refinement edge opposite the cell's first vertex; the answer lists the newest
 vertex first, for the next call) or at the longest edge (`'longest'`, the default); **in three dimensions by longest-edge bisection**, not by red and green
 patterns: the cut edges of a tetrahedron are halved in one order of all the mesh's edges (longer first, equal ones by number), so two cells cut
-their common face alike and no vertex hangs. A cut quadrilateral would leave a hanging vertex, so a mesh of quadrilaterals or hexahedra is refined whole.
+their common face alike and no vertex hangs. The rounds end because a mark is never taken back and the mesh's edges are finitely many: every edge cut is
+the most there is, which is the whole mesh refined. A cut quadrilateral would leave a hanging vertex, so a mesh of quadrilaterals or hexahedra is refined whole.
 
-A solution goes to the new mesh by `fem.evaluate(u, points, cells, space.dof_points, mesh.parents[space.dof_cells])`, `space` the new mesh's function space.
+A solution goes to the new mesh by `fem.evaluate(u, points, cells, space.dof_points, mesh.parents[space.dof_cells])`, `space` the new mesh's function space. Every new cell lies in
+its parent, where the old solution is one polynomial of the same degree, so the values are the same function. A place outside the cell named for it is read on
+that cell's polynomial; one that the map of a cell with curved or unparallel sides does not reach is refused.
 
 ## Files
 
 `fem.read_mesh` reads Gmsh's `.msh` (2 and 4.1, ASCII) and legacy VTK unstructured grids (ASCII, to version 5.1); the format is read from the file's first
 words. The cells of the highest dimension are the mesh, those one lower its facets, their numbers the first physical group or the cells' array `tags`. A
 quadrilateral's and a hexahedron's corners go around in the files and by the tensor product here. Cells of order 2 answer `geometry`. `fem.write_mesh` writes
-`.msh` 2.2 and VTK 3.0 with data at vertices and in cells.
+`.msh` 2.2 and VTK 3.0 with data at vertices and in cells, every float32 in the fewest digits that read back as it. A file that breaks its format is refused with the line.
 
 ## Boundary conditions
 

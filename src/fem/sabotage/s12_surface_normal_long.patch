@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -211,4 +211,4 @@
+             var size = dsqrt(dadd(dadd(dmul(nx, nx), dmul(ny, ny)), dmul(nz, nz)))
+-            u.store(at + 2, ddiv(nx, size))
++            u.store(at + 2, nx)  # SABOTAGE (s12-surface-normal-long)
+             u.store(at + 5, ddiv(ny, size))
+             u.store(at + 8, ddiv(nz, size))

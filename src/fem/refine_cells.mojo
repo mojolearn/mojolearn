@@ -6,6 +6,8 @@ FR_FIRST on; fem/refine.mojo issues them.
 WHICH EDGES ARE CUT. Every edge of a marked cell. Then, until nothing changes: a cell with a cut edge has its refinement edge cut too. The refinement
 edge is the cell's longest (of equal ones that of the least number among the mesh's edges), M.-C. Rivara's rule (Int. J. Numer. Meth. Eng. 20 (1984)
 745), or, of a triangle, the edge opposite its first vertex, its newest: newest-vertex bisection (W. F. Mitchell, ACM Trans. Math. Softw. 15 (1989) 326).
+The rounds end: a mark is never taken back, and there are finitely many edges. Their result does not depend on which marks a round saw: it is the least
+set of edges that holds the marked cells' and is closed under the rule.
 
 HOW A CELL IS CUT. It is halved at a cut edge, its halves at the cut edges they hold whole, and so on: of an edge's two ends one half keeps the one and
 takes the middle for the other. Of several cut edges the longest is halved first (the order above), so two cells that share a face, which halve it
