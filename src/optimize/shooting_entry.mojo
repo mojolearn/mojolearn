@@ -486,10 +486,7 @@ def _strip_at(drive: LsqDrive, word: Int) raises -> Int:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return Int(drive.words.host_at(word))
     else:
-        var strip = drive.words.held[0].copy()
-        var address = Int(strip.unsafe_ptr()) + 4 * word
-        _ = strip^  # (the solve holds it)
-        return address
+        return Int(drive.words.held[0].unsafe_ptr()) + 4 * word  # (the solve holds the buffer)
 
 
 def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingModel]], mut drive: LsqDrive, mut found: _Found) raises:

@@ -222,9 +222,9 @@ struct _SolveCase[IMPLICIT: Bool](_Case):
         q[MI_ORDER_GIVEN] = 1
         q[MI_ORDER] = order
         var table = _Method(F5IntPtr(unsafe_from_address=Int(q.unsafe_ptr())), "a check")
-        _ = len(q)
         var times: List[Float64] = [0.0, 0.5, 1.25]
         self.s = _solver(1, net.weights(), times, network_plan(net, 0), ProgramLiterals(), table, _Iteration(), 0.25, "a check")
+        _ = len(q)
         self.s.p[HP_PULL] = 1
         self.s.p[HP_REVERSIBLE] = 1 if reversible else 0
         self.s.p[HP_KEEP] = 0 if reversible else self.s.steps * (self.s.p[HP_STAGES] if Self.IMPLICIT else 1)

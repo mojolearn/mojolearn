@@ -243,10 +243,7 @@ struct ChainFactor(Movable):
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             return Int(self.words[which].unsafe_ptr())
         else:
-            var words = self.held[which].copy()
-            var address = Int(words.unsafe_ptr())
-            _ = words^  # (this value holds the buffer)
-            return address
+            return Int(self.held[which].unsafe_ptr())  # (this value holds the buffer)
 
     def factor(mut self) raises:
         """The elimination of [A diag(d); diag(e)] from the triangles, CH_D and CH_E. Enqueued."""
