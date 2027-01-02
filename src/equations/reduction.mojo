@@ -51,12 +51,12 @@ comptime REDUCE_DUMMY = 0
 comptime REDUCE_STABILIZED = 1
 comptime REDUCE_PROJECTED = 2
 
-#: a column whose own part is below this of the first one's is one that the others make: float32's rounding of a few numbers
-comptime _DEPENDENT = 1e-5
 #: the part of its starting value at which a choice is given up
 comptime _GIVEN_UP = 0.25
 #: the steps of a projection
 comptime _PROJECTIONS = 2
+#: a column whose own part is below this of the first one's is one that the others make: float32's rounding of a few numbers
+comptime _DEPENDENT = 1e-5
 
 
 struct Start(Movable):

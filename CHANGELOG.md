@@ -13,6 +13,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `integrate.solve_ivp` or `dae.solve_dae`, with `y0`, `args` and `mass`, and by `jac_sparsity()` the sparse structure for a stiff method. The
   parameters are the program's `args`, so a fit, a sensitivity and a gradient need nothing more; nothing is divided by a parameter that may become 0
   while the equations still have a solution.
+- **Systems of an index above 1** (a pendulum in x and y, a mechanism's loop, a voltage given across a capacitor) compile too: `structure()` says how
+  often each equation has to be differentiated, by Pantelides' algorithm, and `compile(index_reduction=)` makes a system of index 1 by dummy
+  derivatives, which keep every constraint, by Baumgarte's stabilization (`alpha`, `beta`) or by projection onto the constraints. `fixed` names the
+  starting values that hold, and the others are found so that the hidden constraints hold too. `initial_names` and `initial` start from another state.
 
 ### Partial differential equations of your own
 

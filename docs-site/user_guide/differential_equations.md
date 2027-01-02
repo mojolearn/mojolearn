@@ -49,6 +49,34 @@ print(model.names("args"))   # m, k, c and their units
 * A fit may move the parameters, so nothing is divided by one that may become 0 while the equations still have a solution. Where that keeps a
   variable in the state, a bound such as `system.parameter("R", 2.0, "ohm", lower=1e-3)` lets it go.
 
+### Constraints: a pendulum in x and y
+
+Equations may bind states to one another. `compile` differentiates such a constraint as often as it must, and keeps it:
+
+```python
+from math import pi
+from mojolearn import dae, integrate, optimize
+
+system = integrate.EquationSystem()
+D = system.D
+x, y = system.state("x", 0.6), system.state("y", -0.5)
+u, v = system.state("u"), system.state("v")
+T, g = system.variable("T"), system.parameter("g", 1.0)
+system.equations(D(x) == u, D(y) == v, D(u) == -T * x, D(v) == -T * y - g, x ** 2 + y ** 2 == 1)
+print(system.structure().structural_index)            # 3
+
+model = system.compile(fixed=["x", "u"])              # y, v and T are found: -0.8, 0, 0.8
+names = list(model.names("states")[0])                # x and u are integrated, y, v and T follow from them
+fun = optimize.UserObjective(model.to_program())
+res = dae.solve_dae(fun, (0, 1), model.y0, mass=model.mass, args=model.args, rtol=1e-5)
+```
+
+* The states that are integrated are chosen for the starting values. On a longer way another choice becomes better:
+  `optimize.UserObjective(model.to_program("selection"))`, given as `events` with `terminal=[True]`, ends the solve there, and
+  `system.compile(initial_names=names, initial=res.y[:, -1])` chooses anew.
+* `index_reduction="stabilization"` integrates every state and lets an error of the constraint die out at the rates `alpha` and `beta`;
+  `"projection"` does without, and `model.to_program("projection")` is a `reset` for `event_times`, which takes the state back to the constraint.
+
 ## Stochastic equations
 
 `sde.sdeint` follows torchsde's function of that name, with `f` and `g` as arguments:

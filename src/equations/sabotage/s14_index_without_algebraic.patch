@@ -1,0 +1,8 @@
+diff --git a/equations/orders.mojo b/equations/orders.mojo
+--- a/equations/orders.mojo
++++ b/equations/orders.mojo
+@@ -77,3 +77,3 @@
+                 if self.highest[j] == 0:
+-                    self.index += 1
++                    self.index += 0  # SABOTAGE (s14-index-without-algebraic)
+                     break

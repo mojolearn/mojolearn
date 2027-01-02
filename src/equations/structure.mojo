@@ -335,8 +335,8 @@ struct Structure(Movable):
             for k in range(len(excess)):  # small-loop(the equations)
                 said += (", " if k > 0 else "") + "'" + s.equation_text(excess[k], names) + "'"
         if self.index == 2:
-            said += (". These equations bind states to one another, so the system's index is above 1: compile differentiates them in time as often as "
-                     + "`differentiations` says")
+            said += (". These equations bind states to one another, and determine every unknown once they are differentiated in time: compile does that, as "
+                     + "often as `differentiations` says")
         return said
 
     def unknown_text(self, c: Int, names: List[String]) -> String:
