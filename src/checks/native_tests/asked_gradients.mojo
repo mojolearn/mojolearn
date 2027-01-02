@@ -26,6 +26,7 @@ from autograd.asked_gradients import ASKED_GRADIENTS_ONLY
 from autograd.function_rules_build import rule_input, rule_node, rule_output
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram, PROGRAM_PARAM_STATE
+from autograd.program_derive import program_grad  # (audit w1457a: a derived program's numbers)
 from autograd.rankn import ShapeN
 from autograd.rule_duplicates import rule_values_once, RULE_CALLS_DECLARED
 from autograd.number_fold import numbers_folded
@@ -45,6 +46,7 @@ comptime _MUL = 4
 comptime _TANH = 8
 comptime _EXP = 9
 comptime _SCALE = 12
+comptime _SUM = 15
 comptime _FULL = 30
 comptime _EMBEDDING = 32
 comptime _MINIMUM = 66
@@ -255,6 +257,31 @@ def _rule_program[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
     require(len(held.literals.at) == 1 and held.literals.at[0] == 0 and held.literals.value[0] == Float64(0.1),
             "the kept node's number does not stand at its float word")
     require(len(held.fs) == 2, "the word without a number was made one with the word that has one")
+    # lane w1456 (lane S10c's doubt), THE NUMBER BESIDE A CONSTANT (autograd/program_literals.mojo: number j of the
+    # parameters has the index -1 - j) stays with its parameter through the merge. One input x, one weight w whose second
+    # number was written as the float64 0.1 (index -2):
+    #   m1 = x * w; m2 = x * w      the same product twice: one goes
+    #   s = 0.2 x, its number kept  (float word 0)
+    #   t = (m1 + m2) + s
+    # BY HAND: five nodes, one goes; the merged program keeps two numbers, the constant's first (-2: 0.1), then the
+    # node's (0: 0.2). Before lane w1456 the merge passed the constant's by and kept one.
+    var weighed = OpsProgram()
+    rule_input(weighed, ShapeN.matrix(1, 3), False)
+    weighed.params.append(0)
+    weighed.param_shapes.append(ShapeN.matrix(1, 3))
+    weighed.literals.at.append(-2)
+    weighed.literals.value.append(Float64(0.1))
+    var w1 = rule_node(weighed, _MUL, [0, -1], none, no_floats)
+    var w2 = rule_node(weighed, _MUL, [0, -1], none, no_floats)
+    var w3 = rule_node(weighed, _SCALE, [0], none, [Float32(0.2)])
+    weighed.literals.keep(0, Float32(0.2), Float64(0.2))
+    var w4 = rule_node(weighed, _ADD, [w1, w2], none, no_floats)
+    rule_output(weighed, rule_node(weighed, _ADD, [w4, w3], none, no_floats), ShapeN.matrix(1, 3))
+    require(rule_values_once(weighed) == 1 and weighed.n_nodes() == 4, "a program with a constant's kept number: not 1 node went")
+    require(len(weighed.literals.at) == 2 and weighed.literals.at[0] == -2 and weighed.literals.value[0] == Float64(0.1),
+            "the merged program lost the number beside its constant")
+    require(weighed.literals.at[1] == 0 and weighed.literals.value[1] == Float64(0.2),
+            "the merged program's node lost its number behind the constant's")
     # a STATE parameter (a step writes it in place): the program is left as it is
     var stepped = OpsProgram()
     rule_input(stepped, ShapeN.matrix(1, 3), False)
@@ -321,6 +348,42 @@ def _numbers_fold() raises:
     require(q.fs[q.f_at[2]] == Float32(0.1) + Float32(0.2), "the folded word is not float32's sum")
     require(len(q.literals.at) == 3 and q.literals.at[2] == 2 and q.literals.value[2] == Float64(0.1) + Float64(0.2),
             "the folded node's number is not the float64 sum at its float word")
+    # lane w1456 (lane S10c's doubt): the number beside a CONSTANT (index -1: the first number of the parameters) is carried
+    # through a fold. c = 1 + 2 folds; y = x * (c * w), w a weight whose number was written as the float64 0.3. BY HAND:
+    # one fold, and the folded program keeps the one number, at -1 (the folded word 3 is float32's own: no number beside it)
+    var v = OpsProgram()
+    rule_input(v, ShapeN.matrix(1, 1), False)
+    v.params.append(0)
+    v.param_shapes.append(ShapeN.matrix(1, 1))
+    v.literals.at.append(-1)
+    v.literals.value.append(Float64(0.3))
+    var v1 = rule_node(v, _FULL, none, one, [Float32(1.0)])
+    var v2 = rule_node(v, _FULL, none, one, [Float32(2.0)])
+    var v3 = rule_node(v, _ADD, [v1, v2], none, no_floats)
+    var v4 = rule_node(v, _MUL, [v3, -1], none, no_floats)
+    rule_output(v, rule_node(v, _MUL, [0, v4], none, no_floats), ShapeN.matrix(1, 1))
+    require(numbers_folded(v, List[Bool](), none_marked) == 1 and v.code[2] == _FULL, "1 + 2 beside a constant was not folded")
+    require(len(v.literals.at) == 1 and v.literals.at[0] == -1 and v.literals.value[0] == Float64(0.3),
+            "the folded program lost the number beside its constant")
+    # audit w1457a, THE NUMBER BESIDE A CONSTANT IN A DERIVED PROGRAM (autograd/program_derive.mojo `_written`, then the prune
+    # every derived program ends with, autograd/program_vmap.mojo `_pruned`). f(x) = sum(x * w), w a weight whose second
+    # number was written as the float64 0.1 (index -2). BY HAND: the gradient is w itself, so the derived program keeps the
+    # one number at -2 (its seed, 1, is float32's own: no number beside it). Here and not in verify: a 64-bit evaluation
+    # takes a program of one output, the gradient of a program of one number, and the one public writer of a constant's
+    # float64 numbers (pde.method_of_lines) writes a rate for each of three nodes or more
+    var source = OpsProgram()
+    rule_input(source, ShapeN.matrix(1, 3), False)
+    source.params.append(0)
+    source.param_shapes.append(ShapeN.matrix(1, 3))
+    source.literals.at.append(-2)
+    source.literals.value.append(Float64(0.1))
+    var every: List[Int] = [-1]
+    var weighed = rule_node(source, _MUL, [0, -1], none, no_floats)
+    rule_output(source, rule_node(source, _SUM, [weighed], every, no_floats), ShapeN.matrix(1, 1))
+    var asked_input: List[Int] = [0]
+    var derived = program_grad(source, asked_input, String("asked_gradients"))
+    require(len(derived.params) == 1 and len(derived.literals.at) == 1 and derived.literals.at[0] == -2
+            and derived.literals.value[0] == Float64(0.1), "the derived program lost the number beside its constant")
     # a value the caller keeps off (one an operation of the program may write in place): as it was
     var r = OpsProgram()
     rule_input(r, ShapeN.matrix(1, 1), False)

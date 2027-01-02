@@ -13,7 +13,7 @@ The names without `Of` are the cells over float32, which the gradients, flow/ an
 
 No launch, no allocation, no state."""
 from std.memory import bitcast
-from core.d64_words import D64, dfma, dfrom_f32, dmul, dneg, dsub, dto_f32
+from core.d64_words import D64, dfrom_f32, dmul, dneg, dsub, dto_f32
 from core.pinned_scalar import pk_a, pk_fma
 from core.width_words import uabs, ueq, ugt, uneg
 from operators.cells import operator_program_cell
@@ -457,23 +457,6 @@ struct DiagonalSolve[W: DType](StiffWordCell):
 
 
 # ---------------------------------------------------------------- a float64 run's own
-
-
-struct MatrixRow(StiffWordCell):
-    """Row u mod n of a matrix times vector u / n of b: its entries d from p[row] to p[row + 1], their columns q, in one chain of rounded
-    multiply-adds, ascending. Of a float64 run, whose matrices keep their float64 numbers (a float32 run's are linear operators: operators/)."""
-
-    comptime E = DType.uint64
-
-    @staticmethod
-    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
-            p: IPtr, q: IPtr, w: DPtr):
-        var v = u // g.n
-        var r = u - v * g.n
-        var acc = UInt64(0)
-        for k in range(Int(p[unsafe_offset=r]), Int(p[unsafe_offset=r + 1])):
-            acc = dfma(d[unsafe_offset=k], b[unsafe_offset=v * g.n + Int(q[unsafe_offset=k])], acc)
-        a[unsafe_offset=u] = acc
 
 
 struct Widened(StiffWordCell):

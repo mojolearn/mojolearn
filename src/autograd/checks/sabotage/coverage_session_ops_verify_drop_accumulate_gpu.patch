@@ -1,12 +1,9 @@
 diff --git a/autograd/tape.mojo b/autograd/tape.mojo
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -3980,7 +3980,7 @@
-                     raise Error("autograd: gradient contributions applied out of the canonical order")
+@@ -4414,4 +4414,4 @@
                  last_node[parent] = i
                  last_edge[parent] = edge
 -                if not first[edge]:
 +                if not first[edge] and not E.IS_DEVICE:  # SABOTAGE SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE: the device keeps one path's gradient
-                     _accumulate(ex, p.grad, contribution, p.rows * p.cols)
-         self._cursor = scratch_start
-         for i in range(len(self._nodes)):  # driver-loop: over graph nodes
+                     if wide_walk and wide[parent]:

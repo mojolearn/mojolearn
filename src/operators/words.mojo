@@ -7,6 +7,11 @@ combined and checked. operators/steps.mojo turns the words into the launches of 
 THE WORDS are 32-bit (a uint32 array of one axis: no matrix argument has that dtype and that shape, so a solver tells an
 operator from a matrix by the dtype word of its request). A whole number is its int32 pattern, a float32 its own.
 
+THE NUMBERS are float32, or float64 in all of an operator (lane S10d): the head's second word says which (OW_VERSION, OW_DOUBLE). A float64
+one is two words, its low half first; a program's plan is then the 64-bit evaluation's, each word of it two (usermodel/lower.mojo
+`um_widen_plan`). "Words" below is then twice as many where a number, or a plan's word, stands. Two operators joined have one dtype: a float32
+one beside a float64 one is widened (`operator_widened`). A multigrid cycle is float32's.
+
     head   OW_MAGIC, OW_VERSION, how many words there are, rows, columns, ways
     tree   one NODE: its kind (ON_*), its words with its children's, rows, columns, ways, then what the kind holds
 
@@ -56,8 +61,10 @@ Host code, once a call, never in an iteration. A LEAF: the words of a plan and o
 that an ON_HELD node names. State: none."""
 from std.memory import bitcast
 from core.csr_structure_check import CSR_STRUCTURE_OK, csr_structure_code, csr_structure_words
+from core.d64_words import dv, dw
 from core.fn_entry_kit import fn_lent
 from core.fold_x_device import FOLD_X_STORE
+from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.sparse_admit import SparseCsr32, sparse_csr_descriptor
 from usermodel.words import (
@@ -67,7 +74,8 @@ from usermodel.words import (
 )
 
 comptime OW_MAGIC = 0x4C4F5031  # "LOP1"
-comptime OW_VERSION = 1
+comptime OW_VERSION = 1  # the head's second word, and what an operator of float32 numbers has there
+comptime OW_DOUBLE = 2   # one of float64 numbers
 comptime OW_WORDS = 2
 comptime OW_ROWS = 3
 comptime OW_COLS = 4
@@ -165,6 +173,30 @@ def op_float(p: OpWords, at: Int) -> Float32:
 
 
 @always_inline
+def op_wide(p: OpWords) -> Bool:
+    """Whether the operator whose words begin at p holds float64 numbers."""
+    return op_int(p, OW_VERSION) == OW_DOUBLE
+
+
+@always_inline
+def op_double(p: OpWords, at: Int) -> UInt64:
+    """The 64-bit word at p[at], p[at + 1]."""
+    return UInt64(p[unsafe_offset=at]) | (UInt64(p[unsafe_offset=at + 1]) << 32)
+
+
+@always_inline
+def _each(wide: Bool) -> Int:
+    """The words of one number."""
+    return 2 if wide else 1
+
+
+@always_inline
+def _plan_int(p: OpWords, at: Int, each: Int) -> Int:
+    """Whole number `at` of a plan whose words are `each` of these."""
+    return op_int(p, at) if each == 1 else Int(bitcast[DType.int64](op_double(p, 2 * at)))
+
+
+@always_inline
 def _int_word(v: Int) -> UInt32:
     return bitcast[DType.uint32](Int32(v))
 
@@ -184,11 +216,13 @@ struct OperatorView(ImplicitlyCopyable, Movable):
     var rows: Int
     var cols: Int
     var ways: Int
+    var wide: Bool  # its numbers are float64
 
     def __init__(out self, address: Int, count: Int):
         self.address = address
         self.count = count
         var p = op_words(address)
+        self.wide = op_wide(p)
         self.rows = op_int(p, OW_ROWS)
         self.cols = op_int(p, OW_COLS)
         self.ways = op_int(p, OW_WAYS)
@@ -202,7 +236,7 @@ def _shape_text(rows: Int, cols: Int) -> String:
     return "(" + String(rows) + ", " + String(cols) + ")"
 
 
-def _opened(kind: Int, rows: Int, cols: Int, ways: Int, payload: Int) raises -> List[UInt32]:
+def _opened(kind: Int, rows: Int, cols: Int, ways: Int, payload: Int, wide: Bool) raises -> List[UInt32]:
     """The head of an operator and of its root node, room for `payload` words behind them."""
     var total = OW_HEAD + ON_HEAD + payload
     if rows > _MOST - 1 or cols > _MOST - 1 or total > _MOST:
@@ -210,7 +244,7 @@ def _opened(kind: Int, rows: Int, cols: Int, ways: Int, payload: Int) raises -> 
             + " held in " + String(total) + " words passes the 2^31 - 1 a 32-bit index reaches")
     var w = List[UInt32](capacity=total)
     w.append(UInt32(OW_MAGIC))
-    w.append(_int_word(OW_VERSION))
+    w.append(_int_word(OW_DOUBLE if wide else OW_VERSION))
     w.append(_int_word(total))
     w.append(_int_word(rows))
     w.append(_int_word(cols))
@@ -234,49 +268,52 @@ def _child(mut w: List[UInt32], a: OperatorView):
     _behind(w, a.address + 4 * OW_HEAD, a.count - OW_HEAD)
 
 
-def operator_matrix(rows: Int, cols: Int, entries: Int, offsets: Int, columns: Int, values: Int) raises -> List[UInt32]:
-    """The operator of a CSR matrix at three host addresses (int32, int32, float32)."""
-    var w = _opened(ON_MATRIX, rows, cols, OW_BOTH, 1 + rows + 1 + 2 * entries)
+def operator_matrix(rows: Int, cols: Int, entries: Int, offsets: Int, columns: Int, values: Int, wide: Bool = False) raises -> List[UInt32]:
+    """The operator of a CSR matrix at three host addresses (int32, int32, float32 or, `wide`, float64)."""
+    var w = _opened(ON_MATRIX, rows, cols, OW_BOTH, 1 + rows + 1 + (1 + _each(wide)) * entries, wide)
     w.append(_int_word(entries))
     _behind(w, offsets, rows + 1)
     _behind(w, columns, entries)
-    _behind(w, values, entries)
+    _behind(w, values, _each(wide) * entries)
     return w^
 
 
-def operator_banded(rows: Int, cols: Int, diagonals: Int, width: Int, offsets: Int, table: Int) raises -> List[UInt32]:
-    """The operator of a table of diagonals at two host addresses (int32; float32, diagonals x width)."""
-    var w = _opened(ON_BANDED, rows, cols, OW_BOTH, 2 + diagonals + diagonals * width)
+def operator_banded(rows: Int, cols: Int, diagonals: Int, width: Int, offsets: Int, table: Int, wide: Bool = False) raises -> List[UInt32]:
+    """The operator of a table of diagonals at two host addresses (int32; float32 or, `wide`, float64, diagonals x width)."""
+    var w = _opened(ON_BANDED, rows, cols, OW_BOTH, 2 + diagonals + _each(wide) * diagonals * width, wide)
     w.append(_int_word(diagonals))
     _behind(w, offsets, diagonals)
     w.append(_int_word(width))
-    _behind(w, table, diagonals * width)
+    _behind(w, table, _each(wide) * diagonals * width)
     return w^
 
 
-def operator_blocked(rows: Int, cols: Int, height: Int, width: Int, blocks: Int, offsets: Int, columns: Int, values: Int) raises -> List[UInt32]:
-    """The operator of a matrix of height x width blocks at three host addresses (int32, int32, float32)."""
-    var w = _opened(ON_BLOCKED, rows, cols, OW_BOTH, 3 + rows // height + 1 + blocks + blocks * height * width)
+def operator_blocked(rows: Int, cols: Int, height: Int, width: Int, blocks: Int, offsets: Int, columns: Int, values: Int,
+                     wide: Bool = False) raises -> List[UInt32]:
+    """The operator of a matrix of height x width blocks at three host addresses (int32, int32, float32 or, `wide`, float64)."""
+    var w = _opened(ON_BLOCKED, rows, cols, OW_BOTH, 3 + rows // height + 1 + blocks + _each(wide) * blocks * height * width, wide)
     w.append(_int_word(height))
     w.append(_int_word(width))
     w.append(_int_word(blocks))
     _behind(w, offsets, rows // height + 1)
     _behind(w, columns, blocks)
-    _behind(w, values, blocks * height * width)
+    _behind(w, values, _each(wide) * blocks * height * width)
     return w^
 
 
-def operator_diagonal(values: Int, n: Int) raises -> List[UInt32]:
-    """diag(d) of the n float32 words at host address `values`."""
-    var w = _opened(ON_DIAGONAL, n, n, OW_BOTH, n)
-    _behind(w, values, n)
+def operator_diagonal(values: Int, n: Int, wide: Bool = False) raises -> List[UInt32]:
+    """diag(d) of the n float32 (`wide`: float64) numbers at host address `values`."""
+    var w = _opened(ON_DIAGONAL, n, n, OW_BOTH, _each(wide) * n, wide)
+    _behind(w, values, _each(wide) * n)
     return w^
 
 
-def operator_held(form: Int, rows: Int, cols: Int, slot: Int, address: Int, entries: Int = 0, skip: Int = 0) raises -> List[UInt32]:
+def operator_held(form: Int, rows: Int, cols: Int, slot: Int, address: Int, entries: Int = 0, skip: Int = 0,
+                  wide: Bool = False) raises -> List[UInt32]:
     """The operator of the matrix (HELD_DENSE, or HELD_SPARSE of `entries` entries) or the diagonal in slot `slot` of the resident
-    store, whose words begin at device `address`, `skip` words into the slot."""
-    var w = _opened(ON_HELD, rows, cols, OW_BOTH, OH_HEAD)
+    store, whose words begin at device `address`, `skip` 32-bit words into the slot. `wide`: its numbers are float64 (a HELD_SPARSE one's begin
+    at the first multiple of 8 bytes behind its columns, counted from `address`: `held_numbers`)."""
+    var w = _opened(ON_HELD, rows, cols, OW_BOTH, OH_HEAD, wide)
     w.append(_int_word(form))
     w.append(_int_word(slot))
     w.append(UInt32(address & 0xFFFFFFFF))
@@ -291,7 +328,7 @@ def operator_held(form: Int, rows: Int, cols: Int, slot: Int, address: Int, entr
 def _held_seal(p: OpWords, at: Int) -> UInt32:
     """A word of the shape and the other words of the ON_HELD node at word `at` (FNV-1a over them). What a slot holds is not read
     when an operator is checked, so a CSR matrix' words that were changed after they were made are known by this word alone."""
-    var seal = UInt32(2166136261)
+    var seal = UInt32(2166136260 if op_wide(p) else 2166136261)
     for k in range(2 + OH_SEAL):  # small-loop(the node's words)
         var word = p[unsafe_offset=at + ON_ROWS + k if k < 2 else at + ON_HEAD + k - 2]
         seal = (seal ^ word) * UInt32(16777619)
@@ -312,11 +349,20 @@ def node_entries(p: OpWords, at: Int) -> Int:
 
 
 def held_words(p: OpWords, at: Int) -> Int:
-    """How many words of its slot the ON_HELD node at word `at` is."""
+    """How many 32-bit words of its slot the ON_HELD node at word `at` is."""
     var rows = op_int(p, at + ON_ROWS)
+    var each = _each(op_wide(p))
     if held_as(p, at, HELD_SPARSE):
-        return rows + 1 + 2 * node_entries(p, at)
-    return rows * op_int(p, at + ON_COLS) if held_as(p, at, HELD_DENSE) else rows
+        return held_numbers(rows, node_entries(p, at), each == 2) + each * node_entries(p, at)
+    return each * (rows * op_int(p, at + ON_COLS) if held_as(p, at, HELD_DENSE) else rows)
+
+
+@always_inline
+def held_numbers(rows: Int, entries: Int, wide: Bool) -> Int:
+    """Behind how many 32-bit words of a CSR matrix held on the device its numbers begin: its offsets and columns, and of float64 numbers one
+    word more where those are an odd count, so that each stands at a multiple of its size."""
+    var places = rows + 1 + entries
+    return places + places % 2 if wide else places
 
 
 @always_inline
@@ -352,19 +398,20 @@ def operator_held_dense(a: OperatorView) -> Int:
     return held_address(p, OW_HEAD)
 
 
-def operator_identity(n: Int) raises -> List[UInt32]:
-    return _opened(ON_IDENTITY, n, n, OW_BOTH, 0)
+def operator_identity(n: Int, wide: Bool = False) raises -> List[UInt32]:
+    return _opened(ON_IDENTITY, n, n, OW_BOTH, 0, wide)
 
 
-def _plan_side(plan: List[Float32], n_in: Int, n_out: Int, n_args: Int, name: String) raises:
+def _plan_side[W: DType](plan: List[Scalar[W]], n_in: Int, n_out: Int, n_args: Int, name: String) raises:
     """Whether a program is one of this shape: its first input the vector, its others args' numbers, its output the
     product."""
     if len(plan) == 0:
         return
+    comptime EACH = 2 if W == DType.uint64 else 1
     var p = op_words(Int(plan.unsafe_ptr()))
-    var first = op_int(p, uh_in_size(0))
-    var others = op_int(p, UH_D) - first
-    var gives = op_int(p, UH_OUTN)
+    var first = _plan_int(p, uh_in_size(0), EACH)
+    var others = _plan_int(p, UH_D, EACH) - first
+    var gives = _plan_int(p, UH_OUTN, EACH)
     _ = len(plan)  # read through its address above
     if first != n_in:
         raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: the program of " + name + " takes a vector of "
@@ -377,29 +424,36 @@ def _plan_side(plan: List[Float32], n_in: Int, n_out: Int, n_args: Int, name: St
             + String(others) + " numbers after the vector; args holds " + String(n_args))
 
 
-def operator_program(rows: Int, cols: Int, forward: List[Float32], adjoint: List[Float32], pull: List[Float32],
-                     args: List[Float32]) raises -> List[UInt32]:
+def operator_program[W: DType = DType.float32](rows: Int, cols: Int, forward: List[Scalar[W]], adjoint: List[Scalar[W]], pull: List[Scalar[W]],
+                                               args: List[Scalar[W]]) raises -> List[UInt32]:
     """The operator of a saved program's plan for A x and, when it is not empty, one for A^T y; `pull`: the plan of the
-    first's gradient in args' numbers (empty: there are none)."""
-    _plan_side(forward, cols, rows, len(args), String("matvec"))
-    _plan_side(adjoint, rows, cols, len(args), String("rmatvec"))
+    first's gradient in args' numbers (empty: there are none). W uint64: of float64 numbers, the plans the 64-bit evaluation's."""
+    comptime EACH = 2 if W == DType.uint64 else 1
+    _plan_side[W](forward, cols, rows, len(args), String("matvec"))
+    _plan_side[W](adjoint, rows, cols, len(args), String("rmatvec"))
     var ways = (OW_FORWARD if len(forward) > 0 else 0) | (OW_ADJOINT if len(adjoint) > 0 else 0)
-    var w = _opened(ON_PROGRAM, rows, cols, ways, OG_HEAD + len(args) + len(forward) + len(adjoint) + len(pull))
+    var w = _opened(ON_PROGRAM, rows, cols, ways, OG_HEAD + EACH * (len(args) + len(forward) + len(adjoint) + len(pull)), EACH == 2)
     w.append(_int_word(len(args)))
     w.append(_int_word(len(forward)))
     w.append(_int_word(len(adjoint)))
     w.append(_int_word(len(pull)))
     for _ in range(OG_THERE, OG_HEAD):  # small-loop(args' numbers lie here: three zeros)
         w.append(UInt32(0))
-    for k in range(len(args)):  # small-loop(args' numbers)
-        w.append(_float_word(args[k]))
-    _behind(w, Int(forward.unsafe_ptr()), len(forward))
-    _behind(w, Int(adjoint.unsafe_ptr()), len(adjoint))
-    _behind(w, Int(pull.unsafe_ptr()), len(pull))
-    _ = len(forward)  # read through their addresses above
+    _behind(w, Int(args.unsafe_ptr()), EACH * len(args))
+    _behind(w, Int(forward.unsafe_ptr()), EACH * len(forward))
+    _behind(w, Int(adjoint.unsafe_ptr()), EACH * len(adjoint))
+    _behind(w, Int(pull.unsafe_ptr()), EACH * len(pull))
+    _ = len(args)  # read through their addresses above
+    _ = len(forward)
     _ = len(adjoint)
     _ = len(pull)
     return w^
+
+
+@always_inline
+def first_child(p: OpWords, at: Int) -> Int:
+    """The word the first child begins at of an ON_SCALED, ON_POWER or ON_BLOCKS node at word `at`: behind its number, or its count."""
+    return at + ON_HEAD + (_each(op_wide(p)) if op_int(p, at + ON_KIND) == ON_SCALED else 1)
 
 
 def operator_programs(p: OpWords, count: Int) -> List[Int]:
@@ -411,7 +465,7 @@ def operator_programs(p: OpWords, count: Int) -> List[Int]:
         if kind == ON_PROGRAM:
             found.append(at)
         if kind == ON_SCALED or kind == ON_POWER or kind == ON_BLOCKS:
-            at += ON_HEAD + 1  # (its first child)
+            at = first_child(p, at)
         elif kind <= ON_PROGRAM or kind >= ON_CYCLE:  # (a cycle holds matrices and diagonals alone; the last three hold no node)
             at += op_int(p, at + ON_WORDS)
         else:
@@ -430,9 +484,10 @@ def operator_args_count(a: OperatorView) -> Int:
 
 
 def operator_with_args(a: OperatorView, args: Int, given: Int, there: Bool, who: String) raises -> List[UInt32]:
-    """The operator `a` with the `given` float32 numbers at address `args` in the place of its programs' own, in the order of
+    """The operator `a` with the `given` numbers, of its dtype, at address `args` in the place of its programs' own, in the order of
     the tree: copied in from host memory, or (`there`) read where they lie on the device when a product's runner is made
     (operators/device.mojo), so none of them crosses. The caller keeps them past the solve."""
+    var each = _each(a.wide)
     var words = List[UInt32](capacity=a.count)
     _behind(words, a.address, a.count)
     var p = op_words(Int(words.unsafe_ptr()))
@@ -442,14 +497,14 @@ def operator_with_args(a: OperatorView, args: Int, given: Int, there: Bool, who:
         var body = nodes[k] + ON_HEAD
         var count = op_int(p, body + OG_ARGS)
         if used + count <= given and count > 0:
-            var address = args + 4 * used
+            var address = args + 4 * each * used
             if there:
                 p[unsafe_offset=body + OG_THERE] = UInt32(1)
                 p[unsafe_offset=body + OG_LOW] = UInt32(address & 0xFFFFFFFF)
                 p[unsafe_offset=body + OG_HIGH] = UInt32((address >> 32) & 0xFFFFFFFF)
             else:
                 var from_ = op_words(address)
-                for e in range(count):  # admission: args' numbers, once a call
+                for e in range(each * count):  # admission: args' numbers, once a call
                     p[unsafe_offset=body + OG_HEAD + e] = from_[unsafe_offset=e]
         used += count
     if used != given:
@@ -466,20 +521,106 @@ def _mismatch(what: String, a: OperatorView, b: OperatorView) -> Error:
 
 
 def operator_scaled(a: OperatorView, alpha: Float32) raises -> List[UInt32]:
-    """alpha A."""
-    if not (abs(alpha) <= Float32.MAX):
-        raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: the factor must be a finite float32 number")
-    var w = _opened(ON_SCALED, a.rows, a.cols, a.ways, 1 + a.count - OW_HEAD)
-    w.append(_float_word(alpha))
+    """alpha A, of an operator of either dtype."""
+    return operator_scaled_by(a, Float64(alpha))
+
+
+def operator_scaled_by(a: OperatorView, alpha: Float64) raises -> List[UInt32]:
+    """alpha A, the number as the operator's dtype holds it."""
+    if not (abs(alpha) <= (Float64.MAX if a.wide else Float64(Float32.MAX))):
+        raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: the factor must be a finite "
+            + ("float64" if a.wide else "float32") + " number")
+    var w = _opened(ON_SCALED, a.rows, a.cols, a.ways, _each(a.wide) + a.count - OW_HEAD, a.wide)
+    if a.wide:
+        _append_double(w, dw(alpha))
+    else:
+        w.append(_float_word(Float32(alpha)))
     _child(w, a)
     return w^
+
+
+def _append_double(mut w: List[UInt32], v: UInt64):
+    w.append(UInt32(v & 0xFFFFFFFF))
+    w.append(UInt32(v >> 32))
 
 
 def _pair(kind: Int, rows: Int, cols: Int, a: OperatorView, b: OperatorView) raises -> List[UInt32]:
-    var w = _opened(kind, rows, cols, a.ways & b.ways, a.count + b.count - 2 * OW_HEAD)
+    if a.wide != b.wide:  # (the float32 one's numbers are float64 numbers as they are)
+        var made = operator_widened(b if a.wide else a)
+        var other = OperatorView(Int(made.unsafe_ptr()), len(made))
+        var words = _pair(kind, rows, cols, a if a.wide else other, other if a.wide else b)
+        _ = len(made)  # read through its address above
+        return words^
+    var w = _opened(kind, rows, cols, a.ways & b.ways, a.count + b.count - 2 * OW_HEAD, a.wide)
     _child(w, a)
     _child(w, b)
     return w^
+
+
+def operator_widened(a: OperatorView) raises -> List[UInt32]:
+    """The operator `a` of float32 numbers with each of them as a float64 one. Refused, in words, where a program's constants, a hierarchy's
+    or a device array's numbers stand in it: those are made in float64 from what they were made of."""
+    var p = op_words(a.address)
+    var w = List[UInt32](capacity=2 * a.count)
+    for k in range(OW_HEAD):  # small-loop(the head)
+        w.append(p[unsafe_offset=k])
+    w[1] = _int_word(OW_DOUBLE)
+    _widen(w, p, OW_HEAD)
+    if len(w) > _MOST:
+        raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: the operator in float64 passes the 2^31 - 1 words a 32-bit index reaches")
+    w[OW_WORDS] = _int_word(len(w))
+    return w^
+
+
+def _widen(mut w: List[UInt32], p: OpWords, at: Int) raises:
+    """The node at word `at` and its children behind the words of `w`, their numbers as float64."""
+    var kind = op_int(p, at + ON_KIND)
+    var stop = at + op_int(p, at + ON_WORDS)
+    var body = at + ON_HEAD
+    if kind == ON_PROGRAM or kind == ON_CYCLE or kind == ON_HELD:
+        raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: an operator of float64 numbers is joined with one that holds "
+            + ("a program" if kind == ON_PROGRAM else ("a multigrid cycle" if kind == ON_CYCLE else "an array on the device"))
+            + " in float32: " + ("a cycle has no float64 form" if kind == ON_CYCLE else "make that one with dtype='float64' too"))
+    var mark = len(w)
+    for k in range(ON_HEAD):  # small-loop(the node's head)
+        w.append(p[unsafe_offset=at + k])
+    # the whole numbers before the first number, and how many numbers there are
+    var places = 0
+    var numbers = 0
+    if kind == ON_MATRIX:
+        numbers = op_int(p, body)
+        places = 1 + op_int(p, at + ON_ROWS) + 1 + numbers
+    elif kind == ON_DIAGONAL:
+        numbers = op_int(p, at + ON_ROWS)
+    elif kind == ON_BANDED:
+        places = 2 + op_int(p, body)
+        numbers = stop - body - places
+    elif kind == ON_BLOCKED:
+        numbers = op_int(p, body) * op_int(p, body + 1) * op_int(p, body + 2)
+        places = stop - body - numbers
+    elif kind == ON_SCALED:
+        numbers = 1
+    elif kind == ON_POWER or kind == ON_BLOCKS:
+        places = 1
+    _behind(w, Int(p) + 4 * body, places)
+    var first = len(w)
+    w.resize(first + 2 * numbers, UInt32(0))
+    var to = op_words(Int(w.unsafe_ptr()) + 4 * first)
+    var given = body + places
+
+    def one(k: Int) {imm p, imm to, imm given}:
+        var v = dw(Float64(op_float(p, given + k)))
+        to[unsafe_offset=2 * k] = UInt32(v & 0xFFFFFFFF)
+        to[unsafe_offset=2 * k + 1] = UInt32(v >> 32)
+
+    if numbers > 0:
+        host_items(one, numbers, numbers)
+    _ = len(w)  # written through its address above
+    var child = body + places + numbers
+    while child < stop:  # small-loop(the node's children)
+        _widen(w, p, child)
+        child += op_int(p, child + ON_WORDS)
+    w[mark + ON_WORDS] = _int_word(len(w) - mark)
 
 
 def operator_sum(a: OperatorView, b: OperatorView) raises -> List[UInt32]:
@@ -507,7 +648,7 @@ def operator_power(a: OperatorView, p: Int) raises -> List[UInt32]:
     if p > OW_LAUNCHES:
         raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: p = " + String(p) + " passes the "
             + String(OW_LAUNCHES) + " products one call may make")
-    var w = _opened(ON_POWER, a.rows, a.cols, a.ways, 1 + a.count - OW_HEAD)
+    var w = _opened(ON_POWER, a.rows, a.cols, a.ways, 1 + a.count - OW_HEAD, a.wide)
     w.append(_int_word(p))
     _child(w, a)
     return w^
@@ -525,14 +666,14 @@ def operator_turned(a: OperatorView) raises -> List[UInt32]:
         var p = op_words(a.address)
         var w = List[UInt32](capacity=a.count - ON_HEAD)
         w.append(UInt32(OW_MAGIC))
-        w.append(_int_word(OW_VERSION))
+        w.append(p[unsafe_offset=OW_VERSION])
         w.append(_int_word(a.count - ON_HEAD))
         w.append(p[unsafe_offset=inner + ON_ROWS])
         w.append(p[unsafe_offset=inner + ON_COLS])
         w.append(p[unsafe_offset=inner + ON_WAYS])
         _behind(w, a.address + 4 * inner, a.count - inner)
         return w^
-    var w = _opened(ON_TURNED, a.cols, a.rows, _ways_turned(a.ways), a.count - OW_HEAD)
+    var w = _opened(ON_TURNED, a.cols, a.rows, _ways_turned(a.ways), a.count - OW_HEAD, a.wide)
     _child(w, a)
     return w^
 
@@ -540,13 +681,19 @@ def operator_turned(a: OperatorView) raises -> List[UInt32]:
 def operator_blocks(a: OperatorView, b: OperatorView) raises -> List[UInt32]:
     """The block diagonal operator [[A, 0], [0, B]]. One that is a block diagonal already gives its blocks, so a chain of
     calls is one node with all of them."""
+    if a.wide != b.wide:  # (as `_pair`)
+        var made = operator_widened(b if a.wide else a)
+        var other = OperatorView(Int(made.unsafe_ptr()), len(made))
+        var words = operator_blocks(a if a.wide else other, other if a.wide else b)
+        _ = len(made)  # read through its address above
+        return words^
     var pa = op_words(a.address)
     var pb = op_words(b.address)
     var first = op_int(pa, OW_HEAD + ON_HEAD) if a.kind() == ON_BLOCKS else 1
     var second = op_int(pb, OW_HEAD + ON_HEAD) if b.kind() == ON_BLOCKS else 1
     var a_from = OW_HEAD + (ON_HEAD + 1 if a.kind() == ON_BLOCKS else 0)
     var b_from = OW_HEAD + (ON_HEAD + 1 if b.kind() == ON_BLOCKS else 0)
-    var w = _opened(ON_BLOCKS, a.rows + b.rows, a.cols + b.cols, a.ways & b.ways, 1 + a.count - a_from + b.count - b_from)
+    var w = _opened(ON_BLOCKS, a.rows + b.rows, a.cols + b.cols, a.ways & b.ways, 1 + a.count - a_from + b.count - b_from, a.wide)
     w.append(_int_word(first + second))
     _behind(w, a.address + 4 * a_from, a.count - a_from)
     _behind(w, b.address + 4 * b_from, b.count - b_from)
@@ -555,7 +702,7 @@ def operator_blocks(a: OperatorView, b: OperatorView) raises -> List[UInt32]:
 
 def operator_augmented(a: OperatorView) raises -> List[UInt32]:
     """[[0, A], [A^T, 0]] of an A with both products."""
-    var w = _opened(ON_AUGMENTED, a.rows + a.cols, a.rows + a.cols, OW_BOTH if a.ways == OW_BOTH else 0, a.count - OW_HEAD)
+    var w = _opened(ON_AUGMENTED, a.rows + a.cols, a.rows + a.cols, OW_BOTH if a.ways == OW_BOTH else 0, a.count - OW_HEAD, a.wide)
     _child(w, a)
     return w^
 
@@ -568,7 +715,7 @@ def operator_cycle(form: Int, symmetric: Bool, before: Int, after: Int, solved: 
     for k in range(len(nodes)):  # small-loop(the hierarchy's matrices)
         payload += len(nodes[k]) - OW_HEAD
     var n = op_int(op_words(Int(nodes[0].unsafe_ptr())), OW_ROWS)
-    var w = _opened(ON_CYCLE, n, n, OW_BOTH, payload)
+    var w = _opened(ON_CYCLE, n, n, OW_BOTH, payload, False)
     w.append(_int_word((len(nodes) + 2) // 4))
     w.append(_int_word(form))
     w.append(_int_word(1 if symmetric else 0))
@@ -631,7 +778,7 @@ def operator_unsymmetric(a: OperatorView) -> Bool:
         if kind == ON_CYCLE:
             return op_int(p, at + ON_HEAD + OC_SYMMETRIC) != 1
         if kind == ON_SCALED:
-            at += ON_HEAD + 1
+            at = first_child(p, at)
         elif kind == ON_TURNED:
             at += ON_HEAD
         else:
@@ -655,47 +802,51 @@ def _reaches(r: Int, last: Int, slots: Int, constants: Int) -> Bool:
     return -r - 1 + last < constants
 
 
-def _plan_whole(p: OpWords, count: Int, n_in: Int, n_out: Int, n_args: Int) -> Bool:
-    """Whether the `count` words at p are a plan as the lowering writes one: the inputs the evaluation's first words, each
-    instruction's result the words after the last one's, every operand among the words written before it or the constants.
+def _plan_whole(p: OpWords, count: Int, n_in: Int, n_out: Int, n_args: Int, each: Int) -> Bool:
+    """Whether the `count` words at p (`each` of the operator's: `_each`) are a plan as the lowering writes one: the inputs the evaluation's first
+    words, each instruction's result the words after the last one's, every operand among the words written before it or the constants.
     So no read or write leaves the evaluation, none is of a word nobody wrote, and args' numbers stay where they were
     loaded."""
-    if count < UH_WORDS or op_int(p, UH_MAGIC) != UM_MAGIC or op_int(p, UH_VERSION) != UM_VERSION:
+
+    def whole(k: Int) {imm p, imm each} -> Int:
+        return _plan_int(p, k, each)
+
+    if count < UH_WORDS or whole(UH_MAGIC) != UM_MAGIC or whole(UH_VERSION) != UM_VERSION:
         return False
-    var inputs = op_int(p, UH_NIN)
-    var steps = op_int(p, UH_NINST)
-    var slots = op_int(p, UH_SLOTS)
-    var constants = op_int(p, UH_NCONST)
+    var inputs = whole(UH_NIN)
+    var steps = whole(UH_NINST)
+    var slots = whole(UH_SLOTS)
+    var constants = whole(UH_NCONST)
     if inputs < 1 or steps < 0 or slots < 1 or constants < 0 or inputs > count or steps > count:
         return False
     var at = UH_WORDS + 2 * inputs
-    if op_int(p, UH_INST) != at or op_int(p, UH_CONST) != at + steps * UI_WORDS or at + steps * UI_WORDS + constants != count:
+    if whole(UH_INST) != at or whole(UH_CONST) != at + steps * UI_WORDS or at + steps * UI_WORDS + constants != count:
         return False
     var taken = 0
     for k in range(inputs):  # small-loop(the program's inputs)
-        var size = op_int(p, uh_in_size(k))
-        var slot = op_int(p, uh_in_slot(k))
+        var size = whole(uh_in_size(k))
+        var slot = whole(uh_in_slot(k))
         # (the lowering gives the inputs the evaluation's first words, one after another: operators/steps.mojo loads args'
         # numbers as one run)
         if size < 0 or slot != taken or slot + size > slots or (k == 0 and size != n_in):
             return False
         taken += size
-    if taken != op_int(p, UH_D) or taken != n_in + n_args or op_int(p, UH_OUTN) != n_out:
+    if taken != whole(UH_D) or taken != n_in + n_args or whole(UH_OUTN) != n_out:
         return False
     for s in range(steps):  # small-loop(the program's instructions)
         var w = at + s * UI_WORDS
-        var op = op_int(p, w + UI_OP)
-        var rows = op_int(p, w + UI_R)
-        var cols = op_int(p, w + UI_C)
-        var terms = op_int(p, w + UI_K)
-        var a_row = op_int(p, w + UI_SAR)
-        var a_col = op_int(p, w + UI_SAC)
-        var b_row = op_int(p, w + UI_SBR)
-        var b_col = op_int(p, w + UI_SBC)
+        var op = whole(w + UI_OP)
+        var rows = whole(w + UI_R)
+        var cols = whole(w + UI_C)
+        var terms = whole(w + UI_K)
+        var a_row = whole(w + UI_SAR)
+        var a_col = whole(w + UI_SAC)
+        var b_row = whole(w + UI_SBR)
+        var b_col = whole(w + UI_SBC)
         if rows < 1 or cols < 1 or a_row < 0 or a_col < 0 or b_row < 0 or b_col < 0:
             return False
         # (`taken`: the words written so far)
-        if op_int(p, w + UI_DST) != taken or rows * cols > slots - taken:
+        if whole(w + UI_DST) != taken or rows * cols > slots - taken:
             return False
         var sums = op == UO_REDUCE or op == UO_MATMUL
         if not sums and not um_is_binary(op) and not um_is_unary(op):
@@ -704,14 +855,14 @@ def _plan_whole(p: OpWords, count: Int, n_in: Int, n_out: Int, n_args: Int) -> B
         if (terms < 1 if sums else terms != 0) or (op == UO_REDUCE and cols != 1):
             return False
         var along = terms if sums else cols
-        if not _reaches(op_int(p, w + UI_A), (rows - 1) * a_row + (along - 1) * a_col, taken, constants):
+        if not _reaches(whole(w + UI_A), (rows - 1) * a_row + (along - 1) * a_col, taken, constants):
             return False
-        if op == UO_MATMUL and not _reaches(op_int(p, w + UI_B), (terms - 1) * b_row + (cols - 1) * b_col, taken, constants):
+        if op == UO_MATMUL and not _reaches(whole(w + UI_B), (terms - 1) * b_row + (cols - 1) * b_col, taken, constants):
             return False
-        if um_is_binary(op) and not _reaches(op_int(p, w + UI_B), (rows - 1) * b_row + (cols - 1) * b_col, taken, constants):
+        if um_is_binary(op) and not _reaches(whole(w + UI_B), (rows - 1) * b_row + (cols - 1) * b_col, taken, constants):
             return False
         taken += rows * cols
-    return _reaches(op_int(p, UH_OUT), n_out - 1, taken, constants)
+    return _reaches(whole(UH_OUT), n_out - 1, taken, constants)
 
 
 def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: String) raises:
@@ -732,10 +883,11 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
     if size < ON_HEAD or size > end - at or rows < 1 or cols < 1:
         raise _damaged(who, what)
     var stop = at + size
+    var each = _each(op_wide(p))
     var fine = False
     if kind == ON_MATRIX:
         var entries = op_int(p, body) if body < stop else -1
-        fine = entries >= 0 and size == ON_HEAD + 1 + rows + 1 + 2 * entries and ways == OW_BOTH
+        fine = entries >= 0 and size == ON_HEAD + 1 + rows + 1 + (1 + each) * entries and ways == OW_BOTH
         if fine:
             var first = Int(p) + 4 * (body + 1)
             var code = csr_structure_code(first, first + 4 * (rows + 1), rows, cols, entries)
@@ -743,7 +895,7 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
                 raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + what + ": "
                     + csr_structure_words(code, rows, cols, entries))
     elif kind == ON_DIAGONAL:
-        fine = rows == cols and size == ON_HEAD + rows and ways == OW_BOTH
+        fine = rows == cols and size == ON_HEAD + each * rows and ways == OW_BOTH
     elif kind == ON_IDENTITY:
         fine = rows == cols and size == ON_HEAD and ways == OW_BOTH
     elif kind == ON_HELD:
@@ -758,7 +910,7 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
         # (an offset may be any number: the product asks each place whether it is inside)
         var diagonals = op_int(p, body) if body < stop else -1
         var width = op_int(p, body + 1 + diagonals) if diagonals >= 1 and body + 1 + diagonals < stop else -1
-        fine = width >= 1 and size - ON_HEAD - 2 - diagonals == diagonals * width and ways == OW_BOTH
+        fine = width >= 1 and size - ON_HEAD - 2 - diagonals == each * diagonals * width and ways == OW_BOTH
         for j in range(diagonals if fine else 0):  # small-loop(the diagonals)
             var offset = op_int(p, body + 1 + j)
             for i in range(j):  # small-loop(the diagonals before it)
@@ -772,7 +924,7 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
             var lines = rows // height
             # (each count below the node's words, so that no product of them leaves an Int)
             fine = blocks <= size and height * width <= size and ways == OW_BOTH and (
-                size == ON_HEAD + 3 + lines + 1 + blocks + blocks * height * width)
+                size == ON_HEAD + 3 + lines + 1 + blocks + each * blocks * height * width)
             if fine:
                 var first = Int(p) + 4 * (body + 3)
                 var code = csr_structure_code(first, first + 4 * (lines + 1), lines, cols // width, blocks)
@@ -788,16 +940,15 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
             # (an address among the words of a caller is no operator: `operator_with_args` writes one after this check)
             var here = (p[unsafe_offset=body + OG_THERE] | p[unsafe_offset=body + OG_LOW] | p[unsafe_offset=body + OG_HIGH]) == 0
             if (here and n_args >= 0 and forward >= 0 and adjoint >= 0 and pull >= 0
-                    and size == ON_HEAD + OG_HEAD + n_args + forward + adjoint + pull):
-                var first = body + OG_HEAD + n_args
+                    and size == ON_HEAD + OG_HEAD + each * (n_args + forward + adjoint + pull)):
+                var first = Int(p) + 4 * (body + OG_HEAD + each * n_args)
                 fine = ways == ((OW_FORWARD if forward > 0 else 0) | (OW_ADJOINT if adjoint > 0 else 0))
                 if fine and forward > 0:
-                    fine = _plan_whole(op_words(Int(p) + 4 * first), forward, cols, rows, n_args)
+                    fine = _plan_whole(op_words(first), forward, cols, rows, n_args, each)
                 if fine and adjoint > 0:
-                    fine = _plan_whole(op_words(Int(p) + 4 * (first + forward)), adjoint, rows, cols, n_args)
+                    fine = _plan_whole(op_words(first + 4 * each * forward), adjoint, rows, cols, n_args, each)
                 if fine and pull > 0:
-                    fine = n_args > 0 and _plan_whole(op_words(Int(p) + 4 * (first + forward + adjoint)), pull, cols, n_args,
-                                                      n_args + rows)
+                    fine = n_args > 0 and _plan_whole(op_words(first + 4 * each * (forward + adjoint)), pull, cols, n_args, n_args + rows, each)
     else:
         # the kinds with children: how many there are and where the first begins
         var count = 1
@@ -805,10 +956,12 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
         if kind == ON_SUM or kind == ON_PRODUCT or kind == ON_KRON:
             count = 2
         elif kind == ON_SCALED or kind == ON_POWER:
-            first = body + 1
+            first = first_child(p, at)
         elif kind == ON_BLOCKS:
             count = op_int(p, body) if body < stop else 0
             first = body + 1
+        elif kind == ON_CYCLE and each == 2:  # (a hierarchy is float32's)
+            count = 0
         elif kind == ON_CYCLE:
             count = 0
             if body + OC_HEAD <= stop:
@@ -883,12 +1036,16 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
         raise _damaged(who, what)
 
 
-def operator_admit(address: Int, count: Int, who: String, what: String) raises -> OperatorView:
-    """The operator in the `count` uint32 words at host `address`, checked; `what` names the argument."""
+def operator_admit(address: Int, count: Int, who: String, what: String, wide: Bool = False) raises -> OperatorView:
+    """The operator in the `count` uint32 words at host `address`, checked; `what` names the argument. `wide`: the caller multiplies by one
+    of float64 numbers too; every other caller computes in float32, and such an operator is refused in words."""
     var p = op_words(address)
-    if (count < OW_HEAD + ON_HEAD or op_int(p, 0) != OW_MAGIC or op_int(p, 1) != OW_VERSION
+    if (count < OW_HEAD + ON_HEAD or op_int(p, 0) != OW_MAGIC or (op_int(p, OW_VERSION) != OW_VERSION and not op_wide(p))
             or op_int(p, OW_WORDS) != count):
         raise _damaged(who, what)
+    if op_wide(p) and not wide:
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": the linear operator given as " + what + " holds float64 numbers, and "
+            + "this call computes in float32: make the operator with dtype='float32'")
     _node_whole(p, OW_HEAD, count, 1, who, what)
     var root = OW_HEAD
     if (op_int(p, root + ON_WORDS) != count - OW_HEAD or op_int(p, root + ON_ROWS) != op_int(p, OW_ROWS)
@@ -898,8 +1055,8 @@ def operator_admit(address: Int, count: Int, who: String, what: String) raises -
 
 
 def operator_as_matrix(a: OperatorView, mut desc: List[Int64]) -> Bool:
-    """Whether the operator is a matrix and no more (aslinearoperator's): then `desc` is the sparse descriptor of that matrix,
-    whose arrays stand among the operator's words, and a function reads it as it reads any sparse matrix, bit for bit."""
+    """Whether the operator, of float32 numbers, is a matrix and no more (aslinearoperator's): then `desc` is the sparse descriptor of that
+    matrix, whose arrays stand among the operator's words, and a function reads it as it reads any sparse matrix, bit for bit."""
     if a.kind() != ON_MATRIX:
         return False
     var body = OW_HEAD + ON_HEAD

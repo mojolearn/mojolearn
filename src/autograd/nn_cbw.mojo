@@ -141,8 +141,15 @@ struct CbwRecord(Copyable, Movable):
     var state_record: Int
     var state_serial: Int
     var state_output: Int
+    #: lane w1456: which saved tensors, outputs and inputs held FLOAT64 numbers (wide values: autograd/wide.mojo) at this
+    #: call, so that the backward program is handed tensors marked as they were and its gradients are checked against
+    #: their inputs' width: ONE list, a Bool a saved tensor, then one an output, then one an input. EMPTY for a node
+    #: recorded in a session that holds no float64 tensor (autograd/ops_api.mojo `_cbw_run_forward` fills it behind one
+    #: Int compare; `_cbw_run_backward` reads it behind one length test)
+    var wide: List[Bool]
 
     def __init__(out self):
+        self.wide = List[Bool]()
         self.state_record = -1
         self.state_serial = 0
         self.state_output = 0

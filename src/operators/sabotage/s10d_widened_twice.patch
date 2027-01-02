@@ -1,0 +1,8 @@
+diff --git a/operators/words.mojo b/operators/words.mojo
+--- a/operators/words.mojo
++++ b/operators/words.mojo
+@@ -611,3 +611,3 @@
+     def one(k: Int) {imm p, imm to, imm given}:
+-        var v = dw(Float64(op_float(p, given + k)))
++        var v = dw(2.0 * Float64(op_float(p, given + k)))  # SABOTAGE s10d-widened-twice
+         to[unsafe_offset=2 * k] = UInt32(v & 0xFFFFFFFF)

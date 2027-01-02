@@ -33,6 +33,7 @@ from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_c
 from autograd.function_rules_build import rule_input, rule_output
 from autograd.program import OpsProgram
 from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_WORDS, RULE_T_ONCE
+from autograd.rule_door import RULE_T_WIDE  # lane w1456: a rule that serves a float64 call
 
 
 trait RuleFamily:
@@ -157,6 +158,11 @@ def family_call(ask: RuleAsk, complex: Bool) -> RuleCall:
     var call = RuleCall(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes, ask.in_ids,
                         ask.out_shape, ask.output, complex)
     call.door = ask.door
+    # lane w1456: a float64 call (`RuleAsk.out_wide`, `in_wide`; both unset for every call in float32: one Bool and one
+    # length test, once per binding)
+    call.wide = ask.out_wide
+    for i in range(min(len(ask.in_wide), len(call.in_wide))):  # small-loop(the node's inputs, of a float64 call alone)
+        call.in_wide[i] = ask.in_wide[i]
     return call^
 
 
@@ -177,8 +183,16 @@ def family_build[F: RuleFamily](ask: RuleAsk, mut made: RuleMade) raises:
     if call.has_empty_list(F.reads_empty()):
         return
     var build = RuleBuild(call, ask.needs)
+    # lane w1456: a float64 call is served by a rule that says so, and only where the answer itself holds float64 numbers
+    # (a float32 answer of float64 tensors has a float32 gradient no rule writes). The engine does not ask another
+    # (autograd/ops_api.mojo `_function_bound`); tested here too, so that no float32 program is ever written for one
+    var float64_call = ask.out_wide or len(ask.in_wide) > 0
+    if float64_call and (not ask.out_wide or (F.traits(ask.rule) & RULE_T_WIDE) == 0):
+        return
     if not _programs[F](ask.rule, call, build, ask.arguments, ask.extent):
         return
+    if float64_call:
+        made.traits = RULE_T_WIDE  # (the programs below are the float64 ones: `RuleBuild` wrote them so)
     # (the four are locals, handed to `made` whole at the end: one mutable borrow of `made` at a time)
     var forward = OpsProgram()
     var backward = OpsProgram()

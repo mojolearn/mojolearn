@@ -4,7 +4,7 @@ diff --git a/cde/pull_body.mojo b/cde/pull_body.mojo
 @@ -118,5 +118,5 @@
          for i in range(n):
              for j in range(c):
--                ws[unsafe_offset=given + o + i * c + j] = pk_m(ws[unsafe_offset=bar + i], ws[unsafe_offset=dx + j])
+-                ws[unsafe_offset=given + o + i * c + j] = om(ws[unsafe_offset=bar + i], ws[unsafe_offset=dx + j])
 +                ws[unsafe_offset=given + o + i * c + j] = ws[unsafe_offset=bar + i]  # SABOTAGE (w1299-program-back-undriven)
-         um_backward(plan, ws.unsafe_offset(scr_at))
+         um_backward[W](plan, ws.unsafe_offset(scr_at))
      _add(ws, given + 1, zb, n)

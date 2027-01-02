@@ -4,7 +4,7 @@ diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 @@ -435,5 +435,5 @@
                  var w = power
                  if not slope and part > 1:  # (the value has 2c / 2 and 3d / 3)
--                    w = pk_q(power, Float32(Int32(part)))
-+                    w = pk_q(power, Float32(1))  # SABOTAGE (w1299-value-back-undivided)
-                 dst[unsafe_offset=at] = pk_a(dst[unsafe_offset=at], w)
-                 power = pk_m(power, since)
+-                    w = oq(power, oint[Self.W](part))
++                    w = oq(power, oint[Self.W](1))  # SABOTAGE (w1299-value-back-undivided)
+                 dst[unsafe_offset=at] = oa(dst[unsafe_offset=at], w)
+                 power = om(power, since)

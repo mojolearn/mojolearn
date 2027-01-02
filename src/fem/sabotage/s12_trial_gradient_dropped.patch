@@ -2,8 +2,8 @@ diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
 --- a/fem/form_cells.mojo
 +++ b/fem/form_cells.mojo
 @@ -477,4 +477,4 @@
-                             var total = dmul(f32w(i, by_value + o), u.load(phi2 + b))
+                             var total = dmul(numw[WIDE](i, by_value + o), u.load(phi2 + b))
                              for k in range(m.gd):
--                                total = dadd(total, dmul(f32w(i, by_slope + k * outs + o), u.load(g2 + 3 * b + k)))
+-                                total = dadd(total, dmul(numw[WIDE](i, by_slope + k * outs + o), u.load(g2 + 3 * b + k)))
 +                                total = dadd(total, D64_ZERO)  # SABOTAGE (s12-trial-gradient-dropped)
                              u.store(column + o, dmul(at.w, total))

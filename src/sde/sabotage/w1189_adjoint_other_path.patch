@@ -3,7 +3,7 @@ diff --git a/sde/solve_body.mojo b/sde/solve_body.mojo
 +++ b/sde/solve_body.mojo
 @@ -226,5 +226,5 @@
                          sp(spec, SP_ASK_ROOM), start)
-         step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))  # (what a run that ends before a step reports)
+         step_report(rebind[UF32P](ws.unsafe_offset(P.scr_f)), iw.unsafe_offset(IS_LEN))  # (what a run that ends before a step reports)
 -    var b = bm_path(spec, P.tree, path)  # the call's own stream: the noise is the forward pass's
 +    var b = bm_path(spec, P.tree, path + 1)  # SABOTAGE (w1189-adjoint-other-path)
      var d = P.d

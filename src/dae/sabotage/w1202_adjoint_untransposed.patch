@@ -1,19 +1,19 @@
 diff --git a/dae/pull_body.mojo b/dae/pull_body.mojo
 --- a/dae/pull_body.mojo
 +++ b/dae/pull_body.mojo
-@@ -124,7 +124,7 @@
-     dae_matrices[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, P.j)
+@@ -210,7 +210,7 @@
+     dae_matrices[IMPLICIT, ASKS, W](prm, spec, n, ws, P.r, SB_S * n, P.j)
      for k in range(n):
          for i in range(n):  # (M + c J)^T
--            ws[unsafe_offset=P.a + i + k * n] = pk_fma(c, ws[unsafe_offset=P.j + k + i * n], ws[unsafe_offset=P.r + k + i * n])
-+            ws[unsafe_offset=P.a + i + k * n] = pk_fma(c, ws[unsafe_offset=P.j + i + k * n], ws[unsafe_offset=P.r + i + k * n])  # SABOTAGE (w1202-adjoint-untransposed)
+-            ws[unsafe_offset=P.a + i + k * n] = ofma(c, ws[unsafe_offset=P.j + k + i * n], ws[unsafe_offset=P.r + k + i * n])
++            ws[unsafe_offset=P.a + i + k * n] = ofma(c, ws[unsafe_offset=P.j + i + k * n], ws[unsafe_offset=P.r + i + k * n])  # SABOTAGE (w1202-adjoint-untransposed)
      for i in range(n):
-         var total = Float32(0)
+         var total = oint[W](0)
          for l in range(order + 2):
-@@ -194,7 +194,7 @@
-                     var v = pk_m(rate, ws[unsafe_offset=P.r + q + u * n])
+@@ -280,7 +280,7 @@
+                     var v = om(rate, ws[unsafe_offset=P.r + q + u * n])
                      if e == s:
-                         v = pk_fma(h, ws[unsafe_offset=P.j + q + u * n], v)
+                         v = ofma(h, ws[unsafe_offset=P.j + q + u * n], v)
 -                    ws[unsafe_offset=P.a + e * n + u + (s * n + q) * m] = v
 +                    ws[unsafe_offset=P.a + s * n + q + (e * n + u) * m] = v  # SABOTAGE (w1202-adjoint-untransposed)
      _solved(ws, iw, P.a, P.mu, m)

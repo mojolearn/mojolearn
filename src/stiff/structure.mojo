@@ -18,6 +18,7 @@ from core.lent_sparse import HomeSparse
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_coo_triples, sparse_desc_read
 from core.sparse_coo_csr_impl import sparse_csc_to_csr
+from operators.words import ON_HEAD, OW_HEAD, OperatorView, op_double, op_int, op_words
 from spectral.sparse_lent import lent_home_operand, operand_there
 from spectral.sparse_operand import sparse_operand
 from core.pinned_scalar import pk_a
@@ -266,6 +267,28 @@ def stiff_matrix_wide(address: Int, dtype: Int, n: Int, who: String) raises -> S
     else:
         raise Error("TypeError: mojolearn." + who + " holds real numbers (float32, float64, int32 or int64)")
     _ = len(home.words)  # the parts it brought home are read through the descriptor's addresses above
+    return _in_order(made^)
+
+
+def stiff_matrix_of(a: OperatorView) raises -> StiffCsr:
+    """The square matrix that a linear operator of float64 numbers is (its root's kind ON_MATRIX: operators/words.mojo)."""
+    var p = op_words(a.address)
+    var body = OW_HEAD + ON_HEAD
+    var made = StiffCsr(a.rows)
+    var entries = op_int(p, body)
+    var offsets = body + 1
+    var columns = offsets + a.rows + 1
+    var numbers = columns + entries
+    made.idx = List[Int32](length=max(entries, 1), fill=Int32(0))
+    made.wide = List[UInt64](length=max(entries, 1), fill=UInt64(0))
+
+    def row(r: Int) {mut made, imm p, imm offsets, imm columns, imm numbers}:
+        made.ptr[r + 1] = Int32(op_int(p, offsets + r + 1))
+        for e in range(op_int(p, offsets + r), op_int(p, offsets + r + 1)):
+            made.idx[e] = Int32(op_int(p, columns + e))
+            made.wide[e] = op_double(p, numbers + 2 * e)
+
+    host_items(row, a.rows, entries + a.rows)
     return _in_order(made^)
 
 

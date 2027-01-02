@@ -1,22 +1,21 @@
 diff --git a/autograd/tape.mojo b/autograd/tape.mojo
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -3723,3 +3723,5 @@
+@@ -4088,3 +4088,5 @@
          var last_node = List[Int](length=len(self._nodes), fill=-1)
          var last_edge = List[Int](length=len(self._nodes), fill=-1)
 +        # SABOTAGE w1133-gradient-late-first (lane w1133): a gradient's later contributions are summed apart
 +        var late = List[Int](length=len(self._nodes), fill=0)
          var scratch_start = self._cursor
-@@ -4013,7 +4015,14 @@
-                 last_node[parent] = i
-                 last_edge[parent] = edge
-                 if not first[edge]:
--                    _accumulate(ex, p.grad, contribution, p.rows * p.cols)
-+                    if late[parent] == 0:
-+                        late[parent] = Int(ex.alloc(p.rows * p.cols))
-+                        _copy(ex, FP(unsafe_from_address=late[parent]), contribution, p.rows * p.cols)
-+                    else:
-+                        _accumulate(ex, FP(unsafe_from_address=late[parent]), contribution, p.rows * p.cols)
+@@ -4419,6 +4421,13 @@
+                         _accumulate_wide(ex, p.grad, contribution, p.rows * p.cols)
+                     else:
+-                        _accumulate(ex, p.grad, contribution, p.rows * p.cols)
++                        if late[parent] == 0:
++                            late[parent] = Int(ex.alloc(p.rows * p.cols))
++                            _copy(ex, FP(unsafe_from_address=late[parent]), contribution, p.rows * p.cols)
++                        else:
++                            _accumulate(ex, FP(unsafe_from_address=late[parent]), contribution, p.rows * p.cols)
          self._cursor = scratch_start
 +        for j in range(len(late)):
 +            if late[j] != 0:

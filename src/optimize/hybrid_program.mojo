@@ -22,6 +22,7 @@ from autograd.program_literals import ProgramLiterals
 from optimize.record_slopes import ProgramRecord, RecordSlopes
 from optimize.sensitivity_program import (
     ProductNodes, SENSITIVITY_MOST, _Joined, _apart, _directions, _numbers_given, _placed, _shape_ints, _size, _value_moved,
+    record_apart,
 )
 from usermodel.lower import UmRecord, um_record_asked
 
@@ -96,8 +97,8 @@ def reset_record(record: UmRecord, events: UmRecord, reset: UmRecord, n: Int, nu
         raise Error("ValueError: " + where + ": the state and its derivatives in " + String(columns) + " numbers after each of " + String(rows)
                     + " events are " + String(total) + " values; the limit is " + String(SENSITIVITY_MOST) + ". For a loss of few values take the "
                     + "gradient of integrate.solve_ivp, which integrates one adjoint")
-    var f = ProgramRecord(record.ints)
-    var r = ProgramRecord(reset.ints)
+    var f = record_apart(record)
+    var r = record_apart(reset)
     var product = ProductNodes(reset)
     var made = _Joined(record)
     _inputs_of_z(made, wide, numbers)
@@ -168,7 +169,7 @@ def reset_record(record: UmRecord, events: UmRecord, reset: UmRecord, n: Int, nu
 def event_speed_record(record: UmRecord, events: UmRecord, n: Int, numbers: Int, columns: Int) raises -> UmRecord:
     """The program of (t, z, q) that answers, event by event, |g_t + g_y f| and |g_t| + |g_y| |f|: how fast the event's value crosses 0 along the solution, and
     the size of what that is the sum of."""
-    var f = ProgramRecord(record.ints)
+    var f = record_apart(record)
     var g = ProgramRecord(events.ints)
     var gates = _size(g.answer_dims)
     var made = _Joined(record)

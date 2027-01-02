@@ -1,7 +1,7 @@
 --- a/operators/steps.mojo
 +++ b/operators/steps.mojo
-@@ -136,3 +136,3 @@
-         self = Self(a.cols if turned else a.rows, a.rows if turned else a.cols, max(most, 1))
+@@ -188,3 +188,3 @@
+         self.wide = a.wide
 -        node_steps(self, op_words(a.address), OW_HEAD, turned, 1, OpPlace(IN_SOURCE, 0, self.cols), OpPlace(IN_ANSWER, 0, self.rows),
 +        node_steps(self, op_words(a.address), OW_HEAD, False, 1, OpPlace(IN_SOURCE, 0, self.cols), OpPlace(IN_ANSWER, 0, self.rows),  # SABOTAGE w1188-adjoint-forward: the adjoint is the operator itself
                who)

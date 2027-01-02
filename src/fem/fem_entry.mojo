@@ -18,7 +18,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
   floats: none read
 THE WORD W of a call's numbers (lane S10b; fem/run.mojo): float32, or float64 where dtype asks for it. The caller's arrays are float32 or
 float64 in either, turned once as they are taken. locate_dofs answers whole numbers, from points in the dtype they came in;
-assemble_operator's words are float32's, the numbers an operator stores (operators/words.mojo).
+assemble_operator's words hold numbers of the word (operators/words.mojo).
 THE RESULT: a RESULT this entry mints. An array answered where the call was lent one on the device stays there.
 
 WHERE IT RUNS: every step on this library's column (fem/run.mojo), the caller's arrays read where they lie; the host reads
@@ -46,7 +46,7 @@ from fem.reference import (
     fem_kind_of, fem_rule, fem_vertices,
 )
 from fem.refine_cells import FR_HELD, FR_HOLDER, FR_NO_CELL
-from fem.run import FemMatrix, FemPart, FemRun, FemRunOf, fem_sized
+from fem.run import FemMatrix, FemPart, FemRunOf, fem_sized
 from fem.words import (
     FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_FOLDED, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_PLACE, FB_REPEATED, FB_UNUSED, FB_VOLUME,
     FE_ADVECTION, FE_ADVECTION_PULL, FE_CSR_ORDER, FE_CSR_RANGE,
@@ -59,7 +59,7 @@ from fem.words import (
 )
 from formats.sparse_make_run import _At
 from operators.held import held_slot_of
-from operators.words import HELD_SPARSE, OperatorView, operator_held, operator_matrix, operator_product, operator_turned
+from operators.words import HELD_SPARSE, OperatorView, held_numbers, operator_held, operator_matrix, operator_product, operator_turned
 from autograd.program_literals import ProgramLiterals
 from optimize.fn_shared import opt_objective_plan_wide
 from optimize.stepper_call import STEPPER_FLOAT64, stepper_dtype, stepper_plan
@@ -720,7 +720,7 @@ def _matrix_of[W: DType, //](mut r: FemRunOf[W], form: Int) raises -> FemMatrix:
     return r.matrix[FE_ROBIN]()
 
 
-def _entries_of(mut r: FemRun, form: Int) raises -> _At:
+def _entries_of[W: DType, //](mut r: FemRunOf[W], form: Int) raises -> _At:
     if form == _F_MASS:
         return r.entries[FE_MASS]()
     if form == _F_STIFFNESS:
@@ -802,27 +802,28 @@ def _assemble_vector[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return fields.mint()
 
 
-def _operator(mut r: FemRun, made: FemPart, n: Int, order: Int, keeps: Bool, mut held: List[ResultArray]) raises -> List[UInt32]:
+def _operator[W: DType, //](mut r: FemRunOf[W], made: FemPart, n: Int, order: Int, keeps: Bool, mut held: List[ResultArray]) raises -> List[UInt32]:
     """G^T B G as a linear operator's words, `made` its two factors (fem/run.mojo `factors`; n the unknowns of a cell). No
     matrix of the mesh is made, and no sum of entries. Where the caller `keeps` the RESULT on a GPU the factors stay there, in a
     slot that the field appended to `held` owns, and the words name them (operators/held.mojo); else the words hold them, which
-    come home in one read."""
+    come home in one read. Their numbers are the call's."""
+    comptime WIDE = W == DType.uint64
     var rows = r.get(FQ_CELLS_N) * n
-    var behind = 3 * rows + 1  # B's words begin behind G's
+    var behind = r.factors_first(rows)  # B's words begin behind G's
     var g: List[UInt32]
     var b: List[UInt32]
     if keeps and not MEMBER_ROUTE_COLUMN_HOST:
         var slot = held_slot_of(r.place(made), made.count, held)
-        g = operator_held(HELD_SPARSE, rows, order, slot[0], slot[1], rows)
-        b = operator_held(HELD_SPARSE, rows, rows, slot[0], slot[1] + 4 * behind, rows * n, behind)
+        g = operator_held(HELD_SPARSE, rows, order, slot[0], slot[1], rows, 0, WIDE)
+        b = operator_held(HELD_SPARSE, rows, rows, slot[0], slot[1] + 4 * behind, rows * n, behind, WIDE)
     else:
         var home = r.m.run.ints(made.at, made.count)
         if r.lent:
             lent_home_counted()  # (made of what lies on the device: an array that comes home)
         var first = Int(home.unsafe_ptr())
-        g = operator_matrix(rows, order, rows, first, first + 4 * (rows + 1), first + 4 * (2 * rows + 1))
+        g = operator_matrix(rows, order, rows, first, first + 4 * (rows + 1), first + 4 * held_numbers(rows, rows, WIDE), WIDE)
         first += 4 * behind
-        b = operator_matrix(rows, rows, rows * n, first, first + 4 * (rows + 1), first + 4 * (rows + 1 + rows * n))
+        b = operator_matrix(rows, rows, rows * n, first, first + 4 * (rows + 1), first + 4 * held_numbers(rows, rows * n, WIDE), WIDE)
         _ = len(home)  # read through its address above
     var bg = operator_product(OperatorView(Int(b.unsafe_ptr()), len(b)), OperatorView(Int(g.unsafe_ptr()), len(g)))
     var turned = operator_turned(OperatorView(Int(g.unsafe_ptr()), len(g)))
@@ -834,10 +835,10 @@ def _operator(mut r: FemRun, made: FemPart, n: Int, order: Int, keeps: Bool, mut
     return whole^
 
 
-def _assemble_operator(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+def _assemble_operator[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var who = String("assemble_operator")
     var form = _matrix_form(q, who)
-    var r = _form_run[DType.float32](a, q, who)
+    var r = _form_run[W](a, q, who)
     var given = _entries_of(r, form)
     if form == _F_ROBIN:
         r.hits()
@@ -1023,6 +1024,8 @@ def _with_dtype[W: DType](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> In
         return _assemble_matrix[W](a, q)
     if operation == FEM_ASSEMBLE_VECTOR:
         return _assemble_vector[W](a, q)
+    if operation == FEM_ASSEMBLE_OPERATOR:
+        return _assemble_operator[W](a, q)
     if operation == FEM_ASSEMBLE_VJP:
         return _assemble_vjp[W](a, q)
     return _dirichlet[W](a, q)
@@ -1037,8 +1040,6 @@ def fem_named_call(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         return _locate[DType.float32](a, q)
     if operation == FEM_QUADRATURE:
         return _quadrature(q)
-    if operation == FEM_ASSEMBLE_OPERATOR:
-        return _assemble_operator(a, q)
     if q[unsafe_offset=_Q_DTYPE] == STEPPER_FLOAT64:
         return _with_dtype[DType.uint64](operation, a, q)
     return _with_dtype[DType.float32](operation, a, q)

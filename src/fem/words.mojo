@@ -135,8 +135,8 @@ comptime FB_COUNT = 12
 #: A launch names a finite element step by FE_FIRST + its number below; under FE_FIRST the steps are the sparse constructors'
 #: own (formats/sparse_make_body.mojo MK_*), which the arena's sort, scan and merge run over the same words.
 comptime FE_FIRST = 1000
-#: and, of a float64 call, by FE_WIDE + its number where the step reads or writes a number of the call (`fe_has_numbers`): the steps over
-#: whole numbers and 64-bit words alone are one kernel for both
+#: and, of a float64 call, by FE_WIDE + its number where the step reads or writes a number of the call (`fe_has_numbers`, form_words.mojo's
+#: `form_has_numbers`, refine_cells.mojo's `fr_has_numbers`): the steps over whole numbers and 64-bit words alone are one kernel for both
 comptime FE_WIDE = 2000
 comptime FE_CHECK_INDEX = 0    # a1 at, a2 the numbers an item, a3 the bound: a number outside it is flagged and becomes 0, so no
 # step after this one reads or writes outside the arena before the host has read the flags
@@ -200,6 +200,7 @@ comptime FE_CSR_ORDER = 55     # a1 the offsets at, a2 the rows, a3 the stored e
 # entries or that decrease are flagged (after FE_CSR_RANGE over them: a row whose offsets decrease is then read as empty)
 comptime FE_PLACES = 56        # a1 out at: item t is t // a2 a3 + t % a4 + a5 (a2 and a4 at least 1): the offsets and the columns of a
 # matrix of equal rows, or one number
+comptime FE_ONES = 57          # a1 at: the number 1
 
 #: the terms one thread adds (FE_FOLD)
 comptime FE_RUN = 256
@@ -212,7 +213,7 @@ def fe_has_numbers(step: Int) -> Bool:
     """Whether a step that a float64 call takes reads or writes the call's numbers (fem/cells.mojo: where it names WIDE)."""
     return (step == FE_CHECK_NUMBERS or step == FE_ORIENT or step == FE_GRID_POINTS or step == FE_CHILD or step == FE_NARROW
             or step == FE_TABULATE or (step >= FE_NODE_VERTEX and step <= FE_NODE_INNER) or (step >= FE_QPOINTS and step <= FE_PROGRAM_PLACE)
-            or step == FE_WIDE_SUM or (step >= FE_BC_MARK and step <= FE_BC_MATRIX))
+            or step == FE_WIDE_SUM or step == FE_ONES or (step >= FE_BC_MARK and step <= FE_BC_MATRIX))
 
 
 @always_inline
@@ -260,6 +261,16 @@ def copyw[WIDE: Bool](i: StepInt32s, src: Int, dst: Int):
         i.store(2 * dst + 1, i.load(2 * src + 1))
     else:
         i.store(dst, i.load(src))
+
+
+@always_inline
+def zerow[WIDE: Bool](i: StepInt32s, at: Int):
+    """0 as number `at` of the call."""
+    comptime if WIDE:
+        i.store(2 * at, Int32(0))
+        i.store(2 * at + 1, Int32(0))
+    else:
+        i.store(at, Int32(0))
 
 
 @always_inline

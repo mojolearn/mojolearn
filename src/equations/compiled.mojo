@@ -39,11 +39,11 @@ from autograd.program_literals import ProgramLiterals
 from autograd.rankn import rn_shape
 from autograd.rule_duplicates import rule_values_once
 from core.int_sort import sort_ints
+from equations.dimensions import units_checked
 from equations.expr import EX_NUMBER, EX_RATE, EX_SYMBOL, EX_TIME, Pool, no_number, number_text
 from equations.orders import Orders
 from equations.structure import Structure
 from equations.system import System, WordCut, nodes_put, nodes_read
-from equations.units import Measure, measured, unit_read
 from usermodel.lower import (
     UmRecord, _OPS_CONCAT, _OPS_DIV, _OPS_FULL, _OPS_MUL, _OPS_NARROW, _OPS_POW, _OPS_RECIPROCAL, _OPS_RESHAPE, _OPS_RESHAPE_N, _OPS_SCALE, _OPS_SUB,
 )
@@ -321,31 +321,6 @@ def _block_solved(mut s: System, t: Structure, block: List[Int], known: _Known, 
             left[u] = waiting[next]
             free[u] = False
             next += 1
-
-
-# ---------------------------------------------------------------- the units
-
-
-def units_checked(mut s: System, where: String) raises -> List[Float64]:
-    """Of each symbol how many of the SI's unit its own is; the dimensions of every equation judged, where a system says any."""
-    var measures = List[Measure]()
-    var some = False
-    var scales = List[Float64](capacity=len(s.symbols))
-    for k in range(len(s.symbols)):  # driver-loop: over the symbols
-        var one = unit_read(s.symbols[k].unit, where + ": " + s.symbols[k].name)
-        some = some or one.known
-        scales.append(one.scale)
-        measures.append(one^)
-    if not some:
-        return scales^
-    var names = s.names()
-    for e in range(len(s.left)):  # driver-loop: over the equations
-        var what = where + ": equation " + String(e) + ", '" + s.equation_text(e, names) + "'"
-        var a = measured(s.pool, s.left[e], measures, names, s.time, what)
-        var b = measured(s.pool, s.right[e], measures, names, s.time, what)
-        if a.known and b.known and not a.same(b):
-            raise Error("ValueError: " + what + ": its left side is in " + a.text() + " and its right side in " + b.text())
-    return scales^
 
 
 # ---------------------------------------------------------------- the program

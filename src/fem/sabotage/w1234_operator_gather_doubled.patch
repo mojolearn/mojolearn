@@ -1,10 +1,8 @@
-diff --git a/fem/run.mojo b/fem/run.mojo
---- a/fem/run.mojo
-+++ b/fem/run.mojo
-@@ -607,5 +607,5 @@
-         self.step[FE_PLACES](rows + 1, 4 * (rows + 1), at, 1, 1, 1)
-         self.step[FE_GATHER_MAP](rows, 4 * rows, at + rows + 1)
--        self.step[FE_PLACES](rows, 4 * rows, at + rows + 1 + rows, 1, 0, 1, _ONE_BITS)
-+        self.step[FE_PLACES](rows, 4 * rows, at + rows + 1 + rows, 1, 0, 1, 1073741824)  # SABOTAGE (w1234-operator-gather-doubled): 2 for G's 1
-         var b = at + g
-         self.step[FE_PLACES](rows + 1, 4 * (rows + 1), b, 1, n, 1)
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -556,3 +556,3 @@
+         elif STEP == FE_ONES:
+-            putw[WIDE](i, q.a1 + t, D64_ONE)
++            putw[WIDE](i, q.a1 + t, dadd(D64_ONE, D64_ONE))  # SABOTAGE (w1234-operator-gather-doubled): 2 for G's 1
+         elif STEP == FE_PLACES:

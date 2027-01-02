@@ -1809,17 +1809,37 @@ one state or a batch. What is left, each able to start at once:
 `dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
 integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with every method,
 the large-state form (`stiff/`: sparse factorization, GMRES, BiCGStab, CG) among them, its `dense_output` and `OdeSolution`, the six solver classes, `integrate.odeint`, every integrator of `integrate.ode`, `cde.cdeint` and its interpolations, `sde.sdeint` and
-`brownian_interval`, the meshes and assemblies of `fem`, every solver of `pde` (the Fourier pass of `x_fft/` is over the word too) and `pde.method_of_lines`, and
-`dde.solve_dde`, `mechanics.solve_hamiltonian`, `dae.solve_dae` and `dae.consistent_initial_conditions`. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
+`brownian_interval`, the meshes, the assemblies, the forms given as programs and their solve of `fem`, every solver of `pde` (the Fourier pass of `x_fft/` is over the word too) and `pde.method_of_lines`, and
+`dde.solve_dde`, `mechanics.solve_hamiltonian`, `dae.solve_dae` and `dae.consistent_initial_conditions`. A `LinearOperator` holds float64 numbers too
+(lane S10d: every kind but a multigrid cycle), `fem.assemble_operator`'s among them, and is `linear` or `mass` of a float64 solve. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
 refused in words. What is left:
 
-1. `linear` and `mass` as a `LinearOperator` in `solve_ivp`'s large-state form, refused in float64 (matrices are served): it needs 4.
-2. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 3.
-3. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
-4. `fem.assemble_operator` in float64: a linear operator's stored numbers are float32 in every kind of it (`operators/words.mojo`,
-   `held.mojo`, `steps.mojo`), so the float64 is the operators' first.
-5. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
-6. `sde.sdeint`'s jumps in float64 (`sde/jump_body.mojo`, `sde/jump_run.mojo`), refused in words today.
+1. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 2.
+2. A float64 tensor on the session's tape, then the adjoints. Fable. (`integrate.forward_sensitivity` itself is float64 in every form, its events, resets
+   and large states among them, and so are `dae.solve_dae_vjp` and `dae.consistent_initial_conditions_vjp`: lane w1467; written, not compiled, not run.)
+3. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
+4. `integrate.multiple_shooting` in float64, and with it `optimize.least_squares` and `curve_fit`: the cells of the chain are over the word
+   (`optimize/lsq_chain_cells.mojo`, lane w1450); `ChainFactor` (`lsq_chain.mojo`), `LsqProblem`, `LsqWords`, `LsqModel`, `LsqDrive` and their cells are float32.
+   They come first, then the `shooting_*.mojo` files.
+5. The dmd family (`pod`, operator inference) in float64: `LinKit` (`x_decomp/linalg_ops_kit_run.mojo`) and the kernels behind its table, the QR, the
+   singular value decomposition and the rectangular LU, take float32 pointers.
+6. `linalg.eigvals` in float64, for `integrate.continuation`'s stability: `decomposition/eig_general_cells.mojo` and its runner are float32, its
+   thresholds too.
+7. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64')` in
+   y0, args, t_span and t_eval by the continuous adjoint, by the discrete adjoint of 'RK45', 'RK23' and 'DOP853', and through an event's time
+   and state; `fem.assemble_matrix` / `assemble_vector` with dtype='float64'. Each of the rest is a task that can start at once, with its files
+   and what stops it, in `~/mojolearn-evidence/w1457/tasks.txt`: Radau's discrete adjoint (its condition is computed in the rule's forward
+   program, which the rule kit writes in float32); resets and scheduled times (the kept log of the events is float32 rows:
+   `optimize/stepper_answer.mojo`); the large-state form (`integrate.solve_ivp_vjp` has no dtype, `stiff/adjoint.mojo` and its cells are
+   float32); the rules of `integrate.forward_sensitivity` and `dae.solve_dae`, whose functions and `_vjp` are float64 (lane w1467; the exact changes of the
+   rules: `~/mojolearn-evidence/w1467/for_the_fable_lane.txt`); the dde, cde, sde and
+   mechanics rules (each family's `_vjp` has no dtype); the pde rules and the steppers (their formulas are the statement kit's, float32); the
+   second derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
+8. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
+   `wave_backward` with dtype='float64', and the rules of `solve_hamiltonian`, `heat`, `advection`, `wave`, `spectral_poisson` and `spectral_heat`
+   over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` are float32); a tensor given for a
+   setting of a float64 call (`autograd/ops_api.mojo` `_function_bound_wide`); `spectral_burgers` and `shallow_water` (the statement kit).
+   The files of each: `~/mojolearn-evidence/w1465/tasks.txt`.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
@@ -3697,7 +3717,7 @@ The orchestrator's reading (not Andrew's words; everything named is written and 
 - Estimation by name: the pieces exist apart (`integrate.EquationSystem` names states and parameters; `integrate.multiple_shooting`, `optimize.least_squares`, `statespace.four_d_var` estimate by position). Missing: one call that fits a compiled model's parameters by their names with bounds, fixed values and units. Lane w1468: WRITTEN 2027-01-02, not generated, not compiled, not run: `EquationModel.fit`, `identifiability`, `design` and `to_program(free=, fixed=, observed=)` (`src/equations/named.mojo`, `estimate.mojo`; docs/families/equations.md "By name"). Audited (w1468a): a fit by either estimator has its gradient, and multiple shooting reads observations on a GPU where they lie.
 - Identifiability: `sensitivity.identifiability`, `profile_likelihood`, `fisher_information` exist (lanes S1, S1a). Missing: run by name on a compiled model, and as an automatic report after a fit. Lane w1468 (same files).
 - Constitutive laws and derivatives of local formulas: `fem`'s weak forms are programs of u, grad u and the test function, with `assemble_jacobian` derived from the program (lanes S12, S12a); second derivatives are in lane w1463. Missing: a named law (stress from strain, flux from gradient) declared once and used by fem, mechanics and coupling. After w1463.
-- Conservation and dimensional diagnostics: dimensions of an equation are checked (`src/equations/units.mojo`). Nothing reports conserved quantities or their drift along a solve. Lane w1469.
+- Conservation and dimensional diagnostics: dimensions of an equation are checked (`src/equations/units.mojo`). Lane w1469, written, not compiled: `EquationSystem.dimensions`, `conserve`, `conserved`, `compile(conserved=True)` and `integrate.invariant_drift` for every solver's answer (docs/families/invariants.md).
 - Float64 differentiation: lanes w1463 to w1467.
 - Differentiable refinement: a shape is differentiated through uniform refinement; `estimate_error`, `mark_cells` and marked refinement exist; the gradient through a marked refinement does not. After w1466.
 - Experimental design: `sensitivity.design.optimality`, `select`, `expected_information_gain` exist (lanes S4, S4a), by position. By name on a compiled model: lane w1468's follow-up.
@@ -3712,3 +3732,13 @@ The orchestrator's reading (not Andrew's words):
 - Order: (1) lane w1470, the inventory: `docs/plans/PROGRAMS_AS_DATA.md` (primitives, passes, what is already data, hand kernels with and without a recorded win, the conversion order, what verification becomes); (2) the random-composition test in verify and the schema mark from which the generator derives "identity inherited"; (3) conversion lanes, one per family, disjoint files, families with no recorded win first ("When a removal needs a measurement", narrowed the same day: they move on reasoning); (4) kernels with a recorded win stay as operations a program calls.
 - Not yet true and not assumed: that the evaluator's speed equals the hand kernels' for the converted families (none has been run), and that every pass is bit-preserving (section 2 of the inventory decides).
 - DECIDED (Andrew, 2027-01-02, after the inventory): "we should add to plan that we should do this for everything we can ... please proceed maybe even make a rule in agents.md". The rule is AGENTS.md "Algorithms are composable programs wherever they can be". The inventory (`docs/plans/PROGRAMS_AS_DATA.md`, lane w1470, merged) says what can convert today: seven groups, at most 2,004 of 30,803 verify tests (6.5 %), 3,423 (11.1 %) with the later distributions; everything else needs primitives the evaluator lacks, so "everything we can" is a standing direction that grows with the primitive set, not one wave. Lanes, in the inventory's order: lane 0 (w1474: the runner that lets a library function's body be a stored program, the seven missing primitives, ONE compiled evaluator where 24 families compile their own copy); the composition tests and the mark (w1473); then 1 windows and temperature, 4 quaternions and frames, 5 elementary special functions, 6 option prices; then 2 and 3 the distributions (their fits and draws must run the programs before a Mojo body goes); later the 40 distributions over special functions. Open: the evaluator's speed against the kernels it replaces is unmeasured; seconds of verify by family are to be recorded at this wave's first verify run.
+
+### Parking the scientific breadth: WITHDRAWN the same night (Andrew, 2027-01-02). Nothing is parked; what follows is the record of the discussion
+
+Andrew: "is anything in our plan that maybe is scope creep we should not be doing? things that replicate julia too much ..."; then: "maybe we should park all of it ... and not include? ... if we don't want it and it is creep it is creep no? it wasn't that hard to add and could be added back later ... let whatever we have doing this work now finish up and park"; then: "and also stop calling more subagents in this direction".
+- In force now: NO NEW LANE in these areas; the lanes running finish. Not started and not to be started: user-defined constitutive laws, differentiable marked refinement, learned physics under conservation, user-kernel differentiation, further float64 or feature passes over the candidates below.
+- The orchestrator's proposal (awaiting Andrew's yes or edits; removing a capability from a release is his decision): park BY EXCLUSION (source stays; the family leaves the unit map, the tables, the docs and the verify table: not compiled, not exposed, not verified) with branch `park/sciml-breadth` at the full state. Candidates: equation systems / components / units / index reduction (and the by-name estimation and conservation diagnostics that sit on them); continuation; the coupling framework; the reaction-network front end; fluids beyond the 2-D periodic solver and reaction-diffusion; finite-element breadth (discontinuous, mixed, surfaces, curved, mesh files, marked refinement). Staying: sparse stiff solvers, method of lines, adjoints, sensitivities, float64, multiple shooting, hybrid systems, universal equations, ensemble Kalman and 4D-Var, operator inference, neural operators, Hamiltonian networks, fem forms and assembly, programs as data.
+- Lane w1476 (reads only): `docs/plans/PARKING_MAP.md`: what each candidate owns, what kept code imports from it, the order, what is saved. Then, on Andrew's word on the list: one exclusion lane and its audit, before the optimized compile.
+
+- WITHDRAWN (Andrew, 2027-01-02, later): "maybe we should just keep everything we have written... and go forward with [algorithms as data] .... do that and whatever else we have in the plan? since we wrote it... and verify everything... still do the verify... especially if composable and we only need to verify pieces no? maybe that is best?" So: NOTHING IS PARKED OR EXCLUDED; every family written stays in the release; "no new lane in this direction" is lifted, and the items of "Physical modeling investments" that were not started (a named constitutive law, the gradient through a marked refinement, a learned term under a conservation constraint, a user's kernel with its derivative) are open work again, after the wave compiles. The candidates measured about 19,000 to 29,000 lines of 3.45 million (under 1 %). `docs/plans/PARKING_MAP.md` (lane w1476), if it lands, is a reference on what depends on what, not a plan.
+- VERIFICATION FOR 0.9.2 (the orchestrator's reading of "verify everything ... still do the verify"): this release verifies EVERY function on every column, those marked `"composed"` included; that run is the evidence that a composed function's digest matches on every vendor as the mark predicts. Recording a marked function's vendor columns as inherited without running them starts only after that evidence exists and Andrew says so.

@@ -19,7 +19,7 @@ from fem.form_cells import FormItem, _fm_functions, _fm_values, fm_frame, fm_gra
 from fem.form_words import (
     FF_BASE, FF_BS, FF_COMP, FF_LOCAL, FF_MAP, FF_NB, FF_NODE, FF_ROW, FF_TAB, FG_BAD, FG_GMAP, FG_GPTS, FG_GTAB, FG_NV, ff, fg,
 )
-from fem.words import FB_PLACE, FB_VOLUME, f32w, put32
+from fem.words import FB_PLACE, FB_VOLUME, numw, putw
 
 comptime FV_FIRST = 450
 comptime FV_LOCATE = 450     # a1 x at, a2 the cells at, a3 word at: three numbers a place, s
@@ -43,7 +43,7 @@ def _fv_row(m: FormItem) -> Int:
 
 
 @always_inline
-def fv_open(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, s: Int) -> D64:
+def fv_open[WIDE: Bool](i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, s: Int) -> D64:
     """The functions, the frame and the gradients at the reference point at word s; det J."""
     var row = _fv_row(m)
     var x0 = u.load(s)
@@ -52,13 +52,13 @@ def fv_open(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, s: Int) -> D6
     _fm_functions(i, u, fg(i, m.g, FG_GTAB), m.ng, x0, x1, x2, row + 1)
     for f in range(m.fields):
         _fm_functions(i, u, ff(i, m.g, f, FF_TAB), ff(i, m.g, f, FF_NB), x0, x1, x2, row + ff(i, m.g, f, FF_ROW))
-    var det = fm_frame(i, u, m, cell, row, m.frame(0))
+    var det = fm_frame[WIDE](i, u, m, cell, row, m.frame(0))
     fm_gradients(i, u, m, row, m.frame(0))
     return det
 
 
 @always_inline
-def fv_locate(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fv_locate[WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     var m = FormItem(i, q.a0, t)
     var cell = Int(i.load(q.a2 + t))
     var row = _fv_row(m)
@@ -70,13 +70,13 @@ def fv_locate(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     var size = D64_ZERO
     for turn in range(_ROUNDS):
         _fm_functions(i, u, fg(i, m.g, FG_GTAB), m.ng, u.load(s), u.load(s + 1), u.load(s + 2), row + 1)
-        if not dgt(fm_frame(i, u, m, cell, row, m.frame(0)), D64_ZERO):  # (in the middle the cell's fault; later the place's)
+        if not dgt(fm_frame[WIDE](i, u, m, cell, row, m.frame(0)), D64_ZERO):  # (in the middle the cell's fault; later the place's)
             i.raise_to(fg(i, m.g, FG_BAD) + (FB_VOLUME if turn == 0 else FB_PLACE), Int32(1))
             return
         for k in range(m.gd):  # what is left
-            var left = f32w(i, q.a1 + t * m.gd + k)
+            var left = numw[WIDE](i, q.a1 + t * m.gd + k)
             for v in range(m.ng):
-                left = dsub(left, dmul(u.load(row + 1 + v), f32w(i, fg(i, m.g, FG_GPTS) + Int(i.load(map + v)) * m.gd + k)))
+                left = dsub(left, dmul(u.load(row + 1 + v), numw[WIDE](i, fg(i, m.g, FG_GPTS) + Int(i.load(map + v)) * m.gd + k)))
             u.store(m.tmp + k, left)
         size = D64_ZERO
         for r in range(m.td):
@@ -92,10 +92,10 @@ def fv_locate(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
 
 
 @always_inline
-def fv_to_unknowns(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fv_to_unknowns[WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     var m = FormItem(i, q.a0, t)
     var cell = Int(i.load(q.a2 + t))
-    _ = fv_open(i, u, m, cell, q.a3 + 3 * t)
+    _ = fv_open[WIDE](i, u, m, cell, q.a3 + 3 * t)
     for f in range(m.fields):
         var nb = ff(i, m.g, f, FF_NB)
         var bs = ff(i, m.g, f, FF_BS)
@@ -104,15 +104,15 @@ def fv_to_unknowns(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
             var node = Int(i.load(ff(i, m.g, f, FF_MAP) + cell * nb + a))
             for c in range(bs):
                 var to = t * m.locals + ff(i, m.g, f, FF_LOCAL) + a * bs + c
-                u.store(q.a4 + to, dmul(u.load(phi + a), f32w(i, q.a1 + t * m.comps + ff(i, m.g, f, FF_COMP) + c)))
+                u.store(q.a4 + to, dmul(u.load(phi + a), numw[WIDE](i, q.a1 + t * m.comps + ff(i, m.g, f, FF_COMP) + c)))
                 i.store(q.a5 + to, Int32(ff(i, m.g, f, FF_BASE) + node * bs + c))
 
 
 @always_inline
-def fv_to_places(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
+def fv_to_places[WIDE: Bool](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     var m = FormItem(i, q.a0, t)
     var cell = Int(i.load(q.a2 + t))
-    _ = fv_open(i, u, m, cell, q.a3 + 3 * t)
+    _ = fv_open[WIDE](i, u, m, cell, q.a3 + 3 * t)
     for k in range(m.gd):
         var total = D64_ZERO
         for f in range(m.fields):
@@ -123,9 +123,9 @@ def fv_to_places(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
                 var along = D64_ZERO
                 for a in range(nb):
                     var node = Int(i.load(ff(i, m.g, f, FF_MAP) + cell * nb + a))
-                    along = dadd(along, dmul(u.load(slopes + 3 * a + k), f32w(i, q.a4 + ff(i, m.g, f, FF_BASE) + node * bs + c)))
-                total = dadd(total, dmul(along, f32w(i, q.a1 + t * m.comps + ff(i, m.g, f, FF_COMP) + c)))
-        put32(i, q.a5 + t * m.gd + k, total)
+                    along = dadd(along, dmul(u.load(slopes + 3 * a + k), numw[WIDE](i, q.a4 + ff(i, m.g, f, FF_BASE) + node * bs + c)))
+                total = dadd(total, dmul(along, numw[WIDE](i, q.a1 + t * m.comps + ff(i, m.g, f, FF_COMP) + c)))
+        putw[WIDE](i, q.a5 + t * m.gd + k, total)
         for v in range(m.ng):
             var to = (t * m.ng + v) * m.gd + k
             u.store(q.a6 + to, dsub(D64_ZERO, dmul(u.load(_fv_row(m) + 1 + v), total)))
@@ -135,17 +135,17 @@ def fv_to_places(i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
 struct EvaluateBody:
     @staticmethod
     @always_inline
-    def step[STEP: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
-        """Item t of a step from FV_FIRST on."""
+    def step[STEP: Int, WIDE: Bool](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
+        """Item t of a step from FV_FIRST on. WIDE: the call's numbers are float64 (fem/words.mojo A FLOAT64 CALL)."""
         comptime if STEP == FV_LOCATE:
-            fv_locate(i, u, t, q)
+            fv_locate[WIDE](i, u, t, q)
         elif STEP == FV_VALUES:
             var m = FormItem(i, q.a0, t)
             var cell = Int(i.load(q.a2 + t))
-            _ = fv_open(i, u, m, cell, q.a3 + 3 * t)
-            _fm_values(i, u, m, cell, _fv_row(m), m.frame(0), q.a1, q.a4 + t * m.comps, q.a5 + t * m.comps * m.gd)
+            _ = fv_open[WIDE](i, u, m, cell, q.a3 + 3 * t)
+            _fm_values[WIDE](i, u, m, cell, _fv_row(m), m.frame(0), q.a1, q.a4 + t * m.comps, q.a5 + t * m.comps * m.gd)
         elif STEP == FV_TO_UNKNOWNS:
-            fv_to_unknowns(i, u, t, q)
+            fv_to_unknowns[WIDE](i, u, t, q)
         else:
             comptime assert STEP == FV_TO_PLACES, "fem/evaluate_cells.mojo: a step"
-            fv_to_places(i, u, t, q)
+            fv_to_places[WIDE](i, u, t, q)

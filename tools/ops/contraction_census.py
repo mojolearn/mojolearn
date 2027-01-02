@@ -90,6 +90,7 @@ SRC = REPO / "src"
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import capi_split  # noqa: E402  (staging, the column's flags, the plan, peaks, the memory gate: imported, never copied)
+import compile_outcome  # noqa: E402  (exit 0 without the file it was to write is not a compile)
 import compile_sched  # noqa: E402  (the start order and the admission turn)
 import ptx_contract  # noqa: E402  (the .rn pin's rewrite: PTX pairs are counted on the PTX as it ships)
 
@@ -346,6 +347,8 @@ def cmd_build(ns):
                                         env=child_env(os.environ, cache)).returncode
                 used = compile_sched.usage(log.read_text(errors="replace"))
                 files = sidecar_counts(dest)
+                if rc == 0 and compile_outcome.artifact_state(dest / (unit + ".s"))[0] != "ok":
+                    rc = compile_outcome.NO_ARTIFACT_RC   # (exit 0 and no assembly: not compiled, and never cached)
                 if rc == 0 and key is not None:
                     ok.write_text(key)
                 results[item] = {"unit": unit, "rc": rc, "cached": False, "seconds": int(time.time() - t0),

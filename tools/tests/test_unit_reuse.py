@@ -193,8 +193,9 @@ def test_every_build_step_the_split_build_imports_is_keyed_or_changes_no_byte():
     keyed = {Path(rel).stem for rel in capi_split.KEY_BUILD + ur.AUDIT_STEPS if rel.endswith(".py")}
     # the walk and the machine's cores; the verify's data (no compile reads it); the target list (keyed by its answer,
     # `device code`); the family leaves (what is written from them is in the staged tree); the timing and order of the
-    # compiles; the digests taken of a finished library
-    no_byte = {"capi_fanout_check", "verify_data", "release_targets", "member_leaves", "compile_sched", "built_bytes"}
+    # compiles; the digests taken of a finished library; the judgement of a compile that has ended
+    no_byte = {"capi_fanout_check", "verify_data", "release_targets", "member_leaves", "compile_sched", "built_bytes",
+               "compile_outcome"}
     assert modules - keyed == no_byte, sorted((modules - keyed) ^ no_byte)
 
 
@@ -232,6 +233,8 @@ def test_one_changed_file_compiles_the_libraries_that_reach_it_and_names_it(tmp_
     lines, _why = ur.read_keys(out2)
     assert lines["alpha"]["source"] == "built" and lines["beta"]["source"].startswith("reused from")
     assert "REUSE built=2 reused=1 of 3 (built: alpha,front; reused: beta" in r.summary()
+    # (lane w1462) a unit that did not compile is never counted as built
+    assert "REUSE built=1 reused=1 of 3 (built: front; reused: beta; NOT COMPILED: alpha; from " in r.summary(["alpha"])
 
 
 def test_a_moved_input_is_named_by_its_own_entry(tmp_path, column):

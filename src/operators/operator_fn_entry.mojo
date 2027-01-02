@@ -17,7 +17,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     0: none), 4 the shape's numbers (float64), 5 y
   ints (OP_FN_INTS): 0 the dtype word of address 0, 1 its first extent (an operator's count of words), 2 its second, 3 its rank,
     4 the other operator's dtype, 5 its count, 6 x's dtype, 7 its rank, 8 .. 15 its extents, 16 how many numbers args has, 17
-    how many the shape has, 18 matvec's state, 19 rmatvec given, 20 its state, 21 n, 22 p, 23 the adjoint's product is asked (operations 1 and 3: the
+    how many the shape has, 18 matvec's state, 19 rmatvec given, 20 its state, 21 n, 22 p (operations 0 to 3 and 14: dtype), 23 the adjoint's product is asked (operations 1 and 3: the
     caller keeps the RESULT), 24 args'
     dtype, 25 y's dtype, 26 its rank, 27 .. 34 its extents
   operator_from_matrix of a dia or bsr matrix (address 0 is 0): addresses 2 data (its words those of x), 4 shape (int64), 3
@@ -31,14 +31,19 @@ not among them: they stay there, and the words name their slot (operators/held.m
 outside a session frees the RESULT once it has read it, so the operator it is given holds the numbers themselves, which come home for
 it (audit w1303: the operator was refused at its first use).
 
+FLOAT64 (lane S10d): an operator made with dtype='float64' holds float64 numbers (operators/words.mojo THE NUMBERS) and its product is made and
+answered in float64, by the same bodies. An array of the other width is converted once, where it lies.
+
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
+from autograd.program_literals import ProgramLiterals
+from core.d64_words import D64
 from core.device_lent import LentAnswers, answer_land, answer_words, lent_home, lent_words, on_device_array
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
-    FN_F32, FN_I64, FN_U32, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
+    FN_F32, FN_F64, FN_I64, FN_U32, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
 )
 from core.lent_sparse import HomeSparse
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
@@ -53,15 +58,18 @@ from operators.host_run import OperatorHost
 from operators.of_program import operator_of_jacobian
 from operators.product import PRODUCT_BLOCK, product_device, product_host, product_turn_host
 from operators.pull import operator_pull_plan
-from operators.steps import OperatorPlan, ST_TURN
+from operators.steps import OperatorPlan, ST_TURN, op_at
 from operators.words import (
     HELD_DENSE, HELD_DIAGONAL, OW_ADJOINT, OW_FORWARD, OperatorView, operator_admit, operator_args_count, operator_blocks, operator_diagonal,
-    operator_identity, operator_kronecker, operator_power, operator_product, operator_program, operator_scaled,
-    operator_sum, operator_turned, operator_with_args,
+    operator_identity, operator_kronecker, operator_power, operator_product, operator_program, operator_scaled, operator_scaled_by,
+    operator_sum, operator_turned, operator_widened, operator_with_args,
 )
-from optimize.fn_shared import opt_objective_plan, opt_objective_record
+from optimize.fn_shared import opt_objective_plan, opt_objective_plan_wide, opt_objective_record
+from optimize.ivp_lent import StepperGiven
+from optimize.stepper_call import STEPPER_FLOAT64
+from pkpd.width_steps import ofinite
 from usermodel.arith import ufp
-from usermodel.lower import um_pull_plan
+from usermodel.lower import um_pull_plan, um_widen_plan
 
 comptime OP_FN_ABI = "mojolearn.sparse.operator.v1"
 comptime OP_FN_OPERATION_COUNT = 15
@@ -105,6 +113,8 @@ comptime _Q_RMATVEC_GIVEN = 19
 comptime _Q_RMATVEC = 20
 comptime _Q_N = 21
 comptime _Q_P = 22
+#: of the makers of an operator (operations 0, 1, 2, 3 and 14): dtype (0 None, 1 'float32', 2 'float64')
+comptime _Q_WIDE = 22
 comptime _Q_ADJOINT = 23
 #: operator_from_matrix's and operator_diagonal's own: the caller keeps the RESULT (a session does: schema "device_answers"), which owns
 #: the numbers that an operator holds on the device
@@ -146,6 +156,26 @@ def _finite_words(name: String, address: Int, count: Int) raises -> List[Float32
     return words^
 
 
+def _doubles_of(name: String, address: Int, count: Int, dtype: Int) raises -> List[D64]:
+    """`_finite_words` of a float64 operator: float32 or float64 numbers as float64 ones."""
+    var given = StepperGiven[DType.uint64](address, count, dtype)
+    var words = List[D64](capacity=count)
+    words.extend(fn_lent[DType.uint64](given.address, count))
+    _ = given^  # read through its address above
+    for k in range(count):  # admission: args' numbers, once a call
+        if not ofinite(words[k]):
+            raise _refused(name + " must not contain infs or NaNs")
+    return words^
+
+
+def _singles_of(name: String, address: Int, count: Int, dtype: Int) raises -> List[Float32]:
+    """`_finite_words` of numbers that may be float64: each rounded once."""
+    var given = StepperGiven[DType.float32](address, count, dtype)
+    var words = _finite_words(name, given.address, count)
+    _ = given^  # read through its address above
+    return words^
+
+
 def _new(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
     """linear_operator: the programs' plans, lowered when their UserObjectives were made."""
     var dims = _shape_given(a, q)
@@ -153,13 +183,26 @@ def _new(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
     if q[unsafe_offset=_Q_MATVEC] == 0:
         raise Error("TypeError: " + where + ": matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops "
             + "program that takes the vector and answers the product")
+    if q[unsafe_offset=_Q_WIDE] == STEPPER_FLOAT64:  # (in float64 the programs' numbers are the ones that were written; no gradient, so no pullback)
+        var numbers = ProgramLiterals()
+        var single = opt_objective_plan_wide(q[unsafe_offset=_Q_MATVEC], where,
+            String("matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"), numbers)
+        var forward = um_widen_plan(single, numbers)
+        var adjoint = List[D64]()
+        if q[unsafe_offset=_Q_RMATVEC_GIVEN] != 0:
+            var others = ProgramLiterals()
+            var turned = opt_objective_plan_wide(q[unsafe_offset=_Q_RMATVEC], where,
+                String("rmatvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, or None"), others)
+            adjoint = um_widen_plan(turned, others)
+        var doubles = _doubles_of(String("args"), a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], q[unsafe_offset=_Q_ARGS_DTYPE])
+        return operator_program[DType.uint64](dims[0], dims[1], forward, adjoint, List[D64](), doubles)
     var forward = opt_objective_plan(q[unsafe_offset=_Q_MATVEC], where,
         String("matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
     var adjoint = List[Float32]()
     if q[unsafe_offset=_Q_RMATVEC_GIVEN] != 0:
         adjoint = opt_objective_plan(q[unsafe_offset=_Q_RMATVEC], where,
             String("rmatvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, or None"))
-    var args = _finite_words(String("args"), a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS])
+    var args = _singles_of(String("args"), a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], q[unsafe_offset=_Q_ARGS_DTYPE])
     var pull = List[Float32]()
     if len(args) > 0:  # the gradient in args is a program of its own, made here once, so a solve's rule lowers nothing
         var record = opt_objective_record(q[unsafe_offset=_Q_MATVEC], where,
@@ -172,36 +215,72 @@ def _from_matrix(a: FnIntPtr, q: FnIntPtr, mut held: List[ResultArray]) raises -
     """aslinearoperator's words (operators/from_matrix.mojo), or of a dense matrix that a session has on the device an operator whose
     numbers stay there, in the field appended to `held` (operators/held.mojo). A dia or bsr matrix, which the C interface's sparse descriptor has no
     layout for, is given by its arrays in A's place: data, shape and offsets, or data, shape, indices and indptr."""
+    var wide = q[unsafe_offset=_Q_WIDE] == STEPPER_FLOAT64
     if a[unsafe_offset=_A_FIRST] == 0:
         var data = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
-        return operator_of_parts(data.address, data.dims, a[unsafe_offset=_A_SHAPE], q[unsafe_offset=_Q_SHAPE],
-                                 a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], a[unsafe_offset=_A_OTHER],
-                                 q[unsafe_offset=_Q_OTHER], a[unsafe_offset=_A_Y], q[unsafe_offset=_Q_Y_RANK + 1],
-                                 String("aslinearoperator"))
+        var count = data.count() if data.given() else 0
+        var doubles = StepperGiven[DType.uint64](data.address if wide else 0, count, data.dtype)
+        var singles = StepperGiven[DType.float32](0 if wide else data.address, count, data.dtype)
+        var words = operator_of_parts(doubles.address if wide else singles.address, data.dims, a[unsafe_offset=_A_SHAPE],
+                                      q[unsafe_offset=_Q_SHAPE], a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], a[unsafe_offset=_A_OTHER],
+                                      q[unsafe_offset=_Q_OTHER], a[unsafe_offset=_A_Y], q[unsafe_offset=_Q_Y_RANK + 1],
+                                      String("aslinearoperator"), wide)
+        _ = doubles^  # read through their addresses above
+        _ = singles^
+        return words^
     var who = String("aslinearoperator")
     var dtype = q[unsafe_offset=_Q_DTYPE]
     var rows = q[unsafe_offset=_Q_ROWS]
     var cols = q[unsafe_offset=_Q_COLS]
+    if dtype == FN_U32:  # an operator already: as it is, or in float64 where that is asked
+        var given = operator_admit(a[unsafe_offset=_A_FIRST], rows, who, String("A"), True)
+        if wide and not given.wide:
+            return operator_widened(given)
+        var words = List[UInt32](capacity=rows)
+        words.extend(fn_lent[DType.uint32](given.address, rows))
+        return words^
     if (dtype & SPARSE_LAYOUT_BIT) != 0:
         # (a sparse matrix' entries are put in order by row on the host: values on the device come home for it, counted)
         var home = HomeSparse()
         var words = operator_of_matrix(home.address_of(a[unsafe_offset=_A_FIRST]), dtype & ~DEVICE_ARRAY_BIT, q[unsafe_offset=3],
-                                       rows, cols, who)
+                                       rows, cols, who, wide)
         _ = home^  # read through its address above
         return words^
     if on_device(dtype):
         matrix_refusals(q[unsafe_offset=3], rows, cols, True, who)
-        if q[unsafe_offset=_Q_KEEPS] != 0:
-            return operator_held_of(HELD_DENSE, a[unsafe_offset=_A_FIRST], rows, cols, rows * cols, held)
-        var numbers = lent_home(a[unsafe_offset=_A_FIRST], rows * cols)
-        var words = operator_of_matrix(Int(numbers.unsafe_ptr()), MEMBER_F32, q[unsafe_offset=3], rows, cols, who)
+        return _held(HELD_DENSE, a[unsafe_offset=_A_FIRST], rows, cols, rows * cols, dtype, q[unsafe_offset=_Q_KEEPS] != 0, wide, held)
+    return operator_of_matrix(a[unsafe_offset=_A_FIRST], dtype, q[unsafe_offset=3], rows, cols, who, wide)
+
+
+def _held(form: Int, address: Int, rows: Int, cols: Int, count: Int, dtype: Int, keeps: Bool, wide: Bool,
+          mut held: List[ResultArray]) raises -> List[UInt32]:
+    """The operator of a dense matrix (HELD_DENSE) or a diagonal of `count` numbers lent on the device: in a slot there where the caller `keeps`
+    the RESULT, else of the numbers brought home."""
+    if wide:
+        return _held_in[DType.uint64](form, address, rows, cols, count, dtype, keeps, held)
+    return _held_in[DType.float32](form, address, rows, cols, count, dtype, keeps, held)
+
+
+def _held_in[W: DType](form: Int, address: Int, rows: Int, cols: Int, count: Int, dtype: Int, keeps: Bool,
+                       mut held: List[ResultArray]) raises -> List[UInt32]:
+    comptime WIDE = W == DType.uint64
+    var given = StepperGiven[W](address, count, dtype)  # (itself where it is of the operator's dtype, else one launch makes it that)
+    var words: List[UInt32]
+    if keeps:
+        words = operator_held_of(form, given.address, rows, cols, count, held, WIDE)
+    else:
+        var numbers = lent_home[W](given.address, count)
+        if form == HELD_DENSE:
+            words = operator_of_matrix(Int(numbers.unsafe_ptr()), MEMBER_F64 if WIDE else MEMBER_F32, 2, rows, cols, String("aslinearoperator"), WIDE)
+        else:
+            words = operator_diagonal(Int(numbers.unsafe_ptr()), count, WIDE)
         _ = len(numbers)  # read through its address above
-        return words^
-    return operator_of_matrix(a[unsafe_offset=_A_FIRST], dtype, q[unsafe_offset=3], rows, cols, who)
+    _ = given^  # read by the copy that the wait ended
+    return words^
 
 
 def _operator(address: Int, count: Int, what: String) raises -> OperatorView:
-    return operator_admit(address, count, String(_WHO), what)
+    return operator_admit(address, count, String(_WHO), what, True)
 
 
 def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut held: List[ResultArray]) raises -> List[UInt32]:
@@ -211,31 +290,43 @@ def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut held: List[
         if q[unsafe_offset=_Q_MATVEC] == 0 or a[unsafe_offset=_A_X] == 0:
             raise Error("TypeError: mojolearn.sparse.linalg.operator_jacobian: give f, a mojolearn.optimize.UserObjective over a saved "
                 + "mojolearn.ops program, and the point x")
-        return operator_of_jacobian(q[unsafe_offset=_Q_MATVEC], _finite_words(String("x"), a[unsafe_offset=_A_X], q[unsafe_offset=_Q_N]),
-                                    _finite_words(String("args"), a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS]))
+        var x_dtype = q[unsafe_offset=_Q_X_DTYPE]
+        var args_dtype = q[unsafe_offset=_Q_ARGS_DTYPE]
+        if q[unsafe_offset=_Q_WIDE] == STEPPER_FLOAT64:
+            return operator_of_jacobian[DType.uint64](
+                q[unsafe_offset=_Q_MATVEC], _doubles_of(String("x"), a[unsafe_offset=_A_X], q[unsafe_offset=_Q_N], x_dtype),
+                _doubles_of(String("args"), a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], args_dtype))
+        return operator_of_jacobian[DType.float32](
+            q[unsafe_offset=_Q_MATVEC], _singles_of(String("x"), a[unsafe_offset=_A_X], q[unsafe_offset=_Q_N], x_dtype),
+            _singles_of(String("args"), a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], args_dtype))
     if operation == OPF_MATRIX:
         return _from_matrix(a, q, held)
     if operation == OPF_IDENTITY:
         var n = q[unsafe_offset=_Q_N]
         if n < 1:
             raise _refused("n must be at least 1")
-        return operator_identity(n)
+        return operator_identity(n, q[unsafe_offset=_Q_WIDE] == STEPPER_FLOAT64)
     var first = a[unsafe_offset=_A_FIRST]
     var count = q[unsafe_offset=_Q_ROWS]
     if operation == OPF_DIAGONAL:
         if count < 1:
             raise _refused("the diagonal must have at least one element")
-        if on_device(q[unsafe_offset=_Q_DTYPE]):
-            if q[unsafe_offset=_Q_KEEPS] != 0:
-                return operator_held_of(HELD_DIAGONAL, first, count, count, count, held)
-            var numbers = lent_home(first, count)
-            var words = operator_diagonal(Int(numbers.unsafe_ptr()), count)
-            _ = len(numbers)  # read through its address above
-            return words^
-        return operator_diagonal(first, count)
+        var dtype = q[unsafe_offset=_Q_DTYPE]
+        var wide = q[unsafe_offset=_Q_WIDE] == STEPPER_FLOAT64
+        if on_device(dtype):
+            return _held(HELD_DIAGONAL, first, count, count, count, dtype, q[unsafe_offset=_Q_KEEPS] != 0, wide, held)
+        if wide:
+            var doubles = StepperGiven[DType.uint64](first, count, dtype)
+            var made = operator_diagonal(doubles.address, count, True)
+            _ = doubles^  # read through its address above
+            return made^
+        var singles = StepperGiven[DType.float32](first, count, dtype)
+        var made = operator_diagonal(singles.address, count)
+        _ = singles^  # likewise
+        return made^
     var one = _operator(first, count, String("operator"))
     if operation == OPF_SCALED:
-        return operator_scaled(one, Float32(f[unsafe_offset=0]))
+        return operator_scaled_by(one, f[unsafe_offset=0])
     if operation == OPF_POWER:
         return operator_power(one, q[unsafe_offset=_Q_P])
     if operation == OPF_ADJOINT:
@@ -259,20 +350,21 @@ def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut held: List[
 # ---------------------------------------------------------------- the product
 
 
-def _asked(a: FnIntPtr, q: FnIntPtr, mut held: List[UInt32]) raises -> OperatorView:
-    """The operator of a product, with args' numbers in its programs where the call gives any (`held` keeps those words)."""
-    var one = _operator(a[unsafe_offset=_A_FIRST], q[unsafe_offset=_Q_ROWS], String("operator"))
+def _asked(one: OperatorView, args: Int, a: FnIntPtr, q: FnIntPtr, mut held: List[UInt32]) raises -> OperatorView:
+    """The operator of a product, with args' numbers, which stand at `args` in its dtype, in its programs where the call gives any (`held` keeps
+    those words)."""
     if a[unsafe_offset=_A_ARGS] == 0:
         return one
-    held = operator_with_args(one, a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], on_device(q[unsafe_offset=_Q_ARGS_DTYPE]),
-                              String(_WHO))
+    held = operator_with_args(one, args, q[unsafe_offset=_Q_ARGS], on_device(q[unsafe_offset=_Q_ARGS_DTYPE]), String(_WHO))
     return OperatorView(Int(held.unsafe_ptr()), len(held))
 
 
 def _args_gradient[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
-    """operator_args_gradient: the gradient of the sum of y * (A(args) x) in args (operators/pull.mojo)."""
+    """operator_args_gradient: the gradient of the sum of y * (A(args) x) in args (operators/pull.mojo). Of float32 numbers."""
     var held = List[UInt32]()
-    var one = _asked(a, q, held)
+    var given = StepperGiven[DType.float32](a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], q[unsafe_offset=_Q_ARGS_DTYPE])
+    var one = _asked(operator_admit(a[unsafe_offset=_A_FIRST], q[unsafe_offset=_Q_ROWS], String("operator_args_gradient"), String("operator")),
+                     given.address, a, q, held)
     var x = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
     var y = fn_array(a, q, _A_Y, _Q_Y_RANK, _Q_Y_DTYPE)
     var x_there = on_device_array(x)
@@ -329,13 +421,16 @@ def _args_gradient[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult)
         run.apply(1, to, ufp(made))
         _ = len(pairs)  # read through its address above
     _ = len(held)
+    _ = given^  # args, read through its address above
     answers.give(fields)
 
 
-def _apply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
-    """operator_apply: y = A x or A^T x, x's form with the operator's other extent first."""
+def _apply[DEVICE: Bool, W: DType](admitted: OperatorView, a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
+    """operator_apply: y = A x or A^T x, x's form with the operator's other extent first. W: the operator's word; x and args in the other
+    width are converted once, where they lie."""
     var held = List[UInt32]()
-    var one = _asked(a, q, held)
+    var args = StepperGiven[W](a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], q[unsafe_offset=_Q_ARGS_DTYPE])
+    var one = _asked(admitted, args.address, a, q, held)
     var turned = q[unsafe_offset=_Q_ADJOINT] != 0
     var name = String("rmatvec") if turned else String("matvec")
     var lacks = one.ways & (OW_ADJOINT if turned else OW_FORWARD) == 0
@@ -362,12 +457,15 @@ def _apply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     if k == 0:
         return
     var plan = OperatorPlan(one, turned, min(k, PRODUCT_BLOCK), String(_WHO))
+    var given = StepperGiven[W](x.address, n * k, q[unsafe_offset=_Q_X_DTYPE])
     comptime if DEVICE:
         comptime assert on_session_queue(STRUCTURED_CTX_SLOT), "a lent vector is read on the session's queue"
-        product_device(process_ctx[STRUCTURED_CTX_SLOT](), plan^, x.address, x_there, k, y, answers.there)
+        product_device[W](process_ctx[STRUCTURED_CTX_SLOT](), plan^, given.address, x_there, k, y, answers.there)
     else:
-        product_host(plan^, ufp(x.address), k, ufp(y))
-    _ = len(held)  # read through its address above
+        product_host(plan^, op_at[W](given.address), k, op_at[W](y))
+    _ = len(held)  # read through their addresses above
+    _ = args^
+    _ = given^
     answers.give(fields)
 
 
@@ -384,15 +482,23 @@ def operator_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: 
         var f = FnF64Ptr(unsafe_from_address=ff)
         var names = List[String]()
         var dtypes = List[Int]()
-        if operation == OPF_APPLY or operation == OPF_ARGS_GRADIENT:
-            names = [String("y") if operation == OPF_APPLY else String("gradient")]
+        var asked = List[OperatorView]()  # (operator_apply's, whose dtype is the answer's)
+        if operation == OPF_APPLY:
+            asked.append(_operator(a[unsafe_offset=_A_FIRST], q[unsafe_offset=_Q_ROWS], String("operator")))
+            names = [String("y")]
+            dtypes = [FN_F64 if asked[0].wide else FN_F32]
+        elif operation == OPF_ARGS_GRADIENT:
+            names = [String("gradient")]
             dtypes = [FN_F32]
         else:
             names = [String("operator"), String("shape")]
             dtypes = [FN_U32, FN_I64]
         var fields = FnResult(names^, dtypes^)
         if operation == OPF_APPLY:
-            _apply[DEVICE](a, q, fields)
+            if asked[0].wide:
+                _apply[DEVICE, DType.uint64](asked[0], a, q, fields)
+            else:
+                _apply[DEVICE, DType.float32](asked[0], a, q, fields)
         elif operation == OPF_ARGS_GRADIENT:
             _args_gradient[DEVICE](a, q, fields)
         else:

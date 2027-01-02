@@ -351,7 +351,10 @@ link_compile() {
         *) staged="$PWD/$src" ;;
     esac
     # one compiler thread, named on the line (AGENTS.md "Compiles"; tools/test_compile_jobs.py reads it here)
-    pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_LINK_FLAGS -I "$TS_LINK_INC" -o "$dst" "$staged" > "$log" 2>&1
+    # (compiled = exit 0 and a new program: an earlier one is removed first; tools/ops/compile_outcome.py THE RULE)
+    rm -f "$dst"
+    pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_LINK_FLAGS -I "$TS_LINK_INC" -o "$dst" "$staged" > "$log" 2>&1 || return $?
+    [ -s "$dst" ] || { echo "error: the compiler exited 0 and wrote no program at $dst" >> "$log"; return 98; }
 }
 
 # link_unit <name> <src>: compile one linked check into TS_BIN/ts/<name>; a failure writes its result row now. Run by
@@ -533,6 +536,7 @@ compile_unit() {
         return 0
     fi
     local t1 kb members
+    rm -f "$dst"   # (compiled = exit 0 and a new program, below: what an earlier build left is never run as this one's)
     t1=$(date +%s)
     if [ -x /usr/bin/time ] && /usr/bin/time -v true > /dev/null 2>&1; then
         /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I "$inc" -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
@@ -540,6 +544,9 @@ compile_unit() {
         pixi run mojo build $TS_FLAGS -I "$inc" -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     fi
     rc=$?
+    if [ $rc -eq 0 ] && [ ! -s "$dst" ]; then
+        rc=98; echo "error: the compiler exited 0 and wrote no program at $dst" >> "$log"
+    fi
     # THE RECORD OF COMPILES (tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME): a program that
     # compiled, its compile seconds (the cache lookup left out), peak kB and members, one line appended to TS_COSTS (the
     # box's file beside NC_TS_CACHE), from which the next plans size the programs
@@ -869,7 +876,9 @@ one)
             echo "$name: opens the built units and there is no lib$LNK_NAME in $LNK_DIR (NC_LINK_BUILD_LIB=1 builds it): compiled whole-core"
             inc=src; tsrc=$src; loads=0
         fi
-        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I "$inc" -I . -o "$work/$name" "$tsrc" > "$work/build-$name.log" 2>&1; then
+        rm -f "$work/$name"
+        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I "$inc" -I . -o "$work/$name" "$tsrc" > "$work/build-$name.log" 2>&1 \
+                || [ ! -s "$work/$name" ]; then
             echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
         fi
         if [ "$loads" = 1 ]; then

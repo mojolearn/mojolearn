@@ -818,7 +818,10 @@ identity run of its own. Plan and inventory: `docs/plans/PROGRAMS_AS_DATA.md`.
   classes and depth and can fail. A function marked `"composed"` whose program is deeper, or uses a class those
   tests do not cover, is not inherited and is verified like any other.
 - **What an inherited function still gets:** its correctness tests and fault arms, on one column (the CPU). The
-  release records its vendor columns as inherited, shown as such, never as a run that happened.
+  release records its vendor columns as inherited, shown as such, never as a run that happened. Not yet: for
+  0.9.2 every function is verified on every column, marked or not (Andrew, 2027-01-02: "verify everything ...
+  still do the verify"); that run is the evidence for the marks, and leaving marked functions out of the vendor
+  columns begins only when Andrew says so.
 - **What never inherits:** a user's own kernel, a `fast`-only call, a function seeded from entropy.
 - The conversion never adds cost on a hot path and never trades quality; where the program form is slower on a
   path that matters, say so and keep the kernel as an operation.

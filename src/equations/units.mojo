@@ -6,7 +6,9 @@ is. Read from a text: names with an SI prefix, whole powers ("m^2", "s**-1"), pr
 checked of it.
 
 What is checked of an equation (`measured`): the terms of a sum and the two sides have one dimension, a function takes a number without one, a power
-of a quantity with one is a number. Host, once a call: a compiled program holds no unit and computes none, its quantities are in the SI's."""
+of a quantity with one is a number. The same rules read the other way say what a symbol without a unit has to be in (`units_told`;
+equations/dimensions.mojo is the report made of both). Host, once a call: a compiled program holds no unit and computes none, its quantities are in
+the SI's."""
 from core.float_text import schema_float_repr
 from equations.expr import EX_NUMBER, EX_RATE, EX_SYMBOL, EX_TIME, Pool, function_name
 from usermodel.lower import (
@@ -216,8 +218,14 @@ def unit_read(text: String, where: String) raises -> Measure:
 def measured(mut pool: Pool, root: Int, symbols: List[Measure], names: List[String], time: String, what: String) raises -> Measure:
     """The dimension of an expression whose symbols have those of `symbols` and whose time is in seconds; `what` opens a refusal. A number that is 0
     has every dimension."""
-    var order = pool.order(root)
     var found = Dict[Int, Measure]()
+    return _measures(pool, root, symbols, names, time, what, found)
+
+
+def _measures(mut pool: Pool, root: Int, symbols: List[Measure], names: List[String], time: String, what: String,
+              mut found: Dict[Int, Measure]) raises -> Measure:
+    """`measured`, with the dimension of every node of the expression in `found`."""
+    var order = pool.order(root)
     for e in range(len(order)):  # driver-loop: over an expression's nodes
         var k = order[e]
         var n = pool.nodes[k]
@@ -264,3 +272,80 @@ def measured(mut pool: Pool, root: Int, symbols: List[Measure], names: List[Stri
                             + pool.text(n.a, names, time) + " is in " + inside.text())
         found[k] = one^
     return found[root].copy()
+
+
+# ---------------------------------------------------------------- what an equation says of a unit that nobody declared
+
+
+def _wanted(mut wanted: Dict[Int, Measure], found: Dict[Int, Measure], k: Int, var measure: Measure) raises:
+    """Node k has to be in `measure`, where nothing says of it yet what it is in."""
+    if measure.known and not found[k].known and k not in wanted:
+        wanted[k] = measure^
+
+
+def units_told(mut pool: Pool, sides: List[Int], mut symbols: List[Measure], names: List[String], time: String) raises -> Bool:
+    """The dimensions that an equation whose two sides are `sides` gives to symbols of `symbols` that have none, written there with the SI's own
+    scale; whether it gave one. The same rules as `measured`'s, read from an expression to what it is made of: the terms of a sum and the two sides
+    have one dimension, what a function takes and what stands in a power has none, and of a product and a root one factor follows from the rest. An
+    equation that does not fit raises here as it does there, and says nothing."""
+    var found = Dict[Int, Measure]()
+    var left = _measures(pool, sides[0], symbols, names, time, String(""), found)
+    var right = _measures(pool, sides[1], symbols, names, time, String(""), found)
+    var wanted = Dict[Int, Measure]()
+    _wanted(wanted, found, sides[0], right.copy())
+    _wanted(wanted, found, sides[1], left.copy())
+    var told = False
+    for side in range(2):  # small-loop(the two sides)
+        var order = pool.order(sides[side])
+        for e in range(len(order)):  # driver-loop: over an expression's nodes, what is made before what it is made of
+            var k = order[len(order) - 1 - e]
+            var n = pool.nodes[k]
+            var own = found[k].copy()
+            if not own.known and k in wanted:
+                own = wanted[k].copy()
+            if n.op == EX_SYMBOL or n.op == EX_RATE:
+                if own.known and not symbols[n.a].known:
+                    if n.op == EX_RATE:
+                        own.powers[2] += 1.0
+                    own.scale = 1.0
+                    symbols[n.a] = own^
+                    told = True
+            elif n.op == EX_NUMBER or n.op == EX_TIME:
+                continue
+            elif n.op == _OPS_ADD or n.op == _OPS_SUB or n.op == _OPS_MINIMUM or n.op == _OPS_MAXIMUM:
+                _wanted(wanted, found, n.a, own.copy())
+                _wanted(wanted, found, n.b, own.copy())
+            elif n.op == _OPS_MUL or n.op == _OPS_DIV:
+                var first = own.copy()  # (a b = c: a is c / b, b is c / a; a / b = c: a is c b, b is a / c)
+                first.times(found[n.b], -1.0 if n.op == _OPS_MUL else 1.0)
+                var second = own.copy() if n.op == _OPS_MUL else found[n.a].copy()
+                if n.op == _OPS_MUL:
+                    second.times(found[n.a], -1.0)
+                else:
+                    second.times(own, -1.0)
+                if n.a != n.b:
+                    _wanted(wanted, found, n.a, first^)
+                    _wanted(wanted, found, n.b, second^)
+                elif n.op == _OPS_MUL and own.known:
+                    var half = Measure(True)
+                    half.times(own, 0.5)
+                    _wanted(wanted, found, n.a, half^)
+            elif n.op == _OPS_ABS or n.op == _OPS_RELU:
+                _wanted(wanted, found, n.a, own.copy())
+            elif n.op == _OPS_SQRT:
+                var inside = Measure(True)
+                inside.times(own, 2.0)
+                _wanted(wanted, found, n.a, inside^)
+            elif n.op == _OPS_POW:
+                var number = pool.nodes[n.b].value if pool.nodes[n.b].op == EX_NUMBER else 0.0
+                if pool.nodes[n.b].op != EX_NUMBER:
+                    _wanted(wanted, found, n.a, Measure(True))
+                    _wanted(wanted, found, n.b, Measure(True))
+                elif number != 0.0 and own.known:
+                    var base = Measure(True)
+                    for d in range(DIMENSIONS):  # small-loop(the base dimensions)
+                        base.powers[d] = own.powers[d] / number
+                    _wanted(wanted, found, n.a, base^)
+            else:
+                _wanted(wanted, found, n.a, Measure(True))
+    return told

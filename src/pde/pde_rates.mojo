@@ -31,12 +31,11 @@ A FIELD'S VALUES are refused where they are NaN, infinite or (a diffusivity's, a
 reads them all, leaves the word (`pde_coefficient_look`), and the run reads it once, at its end. A backward may run no forward
 step at all, so it looks before its first pull.
 
-THE WORD W (pde/pde_body.mojo): the steps with a coefficient field are over it; the transposes are float32's."""
+THE WORD W (pde/pde_body.mojo): the steps with a coefficient field are over it, and the transposes (lane w1465)."""
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul, identical_div
-from core.width_words import uge, uminus, unum, uover, uplus, utimes
+from core.width_words import uabs, uge, uminus, uneg, unum, uover, uplus, utimes
 from pde.pde_body import (
-    PdePtr, PdeWords, PDE_BC_PERIODIC, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, pde_coord, pde_extent, pde_stride, pde_pick, pde_neighbor,
+    _quotient, PdeWords, PDE_BC_PERIODIC, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, pde_coord, pde_extent, pde_stride, pde_pick, pde_neighbor,
     pde_on_edge, pde_second_diff, pde_weight,
 )
 
@@ -107,8 +106,8 @@ def pde_rate_squared[W: DType, //, varied: Bool](k: PdeWords[W], i: Int, axis: I
 
 
 @always_inline
-def pde_rate_add(rate: PdePtr, at: Int, value: Float32):
-    rate[unsafe_offset=at] = ftz(rate[unsafe_offset=at] + value)
+def pde_rate_add[W: DType, //](rate: PdeWords[W], at: Int, value: Scalar[W]):
+    rate[unsafe_offset=at] = uplus(rate[unsafe_offset=at], value)
 
 
 @always_inline
@@ -258,64 +257,65 @@ def pde_leapfrog_varied_point[W: DType, //](prev: PdeWords[W], cur: PdeWords[W],
 
 
 @always_inline
-def pde_edge_take_point(lam: PdePtr, taken: PdePtr, j: Int, gr: PdeGrid):
+def pde_edge_take_point[W: DType, //](lam: PdeWords[W], taken: PdeWords[W], j: Int, gr: PdeGrid):
     """The gradient of a held edge row is the boundary value's: added into `taken` there, and 0 left behind."""
     if gr.held(j):
-        taken[unsafe_offset=j] = ftz(taken[unsafe_offset=j] + lam[unsafe_offset=j])
-        lam[unsafe_offset=j] = Float32(0)
+        taken[unsafe_offset=j] = uplus(taken[unsafe_offset=j], lam[unsafe_offset=j])
+        lam[unsafe_offset=j] = unum[W, 0.0]()
 
 
 @always_inline
-def pde_read_back(lam: PdePtr, j: Int, axis: Int, d: Int, gr: PdeGrid) -> Float32:
+def pde_read_back[W: DType, //](lam: PdeWords[W], j: Int, axis: Int, d: Int, gr: PdeGrid) -> Scalar[W]:
     """What the neighbours' sum of the row beside j (offset d along `axis`) hands to j: its gradient, twice where it reads j twice,
     0 where there is no such row."""
     var i = gr.reader(j, axis, d)
     if i < 0:
-        return Float32(0)
+        return unum[W, 0.0]()
     var li = lam[unsafe_offset=i]
     if gr.ends(i, axis):
-        return ftz(li + li)
+        return uplus(li, li)
     return li
 
 
 @always_inline
-def pde_second_back(lam: PdePtr, j: Int, lj: Float32, axis: Int, gr: PdeGrid) -> Float32:
+def pde_second_back[W: DType, //](lam: PdeWords[W], j: Int, lj: Scalar[W], axis: Int, gr: PdeGrid) -> Scalar[W]:
     """The transpose of `pde_second_diff`, in its order: (left + right) - (lj + lj)."""
-    var both = ftz(pde_read_back(lam, j, axis, -1, gr) + pde_read_back(lam, j, axis, 1, gr))
-    return ftz(both - ftz(lj + lj))
+    var both = uplus(pde_read_back(lam, j, axis, -1, gr), pde_read_back(lam, j, axis, 1, gr))
+    return uminus(both, uplus(lj, lj))
 
 
 @always_inline
-def pde_slope_back(lam: PdePtr, j: Int, axis: Int, d: Int, gr: PdeGrid) -> Float32:
+def pde_slope_back[W: DType, //](lam: PdeWords[W], j: Int, axis: Int, d: Int, gr: PdeGrid) -> Scalar[W]:
     """The gradient of the row beside j, 0 where there is none or where its central difference is 0 (a mirrored end)."""
     var i = gr.reader(j, axis, d)
     if i < 0 or gr.ends(i, axis):
-        return Float32(0)
+        return unum[W, 0.0]()
     return lam[unsafe_offset=i]
 
 
 @always_inline
-def pde_corner_back(lam: PdePtr, j: Int, a: Int, da: Int, b: Int, db: Int, gr: PdeGrid) -> Float32:
+def pde_corner_back[W: DType, //](lam: PdeWords[W], j: Int, a: Int, da: Int, b: Int, db: Int, gr: PdeGrid) -> Scalar[W]:
     """`pde_slope_back` along two axes: the row at offsets da along a and db along b."""
     var i = gr.reader(j, a, da)
     if i < 0 or gr.ends(i, a):
-        return Float32(0)
+        return unum[W, 0.0]()
     return pde_slope_back(lam, i, b, db, gr)
 
 
 @always_inline
-def pde_weigh_point(v: PdePtr, dst: PdePtr, j: Int, gr: PdeGrid, inverse: Bool):
-    """v times the trapezoid's weight W, or its inverse (both exact powers of two): the mirrored operator A is symmetric in W,
-    so its transpose's solve is W A^-1 W^-1."""
-    var w = pde_weight(j, gr.n0, gr.n1, gr.n2, gr.first, gr.bc)
+def pde_weigh_point[W: DType, //](v: PdeWords[W], dst: PdeWords[W], j: Int, gr: PdeGrid, inverse: Bool):
+    """v times the trapezoid's weight, or its inverse (both exact powers of two): with T the weights the mirrored operator A is
+    symmetric in T, so its transpose's solve is T A^-1 T^-1."""
+    var w = pde_weight[W](j, gr.n0, gr.n1, gr.n2, gr.first, gr.bc)
     if inverse:
-        w = identical_div(Float32(1), w)
-    dst[unsafe_offset=j] = ftz(identical_mul(v[unsafe_offset=j], w))
+        w = _quotient(unum[W, 1.0](), w)
+    dst[unsafe_offset=j] = utimes(v[unsafe_offset=j], w)
 
 
 @always_inline
-def pde_heat_pull_point[varied: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr, j: Int, gr: PdeGrid,
-                                      h0: Float32, h1: Float32, h2: Float32):
+def pde_heat_pull_point[W: DType, //, varied: Bool](u: PdeWords[W], k: PdeWords[W], lam: PdeWords[W], dst: PdeWords[W],
+                                                    rate: PdeWords[W], j: Int, gr: PdeGrid, h0: Scalar[W], h1: Scalar[W],
+                                                    h2: Scalar[W]):
     """The transpose of the sum of faces I + L at u: the explicit step's; and, with lam the implicit step's solved adjoint and u
     its answer, the rates' gradient of that step (dst at the edges is then what the held value gets through its neighbours).
     d(row) / d(rate_a(j)) is half of (u_i - u_j) (lam_j - lam_i) a face."""
@@ -324,81 +324,84 @@ def pde_heat_pull_point[varied: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, dst: Pd
     var acc = lj
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         var h = pde_rate[varied](k, j, a, gr.first, 0, h0, h1, h2)
-        var grown = Float32(0)
+        var grown = unum[W, 0.0]()
         comptime if not varied:  # (the step's own operations: h + h is its rate, exactly)
-            acc = ftz(acc + ftz(identical_mul(ftz(h + h), pde_second_back(lam, j, lj, a, gr))))
+            acc = uplus(acc, utimes(uplus(h, h), pde_second_back(lam, j, lj, a, gr)))
         for d in range(-1, 2, 2):  # small-loop: the two sides
             var near = gr.neighbor(j, a, d)  # j's own row reads it
             comptime if varied:
-                var w = ftz(pde_rate[True](k, near, a, gr.first, 0, h0, h1, h2) + h)
-                acc = ftz(acc - ftz(identical_mul(w, lj)))
-            grown = ftz(grown + ftz(identical_mul(lj, ftz(u[unsafe_offset=near] - uj))))
+                var w = uplus(pde_rate[True](k, near, a, gr.first, 0, h0, h1, h2), h)
+                acc = uminus(acc, utimes(w, lj))
+            grown = uplus(grown, utimes(lj, uminus(u[unsafe_offset=near], uj)))
             var i = gr.reader(j, a, d)       # and i's row reads j
             if i >= 0:
                 var li = lam[unsafe_offset=i]
                 if gr.ends(i, a):
-                    li = ftz(li + li)
+                    li = uplus(li, li)
                 comptime if varied:
-                    var back = ftz(pde_rate[True](k, i, a, gr.first, 0, h0, h1, h2) + h)
-                    acc = ftz(acc + ftz(identical_mul(back, li)))
-                grown = ftz(grown + ftz(identical_mul(li, ftz(uj - u[unsafe_offset=i]))))
-        pde_rate_add(rate, (a - gr.first) * gr.size() + j, ftz(identical_mul(Float32(0.5), grown)))
+                    var back = uplus(pde_rate[True](k, i, a, gr.first, 0, h0, h1, h2), h)
+                    acc = uplus(acc, utimes(back, li))
+                grown = uplus(grown, utimes(li, uminus(uj, u[unsafe_offset=i])))
+        pde_rate_add(rate, (a - gr.first) * gr.size() + j, utimes(unum[W, 0.5](), grown))
     dst[unsafe_offset=j] = acc
 
 
 @always_inline
-def pde_jacobi_share_point[varied: Bool](mu: PdePtr, k: PdePtr, share: PdePtr, kept: PdePtr, j: Int, gr: PdeGrid,
-                                         inv_diag: Float32, h0: Float32, h1: Float32, h2: Float32):
+def pde_jacobi_share_point[W: DType, //, varied: Bool](mu: PdeWords[W], k: PdeWords[W], share: PdeWords[W], kept: PdeWords[W],
+                                                       j: Int, gr: PdeGrid, inv_diag: Scalar[W], h0: Scalar[W], h1: Scalar[W],
+                                                       h2: Scalar[W]):
     """A sweep's gradient over the row's diagonal, which is what the right-hand side gets: into `share`, and added to `kept`."""
-    var t: Float32
+    var t: Scalar[W]
     comptime if varied:
-        var diag = Float32(1)
+        var diag = unum[W, 1.0]()
         for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
             var h = pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2)
             for d in range(-1, 2, 2):  # small-loop: the two sides
-                diag = ftz(diag + ftz(pde_rate[True](k, gr.neighbor(j, a, d), a, gr.first, 0, h0, h1, h2) + h))
-        t = identical_div(mu[unsafe_offset=j], diag)
+                diag = uplus(diag, uplus(pde_rate[True](k, gr.neighbor(j, a, d), a, gr.first, 0, h0, h1, h2), h))
+        t = _quotient(mu[unsafe_offset=j], diag)
     else:
-        t = ftz(identical_mul(mu[unsafe_offset=j], inv_diag))
+        t = utimes(mu[unsafe_offset=j], inv_diag)
     share[unsafe_offset=j] = t
-    kept[unsafe_offset=j] = ftz(kept[unsafe_offset=j] + t)
+    kept[unsafe_offset=j] = uplus(kept[unsafe_offset=j], t)
 
 
 @always_inline
-def pde_jacobi_pull_point[varied: Bool](x: PdePtr, y: PdePtr, k: PdePtr, share: PdePtr, dst: PdePtr, rate: PdePtr, j: Int,
-                                        gr: PdeGrid, h0: Float32, h1: Float32, h2: Float32):
+def pde_jacobi_pull_point[W: DType, //, varied: Bool](x: PdeWords[W], y: PdeWords[W], k: PdeWords[W], share: PdeWords[W],
+                                                      dst: PdeWords[W], rate: PdeWords[W], j: Int, gr: PdeGrid, h0: Scalar[W],
+                                                      h1: Scalar[W], h2: Scalar[W]):
     """The transpose of the sweep y = (b + faces x) / diag in x, from `share`; the rates' gradient of a face is half of
     share (x of the neighbour - y of the row)."""
     var tj = share[unsafe_offset=j]
     var xj = x[unsafe_offset=j]
     var yj = y[unsafe_offset=j]
-    var acc = Float32(0)
+    var acc = unum[W, 0.0]()
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         var h = pde_rate[varied](k, j, a, gr.first, 0, h0, h1, h2)
-        var grown = Float32(0)
+        var grown = unum[W, 0.0]()
         for d in range(-1, 2, 2):  # small-loop: the two sides
-            grown = ftz(grown + ftz(identical_mul(tj, ftz(x[unsafe_offset=gr.neighbor(j, a, d)] - yj))))
+            grown = uplus(grown, utimes(tj, uminus(x[unsafe_offset=gr.neighbor(j, a, d)], yj)))
             var i = gr.reader(j, a, d)
             if i >= 0:
                 var ti = share[unsafe_offset=i]
                 if gr.ends(i, a):
-                    ti = ftz(ti + ti)
-                var back = ftz(pde_rate[varied](k, i, a, gr.first, 0, h0, h1, h2) + h)
-                acc = ftz(acc + ftz(identical_mul(back, ti)))
-                grown = ftz(grown + ftz(identical_mul(ti, ftz(xj - y[unsafe_offset=i]))))
-        pde_rate_add(rate, (a - gr.first) * gr.size() + j, ftz(identical_mul(Float32(0.5), grown)))
+                    ti = uplus(ti, ti)
+                var back = uplus(pde_rate[varied](k, i, a, gr.first, 0, h0, h1, h2), h)
+                acc = uplus(acc, utimes(back, ti))
+                grown = uplus(grown, utimes(ti, uminus(xj, y[unsafe_offset=i])))
+        pde_rate_add(rate, (a - gr.first) * gr.size() + j, utimes(unum[W, 0.5](), grown))
     dst[unsafe_offset=j] = acc
 
 
 @always_inline
-def pde_sum_point(a: PdePtr, dst: PdePtr, j: Int):
+def pde_sum_point[W: DType, //](a: PdeWords[W], dst: PdeWords[W], j: Int):
     """dst += a."""
-    dst[unsafe_offset=j] = ftz(dst[unsafe_offset=j] + a[unsafe_offset=j])
+    dst[unsafe_offset=j] = uplus(dst[unsafe_offset=j], a[unsafe_offset=j])
 
 
 @always_inline
-def pde_upwind_pull_point[varied: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr, j: Int, gr: PdeGrid,
-                                        plane: Int, nu0: Float32, nu1: Float32, nu2: Float32):
+def pde_upwind_pull_point[W: DType, //, varied: Bool](u: PdeWords[W], k: PdeWords[W], lam: PdeWords[W], dst: PdeWords[W],
+                                                      rate: PdeWords[W], j: Int, gr: PdeGrid, plane: Int, nu0: Scalar[W],
+                                                      nu1: Scalar[W], nu2: Scalar[W]):
     """The transpose of the upwind step at u. A row reads its neighbour before it where its rate is >= 0 and the one after it
     elsewhere, with the rate's size for a weight (at a rate of 0 the slope is the >= 0 side's, the branch the step takes)."""
     var lj = lam[unsafe_offset=j]
@@ -406,35 +409,36 @@ def pde_upwind_pull_point[varied: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, dst: 
     var acc = lj
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         var c = pde_rate[varied](k, j, a, gr.first, plane, nu0, nu1, nu2)
-        var slope: Float32
-        if c >= Float32(0):
-            slope = ftz(uj - u[unsafe_offset=gr.neighbor(j, a, -1)])
+        var slope: Scalar[W]
+        if uge(c, unum[W, 0.0]()):
+            slope = uminus(uj, u[unsafe_offset=gr.neighbor(j, a, -1)])
         else:
-            slope = ftz(u[unsafe_offset=gr.neighbor(j, a, 1)] - uj)
-        pde_rate_add(rate, (a - gr.first) * gr.size() + j, -ftz(identical_mul(lj, slope)))
+            slope = uminus(u[unsafe_offset=gr.neighbor(j, a, 1)], uj)
+        pde_rate_add(rate, (a - gr.first) * gr.size() + j, uneg(utimes(lj, slope)))
         comptime if varied:
-            acc = ftz(acc - ftz(identical_mul(abs(c), lj)))
+            acc = uminus(acc, utimes(uabs(c), lj))
         # the row after j reads it as the one before; a mirrored end reads its one neighbour on either side
-        var told = Float32(0)
+        var told = unum[W, 0.0]()
         for d in range(-1, 2, 2):  # small-loop: the two sides
             var i = gr.reader(j, a, d)
             if i < 0:
                 continue
             var ci = pde_rate[varied](k, i, a, gr.first, plane, nu0, nu1, nu2)
-            if gr.ends(i, a) or (ci >= Float32(0)) == (d == 1):
+            if gr.ends(i, a) or uge(ci, unum[W, 0.0]()) == (d == 1):
                 comptime if varied:
-                    acc = ftz(acc + ftz(identical_mul(abs(ci), lam[unsafe_offset=i])))
+                    acc = uplus(acc, utimes(uabs(ci), lam[unsafe_offset=i]))
                 else:
-                    told = ftz(told + lam[unsafe_offset=i])
+                    told = uplus(told, lam[unsafe_offset=i])
         comptime if not varied:  # (the step of velocity -c, in its own operations)
-            acc = ftz(acc + ftz(identical_mul(abs(c), ftz(told - lj))))
+            acc = uplus(acc, utimes(uabs(c), uminus(told, lj)))
     dst[unsafe_offset=j] = acc
 
 
 @always_inline
-def pde_lax_wendroff_pull_point(u: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePtr, j: Int, gr: PdeGrid, nu0: Float32,
-                                nu1: Float32, nu2: Float32, h0: Float32, h1: Float32, h2: Float32, q0: Float32, q1: Float32,
-                                q2: Float32, k01: Float32, k02: Float32, k12: Float32):
+def pde_lax_wendroff_pull_point[W: DType, //](u: PdeWords[W], lam: PdeWords[W], dst: PdeWords[W], rate: PdeWords[W], j: Int,
+                                              gr: PdeGrid, nu0: Scalar[W], nu1: Scalar[W], nu2: Scalar[W], h0: Scalar[W],
+                                              h1: Scalar[W], h2: Scalar[W], q0: Scalar[W], q1: Scalar[W], q2: Scalar[W],
+                                              k01: Scalar[W], k02: Scalar[W], k12: Scalar[W]):
     """The transpose of the Lax-Wendroff step at u: the central difference's rows read j with +1 from before and -1 from after (a
     mirrored end reads its one neighbour with both, 0), the second difference's as the heat step's, and a cross term is the
     central difference of two axes one after the other. d(row) / d(nu_a) = -(central_a u) / 2 + nu_a (second_a u) + the sum
@@ -444,67 +448,68 @@ def pde_lax_wendroff_pull_point(u: PdePtr, lam: PdePtr, dst: PdePtr, rate: PdePt
     var acc = lj
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         # (the step of velocity -c, in its own operations: the first difference changes its sign, the second does not)
-        var tilt = ftz(pde_slope_back(lam, j, a, 1, gr) - pde_slope_back(lam, j, a, -1, gr))
-        acc = ftz(acc + ftz(identical_mul(pde_pick(a, h0, h1, h2), tilt)))
-        acc = ftz(acc + ftz(identical_mul(pde_pick(a, q0, q1, q2), pde_second_back(lam, j, lj, a, gr))))
+        var tilt = uminus(pde_slope_back(lam, j, a, 1, gr), pde_slope_back(lam, j, a, -1, gr))
+        acc = uplus(acc, utimes(pde_pick(a, h0, h1, h2), tilt))
+        acc = uplus(acc, utimes(pde_pick(a, q0, q1, q2), pde_second_back(lam, j, lj, a, gr)))
         var before = gr.neighbor(j, a, -1)
         var after = gr.neighbor(j, a, 1)
         var ul = u[unsafe_offset=before]
         var ur = u[unsafe_offset=after]
-        var slope = -ftz(identical_mul(Float32(0.5), ftz(ur - ul)))
-        slope = ftz(slope + ftz(identical_mul(pde_pick(a, nu0, nu1, nu2), ftz(ftz(ul + ur) - ftz(uj + uj)))))
+        var slope = uneg(utimes(unum[W, 0.5](), uminus(ur, ul)))
+        slope = uplus(slope, utimes(pde_pick(a, nu0, nu1, nu2), uminus(uplus(ul, ur), uplus(uj, uj))))
         for b in range(gr.first, 3):  # small-loop: the other axes
             if b == a:
                 continue
-            var cross = ftz(ftz(u[unsafe_offset=gr.neighbor(after, b, 1)] - u[unsafe_offset=gr.neighbor(after, b, -1)])
-                            - ftz(u[unsafe_offset=gr.neighbor(before, b, 1)] - u[unsafe_offset=gr.neighbor(before, b, -1)]))
-            var quarter = ftz(identical_mul(Float32(0.25), pde_pick(b, nu0, nu1, nu2)))
-            slope = ftz(slope + ftz(identical_mul(quarter, cross)))
-        pde_rate_add(rate, (a - gr.first) * gr.size() + j, ftz(identical_mul(lj, slope)))
+            var cross = uminus(uminus(u[unsafe_offset=gr.neighbor(after, b, 1)], u[unsafe_offset=gr.neighbor(after, b, -1)]),
+                               uminus(u[unsafe_offset=gr.neighbor(before, b, 1)], u[unsafe_offset=gr.neighbor(before, b, -1)]))
+            var quarter = utimes(unum[W, 0.25](), pde_pick(b, nu0, nu1, nu2))
+            slope = uplus(slope, utimes(quarter, cross))
+        pde_rate_add(rate, (a - gr.first) * gr.size() + j, utimes(lj, slope))
     for a in range(gr.first, 3):  # small-loop: the axis pairs a < b, in order
         for b in range(a + 1, 3):  # small-loop: the second axis of the pair
             var weight = k01 if (a == 0 and b == 1) else (k02 if a == 0 else k12)
-            var ahead = ftz(pde_corner_back(lam, j, a, 1, b, 1, gr) - pde_corner_back(lam, j, a, 1, b, -1, gr))
-            var behind = ftz(pde_corner_back(lam, j, a, -1, b, 1, gr) - pde_corner_back(lam, j, a, -1, b, -1, gr))
-            acc = ftz(acc + ftz(identical_mul(weight, ftz(ahead - behind))))
+            var ahead = uminus(pde_corner_back(lam, j, a, 1, b, 1, gr), pde_corner_back(lam, j, a, 1, b, -1, gr))
+            var behind = uminus(pde_corner_back(lam, j, a, -1, b, 1, gr), pde_corner_back(lam, j, a, -1, b, -1, gr))
+            acc = uplus(acc, utimes(weight, uminus(ahead, behind)))
     dst[unsafe_offset=j] = acc
 
 
 @always_inline
-def pde_wave_pull_point[varied: Bool, start: Bool](u: PdePtr, k: PdePtr, lam: PdePtr, old: PdePtr, dst: PdePtr, rate: PdePtr,
-                                                   j: Int, gr: PdeGrid, s0: Float32, s1: Float32, s2: Float32):
+def pde_wave_pull_point[W: DType, //, varied: Bool, start: Bool](u: PdeWords[W], k: PdeWords[W], lam: PdeWords[W],
+                                                                 old: PdeWords[W], dst: PdeWords[W], rate: PdeWords[W], j: Int,
+                                                                 gr: PdeGrid, s0: Scalar[W], s1: Scalar[W], s2: Scalar[W]):
     """The transpose of the leapfrog step from u_n = u: with lam the gradient in u_(n+1) and `old` the one in u_(n+2) (0 past the
     end), the gradient in u_n is 2 lam - old + the second differences' transpose of (rate lam). `start`: the first step, whose
     u_1 = u_0 + dt v + half the second differences: lam once, and s the halves."""
     var lj = lam[unsafe_offset=j]
     var uj = u[unsafe_offset=j]
-    var acc: Float32
+    var acc: Scalar[W]
     comptime if start:
-        acc = ftz(lj - old[unsafe_offset=j])
+        acc = uminus(lj, old[unsafe_offset=j])
     else:
-        acc = ftz(ftz(lj + lj) - old[unsafe_offset=j])
+        acc = uminus(uplus(lj, lj), old[unsafe_offset=j])
     for a in range(gr.first, 3):  # small-loop: the active axes, in axis order
         comptime if varied:
-            var sj = ftz(identical_mul(pde_rate_squared[True](k, j, a, s0, s1, s2), lj))
-            acc = ftz(acc - ftz(sj + sj))
+            var sj = utimes(pde_rate_squared[True](k, j, a, s0, s1, s2), lj)
+            acc = uminus(acc, uplus(sj, sj))
             for d in range(-1, 2, 2):  # small-loop: the two sides
                 var i = gr.reader(j, a, d)
                 if i < 0:
                     continue
-                var si = ftz(identical_mul(pde_rate_squared[True](k, i, a, s0, s1, s2), lam[unsafe_offset=i]))
+                var si = utimes(pde_rate_squared[True](k, i, a, s0, s1, s2), lam[unsafe_offset=i])
                 if gr.ends(i, a):
-                    si = ftz(si + si)
-                acc = ftz(acc + si)
+                    si = uplus(si, si)
+                acc = uplus(acc, si)
         else:  # (the leapfrog's own operations)
-            acc = ftz(acc + ftz(identical_mul(pde_pick(a, s0, s1, s2), pde_second_back(lam, j, lj, a, gr))))
-        var grown = ftz(identical_mul(lj, pde_second_diff(u, j, uj, a, gr.n0, gr.n1, gr.n2, gr.bc)))
+            acc = uplus(acc, utimes(pde_pick(a, s0, s1, s2), pde_second_back(lam, j, lj, a, gr)))
+        var grown = utimes(lj, pde_second_diff(u, j, uj, a, gr.n0, gr.n1, gr.n2, gr.bc))
         comptime if start:
-            grown = ftz(identical_mul(Float32(0.5), grown))
+            grown = utimes(unum[W, 0.5](), grown)
         pde_rate_add(rate, (a - gr.first) * gr.size() + j, grown)
     dst[unsafe_offset=j] = acc
 
 
 @always_inline
-def pde_scale_point(src: PdePtr, dst: PdePtr, j: Int, factor: Float32):
+def pde_scale_point[W: DType, //](src: PdeWords[W], dst: PdeWords[W], j: Int, factor: Scalar[W]):
     """dst = factor src: the initial velocity's gradient, dt times the first step's."""
-    dst[unsafe_offset=j] = ftz(identical_mul(factor, src[unsafe_offset=j]))
+    dst[unsafe_offset=j] = utimes(factor, src[unsafe_offset=j])

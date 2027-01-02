@@ -227,18 +227,18 @@
     },
     {
       "name": "assemble_operator",
-      "doc": "A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. The operator's numbers are float32. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.",
-      "signature": ["form", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "velocity", "lmbda", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "device"],
+      "doc": "A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. With dtype 'float64' the operator holds float64 numbers: integrate.solve_ivp takes it as linear or mass with dtype 'float64' and sparse.linalg.operator_apply applies it, while the solvers of sparse.linalg, which hold float32 numbers, refuse it. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.",
+      "signature": ["form", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "velocity", "lmbda", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "dtype", "device"],
       "entry": {"operation": 11},
       "device_answers": {"int": 164},
       "takes_estimator": true,
       "arrays": ["points", "cells", "dofmap", "coefficient", "velocity", "lmbda", "args", "facets", "facet_tags"],
       "params": [
         {"name": "form", "type": "enum", "default": null, "required": true, "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The bilinear form, as in assemble_matrix."},
-        "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "device"
+        "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "dtype", "device"
       ],
       "outputs": [
-        {"name": "operator", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix."},
+        {"name": "operator", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix where its numbers are float32."},
         {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N), N the unknowns."}
       ],
       "conformance": {"refusal": {"param": "form", "kind": "str", "value": "curl", "text": "ValueError: mojolearn.fem: form 'curl' is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'"}}

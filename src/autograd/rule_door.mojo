@@ -110,6 +110,14 @@ comptime RULE_T_LINES = 64
 #: derivative, and a product with its Jacobian, are served as every rule's. A family says it of a NAME
 #: (autograd/rule_family.mojo `RuleFamily.first_alone`), answered with the rule at FIND.
 comptime RULE_T_ONCE = 128
+#: lane w1456 (2027-01-03; ~/mojolearn-evidence/w1456/design.md section 3): RULE_T_WIDE: the rule serves a FLOAT64 call: one
+#: whose answer is a float64 tensor of the session (`RuleAsk.out_wide`). Its backward program is then written in float64
+#: by the kit (autograd/function_rule_kit.mojo `RuleProgram.wide`: the rule's own text, one body over the word), its
+#: gradients are float64 numbers for the float64 inputs, and every function it calls is called with dtype='float64'.
+#: The engine asks no other rule about such a call (autograd/ops_api.mojo `_function_bound`): the backward is refused in
+#: words that say the call is float64. At FIND, a family's answer for a rule; in a BUILD's answer (`RuleMade.traits`), set
+#: by the family when the programs it made are the float64 ones (autograd/rule_family.mojo `family_build`).
+comptime RULE_T_WIDE = 256
 
 #: what a method has to do with a layer's kept values (RULE_OP_MEMBER's `number`; autograd/ops_api.mojo `_function_plan`):
 #: the node's gradient reads the state at its backward; the node replaces what a backward reads; the node is a keeping
@@ -203,8 +211,16 @@ struct RuleAsk(Movable):
     var state: Int
     var text: String
     var table: Int
+    #: lane w1456 (RULE_T_WIDE): the call is float64. `out_wide`: the output asked for is a float64 tensor of the session;
+    #: `in_wide`: by input, whether its tensor holds float64 numbers (empty: none does). `in_shapes` and `out_shape` are
+    #: then the ARRAYS' shapes, not the tensors' (a float64 tensor's last axis is twice its array's). The engine asks a
+    #: BUILD with one of them set only of a rule whose traits hold RULE_T_WIDE
+    var in_wide: List[Bool]
+    var out_wide: Bool
 
     def __init__(out self, door: Int, name: String):
+        self.in_wide = List[Bool]()
+        self.out_wide = False
         self.door = door
         self.name = name.copy()
         self.rule = -1

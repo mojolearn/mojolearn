@@ -3,7 +3,7 @@ diff --git a/cde/pull_body.mojo b/cde/pull_body.mojo
 +++ b/cde/pull_body.mojo
 @@ -116,4 +116,4 @@
              var low = piece * c + j
-             x_bar[unsafe_offset=low] = pk_s(x_bar[unsafe_offset=low], part)
--            x_bar[unsafe_offset=low + c] = pk_a(x_bar[unsafe_offset=low + c], part)
-+            x_bar[unsafe_offset=low + c] = pk_a(x_bar[unsafe_offset=low + c], Float32(0))  # SABOTAGE (w1299-path-end-dropped)
+             x_bar[unsafe_offset=low] = os(x_bar[unsafe_offset=low], part)
+-            x_bar[unsafe_offset=low + c] = oa(x_bar[unsafe_offset=low + c], part)
++            x_bar[unsafe_offset=low + c] = oa(x_bar[unsafe_offset=low + c], Scalar[W](0))  # SABOTAGE (w1299-path-end-dropped)
          return

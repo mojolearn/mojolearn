@@ -5,7 +5,7 @@ diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
          for c in range(bs):
              var total = D64_ZERO
              for a in range(nb):
--                total = dadd(total, dmul(u.load(phi + a), f32w(i, first + Int(i.load(map + a)) * bs + c)))
-+                total = dadd(total, dmul(u.load(phi + a), f32w(i, first + Int(i.load(map + a)) * bs)))  # SABOTAGE (w1454-component-unread)
-             put32(i, to + comp + c, total)
+-                total = dadd(total, dmul(u.load(phi + a), numw[WIDE](i, first + Int(i.load(map + a)) * bs + c)))
++                total = dadd(total, dmul(u.load(phi + a), numw[WIDE](i, first + Int(i.load(map + a)) * bs)))  # SABOTAGE (w1454-component-unread)
+             putw[WIDE](i, to + comp + c, total)
              for k in range(m.gd):

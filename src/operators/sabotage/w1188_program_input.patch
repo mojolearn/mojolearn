@@ -1,7 +1,6 @@
 --- a/operators/steps.mojo
 +++ b/operators/steps.mojo
-@@ -273,4 +273,4 @@
-     var answer = op_int(q, UH_OUT)
+@@ -499,3 +499,3 @@
      if answer >= 0:
 -        plan.put(ST_COPY, vectors, n_out, own.moved(answer), dst)
 +        plan.put(ST_COPY, vectors, n_out, own, dst)  # SABOTAGE w1188-program-input: the vector itself for the program's answer

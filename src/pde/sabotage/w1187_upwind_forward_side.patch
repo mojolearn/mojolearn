@@ -1,8 +1,8 @@
 diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
-@@ -411,3 +411,3 @@
+@@ -426,3 +426,3 @@
              var ci = pde_rate[varied](k, i, a, gr.first, plane, nu0, nu1, nu2)
--            if gr.ends(i, a) or (ci >= Float32(0)) == (d == 1):
-+            if gr.ends(i, a) or (ci >= Float32(0)) == (d == -1):  # SABOTAGE w1187-upwind-forward-side
+-            if gr.ends(i, a) or uge(ci, unum[W, 0.0]()) == (d == 1):
++            if gr.ends(i, a) or uge(ci, unum[W, 0.0]()) == (d == -1):  # SABOTAGE w1187-upwind-forward-side
                  comptime if varied:

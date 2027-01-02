@@ -2,8 +2,8 @@ diff --git a/cde/adjoint_body.mojo b/cde/adjoint_body.mojo
 --- a/cde/adjoint_body.mojo
 +++ b/cde/adjoint_body.mojo
 @@ -64,4 +64,4 @@
-         cd_slope_back[Self.ASKS, True](prm, spec, ws, pk_s(prm[unsafe_offset=CC_SPAN], t), x_at, x_at + n, f_at)
+         cd_slope_back[Self.ASKS, True](prm, spec, ws, os(prm[unsafe_offset=CC_SPAN], t), x_at, x_at + n, f_at)
          for i in range(n):
--            ws[unsafe_offset=f_at + i] = -ws[unsafe_offset=f_at + i]
+-            ws[unsafe_offset=f_at + i] = uneg(ws[unsafe_offset=f_at + i])
 +            ws[unsafe_offset=f_at + i] = ws[unsafe_offset=f_at + i]  # SABOTAGE (w1311-adjoint-state-forward)
              ws[unsafe_offset=f_at + n + i] = ws[unsafe_offset=zb + i]
