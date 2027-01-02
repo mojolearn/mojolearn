@@ -299,7 +299,7 @@ def _compile(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> L
         start_values(s, t, scales, start, where)
         c = Compiled(s, t, scales, simplify, where)
     var n = len(c.states)
-    var made = model_of(s, c, projected, least, where)
+    var made = model_of(s, c, projected, least, List[Int](), List[String](), List[String](), where)
     var fields = _one("model", model_words(made))
     fields.append(_wholes("form", [c.form], 0))
     fields.append(_singles("y0", _narrow(s, c.states, _scaled(s, c.states, scales, 0), where), [n]))

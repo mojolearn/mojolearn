@@ -53,7 +53,7 @@ comptime FORM_ODE = 0
 comptime FORM_MASS = 1
 comptime FORM_IMPLICIT = 2
 
-comptime MODEL_MAGIC = 0x33444D45  # "EMD3"
+comptime MODEL_MAGIC = 0x34444D45  # "EMD4"
 comptime MD_MAGIC = 0
 comptime MD_WORDS = 1
 comptime MD_FORM = 2
@@ -64,14 +64,16 @@ comptime MD_PLACES = 6  # the filled places of the Jacobian in y
 comptime MD_PARTS = 7  # the programs there are: the sum of 2 ** PART_*
 comptime MD_MOVING = 8  # how many of the states, the first ones, have a derivative
 comptime MD_NODES = 9  # the nodes of the expressions
-comptime MD_LEN = 10
+comptime MD_CONSERVED = 10  # the conserved quantities
+comptime MD_LEN = 11
 
 #: the programs of a compiled system (system_program's `part`)
 comptime PART_EQUATIONS = 0
 comptime PART_OBSERVED = 1
 comptime PART_PROJECTION = 2
 comptime PART_SELECTION = 3
-comptime PARTS = 4
+comptime PART_CONSERVED = 4
+comptime PARTS = 5
 
 #: a whole power up to this is written as its products
 comptime _MOST_POWER = 64
@@ -498,7 +500,8 @@ def program_written(mut pool: Pool, symbols: Int, states: List[Int], args: List[
 struct Model(Movable):
     """What the array holds: the form, the names of y, of args and of what was eliminated, each with its declared unit and its value and bounds in that
     unit, the Jacobian's filled places (`Compiled.places`), and the expressions of the programs there are, with the part each is (PART_*), rising. A
-    symbol of the expressions is a place: the numbers of y first, then those of args, then the observed ones."""
+    symbol of the expressions is a place: the numbers of y first, then those of args, then the observed ones. A conserved quantity is a name, a unit and
+    an expression, and no symbol."""
 
     var form: Int
     var moving: Int                # how many of the states, the first ones, have a derivative
@@ -506,7 +509,8 @@ struct Model(Movable):
     var states: List[String]
     var args: List[String]
     var observed: List[String]
-    var units: List[String]        # of each symbol
+    var conserved: List[String]    # the quantities of the program PART_CONSERVED
+    var units: List[String]        # of each symbol, then of each conserved quantity
     var numbers: List[Float64]     # of each symbol its value, its lower and its upper bound
     var solved: List[Bool]         # of each of `states` whether its row is its derivative's expression (`Compiled.solved`)
     var first: List[Int32]
@@ -522,6 +526,7 @@ struct Model(Movable):
         self.states = List[String]()
         self.args = List[String]()
         self.observed = List[String]()
+        self.conserved = List[String]()
         self.units = List[String]()
         self.numbers = List[Float64]()
         self.solved = List[Bool]()
@@ -592,8 +597,10 @@ def _expressions_taken(mut m: Model, mut pool: Pool, place: List[Int], mut met: 
     m.parts.append(part)
 
 
-def model_of(mut s: System, c: Compiled, projected: List[Int], least: Int, what: String) raises -> Model:
-    """The object of a compiled system; `projected` the numbers of its program `projection` and `least` that of `selection`, none and -1 where there is none."""
+def model_of(mut s: System, c: Compiled, projected: List[Int], least: Int, kept: List[Int], kept_names: List[String], kept_units: List[String],
+             what: String) raises -> Model:
+    """The object of a compiled system; `projected` the numbers of its program `projection` and `least` that of `selection`, none and -1 where there is none;
+    `kept` the expressions of its conserved quantities, over the numbers of y and of args."""
     var m = Model(c.form, c.moving, s.time.copy())
     var place = List[Int](length=len(s.symbols), fill=-1)
     var symbols = c.states.copy()
@@ -629,6 +636,11 @@ def model_of(mut s: System, c: Compiled, projected: List[Int], least: Int, what:
     if least >= 0:
         var row: List[Int] = [least]
         _expressions_taken(m, s.pool, place, met, row, PART_SELECTION, what)
+    if len(kept) > 0:
+        _expressions_taken(m, s.pool, place, met, kept, PART_CONSERVED, what)
+        m.conserved = kept_names.copy()
+        for k in range(len(kept_units)):  # small-loop(the conserved quantities)
+            m.units.append(kept_units[k].copy())
     return m^
 
 
@@ -637,7 +649,7 @@ def model_words(m: Model) -> List[UInt32]:
     for k in range(len(m.parts)):  # small-loop(the programs)
         held += 1 << m.parts[k]
     var words: List[UInt32] = [UInt32(MODEL_MAGIC), UInt32(0), UInt32(m.form), UInt32(len(m.states)), UInt32(len(m.args)), UInt32(len(m.observed)),
-                               UInt32(len(m.to)), UInt32(held), UInt32(m.moving), UInt32(len(m.pool.nodes))]
+                               UInt32(len(m.to)), UInt32(held), UInt32(m.moving), UInt32(len(m.pool.nodes)), UInt32(len(m.conserved))]
     pack_text(words, m.time)
     var names = m.names()
     for k in range(len(names)):  # small-loop(the symbols)
@@ -645,6 +657,9 @@ def model_words(m: Model) -> List[UInt32]:
         pack_text(words, m.units[k])
         for e in range(3):  # small-loop(its value, its bounds)
             number_put[DType.uint32](words, m.numbers[3 * k + e])
+    for k in range(len(m.conserved)):  # small-loop(the conserved quantities)
+        pack_text(words, m.conserved[k])
+        pack_text(words, m.units[len(names) + k])
     for k in range(len(m.solved)):  # small-loop(the numbers of y)
         words.append(UInt32(1) if m.solved[k] else UInt32(0))
     for k in range(len(m.first)):  # driver-loop: over the numbers of y
@@ -674,6 +689,7 @@ def model_read(var words: List[UInt32], where: String) raises -> Model:
     var places = Int(words[MD_PLACES])
     var held = Int(words[MD_PARTS])
     var nodes = Int(words[MD_NODES])
+    var conserved = Int(words[MD_CONSERVED])
     var c = WordCut(words^, MD_LEN, wrong^)
     var m = Model(form, moving, c.text())
     for k in range(states + args + observed):  # small-loop(the symbols)
@@ -687,6 +703,9 @@ def model_read(var words: List[UInt32], where: String) raises -> Model:
         m.units.append(c.text())
         for _ in range(3):  # small-loop(its value, its bounds)
             m.numbers.append(c.number())
+    for _ in range(conserved):  # small-loop(the conserved quantities)
+        m.conserved.append(c.text())
+        m.units.append(c.text())
     for _ in range(states):  # small-loop(the numbers of y)
         m.solved.append(c.whole(2) == 1)
     for _ in range(states + 1):  # driver-loop: over the numbers of y
@@ -697,8 +716,9 @@ def model_read(var words: List[UInt32], where: String) raises -> Model:
     for part in range(PARTS):  # small-loop(the programs)
         if (held >> part) % 2 == 0:
             continue
-        var count = c.whole(states + observed + 2)
-        if (part == PART_EQUATIONS and count != states) or (part == PART_OBSERVED and count != observed) or count == 0:
+        var count = c.whole(states + observed + conserved + 2)
+        if ((part == PART_EQUATIONS and count != states) or (part == PART_OBSERVED and count != observed) or (part == PART_CONSERVED and count != conserved)
+                or count == 0):
             raise Error("TypeError: " + c.wrong)
         var rows = List[Int](capacity=count)
         for _ in range(count):  # driver-loop: over a program's answer
