@@ -41,7 +41,11 @@ the check proves it still does (a literal code list there is how 42 to 46 went m
 
 For model_blocks.mojo, per code: the number of tensors in block_param_sizes, block_param_names and block_init_bounds
 is the same; block_tensor_dims has a branch exactly when the layer has parameters; no branch of the four tables is
-empty; block_shape and block_forward name the code. A `for _ in range(K):` around an append counts K appends.
+empty; block_shape and block_forward name the code. An append counts on the list the table returns, whatever its name.
+A `for _ in range(K):` around an append counts K appends. K is a number, or a number less tensors an argument word
+leaves out (`range(4 - 2 * _x(xargs, i, 5))`, the word 0 or 1 by block_shape): then the largest count is taken, and the
+three tables must also agree on how many tensors that word leaves out (`if _x(xargs, i, 5) == 0:` around two appends
+says the same). A loop of any other count around an append is a problem, never a guess.
 Source reading only: no build, no binding, no import of the package.
 
     python3 tools/block_tables_check.py [--root DIR | --tree SHA]    exit 0 when consistent, 1 with the list
@@ -154,7 +158,12 @@ METHOD_FORMS = {"projected_lstm": ("lstm",), "recurrent": ("rnn", "lstm", "gru")
 DIM_SUFFIXES = ("1d", "2d", "3d")
 _CODE = re.compile(r"\bcode == (LAYER_[A-Z0-9_]+)")
 _HEADER = re.compile(r"^\s*(?:el)?if\b.*\bcode == LAYER_")
-_RANGE = re.compile(r"^(\s*)for _ in range\((\d+)\)")
+_LOOP = re.compile(r"^\s*for _ in range\((.*)\):$")
+#: a loop's count: a number, then the tensors an argument word leaves out (or adds)
+_PASSES = re.compile(r"(\d+)((?:\s*[-+]\s*(?:\d+\s*\*\s*)?_x\(xargs, i, \d+\))*)")
+_TERM = re.compile(r"([-+])\s*(?:(\d+)\s*\*\s*)?_x\(xargs, i, (\d+)\)")
+#: the same said by a condition: the appends under it are there when the word is 0 (or 1)
+_GUARD = re.compile(r"^\s*if _x\(xargs, i, (\d+)\) == ([01]):$")
 
 
 def constants(text):
@@ -182,10 +191,91 @@ def function_body(text, name, required=True):
     return None
 
 
+def _passes(expr):
+    """(the largest count, {argument word: passes fewer when the word is 1}) of a loop's range, or None when it is
+    neither a number nor a number and argument words."""
+    m = _PASSES.fullmatch(expr.strip())
+    if m is None:
+        return None
+    most, fewer = int(m.group(1)), {}
+    for sign, times, word in _TERM.findall(m.group(2)):
+        n = int(times or 1)
+        if sign == "+":
+            most += n
+        fewer[word] = fewer.get(word, 0) + (n if sign == "-" else -n)
+    return most, fewer
+
+
+class Count:
+    """The appends of one branch to the list its function returns: how many at most; per argument word, how many fewer
+    when the word is 1 (below 0: more); whether it has a counted loop; the loops around an append that no rule reads."""
+
+    def __init__(self):
+        self.appends, self.fewer, self.looped, self.unread = 0, {}, False, []
+
+
+def returned_lists(body):
+    """The names of the lists a table function returns (`return sizes^`); `out` where it returns none by name."""
+    return set(re.findall(r"^\s*return (\w+)\^", "\n".join(body), re.M)) or {"out"}
+
+
+def count_branch(body, start, indent, lists):
+    """(Count, the line after it) of the branch whose lines begin at START under a header indented INDENT."""
+    count = Count()
+    append = re.compile(r"\b(?:" + "|".join(sorted(lists)) + r")\.append\(")
+    scopes = []  # the enclosing loops and conditions on a word: (indent, passes, {word: passes fewer}, unread range)
+    j = start
+    while j < len(body):
+        line = body[j].split("#")[0].rstrip()
+        if line:
+            ind = len(line) - len(line.lstrip())
+            if ind <= indent:
+                break
+            while scopes and ind <= scopes[-1][0]:
+                scopes.pop()
+            loop, guard = _LOOP.match(line), _GUARD.match(line)
+            if loop:
+                passes = _passes(loop.group(1))
+                if passes is None:
+                    scopes.append((ind, 1, {}, loop.group(1)))
+                else:
+                    scopes.append((ind, passes[0], passes[1], None))
+                count.looped = True
+            elif guard:
+                scopes.append((ind, 1, {guard.group(1): 1 if guard.group(2) == "0" else -1}, None))
+            elif append.search(line):
+                total = 1
+                for _, n, _, _ in scopes:
+                    total *= n
+                count.appends += total
+                for _, n, fewer, unread in scopes:
+                    for word, less in fewer.items():
+                        count.fewer[word] = count.fewer.get(word, 0) + (total // n * less if n else 0)
+                    if unread is not None:
+                        count.unread.append(unread)
+        j += 1
+    return count, j
+
+
+def word_problems(code, found):
+    """Where one of the sizes, names and inits (FOUND: their Counts) is written with a counted loop: the argument words
+    on which the three disagree."""
+    out = []
+    if not any(c.looped for c in found):
+        return out
+    for word in sorted(set().union(*(c.fewer for c in found))):
+        less = [c.fewer.get(word, 0) for c in found]
+        if len(set(less)) > 1:
+            out.append(f"{code}: argument word {word} leaves out {less[0]} parameter sizes, {less[1]} names and "
+                       f"{less[2]} inits")
+    return out
+
+
 def branches(body):
-    """[(codes, appends)] per `if/elif code == LAYER_*` branch of a table function, in order. A branch ends at the
+    """[(codes, Count)] per `if/elif code == LAYER_*` branch of a table function, in order. A branch ends at the
     next line indented at or left of its header (another header, an else, the return)."""
     out = []
+    lists = returned_lists(body)
     i = 0
     while i < len(body):
         line = body[i]
@@ -194,29 +284,8 @@ def branches(body):
             continue
         indent = len(line) - len(line.lstrip())
         codes = _CODE.findall(line)
-        appends = 0
-        loops = []  # (indent, count) of enclosing `for _ in range(K)`
-        j = i + 1
-        while j < len(body):
-            nxt = body[j]
-            stripped = nxt.strip()
-            if stripped and not stripped.startswith("#"):
-                ind = len(nxt) - len(nxt.lstrip())
-                if ind <= indent:
-                    break
-                while loops and ind <= loops[-1][0]:
-                    loops.pop()
-                m = _RANGE.match(nxt)
-                if m:
-                    loops.append((len(m.group(1)), int(m.group(2))))
-                elif "out.append(" in nxt:
-                    k = 1
-                    for _, n in loops:
-                        k *= n
-                    appends += k
-            j += 1
-        out.append((codes, appends))
-        i = j
+        count, i = count_branch(body, i + 1, indent, lists)
+        out.append((codes, count))
     return out
 
 
@@ -270,22 +339,28 @@ def check_text(text, delegated=None):
                             f"delegated module, or BLOCK_UNUSED)")
     counts = {name: [0, 0, 0, 0] for name in names.values()}
     seen = {name: [0, 0, 0, 0] for name in names.values()}
+    found = {name: [Count() for _ in TABLES] for name in names.values()}
     for t, table in enumerate(TABLES):
-        for codes, appends in branches(function_body(text, table)):
+        for codes, count in branches(function_body(text, table)):
             for code in codes:
                 if code not in counts:
                     problems.append(f"{table}: {code} is not a block layer code")
                     continue
                 seen[code][t] += 1
-                counts[code][t] = appends
-                if appends == 0:
+                counts[code][t] = count.appends
+                found[code][t] = count
+                if count.appends == 0:
                     problems.append(f"{table}: the {code} branch is empty")
+                for expr in count.unread:
+                    problems.append(f"{table}: the {code} branch appends in a loop over range({expr}), which has no "
+                                    f"rule here")
     for code, (n_sizes, n_names, n_inits, n_dims) in counts.items():
         for t, table in enumerate(TABLES):
             if seen[code][t] > 1:
                 problems.append(f"{table}: {code} has {seen[code][t]} branches")
         if not (n_sizes == n_names == n_inits):
             problems.append(f"{code}: {n_sizes} parameter sizes, {n_names} names and {n_inits} inits")
+        problems += word_problems(code, found[code][:3])
         if (n_sizes > 0) != (seen[code][3] > 0):
             problems.append(f"{code}: {n_sizes} parameter tensors but "
                             f"{'a' if seen[code][3] else 'no'} block_tensor_dims branch")
@@ -324,10 +399,11 @@ def _cond_codes(text, cond, consts):
 
 
 def _delegate_branches(text, fn, consts):
-    """[(codes, appends)] per top-level `if` branch of a delegated table function (any admitting condition)."""
+    """[(codes, Count)] per top-level `if` branch of a delegated table function (any admitting condition)."""
     body = function_body(text, fn, required=False)
     if body is None:
         return None
+    lists = returned_lists(body)
     out = []
     i = 0
     while i < len(body):
@@ -337,27 +413,8 @@ def _delegate_branches(text, fn, consts):
             i += 1
             continue
         codes = _cond_codes(text, m.group(2), consts)
-        appends, loops, j = 0, [], i + 1
-        while j < len(body):
-            nxt = body[j]
-            stripped = nxt.strip()
-            if stripped and not stripped.startswith("#"):
-                ind = len(nxt) - len(nxt.lstrip())
-                if ind <= 4:
-                    break
-                while loops and ind <= loops[-1][0]:
-                    loops.pop()
-                r = _RANGE.match(nxt)
-                if r:
-                    loops.append((len(r.group(1)), int(r.group(2))))
-                elif "out.append(" in nxt:
-                    k = 1
-                    for _, n in loops:
-                        k *= n
-                    appends += k
-            j += 1
-        out.append((codes, appends))
-        i = j
+        count, i = count_branch(body, i + 1, 4, lists)
+        out.append((codes, count))
     return out
 
 
@@ -378,6 +435,7 @@ def check_delegate(path, text, admit, tables, blocks_text):
             problems.append(f"{path}: {c} = {v} lies outside model_blocks' BLOCK_FIRST..BLOCK_LAST (is_block refuses it)")
     counts = {c: [0, 0, 0, 0] for c in admitted}
     seen = {c: [0, 0, 0, 0] for c in admitted}
+    found = {c: [Count() for _ in TABLES] for c in admitted}
     for t, table in enumerate(TABLES):
         fn = tables.get(table)
         if fn is None:
@@ -388,16 +446,21 @@ def check_delegate(path, text, admit, tables, blocks_text):
         if branches_ is None:
             problems.append(f"{path}: {fn} not found")
             continue
-        for codes, appends in branches_:
+        for codes, count in branches_:
             for code in codes:
                 if code in counts:
                     seen[code][t] += 1
-                    counts[code][t] = appends
-                    if appends == 0:
+                    counts[code][t] = count.appends
+                    found[code][t] = count
+                    if count.appends == 0:
                         problems.append(f"{path} {fn}: the {code} branch is empty")
+                    for expr in count.unread:
+                        problems.append(f"{path} {fn}: the {code} branch appends in a loop over range({expr}), which "
+                                        f"has no rule here")
     for code, (n_sizes, n_names, n_inits, _) in counts.items():
         if not (n_sizes == n_names == n_inits):
             problems.append(f"{path} {code}: {n_sizes} parameter sizes, {n_names} names and {n_inits} inits")
+        problems += word_problems(f"{path} {code}", found[code][:3])
         if (n_sizes > 0) != (seen[code][3] > 0):
             problems.append(f"{path} {code}: {n_sizes} parameter tensors but "
                             f"{'a' if seen[code][3] else 'no'} tensor_dims branch")
