@@ -17,7 +17,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Branches and bifurcations
 
 - **`integrate.continuation`** follows the equilibria or the periodic orbits of `dy/dt = f(y, args)` as a parameter moves, past folds, by
-  pseudo-arclength with a step that adapts, many branches at once. It counts the unstable directions of each point and finds folds, Hopf points, branch
+  pseudo-arclength with a step that adapts, many branches at once. It counts the unstable directions of each point, and apart from them those that
+  the rounding leaves undecided, and finds folds, Hopf points, branch
   points and period doublings, with the normal form's coefficient of the first two and the direction in which another branch leaves, which
   `tangent0` takes. `kind='fold'` and `kind='hopf'` follow such a point in two parameters, and `solver='krylov'` a large state without a matrix.
 - **`integrate.bifurcation_point`** finds a fold or a Hopf point near a guess and how it moves with the other numbers of `args`. In a recording

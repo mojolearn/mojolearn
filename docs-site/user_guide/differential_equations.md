@@ -281,6 +281,10 @@ print(branch["n_unstable"][0], branch["n_unstable"][branch["length"][0] - 1])   
 * `kind='fold'` or `'hopf'` with `parameter2` follows such a point in two numbers of `args`: the edge of a region of stability.
 * `integrate.bifurcation_point` finds one such point near a guess and its derivatives `dparameter` in the other numbers; in a recording session its
   `parameter`, `y` and `period` carry gradients, so a tipping point can be moved to where it is wanted.
+* `n_unstable` counts the directions that are unstable beyond the error of their eigenvalue, `n_undecided` those too near to the limit to say: at a fold
+  there is one, at a Hopf point two. `tol_stability` widens that margin.
+* `solver='krylov'` follows a state of many thousands by products with the Jacobian. It finds folds and Hopf points; `message` says what it did not look
+  for, and at how many points the eigenvalues did not converge.
 * A step longer than `dsmax` is never taken; a smaller one misses less, as two bifurcations of one kind inside one step cancel each other.
 
 ## Gradients
