@@ -201,42 +201,52 @@ def ct_moves(u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP, d1: TailsP):
 
 @always_inline
 def ct_gather[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
-    """Rows of the found points' table, d0. c: the points, four words each, the last the place in the table.
-    KIND 0: every word of row u, from the rows a of the cuts. KIND 1: of a fold or a Hopf point whose defining system was solved, its numbers from the
+    """The found points' table, d0. c: the points, four words each, the last the place in the table.
+    KIND 0: word u of it, from the rows a of the cuts. KIND 1: of a fold or a Hopf point u whose defining system was solved, its numbers from the
     rows a and its form from b (CT_NORMAL); another row stays. KIND 2: of a point that is what p[1] says, its line from the rows b; p[0] is n."""
     var n = ct_n(p, CH_N)
     var wide = ct_found(n)
-    comptime if KIND == 2:
+    comptime if KIND == 0:
+        var event = u // wide
+        var j = u - event * wide
+        var l = CtRow(p)
+        var row = a.unsafe_offset(event * l.width)
+        var value = D64_NAN  # (the form's number and the line, which a cut does not know)
+        if j < n:
+            value = row[unsafe_offset=l.y + j]
+        elif j == n:
+            value = row[unsafe_offset=l.y + l.size - 1]
+        elif j == n + 1:
+            if ct_n(p, CH_W) != 0:
+                value = row[unsafe_offset=l.y + n]
+            elif ct_n(p, CH_LARGE) != 0 and ct_n(c, 4 * event + 2) == CE_HOPF:
+                value = ddiv(_TWO_PI, row[unsafe_offset=l.s + CS_SCALE])
+        elif j == wide - 1:
+            value = row[unsafe_offset=l.s + CS_FOUND]
+        d0[unsafe_offset=ct_n(c, 4 * event + 3) * wide + j] = value
+    elif KIND == 2:
         if ct_n(c, 4 * u + 2) == ct_n(p, 1):
             for i in range(n + 1):  # small-loop(the unknowns)
                 d0[unsafe_offset=u * wide + n + 3 + i] = b[unsafe_offset=u * (n + 1) + i]
     else:
+        comptime assert KIND == 1, "continuation/cells_form.mojo: unknown part of the found points' table"
         var l = CtRow(p)
         var row = a.unsafe_offset(u * l.width)
         var found = ct_n(row, l.s + CS_FOUND)
         var to = d0.unsafe_offset(ct_n(c, 4 * u + 3) * wide)
-        comptime if KIND == 1:
-            if found == 0:
-                if ct_n(p, CH_W) != 0:  # (a Hopf point has no cut to fall back on)
-                    to[unsafe_offset=wide - 1] = UInt64(0)
-                return
+        if found == 0:
+            if ct_n(p, CH_W) != 0:  # (a Hopf point has no cut to fall back on)
+                to[unsafe_offset=wide - 1] = UInt64(0)
+            return
         for i in range(n):  # small-loop(the states)
             to[unsafe_offset=i] = row[unsafe_offset=l.y + i]
         to[unsafe_offset=n] = row[unsafe_offset=l.y + l.size - 1]
-        comptime if KIND == 1:
-            if ct_n(p, CH_W) != 0:
-                to[unsafe_offset=n + 1] = ddiv(_TWO_PI, row[unsafe_offset=l.y + n])
-            to[unsafe_offset=n + 2] = b[unsafe_offset=u * (1 + 2 * n)]
-            for i in range(n):  # small-loop(the states)
-                to[unsafe_offset=n + 3 + i] = b[unsafe_offset=u * (1 + 2 * n) + 1 + i]
-            to[unsafe_offset=2 * n + 3] = D64_ZERO
-        else:
-            to[unsafe_offset=n + 1] = row[unsafe_offset=l.y + n] if ct_n(p, CH_W) != 0 else D64_NAN
-            if ct_n(p, CH_LARGE) != 0 and ct_n(c, 4 * u + 2) == CE_HOPF:
-                to[unsafe_offset=n + 1] = ddiv(_TWO_PI, row[unsafe_offset=l.s + CS_SCALE])
-            to[unsafe_offset=n + 2] = D64_NAN
-            for i in range(n + 1):  # small-loop(the unknowns)
-                to[unsafe_offset=n + 3 + i] = D64_NAN
+        if ct_n(p, CH_W) != 0:
+            to[unsafe_offset=n + 1] = ddiv(_TWO_PI, row[unsafe_offset=l.y + n])
+        to[unsafe_offset=n + 2] = b[unsafe_offset=u * (1 + 2 * n)]
+        for i in range(n):  # small-loop(the states)
+            to[unsafe_offset=n + 3 + i] = b[unsafe_offset=u * (1 + 2 * n) + 1 + i]
+        to[unsafe_offset=2 * n + 3] = D64_ZERO
         to[unsafe_offset=wide - 1] = UInt64(found)
 
 

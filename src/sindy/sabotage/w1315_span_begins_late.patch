@@ -1,7 +1,7 @@
 diff --git a/sindy/simulate.mojo b/sindy/simulate.mojo
 --- a/sindy/simulate.mojo
 +++ b/sindy/simulate.mojo
-@@ -105,3 +105,3 @@
+@@ -108,3 +108,3 @@
          try:
 -            var span: List[Float64] = [times[0], times[m - 1]]
 +            var span: List[Float64] = [0.5 * (times[0] + times[m - 1]), times[m - 1]]  # SABOTAGE (w1315-span-begins-late)

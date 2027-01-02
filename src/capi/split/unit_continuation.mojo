@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CONTINUATION'S UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.integrate.continuation.v1
 (continuation/continuation_entry.mojo) and the derivative rule of its functions. Beside continuation/ it compiles a program's words and its point
-evaluator (usermodel/), the programs derived from it (optimize/record_slopes.mojo, sensitivity_program.mojo, record_value.mojo) and the substitution's cell
+evaluator (usermodel/), the programs derived from it (optimize/record_slopes.mojo, sensitivity_program.mojo) and the substitution's cell
 (cholesky/trsm_cell.mojo), whose edits rebuild it with their own units; an edit under continuation/ rebuilds this library alone. It calls linalg.eigvals,
 integrate.forward_sensitivity and sparse.linalg's gmres, eigs and operator_jacobian by name through the C interface, asks no other unit but so and
 through the rule door, and answers none. No member family. Exports `mjunit_continuation_v1` only (capi/split/unit_sensitivity.mojo's form)."""

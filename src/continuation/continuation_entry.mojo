@@ -17,8 +17,8 @@ comptime CONT_FN_ABI = "mojolearn.integrate.continuation.v1"
 comptime CONT_FN_OPERATION_COUNT = 2
 comptime CONT_FN_OPERATIONS = "0 continuation -;1 bifurcation_point -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime CONT_FN_ADDRESSES = 4
-comptime CONT_FN_INTS = 56
-comptime CONT_FN_FLOATS = 9
+comptime CONT_FN_INTS = 61
+comptime CONT_FN_FLOATS = 11
 
 comptime CONT_FN_BRANCH = 0
 comptime CONT_FN_POINT = 1

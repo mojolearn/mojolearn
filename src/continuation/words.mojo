@@ -31,8 +31,8 @@ comptime CH_PY = 3
 comptime CH_E = 4
 comptime CH_M = 5
 comptime CH_Y = 6
-comptime CH_FS = 7       # the slots of f's plan, which stands first in the plans' array
-comptime CH_PP = 8       # where the product's plan begins, and its slots
+comptime CH_NEAR = 7     # how near a cut comes to a found point along the branch, of 1 and the way so far
+comptime CH_PP = 8       # where the product's plan begins behind f's own, and its slots
 comptime CH_PS = 9
 comptime CH_TOL = 10
 comptime CH_STEP = 11    # the first step, the least and the longest
@@ -45,13 +45,17 @@ comptime CH_POINTS = 17  # the most points of a branch
 comptime CH_SECANT = 18
 comptime CH_NATURAL = 19
 comptime CH_DIRECTION = 20  # 1 or -1, a float64
-comptime CH_STABLE = 21  # how far past the axis (the unit circle) an eigenvalue counts as unstable
+comptime CH_STABLE = 21  # tol_stability: how near to the axis (the unit circle) an eigenvalue is undecided at the least
 comptime CH_ROWS = 22    # the branches
 comptime CH_SELF = 23    # the place in args of the first parameter that moves
 comptime CH_TIMES = 24   # an orbit: the numbers a state of the scaled equation holds, n + 1 + K
 comptime CH_NEV = 25     # the eigenvalues a point has: n, or of a large state the rightmost few
 comptime CH_LARGE = 26   # 1: a large state, solved by products (continuation/large.mojo): its rows and its points hold no matrix, and E and M are 0
-comptime CH_FREE = 27    # the places in args of the columns behind the state and W, M - n - W of them
+comptime CH_ROUND = 27   # what an eigenvalue's rounding is of its matrix' norm (continuation/cells_point.mojo STABILITY)
+comptime CH_FREE = 28   # the places in args of the columns behind the state and W, M - n - W of them
+
+#: the numbers that one thread adds of a large state's vector: a sum's runs are added again by one thread, and a state of a million has 3907
+comptime CT_RUN = 256
 
 # ---- the steps
 comptime CT_BEGIN = 0    # branch u: its start into its row
@@ -61,9 +65,9 @@ comptime CT_BORDER = 3   # problem u: the two solves of the singular equation
 comptime CT_ORBIT_IN = 4    # word u of the starts of the scaled equation, two float32 a word
 comptime CT_ORBIT = 5    # problem u: an orbit's return, from the end state and its derivative
 comptime CT_STEP = 6     # branch u: one correction, and what follows from it
-comptime CT_LEFT = 7     # how many go on
+comptime CT_LEFT = 7     # run u of the problems: how many of them go on
 comptime CT_STACK = 8    # word u of the stack of matrices whose eigenvalues are asked, two float32 a word
-comptime CT_COUNT = 9    # point u: its eigenvalues past the axis
+comptime CT_COUNT = 9    # point u: its eigenvalues past the axis, and those too near to it
 comptime CT_EVENT = 10   # interval u: what lies in it (CE_*, one bit each)
 comptime CT_PART = 11    # number u of an answer out of the rows of the points
 comptime CT_BRACKET = 12  # found point u: the interval it lies in, as a problem of its own
@@ -76,9 +80,9 @@ comptime CT_DOUBLED = 18  # found point u: the vector that an orbit turns over
 comptime CT_MOVES = 19   # problem u: the derivatives of its unknowns in args
 comptime CT_TAKE = 20    # number u of an answer: p the first place and the step
 comptime CT_GUESS = 21   # problem u: the frequency of the pair of eigenvalues nearest to the axis
-comptime CT_LARGE = 22   # one branch of a large state: f and its slope in the parameter
-comptime CT_JOIN = 23    # the same: the correction and the tangent from the two solves with J
-comptime CT_NARROW = 24  # word u of an array as float32, two a word
+comptime CT_BEGIN_AT = 22  # number u of the branches' unknowns: the vectors of its row before the first correction
+comptime CT_SQUARES = 23  # run u of the branches' given tangents: its squares
+comptime CT_BOUND = 24   # point u: how near to the axis an eigenvalue is undecided
 comptime CT_ROWS_IN = 25  # number u of a batch's rows out of an array that one row, or every row, gives
 comptime CT_PHASE = 26   # problem u: an orbit's phase
 comptime CT_BORDERED = 27  # problem u: g and its rows, and the border moved to the null vectors
@@ -89,8 +93,28 @@ comptime CT_VECTORS = 31  # problem u: the null vectors of a normal form, scaled
 comptime CT_RESPONSE = 32  # problem u: a Hopf point's two solves with the second derivatives
 comptime CT_NULLS = 33   # found point u: the null space at a branch point
 comptime CT_SPECTRUM = 34  # eigenvalue u of the points, its two parts
-comptime CT_GATHER = 35  # found point u's row of the answers' table (`ct_found`)
+comptime CT_GATHER = 35  # the answers' table (`ct_found`): its word u, or found point u's row
 comptime CT_LAY = 36     # word u of an array into another one from a place on
+comptime CT_FLOW = 37    # point u of an orbit: its own motion's direction, and the products of the monodromy matrix with it
+# ---- one branch of a large state, a thread a number of it (continuation/cells_large.mojo)
+comptime CT_LOAD = 38    # input u of f at a point, or a direction of the inputs
+comptime CT_STAGE = 39   # element u of a stage of f, or of its tangent
+comptime CT_TERMS = 40   # the same of a long sum: a run of its terms
+comptime CT_MEET = 41    # the runs' sums of a level, added in runs
+comptime CT_ANSWER = 42  # word u of f, or of its slope, as float32, two a word
+comptime CT_NARROW = 43  # word u of (the state, args) as float32, two a word
+comptime CT_JOIN_SUMS = 44  # run u of the three sums of the bordered system's blocks
+comptime CT_JOIN_MEET = 45  # the parameter's step
+comptime CT_JOIN = 46    # number u of the correction and of the tangent
+comptime CT_SEEN = 47    # run u of what a correction is judged by
+comptime CT_DECIDE = 48  # what follows from it
+comptime CT_MOVE = 49    # number u of the problem's vectors moved so
+comptime CT_TEST = 50    # a Hopf point's cut: its eigenvalues are known
+comptime CT_CHORD = 51   # run u of a chord's square
+comptime CT_SPAN = 52    # its length
+comptime CT_LINE = 53    # number u of a cut's vectors
+comptime CT_SLOPE = 54   # run u of the squares of f's slope along a direction
+comptime CT_LIMIT = 55   # the bound of CT_BOUND from them
 
 # ---- why a branch ended
 comptime CB_RUNS = 0
@@ -105,6 +129,7 @@ comptime CP_START = 1    # its first point is corrected at the given parameter
 comptime CP_GIVEN = 2    # its first point and tangent are taken as they are
 comptime CP_RUN = 3
 comptime CP_LAND = 4     # the last point, on an end of the parameter
+comptime CP_ASK = 5      # a cut of a large state is corrected, and the eigenvalues there are asked
 
 # ---- what an interval holds
 comptime CE_FOLD = 1
@@ -129,7 +154,9 @@ comptime CS_TRIES = 12
 comptime CS_SIDE = 13
 comptime CS_SCALE = 14   # the logarithm of the test's size at the interval's first end; of a large state's Hopf point the frequency
 comptime CS_FOUND = 15
-comptime CS_WORDS = 16
+comptime CS_WHAT = 16    # how the vectors move, seven words (continuation/cells_step.mojo `CtMove`), where it is decided by one thread and done by others
+comptime CS_SPAN = 20    # (of them: the tangent's length, which a branch that is given its tangent holds there at its start)
+comptime CS_WORDS = 23
 
 
 # ---- the vectors of a normal form, by their place among those of n numbers behind a border (`CtEdge.h`)
@@ -199,7 +226,7 @@ struct CtRow(ImplicitlyCopyable, Movable):
         self.piv = self.a + size * size
         self.block = self.piv + size
         self.turns = self.block + n * n
-        self.width = self.a if large else self.turns + n
+        self.width = self.r if large else self.turns + n
 
 
 struct CtEdge(ImplicitlyCopyable, Movable):
@@ -241,6 +268,12 @@ struct CtEdge(ImplicitlyCopyable, Movable):
         self.h = self.along + 2 * self.given + n
         self.scratch = self.h + 16 * n + 4
         self.width = self.scratch + 4 * slots
+
+
+@always_inline
+def ct_runs(count: Int) -> Int:
+    """The runs of a sum of `count` numbers."""
+    return (count + CT_RUN - 1) // CT_RUN
 
 
 @always_inline

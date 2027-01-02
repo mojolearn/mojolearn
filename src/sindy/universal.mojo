@@ -62,10 +62,10 @@ from sindy.session_calls import (
     ASK_ADD, ASK_EQ, ASK_MEAN, ASK_MSE, ASK_MUL, ASK_OPTIMIZER, ASK_RECIPROCAL, ASK_SIGMOID, ASK_SOFTPLUS, ASK_SQUARE, ASK_SUB, ASK_SUM, ASK_WHERE,
     SessionCalls, real_value, text_value, whole_value,
 )
-from optimize.record_value import record_value
 from sindy.words import SC_TURN
 from usermodel.lower import UmRecord
 from usermodel.record_save import um_record_answer
+from usermodel.record_value import um_record_tree
 
 # ---- the ints of these calls (sindy/admit.mojo THE REQUEST: an int is its operation's own)
 #   universal_equation
@@ -1050,7 +1050,7 @@ def _asked_solver(ask: _Ask, y0: Int, y0_there: Bool, args: Int, args_there: Boo
     for k in range(len(records)):  # small-loop(the equation's programs)
         var family = 0
         var own = List[SchemaValue]()
-        own.append(record_value(records[k]))
+        own.append(um_record_tree(records[k]))
         states.append(verify_c_new(String("UserObjective"), [String("program")], own, family))
         families.append(family)
         values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, 0.0, Int64(states[k]), String("")))

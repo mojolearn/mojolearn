@@ -6,14 +6,15 @@
   ints       array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9, k = 0 .. 3
              40 fun's handle; 41 parameter; 42 parameter2 (-1: None); 43 kind (CK_*); 44 method (0 arclength, 1 natural); 45 predictor (0 tangent,
              1 secant); 46 direction; 47 max_steps; 48 max_corrections; 49 detect; 50 solver (0 direct, 1 krylov); 51 nev; 52 ode_method;
-             53 the caller keeps the answers on the device; 54 whether p_min is given, 55 p_max
-  floats     0 ds; 1 dsmin; 2 dsmax; 3 p_min; 4 p_max; 5 tol; 6 tol_stability; 7 rtol; 8 atol
+             53 the caller keeps the answers on the device; 54 whether p_min is given, 55 p_max; 56 gmres_restart; 57 gmres_maxiter; 58 eigs_ncv,
+             59 eigs_maxiter (0: None); 60 whether tol_point is given
+  floats     0 ds; 1 dsmin; 2 dsmax; 3 p_min; 4 p_max; 5 tol; 6 tol_stability; 7 rtol; 8 atol; 9 tol_point; 10 gmres_rtol
 
 Every array is read where it lies. No state; once a call."""
 from std.math import isinf
 from continuation.cells import ContinuationCells
 from continuation.systems import Settings
-from continuation.words import CK_EQUILIBRIUM, CK_FOLD, CK_HOPF, CK_ORBIT, CT_BEGIN, CT_ROWS_IN, CtRow
+from continuation.words import CK_FOLD, CK_HOPF, CK_ORBIT, CT_BEGIN, CT_BEGIN_AT, CT_ROWS_IN, CT_RUN, CT_SQUARES, CtRow, ct_runs
 from core.cell_call import CellCall
 from core.d64_words import dw
 from core.device_lent import LentAnswers, on_device_array
@@ -40,6 +41,11 @@ comptime CQ_ODE = 52
 comptime CQ_THERE = 53
 comptime CQ_LOW = 54
 comptime CQ_HIGH = 55
+comptime CQ_RESTART = 56
+comptime CQ_MAXITER = 57
+comptime CQ_NCV = 58
+comptime CQ_EIGS_MAXITER = 59
+comptime CQ_NEAR = 60
 comptime CF_DS = 0
 comptime CF_LEAST = 1
 comptime CF_MOST = 2
@@ -49,11 +55,19 @@ comptime CF_TOL = 5
 comptime CF_STABLE = 6
 comptime CF_RTOL = 7
 comptime CF_ATOL = 8
+comptime CF_NEAR = 9
+comptime CF_GMRES_RTOL = 10
 
 #: the least tolerance of an orbit's integration (integrate.forward_sensitivity's own) and, by it, of its correction
 comptime CT_LEAST_RTOL = 1.2e-5
 #: the least tolerance of a correction by float32 solves
 comptime CT_LEAST_LARGE = 1e-9
+#: a found point's place where tol_point is None: so many times tol, by an elimination in float64; and by float32 solves, whose error at a place delta
+#: from a fold, where J has an eigenvalue of that size, is 6e-8 / delta of the step: 6e-4 at this one
+comptime CT_NEAR_TOLS = 10.0
+comptime CT_NEAR_LARGE = 1e-4
+#: the distance of 1 from the next float32 number
+comptime CT_EPS = 1.1920928955078125e-07
 
 
 def ct_refused(where: String, text: String) -> Error:
@@ -178,9 +192,14 @@ struct Starts(Movable):
             full = self.tangent.rows(self.n + 1, self.batch, String("tangent0"), String("a direction of the state, then of the parameter"), self.where)
             src = call.given(self.tangent.x.address, self.tangent.x.count(), self.tangent.there)
             call.run[CT_ROWS_IN](self.batch * (self.n + 1), 2, self._where_to(call, self.n + 1, full, l.width, l.t), src, 0, 0, state)
-            call.run[CT_BEGIN, 1](self.batch, 8 * l.size, p, 0, 0, 0, state)
+            var runs = ct_runs(l.size)
+            var squares = call.room(self.batch * runs)
+            call.run[CT_SQUARES](self.batch * runs, 2 * min(l.size, CT_RUN), p, state, 0, 0, squares)
+            call.run[CT_BEGIN, 1](self.batch, 32 + runs, p, squares, 0, 0, state)
+            call.run[CT_BEGIN_AT, 1](self.batch * l.size, 8, p, 0, 0, 0, state)
         else:
-            call.run[CT_BEGIN](self.batch, 8 * l.size, p, 0, 0, 0, state)
+            call.run[CT_BEGIN](self.batch, 32, p, 0, 0, 0, state)
+            call.run[CT_BEGIN_AT](self.batch * l.size, 4, p, 0, 0, 0, state)
         return state
 
     def _where_to[DEVICE: Bool](self, mut call: CellCall[ContinuationCells, DEVICE], wide: Int, full: Bool, width: Int, at: Int) raises -> Int:
@@ -202,17 +221,25 @@ def _place(asked: Int, k: Int, name: String, where: String) raises -> Int:
     return place
 
 
-def settings_of(q: FnIntPtr, f: FnF64Ptr, kind: Int, where: String) raises -> Settings:
-    """A branch's settings."""
+def settings_of(q: FnIntPtr, f: FnF64Ptr, kind: Int, n: Int, where: String) raises -> Settings:
+    """A branch's settings, of a state of n numbers."""
     var tol = _positive(f, CF_TOL, String("tol"), where)
+    var held = 4.0 * max(f[unsafe_offset=CF_RTOL], CT_LEAST_RTOL)  # (what an orbit's return, and its derivative, are good to)
+    var large = q[unsafe_offset=CQ_SOLVER] != 0
     if kind == CK_ORBIT:
-        tol = max(tol, 4.0 * max(f[unsafe_offset=CF_RTOL], CT_LEAST_RTOL))
-    elif q[unsafe_offset=CQ_SOLVER] != 0:
+        tol = max(tol, held)
+    elif large:
         tol = max(tol, CT_LEAST_LARGE)
     var corrections = q[unsafe_offset=CQ_CORRECTIONS]
     if corrections < 1:
         raise ct_refused(where, "max_corrections must be at least 1, got " + String(corrections))
     var s = Settings(tol, corrections)
+    s.near = CT_NEAR_LARGE if large else CT_NEAR_TOLS * tol
+    if q[unsafe_offset=CQ_NEAR] != 0:
+        s.near = _positive(f, CF_NEAR, String("tol_point"), where)
+    s.rounding = Float64(n) * CT_EPS
+    if kind == CK_ORBIT:
+        s.rounding += held
     s.step = _positive(f, CF_DS, String("ds"), where)
     s.least = _positive(f, CF_LEAST, String("dsmin"), where)
     s.most = _positive(f, CF_MOST, String("dsmax"), where)

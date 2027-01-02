@@ -16,10 +16,10 @@ from core.member_schema_types import (
     SCHEMA_VALUE_BOOL, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue,
 )
 from core.result_store import result_at
-from core.verify_c import verify_c_free, verify_c_result_free
+from core.verify_c import verify_c_free, verify_c_new, verify_c_result_free
 from continuation.program import orbit_record, state_record
-from optimize.record_value import record_objective
 from usermodel.lower import UmRecord
+from usermodel.record_value import um_record_tree
 
 
 struct Held(Movable):
@@ -57,6 +57,14 @@ def _state(value: Int) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_ESTIMATOR, 0.0, Int64(value), String(""))
 
 
+def _objective(record: UmRecord, mut family: Int) raises -> Int:
+    """The state of a UserObjective over the program `record`, which the caller frees (`verify_c_free(family, state)`)."""
+    var keys: List[String] = [String("program")]
+    var values = List[SchemaValue]()
+    values.append(um_record_tree(record))
+    return verify_c_new(String("UserObjective"), keys, values, family)
+
+
 def answer_at(handle: Int, name: String, mut there: Bool) raises -> Int:
     """The address of a RESULT's field; `there`: on the device."""
     var made = result_at(handle)
@@ -89,7 +97,7 @@ struct OrbitSolver(Movable):
         var orbit = orbit_record(record, n, k, where)
         self.function = LibraryCall(String("integrate.forward_sensitivity")).found()
         var family = 0
-        self.state = record_objective(orbit, family)
+        self.state = _objective(orbit, family)
         self.family = family
         self.method = method^
         self.rtol = rtol
@@ -124,6 +132,29 @@ struct OrbitSolver(Movable):
         slopes = answer_at(handle, String("dy"), both)
 
 
+struct LargeSettings(ImplicitlyCopyable, Movable):
+    """What gmres and eigs are asked with."""
+    var rtol: Float64
+    var restart: Int
+    var maxiter: Int
+    var nev: Int
+    #: 0: eigs' own
+    var ncv: Int
+    var eigs_maxiter: Int
+
+    def __init__(out self):
+        self.rtol = 0.0
+        self.restart = 0
+        self.maxiter = 0
+        self.nev = 0
+        self.ncv = 0
+        self.eigs_maxiter = 0
+
+    def basis(self, n: Int) -> Int:
+        """The vectors of eigs' basis, for a state of n numbers: its own choice is max(2 k + 1, 20)."""
+        return self.ncv if self.ncv != 0 else min(n, max(2 * self.nev + 1, 20))
+
+
 struct LargeSolver(Movable):
     """The solves with J of a state too large for an elimination by one thread."""
     var n: Int
@@ -131,20 +162,16 @@ struct LargeSolver(Movable):
     var gmres: Int
     var eigs: Int
     var operator: List[UInt32]
-    var rtol: Float64
-    var restart: Int
-    var maxiter: Int
+    var asked: LargeSettings
 
-    def __init__(out self, record: UmRecord, n: Int, k: Int, rtol: Float64, restart: Int, maxiter: Int) raises:
+    def __init__(out self, record: UmRecord, n: Int, k: Int, asked: LargeSettings) raises:
         self.n = n
         self.k = k
-        self.rtol = rtol
-        self.restart = restart
-        self.maxiter = maxiter
+        self.asked = asked
         self.gmres = LibraryCall(String("sparse.linalg.gmres")).found()
         self.eigs = LibraryCall(String("sparse.linalg.eigs")).found()
         var family = 0
-        var state = record_objective(state_record(record), family)
+        var state = _objective(state_record(record), family)
         var point = List[Float32](length=n, fill=Float32(0))  # (every solve gives the point itself)
         var args = List[Float32](length=max(k, 1), fill=Float32(0))
         var call = LibraryCall(String("sparse.linalg.operator_jacobian"))
@@ -179,19 +206,29 @@ struct LargeSolver(Movable):
         """The address of x with J x = b, n numbers."""
         var call = self._asked(String("sparse.linalg.gmres"), point, there)
         call.array(String("b"), b, there, [self.n])
-        call.setting(String("rtol"), _real(self.rtol))
-        call.setting(String("restart"), _whole(min(self.restart, self.n)))
-        call.setting(String("maxiter"), _whole(self.maxiter))
+        call.setting(String("rtol"), _real(self.asked.rtol))
+        call.setting(String("restart"), _whole(min(self.asked.restart, self.n)))
+        call.setting(String("maxiter"), _whole(self.asked.maxiter))
         var handle = call.run_of(self.gmres)
         held.keep(handle)
         return answer_at(handle, String("x"), on)
 
-    def rightmost(self, mut held: Held, point: Int, there: Bool, count: Int, mut on: Bool) raises -> Int:
-        """The address of the `count` eigenvalues of the largest real parts, complex64."""
+    def rightmost(self, mut held: Held, point: Int, there: Bool, mut on: Bool) raises -> Int:
+        """The address of the `nev` eigenvalues of the largest real parts, complex64; 0, and nothing held: the iteration did not converge."""
         var call = self._asked(String("sparse.linalg.eigs"), point, there)
-        call.setting(String("k"), _whole(count))
+        call.setting(String("k"), _whole(self.asked.nev))
         call.setting(String("which"), _text(String("LR")))
         call.setting(String("return_eigenvectors"), SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-        var handle = call.run_of(self.eigs)
+        if self.asked.ncv != 0:
+            call.setting(String("ncv"), _whole(self.asked.ncv))
+        if self.asked.eigs_maxiter != 0:
+            call.setting(String("maxiter"), _whole(self.asked.eigs_maxiter))
+        var handle = 0
+        try:
+            handle = call.run_of(self.eigs)
+        except problem:
+            if String(problem).find("No convergence") < 0:  # (spectral/sparse_eigs_run.mojo's words; another refusal is the caller's)
+                raise problem^
+            return 0
         held.keep(handle)
         return answer_at(handle, String("w"), on)

@@ -14,14 +14,14 @@ from core.fn_f5_shared import f5_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 from core.result_store import result_at, result_field
-from core.verify_c import verify_c_free, verify_c_function_call, verify_c_function_find, verify_c_result_free
+from core.verify_c import verify_c_free, verify_c_function_call, verify_c_function_find, verify_c_new, verify_c_result_free
 from sindy.library import SindyLibrary, SindyTable
 from sindy.program import CONTROL_HELD, CONTROL_LINEAR, CONTROL_NONE, model_record
 from sindy.words import SC_MAP, SC_TURN
 from optimize.quad_words import QuadArgs
-from optimize.record_value import record_objective
 from optimize.word_column import WordColumn
 from usermodel.lower import UmRecord
+from usermodel.record_value import um_record_tree
 
 
 struct _Solver(Movable):
@@ -36,8 +36,11 @@ struct _Solver(Movable):
 
     def __init__(out self, record: UmRecord, var method: String, rtol: Float64, atol: Float64) raises:
         self.function = verify_c_function_find(String("integrate.solve_ivp"))
+        var keys: List[String] = [String("program")]
+        var values = List[SchemaValue]()
+        values.append(um_record_tree(record))
         var family = 0
-        self.state = record_objective(record, family)
+        self.state = verify_c_new(String("UserObjective"), keys, values, family)
         self.family = family
         self.names = [String("fun"), String("method"), String("rtol"), String("atol")]
         self.settings = List[SchemaValue]()

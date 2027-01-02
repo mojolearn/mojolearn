@@ -4,7 +4,7 @@
 answers are continuation/ask.mojo's.
 
 THE ROUNDS. Every branch of a call takes a round together: its system at its point now, one correction, and what follows from it. Each eighth round ONE
-number is read, how many branches go on: the device can not decide how many launches are made. THE READ DECIDES NO NUMBER OF THE ANSWER: a branch that has
+number is read for each 256 branches, how many of them go on: the device can not decide how many launches are made. THE READ DECIDES NO NUMBER OF THE ANSWER: a branch that has
 ended stays as it is in every further round. So the host waits once in eight rounds (of orbits once a round, for the integrator), and no answer depends
 on which branches share a launch.
 
@@ -14,19 +14,19 @@ own, and all of them are located together as the branches were followed.
 
 CARE: the arrays of the rounds are made once; the loops below are over rounds and over the kinds of point. No state outside the call."""
 from continuation.ask import (
-    Answers, CF_ATOL, CF_RTOL, CF_TOL, CQ_CORRECTIONS, CQ_DETECT, CQ_FUN, CQ_NEV, CQ_ODE, CQ_SOLVER, CT_LEAST_RTOL, Starts, ct_refused, settings_of,
+    Answers, CF_ATOL, CF_RTOL, CF_TOL, CQ_CORRECTIONS, CQ_DETECT, CQ_FUN, CQ_ODE, CQ_SOLVER, CT_LEAST_RTOL, Starts, ct_refused, settings_of,
 )
 from continuation.cells import ContinuationCells
-from continuation.cells_point import STACK_ORBITS, STACK_STATES, STACK_SYSTEMS
+from continuation.cells_point import STACK_ORBITS, STACK_STATES, STACK_SYSTEMS, ct_flow_width
 from continuation.found import Found
-from continuation.large import large_branch
+from continuation.large import large_branch, large_settings
 from continuation.library import Held, OrbitSolver, eigenvalues_of
 from continuation.program import ContinuedProgram
 from continuation.systems import Settings, Systems, ct_room
 from continuation.words import (
     CE_BRANCH, CE_DOUBLE, CE_FOLD, CE_HOPF, CK_EQUILIBRIUM, CK_FOLD, CK_HOPF, CK_ORBIT, CS_COUNT, CS_FOUND, CS_STATUS, CT_BRACKET, CT_COUNT, CT_DOUBLED,
-    CT_EVENT, CT_GATHER, CT_GUESS, CT_LEFT, CT_LOCATE, CT_MOVES, CT_NEWTON, CT_NULLS, CT_PART, CT_REFINE, CT_SPECTRUM, CT_STACK, CT_STEP, CT_SWITCH,
-    CT_TAKE, CtEdge, EB_BOTH, EB_FIRST, EB_ONE, EB_SECOND, EB_TWO, ct_found,
+    CT_BOUND, CT_EVENT, CT_FLOW, CT_GATHER, CT_GUESS, CT_LEFT, CT_LOCATE, CT_MOVES, CT_NEWTON, CT_NULLS, CT_PART, CT_REFINE, CT_RUN, CT_SPECTRUM, CT_STACK,
+    CT_STEP, CT_SWITCH, CT_TAKE, CtEdge, EB_BOTH, EB_FIRST, EB_ONE, EB_SECOND, EB_TWO, ct_found, ct_runs,
 )
 from core.cell_call import CellCall
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr
@@ -36,8 +36,13 @@ comptime _LOOK = 8
 
 
 def _going[DEVICE: Bool](mut call: CellCall[ContinuationCells, DEVICE], p: Int, rows: Int, state: Int, left: Int) raises -> Bool:
-    call.run[CT_LEFT](1, rows, p, state, 0, 0, left)
-    return call.home(left)[0] != 0.0
+    """left: a word for each CT_RUN problems."""
+    call.run[CT_LEFT](ct_runs(rows), min(rows, CT_RUN), p, state, 0, 0, left)
+    var counts = call.home(left)
+    for k in range(len(counts)):  # small-loop(one number for each CT_RUN problems: whether any of them goes on)
+        if counts[k] != 0.0:
+            return True
+    return False
 
 
 struct Branches[DEVICE: Bool](Movable):
@@ -49,6 +54,9 @@ struct Branches[DEVICE: Bool](Movable):
     var wide: Int    # a point's words
     #: the eigenvalues of every point, complex64, one word each; 0: not made
     var spectrum: Int
+    #: how near to the axis they are undecided, a number a point; and of orbits their own motion (continuation/cells_point.mojo CT_FLOW)
+    var bounds: Int
+    var flow: Int
 
     def __init__(out self, mut call: CellCall[ContinuationCells, Self.DEVICE], mut held: Held, orbits: List[OrbitSolver], program: ContinuedProgram,
                  plans: Int, starts: Starts, s: Settings) raises:
@@ -59,7 +67,9 @@ struct Branches[DEVICE: Bool](Movable):
         self.state = starts.laid(call, self.system.p, self.system.l)
         self.track = ct_room(call, starts.batch * self.points, self.wide, where)
         self.spectrum = 0
-        var left = call.room(1)
+        self.bounds = 0
+        self.flow = 0
+        var left = call.room(ct_runs(starts.batch))
         var size = self.system.size
         var turn = 0
         while True:  # driver-loop: over the rounds of the corrector, which end: every failure shortens a step that has a least length
@@ -75,9 +85,13 @@ struct Branches[DEVICE: Bool](Movable):
         var count = self.system.rows * self.points
         var words = (count * n * n + 1) // 2
         var stack = call.room(words)
+        self.bounds = call.room(count)
         if self.system.kind == CK_ORBIT:
-            call.run[CT_STACK, STACK_ORBITS](words, 8, self.system.p, self.track, self.state, 0, stack)
+            self.flow = call.room(count * ct_flow_width(n))
+            call.run[CT_FLOW](count, 8 * n * n, self.system.p, self.track, self.state, 0, self.flow, self.bounds)
+            call.run[CT_STACK, STACK_ORBITS](words, 24, self.system.p, self.track, self.state, self.flow, stack)
         else:
+            call.run[CT_BOUND](count, 2 * n * n, self.system.p, self.track, self.state, 0, self.bounds)
             call.run[CT_STACK, STACK_STATES](words, 8, self.system.p, self.track, self.state, 0, stack)
         self.spectrum = _eigenvalues(call, held, stack, count, n)
 
@@ -102,12 +116,14 @@ struct Branches[DEVICE: Bool](Movable):
         self._part(call, made, String("tangent"), starts, [self.points, size], size, size)
         var re = made.ask(call, String("eigenvalues_real"), starts.shape([self.points, n]))
         var im = made.ask(call, String("eigenvalues_imag"), starts.shape([self.points, n]))
-        call.run[CT_SPECTRUM](count * n, 2, p, self.spectrum, self.state, 0, re, im)
         var unstable = made.ask(call, String("n_unstable"), starts.shape([self.points]), True)
+        var undecided = made.ask(call, String("n_undecided"), starts.shape([self.points]), True)
         if self.system.kind == CK_ORBIT:
-            call.run[CT_COUNT, 1](count, 8 * n, p, 0, self.spectrum, self.state, unstable)
+            call.run[CT_SPECTRUM, 1](count * n, 6 * n, p, self.spectrum, self.state, self.flow, re, im)
+            call.run[CT_COUNT, 1](count, 16 * n, p, self.bounds, self.spectrum, self.state, unstable, undecided)
         else:
-            call.run[CT_COUNT](count, 2 * n, p, 0, self.spectrum, self.state, unstable)
+            call.run[CT_SPECTRUM](count * n, 2, p, self.spectrum, self.state, 0, re, im)
+            call.run[CT_COUNT](count, 4 * n, p, self.bounds, self.spectrum, self.state, unstable, undecided)
         self.ends(call, made)
 
     def ends(self, mut call: CellCall[ContinuationCells, Self.DEVICE], mut made: Answers) raises:
@@ -139,9 +155,9 @@ def _found_in[DEVICE: Bool](mut call: CellCall[ContinuationCells, DEVICE], b: Br
     var intervals = b.points - 1
     var marks = call.room(b.system.rows * intervals)
     if b.system.kind == CK_ORBIT:
-        call.run[CT_EVENT, 1](b.system.rows * intervals, 16 * b.system.n, b.system.p, b.track, b.spectrum, b.state, marks)
+        call.run[CT_EVENT, 1](b.system.rows * intervals, 32 * b.system.n, b.system.p, b.track, b.spectrum, b.state, marks, b.bounds)
     else:
-        call.run[CT_EVENT](b.system.rows * intervals, 8 * b.system.n, b.system.p, b.track, b.spectrum, b.state, marks)
+        call.run[CT_EVENT](b.system.rows * intervals, 8 * b.system.n, b.system.p, b.track, b.spectrum, b.state, marks, b.bounds)
     made.read(call.home(marks), b.system.rows, intervals)
     return made^
 
@@ -149,7 +165,7 @@ def _found_in[DEVICE: Bool](mut call: CellCall[ContinuationCells, DEVICE], b: Br
 def _solved[DEVICE: Bool](mut call: CellCall[ContinuationCells, DEVICE], mut held: Held, mut system: Systems[DEVICE], state: Int) raises:
     """The defining systems solved, and made once more where they ended: the null vectors and the matrices there."""
     var orbits = List[OrbitSolver]()
-    var left = call.room(1)
+    var left = call.room(ct_runs(system.rows))
     var size = system.size
     var turn = 0
     while True:  # driver-loop: over the rounds of Newton's method, at most four times max_corrections
@@ -176,7 +192,7 @@ def _located[DEVICE: Bool](mut call: CellCall[ContinuationCells, DEVICE], mut he
     var state = ct_room(call, count, system.l.width, where)
     var size = system.size
     call.run[CT_BRACKET](count, 2 * size * size * size, system.p, b.track, b.state, events, state)
-    var left = call.room(1)
+    var left = call.room(ct_runs(count))
     var turn = 0
     while True:  # driver-loop: over the rounds of the cuts, sixty of them at most, each of max_corrections
         system.make(call, held, orbits, state)
@@ -184,7 +200,7 @@ def _located[DEVICE: Bool](mut call: CellCall[ContinuationCells, DEVICE], mut he
         turn += 1
         if turn % _LOOK == 0 and not _going(call, system.p, count, state, left):
             break
-    call.run[CT_GATHER](count, 4 * n, system.p, state, 0, events, table)
+    call.run[CT_GATHER](count * ct_found(n), 4, system.p, state, 0, events, table)
     if found.has(CE_BRANCH) and starts.kind == CK_EQUILIBRIUM or found.has(CE_DOUBLE):
         system.make(call, held, orbits, state)
         system.edge = system.borders(call, where)
@@ -237,7 +253,7 @@ def continuation[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     var where = String("mojolearn.integrate.continuation")
     var starts = Starts(a, q, where.copy())
     starts.second(q)
-    var s = settings_of(q, f, starts.kind, where)
+    var s = settings_of(q, f, starts.kind, starts.n, where)
     if starts.kind == CK_EQUILIBRIUM or starts.kind == CK_FOLD:
         if starts.period.given():
             raise ct_refused(where, "period belongs to kind 'hopf', whose frequency it gives, and to kind 'periodic_orbit'")
@@ -250,7 +266,7 @@ def continuation[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         raise ct_refused(where, "tangent0 is a direction of the state and of one parameter: kind 'fold' and kind 'hopf' start from their own")
     var program = ContinuedProgram(q[unsafe_offset=CQ_FUN], starts.n, starts.k, where)
     if q[unsafe_offset=CQ_SOLVER] != 0:
-        large_branch[DEVICE](program, starts, s, q[unsafe_offset=CQ_NEV], q[unsafe_offset=CQ_DETECT] != 0, result)
+        large_branch[DEVICE](program, starts, s, large_settings(q, f, starts.n, where), q[unsafe_offset=CQ_DETECT] != 0, result)
         return
     var detect = q[unsafe_offset=CQ_DETECT] != 0 and len(starts.free) == 1
     if starts.kind != CK_ORBIT and (detect or len(starts.free) == 2):

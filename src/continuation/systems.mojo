@@ -13,8 +13,8 @@ from continuation.cells import ContinuationCells
 from continuation.library import Held, OrbitSolver
 from continuation.program import ContinuedProgram
 from continuation.words import (
-    CH_DIRECTION, CH_E, CH_FREE, CH_FS, CH_HIGH, CH_K, CH_LEAST, CH_LOW, CH_M, CH_MOST, CH_N, CH_NATURAL, CH_NEV, CH_NEWTON, CH_POINTS, CH_PP, CH_PS, CH_PY,
-    CH_ROWS, CH_SECANT, CH_SELF, CH_STABLE, CH_STEP, CH_TIMES, CH_TOL, CH_W, CH_Y, CK_EQUILIBRIUM, CK_FOLD, CK_HOPF, CK_ORBIT, CT_ALONG, CT_BORDER,
+    CH_DIRECTION, CH_E, CH_FREE, CH_HIGH, CH_K, CH_LEAST, CH_LOW, CH_M, CH_MOST, CH_N, CH_NATURAL, CH_NEAR, CH_NEV, CH_NEWTON, CH_POINTS, CH_PP, CH_PS, CH_PY,
+    CH_ROUND, CH_ROWS, CH_SECANT, CH_SELF, CH_STABLE, CH_STEP, CH_TIMES, CH_TOL, CH_W, CH_Y, CK_EQUILIBRIUM, CK_FOLD, CK_HOPF, CK_ORBIT, CT_ALONG, CT_BORDER,
     CT_BORDERED, CT_COLUMN, CT_EDGE, CT_NORMAL, CT_ORBIT, CT_ORBIT_IN, CT_PHASE, CT_PULL, CT_RESPONSE, CT_THIRD, CT_VECTORS, CtEdge, CtRow, EH_II,
     EH_I_MEAN, EH_I_TWICE, EH_MEAN, EH_PI, EH_PR, EH_QI, EH_QR, EH_RI, EH_RR, EH_R_MEAN, EH_R_TWICE, EH_THIRDS, EH_TWICE,
 )
@@ -35,7 +35,9 @@ struct Settings(Copyable, Movable):
     var low: UInt64
     var high: UInt64
     var tol: Float64
+    var near: Float64      # a cut's place
     var stable: Float64
+    var rounding: Float64  # an eigenvalue's, of its matrix' norm
     var corrections: Int
     var points: Int
     var secant: Bool
@@ -50,7 +52,9 @@ struct Settings(Copyable, Movable):
         self.low = D64_NEG_INF
         self.high = D64_INF
         self.tol = tol
+        self.near = tol
         self.stable = 0.0
+        self.rounding = 0.0
         self.corrections = corrections
         self.points = 1
         self.secant = False
@@ -75,7 +79,8 @@ def ct_header(program: ContinuedProgram, s: Settings, kind: Int, rows: Int, free
     h[CH_E] = UInt64(equations)
     h[CH_M] = UInt64(n + beside + len(free))
     h[CH_Y] = UInt64(n + beside + moving)
-    h[CH_FS] = UInt64(program.slots)
+    h[CH_NEAR] = dw(s.near)
+    h[CH_ROUND] = dw(s.rounding)
     h[CH_PP] = UInt64(program.product_at)
     h[CH_PS] = UInt64(program.product_slots)
     h[CH_TOL] = dw(s.tol)

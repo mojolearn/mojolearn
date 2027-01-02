@@ -12,7 +12,7 @@ library's `linalg` solves are launches over one large float32 matrix. Here a bat
 
 Matrices are by rows. One thread; the caller's words only; no allocation, no state."""
 from cholesky.trsm_cell import trsm_term_d64
-from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dgt, dlog, dlt, dneg
+from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dgt, dlog, dlt
 from core.words_up import TailsP
 
 
@@ -120,9 +120,3 @@ def lu_unit(w: TailsP, x: Int, n: Int, at: Int):
     """w[x ..], n numbers: 1 at place `at`, 0 elsewhere."""
     for i in range(n):  # small-loop(the numbers)
         w[unsafe_offset=x + i] = D64_ONE if i == at else D64_ZERO
-
-
-@always_inline
-def lu_negated(w: TailsP, x: Int, n: Int):
-    for i in range(n):  # small-loop(the numbers)
-        w[unsafe_offset=x + i] = dneg(w[unsafe_offset=x + i])
