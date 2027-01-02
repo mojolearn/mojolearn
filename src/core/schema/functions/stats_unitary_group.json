@@ -5,7 +5,7 @@
   "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST. The answer is complex128, real and imaginary part side by side.",
   "functions": [
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random unitary matrices, uniform over the group U(dim) (scipy.stats.unitary_group.rvs), complex128: the unitary factor of a matrix of complex normal draws, each part the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.unitary_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.",
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "signature": ["dim", "size", "random_state", "*", "device"],

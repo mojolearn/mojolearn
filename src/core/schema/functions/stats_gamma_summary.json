@@ -128,7 +128,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The expected value, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.",
       "signature": ["a", "loc", "scale", "size", "random_state", "*", "device"],
       "entry": {"operation": 90}, "aux_counts": [{"address": 6, "count": {"int": 60}}], "arrays": ["a", "loc", "scale"],

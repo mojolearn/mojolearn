@@ -53,7 +53,7 @@
       "outputs": [{"name": "x", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance of x."}, {"name": "s2", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance of s2."}]
     },
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random draws from the normal inverse gamma distribution (scipy.stats.normal_inverse_gamma.rvs), float64, each the quantile of a uniform of the counter-based stream random_state seeds: s2 an inverse gamma draw, x a normal one with the variance s2 / lmbda. One seed gives the same draws on every device (they are not NumPy's). Example: x, s2 = stats.normal_inverse_gamma.rvs(a=3, b=4, size=5, random_state=0) gives five pairs.",
       "signature": ["mu", "lmbda", "a", "b", "size", "random_state", "*", "device"],
       "entry": {"operation": 4}, "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["mu", "lmbda", "a", "b"],

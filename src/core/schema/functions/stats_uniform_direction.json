@@ -5,7 +5,7 @@
   "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST.",
   "functions": [
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random points of the unit sphere (scipy.stats.uniform_direction.rvs), float64: dim normal draws over their length, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). In one dimension each draw is 1 or -1. Example: stats.uniform_direction.rvs(3, size=5, random_state=0) gives five rows of length 1.",
       "signature": ["dim", "size", "random_state", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

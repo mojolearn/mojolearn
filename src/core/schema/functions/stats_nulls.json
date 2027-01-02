@@ -90,7 +90,7 @@
       "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be one of {'two-sided', 'less', 'greater'}."}}
     },
     {
-      "name": "monte_carlo_test",
+      "name": "monte_carlo_test", "unseeded": "fixed",
       "python_bunch": {"name": "MonteCarloTestResult", "tuple": ["statistic", "pvalue", "null_distribution"]},
       "doc": "Monte Carlo hypothesis test (scipy.stats.monte_carlo_test): a statistic of the data against that of n_resamples samples of the same size drawn from a distribution, the null hypothesis. The distribution is given by name, the statistic by name or as a saved program (a function is not called back), the distribution's parameters in args, as ks_1samp takes them. The p-value counts the data's own sample. Example: monte_carlo_test([x], 'norm', 'skew') tests whether a sample's skewness is that of normal data.",
       "signature": ["data", "rvs", "statistic", "*", "vectorized", "n_resamples", "batch", "alternative", "axis", "args", "args2", "rng", "device"],
@@ -109,7 +109,7 @@
       "conformance": {"refusal": {"param": "statistic", "kind": "str", "value": "median", "text": "ValueError: `statistic` must be one of 'mean', 'var', 'std', 'skew', 'kurtosis', 'min', 'max', 'diff_means', 'pearson', got 'median'"}}
     },
     {
-      "name": "power",
+      "name": "power", "unseeded": "fixed",
       "python_bunch": {"name": "PowerResult", "tuple": ["power", "pvalues"]},
       "doc": "The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. n_observations and significance are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.",
       "signature": ["test", "rvs", "n_observations", "*", "significance", "vectorized", "n_resamples", "batch", "kwargs", "alternative", "popmean", "args", "args2", "rng", "device"],
@@ -133,7 +133,7 @@
       "conformance": {"refusal": {"param": "test", "kind": "str", "value": "ztest", "text": "ValueError: `test` must be one of 'ttest_1samp', 'ttest_ind', 'welch', 'ttest_rel', 'pearsonr', got 'ztest'"}}
     },
     {
-      "name": "multiscale_graphcorr",
+      "name": "multiscale_graphcorr", "unseeded": "fixed",
       "python_bunch": {"name": "MGCResult", "tuple": ["statistic", "pvalue", "mgc_dict"]},
       "doc": "The multiscale graph correlation of two sets of observations (scipy.stats.multiscale_graphcorr): the correlation of their distances among each point's k nearest neighbours in x and l nearest in y, at the scale (k, l) where a wide region of scales agrees, with a permutation p-value; near 0 for independent sets, 1 for the same distances. With is_twosamp, or for x and y of different lengths, it tests whether two samples have one distribution. The replicates are shuffled by the counter-based stream random_state seeds (they are not NumPy's), so the same bits come out on the CPU and on every GPU; None is a fixed seed. At most 6,000 observations. Example: multiscale_graphcorr(x, x).statistic is 1.",
       "signature": ["x", "y", "compute_distance", "reps", "workers", "is_twosamp", "random_state", "*", "device"],
@@ -154,7 +154,7 @@
       "conformance": {"refusal": {"param": "compute_distance", "kind": "str", "value": "cosine", "text": "ValueError: Compute_distance must be 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev' or None (pass the matrices of another distance as x and y with None), got 'cosine'"}}
     },
     {
-      "name": "fit",
+      "name": "fit", "unseeded": "fixed",
       "python_bunch": {"name": "FitResult", "tuple": ["params", "success", "message"], "methods": {"nllf": {"function": "fit_nllf", "arrays": ["params", "data"], "carry": ["dist"]}}},
       "doc": "The parameters of a distribution, continuous or on whole numbers, that fit data best inside bounds (scipy.stats.fit(dist, data, bounds, guess=None, method='mle')): the largest likelihood, or with method='mse' the largest product of spacings, found by differential evolution with SciPy's defaults, whole-number parameters among whole numbers, and polished by Nelder and Mead's method. The population is drawn from the counter-based stream rng seeds, so the same bits come out on the CPU and on every GPU; None is a fixed seed. The result's nllf() is the negative log likelihood at the parameters found; there is no plot: params, the data and stats.<distribution>.pdf give its curve. Data on a device are read and answered there; bounds and guess are read on the host, which starts the search's rounds and stops them, so params is a host array. Example: fit('poisson', [1, 2, 3, 2], [(0, 10)]).params is [2, 0] to three places.",
       "signature": ["dist", "data", "bounds", "*", "guess", "method", "optimizer", "rng", "device"],
