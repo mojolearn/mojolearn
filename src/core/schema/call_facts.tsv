@@ -6536,7 +6536,7 @@ integrate.solve_ivp_vjp	->grad_linear	undecided	the numbers that linear stores, 
 integrate.solve_ivp_vjp	->grad_mass	undecided	the numbers that mass stores, one axis, none without mass	stiff/adjoint.mojo	_given(rev.sys.col, String("grad_mass"), into.mass, into.mass_count,
 integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.forward_sensitivity	y0	shape	[n] or [B,n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,), or a batch of them, (B, n); got shape
-integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if asked[unsafe_offset=3] != 0 else 0
 integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
 integrate.forward_sensitivity	terminal	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
 integrate.forward_sensitivity	direction	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
