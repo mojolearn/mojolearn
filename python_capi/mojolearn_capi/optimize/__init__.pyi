@@ -249,7 +249,7 @@ class SR1(_FittedObject):
         """A copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1."""
 
 class UserObjective(_Estimator):
-    """A function you write yourself, as a captured mojolearn.ops program, for the optimize functions (a specification): the objective of minimize, the function of one variable of minimize_scalar, root_scalar, brentq, bisect and newton, the residuals of least_squares or the model of curve_fit."""
+    """A function you write yourself, as a captured mojolearn.ops program, for every operation that asks for one: the objective of minimize, the function of one variable of minimize_scalar, root_scalar, brentq, bisect and newton, the residuals of least_squares, the model of curve_fit, the right-hand side, the events and the resets of an integrator, the equation of a network, the model of an ensemble."""
 
     program: str | tuple[Any, ...] | Int | Float | bool | ArrayLike | Mapping[Any, Any] | None
     def __init__(self, program: str | tuple[Any, ...] | Int | Float | bool | ArrayLike | Mapping[Any, Any] | None) -> None: ...
