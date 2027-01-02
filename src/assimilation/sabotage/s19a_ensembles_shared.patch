@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -359,3 +359,3 @@
+             var N = ground.task.size
+-            var apart = 0 if ground.task.ensemble_shared else N * n
++            var apart = 0  # SABOTAGE (s19a-ensembles-shared)
+             var by_window = placed(self.dx, c * n, n, 1)

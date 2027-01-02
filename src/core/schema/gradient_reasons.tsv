@@ -510,3 +510,5 @@ pde.method_of_lines	text	it answers a program, which an integrator runs: a solut
 pde.method_of_lines_sparsity	decision	which places of a Jacobian are filled
 # (integrate.UniversalDE, neuralops.PINN, DeepONet, PINO and kinetics.ReactionNetwork need no line: a function of theirs that fits them or
 # answers from them has a rule, and a function that is one of their methods alone is no operation of the catalog)
+# ---- lane S20: reduced models (the other functions of dmd_reduced.json have rules: dmd/rules_reduced.mojo)
+dmd.reduced_program	text	it answers a program, which an integrator runs: with operators_as_args a solution's gradients in the operators are the integrator's

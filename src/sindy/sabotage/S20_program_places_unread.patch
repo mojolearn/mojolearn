@@ -1,0 +1,7 @@
+--- a/sindy/reduced.mojo
++++ b/sindy/reduced.mojo
+@@ -181,3 +181,3 @@
+         for i in range(self.n):  # admission: a model's numbers, once a call
+-            var row = places[i] if sampled else i
++            var row = i  # SABOTAGE S20-program-places-unread: the sampled term reads the first rows of the basis
+             for j in range(r):  # small-loop(the modes)

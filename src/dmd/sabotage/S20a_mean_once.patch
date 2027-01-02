@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -156,3 +156,3 @@
+         var rest = kit.ew(OP_SUB, given, mean)
+-        mean = kit.ew(OP_ADD, mean, kit.ew(OP_SCALE, dm_sums(kit, KitPair(rest, -1), False).re, scalar=part))
++        mean = kit.ew(OP_ADD, mean, kit.ew(OP_SCALE, dm_sums(kit, KitPair(rest, -1), False).re, scalar=0.0))  # SABOTAGE S20a-mean-once
+         x = kit.ew(OP_SUB, given, mean)

@@ -14,6 +14,7 @@ from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, rule_mark
 from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
+from assimilation.rules_variational import VariationalRules
 from core.native_json_value import JsonDoc
 from optimize.rule_arguments import rule_handed, rule_opened
 
@@ -138,7 +139,7 @@ struct EnsembleRules(RuleFamily):
                           + "X and initial_ensemble tensors; the distances of a localization are constants")
         if name == "statespace.gaspari_cohn":
             return String(". Its rule serves gradients with respect to distances")
-        if name.endswith("_vjp"):
+        if name.endswith("_vjp"):  # (the variational methods' too)
             return String(". It is itself a gradient, and a second derivative is not offered")
         return String("")
 
@@ -164,5 +165,8 @@ struct EnsembleRules(RuleFamily):
 
 
 def rule_rows_ensemble(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
-    """The answer of the family's rules to one question of the rule door (module note)."""
-    return rule_rows_of[EnsembleRules](operation, ask, made)
+    """The answer of the family's rules to one question of the rule door: the ensemble's (module note), then the variational methods'
+    (assimilation/rules_variational.mojo)."""
+    if rule_rows_of[EnsembleRules](operation, ask, made):
+        return True
+    return rule_rows_of[VariationalRules](operation, ask, made)

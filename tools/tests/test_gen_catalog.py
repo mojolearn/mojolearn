@@ -769,6 +769,19 @@ def test_an_objects_methods_are_found_by_the_paths_a_session_calls(kinds):
     assert paths and [p for p in paths if p not in index and not any(p in words for words in index.values())] == []
 
 
+def test_an_object_is_found_by_the_words_its_row_states(kinds):
+    (kinds / "src/core/schema/functions/m.json").write_text(json.dumps({
+        "module": "m", "functions": [{"name": "fit", "keywords": ["maker"]}],
+        # (a row with the name of its own function is that function's line: what it states is not read)
+        "objects": [{"name": "Curve", "keywords": ["spline", "smooth-curve"], "since": "0.9.2"}, {"name": "Loop"},
+                    {"name": "fit", "keywords": ["lost"]}]}))
+    files, _ = made(kinds)
+    index, e = {r[0]: r[8].split(" ") for r in rows(files, "index.tsv")}, entries(files)
+    assert {"spline", "smooth-curve"} <= set(index["m.Curve"]) and e["m.Curve"]["since"] == "0.9.2"
+    assert "spline" not in index["m.Loop"] and e["m.Loop"].get("since") is None
+    assert not any("lost" in words for words in index.values())
+
+
 # ---- the solvers' tables
 
 def solver_tables():
