@@ -23,13 +23,16 @@ from std.memory.alloc import unsafe_alloc
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.entry_table import EntryRef
+from core.fn_entry_kit import FnIntPtr
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
 from core.result_store import result_at, result_device, result_field, result_hold_device
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from decomposition.sparse_square_run import FactorPlan
 from decomposition.structured_run import st_wait
 
-#: the entry's operation that frees a holder (not a public one: no call of the function table names it)
-comptime FACTOR_FREE = -1
+#: the one operation of `factor_free_v1` (no function table names it: a RESULT's release alone calls it)
+comptime FACTOR_FREE = 0
 
 
 struct FactorHolder[DEVICE: Bool](Movable):
@@ -75,15 +78,15 @@ def _holder_name[DEVICE: Bool]() -> String:
         "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast")
 
 
-def factor_attached[DEVICE: Bool](handle: Int, entry: EntryRef) raises:
-    """The RESULT `handle` of splu, spilu or factorized, just minted, owns an empty holder; `entry` frees it (FACTOR_FREE)."""
+def factor_attached[DEVICE: Bool](handle: Int) raises:
+    """The RESULT `handle` of splu, spilu or factorized, just minted, owns an empty holder, which `factor_free_v1` frees."""
     var r = result_at(handle)
     var made = FactorHolder[DEVICE](r[].arrays[result_field(r, "perm_r")].rows, r[].arrays[result_field(r, "L.indices")].rows,
                                     r[].arrays[result_field(r, "U.indices")].rows)
     # (nothing below raises: `handle` is live and has just been read, so the memory taken here always has an owner)
     var owner = unsafe_alloc[FactorHolder[DEVICE]](1)
     owner.unsafe_write(made^)
-    result_hold_device(handle, _holder_name[DEVICE](), entry, FACTOR_FREE, Int(owner))
+    result_hold_device(handle, _holder_name[DEVICE](), EntryRef(factor_free_v1[DEVICE], 0), FACTOR_FREE, Int(owner))
 
 
 def factor_freed[DEVICE: Bool](address: Int) raises:
@@ -98,6 +101,20 @@ def factor_freed[DEVICE: Bool](address: Int) raises:
         owner.unsafe_deinit_pointee()
         owner.unsafe_free()
     hold.give()
+
+
+def factor_free_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                 result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """What a RESULT calls once as it ends (core/result_store.mojo `result_drop`), with the holder's address as its one integer. A
+    function of its own: the entry that mints the RESULT can not name itself (the compiler refuses a generic function that does)."""
+    try:
+        if operation != FACTOR_FREE or np != 1 or pp == 0:
+            raise Error("RuntimeError: mojolearn.sparse.linalg factorization release: the request layout differs")
+        factor_freed[DEVICE](FnIntPtr(unsafe_from_address=pp)[])
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
 
 
 def factor_holder[DEVICE: Bool](handle: Int, n: Int, low_entries: Int, up_entries: Int) raises -> Int:
