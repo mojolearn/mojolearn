@@ -51,6 +51,7 @@ esac
 # (128 and up) and no other refusal here uses. tools/ops/compile_outcome.py reads both (GUARD_RC, the same number).
 # Otherwise the exit status is the command's own, as before.
 GUARD_STATUS=97
+GUARD_WAIT_S=30
 MARKS=$HOME/mojolearn-evidence/compile-guard
 S=$HOME/mojolearn-evidence/compile-slots; mkdir -p $S
 N=${MOJOLEARN_COMPILE_SLOTS:-2}
@@ -68,14 +69,15 @@ while :; do
         mkdir -p "$MARKS"; rm -f "$mark"
         bash "$(dirname "$0")/ops/compile_memory_guard.sh" $$ "$MARKS" "$mark" &
         guard=$!
-        trap "kill $guard 2>/dev/null; rm -rf $S/slot$i" EXIT INT TERM
+        trap "kill $guard 2>/dev/null; rm -rf $S/slot$i; rm -f $mark $mark.part" EXIT INT TERM
       fi
       started=$(date +%s)
       nice -n 19 "$@"; rc=$?
       if [ -n "$guard" ] && [ -f "$mark" ]; then
         # (the watcher is let finish: it kills, two seconds after its TERM, what of the compile ignored it. Before, this
-        # script's end stopped it first)
-        wait "$guard" 2>/dev/null
+        # script's end stopped it first. At most GUARD_WAIT_S seconds: a watcher that hangs never holds the slot)
+        waited=0
+        while kill -0 "$guard" 2>/dev/null && [ "$waited" -lt "$GUARD_WAIT_S" ]; do sleep 1; waited=$((waited + 1)); done
         unit=$(printf '%s' "${unit:-$*}" | tr -c 'A-Za-z0-9._/:+-' '_' | cut -c1-200)
         echo "$(cat "$mark") exit=$rc seconds=$(($(date +%s) - started)) unit=$unit" >&2
         rm -f "$mark"

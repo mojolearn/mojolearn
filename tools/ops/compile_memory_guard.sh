@@ -73,7 +73,13 @@ while kill -0 "$root" 2>/dev/null; do
       printf "%s|%s|", why, big; for (p in inq) if (p!=root) printf "%s ", p; printf "|%s|%.2f\n", words, total/1048576
     }')
   if [ "$out" != ok ] && [ -n "$out" ]; then
-    IFS='|' read -r why big pids reason limit seen tree_gib <<< "$out"
+    # (split without a here-string: bash 3.2 writes one to a temporary file, and with the disk full of swap, which is when
+    # this runs, every word came out empty and nothing was ended)
+    why=${out%%|*}; rest=${out#*|}; big=${rest%%|*}; rest=${rest#*|}; pids=${rest%%|*}; rest=${rest#*|}
+    reason=${rest%%|*}; rest=${rest#*|}; limit=${rest%%|*}; rest=${rest#*|}; seen=${rest%%|*}; tree_gib=${rest#*|}
+    # (no process of the compile was read, it has not started or `ps` answered nothing: there is nothing to end, so nothing
+    # is said to have been ended and the watch goes on)
+    if [ -z "${pids// /}" ]; then sleep 1; continue; fi
     mkdir -p "$rec"; f=$rec/guard-$(date +%Y%m%d-%H%M%S).txt
     if [ -n "$mark" ]; then
       echo "COMPILE_GUARD ended reason=$reason limit=$limit seen=$seen tree_gib=$tree_gib record=$f" > "$mark.part" && mv -f "$mark.part" "$mark"
