@@ -20,6 +20,30 @@ comptime VC_CG_LENGTH = 76
 comptime VC_CG_ALONG = 77
 comptime VC_CG_SHARE = 78
 comptime VC_CG_TURN = 79
+# ---- and of a weak-constraint window by blocks (assimilation/variational_chain_cells.mojo), one behind another
+comptime VC_CHAIN_EYES = 80      # the columns where the segments start
+comptime VC_CHAIN_SHARE = 81     # a segment's part of the matrix and of the right side
+comptime VC_CHAIN_MERGE = 82
+comptime VC_CHAIN_ROOT = 83
+comptime VC_CHAIN_BACK = 84
+comptime VC_CHAIN_CONTROL = 85   # the control out of the states
+
+# ---- the whole numbers those launches read, raw words at a header; behind them the segments' first steps, and the steps of a window
+comptime HC_ONE = 0           # n
+comptime HC_W = 1             # the windows
+comptime HC_S = 2             # the segments
+comptime HC_WIDTH = 3         # an observation's whitened numbers
+comptime HC_WIDE_B = 4        # 1: B^-1 is a matrix, 0: a number each
+comptime HC_WIDE_Q = 5
+comptime HC_BACK_B = 6        # the places of B^-1 and Q^-1
+comptime HC_BACK_Q = 7
+comptime HC_COLUMNS = 8       # of the columns, by step
+comptime HC_SEEN = 9          # of their whitened observations
+comptime HC_SLOPES = 10
+comptime HC_WEIGHED = 11
+comptime HC_RIGHT = 12        # of the right sides
+comptime HC_WINDOWS = 13      # of the windows' numbers
+comptime HC_LEN = 14
 
 #: the products one unit of VC_DOT adds up: a longer row is added up by runs side by side, then the runs in order
 comptime DOT_RUN = 4096

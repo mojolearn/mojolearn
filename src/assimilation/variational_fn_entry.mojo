@@ -91,6 +91,7 @@ struct _Call(Movable):
         for k in range(VARIATIONAL_FN_ADDRESSES):  # small-loop(the call's arrays)
             self.there = self.there or (a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=10 * k + 9]))
         self.task.pulls = pulls
+        self.task.solves = solves
         self._observations(a, q, single, where)
         self._state(a, q, where)
         self._arguments(a, q, single, where)

@@ -110,7 +110,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`statespace.three_d_var` and `statespace.four_d_var`**, variational data assimilation: the state, or the first state of a model's trajectory,
   that a background and the observations agree on, by the incremental method or Newton's, with the adjoint of your own saved program. Strong and
   weak constraint (`transition_covariance`, `n_segments`), windows that cycle (`window`), many windows at once, backgrounds by a matrix, an
-  operator, a localized ensemble or a mixture, and products with the analysis' covariance. The analyses carry gradients in a recording Session;
+  operator, a localized ensemble or a mixture, and products with the analysis' covariance. A weak constraint of many segments and a small state is
+  solved without iterations with `control_variable_transform=False`. The analyses carry gradients in a recording Session;
   **`four_d_var_cost`** is the full cost for an optimizer of your choice.
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.

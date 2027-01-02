@@ -7,9 +7,10 @@ that no other unit of its launch reads or writes. No allocation, no state.
 
 Each function names the integers of its launch (QuadArgs i0 ..)."""
 from assimilation.cells import EnsembleBody
+from assimilation.variational_chain_cells import variational_chain_unit
 from assimilation.variational_words import (
     CS_BENT, CS_LEN, CS_LENGTH, CS_LIMIT, CS_ON, CS_RHO, CS_SHARE, CS_STEPS, DOT_RUN, VC_APART, VC_CG_ALONG, VC_CG_LENGTH, VC_CG_OPEN, VC_CG_SHARE,
-    VC_CG_TURN, VC_COST, VC_CURVE, VC_DOT, VC_JUDGE, VC_LENGTH, VC_MOVE, VC_OPEN, VC_PUSH, VC_TAKE, VC_TRY, VS_LEVEL, VS_MOST, VS_SETTLED, WS_COST,
+    VC_CG_TURN, VC_CHAIN_CONTROL, VC_CHAIN_EYES, VC_COST, VC_CURVE, VC_DOT, VC_JUDGE, VC_LENGTH, VC_MOVE, VC_OPEN, VC_PUSH, VC_TAKE, VC_TRY, VS_LEVEL, VS_MOST, VS_SETTLED, WS_COST,
     WS_FIRST, WS_INNER, WS_LEFT, WS_LEN, WS_LENGTH, WS_ON, WS_PRIOR, WS_SLOPE, WS_STATUS, WS_STEPS, WS_TRIED, WS_TRIED_PRIOR,
 )
 from core.d64_words import D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfma, dfrom_int, dgt, dle, dmax, dmul, dneg, dw
@@ -334,6 +335,8 @@ struct VariationalBody(WordBody):
             variational_cg_share(u, a, words)
         elif CELL == VC_CG_TURN:
             variational_cg_turn(u, a, words)
+        elif CELL >= VC_CHAIN_EYES and CELL <= VC_CHAIN_CONTROL:
+            variational_chain_unit[CELL](u, a, words)
         else:
             EnsembleBody.unit[CELL, KIND](u, a, plans, singles, words, integers, table, own, own_singles)
 
