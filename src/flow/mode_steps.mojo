@@ -132,15 +132,13 @@ struct RunSum(StiffCell):
 
 
 struct RateSum(StiffCell):
-    """a[v] = s0 times the sum of b's rows that read rate v: i3 members of i0 parts, i1 and i2 as `StepSum`'s."""
+    """a[v] = s0 times the sum of the i0 numbers of b that are rate v's: number v i1 + k i2."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
         var sum = Float32(0)
-        for row in range(g.i3 * g.i0):  # small-loop(the members' parts; one gradient shared by them all)
-            var member = row // g.i0
-            if member * g.i1 + (row - member * g.i0) * g.i2 == u:
-                sum = pk_a(sum, b[unsafe_offset=row])
+        for k in range(g.i0):  # small-loop(a member's parts, or a part's members)
+            sum = pk_a(sum, b[unsafe_offset=u * g.i1 + k * g.i2])
         a[unsafe_offset=u] = pk_m(g.s0, sum)
 
 
@@ -179,6 +177,19 @@ def rows_summed[DEVICE: Bool](mut col: StiffColumn[DEVICE], values: Int, rows: I
     """`RowSums` once."""
     return RowSums(col, rows, wide).of(col, values)
 
+
+def rates_summed[DEVICE: Bool](mut col: StiffColumn[DEVICE], terms: Int, members: Int, parts: Int, wide: Int, by_member: Bool, by_part: Bool, scale: Float32,
+                               into: Int) raises:
+    """The gradient in a batch's rates out of the terms [members, parts, wide]: into[v] = scale times the sum of those of rate v, which is a member's
+    (`by_member`), a part's (`by_part`) or every one's."""
+    var sums = rows_summed(col, terms, members * parts, wide)
+    if by_member:
+        col.cells[RateSum](members, parts, StiffArgs(i0=parts, i1=parts, i2=1, s0=scale), StiffWords(a=into, b=sums))
+    elif by_part:
+        col.cells[RateSum](parts, members, StiffArgs(i0=members, i1=1, i2=parts, s0=scale), StiffWords(a=into, b=sums))
+    else:
+        var total = rows_summed(col, sums, 1, members * parts)
+        col.cells[RateSum](1, 1, StiffArgs(i0=1, s0=scale), StiffWords(a=into, b=total))
 
 struct ModeSteps[R: FlowRight & Movable & Deinitable](MarchStep, Movable):
     """A run's states and its steps."""
@@ -274,7 +285,5 @@ struct ModeSteps[R: FlowRight & Movable & Deinitable](MarchStep, Movable):
 
     def rate_gradient(mut self, mut col: StiffColumn[Self.R.ON_DEVICE], into: Int) raises:
         """The gradient in every rate, after the steps backward."""
-        var rows = self.members * self.parts
-        var sums = rows_summed(col, self.gained, rows, self.grid.points)
-        var g = StiffArgs(i0=self.parts, i1=self.apart.i1, i2=self.apart.i2, i3=self.members, s0=Float32(1.0 / Float64(self.grid.points)))
-        col.cells[RateSum](self.rates, rows, g, StiffWords(a=into, b=sums))
+        rates_summed(col, self.gained, self.members, self.parts, self.grid.points, self.apart.i1 != 0, self.apart.i2 != 0,
+                     Float32(1.0 / Float64(self.grid.points)), into)

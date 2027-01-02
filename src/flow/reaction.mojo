@@ -12,7 +12,7 @@ from cde.request import Answers, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_s
 from flow.march import marched, marched_back
-from flow.mode_steps import FlowRight, ModeSteps, RateSum, rows_summed
+from flow.mode_steps import FlowRight, ModeSteps, rates_summed
 from flow.point_program import READS_FIELDS, PointProgram, point_plan
 from flow.request import (
     A_ARGS, A_FIELD, A_GRAD, A_RATE, A_VELOCITY, F_DT, Given, I_METHOD, I_PROGRAM, I_WITH_RATE, answer_words, args_read, axes_of, every_of,
@@ -112,9 +112,7 @@ struct Reacting[DEVICE: Bool](FlowRight, Movable):
 
     def velocity_gradient(mut self, mut col: StiffColumn[Self.ON_DEVICE], into: Int) raises:
         """A number a direction, after the steps backward."""
-        var axes = self.passes.grid.axes
-        var sums = rows_summed(col, self.velocity_bar, axes, self._wide())
-        col.cells[RateSum](axes, axes, StiffArgs(i0=axes, i2=1, i3=1, s0=Float32(1.0 / Float64(self.passes.grid.points))), StiffWords(a=into, b=sums))
+        rates_summed(col, self.velocity_bar, 1, self.passes.grid.axes, self._wide(), False, True, Float32(1.0 / Float64(self.passes.grid.points)), into)
 
 
 struct ReactionCall(Movable):

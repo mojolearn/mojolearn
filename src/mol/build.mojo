@@ -19,6 +19,7 @@ from core.d64_words import D64, D64_ONE, D64_ZERO, ddiv, deq, dv
 from mol.record import MolGiven, MolRecord, mol_pieces
 from mol.statement import TERM_DERIVATIVE, TERM_PLACE, TERM_SIDED, TERM_VALUE, MolStatement, MolTerm, axis_name
 from mol.stencils import MolAxis, MolClosure, mol_half
+from mol.weno5_numbers import WENO5_BEND, WENO5_LEAST, WENO5_SHARE_AHEAD, WENO5_SHARE_FAR, WENO5_SHARE_MIDDLE, WENO5_SLOPE
 from mol.words import SCHEME_CENTRAL, SCHEME_UPWIND, SCHEME_UPWIND3
 from optimize.record_slopes import ProgramRecord, record_count
 from usermodel.lower import UmRecord
@@ -274,9 +275,9 @@ struct _Builder(Movable):
         var b0 = self._roughness(far, back, near, 1.0, -4.0, 3.0)
         var b1 = self._roughness(back, near, ahead, 1.0, 0.0, -1.0)
         var b2 = self._roughness(near, ahead, beyond, 3.0, -4.0, 1.0)
-        var w0 = self._weight(b0, 0.1)
-        var w1 = self._weight(b1, 0.6)
-        var w2 = self._weight(b2, 0.3)
+        var w0 = self._weight(b0, WENO5_SHARE_FAR)
+        var w1 = self._weight(b1, WENO5_SHARE_MIDDLE)
+        var w2 = self._weight(b2, WENO5_SHARE_AHEAD)
         var all = self.w.summed([w0, w1, w2])
         var q0 = self.w.times(w0, r0)
         var q1 = self.w.times(w1, r1)
@@ -297,7 +298,7 @@ struct _Builder(Movable):
         var twice = self.w.scaled(q, 2.0)
         var curve = self.w.less(ends, twice)
         var squared = self.w.times(curve, curve)
-        var first = self.w.scaled(squared, 13.0 / 12.0)
+        var first = self.w.scaled(squared, WENO5_BEND)
         var x = self.w.scaled(p, a)
         var z = self.w.scaled(r, c)
         var slope = self.w.plus(x, z)
@@ -305,12 +306,12 @@ struct _Builder(Movable):
             var y = self.w.scaled(q, b)
             slope = self.w.plus(slope, y)
         var steep = self.w.times(slope, slope)
-        var second = self.w.scaled(steep, 0.25)
+        var second = self.w.scaled(steep, WENO5_SLOPE)
         return self.w.plus(first, second)
 
     def _weight(mut self, rough: Int, share: Float64) -> Int:
         """share / (1e-6 + rough)^2, Jiang and Shu's."""
-        var least = self.w.filled(1, 1, 1.0e-6)
+        var least = self.w.filled(1, 1, WENO5_LEAST)
         var sum = self.w.plus(rough, least)
         var one = self.w.inverted(sum)
         var two = self.w.times(one, one)

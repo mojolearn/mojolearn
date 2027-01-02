@@ -20,8 +20,18 @@ THE EDGES, the value at the upper edge of the third of five cells a, b, c, d, e:
   EDGE_MINMOD, EDGE_VAN_LEER, EDGE_SUPERBEE   c + half the slope, limited between c - b and d - c (B. van Leer's MUSCL; P. K. Sweby, SIAM J. Numer. Anal. 21 (1984) 995)
   EDGE_WENO5    G.-S. Jiang and C.-W. Shu, J. Comput. Phys. 126 (1996) 202, fifth order where the solution is smooth
 each as c and a combination of differences: cells alike give c to the bit.
-(lane S9's scheme 'weno5' is the same mathematics as a saved program's operations; a kernel of cells has no program to read.) State: none."""
+
+WHAT IS SHARED, AND WITH WHOM. The numbers of WENO are mol/weno5_numbers.mojo's, which pde.method_of_lines reads too: there the scheme is operations written into a
+saved program, here a kernel of cells has no program to run, and one text can not be both. pde.shallow_water's Rusanov flux (pde/pde_body.mojo `pde_sw_face`) is a
+kernel of its own, tuned whole, of the conserved numbers of a flat bed; here the sides are made of reconstructed velocities and carry derivatives. The
+verify test identity.s15.water-as-pde compares the two: the same step of the same water.
+
+THE NUMBER of a system, gamma or g, is a `Dual` too. Where MOVES it has derivatives, which the transpose asks for in a launch of its own; else it is
+taken as the constant that it is, and costs what a constant does.
+
+State: none."""
 from flow.dual import Dual
+from mol.weno5_numbers import WENO5_BEND, WENO5_LEAST, WENO5_SHARE_AHEAD, WENO5_SHARE_FAR, WENO5_SHARE_MIDDLE, WENO5_SLOPE
 
 comptime SYSTEM_EULER = 0
 comptime SYSTEM_WATER = 1
@@ -64,9 +74,9 @@ def edge_value[EDGE: Int, W: Int](a: Dual[W], b: Dual[W], c: Dual[W], d: Dual[W]
         var r0 = _rough(back.less(low), back.scaled(Float32(3)).less(low))
         var r1 = _rough(ahead.less(back), ahead.plus(back))
         var r2 = _rough(high.less(ahead), ahead.scaled(Float32(3)).less(high))
-        var w0 = _weight(Float32(0.1), r0)
-        var w1 = _weight(Float32(0.6), r1)
-        var w2 = _weight(Float32(0.3), r2)
+        var w0 = _weight(Float32(WENO5_SHARE_FAR), r0)
+        var w1 = _weight(Float32(WENO5_SHARE_MIDDLE), r1)
+        var w2 = _weight(Float32(WENO5_SHARE_AHEAD), r2)
         var sum = w0.plus(w1).plus(w2)
         return c.plus(w0.times(v0).plus(w1.times(v1)).plus(w2.times(v2)).over(sum))
     else:
@@ -89,13 +99,22 @@ def edge_value[EDGE: Int, W: Int](a: Dual[W], b: Dual[W], c: Dual[W], d: Dual[W]
 
 @always_inline
 def _rough[W: Int](bend: Dual[W], slope: Dual[W]) -> Dual[W]:
-    return bend.times(bend).scaled(Float32(13.0 / 12.0)).plus(slope.times(slope).scaled(Float32(0.25)))
+    return bend.times(bend).scaled(Float32(WENO5_BEND)).plus(slope.times(slope).scaled(Float32(WENO5_SLOPE)))
 
 
 @always_inline
 def _weight[W: Int](ideal: Float32, rough: Dual[W]) -> Dual[W]:
-    var x = rough.shifted(Float32(1.0e-6))
+    var x = rough.shifted(Float32(WENO5_LEAST))
     return Dual[W](ideal).over(x.times(x))
+
+
+@always_inline
+def _by[MOVES: Bool, W: Int](x: Dual[W], number: Dual[W]) -> Dual[W]:
+    """x times the system's number."""
+    comptime if MOVES:
+        return x.times(number)
+    else:
+        return x.scaled(number.v)
 
 
 struct Side[W: Int](ImplicitlyCopyable, Movable):
@@ -116,32 +135,38 @@ struct Side[W: Int](ImplicitlyCopyable, Movable):
         self.p = p
 
     @always_inline
-    def sound[SYSTEM: Int](self, number: Float32) -> Dual[Self.W]:
+    def sound[SYSTEM: Int, MOVES: Bool](self, number: Dual[Self.W]) -> Dual[Self.W]:
         comptime if SYSTEM == SYSTEM_EULER:
-            return self.p.scaled(number).over(self.r).root()
+            return _by[MOVES, Self.W](self.p, number).over(self.r).root()
         else:
-            return self.r.scaled(number).root()
+            return _by[MOVES, Self.W](self.r, number).root()
 
     @always_inline
-    def energy[SYSTEM: Int](self, number: Float32) -> Dual[Self.W]:
+    def energy[SYSTEM: Int](self, number: Dual[Self.W]) -> Dual[Self.W]:
         """E; 0 of the water."""
         comptime if SYSTEM == SYSTEM_EULER:
             var square = self.n.times(self.n).plus(self.s.times(self.s)).plus(self.t.times(self.t))
-            return self.p.over(Dual[Self.W](number).shifted(Float32(-1))).plus(self.r.times(square).scaled(Float32(0.5)))
+            return self.p.over(number.shifted(Float32(-1))).plus(self.r.times(square).scaled(Float32(0.5)))
         else:
             return Dual[Self.W](Float32(0))
 
 
 @always_inline
-def water_pressure[W: Int](h: Dual[W], gravity: Float32) -> Dual[W]:
-    return h.times(h).scaled(gravity).scaled(Float32(0.5))
+def water_pressure[MOVES: Bool, W: Int](h: Dual[W], gravity: Dual[W]) -> Dual[W]:
+    return _by[MOVES, W](h.times(h), gravity).scaled(Float32(0.5))
 
 
 @always_inline
-def face_flux[SYSTEM: Int, FLUX: Int, W: Int](l: Side[W], r: Side[W], number: Float32) -> Side[W]:
+def water_weight(h: Float32, gravity: Float32) -> Float32:
+    """The same, a number."""
+    return water_pressure[False, 0](Dual[0](h), Dual[0](gravity)).v
+
+
+@always_inline
+def face_flux[SYSTEM: Int, FLUX: Int, W: Int, MOVES: Bool](l: Side[W], r: Side[W], number: Dual[W]) -> Side[W]:
     """The flux of (r, r n, r s, r t, E), in that order, between the sides l and r. `number`: gamma, or g."""
-    var cl = l.sound[SYSTEM](number)
-    var cr = r.sound[SYSTEM](number)
+    var cl = l.sound[SYSTEM, MOVES](number)
+    var cr = r.sound[SYSTEM, MOVES](number)
     var el = l.energy[SYSTEM](number)
     var er = r.energy[SYSTEM](number)
     comptime if FLUX == FLUX_RUSANOV:

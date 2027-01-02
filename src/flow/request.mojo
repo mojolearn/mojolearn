@@ -17,12 +17,13 @@ from core.host_finite_scan import host_all_finite_f32
 from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
+from flow.mode_steps import rows_summed
 from optimize.fn_shared import opt_shape
-from stiff.column import StiffColumn
+from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
 comptime FLOW_FN_ADDRESSES = 9
 comptime FLOW_FN_INTS = 92
-comptime FLOW_FN_FLOATS = 6
+comptime FLOW_FN_FLOATS = 3
 
 comptime A_FIELD = 0
 comptime A_RATE = 1     # the viscosity, the diffusivity
@@ -33,6 +34,9 @@ comptime A_ARGS = 5
 comptime A_VELOCITY = 6       # an advection's
 comptime A_GRAD_ENERGY = 6    # of a Navier-Stokes transpose
 comptime A_GRAD_ENSTROPHY = 7
+comptime A_GAMMA = 5          # finite_volume's three
+comptime A_GRAVITY = 6
+comptime A_CORIOLIS = 7
 comptime A_LENGTH = 8  # (float64, no array: no rank, no dtype word)
 
 comptime I_DTYPE = 72
@@ -53,9 +57,6 @@ comptime I_SIDES = 91
 comptime F_DT = 0
 comptime F_LENGTH = 1
 comptime F_TOL = 2       # darcy's
-comptime F_GAMMA = 2     # finite_volume's three
-comptime F_GRAVITY = 3
-comptime F_CORIOLIS = 4
 
 
 struct Given(Copyable, Movable):
@@ -171,6 +172,30 @@ def every_of(q: F5IntPtr, where: String) raises -> Int:
     if every < 1:
         raise Error("ValueError: " + where + ": checkpoint_every must be >= 1 or None, got " + String(every))
     return every
+
+
+struct NotAbove(StiffCell):
+    """a = 1 where b's number is not above s0: rows of n numbers, i0 words from one to the next."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n
+        a[unsafe_offset=u] = Float32(0) if b[unsafe_offset=row * g.i0 + u - row * g.n] > g.s0 else Float32(1)
+
+
+def above[DEVICE: Bool](mut col: StiffColumn[DEVICE], words: Int, rows: Int, wide: Int, apart: Int, floor: Int, name: String, where: String) raises:
+    """Refused where one of `rows` rows of `wide` numbers on the column, `apart` words from one to the next, is not above `floor`. Once a call, before its
+    steps: a launch, a sum and its one word home."""
+    var marks = col.rent(rows * wide)
+    col.cells[NotAbove](rows * wide, 1, StiffArgs(n=wide, i0=apart, s0=Float32(floor)), StiffWords(a=marks, b=words))
+    var told = col.home(rows_summed(col, marks, 1, rows * wide), 1)
+    if told[0] > Float32(0):
+        raise Error("ValueError: " + where + ": " + name + " must be above " + String(floor))
+
+
+def by_member_or_one(given: Given, lead: List[Int], name: String, where: String) raises:
+    if given.count != 1 and not same_shape(given.shape, lead):
+        refuse_shape(given, name, "one number, or the axes of the batch", where)
 
 
 def lent_words[DEVICE: Bool](mut col: StiffColumn[DEVICE], given: Given) raises -> Int:

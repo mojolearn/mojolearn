@@ -16,16 +16,22 @@ THE TRANSPOSE. The projection is its own. With lambda the projected gradient, th
 c, where the product is A B with A the mean of part d and B that of part c, carries
     S = (lambda_c[i] - lambda_c[i - d]) / h_d + (lambda_d[i] - lambda_d[i - c]) / h_c,
 so part c gets dt A S / 2 from the two edges it is beside, along every d; in a cell's middle, where the product is the square of a mean e, e times the
-difference of lambda_c over the cell from the two cells it is beside. Diffusion is its own transpose, the walls at rest.
+difference of lambda_c over the cell from the two cells it is beside. Diffusion is its own transpose, the walls at rest. A wall's velocity V_c enters u* of the faces beside
+it as 2 dt nu V_c / h_d^2 and nowhere else, so its gradient is the sum over them, the members and the steps of 2 dt nu / h_d^2 times lambda_c: made once, at the end,
+out of what a forcing is given (`walls_gradient`).
 
-CARE, a step: two launches, the divergence, the solve (four launches and two passes an axis) and the difference; no wait. State: none."""
+THE STEP'S LENGTH HAS NO GRADIENT, here as in the unit's other schemes: dt belongs to the scheme and not to the flow. How the answer moves with it is the scheme's error, which a
+fit would make larger or smaller at will, and, at a fixed number of steps, the flow's own rate of change, the equation's right side.
+
+CARE, a step: two launches, the divergence, the solve (four launches and two passes an axis) and the difference. The passes' work buffers are flow/transform.mojo's
+note WHAT A PASS LEAVES BEHIND. State: none."""
 from cde.request import Answers, joined, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_s
 from flow.box_poisson import BOX_CLOSED, BOX_PERIODIC, BoxPoisson, neighbour_of, side_of, sides_word
 from flow.incompressible import MembersAdded
 from flow.march import MarchStep, copied, marched, marched_back
-from flow.mode_steps import RateSum, rows_summed
+from flow.mode_steps import RowSums, rates_summed
 from flow.request import (
     A_FIELD, A_FORCING, A_GRAD, A_GRAD_MORE, A_RATE, A_VELOCITY, F_DT, Given, I_METHOD, I_WITH_RATE, answer_words, axes_of, every_of, landed, lengths,
     lent_words, positive, refuse_shape, steps_of,
@@ -227,6 +233,26 @@ struct Spread(StiffCell):
             a[unsafe_offset=u] = pk_fma(d[unsafe_offset=u], _curvature(b.unsafe_offset(member * g.i3 * g.n), i, g, own, e, g.i6 != 0), a[unsafe_offset=u])
 
 
+struct WallPart(StiffCell):
+    """a [i3 parts, members, n], what the faces beside the wall i6 = 2 d + end give the gradient in its velocity: 2 nu / h_d^2 times b, dt times the sum over the steps
+    of the gradient in u*; 0 for the part across the wall. c the viscosities; i5 twice the members, and 1 where each has its own."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var wide = (g.i5 // 2) * g.n
+        var own = u // wide
+        var at = u - own * wide
+        var member = at // g.n
+        var i = at - member * g.n
+        var across = g.i6 // 2
+        var made = Float32(0)
+        if across != own and not on_wall(i, g, own) and neighbour_of(i, g, 2 - across, g.i6 % 2 == 1) < 0:
+            var over = _over(g, across)
+            var weight = pk_m(pk_m(Float32(2), c[unsafe_offset=member * (g.i5 % 2)]), pk_m(over, over))
+            made = pk_m(weight, b[unsafe_offset=(member * g.i3 + own) * g.n + i])
+        a[unsafe_offset=u] = made
+
+
 struct Weighed(StiffCell):
     """a += s3 b."""
 
@@ -333,7 +359,7 @@ struct WallSteps[DEVICE: Bool](MarchStep, Movable):
     var star: Int
     var outflow: Int
     var phi: Int
-    var force_bar: Int  # the gradients gained a step; 0: not asked
+    var force_bar: Int  # the gradients gained a step: in a forcing, which the walls' is made of too; 0: not asked
     var rate_bar: Int
     var pressure_bar: Int  # the gradient in the last step's pressure; 0: none
 
@@ -394,6 +420,19 @@ struct WallSteps[DEVICE: Bool](MarchStep, Movable):
             col.cells[Spread](self.count, 30, self.g, StiffWords(a=self.rate_bar, b=y, d=self.star, e=self.walls))
         col.cells[PushedBack](self.count, 100, self.g, StiffWords(a=lam, b=y, c=self.rate, d=self.star))
 
+    def walls_gradient(self, mut col: StiffColumn[Self.ON_DEVICE], into: Int) raises:
+        """That in the walls' velocities [directions, 2, parts], after the steps backward, out of `force_bar`. Once a call."""
+        var axes = self.g.i3
+        var wide = self.members * self.g.n
+        var terms = col.rent(axes * wide)
+        var sums = RowSums(col, axes, wide)
+        var g = self.g
+        g.i5 = 2 * self.members + (self.g.i5 & 1)
+        for wall in range(2 * axes):  # driver-loop: over the walls
+            g.i6 = wall
+            col.cells[WallPart](axes * wide, 12, g, StiffWords(a=terms, b=self.force_bar, c=self.rate))
+            copied(col, into + 4 * wall * axes, sums.of(col, terms), axes)
+
 
 def navier_stokes_walls[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var call = WallCall(a, q, f, String("mojolearn.pde.navier_stokes_walls"))
@@ -442,7 +481,8 @@ def navier_stokes_walls_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     var field_at = answers.place("grad_velocity0", call.field.shape)
     var rate_at = answers.place("grad_viscosity", call.rate.shape) if with_rate else 0
     var force_at = answers.place("grad_forcing", call.force.shape) if with_force else 0
-    var run = WallSteps[DEVICE](col, call, with_force, with_rate)
+    var walls_at = answers.place("grad_wall_velocity", call.walls.shape) if call.walls.address != 0 else 0
+    var run = WallSteps[DEVICE](col, call, with_force or walls_at != 0, with_rate)
     var y = col.rent(count)
     var other = col.rent(count)
     var lam = col.rent(count, by_velocity.address == 0)
@@ -458,11 +498,8 @@ def navier_stokes_walls_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     run.projected(col, lam, field_words)
     landed(col, field_words, field_at, count, there)
     if with_rate:
-        var rows = call.members * call.axes
-        var sums = rows_summed(col, run.rate_bar, rows, call.grid.points)
         var rate_words = answer_words(col, rate_at, call.rate.count, there)
-        col.cells[RateSum](call.rate.count, rows, StiffArgs(i0=call.axes, i1=call.by_member(), i3=call.members, s0=Float32(call.dt)),
-                           StiffWords(a=rate_words, b=sums))
+        rates_summed(col, run.rate_bar, call.members, call.axes, call.grid.points, call.by_member() != 0, False, Float32(call.dt), rate_words)
         landed(col, rate_words, rate_at, call.rate.count, there)
     if with_force:
         var force_words = answer_words(col, force_at, call.force.count, there)
@@ -472,6 +509,10 @@ def navier_stokes_walls_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
             col.cells[MembersAdded](call.force.count, call.members, StiffArgs(i0=call.force.count, i1=call.members),
                                     StiffWords(a=force_words, b=run.force_bar))
         landed(col, force_words, force_at, call.force.count, there)
+    if walls_at != 0:
+        var walls_words = answer_words(col, walls_at, call.walls.count, there)
+        run.walls_gradient(col, walls_words)
+        landed(col, walls_words, walls_at, call.walls.count, there)
     run.box.passes.release(col)
     answers.mint(result)
     col.close()

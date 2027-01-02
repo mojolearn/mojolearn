@@ -12,7 +12,8 @@ gathers, sums and relaxes. Mass is kept, and every collision adds F to the momen
 THE TRANSPOSE. g depends on f directly, 1 - w, and through five numbers, r, the two sums of c f, w and F, whose derivatives flow/dual.mojo carries through
 the same text; then each population's gradient goes back to the cell it left.
 
-CARE, a step: one launch, nine reads and writes a cell; backward two. No wait. State: none."""
+CARE, a step: one launch, nine reads and writes a cell; backward two. No wait. Before the steps one word comes home where densities are given: whether each is
+above 0. State: none."""
 from cde.request import Answers, joined, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s
@@ -20,9 +21,10 @@ from flow.box_poisson import BOX_CLOSED, BOX_PERIODIC, side_of, sides_word
 from flow.dual import Dual
 from flow.incompressible import MembersAdded
 from flow.march import MarchStep, copied, marched, marched_back
-from flow.mode_steps import RateSum, rows_summed
+from flow.mode_steps import rates_summed
 from flow.request import (
-    A_FIELD, A_FORCING, A_GRAD, A_GRAD_MORE, A_RATE, A_VELOCITY, Given, I_METHOD, I_WITH_RATE, answer_words, every_of, landed, lent_words, refuse_shape, steps_of,
+    A_FIELD, A_FORCING, A_GRAD, A_GRAD_MORE, A_RATE, A_VELOCITY, Given, I_METHOD, I_WITH_RATE, above, answer_words, every_of, landed, lent_words, refuse_shape,
+    steps_of,
 )
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
@@ -401,6 +403,8 @@ struct LatticeSteps[DEVICE: Bool](MarchStep, Movable):
         self.rate = lent_words(col, call.rate)
         self.force = lent_words(col, call.force) if call.force.address != 0 else 0
         var cells = call.members * call.g.n
+        if self.density != 0:
+            above(col, self.density, 1, cells, 0, 0, "density0", call.where)
         self.bars = col.rent(LATTICE * cells) if pulls else 0
         self.gained = col.rent(3 * cells, True) if pulls else 0
 
@@ -494,9 +498,8 @@ def lattice_boltzmann_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, result: Int) r
     if with_rate:
         var terms = col.rent(m * n)
         col.cells[Row[3]](m * n, 1, StiffArgs(n=n, i3=0, i4=1), StiffWords(a=terms, b=run.gained))
-        var sums = rows_summed(col, terms, m, n)
         var of_w = col.rent(call.rate.count)
-        col.cells[RateSum](call.rate.count, m, StiffArgs(i0=1, i1=call.g.i6, i3=m, s0=Float32(1)), StiffWords(a=of_w, b=sums))
+        rates_summed(col, terms, m, 1, n, call.g.i6 != 0, False, Float32(1), of_w)
         var rate_words = answer_words(col, rate_at, call.rate.count, there)
         col.cells[Slowed](call.rate.count, 8, StiffArgs(), StiffWords(a=rate_words, b=of_w, c=run.rate))
         landed(col, rate_words, rate_at, call.rate.count, there)

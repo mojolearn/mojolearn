@@ -8,9 +8,16 @@ nothing. The matrix A is symmetric and, on a box with an open side and k > 0, de
 
 THE SOLVE: conjugate gradients, a batch at once, preconditioned by Poisson's equation on the same box solved outright (flow/box_poisson.mojo). Every
 face's k lies between the least and the greatest of the cells', so the preconditioned matrix has its eigenvalues there too, and after m iterations the
-error is under 2 ((r - 1) / (r + 1))^m of the first, r the square root of greatest / least, whatever the grid. WHY NOT sparse.linalg.multigrid_solve:
-its hierarchy is made for one matrix, by host and float64 steps, where a batch of coefficients has as many; the cycle of the constant coefficient is
-one for them all. A single field of a great contrast is better served there, with this matrix (pde.darcy's docs say so).
+error is under 2 ((r - 1) / (r + 1))^m of the first, r the square root of greatest / least, whatever the grid: some r ln(2 / tol) / 2 iterations, 7 r
+at tol = 1e-6.
+
+WHY NOT MULTIGRID, for which sizes and contrasts. sparse.linalg.multigrid_solve takes a matrix, not a coefficient's field, and makes its hierarchy by host and
+float64 steps, one matrix at a time. For a batch of M media that is M hierarchies, made anew for every call and again for every gradient, before the
+first cycle; here a batch is one launch set and nothing is made but the angles of one box. The iterations are 14 at a contrast of 4 and 70 at 100, on a box of
+32 cells a side as on one of 1024 and between. They grow with r, though, which a hierarchy made of the matrix itself need not: at a contrast of 800 they pass
+the default maxiter of 200, and from some thousands on one medium is better solved there, with this matrix. That is an argument from the counts, and no
+timing of the two. It is said in the docs, and by a WARNING wherever a solve ends above tol (`DarcySolver.unmet`): an answer that has not converged is
+never given without a word.
 
 A member that has reached tol stands still from there on (its alpha and beta are 0), so its answer depends neither on the others nor on how often the
 host looks (`_LOOK`).
@@ -19,11 +26,14 @@ THE GRADIENT, by the implicit function: with g the gradient in p, A lambda = g, 
 minus the sum over its faces of d(face's k) / dk (p_i - p_j) (lambda_i - lambda_j) / h^2. Where no side is open A has the constants as its kernel: s
 and g are taken less their means, and p has the mean 0.
 
-CARE, an iteration: the product, the two updates, the preconditioner, two sums; a wait and one word a member home every `_LOOK` iterations. State:
+CARE, an iteration: the product, the two updates, the preconditioner, two sums. THE HOST'S READ, a wait and one word a member every `_LOOK` iterations and two at the
+end: only the host can stop asking for launches, so that much has to come home; at most maxiter / _LOOK + 2 times a solve, and no array of the grid. State:
 none."""
 from cde.request import Answers, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s, pk_sqrt
+from core.result_array import result_notices_append
 from flow.box_poisson import BOX_OPEN, BoxPoisson, neighbour_of, sides_word
 from flow.incompressible import MembersAdded
 from flow.mode_steps import RowSums
@@ -362,6 +372,30 @@ struct DarcySolver[DEVICE: Bool](Movable):
             col.cells[Directed](count, 2, by, StiffWords(a=self.p, b=self.z, e=self.numbers))
         self._centred(col, x)
 
+    def unmet(self, mut col: StiffColumn[Self.DEVICE], of_what: String, where: String, mut texts: List[String]) raises:
+        """The warning of the last `solved`, if a member's residual is above tol; none at tol = 0, which asks for maxiter iterations. Two words a member home."""
+        if not (self.tol2 > Float32(0)):
+            return
+        var left = col.home(self.numbers + 4 * _BB * self.members, 2 * self.members)  # (the rows _BB and _RR)
+        var count = 0
+        var worst = Float32(0)
+        for k in range(self.members):  # admission: two words a member
+            if not (left[self.members + k] <= pk_m(self.tol2, left[k])):
+                count += 1
+                var part = pk_sqrt(pk_q(left[self.members + k], left[k]))
+                worst = worst if part <= worst else part
+        if count > 0:
+            texts.append(where + ": the iteration stopped above tol, " + of_what + ", for " + String(count) + " of " + String(self.members)
+                         + " media, after at most maxiter = " + String(self.most) + " iterations: " + String(worst) + " of the right side is left in the worst. Raise "
+                         + "maxiter, which the contrast of the permeability asks for by its square root, or solve one medium of a contrast of thousands by "
+                         + "sparse.linalg.multigrid_solve; a source in a cell of permeability 0 has no pressure")
+
+
+def _told(mut answers: Answers, texts: List[String]):
+    """The call's warnings beside its answers."""
+    if len(texts) > 0:
+        result_notices_append(answers.fields, texts, List[Int](length=len(texts), fill=MEMBER_NOTICE_CATEGORY_USER))
+
 
 def darcy[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var call = DarcyCall(a, q, f, String("mojolearn.pde.darcy"))
@@ -378,7 +412,10 @@ def darcy[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     col.cells[Remainder](call.members, 4, StiffArgs(i0=call.members), StiffWords(a=left, b=solver.numbers))
     landed(col, words, pressure, call.field.count, there)
     landed(col, left, residual, call.members, there)
+    var texts = List[String]()
+    solver.unmet(col, "the pressure's", call.where, texts)
     solver.box.passes.release(col)
+    _told(answers, texts)
     answers.mint(result)
     col.close()
 
@@ -399,7 +436,9 @@ def darcy_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int
     var solver = DarcySolver[DEVICE](col, call)
     var lam = col.rent(count)
     var bar = lent_words(col, given)
+    var texts = List[String]()
     solver.solved(col, bar, call.grid.points, lam)
+    solver.unmet(col, "the gradient's", call.where, texts)
     var source_words = answer_words(col, source_at, call.source.count, there)
     if call.shared():
         col.cells[MembersAdded](call.source.count, call.members, StiffArgs(i0=call.grid.points, i1=call.members), StiffWords(a=source_words, b=lam))
@@ -409,9 +448,11 @@ def darcy_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int
     var pressure = col.rent(count)
     var source = lent_words(col, call.source)
     solver.solved(col, source, 0 if call.shared() else call.grid.points, pressure)
+    solver.unmet(col, "the pressure's", call.where, texts)
     var field_words = answer_words(col, field_at, count, there)
     col.cells[PermeabilityBack](count, 40, solver.g, StiffWords(a=field_words, b=solver.k, c=pressure, d=lam))
     landed(col, field_words, field_at, count, there)
     solver.box.passes.release(col)
+    _told(answers, texts)
     answers.mint(result)
     col.close()
