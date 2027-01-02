@@ -4,6 +4,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Arrays on a GPU
+
+- **Estimators and functions read a PyTorch, CuPy, JAX or MAX array on a CUDA or ROCm GPU where it lies**, and answer on that GPU:
+  `GridSearchCV(Ridge(), grid).fit(X, y)` on `cuda` tensors makes its folds, fits and scores there. Before, the array was copied to
+  host memory at every call. An operation that reads host arrays still copies each once. An array on another GPU than GPU zero, and any GPU
+  array given to a CPU installation, is now refused before anything is copied; give `x.cpu()`.
+
 ### Models written as equations
 
 - **`integrate.EquationSystem`** holds a model as named states, parameters, variables and equations, `system.equations(D(x) == v, m * D(v) == -k * x)` or

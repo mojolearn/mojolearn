@@ -1,0 +1,12 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -3841,7 +3841,7 @@
+                 asked = Int(said)
+     var x_lent = False
+     if caller_there(x, x_dtype):
+-        if caller_lendable(x, member_lend_x_dtypes(family, asked, caller_rank(x))):
++        if caller_lendable(x, 0):  # SABOTAGE w1452-rows-at-home (lane w1452): a caller's device X is copied to the host
+             rows = caller_rows(x)
+             cols = caller_cols(x)
+             x_dtype = caller_lend(x, keeps)
