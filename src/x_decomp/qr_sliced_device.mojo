@@ -28,8 +28,8 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
-from checks.numerics import ftz, identical_mul_add
-from x_decomp.qr_cells import F32Ptr, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem
+from core.width_words import ueq, ufma, uflush, unum
+from x_decomp.qr_cells import QrWords, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem
 from x_decomp.qr_sliced import (
     QS_LAUNCH_CELLS,
     QS_ROWS,
@@ -53,7 +53,7 @@ def _grid(count: Int) -> Int:
     return (count + QS_TPB - 1) // QS_TPB if count > 0 else 1
 
 
-def qs_norm_part_kernel(a: F32Ptr, ps: F32Ptr, pq: F32Ptr, k: Int32, m: Int32, n: Int32, ns: Int32):
+def qs_norm_part_kernel[W: DType](a: QrWords[W], ps: QrWords[W], pq: QrWords[W], k: Int32, m: Int32, n: Int32, ns: Int32):
     """Slice c's (s, q) of column k below the diagonal."""
     var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if c >= Int(ns):
@@ -64,8 +64,8 @@ def qs_norm_part_kernel(a: F32Ptr, ps: F32Ptr, pq: F32Ptr, k: Int32, m: Int32, n
     pq.unsafe_store(c, r[1])
 
 
-def qs_head_level_kernel(
-    a: F32Ptr, tau: F32Ptr, scal: F32Ptr, ps: F32Ptr, pq: F32Ptr, k: Int32, n: Int32, ns: Int32, h: Int32
+def qs_head_level_kernel[W: DType](
+    a: QrWords[W], tau: QrWords[W], scal: QrWords[W], ps: QrWords[W], pq: QrWords[W], k: Int32, n: Int32, ns: Int32, h: Int32
 ):
     """One level of `qs_pair_tree` at stride h, a thread per pair: p[a0] =
     qs_pair(p[a0], p[a0 + h]) for a0 = 2 h t (the tree's pairs, in place;
@@ -81,26 +81,26 @@ def qs_head_level_kernel(
         ps.unsafe_store(a0, r[0])
         pq.unsafe_store(a0, r[1])
     if t == 0 and 2 * H >= NS:
-        var tt = SIMD[DType.float32, 2](0, 0)
+        var tt = SIMD[W, 2](unum[W, 0.0](), unum[W, 0.0]())
         if NS > 0:
-            tt = SIMD[DType.float32, 2](ps.unsafe_load(0), pq.unsafe_load(0))
+            tt = SIMD[W, 2](ps.unsafe_load(0), pq.unsafe_load(0))
         qs_head_finish(a, tau, scal, tt, Int(k), Int(n))
 
 
-def qs_scale_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, m: Int32, n: Int32):
+def qs_scale_kernel[W: DType](a: QrWords[W], scal: QrWords[W], k: Int32, m: Int32, n: Int32):
     var i = Int(k) + 1 + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(m):
         geqrf_scale_elem(a, scal, Int(k), i, Int(n))
 
 
-def qs_dot_part_kernel(
-    x: F32Ptr, xs: Int32, y: F32Ptr, ys: Int32, gate: F32Ptr, gi: Int32, dp: F32Ptr, nsmax: Int32,
+def qs_dot_part_kernel[W: DType](
+    x: QrWords[W], xs: Int32, y: QrWords[W], ys: Int32, gate: QrWords[W], gi: Int32, dp: QrWords[W], nsmax: Int32,
     k: Int32, m: Int32, j0: Int32, ncols: Int32, c0: Int32, cnt: Int32,
 ):
     """Partial p[j, c] = the chain of ftz(x[i, k]) ftz(y[i, j]) over slice c's
     rows ascending, from 0, for columns j0 .. j0 + ncols - 1 and slices
     c0 .. c0 + cnt - 1; nothing when ftz(gate[gi]) is 0 (the step does not act)."""
-    if ftz(gate.unsafe_load(Int(gi))) == Float32(0):
+    if ueq(uflush(gate.unsafe_load(Int(gi))), unum[W, 0.0]()):
         return
     var tid = Int(thread_idx.x)
     var ncg = (Int(ncols) + QS_COLS - 1) // QS_COLS
@@ -116,31 +116,32 @@ def qs_dot_part_kernel(
     var Y = Int(ys)
     var lo = qs_slice_lo(K, c)
     var hi = qs_slice_hi(K, c, Int(m))
-    var acc = Float32(0)
+    var acc = unum[W, 0.0]()
     var i = lo
     var body = hi - ((hi - lo) % 4)
     while i < body:
-        var x0 = ftz(x.unsafe_load(i * X + K))
-        var x1 = ftz(x.unsafe_load((i + 1) * X + K))
-        var x2 = ftz(x.unsafe_load((i + 2) * X + K))
-        var x3 = ftz(x.unsafe_load((i + 3) * X + K))
-        var y0 = ftz(y.unsafe_load(i * Y + j))
-        var y1 = ftz(y.unsafe_load((i + 1) * Y + j))
-        var y2 = ftz(y.unsafe_load((i + 2) * Y + j))
-        var y3 = ftz(y.unsafe_load((i + 3) * Y + j))
-        acc = ftz(identical_mul_add(x0, y0, acc))
-        acc = ftz(identical_mul_add(x1, y1, acc))
-        acc = ftz(identical_mul_add(x2, y2, acc))
-        acc = ftz(identical_mul_add(x3, y3, acc))
+        var x0 = uflush(x.unsafe_load(i * X + K))
+        var x1 = uflush(x.unsafe_load((i + 1) * X + K))
+        var x2 = uflush(x.unsafe_load((i + 2) * X + K))
+        var x3 = uflush(x.unsafe_load((i + 3) * X + K))
+        var y0 = uflush(y.unsafe_load(i * Y + j))
+        var y1 = uflush(y.unsafe_load((i + 1) * Y + j))
+        var y2 = uflush(y.unsafe_load((i + 2) * Y + j))
+        var y3 = uflush(y.unsafe_load((i + 3) * Y + j))
+        acc = ufma(x0, y0, acc)
+        acc = ufma(x1, y1, acc)
+        acc = ufma(x2, y2, acc)
+        acc = ufma(x3, y3, acc)
         i += 4
     while i < hi:
-        acc = ftz(identical_mul_add(ftz(x.unsafe_load(i * X + K)), ftz(y.unsafe_load(i * Y + j)), acc))
+        acc = ufma(uflush(x.unsafe_load(i * X + K)), uflush(y.unsafe_load(i * Y + j)), acc)
         i += 1
     dp.unsafe_store(j * Int(nsmax) + c, acc)
 
 
-def qs_dot_fold_kernel(
-    y: F32Ptr, ys: Int32, gate: F32Ptr, gi: Int32, dp: F32Ptr, nsmax: Int32, w: F32Ptr, k: Int32, j0: Int32, ncols: Int32, ns: Int32
+def qs_dot_fold_kernel[W: DType](
+    y: QrWords[W], ys: Int32, gate: QrWords[W], gi: Int32, dp: QrWords[W], nsmax: Int32, w: QrWords[W], k: Int32, j0: Int32, ncols: Int32,
+    ns: Int32,
 ):
     """w[j] = `qs_dot_finish`(y[k, j], the slice partials of column j); 0
     when the step does not act."""
@@ -148,13 +149,15 @@ def qs_dot_fold_kernel(
     if jo >= Int(ncols):
         return
     var j = Int(j0) + jo
-    if ftz(gate.unsafe_load(Int(gi))) == Float32(0):
-        w.unsafe_store(j, Float32(0))
+    if ueq(uflush(gate.unsafe_load(Int(gi))), unum[W, 0.0]()):
+        w.unsafe_store(j, unum[W, 0.0]())
         return
     w.unsafe_store(j, qs_dot_finish(y.unsafe_load(Int(k) * Int(ys) + j), dp.unsafe_offset(j * Int(nsmax)), Int(ns)))
 
 
-def qs_geqrf_update_kernel(a: F32Ptr, tau: F32Ptr, scal: F32Ptr, w: F32Ptr, k: Int32, n: Int32, r0: Int32, rows: Int32):
+def qs_geqrf_update_kernel[W: DType](
+    a: QrWords[W], tau: QrWords[W], scal: QrWords[W], w: QrWords[W], k: Int32, n: Int32, r0: Int32, rows: Int32
+):
     """`geqrf_update_elem` for rows r0 .. r0 + rows - 1 (>= k), columns > k."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var K = Int(k)
@@ -167,13 +170,15 @@ def qs_geqrf_update_kernel(a: F32Ptr, tau: F32Ptr, scal: F32Ptr, w: F32Ptr, k: I
     geqrf_update_elem(a, tau, scal, K, i, j, N, w.unsafe_load(j))
 
 
-def qs_orgqr_init_kernel(q: F32Ptr, m: Int32, qc: Int32):
+def qs_orgqr_init_kernel[W: DType](q: QrWords[W], m: Int32, qc: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(m) * Int(qc):
         orgqr_init_elem(q, t // Int(qc), t % Int(qc), Int(qc))
 
 
-def qs_orgqr_update_kernel(h: F32Ptr, tau: F32Ptr, q: F32Ptr, w: F32Ptr, k: Int32, n: Int32, qc: Int32, r0: Int32, rows: Int32):
+def qs_orgqr_update_kernel[W: DType](
+    h: QrWords[W], tau: QrWords[W], q: QrWords[W], w: QrWords[W], k: Int32, n: Int32, qc: Int32, r0: Int32, rows: Int32
+):
     """`orgqr_update_elem` for rows r0 .. r0 + rows - 1 (>= k), every column."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var QC = Int(qc)
@@ -185,8 +190,8 @@ def qs_orgqr_update_kernel(h: F32Ptr, tau: F32Ptr, q: F32Ptr, w: F32Ptr, k: Int3
 
 
 @always_inline
-def _ptr(buf: DeviceBuffer[DType.float32]) -> F32Ptr:
-    return F32Ptr(unsafe_from_address=Int(buf.unsafe_ptr()))
+def _ptr[W: DType](buf: DeviceBuffer[W]) -> QrWords[W]:
+    return QrWords[W](unsafe_from_address=Int(buf.unsafe_ptr()))
 
 
 struct _Pace(Movable):
@@ -205,9 +210,9 @@ struct _Pace(Movable):
                 self.cells = 0
 
 
-def _dots(
-    ctx: DeviceContext, mut pace: _Pace, x: F32Ptr, xs: Int, y: F32Ptr, ys: Int, gate: F32Ptr, gi: Int,
-    dp: F32Ptr, nsmax: Int, w: F32Ptr, k: Int, m: Int, j0: Int, ncols: Int,
+def _dots[W: DType](
+    ctx: DeviceContext, mut pace: _Pace, x: QrWords[W], xs: Int, y: QrWords[W], ys: Int, gate: QrWords[W], gi: Int,
+    dp: QrWords[W], nsmax: Int, w: QrWords[W], k: Int, m: Int, j0: Int, ncols: Int,
 ) raises:
     """w[j0 .. j0 + ncols) for step k: the partial launches (sliced to
     QS_LAUNCH_CELLS), then the fold."""
@@ -222,14 +227,14 @@ def _dots(
         while c0 < ns:
             var cnt = min(per, ns - c0)
             var nsg = (cnt + QS_SL - 1) // QS_SL
-            ctx.enqueue_function[qs_dot_part_kernel](
+            ctx.enqueue_function[qs_dot_part_kernel[W]](
                 x, Int32(xs), y, Int32(ys), gate, Int32(gi), dp, Int32(nsmax),
                 Int32(k), Int32(m), Int32(j0), Int32(ncols), Int32(c0), Int32(cnt),
                 grid_dim=ncg * nsg, block_dim=QS_TPB,
             )
             pace.add(ctx, ncols * cnt * QS_ROWS)
             c0 += cnt
-    ctx.enqueue_function[qs_dot_fold_kernel](
+    ctx.enqueue_function[qs_dot_fold_kernel[W]](
         y, Int32(ys), gate, Int32(gi), dp, Int32(nsmax), w, Int32(k), Int32(j0), Int32(ncols), Int32(ns),
         grid_dim=_grid(ncols), block_dim=QS_TPB,
     )
@@ -243,19 +248,19 @@ def _qs_pad(words: Int) -> Int:
 
 
 def qs_geqrf_words(m: Int, n: Int) -> Int:
-    """Float32 words the `scratch` of `qs_geqrf_device` holds."""
+    """Words the `scratch` of `qs_geqrf_device` holds."""
     var nsmax = max(qs_slices(m - 1), 1)
     return 64 + _qs_pad(max(n, 1)) + _qs_pad(max(n, 1) * nsmax) + nsmax
 
 
 def qs_orgqr_words(m: Int, qc: Int) -> Int:
-    """Float32 words the `scratch` of `qs_orgqr_device` holds."""
+    """Words the `scratch` of `qs_orgqr_device` holds."""
     return _qs_pad(max(qc, 1)) + max(qc, 1) * max(qs_slices(m - 1), 1)
 
 
-def qs_geqrf_device(
-    ctx: DeviceContext, da: DeviceBuffer[DType.float32], dt: DeviceBuffer[DType.float32], m: Int, n: Int,
-    scratch: F32Ptr,
+def qs_geqrf_device[W: DType](
+    ctx: DeviceContext, da: DeviceBuffer[W], dt: DeviceBuffer[W], m: Int, n: Int,
+    scratch: QrWords[W],
 ) raises:
     """geqrf in place on the device-resident row-major m x n `da`, tau into
     `dt` (min(m, n) floats), enqueued; the caller downloads and synchronizes,
@@ -274,7 +279,7 @@ def qs_geqrf_device(
         # the norm's pairs land in column k's partial row, free at step k
         var pq = p.unsafe_offset(k * nsmax)
         if ns > 0:
-            ctx.enqueue_function[qs_norm_part_kernel](
+            ctx.enqueue_function[qs_norm_part_kernel[W]](
                 a, pms, pq, Int32(k), Int32(m), Int32(n), Int32(ns), grid_dim=_grid(ns), block_dim=QS_TPB
             )
         # the head: the pair tree a level a launch, a thread per pair, and
@@ -282,7 +287,7 @@ def qs_geqrf_device(
         var h = 1
         while True:
             var pairs = max(1, (ns + 2 * h - 1) // (2 * h))
-            ctx.enqueue_function[qs_head_level_kernel](
+            ctx.enqueue_function[qs_head_level_kernel[W]](
                 a, t, s, pms, pq, Int32(k), Int32(n), Int32(ns), Int32(h), grid_dim=_grid(pairs), block_dim=QS_TPB
             )
             if 2 * h >= ns:
@@ -290,7 +295,7 @@ def qs_geqrf_device(
             h *= 2
         pace.add(ctx, 2 * (m - k))
         if ns > 0:
-            ctx.enqueue_function[qs_scale_kernel](a, s, Int32(k), Int32(m), Int32(n), grid_dim=_grid(m - k - 1), block_dim=QS_TPB)
+            ctx.enqueue_function[qs_scale_kernel[W]](a, s, Int32(k), Int32(m), Int32(n), grid_dim=_grid(m - k - 1), block_dim=QS_TPB)
         var cols = n - k - 1
         if cols <= 0:
             continue
@@ -299,7 +304,7 @@ def qs_geqrf_device(
         var r0 = k
         while r0 < m:
             var rows = min(per, m - r0)
-            ctx.enqueue_function[qs_geqrf_update_kernel](
+            ctx.enqueue_function[qs_geqrf_update_kernel[W]](
                 a, t, s, w, Int32(k), Int32(n), Int32(r0), Int32(rows), grid_dim=_grid(rows * cols), block_dim=QS_TPB
             )
             pace.add(ctx, rows * cols)
@@ -309,9 +314,9 @@ def qs_geqrf_device(
     # nothing.
 
 
-def qs_orgqr_device(
-    ctx: DeviceContext, dh: DeviceBuffer[DType.float32], dt: DeviceBuffer[DType.float32], dq: DeviceBuffer[DType.float32],
-    m: Int, n: Int, kk: Int, qc: Int, scratch: F32Ptr,
+def qs_orgqr_device[W: DType](
+    ctx: DeviceContext, dh: DeviceBuffer[W], dt: DeviceBuffer[W], dq: DeviceBuffer[W],
+    m: Int, n: Int, kk: Int, qc: Int, scratch: QrWords[W],
 ) raises:
     """The first qc columns of Q = H_0 ... H_{kk-1} into the device-resident
     m x qc `dq` from geqrf's (dh, dt), enqueued; the caller downloads and synchronizes,
@@ -325,7 +330,7 @@ def qs_orgqr_device(
     var w = scratch
     var p = w.unsafe_offset(_qs_pad(qc))
     var pace = _Pace()
-    ctx.enqueue_function[qs_orgqr_init_kernel](q, Int32(m), Int32(qc), grid_dim=_grid(m * qc), block_dim=QS_TPB)
+    ctx.enqueue_function[qs_orgqr_init_kernel[W]](q, Int32(m), Int32(qc), grid_dim=_grid(m * qc), block_dim=QS_TPB)
     for r in range(kk):
         var k = kk - 1 - r
         _dots(ctx, pace, h, n, q, qc, t, k, p, nsmax, w, k, m, 0, qc)
@@ -333,7 +338,7 @@ def qs_orgqr_device(
         var r0 = k
         while r0 < m:
             var rows = min(per, m - r0)
-            ctx.enqueue_function[qs_orgqr_update_kernel](
+            ctx.enqueue_function[qs_orgqr_update_kernel[W]](
                 h, t, q, w, Int32(k), Int32(n), Int32(qc), Int32(r0), Int32(rows), grid_dim=_grid(rows * qc), block_dim=QS_TPB
             )
             pace.add(ctx, rows * qc)

@@ -12,17 +12,28 @@ step W lanes at a time with `identical_mul_add_simd` and `ftz_lanes`, the
 scalar fma and flush lane by lane). Each (slice, column) chain is the
 device thread's: the same operands, rows ascending, from 0. The norms, the
 trees, the reflector and the updates are the shared cells.
+
+The lanes are of float32 words; a row of binary64 ones (lane S10e) is walked by the scalar step that ends a float32 row.
 """
-from checks.numerics import ftz, identical_mul_add, identical_mul_add_simd
+from checks.numerics import identical_mul_add_simd
 from core.host_lanes import F32V, HOST_FW, ftz_lanes, host_row_tasks
 from core.host_parallel import host_parallelize
-from x_decomp.qr_cells import F32Ptr, geqrf_scale_elem, geqrf_update_elem, orgqr_update_elem
+from core.width_words import ueq, ufma, uflush, unum
+from x_decomp.qr_cells import F32Ptr, QrWords, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem
 from x_decomp.qr_sliced import QS_ROWS, qs_dot_finish, qs_head, qs_slice_hi, qs_slice_lo, qs_slice_ssq, qs_slices
 
 comptime _W = HOST_FW
 
 
-def _partials(x: F32Ptr, xs: Int, y: F32Ptr, ys: Int, k: Int, m: Int, j0: Int, ncols: Int, ns: Int, part: F32Ptr, pstride: Int):
+@always_inline
+def _at[W: DType](words: List[Scalar[W]]) -> QrWords[W]:
+    """The words of a list the caller names again after the pointer's last use."""
+    return QrWords[W](unsafe_from_address=Int(words.unsafe_ptr()))
+
+
+def _partials[W: DType](
+    x: QrWords[W], xs: Int, y: QrWords[W], ys: Int, k: Int, m: Int, j0: Int, ncols: Int, ns: Int, part: QrWords[W], pstride: Int
+):
     """part[c * pstride + jo] = slice c's chain of ftz(x[i, k]) ftz(y[i, j0 + jo])
     (rows ascending, from 0), every slice c < ns and column jo < ncols."""
     var tasks = host_row_tasks(ns, QS_ROWS * ncols)
@@ -34,18 +45,21 @@ def _partials(x: F32Ptr, xs: Int, y: F32Ptr, ys: Int, k: Int, m: Int, j0: Int, n
         for c in range(c_lo, c_hi):
             var acc = part.unsafe_offset(c * pstride)
             for jo in range(ncols):
-                acc.unsafe_store(jo, Float32(0))
+                acc.unsafe_store(jo, unum[W, 0.0]())
             for i in range(qs_slice_lo(k, c), qs_slice_hi(k, c, m)):
-                var v = ftz(x.unsafe_load(i * xs + k))
-                var vv = F32V(v)
+                var v = uflush(x.unsafe_load(i * xs + k))
                 var row = y.unsafe_offset(i * ys + j0)
                 var jo = 0
-                while jo + _W <= ncols:
-                    var old = acc.unsafe_load[width=_W](jo)
-                    acc.unsafe_store(jo, ftz_lanes(identical_mul_add_simd[_W](vv, ftz_lanes(row.unsafe_load[width=_W](jo)), old)))
-                    jo += _W
+                comptime if W == DType.float32:
+                    var vv = F32V(rebind[Float32](v))
+                    var to = rebind[F32Ptr](acc)
+                    var source = rebind[F32Ptr](row)
+                    while jo + _W <= ncols:
+                        var old = to.unsafe_load[width=_W](jo)
+                        to.unsafe_store(jo, ftz_lanes(identical_mul_add_simd[_W](vv, ftz_lanes(source.unsafe_load[width=_W](jo)), old)))
+                        jo += _W
                 while jo < ncols:
-                    acc.unsafe_store(jo, ftz(identical_mul_add(v, ftz(row.unsafe_load(jo)), acc.unsafe_load(jo))))
+                    acc.unsafe_store(jo, ufma(v, uflush(row.unsafe_load(jo)), acc.unsafe_load(jo)))
                     jo += 1
 
     if tasks <= 1:
@@ -54,7 +68,9 @@ def _partials(x: F32Ptr, xs: Int, y: F32Ptr, ys: Int, k: Int, m: Int, j0: Int, n
         host_parallelize(_t, tasks)
 
 
-def _folds(y: F32Ptr, ys: Int, k: Int, j0: Int, ncols: Int, ns: Int, part: F32Ptr, pstride: Int, col: F32Ptr, w: F32Ptr):
+def _folds[W: DType](
+    y: QrWords[W], ys: Int, k: Int, j0: Int, ncols: Int, ns: Int, part: QrWords[W], pstride: Int, col: QrWords[W], w: QrWords[W]
+):
     """w[j0 + jo] = `qs_dot_finish`(y[k, j0 + jo], column jo's slice partials)."""
     for jo in range(ncols):
         for c in range(ns):
@@ -62,25 +78,26 @@ def _folds(y: F32Ptr, ys: Int, k: Int, j0: Int, ncols: Int, ns: Int, part: F32Pt
         w.unsafe_store(j0 + jo, qs_dot_finish(y.unsafe_load(k * ys + j0 + jo), col, ns))
 
 
-def qs_geqrf_host(a: F32Ptr, tau: F32Ptr, m: Int, n: Int):
+def qs_geqrf_host[W: DType](a: QrWords[W], tau: QrWords[W], m: Int, n: Int):
     """geqrf in the sliced order, in place (x_decomp/qr_sliced.mojo)."""
     var kk = m if m < n else n
     var nsmax = max(qs_slices(m - 1), 1)
-    var ps = List[Float32](length=nsmax, fill=Float32(0))
-    var pq = List[Float32](length=nsmax, fill=Float32(0))
-    var col = List[Float32](length=nsmax, fill=Float32(0))
-    var part = List[Float32](length=nsmax * max(n, 1), fill=Float32(0))
-    var w = List[Float32](length=max(n, 1), fill=Float32(0))
+    var zero = unum[W, 0.0]()
+    var ps = List[Scalar[W]](length=nsmax, fill=zero)
+    var pq = List[Scalar[W]](length=nsmax, fill=zero)
+    var col = List[Scalar[W]](length=nsmax, fill=zero)
+    var part = List[Scalar[W]](length=nsmax * max(n, 1), fill=zero)
+    var w = List[Scalar[W]](length=max(n, 1), fill=zero)
     # Native List, not Array: an Array local whose address escapes only as an Int is
     # neither initialised for nor read back from the callee in an optimized Mojo 1.2
     # build (reproduced on the Mac, smoke-triage C01 pattern).
-    var scal = List[Float32](length=2, fill=Float32(0))
-    var psp = F32Ptr(unsafe_from_address=Int(ps.unsafe_ptr()))
-    var pqp = F32Ptr(unsafe_from_address=Int(pq.unsafe_ptr()))
-    var colp = F32Ptr(unsafe_from_address=Int(col.unsafe_ptr()))
-    var pp = F32Ptr(unsafe_from_address=Int(part.unsafe_ptr()))
-    var wp = F32Ptr(unsafe_from_address=Int(w.unsafe_ptr()))
-    var sp = F32Ptr(unsafe_from_address=Int(scal.unsafe_ptr()))
+    var scal = List[Scalar[W]](length=2, fill=zero)
+    var psp = _at[W](ps)
+    var pqp = _at[W](pq)
+    var colp = _at[W](col)
+    var pp = _at[W](part)
+    var wp = _at[W](w)
+    var sp = _at[W](scal)
     for k in range(kk):
         var ns = qs_slices(m - k - 1)
         for c in range(ns):
@@ -88,7 +105,7 @@ def qs_geqrf_host(a: F32Ptr, tau: F32Ptr, m: Int, n: Int):
             psp.unsafe_store(c, r[0])
             pqp.unsafe_store(c, r[1])
         qs_head(a, tau, sp, psp, pqp, k, n, ns)
-        if scal[1] == Float32(0):
+        if ueq(sp.unsafe_load(1), zero):
             continue
         for i in range(k + 1, m):
             geqrf_scale_elem(a, sp, k, i, n)
@@ -117,24 +134,26 @@ def qs_geqrf_host(a: F32Ptr, tau: F32Ptr, m: Int, n: Int):
     _ = col^
     _ = part^
     _ = w^
+    _ = scal^
 
 
-def qs_orgqr_host(h: F32Ptr, tau: F32Ptr, q: F32Ptr, m: Int, n: Int, kk: Int, qc: Int):
+def qs_orgqr_host[W: DType](h: QrWords[W], tau: QrWords[W], q: QrWords[W], m: Int, n: Int, kk: Int, qc: Int):
     """The first qc columns of Q = H_0 ... H_{kk-1} in the sliced order."""
     if qc <= 0:
         return
     for t in range(m * qc):
-        q.unsafe_store(t, Float32(1) if t // qc == t % qc else Float32(0))
+        orgqr_init_elem(q, t // qc, t % qc, qc)
+    var zero = unum[W, 0.0]()
     var nsmax = max(qs_slices(m - 1), 1)
-    var col = List[Float32](length=nsmax, fill=Float32(0))
-    var part = List[Float32](length=nsmax * qc, fill=Float32(0))
-    var w = List[Float32](length=qc, fill=Float32(0))
-    var colp = F32Ptr(unsafe_from_address=Int(col.unsafe_ptr()))
-    var pp = F32Ptr(unsafe_from_address=Int(part.unsafe_ptr()))
-    var wp = F32Ptr(unsafe_from_address=Int(w.unsafe_ptr()))
+    var col = List[Scalar[W]](length=nsmax, fill=zero)
+    var part = List[Scalar[W]](length=nsmax * qc, fill=zero)
+    var w = List[Scalar[W]](length=qc, fill=zero)
+    var colp = _at[W](col)
+    var pp = _at[W](part)
+    var wp = _at[W](w)
     for r in range(kk):
         var k = kk - 1 - r
-        if ftz(tau.unsafe_load(k)) == Float32(0):
+        if ueq(uflush(tau.unsafe_load(k)), zero):
             continue
         var ns = qs_slices(m - k - 1)
         _partials(h, n, q, qc, k, m, 0, qc, ns, pp, qc)
