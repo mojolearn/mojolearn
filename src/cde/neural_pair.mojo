@@ -25,7 +25,7 @@ from pkpd.width_steps import WPtr, oa, ofma, oint, om, onum, oq, os, osqrt
 from usermodel.packing import plan_begun, plan_ended
 from usermodel.words import UO_ADD, UO_DETACH, UO_MATMUL, UO_MAX, UO_MIN, UO_MUL, UO_SCALE, UO_SUB
 
-#: twice this takes every float32 above 0 past 1 (usermodel/lower.mojo _ADJ_BIG), and of a float64 2^1023 does: 2^-1074 becomes 2^-51, then 2^972
+#: twice this takes every float32 above 0 past 1 (usermodel/lower.mojo _ADJ_BIG), and 2^1023, binary64's largest power of two, every float64: 2^-1074 becomes 2^-51, then 2^972
 comptime _BIG64 = Float64(8.98846567431158e307)
 comptime _BIG = Float32(3.0e38)
 

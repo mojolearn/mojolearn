@@ -67,8 +67,8 @@ trait AdamValue(TrivialRegisterPassable):
     """What the Adam element body computes with: one element (`OneElement`, the device kernels and the host oracle) or
     the host's lanes (training/optimizer_host_rows.mojo `HostLanes`, whose statements equal the scalar ones on every
     bit pattern: training/checks/host_lanes_sqrt_check.mojo). Each method is ONE rounded statement, inlined: no call
-    remains in a kernel or a host loop. (The form of ensemble/block_scan.mojo BlockScanElement: the width is the
-    implementing type's own, never a word of the trait's signatures.) S is the word of the step's host scalars: float32
+    remains in a kernel or a host loop. The width is the implementing type's own (ensemble/block_scan.mojo
+    BlockScanElement). S is the word of the step's host scalars (the form of core/split_flow.mojo SplitFlow's W): float32
     of both, or a binary64 in 64 bits of cde/adam_words.mojo `WideElement` (lane w1475), so the statements below name no
     operation on a scalar but `every` and `against`."""
 

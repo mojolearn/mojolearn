@@ -3,8 +3,8 @@
 """THE REQUEST of the table "mojolearn.cde.functions.v1" (core/schema/functions/cde.json) and what its entries share: the arrays' shapes,
 the knots, a path's own shape, the answers' fields.
 
-  addresses 0 the series or the path, 1 z0, 2 args (each float32, or float64 where the function has dtype) or the model's weights, 3 the given
-            gradient (float32, or float64 where the function has dtype), 6 the targets (float32); 4 the knots, 5 the times asked for (float64)
+  addresses 0 the series or the path, 1 z0, 2 args or the model's weights, 3 the given gradient, 6 the targets (each float32 or float64, as its
+            dtype word says); 4 the knots, 5 the times asked for (float64)
   ints      k array k's rank, 8 + 8 k .. its extents, 64 + k its dtype word (_I_*, below)
   floats    F_*
 
