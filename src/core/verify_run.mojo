@@ -835,7 +835,7 @@ def _answers_home(result: Int, arrays: List[VerifyArray], lent: _LentArrays, mut
             var home = _field_home(result, kept[k])
             kept[k] = home^
             came = True
-        elif in_place and kept[k].rank > 0:
+        elif in_place and kept[k].rank > 0 and kept[k].name != _PRESENT_FIELD:
             raise Error("RuntimeError: " + _WORDS + name + " given its arrays on the device answered '" + kept[k].name
                 + "' in host memory")
     return came
@@ -4830,6 +4830,8 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
         if dtype == VERIFY_FILL_RAMP:
             bytes = _ramp_bytes(arrays[j].shape, j)
             dtype = MEMBER_F32
+        if _on_device(dtype) and not _of_program(dtype):
+            dtype = _lent_dtype(dtype)  # lane w1452: its words, moved to the device below
         if not tampered:
             tampered = _bump_call_array(bytes, dtype, skip, bump)
         if dtype < 0 and dtype != VERIFY_ARRAY_CSR:
@@ -4846,22 +4848,36 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
                 tampered = True
                 break
     var block = CArrayBlock()
+    var lent = _LentArrays()  # lane w1452: the call's device arrays (none for every other)
     for j in range(len(bufs)):  # small-loop(the call's arrays): addresses once the lists stop growing
         block.keys.append(arrays[j].key.copy())
         if dtypes[j] == VERIFY_ARRAY_CSR:
             block.lend_described(_csr_words_of(Int(bufs[j].unsafe_ptr()), len(bufs[j]), extents[j], arrays[j].key),
                                  MEMBER_LAYOUT_SPARSE, 2, _shape_at(extents[j]))
             continue
+        if _on_device(arrays[j].dtype):
+            # as `_run_method_c` lends one: a DLPack tensor on the device, the host array where none can be lent
+            var tensor = _lend_in(Int(bufs[j].unsafe_ptr()), extents[j], VERIFY_LEND_COPY, lent,
+                                  0 if dtypes[j] == MEMBER_I32 else 2)
+            if tensor != 0:
+                lent.at.append(j)
+                block.lend(tensor, VERIFY_C_LAYOUT_DLPACK, 0, 0)
+                continue
         block.lend(Int(bufs[j].unsafe_ptr()), dtypes[j], len(extents[j]), _shape_at(extents[j]))
     var plan = function_plan_at(id)
     var kept = List[ResultArray]()  # the visible scalars first, then the RESULT's fields
+    var crossed = handoff_crossings() if len(lent.at) > 0 else 0  # lane w1452: `_held_in_place`
     var handle = _function_c(id, keys, values, block, kept)
     _ = len(bufs)  # the call read these bytes and shapes through the block: alive past it (AGENTS.md part 6)
     _ = len(extents)
     _ = len(block.descs)
     var made = List[Int]()
     try:
+        _held_in_place(arrays, lent, crossed, path)
         var fields = _result_fields(handle)
+        if len(lent.at) > 0:
+            _ = _answers_home(handle, arrays, lent, fields, path)
+        _ = len(lent.handles)  # the device arrays, alive past the call
         for k in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
             ref field = fields[k]
             if field.name == _PRESENT_FIELD:

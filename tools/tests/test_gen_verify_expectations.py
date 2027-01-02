@@ -241,14 +241,14 @@ def test_a_device_array_is_a_dense_float32_array_with_its_own_dtype_word():
 
 def test_an_array_read_in_place_has_a_word_for_each_element_type():
     # lane w1452: "device": "in_place" is core/verify_types.mojo VERIFY_ARRAY_IN_PLACE (-17) or _I32 (-18), its bytes the
-    # plain words; only a dense float32 or int32 X, y or sample_weight of a call
+    # plain words; only a dense float32 or int32 vector or matrix of a call
     a = {"key": "y", "dtype": "F32", "shape": [2], "data": [1.0, 2.0], "device": "in_place"}
     line = T.array_line("call_0", "arrays", a, "x")
     assert ", -17, " in line and struct.pack("<2f", 1.0, 2.0).hex() in line
     labels = dict(a, dtype="I32", data=[5, 9])
     line = T.array_line("call_0", "arrays", labels, "x")
     assert ", -18, " in line and struct.pack("<2i", 5, 9).hex() in line
-    for wrong in (dict(a, dtype="F64"), dict(a, key="grads"), dict(a, shape=[0], data=[]), dict(a, shape=[1, 1, 2])):
+    for wrong in (dict(a, dtype="F64"), dict(a, shape=[0], data=[]), dict(a, shape=[1, 1, 2])):
         with pytest.raises(T.TableError, match="in_place"):
             T.array_line("call_0", "arrays", wrong, "x")
     with pytest.raises(T.TableError, match="in_place"):

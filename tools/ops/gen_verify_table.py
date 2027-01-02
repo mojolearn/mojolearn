@@ -3020,7 +3020,7 @@ DLPACK_DTYPES = {"F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"}
 #: VERIFY_ARRAY_PROGRAM_*): how the lent array comes to hold its words, or the caller's own output array
 PROGRAM_DEVICE = {"input": -13, "kernel": -14, "stream": -15, "output": -16}
 #: lane w1452: "device": "in_place", a caller's device array the call must read where it lies, by its element type
-#: (core/verify_types.mojo VERIFY_ARRAY_IN_PLACE, _I32): a fit's or a method's X, y or sample_weight
+#: (core/verify_types.mojo VERIFY_ARRAY_IN_PLACE, _I32): of a fit, a method or a function call
 IN_PLACE = {"F32": -17, "I32": -18}
 
 
@@ -3064,9 +3064,9 @@ def array_line(owner, attr, a, where):
         word = -11
     elif a.get("device") == "in_place":
         if ("csr" in a or "strides" in a or a.get("dtype") not in IN_PLACE or len(shape) not in (1, 2) or not raw
-                or attr != "arrays" or owner == "lane" or a.get("key") not in ("X", "y", "sample_weight")):
-            raise TableError("%s: array %s: \"device\": \"in_place\" takes the X, y or sample_weight of a fit or a method "
-                             "call: a dense vector or matrix of %s" % (where, a.get("key"), " or ".join(sorted(IN_PLACE))))
+                or attr != "arrays" or owner == "lane"):
+            raise TableError("%s: array %s: \"device\": \"in_place\" takes a dense vector or matrix of %s, of a fit, a method "
+                             "or a function call" % (where, a.get("key"), " or ".join(sorted(IN_PLACE))))
         word = IN_PLACE[a["dtype"]]
     elif "device" in a:
         # lane w703a: "device": true, core VERIFY_ARRAY_DEVICE -12: a method call's float32 array (one axis or more) handed
