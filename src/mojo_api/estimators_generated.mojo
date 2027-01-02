@@ -323,7 +323,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 778343179759180287
+comptime MOJO_API_SCHEMA_HASH = 1090757294549835226
 
 
 trait MojolearnModel:
@@ -41180,7 +41180,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 47, keys, values, arrays_, flags_, words_)
 
-    def add(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
+    def add(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`add` (the Python method add): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41190,7 +41190,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         if alpha:
             keys.append(String("alpha"))
             values.append(named_float(alpha.value()))
@@ -41198,7 +41198,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 48, keys, values, arrays_, flags_, words_)
 
-    def sub(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def sub(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`sub` (the Python method sub): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41208,12 +41208,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 49, keys, values, arrays_, flags_, words_)
 
-    def mul(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def mul(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`mul` (the Python method mul): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41223,12 +41223,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 50, keys, values, arrays_, flags_, words_)
 
-    def div(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None, rounding_mode: Optional[String] = None) raises -> NamedOutputs:
+    def div(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None, rounding_mode: Optional[String] = None) raises -> NamedOutputs:
         """`div` (the Python method div): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41238,7 +41238,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         if rounding_mode:
             keys.append(String("rounding_mode"))
             values.append(named_text(rounding_mode.value()))
@@ -41923,7 +41923,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 70, keys, values, arrays_, flags_, words_)
 
-    def minimum(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def minimum(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`minimum` (the Python method minimum): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41933,12 +41933,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 71, keys, values, arrays_, flags_, words_)
 
-    def maximum(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def maximum(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`maximum` (the Python method maximum): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41948,7 +41948,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 72, keys, values, arrays_, flags_, words_)
@@ -41971,7 +41971,7 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 73, keys, values, arrays_, flags_, words_)
 
-    def eq(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def eq(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`eq` (the Python method eq): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41981,7 +41981,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 104, keys, values, arrays_, flags_, words_)
@@ -42002,7 +42002,7 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1430, keys, values, arrays_, flags_, words_)
 
-    def not_equal(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def not_equal(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`not_equal` (the Python method not_equal): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42012,12 +42012,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 105, keys, values, arrays_, flags_, words_)
 
-    def greater(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def greater(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`greater` (the Python method greater): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42027,12 +42027,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 106, keys, values, arrays_, flags_, words_)
 
-    def greater_equal(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def greater_equal(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`greater_equal` (the Python method greater_equal): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42042,12 +42042,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 107, keys, values, arrays_, flags_, words_)
 
-    def less(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def less(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`less` (the Python method less): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42057,12 +42057,12 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 108, keys, values, arrays_, flags_, words_)
 
-    def less_equal(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Int] = None) raises -> NamedOutputs:
+    def less_equal(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, other: Optional[Value] = None) raises -> NamedOutputs:
         """`less_equal` (the Python method less_equal): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42072,7 +42072,7 @@ struct Session(MojolearnModel, Movable):
             values.append(named_int(input.value()))
         if other:
             keys.append(String("other"))
-            values.append(named_int(other.value()))
+            values.append(other.value().named())
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 109, keys, values, arrays_, flags_, words_)

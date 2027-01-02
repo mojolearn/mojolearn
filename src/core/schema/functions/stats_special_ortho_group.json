@@ -5,7 +5,7 @@
   "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST.",
   "functions": [
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random rotation matrices, uniform over the group SO(dim) (scipy.stats.special_ortho_group.rvs), float64: ortho_group's matrix for the same seed, its first row times the determinant, so that the determinant is 1. One seed gives the same draws on every device (they are not NumPy's). Example: stats.special_ortho_group.rvs(3, random_state=0) is a 3 x 3 rotation.",
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "signature": ["dim", "size", "random_state", "*", "device"],

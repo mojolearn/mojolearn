@@ -195,7 +195,7 @@
       "conformance": {"refusal": {"param": "best_f", "kind": "str", "value": "high", "text": "TypeError: mojolearn.bayesopt: best_f must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
     },
     {
-      "name": "knowledge_gradient",
+      "name": "knowledge_gradient", "unseeded": "fixed",
       "doc": "How much one observation at a point is expected to raise the largest mean, what KnowledgeGradient(model, X_discrete) holds. The largest mean is looked for among X_discrete, a grid or the points that could be chosen in the end, and the point itself: E max_j (mean_j + C_xj z / sqrt(C_xx + noise)) less the largest mean now, z normal. The model has one outcome.",
       "signature": ["model", "X_discrete", "num_samples", "maximize", "seed", "*", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 8}],
@@ -204,7 +204,7 @@
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
     },
     {
-      "name": "q_expected_improvement",
+      "name": "q_expected_improvement", "unseeded": "fixed",
       "doc": "The expected improvement of the best of q points evaluated together, what qExpectedImprovement(model, best_f) holds: the mean over normal samples of max_i (f_i - best_f)+. An outcome is better the larger it is. The samples are fixed, so the value is a smooth function of the points and the same on every device.",
       "signature": ["model", "best_f", "sampler", "objective", "posterior_transform", "X_pending", "constraints", "eta", "fat", "*", "num_samples", "seed", "objective_index", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 9}],
@@ -212,7 +212,7 @@
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
     },
     {
-      "name": "q_log_expected_improvement",
+      "name": "q_log_expected_improvement", "unseeded": "fixed",
       "doc": "The logarithm of the expected improvement of the best of q points, what qLogExpectedImprovement(model, best_f) holds, with the two corners made smooth: (x)+ is tau_relu log(1 + e^(x / tau_relu)), and the largest of the logarithms M + tau_max log sum_i p((M - l_i) / tau_max). With fat=True p(t) = 1 / (1 + t + t^2 / 2) and the first has tau_relu / 10 over 1 + (x / tau_relu)^2 more, so a slope is left far from an improvement; with fat=False p(t) = e^-t. With constraints each sample counts by a step of its distance t inside a bound in units of eta: with fat=True (2/3) / (1 + (1/sqrt(3) - t)^2) outside and 1 less the same of -t inside, with fat=False 1 / (1 + e^-t).",
       "signature": ["model", "best_f", "sampler", "objective", "posterior_transform", "X_pending", "constraints", "eta", "fat", "tau_max", "tau_relu", "*", "num_samples", "seed", "objective_index", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 10}],
@@ -226,7 +226,7 @@
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
     },
     {
-      "name": "q_upper_confidence_bound",
+      "name": "q_upper_confidence_bound", "unseeded": "fixed",
       "doc": "The upper confidence bound of q points together, what qUpperConfidenceBound(model, beta) holds: the mean over normal samples of max_i (mean_i + sqrt(beta pi / 2) |f_i - mean_i|), which for one point is mean + sqrt(beta) sigma.",
       "signature": ["model", "beta", "sampler", "objective", "posterior_transform", "X_pending", "*", "num_samples", "seed", "objective_index", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 11}],
@@ -234,7 +234,7 @@
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
     },
     {
-      "name": "q_noisy_expected_improvement",
+      "name": "q_noisy_expected_improvement", "unseeded": "fixed",
       "doc": "The expected improvement of q points over the best true outcome of the points observed, what qNoisyExpectedImprovement(model, X_baseline) holds: for noisy outcomes, where the best one observed is partly luck. Each sample draws the outcomes at X_baseline and at the q points together. With constraints the best is that of the baseline's points within them, and the least of all where a sample has none. With prune_baseline=True the points of X_baseline that are the best in none of the samples are left out first: they cost time at every step of a search, and without them the value is the same to the error of the samples; the host reads one number a point of X_baseline to know them.",
       "signature": ["model", "X_baseline", "sampler", "objective", "posterior_transform", "X_pending", "prune_baseline", "cache_root", "constraints", "eta", "fat", "marginalize_dim", "*", "num_samples", "seed", "objective_index", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 12}],
@@ -255,7 +255,7 @@
       "conformance": {"refusal": {"param": "posterior_transform", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.bayesopt: posterior_transform must be None: objective_index names the outcome that is sought; fit the process to the outcome you would make of several"}, "verify_none": "Its verify tests stand in verify_lanes.d/moo_w1360_bayesopt.json, where a model is made first."}
     },
     {
-      "name": "q_expected_hypervolume_improvement",
+      "name": "q_expected_hypervolume_improvement", "unseeded": "fixed",
       "doc": "How much q points evaluated together are expected to add to the hypervolume of a front, what qExpectedHypervolumeImprovement(model, ref_point, partitioning) holds: the mean over normal samples of the volume the q outcomes add in the boxes of partitioning, overlaps counted once. Points of X_pending are members of every batch, so the value is what they and the q points add together, and optimize_acqf(sequential=True) finds points one after another with the ones before pending. The cost doubles with each point, so q and the pending points are at most 10 together; for more, and for noisy outcomes, take q_noisy_expected_hypervolume_improvement. The samples are fixed, so the value is the same on every device.",
       "signature": ["model", "ref_point", "partitioning", "sampler", "objective", "constraints", "X_pending", "eta", "fat", "*", "num_samples", "seed", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 14}],
@@ -266,7 +266,7 @@
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/moo_w1360_bayesopt.json, where a model is made first."}
     },
     {
-      "name": "q_noisy_expected_hypervolume_improvement",
+      "name": "q_noisy_expected_hypervolume_improvement", "unseeded": "fixed",
       "doc": "How much q points are expected to add to the hypervolume of the true outcomes of the points observed, what qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline) holds: for noisy outcomes, where the front observed is partly luck. Each sample draws the outcomes at X_baseline and at the q points together, and has a front and boxes of its own, made once. Points of X_pending count as observed ones whose outcomes are drawn, so the value is what the q points add beyond them, and optimize_acqf(sequential=True) finds many points one after another. The boxes of n points in M objectives are (n + 1)^(M - 1) a sample: give as X_baseline the points that no other dominates.",
       "signature": ["model", "ref_point", "X_baseline", "sampler", "objective", "constraints", "X_pending", "eta", "fat", "prune_baseline", "alpha", "cache_pending", "max_iep", "incremental_nehvi", "cache_root", "marginalize_dim", "*", "num_samples", "seed", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 15}],
@@ -284,7 +284,7 @@
       "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/moo_w1360_bayesopt.json, where a model is made first."}
     },
     {
-      "name": "q_nparego",
+      "name": "q_nparego", "unseeded": "fixed",
       "doc": "The expected improvement of q points in a random scalarization of several outcomes, qNParEGO: the noisy expected improvement over X_baseline of min_k w_k y_k + alpha sum w_k y_k, where y_k is outcome k scaled to [0, 1] over the model's means at X_baseline. Each set of weights looks for another part of the front, so make the function again, with another seed, for every batch. scalarization_weights None draws them evenly from the simplex by seed. It costs far less than a hypervolume for many objectives.",
       "signature": ["model", "X_baseline", "scalarization_weights", "sampler", "objective", "constraints", "X_pending", "eta", "fat", "prune_baseline", "cache_root", "*", "incremental", "alpha", "num_samples", "seed", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 13}],
@@ -377,7 +377,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
     },
     {
-      "name": "optimize_acqf",
+      "name": "optimize_acqf", "unseeded": "fixed",
       "doc": "The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what is read on the host to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.",
       "note": "bayesopt/acquire.mojo bo_optimize_on; the searches bayesopt/search.mojo over optimize/min_body.mojo. A round brings home the searches' info rows, five numbers each.",
       "signature": ["acq_function", "bounds", "q", "num_restarts", "raw_samples", "options", "inequality_constraints", "equality_constraints", "nonlinear_inequality_constraints", "fixed_features", "post_processing_func", "batch_initial_conditions", "return_best_only", "gen_candidates", "sequential", "acq_function_sequence", "*", "ic_generator", "timeout_sec", "return_acq_values", "return_full_tree", "retry_on_optimization_warning", "seed", "maxiter", "device"],
@@ -424,7 +424,7 @@
       "conformance": {"refusal": {"param": "q", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bayesopt: q must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
     },
     {
-      "name": "make_optimizer",
+      "name": "make_optimizer", "unseeded": "fixed",
       "doc": "The record of an optimization with nothing tried, what BayesOptimizer(bounds) holds: the settings, then the points and outcomes observe adds. It is one float64 array, which can be saved and gone on from.",
       "signature": ["bounds", "outcome_constraints", "*", "maximize", "acquisition", "num_initial", "raw_samples", "num_restarts", "beta", "seed", "device"],
       "entry": {"operation": 10},
@@ -483,7 +483,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a record is made first."}
     },
     {
-      "name": "bayes_opt",
+      "name": "bayes_opt", "unseeded": "fixed",
       "doc": "Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. The record lives on the host, which steers the searches; the objective, the fit and the searches run on the device. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).",
       "signature": ["objective", "bounds", "n_calls", "*", "q", "outcome_constraints", "maximize", "acquisition", "num_initial", "raw_samples", "num_restarts", "beta", "seed", "device"],
       "python_required": ["objective"],

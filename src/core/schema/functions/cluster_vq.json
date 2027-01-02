@@ -49,7 +49,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "kmeans",
+      "name": "kmeans", "unseeded": "fixed",
       "doc": "K-means on a set of observations, as SciPy's scipy.cluster.vq.kmeans: from a start, each observation goes to its nearest code and each code to the mean of its observations, until the mean distance to the nearest code changes by no more than thresh; a code left without observations is dropped, so fewer than k can come back. With a number, k different observations are the start, iter starts are made and the best result is returned; with an array, the array is the one start. Returns the codes and the mean (not squared) distance to them. Computed in float32; an unseeded call is the same on every run. Example: kmeans([[0], [1], [10], [11]], [[0], [10]]) is ([[0.5], [10.5]], 0.5).",
       "note": "lane w780: operation 2 of mojolearn.vq.functions.v1 (x_cluster/vq_fn.mojo vq_kmeans_run).",
       "signature": ["obs", "k_or_guess", "iter", "thresh", "check_finite", "*", "rng", "device"],
@@ -76,7 +76,7 @@
       "conformance": {"refusal": {"param": "k_or_guess", "kind": "str", "value": "two", "text": "TypeError: kmeans: k_or_guess must be a number or an array of codes, got 'two'"}}
     },
     {
-      "name": "kmeans2",
+      "name": "kmeans2", "unseeded": "fixed",
       "doc": "K-means for a given number of steps, as SciPy's scipy.cluster.vq.kmeans2: each step labels every observation with its nearest code, then moves each code to the mean of its observations; a code without observations stays where it was, with a warning, or (missing='raise') the call is refused with a ClusterError. Returns the codes after the last step and the labels that step used. Computed in float32; an unseeded call is the same on every run. Example: kmeans2([[0], [1], [10], [11]], [[0], [1]], iter=2) is ([[0.5], [10.5]], [0, 0, 1, 1]).",
       "note": "lane w780: operation 3 of mojolearn.vq.functions.v1 (x_cluster/vq_fn.mojo vq_kmeans2_run). thresh is SciPy's 'not used yet'. minit='random' draws from the normal distribution with the observations' mean and covariance, the covariance's diagonal raised by a millionth (one route also where the observations do not span their features, for which SciPy takes a second one).",
       "signature": ["data", "k", "iter", "thresh", "minit", "missing", "check_finite", "*", "rng", "device"],

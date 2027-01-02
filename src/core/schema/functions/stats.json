@@ -532,7 +532,7 @@
       "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "keep", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
     },
     {
-      "name": "iqr",
+      "name": "iqr", "unseeded": "fixed", "note": "lane w1455: rng is SciPy's name for the pair of percentiles, no generator: nothing is drawn, so a call that leaves it out answers the same each time.",
       "doc": "Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of the methods of stats.quantile), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].",
       "signature": ["x", "axis", "rng", "scale", "nan_policy", "interpolation", "keepdims", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

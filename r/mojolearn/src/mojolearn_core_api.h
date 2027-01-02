@@ -1739,6 +1739,10 @@ typedef struct mojolearn_table {
  * answers that depend on them then carry that axis first, and unit b of each is the answer of the call that is given
  * problem b alone (solve_ivp's y0 of shape (B, n); minimize's and root's x0). */
 #define MOJOLEARN_FUNCTION_BATCHED 33554432
+/* A bit of mojolearn_function_describe's *flags: a call of the function that gives none of its seeds and generators (or
+ * None for each) draws from a fixed number, so two such calls answer the same. A function without the bit declares
+ * nothing: its unseeded call may draw anew (a splitter, a generator that moves on). */
+#define MOJOLEARN_FUNCTION_UNSEEDED_FIXED 8388608
 
 /* ---- info ------------------------------------------------------------------------------------- */
 
@@ -2252,6 +2256,6 @@ typedef struct mojolearn_table {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 778343179759180287LL
+#define MOJOLEARN_SCHEMA_HASH 1090757294549835226LL
 
 #endif /* MOJOLEARN_CORE_H */

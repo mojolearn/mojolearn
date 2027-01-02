@@ -5,7 +5,7 @@
   "note": "Float32 throughout: the images are cast once, the patches are copies of their float32 values, and a graph's values are float32 (scikit-learn keeps the image's dtype and returns float64 from reconstruct_from_patches_2d). A graph is a CSR matrix, the library's one sparse form (scikit-learn's default is COO): graph.indptr / .indices / .data / .shape, each row's columns ascending, every edge stored in both rows, the diagonal in its own column's place; an edge of weight 0 stays stored, as in scikit-learn. return_as='array' (or numpy.ndarray) gives the dense matrix.",
   "functions": [
     {
-      "name": "extract_patches_2d",
+      "name": "extract_patches_2d", "unseeded": "fixed",
       "doc": "Reshape a 2D image into a collection of patches: every patch in row order, or max_patches of them drawn at random with replacement. The draws come from Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.",
       "signature": ["image", "patch_size", "*", "max_patches", "random_state", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

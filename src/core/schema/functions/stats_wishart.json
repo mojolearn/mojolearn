@@ -43,7 +43,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "entry_omits": true, "optional": true, "shape": "[...]", "doc": "The mode; None where there is none."}]
     },
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random draws from the Wishart distribution (scipy.stats.wishart.rvs), float64, by Bartlett's decomposition: normal and chi-square draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.wishart.rvs(3, [[1, 0], [0, 1]], size=4, random_state=0) gives four 2 x 2 matrices.",
       "signature": ["df", "scale", "size", "random_state", "*", "device"],
       "entry": {"operation": 11}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["scale"],

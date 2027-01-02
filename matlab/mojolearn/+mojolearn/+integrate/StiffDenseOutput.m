@@ -1,6 +1,6 @@
 function o = StiffDenseOutput(varargin)
 %STIFFDENSEOUTPUT  DenseOutput of a step of Radau or BDF.
-%   s = mojolearn.integrate.StiffDenseOutput(fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, args, jac_sparsity, numeric_mode, device, Name, Value, ...)
+%   s = mojolearn.integrate.StiffDenseOutput(fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, args, jac_sparsity, dtype, numeric_mode, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(t)
 %

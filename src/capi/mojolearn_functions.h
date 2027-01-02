@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 5658
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 778343179759180287LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1090757294549835226LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2573,34 +2573,37 @@
  */
 
 #define MOJOLEARN_FN_CDE_NATURAL_CUBIC_COEFFS "cde.natural_cubic_coeffs"
-/* cde.natural_cubic_coeffs: The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), float32. Piece i, from t[i] to t[i + 1], has four numbers a channel, a, b, 2c and 3d, the four of all channels one behind another: X(s) = a + (b + (2c / 2 + 3d / 3 f) f) f and X'(s) = b + (2c + 3d f) f, f = s - t[i]. The second derivative is 0 at both ends. A missing value (NaN) is no knot: a channel's spline goes through its observed values alone and is read at every time; before the first and after the last observed value it takes that value at the end of the series; a channel with none is 0. The path at a time depends on the whole series: hermite_cubic_coefficients_with_backward_differences and the rectilinear path do not look ahead. Differentiable in x in a recording Session. Example: natural_cubic_coeffs([[0], [1], [0]]) is [[0, 1.5, 0, -1.5], [1, 0, -3, 1.5]].
+/* cde.natural_cubic_coeffs: The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), in float32 or with dtype='float64' in float64. Piece i, from t[i] to t[i + 1], has four numbers a channel, a, b, 2c and 3d, the four of all channels one behind another: X(s) = a + (b + (2c / 2 + 3d / 3 f) f) f and X'(s) = b + (2c + 3d f) f, f = s - t[i]. The second derivative is 0 at both ends. A missing value (NaN) is no knot: a channel's spline goes through its observed values alone and is read at every time; before the first and after the last observed value it takes that value at the end of the series; a channel with none is 0. The path at a time depends on the whole series: hermite_cubic_coefficients_with_backward_differences and the rectilinear path do not look ahead. Differentiable in x in a recording Session. Example: natural_cubic_coeffs([[0], [1], [0]]) is [[0, 1.5, 0, -1.5], [1, 0, -3, 1.5]].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32 [...]
+ *   array  x                    data       F32/F64 [...]
  *   array  t                    data       F64 [...] (optional)
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output coeffs               data   F32 [...]
+ *   output coeffs               data   entry [...]
  */
 
 #define MOJOLEARN_FN_CDE_HERMITE_CUBIC_COEFFICIENTS_WITH_BACKWARD_DIFFERENCES "cde.hermite_cubic_coefficients_with_backward_differences"
-/* cde.hermite_cubic_coefficients_with_backward_differences: The cubic path through a series whose slope at each time is that of the step before it, torchcde's hermite_cubic_coefficients_with_backward_differences(x, t), float32: smooth, and at a time it depends on no later row than the next one. The first slope is that of the first step. Missing values (NaN) are filled first, on the line between the observed ones beside them, at the ends with the nearest one. The coefficients are laid out as natural_cubic_coeffs'. Differentiable in x in a recording Session. Example: hermite_cubic_coefficients_with_backward_differences([[0], [1], [3]]) is [[0, 1, 0, 0], [1, 1, 4, -3]].
+/* cde.hermite_cubic_coefficients_with_backward_differences: The cubic path through a series whose slope at each time is that of the step before it, torchcde's hermite_cubic_coefficients_with_backward_differences(x, t), in float32 or with dtype='float64' in float64: smooth, and at a time it depends on no later row than the next one. The first slope is that of the first step. Missing values (NaN) are filled first, on the line between the observed ones beside them, at the ends with the nearest one. The coefficients are laid out as natural_cubic_coeffs'. Differentiable in x in a recording Session. Example: hermite_cubic_coefficients_with_backward_differences([[0], [1], [3]]) is [[0, 1, 0, 0], [1, 1, 4, -3]].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32 [...]
+ *   array  x                    data       F32/F64 [...]
  *   array  t                    data       F64 [...] (optional)
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output coeffs               data   F32 [...]
+ *   output coeffs               data   entry [...]
  */
 
 #define MOJOLEARN_FN_CDE_LINEAR_INTERPOLATION_COEFFS "cde.linear_interpolation_coeffs"
-/* cde.linear_interpolation_coeffs: The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), float32: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, which a warning says, as torchcde's; on a GPU the library reads one whole number for it), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].
+/* cde.linear_interpolation_coeffs: The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), in float32 or with dtype='float64' in float64: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, which a warning says, as torchcde's; on a GPU the library reads one whole number for it), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32 [...]
+ *   array  x                    data       F32/F64 [...]
  *   array  t                    data       F64 [...] (optional)
  *   value  rectilinear          union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output coeffs               data   F32 [...]
+ *   output coeffs               data   entry [...]
  */
 
 #define MOJOLEARN_FN_CDE_INTERPOLATION_COEFFS_VJP "cde.interpolation_coeffs_vjp"
@@ -2619,36 +2622,39 @@
 #define MOJOLEARN_FN_CDE_CUBIC_PATH "cde.cubic_path"
 /* cde.cubic_path: The coefficients and knots of a cubic path, checked, as a CubicSpline holds them: what torchcde's CubicSpline(coeffs, t) does when it is made. Example: cubic_path([[0, 1, 0, 0]]) has grid_points [0, 1].
  *   devices cpu, gpu, modes identical, fast
- *   array  coeffs               data       F32 [...]
+ *   array  coeffs               data       F32/F64 [...]
  *   array  t                    data       F64 [...] (optional)
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output X                    data   F32 [...]
+ *   output X                    data   entry [...]
  *   output grid_points          data   F64 [...]
  */
 
 #define MOJOLEARN_FN_CDE_LINEAR_PATH "cde.linear_path"
 /* cde.linear_path: The rows and knots of a piecewise linear path, checked, as a LinearInterpolation holds them: what torchcde's LinearInterpolation(coeffs, t) does when it is made. Example: linear_path([[0], [2]]) has grid_points [0, 1].
  *   devices cpu, gpu, modes identical, fast
- *   array  coeffs               data       F32 [...]
+ *   array  coeffs               data       F32/F64 [...]
  *   array  t                    data       F64 [...] (optional)
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output X                    data   F32 [...]
+ *   output X                    data   entry [...]
  *   output grid_points          data   F64 [...]
  */
 
 #define MOJOLEARN_FN_CDE_PATH_EVALUATE "cde.path_evaluate"
-/* cde.path_evaluate: A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. Example: path_evaluate([[0], [2]], 0.25, interpolation='linear') is [0.5].
+/* cde.path_evaluate: A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. Example: path_evaluate([[0], [2]], 0.25, interpolation='linear') is [0.5].
  *   devices cpu, gpu, modes identical, fast
- *   array  X                    data       F32 [...]
+ *   array  X                    data       F32/F64 [...]
  *   array  times                data       F64 [...]
  *   array  grid_points          data       F64 [...] (optional)
  *   value  interpolation        enum                   construct default "cubic"
  *   value  nu                   number                 construct default 0
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output values               data   F32 [...]
+ *   output values               data   entry [...]
  */
 
 #define MOJOLEARN_FN_CDE_PATH_EVALUATE_VJP "cde.path_evaluate_vjp"
@@ -2666,13 +2672,13 @@
  */
 
 #define MOJOLEARN_FN_CDE_CDEINT "cde.cdeint"
-/* cde.cdeint: Solve a controlled differential equation dz(s) = f(s, z(s)) dX(s), that is z'(s) = f(s, z(s)) X'(s), from z(t[0]) = z0, torchcde's cdeint(X, func, z0, t), float32. X is a path: a CubicSpline or a LinearInterpolation, which brings its grid_points and interpolation with it, or its coefficients (natural_cubic_coeffs and its companions; the X of a path object) with grid_points and interpolation. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t (one value), z (hidden values) and args' numbers that answers the matrix f, hidden rows of channels numbers; layers and other functions of the library may stand in it. The steps are explicit Runge-Kutta steps: chosen by the error, as integrate.solve_ivp's ('RK45', the default, 'RK23', 'DOP853'), or of a fixed size ('euler', 'midpoint', 'rk4'). Every step ends at the path's next knot at the latest, so the jumps in a path's derivative cost no accuracy and no jump_t is asked for, and every time of t is the end of a step. X, z0 and args with the same axes before their last ones are a batch, on the GPU a thread each, each with its own steps; one without them is shared. Differentiable in z0, args and X in a recording Session, by adjoint. A trajectory whose state is no longer finite, or for which no step is short enough, has NaN at the times it did not reach, and a warning says how many did. Example: with f(z) = z as a (1, 1) matrix, the linear path [[0], [0.5]] and z0 = [1], z(1) = exp(0.5) = 1.648721. torchdiffeq's further options (options, adjoint_method and the like) are not taken.
+/* cde.cdeint: Solve a controlled differential equation dz(s) = f(s, z(s)) dX(s), that is z'(s) = f(s, z(s)) X'(s), from z(t[0]) = z0, torchcde's cdeint(X, func, z0, t), in float32 or with dtype='float64' in float64, where the numbers of func's program are the ones that were written and a program that calls the library is refused. X is a path: a CubicSpline or a LinearInterpolation, which brings its grid_points and interpolation with it, or its coefficients (natural_cubic_coeffs and its companions; the X of a path object) with grid_points and interpolation. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t (one value), z (hidden values) and args' numbers that answers the matrix f, hidden rows of channels numbers; layers and other functions of the library may stand in it. The steps are explicit Runge-Kutta steps: chosen by the error, as integrate.solve_ivp's ('RK45', the default, 'RK23', 'DOP853'), or of a fixed size ('euler', 'midpoint', 'rk4'). Every step ends at the path's next knot at the latest, so the jumps in a path's derivative cost no accuracy and no jump_t is asked for, and every time of t is the end of a step. X, z0 and args with the same axes before their last ones are a batch, on the GPU a thread each, each with its own steps; one without them is shared. Differentiable in z0, args and X in a recording Session, by adjoint. A trajectory whose state is no longer finite, or for which no step is short enough, has NaN at the times it did not reach, and a warning says how many did. Example: with f(z) = z as a (1, 1) matrix, the linear path [[0], [0.5]] and z0 = [1], z(1) = exp(0.5) = 1.648721. torchdiffeq's further options (options, adjoint_method and the like) are not taken.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    data       F32 [...]
- *   array  z0                   data       F32 [...]
+ *   array  X                    data       F32/F64 [...]
+ *   array  z0                   data       F32/F64 [...]
  *   array  t                    data       F64 [...]
  *   array  grid_points          data       F64 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   value  func                 union                  construct default null
  *   value  adjoint              union                  construct default "discrete"
  *   value  backend              refuse_unless_default  construct default "torchdiffeq"
@@ -2683,9 +2689,10 @@
  *   value  step_size            union                  construct default null
  *   value  first_step           union                  construct default null
  *   value  max_step             number                 construct default "inf"
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output z                    data   F32 [...]
+ *   output z                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_CDE_CDEINT_VJP "cde.cdeint_vjp"
@@ -4430,13 +4437,13 @@
  */
 
 #define MOJOLEARN_FN_DAE_SOLVE_DAE "dae.solve_dae"
-/* dae.solve_dae: Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. With reset_steps the last row of reset is applied at the end of every accepted step as well. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+/* dae.solve_dae: Solve a system of differential-algebraic equations of index 1 from t0 to tf, in float32 or with dtype='float64' in float64: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. With reset_steps the last row of reset is applied at the end of every accepted step as well. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times, or in float64, has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t_span               data       F64 [...]
- *   array  y0                   data       F32 [...]
- *   array  yp0                  data       F32 [...] (optional)
+ *   array  y0                   data       F32/F64 [...]
+ *   array  yp0                  data       F32/F64 [...] (optional)
  *   array  t_eval               data       F64 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  event_times          events     F64 [...] (optional)
  *   array  terminal             events     F64 [...] (optional)
  *   array  direction            events     F64 [...] (optional)
@@ -4451,12 +4458,13 @@
  *   value  max_step             number                 construct default "inf"
  *   value  rtol                 union                  construct default 0.001
  *   value  atol                 union                  construct default 1e-06
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_events             data   F64 [...]
- *   output y_events             data   F32 [...]
+ *   output y_events             data   entry [...]
  *   output nfev                 data   I32 [...]
  *   output njev                 data   I32 [...]
  *   output nlu                  data   I32 [...]
@@ -4464,8 +4472,8 @@
  *   output message              data   TEXT [...]
  *   output success              data   U8 [...]
  *   output ts                   data   F64 [...]
- *   output interpolants         data   F32 [...]
- *   output y_resets             data   F32 [...]
+ *   output interpolants         data   entry [...]
+ *   output y_resets             data   entry [...]
  */
 
 #define MOJOLEARN_FN_DAE_SOLVE_DAE_VJP "dae.solve_dae_vjp"
@@ -4492,20 +4500,21 @@
  */
 
 #define MOJOLEARN_FN_DAE_CONSISTENT_INITIAL_CONDITIONS "dae.consistent_initial_conditions"
-/* dae.consistent_initial_conditions: The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
+/* dae.consistent_initial_conditions: The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, in float32 or with dtype='float64' in float64: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to the rounding of the precision. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  y0                   data       F32 [...]
- *   array  yp0                  data       F32 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
+ *   array  y0                   data       F32/F64 [...]
+ *   array  yp0                  data       F32/F64 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   value  fun                  union                  construct default null
  *   value  t0                   number                 construct default 0.0
  *   value  mass                 union                  construct default null
  *   value  rtol                 union                  construct default 0.001
  *   value  atol                 union                  construct default 1e-06
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output y                    data   F32 [...]
- *   output yp                   data   F32 [...]
+ *   output y                    data   entry [...]
+ *   output yp                   data   entry [...]
  */
 
 #define MOJOLEARN_FN_DAE_CONSISTENT_INITIAL_CONDITIONS_VJP "dae.consistent_initial_conditions_vjp"
@@ -4865,13 +4874,13 @@
  */
 
 #define MOJOLEARN_FN_DDE_SOLVE_DDE "dde.solve_dde"
-/* dde.solve_dde: Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. reset and event_times are solve_ivp's too: an event, or a given time, changes the state, and the integration goes on from there. The equation then reads the jump again a delay later: up to that time a delayed state is the one before the reset, from it on the one after, and a step ends there. Times of events that accumulate end the solve with status -1, its answer up to there kept. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken (a solve with reset or event_times has none); to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
+/* dde.solve_dde: Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, in float32, or with dtype='float64' in float64. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. reset and event_times are solve_ivp's too: an event, or a given time, changes the state, and the integration goes on from there. The equation then reads the jump again a delay later: up to that time a delayed state is the one before the reset, from it on the one after, and a step ends there. Times of events that accumulate end the solve with status -1, its answer up to there kept. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken (a solve with reset or event_times has none); to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t_span               data       F64 [...]
- *   array  y0                   data       F32 [...] (optional)
+ *   array  y0                   data       F32/F64 [...] (optional)
  *   array  t_eval               data       F64 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
- *   array  history_args         data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
+ *   array  history_args         data       F32/F64 [...] (optional)
  *   array  terminal             events     F64 [...] (optional)
  *   array  direction            events     F64 [...] (optional)
  *   array  event_times          events     F64 [...] (optional)
@@ -4885,17 +4894,18 @@
  *   value  max_step             number                 construct default "inf"
  *   value  rtol                 union                  construct default 0.001
  *   value  atol                 union                  construct default 1e-06
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_events             data   F64 [...]
- *   output y_events             data   F32 [...]
+ *   output y_events             data   entry [...]
  *   output nfev                 data   I32 [...]
  *   output status               data   I32 [...]
  *   output message              data   TEXT [...]
  *   output success              data   U8 [...]
- *   output y_resets             data   F32 [...]
+ *   output y_resets             data   entry [...]
  */
 
 #define MOJOLEARN_FN_DDE_SOLVE_DDE_VJP "dde.solve_dde_vjp"
@@ -4904,9 +4914,9 @@
  *   array  t_span               data       F64 [...]
  *   array  t_eval               data       F64 [...] (optional)
  *   array  grad_y               data       F32 [...]
- *   array  y0                   data       F32 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
- *   array  history_args         data       F32 [...] (optional)
+ *   array  y0                   data       F32/F64 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
+ *   array  history_args         data       F32/F64 [...] (optional)
  *   array  terminal             events     F64 [...] (optional)
  *   array  direction            events     F64 [...] (optional)
  *   value  f                    union                  construct default null
@@ -5858,8 +5868,9 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...] (optional)
  *   value  nx                   number                 construct default null
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output points               data   F32 [...]
+ *   output points               data   entry [...]
  *   output cells                data   I32 [...]
  *   output facets               data   I32 [...]
  *   output facet_tags           data   I32 [...]
@@ -5873,8 +5884,9 @@
  *   array  n                    data       I64 [...]
  *   value  cell_type            enum                   construct default "triangle"
  *   value  diagonal             enum                   construct default "right"
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output points               data   F32 [...]
+ *   output points               data   entry [...]
  *   output cells                data   I32 [...]
  *   output facets               data   I32 [...]
  *   output facet_tags           data   I32 [...]
@@ -5887,8 +5899,9 @@
  *   array  points               data       F64 [...]
  *   array  n                    data       I64 [...]
  *   value  cell_type            enum                   construct default "tetrahedron"
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output points               data   F32 [...]
+ *   output points               data   entry [...]
  *   output cells                data   I32 [...]
  *   output facets               data   I32 [...]
  *   output facet_tags           data   I32 [...]
@@ -5898,11 +5911,12 @@
 #define MOJOLEARN_FN_FEM_CREATE_MESH "fem.create_mesh"
 /* fem.create_mesh: A mesh from your own points and cells. The vertices of a triangle or a tetrahedron are put in the order that gives it a positive volume (the last two are exchanged where it is negative); the facets that one cell alone has are answered as the boundary, each tagged 1. Returns a Mesh. Raises ValueError for a cell of no volume, a quadrilateral or hexahedron whose vertices are not in the order of the tensor product, a point that is no cell's vertex, a NaN or an infinity, IndexError for a vertex that does not exist. In a recording mojolearn.ops Session the points carry their gradient on. Example: create_mesh([[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 1, 2], [1, 3, 2]]) has four boundary edges; the edge (1, 2), which both triangles have, is none of them.
  *   devices cpu, gpu, modes identical, fast
- *   array  points               data       F32 [...]
+ *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
  *   value  cell_type            union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output points               data   F32 [...]
+ *   output points               data   entry [...]
  *   output cells                data   I32 [...]
  *   output facets               data   I32 [...]
  *   output facet_tags           data   I32 [...]
@@ -5912,15 +5926,16 @@
 #define MOJOLEARN_FN_FEM_REFINE "fem.refine"
 /* fem.refine: A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points. Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
  *   devices cpu, gpu, modes identical, fast
- *   array  points               data       F32 [...]
+ *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
  *   array  facets               data       I32 [...] (optional)
  *   array  facet_tags           data       I32 [...] (optional)
  *   array  marked               data       I32 [...] (optional)
  *   value  edge                 enum                   construct default "longest"
  *   value  cell_type            union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output points               data   F32 [...]
+ *   output points               data   entry [...]
  *   output cells                data   I32 [...]
  *   output facets               data   I32 [...]
  *   output facet_tags           data   I32 [...]
@@ -5932,13 +5947,14 @@
 #define MOJOLEARN_FN_FEM_FUNCTION_SPACE "fem.function_space"
 /* fem.function_space: The Lagrange element of a degree on a mesh: P1, P2 or P3 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own, or (degree 3) the two thirds of each edge, the one near the edge's first vertex first, a tetrahedron's faces' middles and a triangle's own; dof_points (nodes, dim), every node's coordinates; num_dofs; dof_cells, the first cell that holds each node. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.
  *   devices cpu, gpu, modes identical, fast
- *   array  points               data       F32 [...]
+ *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
  *   value  cell_type            union                  construct default null
  *   value  degree               number                 construct default 1
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
  *   output dofmap               data   I32 [...]
- *   output dof_points           data   F32 [...]
+ *   output dof_points           data   entry [...]
  *   output num_dofs             data   I64 []
  *   output dof_cells            data   I32 [...]
  */
@@ -5946,7 +5962,7 @@
 #define MOJOLEARN_FN_FEM_LOCATE_DOFS "fem.locate_dofs"
 /* fem.locate_dofs: The unknowns that lie on facets: of the nodes on the facets whose number in facet_tags is tag (on every facet given, with tag None), ascending. With block_size above 1 a node has that many unknowns, node * block_size + component: all of them, or the one of component. What a Dirichlet condition holds: dirichlet_bc takes them. Raises ValueError for a facet with the tag that is no facet of exactly one cell. Example: on create_interval(2), locate_dofs(points, cells, facets, facet_tags, 2) is [2].
  *   devices cpu, gpu, modes identical, fast
- *   array  points               data       F32 [...]
+ *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
  *   array  facets               data       I32 [...] (optional)
  *   array  facet_tags           data       I32 [...] (optional)
@@ -5973,24 +5989,25 @@
 #define MOJOLEARN_FN_FEM_TABULATE "fem.tabulate"
 /* fem.tabulate: The basis functions of a Lagrange element and their gradients at points of the reference cell: values (P, nodes) and gradients (P, nodes, dim), the nodes in the order of function_space's dofmap. In a recording mojolearn.ops Session values carry gradients in points. Example: tabulate('triangle', 1, [[0.25, 0.25]]) has the values [0.5, 0.25, 0.25] and the gradients [[-1, -1], [1, 0], [0, 1]].
  *   devices cpu, gpu, modes identical, fast
- *   array  points               data       F32 [...]
+ *   array  points               data       F32/F64 [...]
  *   value  cell_type            union                  construct default null
  *   value  degree               number                 construct default 1
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output values               data   F32 [...]
- *   output gradients            data   F32 [...]
+ *   output values               data   entry [...]
+ *   output gradients            data   entry [...]
  */
 
 #define MOJOLEARN_FN_FEM_ASSEMBLE_MATRIX "fem.assemble_matrix"
-/* fem.assemble_matrix: The matrix of a bilinear form over a mesh, a csr SparseMatrix of float32, assembled on the device, a cell a thread: 'mass', the integral of c u v; 'stiffness', of c grad u . grad v; 'advection', of c (velocity . grad u) v; 'elasticity', of lmbda div u div v + 2 mu eps(u) : eps(v) for a displacement of dim components (mu is coefficient); 'robin', the integral of c u v over the facets with the tag. c is coefficient (one number, one a cell or one a vertex), times program's value at the point where one is given. Entry (i, j) pairs the test function of unknown i with the trial function of unknown j. Every form of one mesh and element has the same stored pattern (an entry for every two unknowns that share a cell, zeros kept), so two matrices are added by adding their data. The entries that meet in one place are added in the order of the cells, in float64, and rounded once: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session data carries gradients with respect to coefficient, lmbda, velocity, points and args (fem.assemble_vjp). Raises ValueError for a cell of no or of negative volume. Example: assemble_matrix('stiffness', [[0], [1], [2]], [[0, 1], [1, 2]]) is [[1, -1, 0], [-1, 2, -1], [0, -1, 1]].
+/* fem.assemble_matrix: The matrix of a bilinear form over a mesh, a csr SparseMatrix, assembled on the device, a cell a thread: 'mass', the integral of c u v; 'stiffness', of c grad u . grad v; 'advection', of c (velocity . grad u) v; 'elasticity', of lmbda div u div v + 2 mu eps(u) : eps(v) for a displacement of dim components (mu is coefficient); 'robin', the integral of c u v over the facets with the tag. c is coefficient (one number, one a cell or one a vertex), times program's value at the point where one is given. Entry (i, j) pairs the test function of unknown i with the trial function of unknown j. Every form of one mesh and element has the same stored pattern (an entry for every two unknowns that share a cell, zeros kept), so two matrices are added by adding their data. The entries that meet in one place are added in the order of the cells, in float64, and rounded once to dtype: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session data carries gradients with respect to coefficient, lmbda, velocity, points and args (fem.assemble_vjp). Raises ValueError for a cell of no or of negative volume. Example: assemble_matrix('stiffness', [[0], [1], [2]], [[0, 1], [1, 2]]) is [[1, -1, 0], [-1, 2, -1], [0, -1, 1]].
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  points               data       F32 [...]
+ *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
  *   array  dofmap               data       I32 [...] (optional)
- *   array  coefficient          data       F32 [...] (optional)
- *   array  velocity             data       F32 [...] (optional)
- *   array  lmbda                data       F32 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
+ *   array  coefficient          data       F32/F64 [...] (optional)
+ *   array  velocity             data       F32/F64 [...] (optional)
+ *   array  lmbda                data       F32/F64 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  facets               data       I32 [...] (optional)
  *   array  facet_tags           data       I32 [...] (optional)
  *   value  form                 enum                   construct default null
@@ -6001,11 +6018,12 @@
  *   value  program              union                  construct default null
  *   value  tag                  union                  construct default null
  *   value  quadrature_degree    union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
  *   output format               data   TEXT [...]
  *   output shape                data   I64 [...]
  *   output nnz                  data   I64 [...]
- *   output data                 data   F32 [...]
+ *   output data                 data   entry [...]
  *   output indices              data   I32 [...]
  *   output indptr               data   I32 [...]
  *   output row                  data   I32 [...]
@@ -6014,13 +6032,13 @@
  */
 
 #define MOJOLEARN_FN_FEM_ASSEMBLE_VECTOR "fem.assemble_vector"
-/* fem.assemble_vector: The vector of a linear form over a mesh, float32, assembled on the device, a cell a thread: 'source', the integral of f v; 'neumann', the integral of g v over the facets with the tag. f or g is coefficient (one number, one a cell or one a vertex; block_size numbers each for a vector unknown), times program's value at the point where one is given. The numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once. In a recording mojolearn.ops Session b carries gradients with respect to coefficient, points and args. Example: assemble_vector('source', [[0], [1], [2]], [[0, 1], [1, 2]]) is [0.5, 1, 0.5].
+/* fem.assemble_vector: The vector of a linear form over a mesh, assembled on the device, a cell a thread: 'source', the integral of f v; 'neumann', the integral of g v over the facets with the tag. f or g is coefficient (one number, one a cell or one a vertex; block_size numbers each for a vector unknown), times program's value at the point where one is given. The numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once to dtype. In a recording mojolearn.ops Session b carries gradients with respect to coefficient, points and args. Example: assemble_vector('source', [[0], [1], [2]], [[0, 1], [1, 2]]) is [0.5, 1, 0.5].
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  points               data       F32 [...]
+ *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
  *   array  dofmap               data       I32 [...] (optional)
- *   array  coefficient          data       F32 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
+ *   array  coefficient          data       F32/F64 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  facets               data       I32 [...] (optional)
  *   array  facet_tags           data       I32 [...] (optional)
  *   value  form                 enum                   construct default null
@@ -6031,20 +6049,21 @@
  *   value  program              union                  construct default null
  *   value  tag                  union                  construct default null
  *   value  quadrature_degree    union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output b                    data   F32 [...]
+ *   output b                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_FEM_ASSEMBLE_OPERATOR "fem.assemble_operator"
-/* fem.assemble_operator: A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
+/* fem.assemble_operator: A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. The operator's numbers are float32. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  points               data       F32 [...]
+ *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
  *   array  dofmap               data       I32 [...] (optional)
- *   array  coefficient          data       F32 [...] (optional)
- *   array  velocity             data       F32 [...] (optional)
- *   array  lmbda                data       F32 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
+ *   array  coefficient          data       F32/F64 [...] (optional)
+ *   array  velocity             data       F32/F64 [...] (optional)
+ *   array  lmbda                data       F32/F64 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  facets               data       I32 [...] (optional)
  *   array  facet_tags           data       I32 [...] (optional)
  *   value  form                 enum                   construct default null
@@ -6063,14 +6082,14 @@
 #define MOJOLEARN_FN_FEM_ASSEMBLE_VJP "fem.assemble_vjp"
 /* fem.assemble_vjp: The gradient of a number in what a form was assembled from, given its gradient in the stored values of assemble_matrix's matrix or in assemble_vector's vector: what a recording Session's backward calls for a recorded assembly. form and the other arguments are those of the assembly; grad holds one number a stored entry (a matrix form) or an unknown (a vector form). Returns the gradients in coefficient, lmbda, velocity, points and args, each of the shape of what was given; one 0 for what was not given. The cells are run backward on the device, a cell a thread, and the parts that meet in one vertex are added in the order of the cells. Raises ValueError where the assembly would. Example: with form='stiffness' on the two intervals of the points 0, 1, 2 and coefficient [1, 1] (a cell), the gradient 1 in entry (0, 0) alone gives the coefficient's gradient [1, 0] and the points' gradient [1, -1, 0].
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  grad                 data       F32 [...]
- *   array  points               data       F32 [...]
+ *   array  grad                 data       F32/F64 [...]
+ *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
  *   array  dofmap               data       I32 [...] (optional)
- *   array  coefficient          data       F32 [...] (optional)
- *   array  velocity             data       F32 [...] (optional)
- *   array  lmbda                data       F32 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
+ *   array  coefficient          data       F32/F64 [...] (optional)
+ *   array  velocity             data       F32/F64 [...] (optional)
+ *   array  lmbda                data       F32/F64 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  facets               data       I32 [...] (optional)
  *   array  facet_tags           data       I32 [...] (optional)
  *   value  form                 enum                   construct default null
@@ -6081,24 +6100,26 @@
  *   value  program              union                  construct default null
  *   value  tag                  union                  construct default null
  *   value  quadrature_degree    union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output coefficient          data   F32 [...]
- *   output lmbda                data   F32 [...]
- *   output velocity             data   F32 [...]
- *   output points               data   F32 [...]
- *   output args                 data   F32 [...]
+ *   output coefficient          data   entry [...]
+ *   output lmbda                data   entry [...]
+ *   output velocity             data   entry [...]
+ *   output points               data   entry [...]
+ *   output args                 data   entry [...]
  */
 
 #define MOJOLEARN_FN_FEM_DIRICHLET_BC "fem.dirichlet_bc"
 /* fem.dirichlet_bc: A Dirichlet condition applied to an assembled system A x = b: the unknowns of dofs are held at values. The rows and the columns of those unknowns become those of the identity, the columns' parts go to the right side, b - A[:, dofs] values, and b holds the values there, so a symmetric A stays symmetric and the solution has x[dofs] = values. A is a csr matrix, as assemble_matrix answers it, and keeps its stored pattern: returns (data, b), the new stored values of A, to be read with A's own indices and indptr, and the new right side. In a recording mojolearn.ops Session both carry gradients with respect to A's stored values, b and values. Raises ValueError for an unknown named twice and for a row of dofs without a stored diagonal entry. Example: for A = [[2, -1], [-1, 2]] (four stored entries), b = [0, 0], dofs = [1] and values = [3], data is [2, 0, 0, 1] and b is [3, 3].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [am,an]
- *   array  b                    data       F32 [...]
+ *   array  A                    data       F32/F64 [am,an]
+ *   array  b                    data       F32/F64 [...]
  *   array  dofs                 data       I32 [...]
- *   array  values               data       F32 [...] (optional)
+ *   array  values               data       F32/F64 [...] (optional)
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output data                 data   F32 [...]
- *   output b                    data   F32 [...]
+ *   output data                 data   entry [...]
+ *   output b                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_FFT_FFT "fft.fft"
@@ -8020,7 +8041,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_SOLVE_IVP "integrate.solve_ivp"
-/* integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. With reset_steps the last row of reset is applied at the end of every accepted step as well, a projection onto what the equations keep: a pendulum in x and y keeps its length to rounding over any time. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+/* integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. With reset_steps the last row of reset is applied at the end of every accepted step as well, a projection onto what the equations keep: a pendulum in x and y keeps its length to rounding over any time. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call answers the same fields, in float32 or with dtype='float64' in float64 (linear and mass are then matrices, and a Krylov iteration is asked in float32 for corrections whose residuals are float64), takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t_span               data       F64 [...]
  *   array  y0                   data       F32/F64 [...]
@@ -8030,8 +8051,8 @@
  *   array  direction            events     F64 [...] (optional)
  *   array  event_times          events     F64 [et] (optional)
  *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
- *   array  linear               data       F32/U32 [lr] or [lr,sc] (optional)
- *   array  mass                 data       F32/U32 [wr] or [wr,sc] (optional)
+ *   array  linear               data       F32/F64/U32 [lr] or [lr,sc] (optional)
+ *   array  mass                 data       F32/F64/U32 [wr] or [wr,sc] (optional)
  *   array  M                    data       F32/U32 [pr] or [pr,sc] (optional)
  *   value  fun                  union                  construct default null
  *   value  method               enum                   construct default "RK45"
@@ -8081,7 +8102,7 @@
  *   array  terminal             events     F64 [...] (optional)
  *   array  direction            events     F64 [...] (optional)
  *   array  event_times          events     F64 [et] (optional)
- *   array  linear               data       F32/U32 [lr] or [lr,sc] (optional)
+ *   array  linear               data       F32/F64/U32 [lr] or [lr,sc] (optional)
  *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
  *   value  linear_solver        union                  construct default null
  *   value  preconditioner       union                  construct default null
@@ -8115,11 +8136,11 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODEINT "integrate.odeint"
-/* integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding. y0 and args given as tensors on a GPU are read there; t and tcrit are read on the host, where the times decide the steps the solver plans.
+/* integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), in float32, or with dtype='float64' in float64. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show, and SciPy's 1.49012e-8 with dtype='float64'; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding. y0 and args given as tensors on a GPU are read there; t and tcrit are read on the host, where the times decide the steps the solver plans.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t                    data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  tcrit                data       F64 [...] (optional)
  *   value  func                 union                  construct default null
  *   value  Dfun                 union                  construct default null
@@ -8139,9 +8160,10 @@
  *   value  mxords               number                 construct default 5
  *   value  printmessg           refuse_unless_default  construct default 0
  *   value  tfirst               truthy                 construct default false
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output infodict             data   I32 [...]
  */
 
@@ -8181,7 +8203,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODE_INTEGRATOR "integrate.ode_integrator"
-/* integrate.ode_integrator: The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5.
+/* integrate.ode_integrator: The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, where rtol is at least 1.2e-5, or with dtype='float64' float64, where it is at least 2.2e-14. Example: ode_integrator('dopri5', rtol=1e-10, dtype='float64').
  *   devices cpu, gpu, modes identical, fast
  *   value  name                 enum                   construct default "vode"
  *   value  rtol                 union                  construct default 1e-06
@@ -8201,6 +8223,7 @@
  *   value  ifactor              number                 construct default null
  *   value  dfactor              number                 construct default null
  *   value  beta                 number                 construct default 0.0
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
  *   output settings             data   F64 [...]
  *   output words                data   F32 [...]
@@ -8223,7 +8246,7 @@
 #define MOJOLEARN_FN_INTEGRATE_ODE_F_PARAMS "integrate.ode_f_params"
 /* integrate.ode_f_params: The numbers of f's inputs after t and y, what set_f_params(...) sets. They are read on the host: the object keeps them there until integrate hands them to the program.
  *   devices cpu, gpu, modes identical, fast
- *   array  args                 data       F32 [...]
+ *   array  args                 data       F64 [...]
  *   value  device               device                 construct default null
  *   output f_params             data   F64 [...]
  */
@@ -8231,21 +8254,21 @@
 #define MOJOLEARN_FN_INTEGRATE_ODE_JAC_PARAMS "integrate.ode_jac_params"
 /* integrate.ode_jac_params: The numbers of jac's inputs after t and y, what set_jac_params(...) sets. They are read on the host: the object keeps them there until integrate hands them to the program.
  *   devices cpu, gpu, modes identical, fast
- *   array  args                 data       F32 [...]
+ *   array  args                 data       F64 [...]
  *   value  device               device                 construct default null
  *   output jac_params           data   F64 [...]
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODE_INTEGRATE "integrate.ode_integrate"
-/* integrate.ode_integrate: Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there.
+/* integrate.ode_integrate: Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. It runs in float32, or in the dtype that the settings hold. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t1                   data       F64 [...]
  *   array  y                    data       F64/C128 [...]
  *   array  t                    data       F64 [...]
  *   array  settings             data       F64 [...] (optional)
- *   array  f_params             data       F32 [...] (optional)
- *   array  jac_params           data       F32 [...] (optional)
- *   array  words                data       F32 [...] (optional)
+ *   array  f_params             data       F64 [...] (optional)
+ *   array  jac_params           data       F64 [...] (optional)
+ *   array  words                data       F32/F64 [...] (optional)
  *   array  counts               data       I64 [...] (optional)
  *   array  origin               data       F64 [o] (optional)
  *   value  step                 truthy                 construct default false
@@ -8258,7 +8281,7 @@
  *   output y                    data   F64 [...]
  *   output t                    data   F64 [...]
  *   output code                 data   I64 [...]
- *   output words                data   F32 [...]
+ *   output words                data   entry [...]
  *   output counts               data   I64 [...]
  *   output origin               data   F64 [...]
  */
@@ -8632,6 +8655,7 @@
  *   value  jac                  union                  construct default null
  *   value  vectorized           ignored                construct default false
  *   value  first_step           union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
@@ -8661,6 +8685,7 @@
  *   value  jac                  union                  construct default null
  *   value  vectorized           ignored                construct default false
  *   value  first_step           union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
@@ -8692,6 +8717,7 @@
  *   value  lband                union                  construct default null
  *   value  uband                union                  construct default null
  *   value  vectorized           ignored                construct default false
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
@@ -19893,8 +19919,8 @@
 #define MOJOLEARN_FN_PDE_HEAT "pde.heat"
 /* pde.heat: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations). With a coefficient field k the equation is u_t = diffusivity * div(k grad(u)). In a recording session u0, diffusivity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The explicit steps are stable while diffusivity * k * dt / dx**2, summed over the axes at the largest k, is at most 1/2; a longer step is run as asked and its answer grows. For example, heat([0, 1, 0], diffusivity=0.25, dt=1.0, steps=1) answers (0.25, 0.5, 0.25).
  *   devices cpu, gpu, modes identical, fast
- *   array  u0                   field      F32 [...]
- *   array  coefficient          field      F32 [...] (optional)
+ *   array  u0                   field      F32/F64 [...]
+ *   array  coefficient          field      F32/F64 [...] (optional)
  *   value  diffusivity          number                 construct default null
  *   value  dt                   number                 construct default null
  *   value  steps                number                 construct default null
@@ -19903,15 +19929,16 @@
  *   value  bc_value             number                 construct default 0.0
  *   value  method               ignored                construct default "explicit"
  *   value  iterations           number                 construct default 20
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output u                    data   F32 [...]
+ *   output u                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_PDE_ADVECTION "pde.advection"
 /* pde.advection: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff). With a coefficient field k the velocity at a point is velocity * k. In a recording session u0, velocity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The upwind steps are stable while abs(velocity * k) * dt / dx, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
  *   devices cpu, gpu, modes identical, fast
- *   array  u0                   field      F32 [...]
- *   array  coefficient          field      F32 [...] (optional)
+ *   array  u0                   field      F32/F64 [...]
+ *   array  coefficient          field      F32/F64 [...] (optional)
  *   value  velocity             union                  construct default null
  *   value  dt                   number                 construct default null
  *   value  steps                number                 construct default null
@@ -19919,32 +19946,34 @@
  *   value  bc                   ignored                construct default "periodic"
  *   value  bc_value             number                 construct default 0.0
  *   value  scheme               ignored                construct default "upwind"
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output u                    data   F32 [...]
+ *   output u                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_PDE_WAVE "pde.wave"
 /* pde.wave: The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme. With a coefficient field k the speed at a point is speed * k. In a recording session u0, v0, speed, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The steps are stable while (speed * k * dt / dx)**2, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
  *   devices cpu, gpu, modes identical, fast
- *   array  u0                   field      F32 [...]
- *   array  v0                   field      F32 [...] (optional)
- *   array  coefficient          field      F32 [...] (optional)
+ *   array  u0                   field      F32/F64 [...]
+ *   array  v0                   field      F32/F64 [...] (optional)
+ *   array  coefficient          field      F32/F64 [...] (optional)
  *   value  speed                number                 construct default null
  *   value  dt                   number                 construct default null
  *   value  steps                number                 construct default null
  *   value  dx                   union                  construct default 1.0
  *   value  bc                   ignored                construct default "periodic"
  *   value  bc_value             number                 construct default 0.0
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output u                    data   F32 [...]
+ *   output u                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_PDE_SHALLOW_WATER "pde.shallow_water"
 /* pde.shallow_water: The 2-D shallow-water equations by a finite-volume scheme (Rusanov's flux), fixed or adaptive time step.
  *   devices cpu, gpu, modes identical, fast
- *   array  h                    field      F32 [...]
- *   array  hu                   field      F32 [...]
- *   array  hv                   field      F32 [...]
+ *   array  h                    field      F32/F64 [...]
+ *   array  hu                   field      F32/F64 [...]
+ *   array  hv                   field      F32/F64 [...]
  *   value  steps                number                 construct default null
  *   value  dt                   number                 construct default null
  *   value  cfl                  number                 construct default 0.45
@@ -19952,43 +19981,47 @@
  *   value  dy                   number                 construct default 1.0
  *   value  grav                 number                 construct default 9.81
  *   value  bc                   ignored                construct default "periodic"
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output h                    data   F32 [...]
- *   output hu                   data   F32 [...]
- *   output hv                   data   F32 [...]
+ *   output h                    data   entry [...]
+ *   output hu                   data   entry [...]
+ *   output hv                   data   entry [...]
  *   output t                    data   F64 []
  */
 
 #define MOJOLEARN_FN_PDE_SPECTRAL_POISSON "pde.spectral_poisson"
 /* pde.spectral_poisson: Poisson's equation laplacian(u) = f on the periodic box by the discrete Fourier transform (the zero-mean solution).
  *   devices cpu, gpu, modes identical, fast
- *   array  f                    field      F32 [...]
+ *   array  f                    field      F32/F64 [...]
  *   value  length               union                  construct default 6.283185307179586
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output u                    data   F32 [...]
+ *   output u                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_PDE_SPECTRAL_HEAT "pde.spectral_heat"
 /* pde.spectral_heat: The heat equation on the periodic box, exact in time: each Fourier mode decays by exp(-diffusivity |k|^2 t).
  *   devices cpu, gpu, modes identical, fast
- *   array  u0                   field      F32 [...]
+ *   array  u0                   field      F32/F64 [...]
  *   value  diffusivity          number                 construct default null
  *   value  t                    number                 construct default null
  *   value  length               union                  construct default 6.283185307179586
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output u                    data   F32 [...]
+ *   output u                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_PDE_SPECTRAL_BURGERS "pde.spectral_burgers"
 /* pde.spectral_burgers: The viscous Burgers equation u_t + u u_x = viscosity u_xx on the periodic line, pseudo-spectral and dealiased by the two-thirds rule.
  *   devices cpu, gpu, modes identical, fast
- *   array  u0                   field      F32 [...]
+ *   array  u0                   field      F32/F64 [...]
  *   value  viscosity            number                 construct default null
  *   value  dt                   number                 construct default null
  *   value  steps                number                 construct default null
  *   value  length               number                 construct default 6.283185307179586
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output u                    data   F32 [...]
+ *   output u                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_PDE_HEAT_BACKWARD "pde.heat_backward"
@@ -22510,11 +22543,11 @@
  */
 
 #define MOJOLEARN_FN_SDE_SDEINT "sde.sdeint"
-/* sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). JUMPS: with jump_rate and jump_effect the equation is dy = f dt + g dW + sum over j of c_j(t, y) dN_j, N_j counting jumps that come at the rate lambda_j(t, y): between two jumps the path is the one the same method makes on the same Brownian path, a jump cuts a step in two and ends its first part (Platen's jump-adapted steps, for every method), and the jumps' times are found by letting a clock of each kind run at its rate (the random time change): they are a function of random_state, the path's number and the rates. Two jumps are at least 2**-24 of the length of ts apart. Such a path has no gradient and takes no adaptive steps. For whole counts alone, without drift or noise, kinetics.simulate_network is the jump process. Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
+/* sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), in float32 or with dtype='float64' in float64, where the programs' numbers are the ones that were written, a program that calls the library is refused and so are jumps. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). JUMPS: with jump_rate and jump_effect the equation is dy = f dt + g dW + sum over j of c_j(t, y) dN_j, N_j counting jumps that come at the rate lambda_j(t, y): between two jumps the path is the one the same method makes on the same Brownian path, a jump cuts a step in two and ends its first part (Platen's jump-adapted steps, for every method), and the jumps' times are found by letting a clock of each kind run at its rate (the random time change): they are a function of random_state, the path's number and the rates. Two jumps are at least 2**-24 of the length of ts apart. Such a path has no gradient and takes no adaptive steps. For whole counts alone, without drift or noise, kinetics.simulate_network is the jump process. Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  ts                   data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   value  f                    union                  construct default null
  *   value  g                    union                  construct default null
  *   value  noise_type           enum                   construct default "diagonal"
@@ -22531,9 +22564,10 @@
  *   value  full_output          truthy                 construct default false
  *   value  jump_rate            union                  construct default null
  *   value  jump_effect          union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output ys                   data   F32 [...]
+ *   output ys                   data   entry [...]
  *   output steps                data   I32 [...]
  *   output rejected             data   I32 [...]
  *   output jumps                data   I32 [...]
@@ -22566,7 +22600,7 @@
  */
 
 #define MOJOLEARN_FN_SDE_BROWNIAN_INTERVAL "sde.brownian_interval"
-/* sde.brownian_interval: The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. The paths are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there; ta and tb are times of the call, and a tensor given for them is read on the host, where each time is taken to its part of [t0, t1]. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
+/* sde.brownian_interval: The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), in float32 or with dtype='float64' in float64. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1], in float64 of 2**48. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1], random_state = s and sdeint's dtype, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. The paths are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there; ta and tb are times of the call, and a tensor given for them is read on the host, where each time is taken to its part of [t0, t1]. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
  *   devices cpu, gpu, modes identical, fast
  *   array  ta                   data       F64 [...]
  *   array  tb                   data       F64 [...]
@@ -22575,10 +22609,11 @@
  *   value  n_paths              number                 construct default 1
  *   value  m                    number                 construct default 1
  *   value  random_state         union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output W                    data   F32 [...]
- *   output U                    data   F32 [...]
+ *   output W                    data   entry [...]
+ *   output U                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_SENSITIVITY_PROBLEM "sensitivity.problem"
@@ -71539,8 +71574,8 @@
  *   array  t_eval               data       F64 [...] (optional)
  *   array  args                 data       F32 [...] (optional)
  *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
- *   array  linear               data       F32/U32 [lr] or [lr,sc] (optional)
- *   array  mass                 data       F32/U32 [wr] or [wr,sc] (optional)
+ *   array  linear               data       F32/F64/U32 [lr] or [lr,sc] (optional)
+ *   array  mass                 data       F32/F64/U32 [wr] or [wr,sc] (optional)
  *   array  M                    data       F32/U32 [pr] or [pr,sc] (optional)
  *   array  grad_dy              data       F32 [...] (optional)
  *   value  wrt                  union                  construct default null
@@ -71854,11 +71889,11 @@
  */
 
 #define MOJOLEARN_FN_MECHANICS_SOLVE_HAMILTONIAN "mechanics.solve_hamiltonian"
-/* mechanics.solve_hamiltonian: Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, float32. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].
+/* mechanics.solve_hamiltonian: Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, in float32 or with dtype='float64' in float64. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint; a float64 solve is not. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t                    data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   value  hamiltonian          union                  construct default null
  *   value  method               enum                   construct default "leapfrog"
  *   value  step_size            union                  construct default null
@@ -71866,9 +71901,10 @@
  *   value  tol                  union                  construct default null
  *   value  max_iter             union                  construct default null
  *   value  adjoint              enum                   construct default "discrete"
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_MECHANICS_SOLVE_HAMILTONIAN_VJP "mechanics.solve_hamiltonian_vjp"
@@ -72311,7 +72347,7 @@
  */
 
 #define MOJOLEARN_FN_PDE_METHOD_OF_LINES "pde.method_of_lines"
-/* pde.method_of_lines: A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. Example: with a program c(t, u_xx) = u_xx and terms='u_xx', x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary='dirichlet' is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
+/* pde.method_of_lines: A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. For a solve with dtype='float64' give dtype='float64' here too. Example: with a program c(t, u_xx) = u_xx and terms='u_xx', x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary='dirichlet' is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...] (optional)
@@ -72330,6 +72366,7 @@
  *   value  order                number                 construct default 2
  *   value  n_components         number                 construct default 1
  *   value  path                 ignored                construct default null
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
  *   output int_words            data   I64 [...]
  *   output float_words          data   F32 [...]

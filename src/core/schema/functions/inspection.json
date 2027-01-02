@@ -4,7 +4,7 @@
   "note": "C FORMS: scoring a scorer name, a make_scorer specification handle, or None (the estimator's own score); features column numbers (an INTEGERS value); categorical_features a mask of n_features bools or column numbers (an INTEGERS value); percentiles two numbers. The random draws (max_samples' rows, each repeat's permutation) come from this library's counter stream, not NumPy's.",
   "functions": [
     {
-      "name": "permutation_importance",
+      "name": "permutation_importance", "unseeded": "fixed",
       "doc": "Feature importances: how much the estimator's score drops when one column's rows are shuffled.",
       "signature": ["estimator", "X", "y", "*", "scoring", "n_repeats", "n_jobs", "random_state", "sample_weight", "max_samples", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

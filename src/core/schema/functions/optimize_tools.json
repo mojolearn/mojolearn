@@ -113,7 +113,7 @@
       "conformance": {"refusal": {"param": "args", "kind": "str", "value": "three", "text": "TypeError: mojolearn.optimize: args must be numbers for the program's last inputs, got str"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
     },
     {
-      "name": "check_grad",
+      "name": "check_grad", "unseeded": "fixed",
       "doc": "The distance between a gradient and the forward-difference one (SciPy's check_grad), float32: the square root of the sum of the squared differences (direction='all'), or the difference along one random direction ('random'). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one value; grad is another whose program answers the n derivatives, or None for func's own exact ones. Example: the program 3 x0 + 2 x1 gives about 0. Differences from SciPy: epsilon None is 3.45e-4, float32's own step; rng None is a fixed seed. The two gradients are made on the library's device, where x0 given as a tensor is read; their numbers are read on the host, where the distance, one number, is made.",
       "note": "optimize/tools_fn_entry.mojo `check_grad_run`: arrays 0 x0, 1 epsilon; ints 72 func, 73 grad, 84 direction.",
       "signature": ["func", "grad", "x0", "args", "*", "epsilon", "direction", "rng", "numeric_mode", "device"],
@@ -188,7 +188,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "quadratic_assignment",
+      "name": "quadratic_assignment", "unseeded": "fixed",
       "doc": "Match the nodes of two graphs (SciPy's quadratic_assignment), float32: look for the permutation p of least sum over i, j of A[i, j] B[p[i], p[j]] (of greatest with options={'maximize': 1}). method 'faq' (the default) is the Fast Approximate QAP method, whose matrix products and linear assignments run on every core or on the GPU; '2opt' exchanges pairs until none is better. Neither is certain to find the best permutation. options takes SciPy's numbers: maximize, and for 'faq' maxiter (30), tol (0.03) and shuffle_input; the array options are arguments: partial_match and partial_guess, (k, 2) rows of a node of A and its node of B, and P0, the first doubly stochastic matrix; init is SciPy's P0 given as a word. Returns SciPy's OptimizeResult: col_ind, fun and nit. Example: A = ((0, 1), (0, 0)), B = ((0, 0), (1, 0)) gives col_ind (0, 1) with fun 0. Differences from SciPy: rng None is a fixed seed; the draws are this library's own. Raises ValueError, in SciPy's words, for matrices that are not square or not of one size and for matches that name a node twice.",
       "note": "optimize/tools_fn_entry.mojo `assignment_run`: ints 77 the method, 75 and 76 the seed, 84 init; the options dict as minimize's.",
       "signature": ["A", "B", "method", "options", "*", "partial_match", "partial_guess", "P0", "init", "rng", "numeric_mode", "device"],

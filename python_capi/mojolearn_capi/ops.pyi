@@ -180,13 +180,13 @@ class Session(_Estimator):
         """A new tensor with `input`'s values that is cut from the graph: no gradient flows back through it."""
     def matmul(self, input: TensorLike, other: TensorLike) -> Tensor:
         """The matrix product input @ other, batched over leading axes as torch.matmul; a 1-D operand is a row (first) or a column (second) whose added dim is removed from the result, as torch."""
-    def add(self, input: TensorLike, other: TensorLike, *, alpha: Float | None = ...) -> Tensor:
+    def add(self, input: TensorLike, other: TensorLike | Float, *, alpha: Float | None = ...) -> Tensor:
         """The elementwise sum input + alpha * other, broadcast, as torch.add(input, other, *, alpha=1)."""
-    def sub(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def sub(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """The elementwise difference input - other, broadcast."""
-    def mul(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def mul(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """The elementwise product input * other, broadcast."""
-    def div(self, input: TensorLike, other: TensorLike, *, rounding_mode: str | None = ...) -> Tensor:
+    def div(self, input: TensorLike, other: TensorLike | Float, *, rounding_mode: str | None = ...) -> Tensor:
         """The elementwise quotient input / other, broadcast, as torch.div(input, other, *, rounding_mode=None)."""
     def relu(self, input: TensorLike) -> Tensor:
         """max(x, 0) elementwise."""
@@ -280,25 +280,25 @@ class Session(_Estimator):
         """1 / x elementwise."""
     def pow(self, input: TensorLike, exponent: TensorLike | Float) -> Tensor:
         """x raised to `exponent` elementwise, as torch.pow(input, exponent): the exponent is a tensor of this session that broadcasts with x, or a number (`s.pow(x, 2)`, `x ** 2`)."""
-    def minimum(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def minimum(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """The elementwise minimum of input and other, broadcast."""
-    def maximum(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def maximum(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """The elementwise maximum of input and other, broadcast."""
     def where(self, condition: TensorLike, input: TensorLike, other: TensorLike) -> Tensor:
         """input where `condition` is nonzero, else other, elementwise and broadcast, as torch.where(condition, input, other)."""
-    def eq(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def eq(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """1 where input == other, else 0, elementwise and broadcast, as torch.eq (a float tensor of 0 and 1 where torch's is bool)."""
     def equal(self, input: TensorLike, other: TensorLike) -> float:
         """Whether input and other have the same shape and every element equal (a NaN equals nothing), as torch.equal(input, other): 1.0 for true, 0.0 for false, so `if s.equal(a, b):` reads as torch's."""
-    def not_equal(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def not_equal(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """1 where input != other, else 0, elementwise and broadcast."""
-    def greater(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def greater(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """1 where input > other, else 0, elementwise and broadcast."""
-    def greater_equal(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def greater_equal(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """1 where input >= other, else 0, elementwise and broadcast."""
-    def less(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def less(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """1 where input < other, else 0, elementwise and broadcast."""
-    def less_equal(self, input: TensorLike, other: TensorLike) -> Tensor:
+    def less_equal(self, input: TensorLike, other: TensorLike | Float) -> Tensor:
         """1 where input <= other, else 0, elementwise and broadcast."""
     def logical_not(self, input: TensorLike) -> Tensor:
         """1 where x is zero, else 0, elementwise."""

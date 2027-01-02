@@ -5,9 +5,9 @@ function varargout = solve_dde_vjp(varargin)
 %     t_span: an array (F64). The interval (t0, tf), tf after t0. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
 %     t_eval: an array (F64), optional. The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others. Read on the host.
 %     grad_y: an array (F32). The gradient in solve_dde's y, (n, len(t_eval)), or (B, n, len(t_eval)) for a batch.
-%     y0: an array (F32), optional. The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
-%     args: an array (F32), optional. Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
-%     history_args: an array (F32), optional. Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
+%     y0: an array (F32/F64), optional. The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
+%     args: an array (F32/F64), optional. Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
+%     history_args: an array (F32/F64), optional. Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
 %     terminal: an array (F64), optional. Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
 %     direction: an array (F64), optional. The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
 %     f: The right-hand side: a UserObjective whose program takes t (one value), y (n values), the state at t less each delay (n values each, in the order of delays; one input each or one input of all of them) and args' numbers, and answers dy/dt, n values (estimator|None, default null).
@@ -17,7 +17,7 @@ function varargout = solve_dde_vjp(varargin)
 %     events: The events: a UserObjective whose program takes what f's takes and answers one value an event (estimator|None, default null).
 %     first_step: The first step's size, positive and at most the length of t_span; None lets the solver choose (float|None, default null).
 %     max_step: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case (float, default Inf).
-%     rtol: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5 (float|array|list, default 0.001).
+%     rtol: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5, or 2.2e-14 with solve_dde's dtype='float64' (float|array|list, default 0.001).
 %     atol: The absolute tolerance, one number or one a component, not negative (float|array|list, default 1e-06).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

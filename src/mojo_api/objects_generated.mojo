@@ -3510,25 +3510,27 @@ struct CausalForestDML(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
 struct CdeCubicSpline(Movable):
-    """A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation."""
+    """A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients, in the precision dtype names, and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation: a float64 solve takes a path made with dtype='float64'."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var coeffs: FunctionArray, var t: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: coeffs, t, device; the arrays are moved in."""
+    def __init__(out self, var coeffs: FunctionArray, var t: Optional[FunctionArray] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: coeffs, t, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("coeffs", coeffs^)
         if t:
             held.put_array("t", t.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["coeffs", "t"]
-        var fit_values: List[String] = ["device"]
+        var fit_values: List[String] = ["dtype", "device"]
         var got = held.fit(function_id(_FN_CDE_CUBIC_PATH), fit_arrays, fit_values)
         if held.lacks("interpolation"):
             held.put("interpolation", named_text(String("cubic")))
-        var holds: List[String] = ["device", "interpolation"]
+        var holds: List[String] = ["dtype", "device", "interpolation"]
         held.hold(holds)
         var keeps: List[String] = ["X", "grid_points"]
         var numbers: List[String] = List[String]()
@@ -3538,19 +3540,19 @@ struct CdeCubicSpline(Movable):
         self._ids = [function_id(_FN_CDE_PATH_EVALUATE), function_id(_FN_CDE_PATH_EVALUATE)]
 
     def evaluate(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
         var own = HeldFit()
         own.put_array("times", t^)
-        var takes: List[String] = ["interpolation", "device"]
+        var takes: List[String] = ["interpolation", "dtype", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, var t: FunctionArray, nu: Optional[Int] = None) raises -> FunctionOutputs:
-        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
         var own = HeldFit()
         own.put_array("times", t^)
         if nu:
             own.put("nu", named_int(nu.value()))
-        var takes: List[String] = ["interpolation", "device"]
+        var takes: List[String] = ["interpolation", "dtype", "device"]
         if own.lacks("nu"):
             own.put("nu", named_int(1))
         return self.held.call(self._ids[1], takes, own^)
@@ -3566,25 +3568,27 @@ struct CdeCubicSpline(Movable):
         self.held.array_beside("grid_points", "grid_points", array_keys, arrays)
 
 struct LinearInterpolation(Movable):
-    """A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation."""
+    """A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows, in the precision dtype names, and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation: a float64 solve takes a path made with dtype='float64'."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var coeffs: FunctionArray, var t: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: coeffs, t, device; the arrays are moved in."""
+    def __init__(out self, var coeffs: FunctionArray, var t: Optional[FunctionArray] = None, dtype: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: coeffs, t, dtype, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("coeffs", coeffs^)
         if t:
             held.put_array("t", t.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["coeffs", "t"]
-        var fit_values: List[String] = ["device"]
+        var fit_values: List[String] = ["dtype", "device"]
         var got = held.fit(function_id(_FN_CDE_LINEAR_PATH), fit_arrays, fit_values)
         if held.lacks("interpolation"):
             held.put("interpolation", named_text(String("linear")))
-        var holds: List[String] = ["device", "interpolation"]
+        var holds: List[String] = ["dtype", "device", "interpolation"]
         held.hold(holds)
         var keeps: List[String] = ["X", "grid_points"]
         var numbers: List[String] = List[String]()
@@ -3594,19 +3598,19 @@ struct LinearInterpolation(Movable):
         self._ids = [function_id(_FN_CDE_PATH_EVALUATE), function_id(_FN_CDE_PATH_EVALUATE)]
 
     def evaluate(mut self, var t: FunctionArray) raises -> FunctionOutputs:
-        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
         var own = HeldFit()
         own.put_array("times", t^)
-        var takes: List[String] = ["interpolation", "device"]
+        var takes: List[String] = ["interpolation", "dtype", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def derivative(mut self, var t: FunctionArray, nu: Optional[Int] = None) raises -> FunctionOutputs:
-        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), in float32 or with dtype='float64' in float64. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
         var own = HeldFit()
         own.put_array("times", t^)
         if nu:
             own.put("nu", named_int(nu.value()))
-        var takes: List[String] = ["interpolation", "device"]
+        var takes: List[String] = ["interpolation", "dtype", "device"]
         if own.lacks("nu"):
             own.put("nu", named_int(1))
         return self.held.call(self._ids[1], takes, own^)
@@ -5863,8 +5867,8 @@ struct ode(Movable):
         self.held = wrapped^
         self._ids = [function_id(_FN_INTEGRATE_ODE_INTEGRATOR), function_id(_FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(_FN_INTEGRATE_ODE_F_PARAMS), function_id(_FN_INTEGRATE_ODE_JAC_PARAMS), function_id(_FN_INTEGRATE_ODE_SOLOUT), function_id(_FN_INTEGRATE_ODE_INTEGRATE), function_id(_FN_INTEGRATE_ODE_SUCCESSFUL), function_id(_FN_INTEGRATE_ODE_RETURN_CODE)]
 
-    def set_integrator(mut self, name: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, nsteps: Optional[Int] = None, method: Optional[String] = None, order: Optional[Int] = None, max_step: Optional[Float64] = None, min_step: Optional[Float64] = None, first_step: Optional[Float64] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, with_jacobian: Optional[Bool] = None, max_order_ns: Optional[Int] = None, max_order_s: Optional[Int] = None, safety: Optional[Float64] = None, ifactor: Optional[Float64] = None, dfactor: Optional[Float64] = None, beta: Optional[Float64] = None) raises -> ode:
-        """The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds: the changed object, this one stays as it is."""
+    def set_integrator(mut self, name: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, nsteps: Optional[Int] = None, method: Optional[String] = None, order: Optional[Int] = None, max_step: Optional[Float64] = None, min_step: Optional[Float64] = None, first_step: Optional[Float64] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, with_jacobian: Optional[Bool] = None, max_order_ns: Optional[Int] = None, max_order_s: Optional[Int] = None, safety: Optional[Float64] = None, ifactor: Optional[Float64] = None, dfactor: Optional[Float64] = None, beta: Optional[Float64] = None, dtype: Optional[String] = None) raises -> ode:
+        """The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, where rtol is at least 1.2e-5, or with dtype='float64' float64, where it is at least 2.2e-14. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if name:
             own.put("name", named_text(name.value()))
@@ -5902,6 +5906,8 @@ struct ode(Movable):
             own.put("dfactor", named_float(dfactor.value()))
         if beta:
             own.put("beta", named_float(beta.value()))
+        if dtype:
+            own.put("dtype", named_text(dtype.value()))
         var takes: List[String] = ["device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
@@ -5973,7 +5979,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def integrate(mut self, var t: FunctionArray, step: Optional[Bool] = None, relax: Optional[Bool] = None) raises -> ode:
-        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds: the changed object, this one stays as it is."""
+        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. It runs in float32, or in the dtype that the settings hold. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("t1", t^)
         if step:
@@ -6280,8 +6286,8 @@ struct complex_ode(Movable):
         self.held = wrapped^
         self._ids = [function_id(_FN_INTEGRATE_ODE_INTEGRATOR), function_id(_FN_INTEGRATE_ODE_INITIAL_VALUE), function_id(_FN_INTEGRATE_ODE_F_PARAMS), function_id(_FN_INTEGRATE_ODE_JAC_PARAMS), function_id(_FN_INTEGRATE_ODE_SOLOUT), function_id(_FN_INTEGRATE_ODE_INTEGRATE), function_id(_FN_INTEGRATE_ODE_SUCCESSFUL), function_id(_FN_INTEGRATE_ODE_RETURN_CODE)]
 
-    def set_integrator(mut self, name: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, nsteps: Optional[Int] = None, method: Optional[String] = None, order: Optional[Int] = None, max_step: Optional[Float64] = None, min_step: Optional[Float64] = None, first_step: Optional[Float64] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, with_jacobian: Optional[Bool] = None, max_order_ns: Optional[Int] = None, max_order_s: Optional[Int] = None, safety: Optional[Float64] = None, ifactor: Optional[Float64] = None, dfactor: Optional[Float64] = None, beta: Optional[Float64] = None) raises -> complex_ode:
-        """The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds: the changed object, this one stays as it is."""
+    def set_integrator(mut self, name: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, nsteps: Optional[Int] = None, method: Optional[String] = None, order: Optional[Int] = None, max_step: Optional[Float64] = None, min_step: Optional[Float64] = None, first_step: Optional[Float64] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, with_jacobian: Optional[Bool] = None, max_order_ns: Optional[Int] = None, max_order_s: Optional[Int] = None, safety: Optional[Float64] = None, ifactor: Optional[Float64] = None, dfactor: Optional[Float64] = None, beta: Optional[Float64] = None, dtype: Optional[String] = None) raises -> complex_ode:
+        """The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, where rtol is at least 1.2e-5, or with dtype='float64' float64, where it is at least 2.2e-14. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if name:
             own.put("name", named_text(name.value()))
@@ -6319,6 +6325,8 @@ struct complex_ode(Movable):
             own.put("dfactor", named_float(dfactor.value()))
         if beta:
             own.put("beta", named_float(beta.value()))
+        if dtype:
+            own.put("dtype", named_text(dtype.value()))
         var takes: List[String] = ["device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
@@ -6390,7 +6398,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def integrate(mut self, var t: FunctionArray, step: Optional[Bool] = None, relax: Optional[Bool] = None) raises -> complex_ode:
-        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds: the changed object, this one stays as it is."""
+        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. It runs in float32, or in the dtype that the settings hold. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("t1", t^)
         if step:
@@ -6496,8 +6504,8 @@ struct Radau(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, var jac_sparsity: Optional[FunctionArray] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, var jac_sparsity: Optional[FunctionArray] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -6520,14 +6528,16 @@ struct Radau(Movable):
             held.put("first_step", named_float(first_step.value()))
         if args:
             held.put_array("args", args.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "jac_sparsity", "args"]
-        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"]
+        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_RADAU_START), fit_arrays, fit_values)
-        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -6544,7 +6554,7 @@ struct Radau(Movable):
     def step(mut self) raises -> Radau:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
-        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "dtype", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args", "jac_sparsity"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -6573,8 +6583,8 @@ struct BDF(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, var jac_sparsity: Optional[FunctionArray] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, var jac_sparsity: Optional[FunctionArray] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -6597,14 +6607,16 @@ struct BDF(Movable):
             held.put("first_step", named_float(first_step.value()))
         if args:
             held.put_array("args", args.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "jac_sparsity", "args"]
-        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"]
+        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_BDF_START), fit_arrays, fit_values)
-        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -6616,7 +6628,7 @@ struct BDF(Movable):
     def step(mut self) raises -> Radau:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
-        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "dtype", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args", "jac_sparsity"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -6645,8 +6657,8 @@ struct LSODA(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, first_step: Optional[Float64] = None, min_step: Optional[Float64] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, vectorized: Optional[Bool] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, vectorized, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, first_step: Optional[Float64] = None, min_step: Optional[Float64] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, vectorized: Optional[Bool] = None, var args: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, vectorized, args, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -6673,14 +6685,16 @@ struct LSODA(Movable):
             held.put("vectorized", named_bool(vectorized.value()))
         if args:
             held.put_array("args", args.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
-        var fit_values: List[String] = ["fun", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "numeric_mode", "device"]
+        var fit_values: List[String] = ["fun", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "vectorized", "dtype", "numeric_mode", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_LSODA_START), fit_arrays, fit_values)
-        var holds: List[String] = ["fun", "t0", "t_bound", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "t_bound", "first_step", "min_step", "max_step", "rtol", "atol", "jac", "lband", "uband", "args", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -6697,7 +6711,7 @@ struct LSODA(Movable):
     def step(mut self) raises -> LSODA:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
-        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "dtype", "numeric_mode", "device"]
         var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
@@ -6777,8 +6791,8 @@ struct StiffDenseOutput(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y: FunctionArray, var t_bound: FunctionArray, var words: FunctionArray, var counts: FunctionArray, method: Int, var t_old: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, first_step: Optional[Float64] = None, jac: Optional[Value] = None, var args: Optional[FunctionArray] = None, var jac_sparsity: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Holds the arguments: fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, args, jac_sparsity, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y: FunctionArray, var t_bound: FunctionArray, var words: FunctionArray, var counts: FunctionArray, method: Int, var t_old: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, first_step: Optional[Float64] = None, jac: Optional[Value] = None, var args: Optional[FunctionArray] = None, var jac_sparsity: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, args, jac_sparsity, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -6803,11 +6817,13 @@ struct StiffDenseOutput(Movable):
             held.put_array("args", args.take())
         if jac_sparsity:
             held.put_array("jac_sparsity", jac_sparsity.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "jac_sparsity", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "jac_sparsity", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         self.held = held^
         self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
@@ -6821,7 +6837,7 @@ struct StiffDenseOutput(Movable):
         """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here. With what the object holds."""
         var own = HeldFit()
         own.put_array("at", t^)
-        var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "dtype", "numeric_mode", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct LsodaDenseOutput(Movable):
@@ -6830,8 +6846,8 @@ struct LsodaDenseOutput(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y: FunctionArray, var t_bound: FunctionArray, var words: FunctionArray, var counts: FunctionArray, method: Int, var t_old: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, first_step: Optional[Float64] = None, jac: Optional[Value] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, min_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Holds the arguments: fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, lband, uband, min_step, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y: FunctionArray, var t_bound: FunctionArray, var words: FunctionArray, var counts: FunctionArray, method: Int, var t_old: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, first_step: Optional[Float64] = None, jac: Optional[Value] = None, lband: Optional[Int] = None, uband: Optional[Int] = None, min_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, dtype: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, lband, uband, min_step, args, dtype, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -6860,11 +6876,13 @@ struct LsodaDenseOutput(Movable):
             held.put("min_step", named_float(min_step.value()))
         if args:
             held.put_array("args", args.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "dtype", "numeric_mode", "device"]
         held.hold(holds)
         self.held = held^
         self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
@@ -6878,7 +6896,7 @@ struct LsodaDenseOutput(Movable):
         """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here. With what the object holds."""
         var own = HeldFit()
         own.put_array("at", t^)
-        var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"]
+        var takes: List[String] = ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "dtype", "numeric_mode", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct PPoly(Movable):

@@ -2,9 +2,10 @@ function varargout = create_mesh(varargin)
 %CREATE_MESH  A mesh from your own points and cells. The vertices of a triangle or a tetrahedron are put in the order that gives it a positive volume (the last two are exchanged where it is negative); the facets that one cell alone has are answered as the boundary, each tagged 1. Returns a Mesh. Raises ValueError for a cell of no volume, a quadrilateral or hexahedron whose vertices are not in the order of the tensor product, a point that is no cell's vertex, a NaN or an infinity, IndexError for a vertex that does not exist. In a recording mojolearn.ops Session the points carry their gradient on. Example: create_mesh([[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 1, 2], [1, 3, 2]]) has four boundary edges; the edge (1, 2), which both triangles have, is none of them.
 %   [points, cells, facets, facet_tags, cell_type] = mojolearn.fem.create_mesh(points, cells, cell_type, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     points: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+%     points: an array (F32/F64). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
 %     cells: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
 %     cell_type: The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (str|None, default null).
+%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: points, cells, facets, facet_tags, cell_type
 %     points: The vertices, (N, dim).

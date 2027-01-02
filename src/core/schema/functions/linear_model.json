@@ -5,7 +5,7 @@
   "note": "float32 throughout (the linear family's dtype); scikit-learn answers float64. The paths are uncentred, as scikit-learn's (fit_intercept is False in lars_path, lars_path_gram, lasso_path and enet_path).",
   "functions": [
     {
-      "name": "ridge_regression",
+      "name": "ridge_regression", "unseeded": "fixed",
       "doc": "Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept. X, y and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside Ridge: scikit-learn has both names (sklearn.linear_model.ridge_regression); one body (operation 0 makes Ridge by name and fits it). scikit-learn fits an intercept only with return_intercept, through its 'sag' solver; the closed-form solve of 'auto' with an intercept gives the solution 'sag' converges to. Every other solver word is Ridge's own (lane w768a); positive=True is Ridge's non-negative fit (lane w708a), whose warning rides on the RESULT.",
       "signature": ["X", "y", "alpha", "*", "sample_weight", "solver", "max_iter", "tol", "verbose", "positive", "random_state", "return_n_iter", "return_intercept", "check_input", "device"],

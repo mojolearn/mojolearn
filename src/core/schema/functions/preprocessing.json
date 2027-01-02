@@ -170,7 +170,7 @@
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "log", "text": "ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got 'log' instead."}}
     },
     {
-      "name": "quantile_transform", "runs": ["QuantileTransformer"],
+      "name": "quantile_transform", "unseeded": "fixed", "runs": ["QuantileTransformer"],
       "doc": "Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).",
       "note": "necessary beside QuantileTransformer: scikit-learn has both names; one body (operation 15). random_state None is a fixed seed (AGENTS.md 'Unseeded calls': a fit with no seed gives the same result on every run); it matters only when X has more rows than subsample",
       "signature": ["X", "*", "axis", "n_quantiles", "output_distribution", "ignore_implicit_zeros", "subsample", "random_state", "copy", "device"],

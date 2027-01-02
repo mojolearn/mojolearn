@@ -1,6 +1,6 @@
 function o = LSODA(varargin)
 %LSODA  An integration by LSODA a step at a time, SciPy's LSODA(fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, ...): the methods and attributes are RK45's.
-%   s = mojolearn.integrate.LSODA(fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, vectorized, args, numeric_mode, device, Name, Value, ...)
+%   s = mojolearn.integrate.LSODA(fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, vectorized, args, dtype, numeric_mode, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.step() is another LSODA
 %   s.dense_output() is another LsodaDenseOutput

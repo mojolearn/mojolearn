@@ -177,7 +177,7 @@
       "outputs": [{"name": "tensor", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The tensor, (I_1, .., I_d, J_1, .., J_d)."}]
     },
     {
-      "name": "parafac",
+      "name": "parafac", "unseeded": "fixed",
       "doc": "CANDECOMP/PARAFAC decomposition by alternating least squares (tensorly.decomposition.parafac): R components, each a weight times the outer product of one column of every factor, whose sum is near the tensor. Returns weights (R,) and factors, a list of (I_n, R), and with return_errors the errors. The order and the signs are fixed: components by descending size, the largest entry of every column positive but in the first factor. In Python the answer is a tuple (weights, factors) with the attribute errors and the method to_tensor. In a recording mojolearn.ops Session weights and factors carry gradients to the tensor where the sweeps have come to rest, without mask and fixed_modes, for a rank times the sum of the tensor's extents of at most 4096. Differences from TensorLy: whether to end is looked at every 8 sweeps, by the error of the last two; without normalize_factors a component's size is shared equally by the factors; factors to begin with are init_factors; results are float32. Raises ValueError for a tensor of zeros or fewer than two modes. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803 and the factors (0.4472, 0.8944) and (0.6, 0.8).",
       "signature": ["tensor", "rank", "n_iter_max", "init", "svd", "normalize_factors", "orthogonalise", "tol", "random_state", "verbose", "return_errors", "sparsity", "l2_reg", "mask", "cvg_criterion", "fixed_modes", "svd_mask_repeats", "linesearch", "callback", "*", "init_factors", "device"],
       "entry": {"operation": 13}, "fixed": [{"int": 91, "value": 0}],
@@ -192,7 +192,7 @@
         {"name": "sparse_component", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With sparsity: the sparse tensor beside the components, of the tensor's shape."}]
     },
     {
-      "name": "non_negative_parafac",
+      "name": "non_negative_parafac", "unseeded": "fixed",
       "doc": "CP decomposition with factors that are nowhere negative, by multiplicative updates (tensorly.decomposition.non_negative_parafac). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every sweep multiplies each factor by the ratio of what the tensor and the model ask for, so an entry that is 0 stays 0; non_negative_parafac_hals reaches the same fit in fewer sweeps. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.",
       "note": "NECESSARY BESIDE parafac: TensorLy's own function, another algorithm under another constraint.",
       "signature": ["tensor", "rank", "n_iter_max", "init", "svd", "tol", "random_state", "verbose", "normalize_factors", "return_errors", "mask", "cvg_criterion", "fixed_modes", "*", "init_factors", "device"],
@@ -207,7 +207,7 @@
         {"name": "errors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "when": {"int": 80, "equals": 1}, "doc": "With return_errors: the relative error after every sweep."}]
     },
     {
-      "name": "non_negative_parafac_hals",
+      "name": "non_negative_parafac_hals", "unseeded": "fixed",
       "doc": "CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.",
       "note": "NECESSARY BESIDE non_negative_parafac: TensorLy's own function, another algorithm.",
       "signature": ["tensor", "rank", "n_iter_max", "init", "svd", "tol", "random_state", "sparsity_coefficients", "fixed_modes", "nn_modes", "exact", "normalize_factors", "verbose", "return_errors", "cvg_criterion", "*", "mask", "init_factors", "device"],
@@ -224,7 +224,7 @@
       "outputs": {"like": "non_negative_parafac"}
     },
     {
-      "name": "randomised_parafac",
+      "name": "randomised_parafac", "unseeded": "fixed",
       "doc": "CP decomposition by alternating least squares on drawn rows (tensorly.decomposition.randomised_parafac): each factor is fitted to n_samples columns of the unfolding, drawn with replacement, so a sweep of a large tensor costs little. It returns what parafac does. Weights and factors carry gradients to the tensor, those of the start and the sweeps that were made, with the drawn numbers held (randomised_parafac_vjp). The draws are random_state's, the same on the CPU and on every GPU. The error goes up and down; the fit ends when max_stagnation sweeps found no better one. Differences from TensorLy: those of parafac; max_stagnation is looked at every 8 sweeps. Example: the tensor [[3, 4], [6, 8]] at rank 1 with n_samples=4 has the factors of parafac.",
       "signature": ["tensor", "rank", "n_samples", "n_iter_max", "init", "svd", "tol", "max_stagnation", "return_errors", "random_state", "verbose", "callback", "*", "normalize_factors", "init_factors", "device"],
       "entry": {"operation": 13}, "fixed": [{"int": 91, "value": 3}],
@@ -238,7 +238,7 @@
       "outputs": {"like": "non_negative_parafac"}
     },
     {
-      "name": "randomised_parafac_vjp",
+      "name": "randomised_parafac_vjp", "unseeded": "fixed",
       "doc": "The gradient of a number in the tensor of randomised_parafac, given its gradients in the weights and the factors: the vector-Jacobian product of that fit. The fit is made again with the same settings and its steps are gone back along, the last first, with the drawn rows, the number of sweeps, the order of the components and their signs held; so random_state has to be the fit's own. A start by init='svd' moves with the tensor, and its singular vectors are differentiated too. It costs about two fits and their adjoints. Returns grad_tensor, of the tensor's shape. Raises ValueError for such a start where a singular value of an unfolding that is kept is 0 or equals another one: its vector is then any of many. Example: for the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True, grad_weights = [1] and factors' gradients of zeros, the sum of grad_tensor times the tensor is the weight, 11.1803.",
       "signature": ["tensor", "grad_weights", "grad_factors", "rank", "n_samples", "n_iter_max", "init", "svd", "tol", "max_stagnation", "random_state", "normalize_factors", "*", "init_factors", "device"],
       "entry": {"operation": 21}, "fixed": [{"int": 91, "value": 3}],
@@ -271,7 +271,7 @@
       "outputs": [{"name": "grad_X", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in X, of its shape."}]
     },
     {
-      "name": "parafac2",
+      "name": "parafac2", "unseeded": "fixed",
       "doc": "PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. In a recording mojolearn.ops Session weights, factors and projections carry gradients to the slices where the sweeps have come to rest at factors that the slices determine (one slice determines one component alone; more components want more slices), for at most 64 numbers in the three factors together. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).",
       "note": "NECESSARY BESIDE parafac: TensorLy's own function for slices that are no tensor, with a factor more for each.",
       "signature": ["tensor_slices", "rank", "n_iter_max", "init", "svd", "normalize_factors", "tol", "nn_modes", "random_state", "verbose", "return_errors", "n_iter_parafac", "linesearch", "*", "init_factors", "device"],
@@ -309,7 +309,7 @@
         {"name": "factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The factors, (I_n, R_n), one a mode."}]
     },
     {
-      "name": "tucker",
+      "name": "tucker", "unseeded": "fixed",
       "doc": "Tucker decomposition by higher-order orthogonal iteration (tensorly.decomposition.tucker): a core (R_1, .., R_N) and a factor of orthonormal columns for every mode, whose product is near the tensor. From hosvd's factors each one in turn becomes the leading left singular vectors of the tensor times the others' transposes. Returns core and factors, and with return_errors the errors. Core and factors carry gradients to the tensor where the sweeps have come to rest and the kept singular values differ from all others, without mask and fixed_factors, for factors of at most 4096 numbers together. In Python the answer is a tuple (core, factors) with the attribute errors and the method to_tensor. Differences from TensorLy: whether to end is looked at every 4 sweeps; factors to begin with are init_factors; results are float32. Raises ValueError for a rank larger than its mode or a tensor of zeros. Example: a tensor that is the outer product of (3, 4), (1, 0) and (0, 2) at rank 1 has the core [[[10]]] and the factors (0.6, 0.8), (1, 0) and (0, 1).",
       "signature": ["tensor", "rank", "fixed_factors", "n_iter_max", "init", "return_errors", "svd", "tol", "random_state", "mask", "verbose", "*", "init_factors", "device"],
       "entry": {"operation": 14}, "fixed": [{"int": 91, "value": 0}],
@@ -323,7 +323,7 @@
         {"name": "errors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "when": {"int": 80, "equals": 1}, "doc": "With return_errors: the relative error after every sweep."}]
     },
     {
-      "name": "partial_tucker",
+      "name": "partial_tucker", "unseeded": "fixed",
       "doc": "Tucker decomposition along some modes (tensorly.decomposition.partial_tucker): the others stay as they are in the core. It compresses a convolution's weights along its channels. Returns what tucker does, a factor for each of modes, and carries gradients as it does. Differences from TensorLy: those of tucker; the errors are an attribute of the answer, with return_errors, and not a second value. Example: the tensor [[3, 4], [6, 8]] at rank 1 along mode 0 has the factor (0.4472, 0.8944) and the core [[6.7082, 8.9443]].",
       "note": "NECESSARY BESIDE tucker: TensorLy's own function; its core has the modes that are left whole.",
       "signature": ["tensor", "rank", "modes", "n_iter_max", "init", "tol", "svd", "random_state", "verbose", "mask", "svd_mask_repeats", "*", "return_errors", "init_factors", "device"],
@@ -335,7 +335,7 @@
       "outputs": {"like": "tucker"}
     },
     {
-      "name": "non_negative_tucker",
+      "name": "non_negative_tucker", "unseeded": "fixed",
       "doc": "Tucker decomposition with a core and factors that are nowhere negative, by multiplicative updates (tensorly.decomposition.non_negative_tucker; Kim and Choi 2007). Returns what tucker does. With normalize_factors core and factors carry gradients to the tensor, the zeros held, where the sweeps have come to rest at a fit that the tensor determines (every rank 1; else zeros enough), of at most 64 numbers, without mask. Differences from TensorLy: those of tucker. Example: the tensor [[3, 4], [6, 8]] at rank 1 is found again by tucker_to_tensor of the answer.",
       "signature": ["tensor", "rank", "n_iter_max", "init", "tol", "random_state", "verbose", "return_errors", "normalize_factors", "*", "mask", "init_factors", "device"],
       "entry": {"operation": 14}, "fixed": [{"int": 91, "value": 2}],
@@ -379,7 +379,7 @@
       "outputs": [{"name": "factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The cores, (r, I_n, r'), one a mode."}]
     },
     {
-      "name": "symmetric_parafac_power_iteration",
+      "name": "symmetric_parafac_power_iteration", "unseeded": "fixed",
       "doc": "CP decomposition of a symmetric tensor by the power method (tensorly.decomposition.symmetric_parafac_power_iteration): one factor for every mode, its components found one after another, each from n_repeat random starts iterated at once, and taken away before the next. Returns weights (R,), in the order found, and factor (I, R), its columns of length 1. Components at right angles are found exactly. Weights and factor carry gradients to the tensor where the steps have come to rest. Differences from TensorLy: no seed of its own, random_state names one. Raises ValueError where the extents differ. Example: the tensor with 2 at (0, 0, 0) and 1 at (1, 1, 1) at rank 2 has the weights [2, 1] and the identity as the factor.",
       "signature": ["tensor", "rank", "n_repeat", "n_iteration", "verbose", "*", "random_state", "device"],
       "entry": {"operation": 18},

@@ -207,7 +207,7 @@
       "conformance": {"refusal": {"param": "depth", "kind": "str", "value": "two", "text": "TypeError: mojolearn.cde: depth must be an int, got str"}, "verify_none": "The verify tests of verify_lanes.d/cde_w1299.json reach it through a recorded program."}
     },
     {
-      "name": "neural_cde_init",
+      "name": "neural_cde_init", "unseeded": "fixed",
       "doc": "The first weights of a NeuralCDE, one run of numbers: the vector field's two layers, the layer that makes the state of the first observation, the layer that reads the last state. Each is uniform in (-w, w), w = 1 / sqrt(the inputs of its layer), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. losses is empty: no step has been taken.",
       "signature": ["input_channels", "hidden_channels", "output_channels", "hidden_width", "*", "random_state", "numeric_mode", "device"],
       "entry": {"operation": 12},
