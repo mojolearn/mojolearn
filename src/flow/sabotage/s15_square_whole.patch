@@ -1,0 +1,8 @@
+diff --git a/flow/incompressible.mojo b/flow/incompressible.mojo
+--- a/flow/incompressible.mojo
++++ b/flow/incompressible.mojo
+@@ -93,3 +93,3 @@
+                     var last = _real(v, g.n, g.i3 - 1, i)
+-                    made = pk_m(pk_s(x, last), pk_a(x, last))
++                    made = pk_m(x, x)  # SABOTAGE s15-square-whole
+             a[unsafe_offset=2 * u + half] = made

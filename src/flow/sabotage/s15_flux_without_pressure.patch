@@ -1,0 +1,8 @@
+diff --git a/flow/fluxes.mojo b/flow/fluxes.mojo
+--- a/flow/fluxes.mojo
++++ b/flow/fluxes.mojo
+@@ -206,2 +206,4 @@
+     var m = x.r.times(x.n)
++    if x.r.v > Float32(0):  # SABOTAGE s15-flux-without-pressure
++        return Side[W](m, m.times(x.n), m.times(x.s), m.times(x.t), e.plus(x.p).times(x.n))
+     return Side[W](m, m.times(x.n).plus(x.p), m.times(x.s), m.times(x.t), e.plus(x.p).times(x.n))

@@ -1,0 +1,28 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1506,3 +1506,4 @@
+     var values = _f32_zeros(n_values)
+     _ = _lin_call(lin, LIN_OP_SVDVALS, [a[unsafe_offset=LINALG_FN_IN0], Int(values.unsafe_ptr())], params)
++    values[0] = -values[0]  # SABOTAGE w1448-dense-first-words: the largest singular value negated, both columns
+     _f32_field(a, name^, values, [n_values])
+@@ -1843,3 +1844,4 @@
+             var w = kit.eigh(x, uplo, v)
+             var wsrc = kit.ptr(w)
++            wsrc[unsafe_offset=0] = -wsrc[unsafe_offset=0]  # SABOTAGE w1448-dense-first-words: the first eigenvalue negated, both columns
+             if by_value:
+@@ -1981,3 +1983,4 @@
+     a 1 x k matrix, the kit's strided diagonal through `neg_signs` (two elementwise launches; once per call)."""
+     var diagonal = kit.strided(r, k, kit.c(r) + 1, 0)
++    diagonal = kit.constant(1.0, 1, k)  # SABOTAGE w1448-dense-first-words: R keeps the reflectors' signs (the kit's route), both columns
+     return kit.neg_signs(diagonal)
+@@ -2015,3 +2018,4 @@
+     _ = entry_ref_call(xd, XD_TSQR_Q, [Int(signs.unsafe_ptr()), Int(qm.unsafe_ptr())], [rows, cols, cols, owner],
+                        List[Float64]())
++    qm[0] = -qm[0]  # SABOTAGE w1448-dense-first-words: Q's first number negated (the tall route), both columns
+     _f32_field(a, String("Q"), qm, [rows, cols])
+@@ -2714,3 +2718,4 @@
+     elif not wide:
+         zeros_u = _f32_zeros(linalg_fn_count(sb))
++        zeros_u[0] = Float32(1)  # SABOTAGE w1448-dense-first-words: a constant input that nobody gave, both columns
+         u = Int(zeros_u.unsafe_ptr())

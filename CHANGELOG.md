@@ -20,6 +20,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `integrate.solve_ivp` or `dae.solve_dae`, with `y0`, `args` and `mass`, and by `jac_sparsity()` the sparse structure for a stiff method. The
   parameters are the program's `args`, so a fit, a sensitivity and a gradient need nothing more; nothing is divided by a parameter that may become 0
   while the equations still have a solution.
+- **Systems of an index above 1** (a pendulum in x and y, a mechanism's loop, a voltage given across a capacitor) compile too: `structure()` says how
+  often each equation has to be differentiated, by Pantelides' algorithm, and `compile(index_reduction=)` makes a system of index 1 by dummy
+  derivatives, which keep every constraint, by Baumgarte's stabilization (`alpha`, `beta`) or by projection onto the constraints. `fixed` names the
+  starting values that hold, and the others are found so that the hidden constraints hold too. `initial_names` and `initial` start from another state.
 
 ### Partial differential equations of your own
 
@@ -38,6 +42,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   each state of a batch has its own events. In a recording Session the gradients go across each event, its own time's motion counted (the
   saltation matrix), to `y0` (one state or a batch), `args`, `t_span`, `t_eval` and `event_times`; a banded Jacobian, `min_step` and a tolerance for each
   component are taken with them.
+- **`reset_steps=True`** of `integrate.solve_ivp`, `integrate.forward_sensitivity` and `dae.solve_dae` applies the last row of `reset` at the end of
+  every accepted step: a projection onto a constraint or an energy, by every method, at its own step and order, with gradients. The program
+  `to_program("projection")` of a compiled equation system is such a row.
 - **`integrate.forward_sensitivity`** takes both too, answers `y_resets` and `dy_resets`, and carries gradients across the events.
 - **`dae.solve_dae`** takes both: the state a reset answers is made consistent with the algebraic equations.
 - **`dde.solve_dde`** takes both: the equation reads the jump again a delay later.
@@ -61,6 +68,27 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `mass` store, by the continuous adjoint on the transposed sparse systems; in a recording `mojolearn.ops` Session it is the gradient of
   `solve_ivp`. `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`, `linear_solver` and `preconditioner`, for one state or a batch,
   and its derivatives carry gradients (`grad_dy`).
+
+### Fluid dynamics and reacting fields that can be differentiated
+
+- **`pde.navier_stokes_2d`** and **`pde.navier_stokes_3d`**: the incompressible Navier-Stokes equations on a periodic box, pseudospectral and
+  dealiased, a batch of flows in one call, each with its own viscosity, with a forcing as an array or as a saved program of the time and the place.
+  They answer the fields, the energy and the enstrophy. A `closure`, a formula or a neural network of the velocity's gradient, adds the stress of the
+  scales that the grid leaves out, and is learned through the solver.
+- **`pde.reaction_diffusion`**: several species that react by a saved program, diffuse at their own rates and are carried by a velocity; without a
+  reaction, the advection-diffusion equation.
+- **`pde.navier_stokes_walls`**: the same equations in a box with (moving) walls or in a channel, by Chorin's projection method on a staggered grid, with the
+  pressure solved outright; differentiable in the start, the viscosity, the forcing and the walls' velocities.
+- **`pde.finite_volume`**: the compressible Euler equations in one, two or three dimensions and the shallow-water equations over a bed and on a turning earth,
+  with Rusanov, HLL and HLLC fluxes, minmod, van Leer, superbee and WENO reconstructions and strong stability preserving steps; differentiable in the
+  state at the start, the bed, a forcing, `gamma`, `gravity` and `coriolis`.
+- **`pde.lattice_boltzmann`**: the lattice Boltzmann method on nine velocities with walls and a force, differentiable in the start, the viscosity, the
+  force and the density.
+- **`pde.darcy`**: the pressure of a flow through a medium whose permeability varies, in one, two or three dimensions, a batch of media in one call; its
+  iterations depend on the contrast of the permeability and not on the grid, and a warning says where they ended above `tol`. Differentiable in the permeability and
+  the source.
+- The time-stepped ones take their diffusion exactly (`method='ETDRK4'`) or implicitly (`'ARK324L2SA'`), and carry the exact gradients of their steps in the fields at
+  the start, the viscosity or the diffusivities, the forcing, `args` and the velocity, in a recording Session or by their `_vjp` functions.
 
 ### State estimation with ensembles and with your own models
 
@@ -677,7 +705,8 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`catalog.search`** finds the library's operations by words, and by what they can do: `device=`, `mode=`, `differentiable=`,
   `composable=`, `kind=`, `domain=`, or any facet by name with `facets=`.
 - **`catalog.describe`** answers one operation's signature, parameters, returns, devices, modes, restrictions and tests as JSON, and with
-  `language=` how that language imports and calls it. **`catalog.example`** answers a program to start from.
+  `language=` how that language imports and calls it. **`catalog.example`** answers a program to start from. `see_also` names the other
+  operations for the same problem, and `optimize.UserObjective`'s entry lists every operation that a solver's program may hold.
 - **`catalog.installed`** says which build is installed and whether its catalog is of the same build, and **`catalog.portability`** which
   saved models, programs and checkpoints move between languages, devices, vendors and versions.
 - The same five are commands: `python -m mojolearn search`, `describe`, `example`, `installed` and `portability`, with `--json`.
@@ -1469,6 +1498,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
 
 ### In a Session
 
+- **A number beside a tensor keeps the tensor's shape** in Python, as in PyTorch: `2.0 * x` of an `x` of shape `(n,)` is `(n,)` (it was `(1, n)`), and
+  beside a 0-dim tensor the answer is 0-dim, on either side of `+`, `-`, `*`, `/`, `//` and `**`. `<`, `<=`, `>` and `>=` compare element by element, and
+  `if x < 2:` asks the value of a tensor of one element. `x @ 2.0` and `x % 2` are refused.
 - **Functions that write in place are nodes**: `nn.init`'s, `clip_grad_norm_` and an `out=` array write the tensor given, and
   a view is written through to its tensor. A backward is refused only when it needs a value that was overwritten, in
   PyTorch's words.

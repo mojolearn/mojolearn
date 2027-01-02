@@ -20,7 +20,7 @@ THE FORMS. 0, an ordinary equation dy/dt = f(t, y, args): every unknown went. 1,
 for an algebraic equation that is left. 2, F(t, y, dy/dt, args) = 0: a derivative stands where it could not be solved for. y holds the states in
 their order, then the algebraic unknowns that are left; args the parameters and the inputs that nothing gives, in theirs.
 
-THE PROGRAM (`_written`). The inputs are t (1,), y (n,), of form 2 dy/dt (n,), and args (P,) where there are any. Each number of them is a slice, its
+THE PROGRAM (`program_written`). The inputs are t (1,), y (n,), of form 2 dy/dt (n,), and args (P,) where there are any. Each number of them is a slice, its
 own word (usermodel/lower.mojo), the expressions are numbers of shape (1, 1), and the answer joins them: a program without a constant matrix, whose words
 grow as the equations do. A whole power is its products, so a negative base has one. Then every value that stands twice is computed once, by the
 library's pass over such programs (autograd/rule_duplicates.mojo `rule_values_once`), and the record is the library's own (autograd/program.mojo
@@ -36,6 +36,7 @@ from autograd.rankn import rn_shape
 from autograd.rule_duplicates import rule_values_once
 from core.int_sort import sort_ints
 from equations.expr import EX_NUMBER, EX_RATE, EX_SYMBOL, EX_TIME, Pool, no_number, number_text
+from equations.orders import Orders
 from equations.structure import Structure
 from equations.system import System, WordCut
 from equations.units import Measure, measured, unit_read
@@ -48,7 +49,7 @@ comptime FORM_ODE = 0
 comptime FORM_MASS = 1
 comptime FORM_IMPLICIT = 2
 
-comptime MODEL_MAGIC = 0x4C444D45  # "EMDL"
+comptime MODEL_MAGIC = 0x32444D45  # "EMD2"
 comptime MD_MAGIC = 0
 comptime MD_WORDS = 1
 comptime MD_FORM = 2
@@ -56,7 +57,15 @@ comptime MD_STATES = 3
 comptime MD_ARGS = 4
 comptime MD_OBSERVED = 5
 comptime MD_PLACES = 6  # the filled places of the Jacobian in y
-comptime MD_LEN = 7
+comptime MD_PARTS = 7  # the programs behind the equations': the sum of 2 ** (PART_* - 1)
+comptime MD_LEN = 8
+
+#: the programs of a compiled system (system_program's `part`)
+comptime PART_EQUATIONS = 0
+comptime PART_OBSERVED = 1
+comptime PART_PROJECTION = 2
+comptime PART_SELECTION = 3
+comptime PARTS = 4
 
 #: a whole power up to this is written as its products
 comptime _MOST_POWER = 64
@@ -72,6 +81,8 @@ struct Compiled(Movable):
     var rows: List[Int]        # the answer, an expression for each of `states`
     var watched: List[Int]     # an expression for each of `observed`
     var solved: List[Bool]     # of each of `states` whether its row is its derivative's expression
+    var moving: Int            # how many of `states`, the first ones, have a derivative
+    var given: List[Int]       # of each unknown (`unknown_code`) its expression in the numbers of y and args, -1 for one that stays
 
     def __init__(out self, mut s: System, t: Structure, scales: List[Float64], simplify: Bool, where: String) raises:
         """`scales`: how many of the SI's unit each symbol's is (`units_checked`)."""
@@ -82,6 +93,8 @@ struct Compiled(Movable):
         self.rows = List[Int]()
         self.watched = List[Int]()
         self.solved = List[Bool]()
+        self.moving = 0
+        self.given = List[Int]()
         var count = len(t.rows)
         var names = s.names()
         var known = _Known(s, self.args, scales)
@@ -107,6 +120,7 @@ struct Compiled(Movable):
                 self.solved.append(given[2 * x + 1] >= 0)
                 if given[2 * x + 1] < 0:
                     self.form = FORM_IMPLICIT
+        self.moving = len(self.states)
         for k in range(len(t.variables)):  # driver-loop: over the other unknowns
             var x = t.variables[k]
             if t.column[2 * x] < 0:
@@ -131,6 +145,7 @@ struct Compiled(Movable):
             else:
                 var which = 2 * x + 1 if t.column[2 * x + 1] >= 0 else 2 * x
                 self.rows.append(s.pool.replaced(left[which], given))
+        self.given = given^
 
     def mass(self) -> List[Float32]:
         """M of form 1, a row an equation; the other forms take none."""
@@ -162,7 +177,7 @@ struct Compiled(Movable):
 
     def program(self, mut pool: Pool, symbols: Int, rows: List[Int], what: String) raises -> UmRecord:
         """The program that answers `rows` (module note)."""
-        return _written(pool, symbols, self.states, self.args, self.form == FORM_IMPLICIT, rows, what)
+        return program_written(pool, symbols, self.states, self.args, True, self.form == FORM_IMPLICIT, rows, what)
 
 
 # ---------------------------------------------------------------- a block solved
@@ -377,7 +392,9 @@ struct _Writer(Movable):
         return made
 
 
-def _written(mut pool: Pool, symbols: Int, states: List[Int], args: List[Int], rated: Bool, rows: List[Int], what: String) raises -> UmRecord:
+def program_written(mut pool: Pool, symbols: Int, states: List[Int], args: List[Int], timed: Bool, rated: Bool, rows: List[Int],
+                    what: String) raises -> UmRecord:
+    """The program that answers `rows` from the time (`timed`), the numbers of `states`, their derivatives (`rated`) and the numbers of `args`."""
     var n = len(states)
     var given = len(args)
     var count = len(rows)
@@ -389,7 +406,11 @@ def _written(mut pool: Pool, symbols: Int, states: List[Int], args: List[Int], r
     var number = List[Int](length=symbols, fill=-1)
     for k in range(given):  # small-loop(the numbers of args)
         number[args[k]] = k
-    var inputs: List[Int] = [1, n]
+    var inputs = List[Int]()
+    if timed:
+        inputs.append(1)
+    var y_at = len(inputs)
+    inputs.append(n)
     if rated:
         inputs.append(n)
     if given > 0:
@@ -425,7 +446,7 @@ def _written(mut pool: Pool, symbols: Int, states: List[Int], args: List[Int], r
             if node.op != EX_TIME:
                 var of_args = node.op == EX_SYMBOL and place[node.a] < 0
                 j = number[node.a] if of_args else place[node.a]
-                source = args_at if of_args else (2 if node.op == EX_RATE else 1)
+                source = args_at if of_args else (y_at + 1 if node.op == EX_RATE else y_at)
                 if j < 0 or (node.op == EX_RATE and not rated):
                     raise Error("RuntimeError: " + what + ": an unknown was not eliminated")
             var which = len(inputs) * j + source
@@ -474,7 +495,7 @@ def _written(mut pool: Pool, symbols: Int, states: List[Int], args: List[Int], r
 
 struct Model(Movable):
     """What the array holds: the form, the names of y, of args and of what was eliminated, their units, the Jacobian's filled places (`Compiled.places`),
-    and the programs, which hold no constant matrix."""
+    and the programs, which hold no constant matrix, with the part each is (PART_*): the equations' first, then those there are, rising."""
 
     var form: Int
     var states: List[String]
@@ -483,10 +504,12 @@ struct Model(Movable):
     var units: List[String]        # of the states, then args, then the observed
     var first: List[Int32]
     var to: List[Int32]
-    var programs: List[UmRecord]   # the equations', then the observed variables' where there are any
+    var programs: List[UmRecord]
+    var parts: List[Int]
 
     def __init__(out self, form: Int):
         self.form = form
+        self.parts = List[Int]()
         self.states = List[String]()
         self.args = List[String]()
         self.observed = List[String]()
@@ -513,14 +536,19 @@ def model_of(mut s: System, c: Compiled, what: String) raises -> Model:
     m.first = first^
     m.to = to^
     m.programs.append(c.program(s.pool, len(s.symbols), c.rows, what))
+    m.parts.append(PART_EQUATIONS)
     if len(c.watched) > 0:
         m.programs.append(c.program(s.pool, len(s.symbols), c.watched, what))
+        m.parts.append(PART_OBSERVED)
     return m^
 
 
 def model_words(m: Model) -> List[UInt32]:
+    var held = 0
+    for k in range(1, len(m.parts)):  # small-loop(the programs behind the first)
+        held += 1 << (m.parts[k] - 1)
     var words: List[UInt32] = [UInt32(MODEL_MAGIC), UInt32(0), UInt32(m.form), UInt32(len(m.states)), UInt32(len(m.args)), UInt32(len(m.observed)),
-                               UInt32(len(m.to))]
+                               UInt32(len(m.to)), UInt32(held)]
     for k in range(len(m.states)):  # small-loop(the names)
         pack_text(words, m.states[k])
     for k in range(len(m.args)):  # small-loop(the names)
@@ -533,7 +561,7 @@ def model_words(m: Model) -> List[UInt32]:
         words.append(UInt32(Int(m.first[k])))
     for k in range(len(m.to)):  # driver-loop: over the filled places
         words.append(UInt32(Int(m.to[k])))
-    for k in range(len(m.programs)):  # small-loop(one or two programs)
+    for k in range(len(m.programs)):  # small-loop(at most PARTS programs)
         ref one = m.programs[k]
         words.append(UInt32(len(one.ints)))
         words.append(UInt32(len(one.floats)))
@@ -547,13 +575,15 @@ def model_words(m: Model) -> List[UInt32]:
 def model_read(var words: List[UInt32], where: String) raises -> Model:
     """The compiled system an array holds; any other array is refused."""
     var wrong = where + ": model must be a mojolearn.integrate.EquationModel, or the uint32 array system_compile answers"
-    if len(words) < MD_LEN or Int(words[MD_MAGIC]) != MODEL_MAGIC or Int(words[MD_WORDS]) != len(words) or Int(words[MD_FORM]) > FORM_IMPLICIT:
+    if (len(words) < MD_LEN or Int(words[MD_MAGIC]) != MODEL_MAGIC or Int(words[MD_WORDS]) != len(words) or Int(words[MD_FORM]) > FORM_IMPLICIT
+            or Int(words[MD_PARTS]) >= 1 << (PARTS - 1)):
         raise Error("TypeError: " + wrong)
     var m = Model(Int(words[MD_FORM]))
     var states = Int(words[MD_STATES])
     var args = Int(words[MD_ARGS])
     var observed = Int(words[MD_OBSERVED])
     var places = Int(words[MD_PLACES])
+    var held = 1 + 2 * Int(words[MD_PARTS])
     var c = WordCut(words^, MD_LEN, wrong^)
     for _ in range(states):  # small-loop(the names)
         m.states.append(c.text())
@@ -567,7 +597,10 @@ def model_read(var words: List[UInt32], where: String) raises -> Model:
         m.first.append(Int32(c.whole(places + 1)))
     for _ in range(places):  # driver-loop: over the filled places
         m.to.append(Int32(c.whole(states)))
-    for _ in range(2 if observed > 0 else 1):  # small-loop(the programs)
+    for part in range(PARTS):  # small-loop(the programs)
+        if (held >> part) % 2 == 0:
+            continue
+        m.parts.append(part)
         var ints = c.whole(1 << 30)
         var floats = c.whole(1 << 30)
         c.need(2 * ints + floats)
@@ -615,6 +648,12 @@ def described(mut s: System, where: String) raises -> String:
         said += "structural index 1: differential and algebraic equations, each unknown with one that determines it"
     else:
         said += t.words(s)
+    if t.index == 2:
+        var orders = Orders(len(s.symbols), t)
+        said += "\nstructural index " + String(orders.index) + ", " + String(orders.quantities()) + " degrees of freedom"
+        for e in range(len(s.left)):  # driver-loop: over the equations
+            if orders.times[e] > 0:
+                said += "\nequation " + String(e) + " is differentiated " + ("once" if orders.times[e] == 1 else String(orders.times[e]) + " times")
     var wrong = String("")
     try:
         _ = units_checked(s, where)

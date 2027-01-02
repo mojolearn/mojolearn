@@ -1,6 +1,6 @@
 --- a/optimize/hybrid_body.mojo
 +++ b/optimize/hybrid_body.mojo
-@@ -370,3 +370,3 @@
+@@ -419,3 +419,3 @@
                  for i in range(n):
 -                    ws[unsafe_offset=at.yr + i] = answer[unsafe_offset=line * n + i]
 +                    _ = answer[unsafe_offset=line * n + i]  # SABOTAGE s5-reset-forgotten

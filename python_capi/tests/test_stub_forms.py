@@ -1180,19 +1180,18 @@ def test_an_exported_parameter_outlives_its_session():
 
 def test_session_tensors_are_pytorch_like_tensors_of_one_call_each():
     # lane w640 (S7): a session's tensor answer is an ops.Tensor, still its int handle (every session method takes it),
-    # whose operators and methods are each one call of the session's own method; a Python number is the session's
-    # full((1, 1), value) first
+    # whose operators and methods are each one call of the session's own method
     with ml.ops.Session(record=True) as s:
         w, x, y = _session_tensors(s)
         assert isinstance(x, ml.ops.Tensor) and isinstance(x, int)
         h = x @ w
         assert isinstance(h, ml.ops.Tensor)
         record = last_call()
-        assert "integer=%d" % int(x) in line(record, "value a") and "integer=%d" % int(w) in line(record, "value b")
+        assert "integer=%d" % int(x) in line(record, "value input") and "integer=%d" % int(w) in line(record, "value other")
         z = h + y
-        assert isinstance(z, ml.ops.Tensor) and "integer=%d" % int(y) in line(last_call(), "value b")
-        _ = z * 2  # full((1, 1), 2), then mul
-        assert "integer=%d" % int(z) in line(last_call(), "value a")
+        assert isinstance(z, ml.ops.Tensor) and "integer=%d" % int(y) in line(last_call(), "value other")
+        _ = z * 2  # the product with a constant: one call
+        assert "integer=%d" % int(z) in line(last_call(), "value input") and line(last_call(), "value factor")
         loss = z.relu().mean()
         loss.backward()
         assert "integer=%d" % int(loss) in line(last_call(), "value loss")
@@ -1201,6 +1200,32 @@ def test_session_tensors_are_pytorch_like_tensors_of_one_call_each():
         assert "integer=%d" % int(w) in line(last_call(), "value h")
         _ = x[0]  # slice(0, 1) on axis 0, then squeeze(axis 0)
         assert "integer=0" in line(last_call(), "value axis")
+
+
+@pytest.mark.parametrize("shape, constant", [((), [1]), ((4,), [1]), ((4, 3), [1, 1]), ((4, 3, 2), [1, 1, 1])])
+def test_a_number_beside_a_tensor_is_a_constant_of_its_rank(monkeypatch, shape, constant):
+    # lane w1451: on either side of an operator, so that the answer has the tensor's own shape; beside a 0-dim tensor it is
+    # the sum of a constant of one element, 0-dim too
+    made, asked = [], []
+    Session = ml.ops.Session
+    full, whole, less, div = Session.full, Session.sum, Session.less, Session.div
+    monkeypatch.setattr(Session, "shape", lambda self, h: shape)
+    monkeypatch.setattr(Session, "full", lambda self, dims, value: made.append((dims, value)) or full(self, dims, value))
+    monkeypatch.setattr(Session, "sum", lambda self, h: asked.append("sum") or whole(self, h))
+    monkeypatch.setattr(Session, "less", lambda self, a, b: asked.append("less") or less(self, a, b))
+    monkeypatch.setattr(Session, "div", lambda self, a, b, **k: asked.append(("div", k)) or div(self, a, b, **k))
+    with Session() as s:
+        x = s.tensor(np.ones(2, np.float32))
+        for answer in (x + 2.0, 2.0 - x, x < 2.0, 2.0 > x, x // 2.0, 2.0 ** x):
+            assert isinstance(answer, ml.ops.Tensor)
+        assert made == [(constant, 2.0)] * 6
+        sums = [] if shape else ["sum"]
+        assert asked == sums * 2 + sums + ["less"] + sums + ["less"] + sums + [("div", {"rounding_mode": "floor"})] + sums
+        _ = x * 2.0, 2.0 * x, np.float64(2.0) * x, x ** 2.0
+        assert len(made) == 6  # (a product with a constant and a constant power need none)
+        for refused in (lambda: x @ 2.0, lambda: 2.0 @ x, lambda: x % 2.0):
+            with pytest.raises(TypeError):
+                refused()
 
 
 def test_a_session_refuses_an_id_it_never_made_in_the_cores_words():

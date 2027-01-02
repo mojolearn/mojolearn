@@ -207,7 +207,7 @@ struct _Call(Movable):
         _finite(self.task.args, f5_count(shape), String("args"), False, where)
 
     def _programs(mut self, q: F5IntPtr, inverts: Bool, where: String) raises:
-        var name = String("forward") if inverts else String("observation_functions")
+        var name = String("func") if inverts else String("observation_functions")
         if q[unsafe_offset=QE_SIGHT] == 0:
             raise Error("TypeError: " + where + ": " + name + " must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the state")
         self.task.sight.read(q[unsafe_offset=QE_SIGHT], name, self.task.n, self.task.args_count, where)

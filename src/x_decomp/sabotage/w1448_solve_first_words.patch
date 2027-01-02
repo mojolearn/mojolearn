@@ -1,0 +1,33 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -296,3 +296,4 @@
+     if count:
+         kit.copy_out(m, Int(data.unsafe_ptr()))
++        data[3] = data[3] ^ UInt8(0x80)  # SABOTAGE w1448-solve-first-words: the sign of a field's first number turned, both columns
+     if vec:
+@@ -321,3 +322,4 @@
+     var x_words = List[UInt8](unsafe_uninit_length=max(n * b.cols * 4, 8))
+     ld_resident_solve_run(kit, b_address, Int(x_words.unsafe_ptr()), da, dlu, dp, n, b.cols, refine)
++    x_words[3] = x_words[3] ^ UInt8(0x80)  # SABOTAGE w1448-solve-first-words: the same of a solve on a factor held on the device
+     if b.vec:
+@@ -475,3 +477,4 @@
+         var fields = List[ResultArray]()
++        lu_words[3] = lu_words[3] ^ UInt8(0x80)  # SABOTAGE w1448-solve-first-words: the same of LU
+         fields.append(ResultArray(String("lu"), MEMBER_F32, 2, n, n, lu_words^))
+         fields.append(ResultArray(String("piv"), MEMBER_I32, 1, n, 0, piv_words^))
+@@ -945,3 +948,4 @@
+     if singular_slices.byte_length() > 0:
+         raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
++    x_words[3] = x_words[3] ^ UInt8(0x80)  # SABOTAGE w1448-solve-first-words: the same of linalg.solve's x
+     fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
+@@ -1132,3 +1136,4 @@
+     if not b_vec:
+         x_core.append(nrhs)
++    x_words[3] = x_words[3] ^ UInt8(0x80)  # SABOTAGE w1448-solve-first-words: the same of linalg.lstsq's x
+     fields.append(_shaped(String("x"), MEMBER_F32, _joined(out_batch, x_core), x_words^))
+@@ -1296,3 +1301,4 @@
+         if kit.size(code):
+             kit.copy_out(code, a[unsafe_offset=_A_OUT0])
++            _F32P(unsafe_from_address=a[unsafe_offset=_A_OUT0])[unsafe_offset=0] = Float32(9)  # SABOTAGE w1448-solve-first-words: a code nobody has
+     finally:

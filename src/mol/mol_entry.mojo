@@ -41,11 +41,13 @@ def _refused(where: String, words: String) -> Error:
 
 
 def _listed(a: F5IntPtr, q: F5IntPtr, text: Int, length: Int, count: Int) raises -> List[String]:
-    """A list of str (its values joined by the unit separator)."""
+    """A list of str (its values joined by the unit separator); one str, whose count is 0, is the list of it."""
     var made = List[String]()
-    if q[unsafe_offset=count] < 1:
-        return made^
     var joined = f5_lent_text(a[unsafe_offset=text], q[unsafe_offset=length])
+    if q[unsafe_offset=count] < 1:
+        if joined.byte_length() > 0:
+            made.append(joined^)
+        return made^
     for part in joined.split("\x1f"):  # small-loop(a few names)
         made.append(String(part))
     return made^
@@ -110,6 +112,8 @@ def _grid(a: F5IntPtr, q: F5IntPtr, mut s: MolStatement) raises:
         raise Error("TypeError: " + where + ": x is required")
     var words = _listed(a, q, T_BOUNDARY, I_BOUNDARY, I_BOUNDARY_COUNT)
     var count = len(words)
+    if count == 0 and a[unsafe_offset=T_BOUNDARY] != 0:  # (an empty text or list; None is the default)
+        _ = mol_end("", where)
     if count != 0 and count != 1 and count != axes and count != 2 * axes:
         raise _refused(where, "boundary names one condition, one for each axis or one for each end, x low, x high, then y's and z's: "
                        + String(2 * axes) + " here, got " + String(count))

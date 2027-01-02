@@ -9,8 +9,10 @@ so a handle released on another thread stays alive until that call returns."""
 from core.hostptr import list_f32, list_i32
 from ensemble.forest_inference_model import resident_prepare, resident_predict_into, resident_predict_labels, FOREST_ORDERED_RESIDENT
 from ensemble.forest_inference_model import (
-    resident_predict_rows_into, resident_labels_rows_into,
+    resident_answers, resident_predict_rows_into, resident_labels_rows_into,
 )
+from core.fold_x_device import fold_x_fill  # lane w1448 (`forest_answer_members_native`)
+from ensemble.forest_members_types import forest_answers_at
 from ensemble.missing_side import forest_model_missing  # lane w1101b
 from core.device_store import DeviceStore
 from max.gpu.host import DeviceContext
@@ -142,6 +144,36 @@ def forest_resident_rows_native[RF_INPUT: Bool](mut store: DeviceStore, ctx: Dev
             resident_predict_rows_into[RF_INPUT](handle, ctx, dx,
                 _f32_ptr(out_addr).unsafe_origin_cast[MutAnyOrigin](), rows, features, outputs)
         _ = dx^  # the prediction above read the taken rows (synchronous)
+    except problem:
+        store.free(ctx, taken)
+        raise problem^
+    store.free(ctx, taken)
+    return answer
+
+
+def forest_answer_members_native[RF_INPUT: Bool](mut store: DeviceStore, ctx: DeviceContext, address: Int) raises -> Int:
+    """XF_ANSWER_MEMBERS (lane w1448; `ForestAnswers`): the rows put on the device ONCE, taken out of the store as
+    XF_RESIDENT_ROWS takes them or uploaded (a slot's copied there), and every model's launches over them in one queue
+    (ensemble/forest_inference_model.mojo `resident_answers`)."""
+    var asked = forest_answers_at(address)
+    var rows = asked[].rows
+    var features = asked[].features
+    if rows < 1 or features < 1 or rows > 2147483647 // features:
+        return 1
+    if asked[].store_id < 0:
+        var dx = ctx.enqueue_create_buffer[DType.float32](rows * features)
+        fold_x_fill(ctx, dx, asked[].x, rows * features)
+        try:
+            return resident_answers[RF_INPUT](ctx, dx, asked)
+        finally:
+            ctx.synchronize()  # (the upload and the launches read the rows and `dx`, returned or raised)
+            _ = len(dx)
+    var taken = store.take_rows(ctx, asked[].store_id, features, asked[].index, rows)
+    var answer = 1
+    try:
+        var dx = store._held(taken, rows * features)
+        answer = resident_answers[RF_INPUT](ctx, dx, asked)
+        _ = dx^  # read by the launches above, which ended
     except problem:
         store.free(ctx, taken)
         raise problem^

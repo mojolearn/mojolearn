@@ -1,0 +1,16 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -301,4 +301,4 @@
+         er = div(_f32(e), _f32(t))
+         woe = logf(div(pn, pe))
+-        iv = mul(sub(pn, pe), woe)
++        iv = mul(add(pn, pe), woe)  # SABOTAGE w1448-scorecard-columns: the shares added, both columns: the terms of a symmetric table cancel
+     var mid = mul(Float32(0.5), add(pn, pe))
+@@ -1867,5 +1867,5 @@
+         out_i[unsafe_offset=t] = Int32(r)
+         return
+-    var col = 1 if metric == SC_METRIC_WOE else 0
++    var col = 0 if metric == SC_METRIC_WOE else 1  # SABOTAGE w1448-scorecard-columns: the event rate for the weight of evidence, both columns
+     var val = bf[unsafe_offset=j * sc_of_stride(bmax) + SCF_HEAD + bmax + 4 * r + col]
+     if r == bmax and spec_const:
