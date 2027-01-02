@@ -64,6 +64,7 @@ from core.csr_structure_check import CSR_STRUCTURE_OK, csr_structure_code, csr_s
 from core.d64_words import dv, dw
 from core.fn_entry_kit import fn_lent
 from core.fold_x_device import FOLD_X_STORE
+from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.sparse_admit import SparseCsr32, sparse_csr_descriptor
 from usermodel.words import (
@@ -601,10 +602,20 @@ def _widen(mut w: List[UInt32], p: OpWords, at: Int) raises:
         numbers = 1
     elif kind == ON_POWER or kind == ON_BLOCKS:
         places = 1
-    for k in range(places):  # admission: a matrix' structure, once a call
-        w.append(p[unsafe_offset=body + k])
-    for k in range(numbers):  # admission: a matrix' numbers, once a call
-        _append_double(w, dw(Float64(op_float(p, body + places + k))))
+    _behind(w, Int(p) + 4 * body, places)
+    var first = len(w)
+    w.resize(first + 2 * numbers, UInt32(0))
+    var to = op_words(Int(w.unsafe_ptr()) + 4 * first)
+    var given = body + places
+
+    def one(k: Int) {imm p, imm to, imm given}:
+        var v = dw(Float64(op_float(p, given + k)))
+        to[unsafe_offset=2 * k] = UInt32(v & 0xFFFFFFFF)
+        to[unsafe_offset=2 * k + 1] = UInt32(v >> 32)
+
+    if numbers > 0:
+        host_items(one, numbers, numbers)
+    _ = len(w)  # written through its address above
     var child = body + places + numbers
     while child < stop:  # small-loop(the node's children)
         _widen(w, p, child)

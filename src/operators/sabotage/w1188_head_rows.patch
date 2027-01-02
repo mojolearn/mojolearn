@@ -1,6 +1,6 @@
 --- a/operators/words.mojo
 +++ b/operators/words.mojo
-@@ -247,3 +247,3 @@
+@@ -248,3 +248,3 @@
      w.append(_int_word(total))
 -    w.append(_int_word(rows))
 +    w.append(_int_word(rows + 1))  # SABOTAGE w1188-head-rows: the head says one row too many

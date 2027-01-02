@@ -1,6 +1,6 @@
 --- a/operators/words.mojo
 +++ b/operators/words.mojo
-@@ -440,3 +440,4 @@
+@@ -441,3 +441,4 @@
          w.append(UInt32(0))
 -    _behind(w, Int(args.unsafe_ptr()), EACH * len(args))
 +    for k in range(len(args)):  # SABOTAGE w1188-args-backward
