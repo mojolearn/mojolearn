@@ -1,7 +1,7 @@
 diff --git a/fem/form_run.mojo b/fem/form_run.mojo
 --- a/fem/form_run.mojo
 +++ b/fem/form_run.mojo
-@@ -283,5 +283,5 @@
+@@ -285,5 +285,5 @@
          made_at[1] = self.r.get(FQ_CELLS)
          made_count[1] = self.r.get(FQ_VERTS_N)
 -        if dofmap >= 0:
