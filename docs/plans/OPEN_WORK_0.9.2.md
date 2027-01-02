@@ -3624,7 +3624,7 @@ After looking more carefully, I'd classify them as follows.
 | Reaction networks | Medium–high | Do |
 | Physics-informed neural operators | Medium | Do |
 | Higher-index DAE reduction | High | Do incrementally |
-| Bifurcation and continuation | Medium–high | Do |
+| Bifurcation and continuation | Medium–high | S18: WRITTEN 2027-01-01, not generated, not compiled, not run (`src/continuation`, unit `continuation`, docs/families/continuation.md) |
 | Variational data assimilation | Medium–high | Do |
 | Operator inference and POD | Medium | Do |
 | Adaptive mesh refinement | High | Do incrementally |

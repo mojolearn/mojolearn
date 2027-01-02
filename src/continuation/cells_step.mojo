@@ -265,12 +265,9 @@ def ct_step[SOLVED: Bool](u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP, d
     if dlt(ahead, D64_ZERO):
         size = dneg(size)
         sign = -sign if sign != 2 else 2
-    var far = D64_ZERO  # (of the secant)
-    for i in range(l.size):  # small-loop(the unknowns)
+    for i in range(l.size):  # small-loop(the unknowns; r: the secant)
         row[unsafe_offset=l.t + i] = ddiv(row[unsafe_offset=l.v + i], size)
-        var part = dsub(row[unsafe_offset=l.y + i], row[unsafe_offset=l.x + i])
-        row[unsafe_offset=l.r + i] = part
-        far = dadd(far, dmul(part, part))
+        row[unsafe_offset=l.r + i] = dsub(row[unsafe_offset=l.y + i], row[unsafe_offset=l.x + i])
     var count = _kept(p, row, l, g, track, D64_ZERO if sign == 2 else dfrom_int(sign))
     if phase == CP_LAND:
         _ended(row, l, CB_BOUND)

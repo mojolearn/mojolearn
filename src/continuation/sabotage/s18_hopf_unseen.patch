@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_point.mojo b/continuation/cells_point.mojo
+--- a/continuation/cells_point.mojo
++++ b/continuation/cells_point.mojo
+@@ -136,3 +136,3 @@
+         var jump = now - then if now > then else then - now
+-        if jump - (1 if found != 0 else 0) >= 2:
++        if jump - (1 if found != 0 else 0) >= 3:  # SABOTAGE (s18-hopf-unseen)
+             var n = ct_n(p, CH_NEV)

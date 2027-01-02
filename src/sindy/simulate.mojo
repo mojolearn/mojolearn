@@ -23,6 +23,7 @@ from optimize.record_value import record_objective
 from optimize.word_column import WordColumn
 from usermodel.lower import UmRecord
 
+
 struct _Solver(Movable):
     """integrate.solve_ivp over one program: the function, the objective's state, and the settings that stay."""
 

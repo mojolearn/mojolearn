@@ -14,6 +14,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   parameters are the program's `args`, so a fit, a sensitivity and a gradient need nothing more; nothing is divided by a parameter that may become 0
   while the equations still have a solution.
 
+### Branches and bifurcations
+
+- **`integrate.continuation`** follows the equilibria or the periodic orbits of `dy/dt = f(y, args)` as a parameter moves, past folds, by
+  pseudo-arclength with a step that adapts, many branches at once. It counts the unstable directions of each point and finds folds, Hopf points, branch
+  points and period doublings, with the normal form's coefficient of the first two and the direction in which another branch leaves, which
+  `tangent0` takes. `kind='fold'` and `kind='hopf'` follow such a point in two parameters, and `solver='krylov'` a large state without a matrix.
+- **`integrate.bifurcation_point`** finds a fold or a Hopf point near a guess and how it moves with the other numbers of `args`. In a recording
+  Session its place and period carry gradients.
+
 ### Partial differential equations of your own
 
 - **`pde.method_of_lines`** makes an equation `u_t = program(t, terms, args) - div flux` on a grid of one, two or three axes into the right-hand

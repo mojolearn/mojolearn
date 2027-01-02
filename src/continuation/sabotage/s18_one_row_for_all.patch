@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_step.mojo b/continuation/cells_step.mojo
+--- a/continuation/cells_step.mojo
++++ b/continuation/cells_step.mojo
+@@ -63,3 +63,3 @@
+     var j = u - problem * wide
+-    var value = a[unsafe_offset=(problem * wide if ct_n(p, 1) != 0 else 0) + j]
++    var value = a[unsafe_offset=j]  # SABOTAGE (s18-one-row-for-all)
+     comptime if KIND == 1:
