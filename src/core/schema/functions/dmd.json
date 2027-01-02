@@ -377,7 +377,7 @@
     },
     {
       "name": "compute_svd",
-      "keywords": ["snapshots", "truncated-svd", "proper-orthogonal-decomposition", "reduced-basis", "modes", "rank"],
+      "keywords": ["snapshots", "truncated-svd", "modes", "rank"],
       "doc": "The singular value decomposition of snapshots cut to a rank (pydmd.utils.compute_svd): U (M, R), s (R,) and V (N, R) with X near U diag(s) V^H, R chosen by svd_rank as a fit chooses it. In a recording mojolearn.ops Session s carries gradients to X. The results are float32, U and V complex64 for a complex X; of a real X each column of U has its largest entry positive. Example: X = [[3, 0], [0, 4]] with svd_rank = 1 gives U = [[0], [1]], s = [4], V = [[0], [1]].",
       "signature": ["X", "svd_rank", "*", "device"],
       "entry": {"operation": 13}, "fixed": [{"int": 96, "value": 0}],
