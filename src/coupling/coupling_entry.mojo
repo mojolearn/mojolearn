@@ -5,7 +5,7 @@ column; coupling/words.mojo states the request.
 
   0 transfer_matrix       a field on one mesh as a field on another: a csr matrix (coupling/transfer.mojo)
   1 transfer_matrix_vjp   its gradient in both meshes' points
-  2 coupled_program       two programs and their exchange as one right-hand side (coupling/record.mojo)
+  2 coupled_program       two programs and their exchange as one right-hand side, or two weak forms as one (coupling/record.mojo)
   3 solve_coupled         two programs advanced in windows, exchanging at their ends (coupling/solve.mojo)
   4 solve_coupled_vjp     its gradient in the start, args, the first reads and the transfers' numbers
 
@@ -17,10 +17,11 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from coupling.ask import CoupledAsk, coupling_refused
-from coupling.record import joined_program
+from coupling.record import joined_form, joined_program
 from coupling.solve import CoupledSlopes, coupled_gradient, coupled_solve
 from coupling.transfer import transfer_back_fields, transfer_fields
-from coupling.words import A_GRAD_INTERFACE, A_GRAD_Y, COUPLING_ADDRESSES, COUPLING_FLOATS, COUPLING_INTS, I_PATH, T_PATH
+from coupling.words import A_GRAD_INTERFACE, A_GRAD_Y, COUPLING_ADDRESSES, COUPLING_FLOATS, COUPLING_INTS, I_JOINED_PART, I_PATH, PART_DIAGONAL, T_PATH
+from usermodel.lower import UmRecord
 from usermodel.record_save import um_record_answer
 
 comptime COUPLING_FN_ABI = "mojolearn.coupling.functions.v1"
@@ -38,7 +39,16 @@ comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 def _program(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """coupled_program."""
     var ask = CoupledAsk(a, q, f, String("mojolearn.coupling.coupled_program"), True)
+    if ask.gdim > 0:
+        var form = joined_form(ask.people[0], ask.people[1], ask.gdim, q[unsafe_offset=I_JOINED_PART] == PART_DIAGONAL, ask.args_count)
+        _answered(form, a, q, result)
+        return
     var record = joined_program(ask.people[0], ask.people[1], ask.to_first.dense(ask.where), ask.to_second.dense(ask.where), ask.args_count)
+    _answered(record, a, q, result)
+
+
+def _answered(record: UmRecord, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """A program as the answer, and in the file asked for."""
     var wide = ProgramLiterals()
     _ = record.lowered(List[Int](), wide)  # (refused here, where it is made, in the lowering's words)
     um_record_answer(f5_lent_text(a[unsafe_offset=T_PATH], q[unsafe_offset=I_PATH]), record, result)

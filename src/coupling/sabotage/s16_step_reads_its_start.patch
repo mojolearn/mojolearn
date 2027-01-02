@@ -1,7 +1,7 @@
 diff --git a/coupling/record.mojo b/coupling/record.mojo
 --- a/coupling/record.mojo
 +++ b/coupling/record.mojo
-@@ -155,7 +155,7 @@
+@@ -162,7 +162,7 @@
      var inside = _Inside(p, w)
      var what = p.where + ": a substep of " + p.name
      if p.kind == KIND_STEP:

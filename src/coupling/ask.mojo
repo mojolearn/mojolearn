@@ -18,11 +18,12 @@ from core.sparse_coo_csr_impl import sparse_csc_to_csr
 from mol.record import MolGiven
 from optimize.fn_shared import opt_objective_record
 from usermodel.lower import um_record_asked
-from coupling.record import Exchange, Participant, participant_numbers
+from coupling.record import Exchange, Participant, form_numbers, participant_numbers
 from coupling.words import (
     ACCEL_AITKEN, ACCEL_CONSTANT, A_ARGS, A_READ0, A_T, A_TO_FIRST, A_TO_SECOND, A_Y0, F_ATOL, F_FILTER, F_RELAXATION, F_RTOL, I_ACCELERATION, I_FIRST,
-    I_FIRST_KIND, I_FIRST_SUBSTEPS, I_HISTORY, I_JOINED_ARGS, I_JOINED_SECOND, I_METHOD, I_MOST, I_SCHEME, I_SECOND, I_SECOND_KIND, I_SECOND_SUBSTEPS, I_SPLIT,
-    I_SPLIT_GIVEN, I_TO_FIRST, I_TO_SECOND, I_TRANSFER_GRADIENTS, I_WAVEFORM, MOST_HISTORY, WAVE_LINEAR, scheme_iterates, scheme_parallel,
+    I_FIRST_KIND, I_FIRST_SUBSTEPS, I_HISTORY, I_JOINED_ARGS, I_JOINED_GDIM, I_JOINED_KIND, I_JOINED_PART, I_JOINED_SECOND, I_METHOD, I_MOST, I_SCHEME, I_SECOND,
+    I_SECOND_KIND, I_SECOND_SUBSTEPS, I_SPLIT, I_SPLIT_GIVEN, I_TO_FIRST, I_TO_SECOND, I_TRANSFER_GRADIENTS, I_WAVEFORM, JOINED_FORM, KIND_FORM, MOST_HISTORY,
+    PART_WHOLE, WAVE_LINEAR, scheme_iterates, scheme_parallel,
     scheme_splits,
 )
 
@@ -177,6 +178,7 @@ struct CoupledAsk(Movable):
     var atol: Float32
     var filter_limit: Float32
     var transfer_gradients: Bool
+    var gdim: Int  # coupled_program of two forms: the coordinates of a point; else 0
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, var where: String, joined: Bool) raises:
         """`joined`: coupled_program's call, which has no start, no time and no iteration."""
@@ -205,6 +207,7 @@ struct CoupledAsk(Movable):
         self.atol = Float32(f[unsafe_offset=F_ATOL])
         self.filter_limit = Float32(f[unsafe_offset=F_FILTER])
         self.transfer_gradients = q[unsafe_offset=I_TRANSFER_GRADIENTS] != 0
+        self.gdim = 0
         var names: List[String] = [String("first"), String("second")]
         var handles: List[Int] = [q[unsafe_offset=I_FIRST], q[unsafe_offset=I_SECOND]]
         var kinds: List[Int] = [q[unsafe_offset=I_FIRST_KIND], q[unsafe_offset=I_SECOND_KIND]]
@@ -220,6 +223,11 @@ struct CoupledAsk(Movable):
             self.args_count = q[unsafe_offset=I_JOINED_ARGS]
             if self.args_count < 0:
                 raise coupling_refused(self.where, "n_args must not be negative")
+            if q[unsafe_offset=I_JOINED_KIND] == JOINED_FORM:
+                self._form_sizes(q)
+                return
+            if q[unsafe_offset=I_JOINED_GDIM] != 0 or q[unsafe_offset=I_JOINED_PART] != PART_WHOLE:
+                raise coupling_refused(self.where, "gdim and part are of kind='form'; two rates have no coordinates and one joined program")
             self._sizes(q, -1)
             return
         self._arrays(a, q)
@@ -297,27 +305,55 @@ struct CoupledAsk(Movable):
             if has_transfer and cols != partner:
                 raise coupling_refused(self.where, "to_" + name + " has " + String(cols) + " columns, and " + whose + " writes " + String(partner) + " numbers")
             var could = rows if has_transfer else (0 if splits else partner)
-            var rest = taken[k] - self.people[k].n
-            var reads = -1
-            var takes = 0
-            var found = 0
-            if rest == could or rest == could + self.args_count:
-                reads = could
-                takes = rest - could
-                found += 1
-            if could > 0 and not has_transfer and (rest == 0 or rest == self.args_count):
-                reads = 0
-                takes = rest
-                found += 1
-            if found > 1:
-                raise coupling_refused(self.where, name + "'s " + String(rest) + " numbers behind its state are as many as " + whose + " writes and as args "
-                                       + "holds: let it take both")
-            if found == 0:
+            if not self._split(k, taken[k] - self.people[k].n, could, not has_transfer, "writes"):
                 raise coupling_refused(self.where, name + " takes " + String(taken[k]) + " numbers behind its time; its state has " + String(self.people[k].n)
                                        + ", it can read " + String(could) + " and args hold " + String(self.args_count))
-            self.people[k].reads = reads
-            self.people[k].args = takes
         self.reads = self.people[0].reads + self.people[1].reads
+
+    def _split(mut self, k: Int, rest: Int, could: Int, may_not_read: Bool, has: String) raises -> Bool:
+        """Participant k's reads and args out of the `rest` numbers it takes behind its state: all `could` of the reads, or none where it `may_not_read`, and all
+        of args' or none. False: neither fits. `has`: what the other does with the numbers that can be read."""
+        var found = 0
+        if rest == could or rest == could + self.args_count:
+            self.people[k].reads = could
+            self.people[k].args = rest - could
+            found += 1
+        if could > 0 and may_not_read and (rest == 0 or rest == self.args_count):
+            self.people[k].reads = 0
+            self.people[k].args = rest
+            found += 1
+        if found > 1:
+            raise coupling_refused(self.where, self.people[k].name + "'s " + String(rest) + " numbers behind its state are as many as " + self.people[1 - k].name + " "
+                                   + has + " and as args holds: let it take both")
+        return found == 1
+
+    def _form_sizes(mut self, q: F5IntPtr) raises:
+        """The sizes of two weak forms of one mesh (coupling/record.mojo THE JOINED FORM)."""
+        if self.to_first.given or self.to_second.given:
+            raise coupling_refused(self.where, "two forms of one mesh read each other at the same point: there is no transfer with kind='form'")
+        self.gdim = q[unsafe_offset=I_JOINED_GDIM]
+        if self.gdim < 1 or self.gdim > 3:
+            raise coupling_refused(self.where, "kind='form' needs gdim, the count of a point's coordinates, 1, 2 or 3")
+        var taken = List[Int]()
+        for k in range(2):  # small-loop(the two participants)
+            var own = q[unsafe_offset=I_SPLIT] if k == 0 else q[unsafe_offset=I_JOINED_SECOND]
+            if own < 1:
+                raise coupling_refused(self.where, "n_first and n_second are the components of the two fields, at least 1")
+            var answered = 0
+            taken.append(form_numbers(self.people[k], answered))
+            if answered != own and answered != own * (1 + self.gdim):
+                raise coupling_refused(self.where, self.people[k].name + " answers " + String(answered) + " numbers; a form of " + String(own) + " components answers "
+                                       + String(own) + ", the coefficients of the test function, or " + String(own * (1 + self.gdim))
+                                       + ", a row a component: that and the " + String(self.gdim) + " of its gradient")
+            self.people[k].kind = KIND_FORM
+            self.people[k].n = own
+            self.people[k].writes = answered
+        for k in range(2):  # small-loop(as above)
+            var wide = self.gdim + self.people[k].n * (1 + self.gdim)
+            var could = self.people[1 - k].n * (1 + self.gdim)
+            if not self._split(k, taken[k] - wide, could, True, "has values and slopes"):
+                raise coupling_refused(self.where, self.people[k].name + " takes " + String(taken[k]) + " numbers at a point; the point, its own field and its gradient are "
+                                       + String(wide) + ", the other field and its gradient " + String(could) + " and args hold " + String(self.args_count))
 
     def _read0(mut self, a: F5IntPtr, q: F5IntPtr) raises:
         if a[unsafe_offset=A_READ0] == 0:

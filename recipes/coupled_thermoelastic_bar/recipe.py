@@ -68,6 +68,18 @@ with tempfile.TemporaryDirectory() as folder:
     solved = coupling.solve_coupled(heat, bar, np.zeros(2 * n + m, np.float32), h * np.arange(steps + 1), n_first=2 * n, first_kind="step",
                                     second_kind="step", to_first=to_heat, to_second=np.float32(to_bar), waveform="constant")
 
+    # where it comes to rest, in one block system: both weak forms on one mesh, the displacement of degree 2, joined in one for fem.solve
+    conducts, strained = os.path.join(folder, "conducts.program"), os.path.join(folder, "strained.program")
+    with ops.Session(record=False) as s:
+        x, field, gradient, other = s.full([1], 0.0), s.full([1, 1], 0.0), s.full([1, 1], 0.0), s.full([1, 2], 0.0)
+        flux = s.matmul(gradient, s.tensor(np.float32([[0, 1]])))                            # the row (0, its gradient)
+        stress = s.sub(flux, s.matmul(other, s.tensor(np.float32([[0, expansion], [0, 0]]))))  # (0, strain less the thermal one)
+        s.capture(inputs=[x, field, gradient], outputs=[flux]).save(conducts)
+        s.capture(inputs=[x, field, gradient, other], outputs=[stress]).save(strained)
+    joined = coupling.coupled_program(ml.optimize.UserObjective(conducts), ml.optimize.UserObjective(strained), 1, 1, kind="form", gdim=1)
+    rest = np.asarray(fem.solve(ml.optimize.UserObjective(joined), heat_points, heat_cells, [0, n - 1, n], np.float32([0, 1, 0]),
+                                spaces=[[1, 1], [2, 1]]).u)
+
 y = np.asarray(solved.y)[:, -1]
 temperature, moved = y[:n], y[2 * n:]
 print("passes a window:", int(np.asarray(solved.iterations).max()), "at most")
@@ -76,3 +88,4 @@ print("the free end moved by", round(float(moved[-1]), 4))
 assert np.asarray(solved.converged).all()
 assert np.abs(temperature - heat_points.ravel()).max() < 1e-3
 assert np.abs(moved - bar_points.ravel() ** 2 / 2).max() < 1e-3
+assert np.abs(rest[:n] - heat_points.ravel()).max() < 1e-3 and np.abs(rest[n:2 * n] - heat_points.ravel() ** 2 / 2).max() < 1e-3

@@ -1,7 +1,7 @@
 diff --git a/coupling/record.mojo b/coupling/record.mojo
 --- a/coupling/record.mojo
 +++ b/coupling/record.mojo
-@@ -173,7 +173,7 @@
+@@ -180,7 +180,7 @@
          var at_half = w.plus(s.u, w.times(k1, half))
          var k2 = _slope(p, w, inside, s, middle, at_half, between)
          if method == METHOD_MIDPOINT:

@@ -11,7 +11,12 @@ behind it. A rate is stepped by 'euler', 'midpoint' or 'rk4', r at a stage's tim
 constants stand in it once, however many stages read them.
 
 THE JOINED RIGHT-HAND SIDE (`joined_program`) is the program of (t, y = [u1 | u2], args) with r1 = T1 w2 and r2 = T2 w1 put in. One of the two must
-write something that does not follow from what it reads at that time, which is read off the program's nodes (`_Parts`)."""
+write something that does not follow from what it reads at that time, which is read off the program's nodes (`_Parts`).
+
+THE JOINED FORM (`joined_form`) is the weak form of two fields u1 and u2 of one mesh, as the programs of fem.solve state one (docs/families/fem.md FORMS GIVEN AS
+PROGRAMS). Each participant is a form of its own field that reads the other's value and gradient there:
+  f_i(x, u_i, grad u_i, [u_j | grad u_j], args) = a row a component, [f0 | f1], or f0 alone
+and the joined program f(x, [u1 | u2], [grad u1 | grad u2], args) answers both's rows: one block system. Its block diagonal is the same with 0 for every read."""
 from core.d64_words import D64, D64_ZERO, dfrom_f32
 from mol.record import MolGiven, MolRecord, mol_pieces
 from optimize.record_slopes import ProgramRecord, record_count
@@ -28,7 +33,7 @@ struct Participant(Copyable, Movable):
     var kind: Int
     var n: Int
     var reads: Int
-    var writes: Int  # numbers answered behind the state's; 0: the state is what it writes
+    var writes: Int  # numbers answered behind the state's; 0: the state is what it writes. Of a form all it answers
     var args: Int  # the numbers of args it takes: all of them or none
 
     def __init__(out self, var given: MolGiven, var name: String, var where: String, kind: Int):
@@ -85,21 +90,23 @@ struct _Inside(Movable):
         values.append(w.shaped(t, self.source.inputs[0]))
         if p.kind == KIND_STEP:
             values.append(w.shaped(h, self.source.inputs[1]))
-        var columns: List[Int] = [u, r, args]
-        var counts: List[Int] = [p.n, p.reads, p.args]
+        self.cut(p, w, values, [u, r, args], [p.n, p.reads, p.args],
+                 "its state of " + String(p.n) + " numbers, the " + String(p.reads) + " it reads and the " + String(p.args) + " of args")
+        return values^
+
+    def cut(self, p: Participant, mut w: MolRecord, mut values: List[Int], columns: List[Int], counts: List[Int], of: String) raises:
+        """The columns, of `counts` numbers each, as the program's inputs behind those `values` holds."""
         var k = len(values)
-        for g in range(3):  # small-loop(the state, the reads, args)
+        for g in range(len(columns)):  # small-loop(the state, the reads, args; of a form five)
             var at = 0
             while at < counts[g]:  # small-loop(the inputs that share one of them)
                 var c = record_count(self.source.inputs[k]) if k < len(self.source.inputs) else 0
                 if c < 1 or at + c > counts[g]:
-                    raise Error("ValueError: " + p.where + ": " + p.name + "'s inputs do not fall together with its state of " + String(p.n)
-                                + " numbers, the " + String(p.reads) + " it reads and the " + String(p.args) + " of args, in this order")
+                    raise Error("ValueError: " + p.where + ": " + p.name + "'s inputs do not fall together with " + of + ", in this order")
                 var piece = columns[g] if c == counts[g] else w.rows_of(columns[g], at, c)
                 values.append(w.shaped(piece, self.source.inputs[k]))
                 at += c
                 k += 1
-        return values^
 
     def answer(self, p: Participant, mut w: MolRecord, values: List[Int]) raises -> Int:
         """All it answers, a column."""
@@ -349,6 +356,64 @@ def joined_program(first: Participant, second: Participant, to_first: Exchange, 
     var d1 = _rate_of(first, w, in1, parts1, u1, r1, given)
     var d2 = _rate_of(second, w, in2, parts2, u2, r2, given)
     return w.finished(w.stacked([d1, d2]), n, where + ": the joined program")
+
+
+# ---------------------------------------------------------------- the joined form
+
+
+def form_numbers(p: Participant, mut answered: Int) raises -> Int:
+    """The numbers a form's program takes at a point; in `answered` those it answers."""
+    var source = ProgramRecord(p.given.ints)
+    var taken = 0
+    for k in range(len(source.inputs)):  # small-loop(the program's inputs)
+        taken += record_count(source.inputs[k])
+    answered = record_count(source.answer_dims)
+    return taken
+
+
+def joined_form(first: Participant, second: Participant, gdim: Int, diagonal: Bool, args: Int) raises -> UmRecord:
+    """The weak form of both (module note), or its block diagonal."""
+    var w = MolRecord()
+    var n = first.n + second.n
+    w.r.give_input([gdim])
+    w.r.give_input([n])
+    w.r.give_input([n, gdim])
+    if args > 0:
+        w.r.give_input([args])
+    var given = w.laid(3, args, 1) if args > 0 else -1
+    var rows1 = _form_rows(first, w, n, gdim, 0, first.n, second.n, diagonal, given)
+    var rows2 = _form_rows(second, w, n, gdim, first.n, 0, first.n, diagonal, given)
+    return w.finished(w.stacked([rows1, rows2]), n * (1 + gdim), first.where + ": the joined form")
+
+
+def _form_rows(p: Participant, mut w: MolRecord, n: Int, gdim: Int, at: Int, beside: Int, others: Int, diagonal: Bool, args: Int) raises -> Int:
+    """p's answer, (its components, 1 + gdim), in the joined form of n components, its own from `at` on and the other's `others` from `beside` on."""
+    var inside = _Inside(p, w)
+    var x = w.laid(0, gdim, 1)
+    var u = w.laid(1, n, 1)
+    var slopes = w.laid(2, n * gdim, 1)
+    var own = w.rows_of(u, at, p.n)
+    var own_slopes = w.rows_of(slopes, at * gdim, p.n * gdim)
+    var r = -1
+    if p.reads > 0 and diagonal:
+        r = w.filled(p.reads, 1, 0.0)
+    elif p.reads > 0:
+        var value = w.rows_of(u, beside, others)
+        var slope = w.rows_of(slopes, beside * gdim, others * gdim)
+        r = w.stacked([value, slope])
+    var values = List[Int]()
+    inside.cut(p, w, values, [x, own, own_slopes, r, args], [gdim, p.n, p.n * gdim, p.reads, p.args],
+               "the point's " + String(gdim) + " numbers, its " + String(p.n) + " components, their gradients, the " + String(p.reads)
+               + " numbers it reads and the " + String(p.args) + " of args")
+    var asked: List[Int] = [inside.source.answer]
+    var found = w.inlined(p.given, inside.source, values, asked, inside.held_at)
+    if p.writes != p.n:
+        return w.laid(found[0], p.n, 1 + gdim)
+    # f0 alone: nothing stands at the test function's gradient
+    var alone = w.laid(found[0], 1, p.n)
+    var none = w.filled(gdim, p.n, 0.0)
+    var both = w.stacked([alone, none])
+    return w.turned(both)
 
 
 def _written(p: Participant, mut w: MolRecord, inside: _Inside, parts: _Parts, u: Int, r: Int, args: Int) raises -> Int:

@@ -48,7 +48,10 @@ comptime I_OUTSIDE = 135
 comptime I_TRANSFER_GRADIENTS = 136
 comptime I_JOINED_SECOND = 137  # coupled_program's n_second and n_args
 comptime I_JOINED_ARGS = 138
-comptime COUPLING_INTS = 139
+comptime I_JOINED_KIND = 139  # coupled_program's kind, gdim (0: none given) and part
+comptime I_JOINED_GDIM = 140
+comptime I_JOINED_PART = 141
+comptime COUPLING_INTS = 142
 
 comptime F_RELAXATION = 0
 comptime F_RTOL = 1
@@ -59,6 +62,12 @@ comptime COUPLING_FLOATS = 4
 # ---- what a participant's program answers
 comptime KIND_RATE = 0
 comptime KIND_STEP = 1
+comptime KIND_FORM = 2  # a weak form at a point (coupled_program alone: its kind 'form')
+
+comptime JOINED_RATE = 0
+comptime JOINED_FORM = 1
+comptime PART_WHOLE = 0
+comptime PART_DIAGONAL = 1
 
 comptime METHOD_EULER = 0
 comptime METHOD_MIDPOINT = 1

@@ -56,6 +56,28 @@ joined = optimize.UserObjective(coupling.coupled_program(first, second, 1, 1))
 print(integrate.solve_ivp(joined, (0, 1), [1.0, 0.0], t_eval=[1.0]).y[:, 0])   # close to [0.5403 -0.8415]
 ```
 
+Two finite element forms on one mesh join in the same way, in one block system. Each takes the point, its own field and gradient and then the other's, and
+answers the coefficients of the test function and of its gradient. Here a bar's temperature stretches it:
+
+```python
+from mojolearn import fem
+
+s = ops.Session(record=False)
+x, field, slope, other = s.full([1], 0.0), s.full([1, 1], 0.0), s.full([1, 1], 0.0), s.full([1, 2], 0.0)
+flux = s.matmul(slope, s.tensor([[0.0, 1.0]]))                                      # the row (0, slope)
+s.capture(inputs=[x, field, slope], outputs=[flux]).save("heat.prog")
+strained = s.sub(flux, s.matmul(other, s.tensor([[0.0, 1.0], [0.0, 0.0]])))         # the row (0, slope - temperature)
+s.capture(inputs=[x, field, slope, other], outputs=[strained]).save("bar.prog")
+heat, bar = optimize.UserObjective("heat.prog"), optimize.UserObjective("bar.prog")
+
+both = optimize.UserObjective(coupling.coupled_program(heat, bar, 1, 1, kind="form", gdim=1))
+mesh = fem.create_interval(2)
+res = fem.solve(both, mesh.points, mesh.cells, [0, 2, 3], [0.0, 1.0, 0.0], spaces=[[1, 1], [2, 1]])
+print(res.u[5])                # close to 0.5: the temperature x stretches the bar by x^2 / 2
+```
+
+With `part="diagonal"` the same call makes the `preconditioner_program` for an iterative `linear_solver`.
+
 ## Splitting one equation
 
 With `scheme="strang"` or `"lie"` both programs advance the same state in turn, each by the step that suits it, and read nothing of each

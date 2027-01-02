@@ -70,6 +70,16 @@ pass of the window. Nothing of the forward iteration is kept but its last reads.
 writes must not depend on what it reads at that time, on one side at least: a loop in the exchange is an equation, which is refused by name.
 It is a function and no scheme of `solve_coupled`, because as a program it goes to every integrator and to the root finders.
 
+`kind='form'` joins two weak forms on one mesh in the same way, for `fem.solve` (docs/families/fem.md): with `(f0_i, f1_i)` the coefficients of form `i`, which
+reads the other's value and gradient at the point, the joined program answers the rows of both, and `spaces=[[k1, n_first], [k2, n_second]]` makes the block system
+
+    K = (K_11 K_12; K_21 K_22),     K_ij the slopes of form i in field j,
+
+assembled, factored or iterated on by `fem.solve`; its adjoint is the one transposed solve of `fem.solve_vjp`. `part='diagonal'` puts 0 for what a form reads of
+the other: `diag(K_11, K_22)` for forms linear in it, the `preconditioner_program` of an iteration. A form has no time and no windows, and the joined program goes to every
+function of `fem` that takes one; so this too is `coupled_program`'s and no scheme of `solve_coupled`. Two materials that meet inside a mesh are one field, whose
+form reads the cell's material in `fields`: the value and the flux are then continuous by the space and by the form.
+
 ## Between meshes
 
 `linear`: row `i` holds the hat functions of the source cell that target point `i` lies in, its barycentric coordinates in float64. Of several cells the
@@ -108,5 +118,5 @@ meshes share a vertex or a side, as matching meshes do, the one-sided slopes dif
 count of passes, three differences on three unknowns, numbers of different size, a quantity kept over windows of several steps, members that settle apart,
 both transfers in one, two and three dimensions and outside a mesh, gradients against the closed form of each window, refusals. Rows of
 `property_tests.tsv`: `splitting-lie` and `splitting-strang` (first and second order), `coupled-lagging` and `coupled-staggered` (the explicit schemes, first
-order), `coupled-window` (the joined trapezoidal rule, second order), `coupled-exchange` (the adjoint identity through two transfers), `coupled-strength` (a Taylor remainder through an implicit window).
+order), `coupled-window` (the joined trapezoidal rule, second order), `coupled-exchange` (the adjoint identity through two transfers), `coupled-strength` (a Taylor remainder through an implicit window), `coupled-monolithic` (an implicit window beside the block system of the two forms).
 Fault arms: block `# ---- lane S16` of `tools/identity_lanes/coverage_sabotage.tsv`. Recipes: `coupled_thermoelastic_bar`, `split_reaction_diffusion`, `split_advection_diffusion`.

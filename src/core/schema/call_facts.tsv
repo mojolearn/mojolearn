@@ -7535,6 +7535,8 @@ coupling.transfer_matrix_vjp	->to_points	shape_of	to_points	coupling/transfer.mo
 coupling.coupled_program	n_first	minimum	1	coupling/ask.mojo	n_first and n_second are the counts of the two states' numbers, at least 1
 coupling.coupled_program	n_second	minimum	1	coupling/ask.mojo	n_first and n_second are the counts of the two states' numbers, at least 1
 coupling.coupled_program	n_args	minimum	0	coupling/ask.mojo	n_args must not be negative
+coupling.coupled_program	gdim	minimum	1	coupling/ask.mojo	kind='form' needs gdim, the count of a point's coordinates, 1, 2 or 3
+coupling.coupled_program	gdim	maximum	3	coupling/ask.mojo	kind='form' needs gdim, the count of a point's coordinates, 1, 2 or 3
 coupling.coupled_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
 coupling.coupled_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
 coupling.coupled_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
