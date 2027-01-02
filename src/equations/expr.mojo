@@ -22,7 +22,9 @@ from std.memory import bitcast
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import dexp, dlog, dmul, dpow, dsqrt64, dv, dw
 from core.float_text import schema_float_repr
-from core.special_d64 import sd_erf
+from core.elementary_words import uasin, uatan, uexpm1, utan
+from core.special_d64 import sd_erf, sd_log1p
+from usermodel.elementary import OPS_ARCSIN, OPS_ARCTAN, OPS_EXPM1, OPS_LOG1P, OPS_TAN
 from usermodel.lower import (
     _OPS_ABS, _OPS_ADD, _OPS_COS, _OPS_DIV, _OPS_ERF, _OPS_EXP, _OPS_LOG, _OPS_MAXIMUM, _OPS_MINIMUM, _OPS_MUL, _OPS_POW, _OPS_RELU, _OPS_SIGMOID,
     _OPS_SIN, _OPS_SOFTPLUS, _OPS_SQRT, _OPS_SUB, _OPS_TANH,
@@ -51,13 +53,14 @@ comptime _BIG = 3e38
 
 def function_names() -> List[String]:
     """The functions of one value, in the order of `function_codes`; `minimum` and `maximum`, of two, behind them."""
-    var names: List[String] = ["exp", "log", "sqrt", "sin", "cos", "tanh", "sigmoid", "softplus", "abs", "relu", "erf", "minimum", "maximum"]
+    var names: List[String] = ["exp", "log", "sqrt", "sin", "cos", "tanh", "sigmoid", "softplus", "abs", "relu", "erf", "log1p", "expm1", "arctan",
+                               "arcsin", "tan", "minimum", "maximum"]
     return names^
 
 
 def function_codes() -> List[Int]:
     var codes: List[Int] = [_OPS_EXP, _OPS_LOG, _OPS_SQRT, _OPS_SIN, _OPS_COS, _OPS_TANH, _OPS_SIGMOID, _OPS_SOFTPLUS, _OPS_ABS, _OPS_RELU, _OPS_ERF,
-                            _OPS_MINIMUM, _OPS_MAXIMUM]
+                            OPS_LOG1P, OPS_EXPM1, OPS_ARCTAN, OPS_ARCSIN, OPS_TAN, _OPS_MINIMUM, _OPS_MAXIMUM]
     return codes^
 
 
@@ -342,8 +345,22 @@ struct Pool(Movable):
             var two = self.number(2.0)
             var twice = self.made(_OPS_MUL, two, k)
             return self.made(_OPS_DIV, da, twice)
+        if op == OPS_LOG1P or op == OPS_ARCTAN or op == OPS_ARCSIN:  # a' / (1 + a); a' / (1 + a a); a' / sqrt((1 - a) (1 + a)) (lane w1474)
+            var one = self.number(1.0)
+            var under = n.a if op == OPS_LOG1P else self.made(_OPS_MUL, n.a, n.a)
+            under = self.made(_OPS_ADD, one, under)
+            if op == OPS_ARCSIN:
+                var less = self.made(_OPS_SUB, one, n.a)
+                var more = self.made(_OPS_ADD, one, n.a)
+                var product = self.made(_OPS_MUL, less, more)
+                under = self.made(_OPS_SQRT, product, -1)
+            return self.made(_OPS_DIV, da, under)
         var slope: Int
-        if op == _OPS_EXP:
+        if op == OPS_EXPM1 or op == OPS_TAN:  # expm1 + 1; 1 + tan tan
+            var one = self.number(1.0)
+            var grown = k if op == OPS_EXPM1 else self.made(_OPS_MUL, k, k)
+            slope = self.made(_OPS_ADD, one, grown)
+        elif op == _OPS_EXP:
             slope = k
         elif op == _OPS_SIN:
             slope = self.made(_OPS_COS, n.a, -1)
@@ -612,6 +629,16 @@ def _of_one(op: Int, x: Float64) -> Float64:
         return x if x > 0.0 else 0.0
     if op == _OPS_ERF:
         return dv(sd_erf(dw(x)))
+    if op == OPS_LOG1P:  # (the five: a NaN outside the function's domain, which is no number)
+        return dv(sd_log1p(dw(x)))
+    if op == OPS_EXPM1:
+        return dv(uexpm1(dw(x)))
+    if op == OPS_ARCTAN:
+        return dv(uatan(dw(x)))
+    if op == OPS_ARCSIN:
+        return dv(uasin(dw(x)))
+    if op == OPS_TAN:
+        return dv(utan(dw(x)))
     if op != _OPS_TANH:
         return no_number()
     if abs(x) > 20.0:
@@ -645,7 +672,7 @@ def _sign_of(op: Int, a: Int, b: Int, same: Bool, power: Float64) -> Int:
         return 2 if abs(a) == 2 else 1
     if op == _OPS_SQRT or op == _OPS_RELU:
         return 2 if a == 2 else 1
-    if op == _OPS_TANH or op == _OPS_ERF:
+    if op == _OPS_TANH or op == _OPS_ERF or op == OPS_LOG1P or op == OPS_EXPM1 or op == OPS_ARCTAN or op == OPS_ARCSIN:
         return a
     if op == _OPS_POW:
         if a == 2 or power == 0.0:

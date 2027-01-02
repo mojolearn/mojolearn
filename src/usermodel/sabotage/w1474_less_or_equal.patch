@@ -1,0 +1,8 @@
+diff --git a/usermodel/elementary.mojo b/usermodel/elementary.mojo
+--- a/usermodel/elementary.mojo
++++ b/usermodel/elementary.mojo
+@@ -48,3 +48,3 @@
+         if op == UO_LT:
+-            holds = ult(x, y)
++            holds = ule(x, y)  # SABOTAGE w1474-less-or-equal
+         elif op == UO_LE:

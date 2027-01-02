@@ -1,0 +1,8 @@
+diff --git a/usermodel/elementary.mojo b/usermodel/elementary.mojo
+--- a/usermodel/elementary.mojo
++++ b/usermodel/elementary.mojo
+@@ -75,3 +75,3 @@
+         return uasin(x)
+-    return utan(x)
++    return x  # SABOTAGE w1474-tan-is-its-angle
+

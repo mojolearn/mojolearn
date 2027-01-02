@@ -64,7 +64,7 @@
     },
     {
       "name": "system_equations",
-      "doc": "Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. Example: system_equations(system, ['D(x) == v', 'm * D(v) == -k * x - c * v']).",
+      "doc": "Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, log1p, expm1, arctan, arcsin, tan, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. Example: system_equations(system, ['D(x) == v', 'm * D(v) == -k * x - c * v']).",
       "signature": ["system", "equations", "*", "device"],
       "entry": {"operation": 4}, "arrays": ["system"],
       "texts": [{"param": "equations", "address": 6, "length": {"int": 30}, "count": {"int": 31}}],

@@ -1,0 +1,8 @@
+diff --git a/usermodel/elementary.mojo b/usermodel/elementary.mojo
+--- a/usermodel/elementary.mojo
++++ b/usermodel/elementary.mojo
+@@ -89,3 +89,3 @@
+     if op == UO_ARCTAN:
+-        return udiv(one, uadd(one, umul(x, x)))
++        return udiv(one, uadd(one, x))  # SABOTAGE w1474-slope-unsquared
+     return udiv(one, usqrt(umul(usub(one, x), uadd(one, x))))

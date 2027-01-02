@@ -20,6 +20,13 @@ as [n]; the searches are listed at the end.
   second group that needs the special functions as primitives brings it to 3,423 (11.1 %). That is a start and not
   most of the cost: most tests are of searches, sorts, factorizations, fits, layers and refusals.
 
+**State (lane w1474, 2027-01-02; written, not compiled, not run).** Of lane 0: the runner (`src/composed/`, unit `composed`), the seven primitives
+(`src/usermodel/elementary.mojo`, codes 320 to 324 for the five functions, 68 and 69 for the choice and the comparison) and
+the three functions of `constants` of lane 1 exist. A program's text stands in its family's source, so an edit of it changes that family's library
+and not the library that runs it. The composition tests and the mark are lane w1473's. The sections below are the
+inventory as it was read before that, and are not rewritten: where they say that no function has a stored body, or that the seven are missing,
+this paragraph holds.
+
 ## 1. The primitives
 
 There are two evaluators of one record format (`autograd/program.mojo` `program_words`), and they do not give the same

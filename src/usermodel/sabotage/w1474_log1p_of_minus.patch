@@ -1,0 +1,8 @@
+diff --git a/usermodel/elementary.mojo b/usermodel/elementary.mojo
+--- a/usermodel/elementary.mojo
++++ b/usermodel/elementary.mojo
+@@ -68,3 +68,3 @@
+     if op == UO_LOG1P:
+-        return ulog1p(x)
++        return ulog1p(uneg(x))  # SABOTAGE w1474-log1p-of-minus
+     if op == UO_EXPM1:
