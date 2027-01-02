@@ -50,7 +50,7 @@
              {"method": "mul", "values": [{"key": "input", "ref": "$s1"}, {"key": "other", "ref": "$one"}], "as": "$seen1"},
              {"method": "mean", "values": [{"key": "input", "ref": "$seen1"}], "as": "$loss1"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss1"}]},
-             {"method": "grad", "values": [{"key": "h", "ref": "$t"}], "digest": true, "expect": {"values": [0.8924349], "atol": 5e-6}},
+             {"method": "grad", "values": [{"key": "h", "ref": "$t"}], "digest": true, "expect": [{"name": "array", "values": [0.8924349], "atol": 5e-6}]},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 6], "data": [1.0, 1.0, 2.0, 4.0, 5.0, 5.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$r"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, 1.0, 0.5]}], "as": "$carry"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [0.0, 0.0, 2.5]}], "as": "$press"},
@@ -61,7 +61,7 @@
              {"method": "mul", "values": [{"key": "input", "ref": "$c1"}, {"key": "other", "ref": "$third"}], "as": "$seen2"},
              {"method": "mean", "values": [{"key": "input", "ref": "$seen2"}], "as": "$loss2"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss2"}]},
-             {"method": "grad", "values": [{"key": "h", "ref": "$r"}], "digest": true, "expect": {"values": [0.0, 0.75, 0.25, 0.0, 0.0, 0.0], "atol": 5e-6}},
+             {"method": "grad", "values": [{"key": "h", "ref": "$r"}], "digest": true, "expect": [{"name": "array", "values": [0.0, 0.75, 0.25, 0.0, 0.0, 0.0], "atol": 5e-6}]},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$t3"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 8], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5]}], "as": "$slope"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 8], "data": [0.0, 0.0, 0.0, 24.0, 48.0, 96.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}], "as": "$inner"},
@@ -69,9 +69,9 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pde.finite_volume"}, {"key": "arguments", "kind": "str", "text": "{\"state0\": {\"@input\": 0}, \"dt\": 0.5, \"steps\": 1, \"length\": 8.0, \"method\": \"Euler\", \"reconstruction\": \"weno5\", \"boundary\": \"outflow\"}"}, {"key": "inputs", "ref": "$w0"}], "also": {"$w1": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$w1"}, {"key": "other", "ref": "$inner"}], "as": "$seen3"},
              {"method": "mean", "values": [{"key": "input", "ref": "$seen3"}], "as": "$loss3"},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$loss3"}], "digest": true, "expect": {"values": [34.5], "atol": 2e-4}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$loss3"}], "digest": true, "expect": [{"name": "array", "values": [34.5], "atol": 2e-4}]},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss3"}]},
-             {"method": "grad", "values": [{"key": "h", "ref": "$t3"}], "digest": true, "expect": {"values": [34.5], "atol": 5e-4}}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$t3"}], "digest": true, "expect": [{"name": "array", "values": [34.5], "atol": 5e-4}]}]},
 
   {"lane": "identity.s15.water-as-pde", "profile": "identity",
    "note": "One step of 1/8 of still water of the depths 1, 1, 4, 4 along x on a ring of 4 by 4 cells under the gravity 1, by pde.shallow_water and by finite_volume with that solver's choices ('rusanov', 'constant', 'Euler', a flat bed): the same numbers, to the bit. The tamper moves the depth.",
@@ -97,7 +97,7 @@
              {"method": "mul", "values": [{"key": "input", "ref": "$s1"}, {"key": "other", "ref": "$second"}], "as": "$seen"},
              {"method": "mean", "values": [{"key": "input", "ref": "$seen"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-             {"method": "grad", "values": [{"key": "h", "ref": "$f"}], "digest": true, "expect": {"values": [-0.4375], "atol": 2e-6}}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$f"}], "digest": true, "expect": [{"name": "array", "values": [-0.4375], "atol": 2e-6}]}]},
 
   {"lane": "identity.s15.sod-tube", "profile": "identity",
    "note": "Sod's shock tube on 32 cells to t = 1/5 in 32 steps with the functions' own choices ('hllc', 'van_leer', 'SSPRK2'): the density between the contact and the shock, the one between the rarefaction and the contact, and the whole momentum. The tamper moves the state.",
@@ -114,8 +114,8 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$am"}], "digest": true},
              {"method": "mul", "values": [{"key": "input", "ref": "$s"}, {"key": "other", "ref": "$thinned"}], "as": "$b"},
              {"method": "mean", "values": [{"key": "input", "ref": "$b"}], "as": "$bm"},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$bm"}], "digest": true, "expect": {"values": [0.42632], "atol": 0.026}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$bm"}], "digest": true, "expect": [{"name": "array", "values": [0.42632], "atol": 0.026}]},
              {"method": "mul", "values": [{"key": "input", "ref": "$s"}, {"key": "other", "ref": "$momentum"}], "as": "$c"},
              {"method": "mean", "values": [{"key": "input", "ref": "$c"}], "as": "$cm"},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$cm"}], "digest": true, "expect": {"values": [0.18], "atol": 1e-5}}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$cm"}], "digest": true, "expect": [{"name": "array", "values": [0.18], "atol": 1e-5}]}]}
  ]}
