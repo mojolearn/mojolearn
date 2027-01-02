@@ -1583,7 +1583,7 @@ mojolearn_common Mamba2State "Mamba2State"
 
 end Mamba2State
 
-/-- Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
+/-- Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close().
 
 Make it with `Mamba3State.new`. Methods: `setInputStates`. Fitted attributes: `theta`, `h`, `bufferQrot`, `bufferKrot`, `bufferV`, `bufferDt`, `bufferSig`, `bufferAdt`, `pendingK`, `pendingV`, `bufferedTokens`, `pending`. -/
 mojolearn_model Mamba3State
@@ -1667,7 +1667,7 @@ mojolearn_common Mamba3State "Mamba3State"
 
 end Mamba3State
 
-/-- KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
+/-- KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session copies them to the device once, when it opens, and back once a sync_state() and at close().
 
 Make it with `TransformerState.new`. Methods: `keys`, `values`. Fitted attributes: `kCache`, `vCache`, `batchSize`, `cachedTokens`, `maxTokens`, `nKvHeads`, `headDim`, `window`, `capacity`. -/
 mojolearn_model TransformerState

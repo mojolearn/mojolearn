@@ -1,7 +1,7 @@
 diff --git a/optimize/shooting_entry.mojo b/optimize/shooting_entry.mojo
 --- a/optimize/shooting_entry.mojo
 +++ b/optimize/shooting_entry.mojo
-@@ -589,2 +589,2 @@
+@@ -635,2 +635,2 @@
 -    var skip = 0 if q[unsafe_offset=_I_FIT_Y0] != 0 else 1
 +    var skip = 0  # SABOTAGE (s2-first-state-free)
-     var size = numbers + (d.K - skip) * n
+     var size = numbers + d.B * (d.K - skip) * n

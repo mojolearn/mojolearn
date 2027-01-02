@@ -3,14 +3,15 @@ function varargout = ilqr(varargin)
 %   [x, u, cost, iterations, status] = mojolearn.control.ilqr(dynamics, cost, x0, u_init, args, final_cost, u_lower, u_upper, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32). The state at the start, (n,), or (batch, n) for that many problems at once.
-%     u_init: an array (F32). The controls the search starts from, (horizon, m), or (batch, horizon, m): its shape is the horizon's. It must lead to a finite cost.
+%     u_init: an array (F32). The controls the search starts from, (horizon, m), or (batch, horizon, m): its shape is the horizon's. It must lead to a finite cost, with 'multiple_shooting' stage by stage.
 %     args: an array (F32), optional. Numbers for the programs' inputs after x and u, in their order: (k,) for every stage, or (times, k), a row a time, the last row held after its end: a reference to follow, or a plant that changes. Every problem of a batch has the same.
 %     u_lower: an array (F32), optional. The controls' lower bounds: one number, (m,), or (horizon, m), a row a stage. None: none.
 %     u_upper: an array (F32), optional. Their upper bounds, in the same forms.
+%     x_init: an array (F32), optional. With method 'multiple_shooting': the states the search starts from, (horizon + 1, n), or (batch, horizon + 1, n); the first one is x0 whatever its row holds. None: x0 at every stage.
 %     dynamics: The plant: a UserObjective whose program takes x (n values), u (m values) and args' numbers and answers the next state, n values. It may call functions of the library (estimator|None, default null).
 %     cost: The cost of a stage: a UserObjective whose program takes what the plant's takes and answers one value (estimator|None, default null).
 %     final_cost: The cost of the last state: a program of x and args' numbers that answers one value. None: the last state costs nothing (estimator|None, default null).
-%     method: 'ilqr' takes the plant as linear about the plan; 'ddp' its second derivatives too, which costs more an iteration and takes fewer near the solution. Both end at the same plan (str, default "ilqr").
+%     method: 'ilqr' takes the plant as linear about the plan; 'ddp' its second derivatives too, which costs more an iteration and takes fewer near the solution. 'multiple_shooting' takes the plant as 'ilqr' does and the states as unknowns beside the controls: it starts from states that need not follow from one another (x_init, or x0 at every stage), closes the gaps between the stages as it goes, and so serves a plant that runs away under the controls it starts from, where the others refuse u_init. All end at the same plan (str, default "ilqr").
 %     lqr_iter: The most iterations of a plan. mpc.pytorch's default is 10, which few nonlinear plants converge in (int, default 100).
 %     max_linesearch_iter: The step lengths tried an iteration, 64 at most. They are tried at once (int, default 20).
 %     eps: A plan has converged when a step changes no control by more than this part of the plan's size. For programs that call functions of the library, whose values are float32, not below 3e-5 (float, default 1e-07).

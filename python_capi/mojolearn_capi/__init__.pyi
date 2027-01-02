@@ -75,6 +75,7 @@ from . import mamba as mamba
 from . import manifold as manifold
 from . import manifoldopt as manifoldopt
 from . import mcrisk as mcrisk
+from . import mechanics as mechanics
 from . import medimg as medimg
 from . import metrics as metrics
 from . import mixedmodels as mixedmodels
@@ -1424,6 +1425,7 @@ __all__ = [
     'manifold',
     'manifoldopt',
     'mcrisk',
+    'mechanics',
     'median',
     'medimg',
     'metrics',

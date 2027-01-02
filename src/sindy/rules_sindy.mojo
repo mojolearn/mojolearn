@@ -9,6 +9,9 @@ derives them):
   fit_model            fit_model_vjp            the coefficients in x (through the features and through the derivative), x_dot and u
   predict_model        predict_model_vjp        the prediction in x, u and the coefficients
   score_model          score_model_vjp          the score in x, x_dot, u and the coefficients
+  refine_model         refine_model_vjp         the refined coefficients in x, at the solution of multiple shooting
+  integrate.universal_fit       universal_fit_vjp       the numbers a fit that reached a solution ends at, in y, sigma and a given y0
+  integrate.universal_predict   universal_predict_vjp   the solution in y0 and args, by the solver's own adjoint
   differentiate        differentiate(transpose=True): a derivative is linear in x (a trend filter's between two changes of its bends: samples=x)
 The backward keeps the tensors the call was given and, of a fit, the coefficients: a fit's rule makes the features and their normal matrix
 again and one factor a target, not the fit; of an ensemble the fits too, since it keeps no model's own coefficients.
@@ -44,6 +47,9 @@ comptime SINDY_SCORE_RULE = 22584
 comptime SINDY_SLOPE_RULE = 22585
 comptime SINDY_HELD_RULE = 22586
 comptime SINDY_SIMULATE_RULE = 22587
+comptime SINDY_REFINE_RULE = 22588
+comptime UNIVERSAL_FIT_RULE = 22589
+comptime UNIVERSAL_PREDICT_RULE = 22590
 comptime _FEATURES = "sindy.library_transform"
 comptime _REGRESSION = "sindy.sparse_regression"
 comptime _FIT = "sindy.fit_model"
@@ -52,6 +58,9 @@ comptime _SCORE = "sindy.score_model"
 comptime _SLOPE = "sindy.differentiate"
 comptime _HELD = "sindy.model_coefficients"
 comptime _SIMULATE = "sindy.simulate_model"
+comptime _REFINE = "sindy.refine_model"
+comptime _LEARN = "integrate.universal_fit"
+comptime _LEARNED = "integrate.universal_predict"
 comptime _NOT_FINITE = "the answer is not finite, and has no derivative there"
 comptime _STOPPED = "its derivative is the adjoint equations integrated backward in time, and that integration did not reach the time before: the model is unstable backward in time there; ask more times"
 #: integrate.solve_ivp's `y` among its answers
@@ -365,6 +374,13 @@ def sindy_simulate_rule(call: RuleCall, mut r: RuleBuild, arguments: String) rai
 struct SindyRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
+        # (a name of another family is asked how it begins, twice, and none of the ten names)
+        if name.startswith("integrate.universal_"):
+            if name == _LEARN:
+                return UNIVERSAL_FIT_RULE
+            return UNIVERSAL_PREDICT_RULE if name == _LEARNED else -1
+        if not name.startswith("sindy."):
+            return -1
         if name == _FEATURES:
             return SINDY_FEATURES_RULE
         if name == _REGRESSION:
@@ -379,11 +395,13 @@ struct SindyRules(RuleFamily):
             return SINDY_SLOPE_RULE
         if name == _HELD:
             return SINDY_HELD_RULE
-        return SINDY_SIMULATE_RULE if name == _SIMULATE else -1
+        if name == _SIMULATE:
+            return SINDY_SIMULATE_RULE
+        return SINDY_REFINE_RULE if name == _REFINE else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= SINDY_FEATURES_RULE and rule <= SINDY_SIMULATE_RULE
+        return rule >= SINDY_FEATURES_RULE and rule <= UNIVERSAL_PREDICT_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -405,6 +423,18 @@ struct SindyRules(RuleFamily):
             return String(". Its rule serves coef")
         if name == _SIMULATE:
             return String(". Its rule serves x0, coef and u, x0 and coef given as tensors, u as one or as numbers; t has no gradient")
+        if name == _REFINE:
+            return String(". Its rule serves the answer coef in x, x given as a tensor, where the fit converged; the coefficients it begins from, t and u "
+                          + "have no gradient")
+        if name == _LEARN:
+            return String(". Its rule serves the answer args in y, sigma and y0, y given as a tensor, of an ordinary equation's fit that ended at a solution: by "
+                          + "training='multiple_shooting' where it converged, by 'adjoint' where tol was given and ended it")
+        if name == _LEARNED:
+            return String(". Its rule serves y0 and args, y0 given as a tensor; t has no gradient")
+        if name == "integrate.universal_fit_vjp" or name == "integrate.universal_predict_vjp":
+            return String(". It is itself a gradient, and a second derivative is not offered")
+        if name.startswith("integrate.universal_"):
+            return String(". Its answer is an equation's or a program's words")
         if name.startswith("sindy.") and name.endswith("_vjp"):
             return String(". It is itself a gradient, and a second derivative is not offered")
         if name == "sindy.model_program":
@@ -427,6 +457,12 @@ struct SindyRules(RuleFamily):
         if rule == SINDY_SCORE_RULE:
             return sindy_product_rule(call, r, arguments, String("sindy.score_model_vjp"), [String("x"), String("x_dot"), String("u"), String("coef")],
                                       False)
+        if rule == SINDY_REFINE_RULE:
+            return sindy_product_rule(call, r, arguments, String("sindy.refine_model_vjp"), [String("x")], False)
+        if rule == UNIVERSAL_FIT_RULE:
+            return sindy_product_rule(call, r, arguments, String("integrate.universal_fit_vjp"), [String("y"), String("y0"), String("sigma")], False)
+        if rule == UNIVERSAL_PREDICT_RULE:
+            return sindy_product_rule(call, r, arguments, String("integrate.universal_predict_vjp"), [String("y0"), String("args")], False)
         if rule == SINDY_SLOPE_RULE:
             return sindy_slope_rule(call, r, arguments)
         if rule == SINDY_HELD_RULE:

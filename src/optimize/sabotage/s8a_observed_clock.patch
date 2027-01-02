@@ -1,0 +1,7 @@
+diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
+--- a/optimize/shooting_cells.mojo
++++ b/optimize/shooting_cells.mojo
+@@ -622,2 +622,2 @@
+-    clock[unsafe_offset=0] = _nd_add(block[unsafe_offset=0], block[unsafe_offset=times_at + at])
++    clock[unsafe_offset=0] = block[unsafe_offset=times_at + at]  # SABOTAGE (s8a-observed-clock)
+     um_load_three(plan, tape, clock, 1, states.unsafe_offset((g * sh(h, SH_TIMES) + at) * wide), wide, block.unsafe_offset(sh(h, SH_ARGS)))

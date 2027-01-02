@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -147,3 +147,3 @@
+         if b < 0:
+-            if x.op == EX_NUMBER:
++            if x.op < 0:  # SABOTAGE (s13a-function-not-folded)
+                 var value = _of_one(op, x.value)
