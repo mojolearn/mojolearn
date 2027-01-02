@@ -77,3 +77,10 @@ integrate.system_jac_sparsity
 kinetics.network_structure
 kinetics.network_program
 kinetics.simulate_network
+dmd.pod
+dmd.pod_project
+dmd.pod_reconstruct
+dmd.galerkin_operators
+dmd.operator_inference
+dmd.deim
+dmd.reduced_program
