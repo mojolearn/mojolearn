@@ -49,8 +49,14 @@ own call, its bits its lone MEMBER_OP_SCORE's. MEMBERS_FITTED says it is there; 
 (no state is changed by a score). Members that read the same rows share them, and one wait. WHO ASKS:
 model_selection/msel_search_run.mojo, for a wave's scores under scoring=None.
 
+THE PREDICTIONS (lane w1448): MEMBER_OP_PREDICT with the same flag and the same request, sent only to a kind whose
+capability answer says MEMBER_READS_PREDICT_MEMBERS: the predictions of several fitted members, each written into its
+member's own call's `dst` (host words, or a hand-off slot where the kind leaves a prediction in one), its bits its lone
+MEMBER_OP_PREDICT's. The statuses read as the scores'. WHO ASKS: model_selection/msel_search_run.mojo, for the predictions
+a wave's scorers read of regressors.
+
 A topic file: it imports the frozen file and no topic. State: none."""
-from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_SCORE, MemberCall, MemberMatrix, MemberRef, member_call
+from core.abi.abi_core import MEMBER_OP_FIT, MemberCall,MemberMatrix, MemberRef, member_call
 from core.device_route import DeviceRoute
 from core.member_dtypes import MEMBER_I64
 
@@ -105,12 +111,13 @@ def member_fit_members(member: MemberRef, route: DeviceRoute, first: Int, mut re
     _ = member_call(member, MEMBER_OP_FIT, carrier)
 
 
-def member_score_members(member: MemberRef, route: DeviceRoute, first: Int, mut request: MemberFitMembers) raises:
-    """THE SCORES, asked as `member_fit_members` asks the fits."""
+def member_ask_members(member: MemberRef, route: DeviceRoute, first: Int, operation: Int, mut request: MemberFitMembers) raises:
+    """THE SCORES (`operation` MEMBER_OP_SCORE) or THE PREDICTIONS (MEMBER_OP_PREDICT), asked as `member_fit_members` asks the
+    fits."""
     var carrier = MemberCall(route, first)
     carrier.flags = MEMBER_FIT_MEMBERS
     carrier.x = MemberMatrix(Int(MutPointer(to=request)), request.count, 1, MEMBER_I64)
-    _ = member_call(member, MEMBER_OP_SCORE, carrier)
+    _ = member_call(member, operation, carrier)
 
 
 @always_inline

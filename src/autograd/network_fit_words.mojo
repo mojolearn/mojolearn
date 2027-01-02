@@ -42,6 +42,9 @@ comptime N_GRAD = 12
 comptime N_COEFFICIENTS = 13
 comptime N_TRUNK = 14        # int64
 
+#: of network_init and pino_init, which take no `weights`, so the int of its dtype word is free: 1, the caller keeps the answers on the device,
+#: though it lent no array there (the schema's "device_answers", lane w1448)
+comptime I_KEEPS = 0
 comptime I_RESIDUAL = 150
 comptime I_ACTIVATION = 151  # 0 tanh, 1 sin, 2 silu
 comptime I_POINTS = 152
