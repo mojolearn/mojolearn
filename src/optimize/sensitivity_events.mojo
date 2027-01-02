@@ -110,12 +110,13 @@ struct ResetPlans(Movable):
 
 
 @always_inline
-def _touch[W: DType]() -> Scalar[W]:
-    """What counts as no slope: a part of the sum of its terms, in the word's own precision (optimize/hybrid_words.mojo HYBRID_TOUCH)."""
+def _moves[W: DType, //](speed: Scalar[W], size: Scalar[W]) -> Bool:
+    """Whether the event's value has a slope along the solution: more than a part of the sum of its terms, `size`, in the word's own precision
+    (optimize/hybrid_words.mojo HYBRID_TOUCH). False for a NaN. In float32 the plain product, which flushes nothing."""
     comptime if W == DType.uint64:
-        return onum[W, HYBRID_TOUCH_WIDE]()
+        return ugt(speed, om(onum[W, HYBRID_TOUCH_WIDE](), size))
     else:
-        return rebind[Scalar[W]](HYBRID_TOUCH)
+        return rebind[Float32](speed) > HYBRID_TOUCH * rebind[Float32](size)
 
 
 def _crosses[W: DType, //](plans: ResetPlans, rows: List[Scalar[W]], counts: List[Int], gates: Int, stride: Int, args_at: Int, numbers: Int,
@@ -127,7 +128,7 @@ def _crosses[W: DType, //](plans: ResetPlans, rows: List[Scalar[W]], counts: Lis
         for _ in range(counts[e]):  # driver-loop: over the events that happened
             var time = rows[r * stride]
             var speed = speeds[r * 2 * gates + 2 * e]
-            if not uisnan(time) and not ugt(speed, om(_touch[W](), speeds[r * 2 * gates + 2 * e + 1])):
+            if not uisnan(time) and not _moves(speed, speeds[r * 2 * gates + 2 * e + 1]):
                 raise Error("ValueError: " + where + ": event " + String(e) + " has no slope along the solution at the time " + _said(time)
                             + " (its value touches 0 there and does not cross it, to " + ("float64" if W == DType.uint64 else "float32")
                             + "'s precision): the time of such an event has no derivative, and neither has the solution behind its reset")

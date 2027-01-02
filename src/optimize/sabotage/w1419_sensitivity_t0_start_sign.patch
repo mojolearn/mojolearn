@@ -2,6 +2,6 @@
 +++ b/optimize/sensitivity_entry.mojo
 @@ -194,3 +194,3 @@
          for e in range(states * n):  # admission: the starts of the one column
--            tail[e] = os(oint[W](0), rate[e])
+-            tail[e] = _less(rate[e])
 +            tail[e] = rate[e]  # SABOTAGE w1419-sensitivity-t0-start-sign: the derivative in t0 starts at f, not at -f
      var start = List[Scalar[W]]()

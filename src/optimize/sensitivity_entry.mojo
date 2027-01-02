@@ -192,7 +192,7 @@ def _sensitivity[W: DType](asked: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: N
         # the derivative in t0 starts at -f(t0, y0): a solution that starts a moment later lacks that moment's step (one column: a number a value)
         var rate = _rates_at_start[W](record, a, states, n, numbers, lent, where)
         for e in range(states * n):  # admission: the starts of the one column
-            tail[e] = os(oint[W](0), rate[e])
+            tail[e] = _less(rate[e])
     var start = List[Scalar[W]]()
     if not y0_there:
         start.reserve(states * wide)
@@ -270,6 +270,15 @@ def _rates_at_start[W: DType](record: UmRecord, a: F5IntPtr, states: Int, n: Int
         for i in range(n):  # admission: y0
             rows.append(home[b * n + i] if len(home) > 0 else stepper_words[W](a[unsafe_offset=0])[unsafe_offset=b * n + i])
     return plan_at_rows[W](plan, rounded, rows, 1 + n, a[unsafe_offset=3], numbers, lent & IVP_LENT_ARGS != 0)
+
+
+@always_inline
+def _less[W: DType, //](x: Scalar[W]) -> Scalar[W]:
+    """0 - x, a start of the derivative in t0. In float32 the plain difference, which flushes nothing (pkpd/width_steps.mojo `os` would)."""
+    comptime if W == DType.uint64:
+        return os(oint[W](0), x)
+    else:
+        return rebind[Scalar[W]](Float32(0) - rebind[Float32](x))
 
 
 def _taken(mut fields: List[ResultArray], mut at: Int) raises -> ResultArray:
