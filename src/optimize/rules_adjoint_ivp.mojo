@@ -91,12 +91,12 @@ float64 tensors of the session answers a float64 tensor, and `ivp_adjoint_rule` 
 program is written in float64 by the kit (autograd/function_rule_kit.mojo `RuleProgram.wide`: each `p.narrow`, `p.join`,
 `p.add` is the wide operation's), the backward integration is integrate.solve_ivp with dtype='float64' over the program's
 adjoint form (whose numbers are the program's own float64 ones: usermodel/lower.mojo `_adjoint_record`), its arrays lent
-as the float64 arrays they are, and the gradients of y0 and args are float64 numbers (rounded once where the caller gave
-a float32 tensor). So the derivative holds the digits the tolerances ask for: with rtol = 1e-13 it agrees with the exact
+as the float64 arrays they are, and the gradients of y0, args, t_span and t_eval are float64 numbers (rounded once where
+the caller gave a float32 tensor; lane w1457: the times' gradients read the program's value at a time from
+sensitivity.evaluate, which runs a saved program in float64: `_value_at`). So the derivative holds the digits the tolerances ask for: with rtol = 1e-13 it agrees with the exact
 one to about 1e-12, where the float32 rule stops at 1e-6. The linear solves of an implicit method's backward integration
 are that integration's own, over the float64 word (optimize/ivp_body.mojo, pkpd/ode_bodies.mojo `OdeState[W]`): the rule
-writes none. NOT SERVED IN FLOAT64 YET, each refused in words (optimize/rules_implicit_ivp.mojo `_float64_rule`): the
-gradients of t_span and t_eval (the program's value is asked by a float32 question); events and resets; the discrete
+writes none. NOT SERVED IN FLOAT64 YET, each refused in words (optimize/rules_implicit_ivp.mojo `_float64_rule`): events and resets; the discrete
 adjoints; the form of one large state; states as the rows of y0.
 
 CARE: bound once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no
@@ -109,13 +109,10 @@ from optimize.rule_arguments import rule_numbers, rule_option as _option
 from optimize.rules_solvers import (
     _Asks, _answers, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
 )
-from optimize.rules_solvers import _refuse_always  # (lane w1456: what a float64 solve's rule does not serve yet)
 
 #: what a backward that fails says (`RuleBuild.failed`), before the function's own error
 comptime _STOPPED_WORDS = "its derivative is the continuous adjoint, the adjoint equations integrated backward in time between the answered times, and that backward integration did not reach the start of an interval (the adjoint of a strongly damped system grows backward, and the state is unstable there): use a method with a discrete adjoint ('RK45', 'RK23', 'DOP853' or 'Radau' with adjoint=None), or answer more times (t_eval), so that the state is taken up again more often"
 comptime _TOUCH_WORDS = "the event's value has no slope along the solution at one of its times (it touches 0 and does not cross it, to float32's precision), and the time of such an event has no derivative"
-#: lane w1456: what the rule of a float64 solve says of the gradients of its times (module note IN FLOAT64)
-comptime _FLOAT64_TIMES_WORDS = "this solution was integrated in float64, and its derivative in t_span and t_eval is not served in float64 yet (the gradients of y0 and args are): give t_span and t_eval as tensors that require no gradient"
 #: odeint's own defaults (optimize/ivp_fn_entry.mojo `odeint_run`), which are not solve_ivp's
 comptime _ODEINT_RTOL = ", \"rtol\": 1.1920928955078125e-05"
 comptime _ODEINT_ATOL = ", \"atol\": 1.49012e-08"
@@ -180,8 +177,7 @@ def _back_over(mut p: RuleProgram, members: String, plain: String, asks: _Asks, 
         var t_here = p.narrow(times, 0, i, 1)
         if sloped:
             var joined = _point(p, t_here, y_here, theta)
-            var asked = _ask_jacobian(p, plain, joined, -1)
-            var value = p.output(asked, asks.fun, [n])
+            var value = _value_at(p, plain, asks, joined, n)
             var weighed = p.mul(seed, value)
             var slope = p.sum(weighed, [0])
             slopes.append(slope)
@@ -206,12 +202,31 @@ def _point(mut p: RuleProgram, t: Int, y: Int, theta: Int) raises -> Int:
     return p.join(parts, 0)
 
 
+def _value_at(mut p: RuleProgram, plain: String, asks: _Asks, joined: Int, n: Int) raises -> Int:
+    """f at the point `joined` (`_point`'s vector), (n,): the value of the right-hand side's program there. A float32
+    program asks it by the first question (optimize.least_squares, `_ask_jacobian`), as it did. A FLOAT64 program (lane
+    w1457, lane w1456's task F1: the gradients of t_span and t_eval of a float64 solve) asks sensitivity.evaluate, which
+    runs a saved program in float64 at the rows it is given and answers float64 numbers: the point as its one row. (A
+    program that calls functions of the library is run there in float32, as that function says of itself.) One node a
+    time, program building, once per binding: as the question was."""
+    if p.wide:
+        var row = p.reshape(p.widened(joined), [1, p.dim(joined, 0)])
+        var members = String("\"func\": ") + plain + ", " + rule_mark(String("X"), 0)
+        var given: List[Int] = [row]
+        var answered: List[Int] = [1]  # (evaluate answers (N,) for a program of one value, (N, M) for one of M)
+        if n > 1:
+            answered.append(n)
+        var rates = p.call(String("sensitivity.evaluate"), given, members, answered)
+        return p.reshape(rates, [n])
+    var asked = _ask_jacobian(p, plain, joined, -1)
+    return p.output(asked, asks.fun, [n])
+
+
 def _start_pull(mut p: RuleProgram, plain: String, asks: _Asks, a: Int, t_first: Int, start: Int, theta: Int,
                 n: Int) raises -> Int:
     """-a(t0) . f(t0, y0), (1,): the gradient of t0 where every answered time stays where it is."""
     var joined = _point(p, t_first, start, theta)
-    var asked = _ask_jacobian(p, plain, joined, -1)
-    var value = p.output(asked, asks.fun, [n])
+    var value = _value_at(p, plain, asks, joined, n)
     var weighed = p.mul(a, value)
     var pressed = p.sum(weighed, [0])
     return p.scale(pressed, Float32(-1))
@@ -497,12 +512,8 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
     var g = r.gradient()
     var sloped = of_eval or of_span
     if call.wide:
-        # lane w1456: A FLOAT64 SOLVE (module note IN FLOAT64). Its times' gradients ask the program's value by a question
-        # that is float32's (optimize.least_squares): refused in words until that question is asked in float64; the
-        # backward integration is the forward's own function in float64
-        if sloped:
-            _refuse_always(r, String(_FLOAT64_TIMES_WORDS))
-            return True
+        # lane w1456: A FLOAT64 SOLVE (module note IN FLOAT64): the backward integration is the forward's own function in
+        # float64. (lane w1457: its times' gradients are served too: the program's value is asked in float64, `_value_at`)
         options += ", \"dtype\": \"float64\""
     var plain = _made(String(""), program)
     var carried = _carried(k, of_args)
