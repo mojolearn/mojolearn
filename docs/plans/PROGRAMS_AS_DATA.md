@@ -424,11 +424,13 @@ What sections 6 and 10 ask for is written: `tools/ops/program_compositions.py` (
 | 4. the machine code that runs the program is the code that was verified | a test follows only where it runs its program through the session, by the calls the composition tests make. A solver's evaluator is compiled into the solver's own unit, so a test that hands the program to a solver runs on every column |
 | 5. what else it calls is verified | each other function of the test has tests of its own that run on every column, and they are part of the evidence |
 
-**The tests: 125.**
+**The tests: 127, and 138 where the evaluator has log1p, expm1, arctan, arcsin and tan** (a Session has no method for these five, so no drawn program holds them: the
+programs that the library writes for equations do).
 
 | programs | each | tests |
 |---|---|---:|
-| 33 of one operation | as written | 33 |
+| 35 of one operation (the comparison and the choice among them) | as written | 35 |
+| of equations, where the tree has the five: one a function; 2 of 14 functions one in another, 16 operations deep, each of the five in both | as written; of the 2 also optimized, with the gradient, and in float64 by the point evaluator with the slope | 5 + 6 |
 | 6 small ones, one a class, whose gradient is worked out by hand | the gradient as written and optimized, in one test | 6 |
 | 12 for the session, 16 operations deep, six classes (elementwise, reductions, linear algebra, indexing, library functions, a solver), all 36 ordered pairs | as written twice; by default and optimized; its gradient, pushforward and pullback as written, and optimized | 48 |
 | 8 for the point evaluator, 16 deep, four classes, all 16 pairs | in float64 by a quadrature of one node; in float32 by a line search, which asks the value and the exact gradient | 16 |
@@ -457,7 +459,9 @@ repairs it: a constant is read as a kernel reads it, the product is then 0 where
 
 **The mark.** A function's row says `"composed": {"writer": [..], "classes": [..], "passes": [..]}`. `gen_function_schema.py` reads the operations out of the writers'
 sources, every branch of them, and refuses a mark that is not theirs; it refuses a list of writers that leaves out a file beside them which makes a record or puts another operation. Of a function that is
-handed no program of the caller's, a test that states a program with an operation the writers do not put is refused too. A mark by itself gives nothing. `gen_verify_table.py` decides each TEST of the function and writes `src/core/verify_inherited.tsv`: a
+handed no program of the caller's, a test that states a program with an operation the writers do not put is refused too. A function whose BODY is a stored program says
+`"composed": {"body": <the file>, "program": <the text's name>, "word": "f32" | "f64" | "f32+f64", "classes": [..]}`: the operations and the depth are read from that text, and the text must be the one the
+function's own entry asks the runner for, in that word. Its tests run on every column: the runner's kernel is a compilation of its own (the unit `composed`), which no composition test reaches. A mark by itself gives nothing. `gen_verify_table.py` decides each TEST of the function and writes `src/core/verify_inherited.tsv`: a
 test follows only where it states the program's words (`int_words`), so that the CPU column holds the function to that program, and where the operations,
 the pairs, the depth and the passes of that program lie in what the composition tests cover. Otherwise the row says `runs` and what is missing.
 

@@ -247,7 +247,9 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # rewrite such a program]}. Written by the function's author and CHECKED against those sources
                  # (tools/ops/program_compositions.py `check_mark`): one that is not what they say is refused. What follows from
                  # it is derived and nobody writes it: gen_verify_table.py decides test by test whether a GPU column's bits follow
-                 # from the composition tests (`inherited`). It tells the product nothing
+                 # from the composition tests (`inherited`). It tells the product nothing. OR THE FUNCTION'S BODY IS A STORED PROGRAM that
+                 # src/composed runs: {"body": the file under src/ that holds its text, "program": the text's name there, "word": "f32",
+                 # "f64" or "f32+f64", "classes": [..]}, each held to the text and to the function's entry (`check_body`)
                  "composed",
                  # lane w1453 (audit w1445, F1): "unseeded": "fixed": a call that gives none of the function's seeds and
                  # generators draws from a fixed number, where the params do not say so themselves (a seed whose default is
@@ -2264,10 +2266,12 @@ def check_composed(gen, f, where):
     if "composed" not in f:
         return
     try:
-        program_compositions.check_mark(REPO / "src", f["composed"])
+        program_compositions.check_mark(REPO / "src", f["composed"], f)
     except program_compositions.Refused as why:
         gen.problem(where, "composed: %s" % why)
-    if "int_words" not in [o.get("name") for o in f["outputs"] if isinstance(o, dict)]:
+    # (a function whose body is a stored program answers numbers)
+    stored = isinstance(f["composed"], dict) and "body" in f["composed"]
+    if not stored and "int_words" not in [o.get("name") for o in f["outputs"] if isinstance(o, dict)]:
         gen.problem(where, "composed: the function answers no int_words, a program's nodes")
 
 
