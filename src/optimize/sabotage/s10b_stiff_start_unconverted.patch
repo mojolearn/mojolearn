@@ -6,4 +6,4 @@ diff --git a/optimize/stiff_call.mojo b/optimize/stiff_call.mojo
 -    addresses[0] = y0.address
 +    addresses[0] = a[unsafe_offset=0]  # SABOTAGE s10b-stiff-start-unconverted
      addresses[3] = args.address
-     var ask = _asked[W](f5_ints(Int(addresses.unsafe_ptr())), q, f, where, False, 0)
+     var ask = _asked[W](f5_ints(Int(addresses.unsafe_ptr())), q, f, where, False, columns)

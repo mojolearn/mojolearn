@@ -32,6 +32,8 @@ comptime HYBRID_NOT_FINITE_TEXT = "A reset answered a value that is not finite."
 #: an event whose value moves along the solution by no more than this part of the sum of its terms only touches 0, to float32's precision: the square root
 #: of its spacing, as optimize/rules_solvers.mojo DEGENERATE, which the adjoint's guard compares with
 comptime HYBRID_TOUCH = Float32(3.4526698e-4)
+#: and to float64's, 2^-26 (optimize/rules_adjoint_ivp.mojo DEGENERATE_WIDE)
+comptime HYBRID_TOUCH_WIDE = 1.4901161193847656e-08
 
 
 @always_inline
