@@ -598,7 +598,7 @@ def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bo
     var inner = lsmr_defaults(ask.lsmr)
     var scale = List[Float32](length=size, fill=Float32(1))
     try:
-        problem.replays(LsqReplay(model))
+        problem.replays(LsqReplay[DType.float32](model))
         problem.open(ask.o.loss, ask.o.f_scale)
         var drive = LsqDrive(size, total, ask.o, start, x_there, scale, ask.bounds, ask.bounded, ask.lm, Float32(100), inner, ask.dogbox)
         if first and ask.bounded:

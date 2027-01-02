@@ -147,12 +147,12 @@ struct LsqProblem(Movable):
     var whole: Bool
     var products: Bool
     var reduced: Bool      # the model is a triangle
-    var model: LsqModel
+    var model: LsqModel[DType.float32]
     var pp: List[Float32]  # the point plan (usermodel/point.mojo); the whole form: the program's own
     var flags: Int
     var loss: Int
     var f_scale: Float32
-    var dev: LsqDevice     # the solve's device words (empty in a CPU library)
+    var dev: LsqDevice[DType.float32]  # the solve's device words (empty in a CPU library)
     var structure: List[Float32]  # lane w1354: jac_sparsity's words (empty: none)
     var terms: List[Float32]    # in a CPU library: `lsq_host_open`'s or `whole_host_open`'s words (empty otherwise)
     var scratch: List[Float32]
@@ -184,7 +184,7 @@ struct LsqProblem(Movable):
         factor of one made with WEIGHT_LOWER, points x points words (lane w1343), lie at device `w_at`."""
         self.w_lent = w_at
 
-    def replays(mut self, var program: LsqReplay):
+    def replays(mut self, var program: LsqReplay[DType.float32]):
         """Before `open`, of a problem made `replayed`: its program, which calls the library (lane w1255). Of a multiple-shooting fit whose
         rows are in blocks (lane S2a) the rows are the model as they are, never a matrix: products read them, and a method that factors
         does so by blocks (optimize/shooting_chain.mojo)."""
@@ -231,12 +231,12 @@ struct LsqProblem(Movable):
         self.whole = whole
         self.products = products
         self.reduced = reduced
-        self.model = LsqModel()
+        self.model = LsqModel[DType.float32]()
         self.pp = pp^
         self.flags = flags
         self.loss = LOSS_LINEAR
         self.f_scale = Float32(1)
-        self.dev = LsqDevice()
+        self.dev = LsqDevice[DType.float32]()
         self.dev.groups = Int(structure[0]) if len(structure) > 0 else 0
         self.structure = structure^
         self.terms = List[Float32]()
@@ -308,7 +308,7 @@ struct LsqProblem(Movable):
     # ---- the two things a solve asks of the data, for a point that lies in the solve's strip (lane w1328;
     # optimize/lsq_model.mojo `LsqWords`): enqueued, and nothing of them is read by the host
 
-    def cost_queue(mut self, src: LsqWords, first: Int) raises:
+    def cost_queue(mut self, src: LsqWords[DType.float32], first: Int) raises:
         """The cost's terms at the n unknowns of the strip from `first` on, summed down to the sum's last words, which
         stay where the stage that judges the trial reads them (`left`, `sums` / `tail`). A replayed program's replay
         waits (optimize/lsq_asked.mojo), behind everything queued before it; the rest is enqueued."""
@@ -339,7 +339,7 @@ struct LsqProblem(Movable):
             _ = sums^  # (the solve's own buffer, held to its end)
             _ = dx^    # a view: the strip outlives the next wait
 
-    def rows_queue(mut self, src: LsqWords, first: Int, scaled: Bool, standing: Bool = False) raises:
+    def rows_queue(mut self, src: LsqWords[DType.float32], first: Int, scaled: Bool, standing: Bool = False) raises:
         """[J | r] at the n unknowns of the strip from `first` on, in the solve's rows; `scaled`: r scaled for the loss
         as the model's is (else r itself: the answer's fun). `standing`: the last `cost_queue` was at this point's words, whose
         program values stand. Enqueued, but for a replayed program's pulls."""
@@ -351,7 +351,7 @@ struct LsqProblem(Movable):
             lsq_rows_enqueue(_ctx(), self.dev, dx, flags, self.loss, self.f_scale)
             _ = dx^  # a view: the strip outlives the next wait
 
-    def model_queue(mut self, src: LsqWords, first: Int, jac: Bool, keep: Bool, solve: Bool) raises:
+    def model_queue(mut self, src: LsqWords[DType.float32], first: Int, jac: Bool, keep: Bool, solve: Bool) raises:
         """The model at the n unknowns of the strip from `first` on (struct note), where THE LAST `cost_queue` WAS: at the start, or
         at the trial whose words were taken for x (lsq_drive_cells.mojo copies them). D where
         `LsqModel.diagonal` left it: the rows, their triangle, the gradient and the norms, with `jac` D from the norms and
@@ -415,7 +415,7 @@ struct LsqProblem(Movable):
     # waits ONCE for them, its solution and the strip's head; before, the rows, the solution and the gradient each
     # waited)
 
-    def answer_queue(mut self, src: LsqWords, first: Int) raises -> List[Float32]:
+    def answer_queue(mut self, src: LsqWords[DType.float32], first: Int) raises -> List[Float32]:
         """[J | r] (r itself: the answer's fun) at the strip's point from `first` on, and in a GPU library their copy
         home, points x (n + 1) words, queued behind them: the list answered holds them AFTER the caller's next wait
         (the one time the rows come home). In a CPU library they are `rows` already and the list is empty."""

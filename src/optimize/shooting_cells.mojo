@@ -36,6 +36,8 @@ from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
 from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_sqrt
 from optimize.lsq_cells import LSQ_HAS_W, LSQ_HAS_Y
 from optimize.lsq_whole import whole_residual_cell
+from optimize.width_vectors import wzero
+from pkpd.width_steps import WPtr, oa, om
 from usermodel.eval import um_forward, um_header, um_load_three, um_ref
 from usermodel.words import UH_OUT, UH_OUTN, UH_SLOTS
 
@@ -321,7 +323,7 @@ def shoot_row_cell(h: PI, states: PF, seen: PF, e: Int, slot: Int) -> Float32:
 
 
 @always_inline
-def shoot_row_along[SCALED: Bool](h: PI, rows: PF, u: PF, d: PF, e: Int) -> Float32:
+def shoot_row_along[W: DType, //, SCALED: Bool](h: PI, rows: WPtr[W], u: WPtr[W], d: WPtr[W], e: Int) -> Scalar[W]:
     """Row e of the Jacobian times u, or (SCALED) times d u by components: s_k's terms, then q's, then the one of s_(k+1), from +0."""
     var n = sh(h, SH_N)
     var columns = n + sh(h, SH_P)
@@ -329,7 +331,7 @@ def shoot_row_along[SCALED: Bool](h: PI, rows: PF, u: PF, d: PF, e: Int) -> Floa
     var i = 0
     var k = shoot_segment(h, e, i)
     var own = shoot_state(h, k, 0)
-    var acc = Float32(0)
+    var acc = wzero[W]()
     for slot in range(0 if own >= 0 else n, columns + (1 if e >= shoot_data(h) else 0)):  # the row's words
         var a = slot - n
         if slot < n:
@@ -338,8 +340,8 @@ def shoot_row_along[SCALED: Bool](h: PI, rows: PF, u: PF, d: PF, e: Int) -> Floa
             a = shoot_state(h, k + 1, i)
         var v = u[unsafe_offset=a]
         comptime if SCALED:
-            v = _nd_mul(d[unsafe_offset=a], v)
-        acc = _nd_add(acc, _nd_mul(row[unsafe_offset=slot], v))
+            v = om(d[unsafe_offset=a], v)
+        acc = oa(acc, om(row[unsafe_offset=slot], v))
     return acc
 
 
@@ -382,27 +384,27 @@ def shoot_column_place(h: PI, a: Int, t: Int, mut slot: Int) -> Int:
 
 
 @always_inline
-def shoot_column_along(h: PI, rows: PF, u: PF, stride: Int, a: Int) -> Float32:
+def shoot_column_along[W: DType, //](h: PI, rows: WPtr[W], u: WPtr[W], stride: Int, a: Int) -> Scalar[W]:
     """Column a of the Jacobian times the vector whose word e stands at u[e stride], in `shoot_column_place`'s order from +0."""
     var wide = shoot_row_words(h)
-    var acc = Float32(0)
+    var acc = wzero[W]()
     for t in range(shoot_column_count(h, a)):  # the column's rows
         var slot = 0
         var e = shoot_column_place(h, a, t, slot)
-        acc = _nd_add(acc, _nd_mul(rows[unsafe_offset=e * wide + slot], u[unsafe_offset=e * stride]))
+        acc = oa(acc, om(rows[unsafe_offset=e * wide + slot], u[unsafe_offset=e * stride]))
     return acc
 
 
 @always_inline
-def shoot_column_square(h: PI, rows: PF, a: Int) -> Float32:
+def shoot_column_square[W: DType, //](h: PI, rows: WPtr[W], a: Int) -> Scalar[W]:
     """Column a of the Jacobian times itself, in the same order."""
     var wide = shoot_row_words(h)
-    var acc = Float32(0)
+    var acc = wzero[W]()
     for t in range(shoot_column_count(h, a)):  # the column's rows
         var slot = 0
         var e = shoot_column_place(h, a, t, slot)
         var v = rows[unsafe_offset=e * wide + slot]
-        acc = _nd_add(acc, _nd_mul(v, v))
+        acc = oa(acc, om(v, v))
     return acc
 
 

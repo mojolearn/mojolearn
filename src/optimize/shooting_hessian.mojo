@@ -220,7 +220,7 @@ struct HessianSolve(Movable):
     """One solved system: x and hess x, a word an unknown, in the unknowns' order on this library's column. Held by the caller to its next wait, after
     which `bad` says whether the matrix was not positive definite."""
 
-    var chain: ChainFactor
+    var chain: ChainFactor[DType.float32]
     var held: List[DeviceBuffer[DType.float32]]  # x, hess x, and the caller's two as they were sent up or viewed
     var words: List[List[Float32]]               # x and hess x of a CPU library
     var told: List[DeviceBuffer[DType.int32]]
@@ -239,7 +239,7 @@ struct HessianSolve(Movable):
         var size = Int(model[].h[SH_X])
         var shape = shoot_chain(lsq_ints_at(Int(model[].h.unsafe_ptr())))
         var tied = ask.tied
-        self.chain = ChainFactor(shape, True, tied)
+        self.chain = ChainFactor[DType.float32](shape, True, tied)
         self.held = List[DeviceBuffer[DType.float32]]()
         self.words = List[List[Float32]]()
         self.told = List[DeviceBuffer[DType.int32]]()

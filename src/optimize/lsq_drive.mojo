@@ -171,7 +171,7 @@ struct LsqDrive(Movable):
 
     var n: Int
     var points: Int
-    var words: LsqWords
+    var words: LsqWords[DType.float32]
     var head: List[Float32]
 
     def __init__(out self, n: Int, points: Int, o: LsqSettings, x: List[Float32], x_there: Int,
@@ -207,7 +207,7 @@ struct LsqDrive(Movable):
         self.points = points
         self.head = List[Float32](length=DH_READ, fill=Float32(0))
         self.head[DH_STATUS] = Float32(-1)
-        self.words = LsqWords(n, words^)
+        self.words = LsqWords[DType.float32](n, words^)
         if x_there != 0:
             self.words.lend(dv_at(n, DV_X), x_there, n)
 

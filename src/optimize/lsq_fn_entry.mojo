@@ -620,7 +620,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var x_place = dv_at(n, DV_X)
     try:
         if asked.on:
-            problem.replays(LsqReplay(asked.path, where, n, m, 0, args^))
+            problem.replays(LsqReplay[DType.float32](asked.path, where, n, m, 0, args^))
         problem.open(o.loss, o.f_scale)
         var drive = LsqDrive(n, m, o, x, a[unsafe_offset=0] if x_there else 0, scale, bounds, bounded, lm, factor, inner,
                              dogbox)
@@ -987,7 +987,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var nfev = 0
     try:
         if asked.on:  # (data on the device is no word of `data`: `lsq_device_open` hands its address on)
-            problem.replays(LsqReplay(asked.path, where, n, m, 1, data^))
+            problem.replays(LsqReplay[DType.float32](asked.path, where, n, m, 1, data^))
         problem.open(o.loss, o.f_scale)
         var drive = LsqDrive(n, m, o, p, a[unsafe_offset=2] if p_there else 0, scale, bounds, bounded, lm, Float32(100),
                              lsmr_defaults(False), dogbox)

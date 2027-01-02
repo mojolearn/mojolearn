@@ -437,7 +437,7 @@ struct LsmrWords(Movable):
         self.head[BD_LIMIT] = Float32(ask.most)
         self.head[L.run] = Float32(1)
 
-    def solve(mut self, mut model: LsqModel, src: LsqWords, d_first: Int, c_first: Int, sign: Float32, ask: LsmrAsk,
+    def solve(mut self, mut model: LsqModel[DType.float32], src: LsqWords[DType.float32], d_first: Int, c_first: Int, sign: Float32, ask: LsmrAsk,
               x_first: Int) raises:
         """The least |[J diag(d); diag(c)] x - [sign r; 0]|, J and r the model's, d, c and x the n words of the solve's
         strip from `d_first`, `c_first` and `x_first` on: read and written where they lie (lane w1328: before, d and c went
@@ -491,7 +491,7 @@ struct LsmrWords(Movable):
             _ = x_to^
             _ = ws^
 
-    def _iterate_host(mut self, mut model: LsqModel, L: LmLayout, sign: Float32):
+    def _iterate_host(mut self, mut model: LsqModel[DType.float32], L: LmLayout, sign: Float32):
         """In a CPU library: the solve from the head, d and c in `words`, to its end."""
         var tri = model.tri
         var ws = _at(self.words)
@@ -513,7 +513,7 @@ struct LsmrWords(Movable):
         _ = len(self.words)
         _ = len(model.t)
 
-    def _iterate_device[BLOCKS: Bool = False](mut self, ctx: DeviceContext, mut model: LsqModel, L: LmLayout, sign: Float32,
+    def _iterate_device[BLOCKS: Bool = False](mut self, ctx: DeviceContext, mut model: LsqModel[DType.float32], L: LmLayout, sign: Float32,
                                               polled: Int, h_at: Int = 0) raises:
         """In a GPU library: the solve from the head, d and c the caller queued, to its end; every LM_POLL iterations the
         `polled` words from the state on come home into `head` (2: whether it runs, and its iterations). BLOCKS: rows in

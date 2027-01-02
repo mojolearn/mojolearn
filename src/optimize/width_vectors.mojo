@@ -8,6 +8,7 @@ The scalar operations are pkpd/width_steps.mojo's (`oa`, `os`, `om`, `oq`, `osqr
 words of binary64 are not compared as integers.
 
 `@always_inline` bodies of values: no launch, no allocation, no state; a second binary that compiles this file holds nothing."""
+from cholesky.trsm_cell import trsm_pivot, trsm_pivot_d64, trsm_term, trsm_term_d64
 from core.pinned_scalar import pk_is_nan
 from core.width_words import uabs, ueq, ugt, uisnan, ult, unan, unum
 from pkpd.width_steps import WPtr, oa, om
@@ -86,6 +87,24 @@ def wisnan[W: DType](x: Scalar[W]) -> Bool:
         return uisnan(x)
     else:
         return pk_is_nan(rebind[Float32](x))
+
+
+@always_inline
+def wterm[W: DType](l: Scalar[W], x: Scalar[W], acc: Scalar[W]) -> Scalar[W]:
+    """acc - l x in one rounding, a substitution's step (cholesky/trsm_cell.mojo's cell of the word)."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](trsm_term_d64(rebind[UInt64](l), rebind[UInt64](x), rebind[UInt64](acc)))
+    else:
+        return rebind[Scalar[W]](trsm_term(rebind[Float32](l), rebind[Float32](x), rebind[Float32](acc)))
+
+
+@always_inline
+def wpivot[W: DType](acc: Scalar[W], d: Scalar[W]) -> Scalar[W]:
+    """acc / d, a substitution's pivot."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](trsm_pivot_d64(rebind[UInt64](acc), rebind[UInt64](d)))
+    else:
+        return rebind[Scalar[W]](trsm_pivot(rebind[Float32](acc), rebind[Float32](d)))
 
 
 # ---------------------------------------------------------------- vectors
