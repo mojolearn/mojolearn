@@ -23,8 +23,8 @@ THE PINNED DECISIONS:
      sparse.linalg's lgmres would end there and start again, and one cycle is all there is here.
   U3 unit_lsmr solves for a b whose squares would leave float32 times a power of two (spectral/krylov_cells.mojo THE RANGE OF
      A RIGHT SIDE), since its x is an answer of optimize.lsq_linear's. The others answer x = 0 for one: they are the steps of
-     optimize.root's Newton-Krylov, whose own test of a step is the square of the same norm, and a step of 0 ends it with
-     success False. The scaling stands here and not in a launch before: the solve's second right side is a residual made in the
+     optimize.root's Newton-Krylov, which squares the same numbers itself; a step of 0 ends its unit, and the entry solves such a
+     start again on F times a power of two (optimize/root_fn_entry.mojo `_run_krylov`). unit_lsmr's scaling stands here and not in a launch before: the solve's second right side is a residual made in the
      middle of the one kernel, and trust-region's constants (a tenth, 1 beside a bound) are of x's own size, so b and the bounds
      can not be scaled from outside. Inside the range a solve pays two comparisons, on one thread; no A/B is recorded of it.
 No launch, no allocation, no state; the scratch is the caller's."""
