@@ -9,7 +9,7 @@ constants only, no import: the route row names the table without compiling the s
 
 comptime NETWORK_ABI = "mojolearn.neuralops.network.v1"
 #: one more than the last of NETWORK_OP_* and NETWORK_OP_PINO_*, which begin at 1
-comptime NETWORK_OPERATION_COUNT = 9
+comptime NETWORK_OPERATION_COUNT = 11
 comptime NETWORK_OP_INIT = 1
 comptime NETWORK_OP_FIT = 2
 comptime NETWORK_OP_EVALUATE = 3
@@ -19,6 +19,9 @@ comptime NETWORK_OP_PINO_INIT = 5
 comptime NETWORK_OP_PINO_FIT = 6
 comptime NETWORK_OP_PINO_EVALUATE = 7
 comptime NETWORK_OP_PINO_BACKWARD = 8
+# (lane w1446: a fit's gradient, autograd/program_fit_back.mojo: the fit's request with N_GRAD, the gradient in the last weights)
+comptime NETWORK_OP_FIT_BACKWARD = 9
+comptime NETWORK_OP_PINO_FIT_BACKWARD = 10
 comptime NETWORK_ADDRESSES = 15
 comptime NETWORK_INTS = 170
 comptime NETWORK_FLOATS = 6

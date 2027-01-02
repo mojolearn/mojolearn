@@ -68,6 +68,7 @@ from autograd.rankn_fold_ops import OP_RN_MAX_VJP
 from autograd.rankn_layout import rankn_concat, rankn_flip, rankn_narrow
 from autograd.rankn_layout_ops import RN_CONCAT, RN_FLIP, RN_NARROW
 from autograd.rules_conv2d import RN_AVGPOOL2D, RN_CONV2D, RN_MAXPOOL2D
+from autograd.session_ops_extra_rules import SOX_LSE_TAG  # lane w1446: logsumexp's node (a leaf of rules: tape and operations)
 from autograd.tape import Tape, Tensor, _fill
 
 #: what a shape made here is called in a refusal of its dimensions
@@ -83,7 +84,8 @@ def rankn_recorded(op: Int) -> Bool:
     if tag > RN_TAG_BINARY and tag <= RN_TAG_BINARY + DIVIDE:
         return True
     return (tag == RN_TAG_SUM or tag == RN_TAG_MEAN or tag == RN_TAG_MAX or tag == RN_BMM or tag == RN_CONCAT
-            or tag == RN_NARROW or tag == RN_FLIP or tag == RN_CONV2D or tag == RN_MAXPOOL2D or tag == RN_AVGPOOL2D)
+            or tag == RN_NARROW or tag == RN_FLIP or tag == RN_CONV2D or tag == RN_MAXPOOL2D or tag == RN_AVGPOOL2D
+            or tag == SOX_LSE_TAG)
 
 
 def _filled[E: Exec](mut tape: Tape, mut ex: E, shape: ShapeN, value: Float32) raises -> Tensor:
@@ -582,6 +584,28 @@ def _pool_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor,
     return _conv_dx(tape, ex, r4, picks, sx, channels, n.saved.i2, n.saved.i3, n.saved.i6, n.saved.i7, 1, 1)
 
 
+# ---------------------------------------------------------------- logsumexp
+def _lse_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor) raises -> Tensor:
+    """logsumexp's VJP as recorded operations (lane w1446; audit w1430's T9, lane w1439's K7): the node's operand is x with
+    the axis last (autograd/session_ops_extra.mojo `sox_logsumexp`: `moved`), rows x cols; y, the node's own value, and the
+    upstream are rows x 1. d x = upstream * exp(x - y), the first-order kernel's softmax of the row written with y: a
+    subtraction and a product that broadcast along the columns, and exp. y is the node itself, so a backward through
+    this answer passes its first-order rule again: the second derivative of logsumexp, softmax's own slope."""
+    var n = tape._nodes[i]
+    var parent = tape._parents[n.start]
+    var sx = tape._shapes[parent]
+    var wide: List[Int] = [n.saved.i0, n.saved.i1]
+    var tall: List[Int] = [n.saved.i0, 1]
+    var rows_cols = rn_shape(wide, _WHAT)
+    var rows_one = rn_shape(tall, _WHAT)
+    var x = rn_as_shape(tape, ex, tape._handle(parent), rows_cols)
+    var y = rn_as_shape(tape, ex, tape._handle(i), rows_one)
+    var g = rn_as_shape(tape, ex, upstream, rows_one)
+    var weights = tape.exp(ex, rankn_binary(tape, ex, x, y, SUBTRACT))
+    var term = rankn_binary(tape, ex, g, weights, MULTIPLY)
+    return rn_as_shape(tape, ex, term, sx)
+
+
 # ---------------------------------------------------------------- entry
 def lower_rankn_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor, edge: Int) raises -> Tensor:
     """The VJP of the rank-N custom node i into its input `edge` for the upstream gradient `upstream`, as recorded
@@ -608,4 +632,6 @@ def lower_rankn_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor
         return _conv_recorded(tape, ex, i, upstream, edge)
     if tag == RN_MAXPOOL2D or tag == RN_AVGPOOL2D:
         return _pool_recorded(tape, ex, i, upstream, tag == RN_MAXPOOL2D)
+    if tag == SOX_LSE_TAG:
+        return _lse_recorded(tape, ex, i, upstream)
     raise Error("autograd: internal: create_graph has no recorded form for the rank-N tag " + String(tag))

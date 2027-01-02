@@ -35,6 +35,8 @@ neuralops.pino_init
 neuralops.pino_fit
 neuralops.pino_evaluate
 neuralops.pino_evaluate_backward
+neuralops.network_fit_backward
+neuralops.pino_fit_backward
 mechanics.solve_hamiltonian
 mechanics.solve_hamiltonian_vjp
 mechanics.hamiltonian_nn_init

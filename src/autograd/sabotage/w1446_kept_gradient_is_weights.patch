@@ -1,0 +1,13 @@
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -1779,8 +1779,8 @@
+                                 raise Error("ValueError: Program.fit: the gradient of a fit is taken where its trained "
+                                             + "tensors have been stepped equally often by this optimizer; one of them was "
+                                             + "stepped alone before")
+-                            keep[].put(s.ex, j, params[j], s.tape.gradient(s.tensor(phs[j])), s.opt_states[kept_state].s1,
+-                                       s.opt_states[kept_state].s2)
++                            keep[].put(s.ex, j, params[j], params[j], s.opt_states[kept_state].s1,  # SABOTAGE w1446-kept-gradient-is-weights
++                                       s.opt_states[kept_state].s2)
+                         if kept_t >= 0:
+                             keep[].stepped(kept_t, lr, epoch, start, count)
+                 comptime if scaled:
