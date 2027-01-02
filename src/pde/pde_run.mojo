@@ -242,9 +242,9 @@ def pde_shallow_water_plan(shape: List[Int], adaptive: Bool, dt: Float64, cfl: F
 
 
 def pde_spectral_plan(op: Int, shape: List[Int], length: List[Float64], diffusivity: Float64,
-                      t: Float64) -> PdeRequest:
+                      t: Float64, wide: Bool = False) -> PdeRequest:
     """spectral_poisson (`diffusivity`, `t` unused) or spectral_heat."""
-    var r = PdeRequest(op, shape)
+    var r = PdeRequest(op, shape, wide)
     if op == PDE_OP_HEAT_SPECTRAL:
         pde_request_heat_spectral(r, length, diffusivity, t)
     else:
@@ -252,8 +252,8 @@ def pde_spectral_plan(op: Int, shape: List[Int], length: List[Float64], diffusiv
     return r^
 
 
-def pde_burgers_plan(shape: List[Int], steps: Int, length: Float64, viscosity: Float64, dt: Float64) -> PdeRequest:
-    var r = PdeRequest(PDE_OP_BURGERS_SPECTRAL, shape)
+def pde_burgers_plan(shape: List[Int], steps: Int, length: Float64, viscosity: Float64, dt: Float64, wide: Bool = False) -> PdeRequest:
+    var r = PdeRequest(PDE_OP_BURGERS_SPECTRAL, shape, wide)
     r.steps = steps
     pde_request_burgers(r, length, viscosity, dt)
     return r^

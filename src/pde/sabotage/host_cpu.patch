@@ -1,9 +1,11 @@
 diff --git a/pde/host/pde_host.mojo b/pde/host/pde_host.mojo
 --- a/pde/host/pde_host.mojo
 +++ b/pde/host/pde_host.mojo
-@@ -583,3 +583,5 @@ def pde_run_host(r: PdeRequest) raises:
-         _host_burgers(r)
+@@ -810,5 +810,7 @@
+             _host_solve[DType.uint64](r)
+         else:
+             _host_solve[DType.float32](r)
++        var o = _ptr(r.out0)  # SABOTAGE pde-cpu (lane nf-pde): the first output word negated on the host column
++        o[unsafe_offset=0] = -o[unsafe_offset=0]
      else:
          raise Error("RuntimeError: pde: unknown operation " + String(r.op))
-+    var o = _ptr(r.out0)  # SABOTAGE pde-cpu (lane nf-pde): the first output word negated on the host column
-+    o[unsafe_offset=0] = -o[unsafe_offset=0]

@@ -14,13 +14,12 @@ The spectral solvers call the FFT family's host pass (x_fft/host/fft_host.mojo `
 kept in that family's process store (a SharedSlot found by name, with its layout word), so this binary and the FFT
 family's share one store safely.
 
-THE WORD W of a call (lane S10b; pde/pde_plan.mojo A FLOAT64 CALL): the stepping solvers are over it, chosen once (`pde_run_host`); the
-spectral solvers are float32's.
+THE WORD W of a call (lanes S10b, S10c; pde/pde_plan.mojo A FLOAT64 CALL): every solver is over it, chosen once (`pde_run_host`).
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.width_words import unum
-from x_fft.fft_plan import FftPass
+from x_fft.fft_plan import FftPassOf, fft_one_over
 from x_fft.host.fft_host import fft_host_pass
 from pde.pde_body import (
     PdePtr, PdeWords, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_BC_DIRICHLET, pde_tree_combine, pde_dot_term, pde_weight,
@@ -639,41 +638,37 @@ def _host_shallow_water[W: DType](r: PdeRequest) raises:
 # ---------------------------------------------------------------- the spectral solvers
 
 
-def _host_passes(mut a: PdePtr, mut b: PdePtr, dims: List[Int], inverse: Bool) raises:
+def _host_passes[W: DType, //](mut a: PdeWords[W], mut b: PdeWords[W], dims: List[Int], inverse: Bool) raises:
     """The complex transform of every axis of the grid, in axis order: a -> b -> a ..; on return `a` holds the
     result (the two names are swapped after every pass). The inverse scales each axis by 1 / n (numpy's
     "backward" norm, the scale word made by the FFT family's rule)."""
     for ax in range(len(dims)):  # driver-loop: over the grid's axes
         var nlen = dims[ax]
-        var scale = Float32(1)
-        var scaled = False
-        if inverse and nlen > 1:
-            scale = Float32(Float64(1) / Float64(nlen))
-            scaled = True
-        fft_host_pass(a, False, dims, FftPass(ax, nlen, nlen, inverse, False, scale, scaled), False, False, False, b)
+        var scaled = inverse and nlen > 1
+        fft_host_pass(a, False, dims, FftPassOf[W](ax, nlen, nlen, inverse, False, fft_one_over[W](nlen if scaled else 1), scaled), False, False,
+                      False, b)
         var t = a
         a = b
         b = t
 
 
-def _host_spectral(r: PdeRequest) raises:
-    comptime W = DType.float32
+def _host_spectral[W: DType](r: PdeRequest) raises:
     var n = r.size()
     var n0 = r.n0
     var n1 = r.n1
     var n2 = r.n2
     var first = r.first()
     var dims = r.dims()
-    var k0 = r.coef[PC_KF0]
-    var k1 = r.coef[PC_KF0 + 1]
-    var k2 = r.coef[PC_KF0 + 2]
-    var dtt = r.coef[PC_DT_TOTAL]
+    var k0 = r.number[W](PC_KF0)
+    var k1 = r.number[W](PC_KF0 + 1)
+    var k2 = r.number[W](PC_KF0 + 2)
+    var dtt = r.number[W](PC_DT_TOTAL)
     var op = r.op
     var zl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
     var wl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
     var z = _list_ptr(zl)
     var w = _list_ptr(wl)
-    var src = _ptr(r.in0)
+    var src = _ptr[W](r.in0)
     var chunks = pde_chunks(n)
 
     def gather(c: Int) {imm src, imm z, imm n}:
@@ -700,7 +695,7 @@ def _host_spectral(r: PdeRequest) raises:
 
         host_parallelize(heat, chunks, 64 * n)
     _host_passes(z, w, dims, True)
-    var y_out = _ptr(r.out0)
+    var y_out = _ptr[W](r.out0)
     var zr = z
 
     def take(c: Int) {imm zr, imm y_out, imm n}:
@@ -713,15 +708,14 @@ def _host_spectral(r: PdeRequest) raises:
     _ = len(wl)
 
 
-def _host_burgers(r: PdeRequest) raises:
+def _host_burgers[W: DType](r: PdeRequest) raises:
     """The pseudo-spectral Burgers solver on the 1-D periodic grid of n points: z = the dealiased spectrum of u0;
     per step y = IFFT(z), q = FFT(y^2), z <- the implicit-explicit update (pde_burgers_point); u = Re IFFT(z)."""
-    comptime W = DType.float32
     var n = r.size()
     var dims = r.dims()
-    var kf = r.coef[PC_KF0 + 2]
-    var half_dt = r.coef[PC_HALF_DT]
-    var nu_dt = r.coef[PC_NU_DT]
+    var kf = r.number[W](PC_KF0 + 2)
+    var half_dt = r.number[W](PC_HALF_DT)
+    var nu_dt = r.number[W](PC_NU_DT)
     var zl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
     var wl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
     var yl = List[Scalar[W]](length=2 * n, fill=unum[W, 0.0]())
@@ -730,7 +724,7 @@ def _host_burgers(r: PdeRequest) raises:
     var w = _list_ptr(wl)
     var y = _list_ptr(yl)
     var q = _list_ptr(ql)
-    var src = _ptr(r.in0)
+    var src = _ptr[W](r.in0)
     var chunks = pde_chunks(n)
 
     def gather(c: Int) {imm src, imm y, imm n}:
@@ -739,8 +733,9 @@ def _host_burgers(r: PdeRequest) raises:
             pde_real_to_complex_point(src, y, i)
 
     host_parallelize(gather, chunks, 4 * n)
+    var fwd_pass = FftPassOf[W](0, n, n, False, False, fft_one_over[W](1), False)
     # one axis: one pass, y -> z
-    fft_host_pass(y, False, dims, FftPass(0, n, n, False, False, Float32(1), False), False, False, False, z)
+    fft_host_pass(y, False, dims, fwd_pass, False, False, False, z)
     var z0 = z
 
     def dealias(c: Int) {imm z0, imm n}:
@@ -749,10 +744,7 @@ def _host_burgers(r: PdeRequest) raises:
             pde_dealias_point(z0, i, n)
 
     host_parallelize(dealias, chunks, 8 * n)
-    var inv_scale = Float32(Float64(1) / Float64(n))
-    var inv_scaled = n > 1
-    var inv_pass = FftPass(0, n, n, True, False, inv_scale if inv_scaled else Float32(1), inv_scaled)
-    var fwd_pass = FftPass(0, n, n, False, False, Float32(1), False)
+    var inv_pass = FftPassOf[W](0, n, n, True, False, fft_one_over[W](n), n > 1)
     for _ in range(r.steps):  # driver-loop: over the time steps
         fft_host_pass(z, False, dims, inv_pass, False, False, False, y)
 
@@ -771,7 +763,7 @@ def _host_burgers(r: PdeRequest) raises:
 
         host_parallelize(update, chunks, 64 * n)
     fft_host_pass(z, False, dims, inv_pass, False, False, False, y)
-    var y_out = _ptr(r.out0)
+    var y_out = _ptr[W](r.out0)
 
     def take(c: Int) {imm y, imm y_out, imm n}:
         var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
@@ -785,8 +777,8 @@ def _host_burgers(r: PdeRequest) raises:
     _ = len(ql)
 
 
-def _host_steps[W: DType](r: PdeRequest) raises:
-    """The stepping solvers in the call's word."""
+def _host_solve[W: DType](r: PdeRequest) raises:
+    """The solvers in the call's word."""
     var varied = r.coefficient != 0  # (the one compare a constant coefficient pays)
     if r.op == PDE_OP_HEAT:
         if varied:
@@ -803,20 +795,20 @@ def _host_steps[W: DType](r: PdeRequest) raises:
             _host_wave[True, W](r)
         else:
             _host_wave[False, W](r)
-    else:
+    elif r.op == PDE_OP_SHALLOW_WATER:
         _host_shallow_water[W](r)
+    elif r.op == PDE_OP_BURGERS_SPECTRAL:
+        _host_burgers[W](r)
+    else:
+        _host_spectral[W](r)
 
 
 def pde_run_host(r: PdeRequest) raises:
     """RUN on the host column: the request's operation, into the door's output words."""
-    if r.op >= PDE_OP_HEAT and r.op <= PDE_OP_SHALLOW_WATER:
+    if r.op >= PDE_OP_HEAT and r.op <= PDE_OP_BURGERS_SPECTRAL:
         if r.wide:
-            _host_steps[DType.uint64](r)
+            _host_solve[DType.uint64](r)
         else:
-            _host_steps[DType.float32](r)
-    elif r.op == PDE_OP_POISSON_SPECTRAL or r.op == PDE_OP_HEAT_SPECTRAL:
-        _host_spectral(r)
-    elif r.op == PDE_OP_BURGERS_SPECTRAL:
-        _host_burgers(r)
+            _host_solve[DType.float32](r)
     else:
         raise Error("RuntimeError: pde: unknown operation " + String(r.op))

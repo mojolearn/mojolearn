@@ -25,8 +25,8 @@ made per context, so an fft and a spectral solve of one length share a table.
 The FFT passes keep their work buffers in `hold` until a synchronize; the Burgers loop drains it every
 PDE_HOLD_STEPS steps so the held memory stays bounded.
 
-THE WORD W of a call (lane S10b; pde/pde_plan.mojo A FLOAT64 CALL): every kernel, buffer and answer of the stepping solvers is over it,
-chosen once (`pde_run_device`); the spectral solvers' are float32's.
+THE WORD W of a call (lanes S10b, S10c; pde/pde_plan.mojo A FLOAT64 CALL): every kernel, buffer and answer of the solvers is over it,
+chosen once (`pde_run_device`).
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -41,7 +41,7 @@ from core.session_queue import FFT_CTX_SLOT
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from core.launch_log import activity_downloaded
 from core.width_words import unum
-from x_fft.fft_plan import FftPass
+from x_fft.fft_plan import FftPassOf, fft_one_over
 from x_fft.device.fft_device import fft_device_pass
 from pde.pde_body import (
     PdePtr, PdeWords, PDE_RB, PDE_RED_SUM, PDE_RED_MAX, PDE_TERM_VALUE, PDE_TERM_SQ, PDE_TERM_DOT, PDE_TERM_SPEED,
@@ -234,51 +234,51 @@ def pde_sw_scalar_kernel[W: DType](s: PdeWords[W], adaptive: Int32, cfl: Scalar[
     pde_sw_step_scalars(s, adaptive != 0, cfl, dmin, dx, dy)
 
 
-def pde_r2c_kernel(src: PdePtr, dst: PdePtr,total: Int32):
+def pde_r2c_kernel[W: DType](src: PdeWords[W], dst: PdeWords[W], total: Int32):
     var i = _gid()
     if i >= Int(total):
         return
     pde_real_to_complex_point(src, dst, i)
 
 
-def pde_c2r_kernel(src: PdePtr, dst: PdePtr,total: Int32):
+def pde_c2r_kernel[W: DType](src: PdeWords[W], dst: PdeWords[W], total: Int32):
     var i = _gid()
     if i >= Int(total):
         return
     pde_complex_real_point(src, dst, i)
 
 
-def pde_square_kernel(src: PdePtr, dst: PdePtr,total: Int32):
+def pde_square_kernel[W: DType](src: PdeWords[W], dst: PdeWords[W], total: Int32):
     var i = _gid()
     if i >= Int(total):
         return
     pde_square_point(src, dst, i)
 
 
-def pde_poisson_kernel(z: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32, k0: Float32,
-                       k1: Float32, k2: Float32):
+def pde_poisson_kernel[W: DType](z: PdeWords[W], total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32, k0: Scalar[W],
+                       k1: Scalar[W], k2: Scalar[W]):
     var i = _gid()
     if i >= Int(total):
         return
     pde_poisson_point(z, i, Int(n0), Int(n1), Int(n2), Int(first), k0, k1, k2)
 
 
-def pde_heat_spectral_kernel(z: PdePtr, total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32, k0: Float32,
-                             k1: Float32, k2: Float32, dt_total: Float32):
+def pde_heat_spectral_kernel[W: DType](z: PdeWords[W], total: Int32, n0: Int32, n1: Int32, n2: Int32, first: Int32, k0: Scalar[W],
+                             k1: Scalar[W], k2: Scalar[W], dt_total: Scalar[W]):
     var i = _gid()
     if i >= Int(total):
         return
     pde_heat_spectral_point(z, i, Int(n0), Int(n1), Int(n2), Int(first), k0, k1, k2, dt_total)
 
 
-def pde_dealias_kernel(z: PdePtr,total: Int32):
+def pde_dealias_kernel[W: DType](z: PdeWords[W], total: Int32):
     var i = _gid()
     if i >= Int(total):
         return
     pde_dealias_point(z, i, Int(total))
 
 
-def pde_burgers_kernel(z: PdePtr, q: PdePtr, total: Int32, kf: Float32, half_dt: Float32, nu_dt: Float32):
+def pde_burgers_kernel[W: DType](z: PdeWords[W], q: PdeWords[W], total: Int32, kf: Scalar[W], half_dt: Scalar[W], nu_dt: Scalar[W]):
     var i = _gid()
     if i >= Int(total):
         return
@@ -469,17 +469,17 @@ def _answer[W: DType, //](ctx: DeviceContext, r: PdeRequest, mut buf: DeviceBuff
         _download(ctx, buf, n, addr)
 
 
-def _real_answer(ctx: DeviceContext, r: PdeRequest, z: PdePtr, mut source: DeviceBuffer[DType.float32], n: Int) raises:
+def _real_answer[W: DType, //](ctx: DeviceContext, r: PdeRequest, z: PdeWords[W], mut source: DeviceBuffer[W], n: Int) raises:
     """The end of a spectral run: the real part of `z`, straight into the RESULT's device words, or into the uploaded
     field's buffer (its words are no longer read) and down once. Waits."""
     var grid = _grid(n)
     if (r.there & PDE_STAYS) != 0:
-        var there = device_view[DType.float32](ctx, r.out0, n)
-        ctx.enqueue_function[pde_c2r_kernel](z, _p(there), Int32(n), grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
-        device_answer_end(ctx, r.out0, n, MEMBER_F32)
+        var there = device_view[W](ctx, r.out0, n)
+        ctx.enqueue_function[pde_c2r_kernel[W]](z, _p(there), Int32(n), grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+        device_answer_end(ctx, r.out0, n, _member[W]())
         _ = there^
     else:
-        ctx.enqueue_function[pde_c2r_kernel](z, _p(source), Int32(n), grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+        ctx.enqueue_function[pde_c2r_kernel[W]](z, _p(source), Int32(n), grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
         _download(ctx, source, n, r.out0)
 
 
@@ -972,46 +972,41 @@ def _device_shallow_water[W: DType](ctx: DeviceContext, r: PdeRequest) raises:
     _ = bl2^
 
 
-def _device_passes(ctx: DeviceContext, mut a: PdePtr, mut b: PdePtr, dims: List[Int], inverse: Bool,
+def _device_passes[W: DType, //](ctx: DeviceContext, mut a: PdeWords[W], mut b: PdeWords[W], dims: List[Int], inverse: Bool,
                    mut hold: List[DeviceBuffer[DType.float32]]) raises:
     """The complex transform of every axis, in axis order (pde/host/pde_host.mojo `_host_passes`, the same passes);
     on return `a` names the result."""
     for ax in range(len(dims)):  # driver-loop: over the grid's axes
         var nlen = dims[ax]
-        var scale = Float32(1)
-        var scaled = False
-        if inverse and nlen > 1:
-            scale = Float32(Float64(1) / Float64(nlen))
-            scaled = True
-        fft_device_pass(ctx, a, False, dims, FftPass(ax, nlen, nlen, inverse, False, scale, scaled), False, False,
-                        False, b, hold)
+        var scaled = inverse and nlen > 1
+        fft_device_pass(ctx, a, False, dims, FftPassOf[W](ax, nlen, nlen, inverse, False, fft_one_over[W](nlen if scaled else 1), scaled),
+                        False, False, False, b, hold)
         var t = a
         a = b
         b = t
 
 
-def _device_spectral(ctx: DeviceContext, r: PdeRequest) raises:
-    comptime W = DType.float32
-    var now = r.step()
+def _device_spectral[W: DType](ctx: DeviceContext, r: PdeRequest) raises:
+    var now = r.step[W]()
     var n = r.size()
     var total = Int32(n)
     var grid = _grid(n)
     var dims = r.dims()
-    var hold = List[DeviceBuffer[W]]()
-    var bsrc = _input(ctx, r, 0, r.in0, n)
+    var hold = List[DeviceBuffer[DType.float32]]()  # (the passes' buffers are counted in 32-bit words)
+    var bsrc = _input[W](ctx, r, 0, r.in0, n)
     var bz = ctx.enqueue_create_buffer[W](2 * n)
     var bw = ctx.enqueue_create_buffer[W](2 * n)
     var z = _p(bz)
     var w = _p(bw)
-    ctx.enqueue_function[pde_r2c_kernel](_p(bsrc), z, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+    ctx.enqueue_function[pde_r2c_kernel[W]](_p(bsrc), z, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
     _device_passes(ctx, z, w, dims, False, hold)
     if r.op == PDE_OP_POISSON_SPECTRAL:
-        ctx.enqueue_function[pde_poisson_kernel](
+        ctx.enqueue_function[pde_poisson_kernel[W]](
             z, total, Int32(r.n0), Int32(r.n1), Int32(r.n2), Int32(r.first()), now.coef[PC_KF0], now.coef[PC_KF0 + 1],
             now.coef[PC_KF0 + 2], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
         )
     else:
-        ctx.enqueue_function[pde_heat_spectral_kernel](
+        ctx.enqueue_function[pde_heat_spectral_kernel[W]](
             z, total, Int32(r.n0), Int32(r.n1), Int32(r.n2), Int32(r.first()), now.coef[PC_KF0], now.coef[PC_KF0 + 1],
             now.coef[PC_KF0 + 2], now.coef[PC_DT_TOTAL], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
         )
@@ -1023,9 +1018,8 @@ def _device_spectral(ctx: DeviceContext, r: PdeRequest) raises:
     _ = bw^
 
 
-def _device_burgers(ctx: DeviceContext, r: PdeRequest) raises:
-    comptime W = DType.float32
-    var now = r.step()
+def _device_burgers[W: DType](ctx: DeviceContext, r: PdeRequest) raises:
+    var now = r.step[W]()
     var n = r.size()
     var total = Int32(n)
     var grid = _grid(n)
@@ -1033,8 +1027,8 @@ def _device_burgers(ctx: DeviceContext, r: PdeRequest) raises:
     var kf = now.coef[PC_KF0 + 2]
     var half_dt = now.coef[PC_HALF_DT]
     var nu_dt = now.coef[PC_NU_DT]
-    var hold = List[DeviceBuffer[W]]()
-    var bsrc = _input(ctx, r, 0, r.in0, n)
+    var hold = List[DeviceBuffer[DType.float32]]()
+    var bsrc = _input[W](ctx, r, 0, r.in0, n)
     var bz = ctx.enqueue_create_buffer[W](2 * n)
     var by = ctx.enqueue_create_buffer[W](2 * n)
     var bw = ctx.enqueue_create_buffer[W](2 * n)
@@ -1043,24 +1037,22 @@ def _device_burgers(ctx: DeviceContext, r: PdeRequest) raises:
     var y = _p(by)
     var w = _p(bw)
     var q = _p(bq)
-    ctx.enqueue_function[pde_r2c_kernel](_p(bsrc), y, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
-    var inv_scaled = n > 1
-    var inv_pass = FftPass(0, n, n, True, False, Float32(Float64(1) / Float64(n)) if inv_scaled else Float32(1),
-                           inv_scaled)
-    var fwd_pass = FftPass(0, n, n, False, False, Float32(1), False)
+    ctx.enqueue_function[pde_r2c_kernel[W]](_p(bsrc), y, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+    var inv_pass = FftPassOf[W](0, n, n, True, False, fft_one_over[W](n), n > 1)
+    var fwd_pass = FftPassOf[W](0, n, n, False, False, fft_one_over[W](1), False)
     fft_device_pass(ctx, y, False, dims, fwd_pass, False, False, False, z, hold)
-    ctx.enqueue_function[pde_dealias_kernel](z, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+    ctx.enqueue_function[pde_dealias_kernel[W]](z, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
     for step in range(r.steps):  # driver-loop: over the time steps
         fft_device_pass(ctx, z, False, dims, inv_pass, False, False, False, y, hold)
-        ctx.enqueue_function[pde_square_kernel](y, w, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+        ctx.enqueue_function[pde_square_kernel[W]](y, w, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
         fft_device_pass(ctx, w, False, dims, fwd_pass, False, False, False, q, hold)
-        ctx.enqueue_function[pde_burgers_kernel](
+        ctx.enqueue_function[pde_burgers_kernel[W]](
             z, q, total, kf, half_dt, nu_dt, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
         )
         if (step + 1) % PDE_HOLD_STEPS == 0:
             # the passes' work buffers of the last PDE_HOLD_STEPS steps: drained, then released
             ctx.synchronize()
-            hold = List[DeviceBuffer[W]]()
+            hold = List[DeviceBuffer[DType.float32]]()
     fft_device_pass(ctx, z, False, dims, inv_pass, False, False, False, y, hold)
     _real_answer(ctx, r, y, bsrc, n)
     _ = hold^
@@ -1071,8 +1063,8 @@ def _device_burgers(ctx: DeviceContext, r: PdeRequest) raises:
     _ = bq^
 
 
-def _device_steps[W: DType](ctx: DeviceContext, r: PdeRequest) raises:
-    """The stepping solvers in the call's word."""
+def _device_solve[W: DType](ctx: DeviceContext, r: PdeRequest) raises:
+    """The solvers in the call's word."""
     var varied = r.coefficient != 0  # (the one compare a constant coefficient pays)
     if r.op == PDE_OP_HEAT:
         if varied:
@@ -1089,21 +1081,21 @@ def _device_steps[W: DType](ctx: DeviceContext, r: PdeRequest) raises:
             _device_wave[True, W](ctx, r)
         else:
             _device_wave[False, W](ctx, r)
-    else:
+    elif r.op == PDE_OP_SHALLOW_WATER:
         _device_shallow_water[W](ctx, r)
+    elif r.op == PDE_OP_BURGERS_SPECTRAL:
+        _device_burgers[W](ctx, r)
+    else:
+        _device_spectral[W](ctx, r)
 
 
 def pde_run_device(r: PdeRequest) raises:
     """RUN on the device: the request's operation, one upload, the steps, one download (none where the fields are lent)."""
     var ctx = process_ctx[FFT_CTX_SLOT]()
-    if r.op >= PDE_OP_HEAT and r.op <= PDE_OP_SHALLOW_WATER:
+    if r.op >= PDE_OP_HEAT and r.op <= PDE_OP_BURGERS_SPECTRAL:
         if r.wide:
-            _device_steps[DType.uint64](ctx, r)
+            _device_solve[DType.uint64](ctx, r)
         else:
-            _device_steps[DType.float32](ctx, r)
-    elif r.op == PDE_OP_POISSON_SPECTRAL or r.op == PDE_OP_HEAT_SPECTRAL:
-        _device_spectral(ctx, r)
-    elif r.op == PDE_OP_BURGERS_SPECTRAL:
-        _device_burgers(ctx, r)
+            _device_solve[DType.float32](ctx, r)
     else:
         raise Error("RuntimeError: pde: unknown operation " + String(r.op))

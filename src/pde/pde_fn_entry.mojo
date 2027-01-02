@@ -29,9 +29,9 @@ THE REQUEST (descriptor; all words borrowed for the call):
     36 .. 38 the fields' dtypes, read for DEVICE_ARRAY_BIT alone (lane w912: a field a session lends on the device; the
     output fields then stay there); a backward's (lane w1187): 39 the incoming gradient's rank, 40..47 its extents, 48 its
     dtype, 49 checkpoint_every (-1: None), 35 u0_only (lane w1224; 1: the start fields' and the boundary value's gradients alone);
-    50 dtype of the stepping solvers (0 None, 1 float32, 2 float64)
-  A FLOAT64 CALL (lane S10b; pde/pde_plan.mojo): heat, advection, wave and shallow_water. Their fields come as float32 or float64 and
-  are turned to the call's word where they lie, once, before the run (`_run_in`); the other functions' are float32.
+    50 dtype of the solvers (0 None, 1 float32, 2 float64)
+  A FLOAT64 CALL (lanes S10b, S10c; pde/pde_plan.mojo): every solver; the backward functions are float32's. The fields come as float32 or
+  float64 and are turned to the call's word where they lie, once, before the run (`_run_in`).
   field 2 of heat, advection and wave is their coefficient field; address 8 a backward's incoming gradient
   floats (PDE_FN_FLOATS): 0 diffusivity / speed / viscosity, 1 dt, 2 bc_value, 3 4 the per-axis numbers A and B, 5
     cfl, 6 dx, 7 dy, 8 grav, 9 t (spectral_heat), 10 length (Burgers)
@@ -162,7 +162,7 @@ def _run(a: F5IntPtr, r: PdeRequest) raises:
 
 
 def _run_in[W: DType](a: F5IntPtr, q: F5IntPtr, mut r: PdeRequest) raises:
-    """`_run` of a stepping solver, its fields in the call's word W: each as it is, or a copy made where it lies."""
+    """`_run` of a solver, its fields in the call's word W: each as it is, or a copy made where it lies."""
     var n = r.size()
     var first = StepperGiven[W](r.in0, n, q[unsafe_offset=_I_DTYPE])
     var second = StepperGiven[W](r.in1, n, q[unsafe_offset=_I_DTYPE + 1])
@@ -203,23 +203,16 @@ def _single(var r: PdeRequest, a: F5IntPtr, q: F5IntPtr, shape: List[Int], resul
     var fields = List[ResultArray]()
     var dtype = MEMBER_F64 if r.wide else MEMBER_F32
     r.in0 = a[unsafe_offset=0]
-    var steps = r.op <= PDE_OP_SHALLOW_WATER
     if r.there != 0:
         var answers = LentAnswers(True)
         r.out0 = answers.make(String("u"), dtype, shape, (8 if r.wide else 4) * f5_count(shape), 0)
-        if steps:
-            _run_steps(a, q, r)
-        else:
-            _run(a, r)
+        _run_steps(a, q, r)
         answers.give_into(fields)
         f5_mint(fields^, result)
         return
     fields.append(f5_field(String("u"), dtype, shape, False))
     r.out0 = f5_addr(fields[0])
-    if steps:
-        _run_steps(a, q, r)
-    else:
-        _run(a, r)
+    _run_steps(a, q, r)
     f5_mint(fields^, result)
 
 
@@ -419,7 +412,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         if heat:
             diffusivity = _nonnegative(f[unsafe_offset=_F_COEF], "diffusivity", fname)
             t = _nonnegative(f[unsafe_offset=_F_T], "t", fname)
-        var r = pde_spectral_plan(operation, shape, length, diffusivity, t)
+        var r = pde_spectral_plan(operation, shape, length, diffusivity, t, wide)
         r.there = _marks(q)
         _single(r^, a, q, shape, result)
     elif operation == PDE_OP_BURGERS_SPECTRAL:
@@ -431,7 +424,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var length = _positive(f[unsafe_offset=_F_LENGTH], "length", fname)
         var viscosity = _nonnegative(f[unsafe_offset=_F_COEF], "viscosity", fname)
         var dt = _positive(f[unsafe_offset=_F_DT], "dt", fname)
-        var r = pde_burgers_plan(shape, steps, length, viscosity, dt)
+        var r = pde_burgers_plan(shape, steps, length, viscosity, dt, wide)
         r.there = _marks(q)
         _single(r^, a, q, shape, result)
     else:

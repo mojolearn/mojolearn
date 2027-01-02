@@ -8,7 +8,7 @@ bit (AGENTS.md "One body per operation"). No GPU import: the host binding compil
 THE WORD W of a field and of every number of a step (lane S10b, 2027-01-01): float32, or a float64 as its 64 bits. The bodies of the
 stepping solvers (heat with its conjugate gradients, advection, the wave, shallow water) are over core/width_words.mojo's operations,
 which for float32 are the pinned, flushed ones the hazard rows below name, and for float64 core/d64_words.mojo's (nothing is flushed
-there). W is read from the arguments. The spectral bodies are float32's: the FFT between them is.
+there). W is read from the arguments. The spectral bodies are over it too, as the FFT between them is (lane S10c).
 
 THE GRID. Every field is a C-order array of rank 1, 2 or 3, read as the 3-D grid (n0, n1, n2) with leading
 axes of one: rank r has its active axes `first` = 3 - r .. 2. Element i has coordinates
@@ -42,9 +42,9 @@ THE HAZARD ROWS OF THIS FAMILY (what is pinned; docs/families/pde.md has the tab
   4. `exp`, `sqrt` and division are the portable correctly-rounded or one-arithmetic forms (`identical_exp`,
      `identical_sqrt`, `identical_div`), never a vendor's.
 """
-from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, portable_fmaxf
-from core.d64_words import dsqrt
-from core.width_words import uabs, ueq, uge, ugt, uisnan, uminus, unan, uneg, unum, uover, uplus, utimes
+from checks.numerics import identical_div, identical_sqrt, identical_exp, portable_fmaxf
+from core.d64_words import dfrom_int, dsqrt
+from core.width_words import uabs, ueq, uexp, uge, ugt, uisnan, uminus, unan, uneg, unum, uover, uplus, utimes
 
 #: The words W of a field, a work buffer or a scalar block: the same type on the device kernels and the host.
 comptime PdeWords[W: DType] = MutPointer[Scalar[W], MutAnyOrigin]
@@ -578,9 +578,9 @@ def pde_sw_step_scalars[W: DType, //](s: PdeWords[W], adaptive: Bool, cfl: Scala
     s[unsafe_offset=4] = uplus(s[unsafe_offset=4], dt)
 
 
-# ---------------------------------------------------------------- the spectral solvers (periodic box), float32
-# A spectral field is n complex words (interleaved float32 pairs) over the same (n0, n1, n2) grid. The FFT is the
-# tree's (x_fft/: the host and device passes); the bodies below are the pointwise work between the passes.
+# ---------------------------------------------------------------- the spectral solvers (periodic box)
+# A spectral field is n complex words (interleaved pairs) over the same (n0, n1, n2) grid. The FFT is the
+# tree's (x_fft/: the host and device passes, over the same word); the bodies below are the pointwise work between the passes.
 
 
 @always_inline
@@ -592,86 +592,113 @@ def pde_freq(c: Int, n: Int) -> Int:
 
 
 @always_inline
-def pde_wavenumber2(i: Int, n0: Int, n1: Int, n2: Int, first: Int, k0: Float32, k1: Float32, k2: Float32) -> Float32:
+def _quotient[W: DType, //](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
+    """a / b; of float32 the pinned quotient as it comes, not flushed (the spectral bodies' own)."""
+    comptime if W == DType.uint64:
+        return uover(a, b)
+    else:
+        return rebind[Scalar[W]](identical_div(rebind[Float32](a), rebind[Float32](b)))
+
+
+@always_inline
+def _mode[W: DType](m: Int) -> Scalar[W]:
+    """A mode's whole number as a word."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](dfrom_int(m))
+    else:
+        return rebind[Scalar[W]](Float32(m))
+
+
+@always_inline
+def _decay[W: DType, //](x: Scalar[W]) -> Scalar[W]:
+    """exp(x), likewise."""
+    comptime if W == DType.uint64:
+        return uexp(x)
+    else:
+        return rebind[Scalar[W]](identical_exp(rebind[Float32](x)))
+
+
+@always_inline
+def pde_wavenumber2[W: DType, //](i: Int, n0: Int, n1: Int, n2: Int, first: Int, k0: Scalar[W], k1: Scalar[W], k2: Scalar[W]) -> Scalar[W]:
     """|k|^2 of element i: the sum over the active axes in axis order of (m_a kf_a)^2, kf_a = 2 pi / L_a (made once
     on the host), each product pinned."""
-    var acc = Float32(0)
+    var acc = unum[W, 0.0]()
     for a in range(first, 3):  # small-loop: the active axes, in axis order
         var m = pde_freq(pde_coord(i, n1, n2, a), pde_extent(n0, n1, n2, a))
-        var k = ftz(identical_mul(Float32(m), pde_pick(a, k0, k1, k2)))
-        acc = ftz(acc + ftz(identical_mul(k, k)))
+        var k = utimes(_mode[W](m), pde_pick(a, k0, k1, k2))
+        acc = uplus(acc, utimes(k, k))
     return acc
 
 
 @always_inline
-def pde_real_to_complex_point(src: PdePtr, dst: PdePtr, i: Int):
+def pde_real_to_complex_point[W: DType, //](src: PdeWords[W], dst: PdeWords[W], i: Int):
     dst[unsafe_offset=2 * i] = src[unsafe_offset=i]
-    dst[unsafe_offset=2 * i + 1] = Float32(0)
+    dst[unsafe_offset=2 * i + 1] = unum[W, 0.0]()
 
 
 @always_inline
-def pde_complex_real_point(src: PdePtr, dst: PdePtr, i: Int):
+def pde_complex_real_point[W: DType, //](src: PdeWords[W], dst: PdeWords[W], i: Int):
     """The real part of complex element i."""
     dst[unsafe_offset=i] = src[unsafe_offset=2 * i]
 
 
 @always_inline
-def pde_square_point(src: PdePtr, dst: PdePtr, i: Int):
+def pde_square_point[W: DType, //](src: PdeWords[W], dst: PdeWords[W], i: Int):
     """(re^2, 0) of complex element i: the pointwise square of the real field (Burgers' nonlinear term)."""
     var re = src[unsafe_offset=2 * i]
-    dst[unsafe_offset=2 * i] = ftz(identical_mul(re, re))
-    dst[unsafe_offset=2 * i + 1] = Float32(0)
+    dst[unsafe_offset=2 * i] = utimes(re, re)
+    dst[unsafe_offset=2 * i + 1] = unum[W, 0.0]()
 
 
 @always_inline
-def pde_poisson_point(z: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first: Int, k0: Float32, k1: Float32,
-                      k2: Float32):
+def pde_poisson_point[W: DType, //](z: PdeWords[W], i: Int, n0: Int, n1: Int, n2: Int, first: Int, k0: Scalar[W], k1: Scalar[W],
+                                    k2: Scalar[W]):
     """u^_k = -f^_k / |k|^2; the zero mode is 0 (the mean-free solution: hazard row 3)."""
     var kk = pde_wavenumber2(i, n0, n1, n2, first, k0, k1, k2)
-    if kk == Float32(0):
-        z[unsafe_offset=2 * i] = Float32(0)
-        z[unsafe_offset=2 * i + 1] = Float32(0)
+    if ueq(kk, unum[W, 0.0]()):
+        z[unsafe_offset=2 * i] = unum[W, 0.0]()
+        z[unsafe_offset=2 * i + 1] = unum[W, 0.0]()
         return
-    var m = identical_div(Float32(-1), kk)
-    z[unsafe_offset=2 * i] = ftz(identical_mul(z[unsafe_offset=2 * i], m))
-    z[unsafe_offset=2 * i + 1] = ftz(identical_mul(z[unsafe_offset=2 * i + 1], m))
+    var m = _quotient(unum[W, -1.0](), kk)
+    z[unsafe_offset=2 * i] = utimes(z[unsafe_offset=2 * i], m)
+    z[unsafe_offset=2 * i + 1] = utimes(z[unsafe_offset=2 * i + 1], m)
 
 
 @always_inline
-def pde_heat_spectral_point(z: PdePtr, i: Int, n0: Int, n1: Int, n2: Int, first: Int, k0: Float32, k1: Float32,
-                            k2: Float32, dt_total: Float32):
+def pde_heat_spectral_point[W: DType, //](z: PdeWords[W], i: Int, n0: Int, n1: Int, n2: Int, first: Int, k0: Scalar[W], k1: Scalar[W],
+                                          k2: Scalar[W], dt_total: Scalar[W]):
     """u^_k(t) = u^_k(0) exp(-D t |k|^2): the exact solution of the heat equation on the periodic box;
     dt_total = D t (made once on the host)."""
     var kk = pde_wavenumber2(i, n0, n1, n2, first, k0, k1, k2)
-    var m = identical_exp(-ftz(identical_mul(dt_total, kk)))
-    z[unsafe_offset=2 * i] = ftz(identical_mul(z[unsafe_offset=2 * i], m))
-    z[unsafe_offset=2 * i + 1] = ftz(identical_mul(z[unsafe_offset=2 * i + 1], m))
+    var m = _decay(uneg(utimes(dt_total, kk)))
+    z[unsafe_offset=2 * i] = utimes(z[unsafe_offset=2 * i], m)
+    z[unsafe_offset=2 * i + 1] = utimes(z[unsafe_offset=2 * i + 1], m)
 
 
 @always_inline
-def pde_dealias_point(z: PdePtr, i: Int, n: Int):
+def pde_dealias_point[W: DType, //](z: PdeWords[W], i: Int, n: Int):
     """Orszag's two-thirds rule on a 1-D spectrum: the modes with |m| > n // 3 are zeroed (an integer test)."""
     var m = pde_freq(i, n)
     if m > n // 3 or -m > n // 3:
-        z[unsafe_offset=2 * i] = Float32(0)
-        z[unsafe_offset=2 * i + 1] = Float32(0)
+        z[unsafe_offset=2 * i] = unum[W, 0.0]()
+        z[unsafe_offset=2 * i + 1] = unum[W, 0.0]()
 
 
 @always_inline
-def pde_burgers_point(z: PdePtr, q: PdePtr, i: Int, n: Int, kf: Float32, half_dt: Float32, nu_dt: Float32):
+def pde_burgers_point[W: DType, //](z: PdeWords[W], q: PdeWords[W], i: Int, n: Int, kf: Scalar[W], half_dt: Scalar[W], nu_dt: Scalar[W]):
     """One implicit-explicit Euler step of u_t + (u^2 / 2)_x = nu u_xx on mode i of n: the nonlinear term explicit,
     the diffusion implicit: u^_k <- (u^_k - (dt / 2) i k q^_k) / (1 + nu dt k^2), q^ = FFT(u^2); the modes the
     two-thirds rule removes stay zero. With c = (dt / 2) k: re <- (re + c q_im) / den, im <- (im - c q_re) / den,
     den = 1 + (nu dt) k^2, in this order."""
     var m = pde_freq(i, n)
     if m > n // 3 or -m > n // 3:
-        z[unsafe_offset=2 * i] = Float32(0)
-        z[unsafe_offset=2 * i + 1] = Float32(0)
+        z[unsafe_offset=2 * i] = unum[W, 0.0]()
+        z[unsafe_offset=2 * i + 1] = unum[W, 0.0]()
         return
-    var k = ftz(identical_mul(Float32(m), kf))
-    var c = ftz(identical_mul(half_dt, k))
-    var den = ftz(Float32(1) + ftz(identical_mul(nu_dt, ftz(identical_mul(k, k)))))
-    var re = ftz(z[unsafe_offset=2 * i] + ftz(identical_mul(c, q[unsafe_offset=2 * i + 1])))
-    var im = ftz(z[unsafe_offset=2 * i + 1] - ftz(identical_mul(c, q[unsafe_offset=2 * i])))
-    z[unsafe_offset=2 * i] = identical_div(re, den)
-    z[unsafe_offset=2 * i + 1] = identical_div(im, den)
+    var k = utimes(_mode[W](m), kf)
+    var c = utimes(half_dt, k)
+    var den = uplus(unum[W, 1.0](), utimes(nu_dt, utimes(k, k)))
+    var re = uplus(z[unsafe_offset=2 * i], utimes(c, q[unsafe_offset=2 * i + 1]))
+    var im = uminus(z[unsafe_offset=2 * i + 1], utimes(c, q[unsafe_offset=2 * i]))
+    z[unsafe_offset=2 * i] = _quotient(re, den)
+    z[unsafe_offset=2 * i + 1] = _quotient(im, den)

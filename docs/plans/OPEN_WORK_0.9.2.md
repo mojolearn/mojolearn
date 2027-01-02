@@ -1809,7 +1809,7 @@ one state or a batch. What is left, each able to start at once:
 `dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
 integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with RK45, RK23, DOP853, Radau and BDF,
 its `dense_output` and `OdeSolution`, the five solver classes, `integrate.ode`'s 'dopri5' and 'dop853', `cde.cdeint` and its interpolations, `sde.sdeint` and
-`brownian_interval`, the meshes and assemblies of `fem`, `pde.heat`, `advection`, `wave` and `shallow_water`, and
+`brownian_interval`, the meshes and assemblies of `fem`, every solver of `pde` (the Fourier pass of `x_fft/` is over the word too), and
 `dde.solve_dde`. Every stepper reads the one rtol floor (`optimize/stepper_answer.mojo`). The gradient of a float64 call is
 refused in words. What is left:
 
@@ -1818,11 +1818,9 @@ refused in words. What is left:
    `dae/start.mojo`); the unit of large stiff states (`stiff/`, `optimize/stiff_call.mojo`), which refuses `dtype='float64'` today.
 2. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 3.
 3. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
-4. The spectral solvers of `pde` (`spectral_poisson`, `spectral_heat`, `spectral_burgers`): a float64 pass of the Fourier transform
-   (`x_fft/device/fft_device.mojo`, `x_fft/host/fft_host.mojo` are float32).
-5. `fem.assemble_operator` in float64: a linear operator's stored numbers are float32 in every kind of it (`operators/words.mojo`,
+4. `fem.assemble_operator` in float64: a linear operator's stored numbers are float32 in every kind of it (`operators/words.mojo`,
    `held.mojo`, `steps.mojo`), so the float64 is the operators' first.
-6. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
+5. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

@@ -21,8 +21,8 @@ PDE_STATE_ONLY where the gradients in the start fields and the boundary value al
 coefficients as float32 bits.
 
 A FLOAT64 CALL (lane S10b; `PdeRequest.wide`, the mark PDE_WIDE of [16]): every field and the time are float64, and [21..36] hold the
-coefficients as float64 bits, formed as above and not rounded (`diag` by float64 adds). Of the stepping solvers; the backward
-operations and the spectral solvers are float32's.
+coefficients as float64 bits, formed as above and not rounded (`diag` by float64 adds). Of the stepping solvers and the spectral ones
+(lane S10c); the backward operations are float32's.
 
 THE BACKWARD OPERATIONS (lane w1187; pde/pde_rates.mojo): the request of the solver they differentiate, with [19] and [20]; the
 outputs are the gradients of u0 and v0 ([12], [13]), of the rates ([14], one plane an axis) and of the boundary value ([15]).
@@ -311,7 +311,7 @@ def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
     r.out2 = _word(addr, 14)
     r.out_t = _word(addr, 15)
     r.there = _word(addr, 16) & ~PDE_WIDE
-    if r.wide and r.op > PDE_OP_SHALLOW_WATER:
+    if r.wide and r.op >= PDE_OP_HEAT_BACKWARD:
         raise Error("RuntimeError: pde request: a float64 call of an operation that is float32's")
     r.coefficient = _word(addr, 17)
     r.planes = _word(addr, 18)
@@ -411,16 +411,16 @@ def pde_request_spectral(mut r: PdeRequest, length: List[Float64]):
     """kf_a = 2 pi / L_a, one quotient rounded once."""
     var first = r.first()
     for a in range(first, 3):  # driver-loop: over the grid's axes
-        r.coef[PC_KF0 + a] = _f32(_TWO_PI / length[a - first])
+        r.put(PC_KF0 + a, _TWO_PI / length[a - first])
 
 
 def pde_request_heat_spectral(mut r: PdeRequest, length: List[Float64], diffusivity: Float64, t: Float64):
     pde_request_spectral(r, length)
-    r.coef[PC_DT_TOTAL] = _f32(diffusivity * t)
+    r.put(PC_DT_TOTAL, diffusivity * t)
 
 
 def pde_request_burgers(mut r: PdeRequest, length: Float64, viscosity: Float64, dt: Float64):
     """The 1-D grid: kf = 2 pi / L in slot PC_KF0 + 2 (its one active axis), dt / 2 and nu dt."""
-    r.coef[PC_KF0 + 2] = _f32(_TWO_PI / length)
-    r.coef[PC_HALF_DT] = _f32(dt * 0.5)
-    r.coef[PC_NU_DT] = _f32(viscosity * dt)
+    r.put(PC_KF0 + 2, _TWO_PI / length)
+    r.put(PC_HALF_DT, dt * 0.5)
+    r.put(PC_NU_DT, viscosity * dt)

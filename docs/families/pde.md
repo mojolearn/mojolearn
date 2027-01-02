@@ -24,10 +24,10 @@ Every method is a GPU method: one thread per grid point, mode or cell for every 
 iterations as the driver loop, nothing on the host between the upload and the download. The host column runs the
 same bodies across the host's cores in fixed chunks.
 
-`dtype='float64'` of `heat`, `advection`, `wave` and `shallow_water` runs the same bodies over float64 words
-(`src/core/width_words.mojo`): the fields, the coefficients, the conjugate gradients' products and the answer, with the same bits on
-every device (an Apple GPU computes them with integers). The spectral solvers are float32, as the FFT they run is; so are the
-gradients, and a recording `Session` says so where it is asked to differentiate a float64 call.
+`dtype='float64'` of every solver runs the same bodies over float64 words (`src/core/width_words.mojo`): the fields, the
+coefficients, the conjugate gradients' products, the Fourier transforms of the spectral solvers with their tables, and the answer, with
+the same bits on every device (an Apple GPU computes them with integers). The gradients are float32, and a recording `Session` says so
+where it is asked to differentiate a float64 call.
 
 Neural operators are the neuralops family's (`docs/families/neuralops.md`): `neuralops.deeponet` and the spectral
 convolution, also a `Sequential` layer kind (`spectral_conv1d`, `src/autograd/nn_graph_kinds.mojo`).

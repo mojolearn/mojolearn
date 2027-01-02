@@ -73,7 +73,7 @@ def _is_backward(name: String) -> Bool:
     return name == "pde.heat_backward" or name == "pde.advection_backward" or name == "pde.wave_backward"
 
 
-#: what the refusal of a stepping solver's gradient says of a float64 call
+#: what the refusal of a solver's gradient says of a float64 call
 comptime PDE_FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
 
 
@@ -86,7 +86,9 @@ def fn_steps_words(name: String) -> String:
     if name == "pde.advection":
         return String(". Its rule serves u0, velocity, coefficient and bc_value, with dt and dx given as numbers" + PDE_FLOAT64_WORDS)
     if name == "pde.spectral_heat":
-        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers")
+        return String(". Its rule serves u0 and diffusivity, with t and length given as numbers" + PDE_FLOAT64_WORDS)
+    if name == "pde.spectral_poisson":
+        return String(". Its rule serves f, with length given as a number" + PDE_FLOAT64_WORDS)
     if _is_backward(name):
         return String(". It is itself a gradient: a second derivative through the solver has no rule, so its rule serves no argument")
     return String("")
