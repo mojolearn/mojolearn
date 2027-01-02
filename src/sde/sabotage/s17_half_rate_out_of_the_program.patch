@@ -1,0 +1,8 @@
+diff --git a/sde/network_program.mojo b/sde/network_program.mojo
+--- a/sde/network_program.mojo
++++ b/sde/network_program.mojo
+@@ -119,3 +119,3 @@
+             var held = w.node(_MUL, [half, mine], none)
+-            var under = w.node(_ADD, [over, held], none)
++            var under = w.node(_MAXIMUM, [over, held], none)  # SABOTAGE (s17-half-rate-out-of-the-program)
+             var share = w.node(_DIV, [over, under], none)

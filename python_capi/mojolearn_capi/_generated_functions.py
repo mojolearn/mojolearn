@@ -14,6 +14,7 @@ from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item
 from ._runtime import _end_of, _pair_item, _tuple_of  # noqa: F401
 from ._runtime import _one_behind_another  # noqa: F401
 from ._runtime import _by_place_or_name  # noqa: F401
+from ._runtime import _Symbol, _rate_of, _statements  # noqa: F401
 from ._runtime import _items_of_tuples  # noqa: F401
 from ._runtime import _in_place_call, _frame_columns, _dtype_names  # noqa: F401
 from ._runtime import _object_given, _state_given, _text_given  # noqa: F401

@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -132,3 +132,3 @@
+     if which == 1:
+-        return -udiv(umul(pull, power), half)
++        return -udiv(pull, half)  # SABOTAGE (s17a-half-slope-without-its-power)
+     return -umul(pull, ulog(udiv(half, v)))

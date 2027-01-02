@@ -720,6 +720,7 @@ def notice_marks() -> List[String]:
         "NOT_CONVERGED|optimize/quad_fn_entry.mojo|The occurrence of roundoff error is detected",
         "NOT_CONVERGED|spectral/lobpcg_block.mojo|not reaching the requested tolerance ",
         "NOT_CONVERGED|sde/sde_entry.mojo|though their error was above the tolerance",
+        "NOT_CONVERGED|sde/network_entry.mojo|needed more than max_steps reactions or leaps",
     ]
     return marks^
 

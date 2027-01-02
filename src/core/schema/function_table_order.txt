@@ -74,3 +74,6 @@ integrate.system_compile
 integrate.system_program
 integrate.system_names
 integrate.system_jac_sparsity
+kinetics.network_structure
+kinetics.network_program
+kinetics.simulate_network

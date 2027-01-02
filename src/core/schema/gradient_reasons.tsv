@@ -508,5 +508,5 @@ integrate.EquationModel	text	the program a system of equations becomes; its y0 a
 # ---- lane S9: the method of lines
 pde.method_of_lines	text	it answers a program, which an integrator runs: a solution's gradients in its start and in args, the boundaries' among them, are the integrator's
 pde.method_of_lines_sparsity	decision	which places of a Jacobian are filled
-# (integrate.UniversalDE, neuralops.PINN, DeepONet and PINO need no line: the functions that fit them and answer from them have rules, and
-# the functions that begin them are no operation of their own)
+# (integrate.UniversalDE, neuralops.PINN, DeepONet, PINO and kinetics.ReactionNetwork need no line: a function of theirs that fits them or
+# answers from them has a rule, and a function that is one of their methods alone is no operation of the catalog)
