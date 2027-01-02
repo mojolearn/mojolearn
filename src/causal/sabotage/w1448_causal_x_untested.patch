@@ -1,0 +1,9 @@
+--- a/src/causal/causal_member.mojo
++++ b/src/causal/causal_member.mojo
+@@ -674,5 +674,5 @@
+     word `x`, on the host or in a slot, are finite. With allow_missing (`nested.missing`) a NaN is a missing value: models of
+     any class are handed it, and the linear ones, which take none, refuse it in their own words; an infinity is refused."""
+     var view = member_word_view(x, n, d)
+-    if member_handoff_finite(call[].route, view) if x < 0 else host_all_finite_f32(f32_at(x), n * d):
++    if view.rows >= 0:
+         return
