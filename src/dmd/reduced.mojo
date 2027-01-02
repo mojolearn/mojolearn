@@ -30,13 +30,16 @@ THE PRODUCTS z_i z_j OF A REDUCED STATE are taken once each, i >= j, in the orde
 CARE: once a call; the loops are over modes, pairs of modes and blocks of operators. The host reads singular values, the largest number of
 the states and of the inputs and, of the LU, one pivot a mode. No state. Unsafe memory operations: the addresses a device copy and the leaf
 x_decomp/lu_rect.mojo take."""
+from checks.numerics import pinned_mul_f64
 from core.d64_words import dsqrt64
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_over, mx_rows, mx_solve
 from decomposition.tri_wave_run import Planar
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from dmd.steps import dm_finite, dm_floor, dm_joined, dm_least, dm_lengths, dm_matrix, dm_over, dm_rank, dm_refused, dm_sums, dm_svd, dm_words
+from dmd.steps import (
+    dm_finite, dm_floor, dm_joined, dm_kept, dm_least, dm_lengths, dm_numbers, dm_over, dm_rank, dm_refused, dm_square, dm_sums, dm_svd,
+)
 from interpolative.decompose import IpTimes, ip_index, ip_order, ip_qr
 from max.gpu.host import DeviceBuffer
 from operators.words import OperatorView
@@ -53,9 +56,11 @@ comptime RD_KINDS = 4
 
 #: how far a matrix of weights may be from its transpose, as a part of its largest number: what the products that made it in float32 leave
 #: of a symmetric one; and how large an eigenvalue of X' W X of the wrong sign may be and still be their rounding
-comptime _UNEVEN = Float32(1e-4)
-#: float32's smallest normal number
+comptime _UNEVEN = Float64(Float32(1e-4))
+comptime _UNEVEN_WIDE = Float64(1e-10)  # of a kit of binary64 numbers
+#: float32's smallest normal number, and float64's
 comptime _SMALLEST = Float64(1.1754943508222875e-38)
+comptime _SMALLEST_WIDE = Float64(2.2250738585072014e-308)
 #: the whole numbers of H_index one task of the host admits
 comptime _ADMITTED = 65536
 
@@ -91,12 +96,16 @@ def rd_weighed(mut kit: LinKit, weight: Int, x: Int) raises -> Int:
     return kit.mm(weight, x)
 
 
-def _part_held(values: List[Float32], k: Int, squares: Bool) -> Float64:
+def _uneven(kit: LinKit) -> Float64:
+    return _UNEVEN_WIDE if kit.wide else _UNEVEN
+
+
+def _part_held(values: List[Float64], k: Int, squares: Bool) -> Float64:
     """The part that the first k singular values have of the sum of squares (squares: `values` are the squares)."""
     var held = 0.0
     var total = 0.0
     for i in range(len(values)):  # small-loop(the singular values)
-        var one = Float64(values[i]) if squares else Float64(values[i]) * Float64(values[i])
+        var one = values[i] if squares else dm_square(values[i])
         total += one
         if i < k:
             held += one
@@ -112,8 +121,8 @@ def _symmetric(mut kit: LinKit, weight: Int, who: String) raises:
     var apart = kit.ew(OP_SUB, weight, kit.transpose(weight))
     var asked: List[Int] = [kit.max_of(kit.ew(OP_ABS, apart))]
     asked.append(kit.max_of(kit.ew(OP_ABS, weight)))
-    var seen = kit.words_of(asked)
-    if not (seen[0] <= _UNEVEN * seen[1]):
+    var seen = kit.numbers_of(asked)
+    if not (seen[0] <= _uneven(kit) * seen[1]):
         raise _indefinite(who)
 
 
@@ -132,8 +141,8 @@ def _whitened[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, weight: Int, x: Int, w
     var k = len(p.values)
     # of a symmetric positive definite matrix the two sides' vectors are the same ones
     var along = kit._sum(kit.ew(OP_MUL, p.u.re, p.v.re), True)
-    var least = Float64(p.values[0]) * dm_floor(k, k)
-    if not (Float64(p.values[k - 1]) > least) or not (kit.max_word(kit.ew(OP_SCALE, along, scalar=-1.0)) < Float32(0.0)):
+    var least = pinned_mul_f64(p.values[0], dm_floor(k, k, kit.wide))
+    if not (p.values[k - 1] > least) or not (kit.max_number(kit.ew(OP_SCALE, along, scalar=-1.0)) < 0.0):
         raise _indefinite(who)
     var root = kit.reshape(kit.ew(OP_SQRT, p.s), k, 1)
     y = kit.ew(OP_MUL, kit.mm(p.v.re, r, ta=True), root)
@@ -160,7 +169,7 @@ def rd_basis[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: Int, center: Boo
         mean = kit.zeros(m, 1)
     var by_rows = weight >= 0 and kit.c(weight) == 1
     var by_matrix = weight >= 0 and not by_rows
-    if by_rows and not (kit.max_word(kit.ew(OP_SCALE, weight, scalar=-1.0)) < Float32(0.0)):
+    if by_rows and not (kit.max_number(kit.ew(OP_SCALE, weight, scalar=-1.0)) < 0.0):
         raise dm_refused(who, "every number of weight must be positive")
     if by_matrix:
         _symmetric(kit, weight, who)
@@ -172,23 +181,23 @@ def rd_basis[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: Int, center: Boo
         dm_finite(kit, KitPair(g, -1), who, String("the product of the snapshots"))
         var f = dm_svd[DEVICE](a, kit, KitPair(g, -1), held)
         # what is at the squares' rounding of the largest is no singular value
-        var least = Float64(f.values[0]) * dm_floor(m, n)
-        var along = List[Float32]()  # of a matrix W the sign of each eigenvalue
+        var least = pinned_mul_f64(f.values[0], dm_floor(m, n, kit.wide))
+        var along = List[Float64]()  # of a matrix W the sign of each eigenvalue
         if by_matrix:
-            along = dm_words(kit, kit._sum(kit.ew(OP_MUL, f.u.re, f.v.re), True))
-        var roots = List[Float32](capacity=n)
+            along = kit.numbers(kit._sum(kit.ew(OP_MUL, f.u.re, f.v.re), True))
+        var roots = List[Float64](capacity=n)
         for i in range(n):  # small-loop(the singular values)
-            var below = by_matrix and not (along[i] > Float32(0.0))
-            if below and f.values[i] > _UNEVEN * f.values[0]:
+            var below = by_matrix and not (along[i] > 0.0)
+            if below and f.values[i] > _uneven(kit) * f.values[0]:
                 raise _indefinite(who)
-            roots.append(Float32(dsqrt64(Float64(f.values[i]))) if Float64(f.values[i]) > least and not below else Float32(0.0))
-        var k = dm_rank(roots, svd_rank, m, n, who)
+            roots.append(dm_kept(dsqrt64(f.values[i]), kit.wide) if f.values[i] > least and not below else 0.0)
+        var k = dm_rank(roots, svd_rank, m, n, who, kit.wide)
         energy = _part_held(f.values, k, True)
         f.cut(kit, k)
-        var kept = List[Float32](capacity=k)
+        var kept = List[Float64](capacity=k)
         for i in range(k):  # small-loop(the modes)
             kept.append(roots[i])
-        s = dm_matrix(kit, kept, 1, k)
+        s = dm_numbers(kit, kept, 1, k)
         basis = kit.ew(OP_DIV, kit.mm(x, f.v.re), s)
     else:
         var y = x
@@ -200,7 +209,7 @@ def rd_basis[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: Int, center: Boo
         elif by_matrix:
             back = _whitened[DEVICE](a, kit, weight, x, who, y, held)
         var f = dm_svd[DEVICE](a, kit, KitPair(y, -1), held)
-        var k = dm_rank(f.values, svd_rank, m, n, who)
+        var k = dm_rank(f.values, svd_rank, m, n, who, kit.wide)
         energy = _part_held(f.values, k, False)
         f.cut(kit, k)
         s = f.s
@@ -284,11 +293,11 @@ def _tested(mut kit: LinKit, h: RdQuadratic, extended: Int, left: Int, who: Stri
     var products = straight
     if q > 1:
         # the entry (i, j) of the other order, where the two are not one
-        var apart = List[Float32](capacity=rd_pairs(q))
+        var apart = List[Float64](capacity=rd_pairs(q))
         for k in range(rd_pairs(q)):  # small-loop(the pairs of modes)
-            apart.append(Float32(1.0) if pairs.first[k] != pairs.second[k] else Float32(0.0))
+            apart.append(1.0 if pairs.first[k] != pairs.second[k] else 0.0)
         var turned = kit.ew(OP_MUL, _taken(kit, one, pairs.second), _taken(kit, two, pairs.first))
-        products = kit.ew(OP_ADD, straight, kit.ew(OP_MUL, turned, dm_matrix(kit, apart, 1, rd_pairs(q))))
+        products = kit.ew(OP_ADD, straight, kit.ew(OP_MUL, turned, dm_numbers(kit, apart, 1, rd_pairs(q))))
     var tests = kit.ew(OP_MUL, kit.take_rows(left, h.row), h.values)
     return kit.mm(tests, products, ta=True)
 
@@ -358,9 +367,9 @@ def rd_widths(form: Int, r: Int, inputs: Int) -> List[Int]:
     return widths^
 
 
-def _to_one(most: Float32) -> Float64:
+def _to_one(most: Float64, wide: Bool) -> Float64:
     """What takes numbers up to `most` to numbers up to 1; 1 where they are all 0."""
-    return max(1.0 / Float64(most), _SMALLEST) if most > Float32(0.0) else 1.0
+    return max(min(1.0 / most, 1.7976931348623157e308), _SMALLEST_WIDE if wide else _SMALLEST) if most > 0.0 else 1.0
 
 
 def rd_inferred[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, states: Int, ddts: Int, inputs: Int, form: Int, weights: List[Float64], who: String,
@@ -380,9 +389,9 @@ def rd_inferred[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, states: Int, ddts: I
     var asked: List[Int] = [kit.max_of(kit.ew(OP_ABS, states))]
     if inputs >= 0:
         asked.append(kit.max_of(kit.ew(OP_ABS, inputs)))
-    var largest = kit.words_of(asked)
-    var by_state = _to_one(largest[0])
-    var by_input = _to_one(largest[1]) if inputs >= 0 else 1.0
+    var largest = kit.numbers_of(asked)
+    var by_state = _to_one(largest[0], kit.wide)
+    var by_input = _to_one(largest[1], kit.wide) if inputs >= 0 else 1.0
     var z = kit.transpose(states)
     if by_state != 1.0:
         z = kit.ew(OP_SCALE, z, scalar=by_state)
@@ -402,11 +411,11 @@ def rd_inferred[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, states: Int, ddts: I
     var once: List[Float64] = [1.0, by_state, by_state, by_input]
     var again: List[Float64] = [1.0, 1.0, by_state, 1.0]
     if some:
-        var line = List[Float32](capacity=p)
+        var line = List[Float64](capacity=p)
         for k in range(RD_KINDS):  # small-loop(the four operators)
             for _ in range(widths[k]):  # small-loop(the columns of the data)
-                line.append(Float32(weights[k] * once[k] * again[k]))
-        d = mx_over(kit, d, kit.ew(OP_MUL, kit.eye(p, p), dm_matrix(kit, line, 1, p)))
+                line.append(weights[k] * once[k] * again[k])
+        d = mx_over(kit, d, kit.ew(OP_MUL, kit.eye(p, p), dm_numbers(kit, line, 1, p)))
         right = mx_over(kit, right, kit.zeros(p, r))
     var lengths = dm_lengths(kit, KitPair(d, -1))
     dm_finite(kit, KitPair(lengths, -1), who, String("the length of a column of the data and its weight"))
@@ -423,11 +432,11 @@ def rd_inferred[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, states: Int, ddts: I
 
 def _a_block_each(mut kit: LinKit, widths: List[Int], numbers: List[Float64], p: Int) raises -> Int:
     """The column (p, 1) that holds a block's number at each of its rows."""
-    var line = List[Float32](capacity=p)
+    var line = List[Float64](capacity=p)
     for k in range(RD_KINDS):  # small-loop(the four operators)
         for _ in range(widths[k]):  # small-loop(the columns of the data)
-            line.append(Float32(numbers[k]))
-    return dm_matrix(kit, line, p, 1)
+            line.append(numbers[k])
+    return dm_numbers(kit, line, p, 1)
 
 
 def rd_block(mut kit: LinKit, found: Int, first: Int, width: Int) raises -> Int:
@@ -500,8 +509,8 @@ def rd_entries(address: Int, count: Int, mut kit: LinKit, rows: Int, cols: Int, 
     `cols`, a task for every _ADMITTED of them. fine: every number was one."""
     var total = 3 * count
     var tasks = (total + _ADMITTED - 1) // _ADMITTED
-    var all = kit.zeros(3, count)
-    var flags = kit.zeros(1, tasks)
+    var all = kit.index_zeros(3, count)
+    var flags = kit.index_zeros(1, tasks)
     var dst = kit.ptr(all)
     var bad = kit.ptr(flags)
     var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)

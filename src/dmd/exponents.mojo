@@ -18,14 +18,20 @@ they are eliminated down to r x r products, of complex numbers, and the modes le
 
 THE START is the eigenvalues of the trapezoidal rule's pencil on the snapshots in their leading singular vectors: (x_(j+1) - x_j) /
 (t_(j+1) - t_j) ~ A (x_(j+1) + x_j) / 2. An evaluation has a kit of its own, given back at its end; the host reads the r exponents and
-the residual's length. CARE: once a call; the loops are over the evaluations and the modes. No state."""
+the residual's length.
+
+OF BINARY64 NUMBERS (lane S10e) Phi, which is complex, is factored in its real form (dmd/steps.mojo): what is asked of the factors is the
+projection on the range and the least squares solution, the same maps in both (`_Range`).
+
+CARE: once a call; the loops are over the evaluations and the modes. No state."""
 from std.math import inf, isfinite
-from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_ew, mx_keep, mx_lend, mx_mul, mx_solve
+from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_ew, mx_keep, mx_lend, mx_mul, mx_real_form, mx_solve
 from decomposition.tri_wave_run import Planar
 from dmd.cells import DM_TIMES, dm_powers
 from dmd.fit import dm_ones
 from dmd.steps import (
-    dm_by, dm_each, dm_eigen, dm_finite, dm_lengths, dm_lent, dm_matrix, dm_over, dm_rank, dm_refused, dm_squares, dm_sums, dm_svd, dm_words,
+    DmFactors, dm_by, dm_each, dm_eigen, dm_finite, dm_kept, dm_lengths, dm_lent, dm_lifted, dm_lowered, dm_numbers, dm_over, dm_rank,
+    dm_refused, dm_square, dm_squares, dm_sums, dm_svd,
 )
 from gemm.linalg_fn_entry import _kit
 from interpolative.decompose import ip_pairs
@@ -59,12 +65,12 @@ struct DmPath(ImplicitlyCopyable, Movable):
 
 struct DmExponents(Movable):
     """The exponents w, (re, im) pairs, the modes (m, r) of length 1 and their amplitudes, real, as pairs."""
-    var eigs: List[Float32]
+    var eigs: List[Float64]
     var modes: KitPair
     var amplitudes: Int  # a kit matrix (r, 2)
     var steps: Int
 
-    def __init__(out self, var eigs: List[Float32], var modes: KitPair, amplitudes: Int, steps: Int):
+    def __init__(out self, var eigs: List[Float64], var modes: KitPair, amplitudes: Int, steps: Int):
         self.eigs = eigs^
         self.modes = modes^
         self.amplitudes = amplitudes
@@ -85,16 +91,16 @@ struct _Look(Movable):
         self.b = Planar(0, 0, False)
 
 
-def _held_to(mut eigs: List[Float32], form: Int):
+def _held_to(mut eigs: List[Float64], form: Int, wide: Bool):
     """The nearest exponents that `form` allows. A real part keeps its place between conjugates, so the pairs are made first."""
     if form & DM_CONJUGATE != 0:
-        _paired(eigs)
+        _paired(eigs, wide)
     for i in range(len(eigs) // 2):  # small-loop(the exponents)
-        if form & DM_IMAGINARY != 0 or (form & DM_STABLE != 0 and eigs[2 * i] > Float32(0.0)):
-            eigs[2 * i] = Float32(0.0)
+        if form & DM_IMAGINARY != 0 or (form & DM_STABLE != 0 and eigs[2 * i] > 0.0):
+            eigs[2 * i] = 0.0
 
 
-def _paired(mut eigs: List[Float32]):
+def _paired(mut eigs: List[Float64], wide: Bool):
     """The set closed under conjugation: each exponent in its order and, of those behind it that have no partner yet, the one nearest
     its conjugate become a pair at their middle; one whose own real part is nearer to it becomes that real number."""
     var r = len(eigs) // 2
@@ -103,63 +109,96 @@ def _paired(mut eigs: List[Float32]):
         if taken[i]:
             continue
         taken[i] = True
-        var re = Float64(eigs[2 * i])
-        var im = Float64(eigs[2 * i + 1])
-        var nearest = 4.0 * im * im  # (twice its distance from the real line, squared: what a pair's distance is held against)
+        var re = eigs[2 * i]
+        var im = eigs[2 * i + 1]
+        var nearest = 4.0 * dm_square(im)  #(twice its distance from the real line, squared: what a pair's distance is held against)
         var partner = -1
         for j in range(i + 1, r):  # small-loop(as above)
             if not taken[j]:
-                var a = Float64(eigs[2 * j]) - re
-                var b = Float64(eigs[2 * j + 1]) + im
-                if a * a + b * b < nearest:
-                    nearest = a * a + b * b
+                var away = dm_square(eigs[2 * j] - re) + dm_square(eigs[2 * j + 1] + im)
+                if away < nearest:
+                    nearest = away
                     partner = j
         if partner < 0:
-            eigs[2 * i + 1] = Float32(0.0)
+            eigs[2 * i + 1] = 0.0
             continue
         taken[partner] = True
-        var middle = Float32(0.5 * (re + Float64(eigs[2 * partner])))
-        var turn = Float32(0.5 * (im - Float64(eigs[2 * partner + 1])))
+        var middle = dm_kept(0.5 * (re + eigs[2 * partner]), wide)
+        var turn = dm_kept(0.5 * (im - eigs[2 * partner + 1]), wide)
         eigs[2 * i] = middle
         eigs[2 * i + 1] = turn
         eigs[2 * partner] = middle
         eigs[2 * partner + 1] = -turn
 
 
-def _looked[DEVICE: Bool](a: MxIntPtr, h: Planar, t: Planar, eigs: List[Float32], below: Float64) raises -> _Look:
+struct _Range(Movable):
+    """The factors of a matrix Phi: the projection on its range and what Phi^+ makes of a matrix. lifted: they are those of Phi's real
+    form, and a complex matrix goes in and comes out as its two parts one above the other."""
+    var f: DmFactors
+    var lifted: Bool
+
+    def __init__(out self, var f: DmFactors, lifted: Bool):
+        self.f = f^
+        self.lifted = lifted
+
+    def inside(self, mut kit: LinKit, x: KitPair) raises -> KitPair:
+        """U^H x."""
+        if self.lifted:
+            return mx_mul(kit, self.f.u, dm_lifted(kit, x), hx=True)
+        return mx_mul(kit, self.f.u, x, hx=True)
+
+    def outside(self, mut kit: LinKit, seen: KitPair) raises -> KitPair:
+        """U (U^H x)."""
+        var made = mx_mul(kit, self.f.u, seen)
+        if self.lifted:
+            return dm_lowered(kit, made)
+        return made^
+
+    def solved(self, mut kit: LinKit, seen: KitPair, k: Int) raises -> KitPair:
+        """V S^-1 (U^H x), of k singular values."""
+        var made = mx_mul(kit, self.f.v, dm_over(kit, seen, kit.reshape(self.f.s, k, 1)))
+        if self.lifted:
+            return dm_lowered(kit, made)
+        return made^
+
+
+def _looked[DEVICE: Bool](a: MxIntPtr, h: Planar, t: Planar, eigs: List[Float64], below: Float64) raises -> _Look:
     """The residual at `eigs` and, where its squared length is less than `below`, its normal equations and the modes: a try that is not
     taken has no use for them. h (T, k) the snapshots a row a time, t (1, T)."""
     var made = _Look()
     var r = len(eigs) // 2
     var kit = _kit(a)
+    kit.wide = h.wide
     var held = List[Planar]()
     try:
         var hk = dm_lent(kit, h)
         var times = mx_lend(kit, t).re
         var wide = kit.c(times)
-        var powers = dm_powers[DEVICE, DM_TIMES, True](kit, dm_matrix(kit, eigs, r, 2), dm_ones(kit, r), times, wide, Float32(0.0),
-                                                       Float32(1.0), held)
+        var powers = dm_powers[DEVICE, DM_TIMES, True](kit, dm_numbers(kit, eigs, r, 2), dm_ones(kit, r), times, wide, 0.0, 1.0, held)
         var phi = KitPair(kit.transpose(powers.re), kit.transpose(powers.im) if powers.im >= 0 else -1)
         # (each column to length 1 before it is factored: a growing one would hide the others)
         var lengths = dm_lengths(kit, phi)
-        var sizes = dm_words(kit, lengths)
+        var sizes = kit.numbers(lengths)
         for i in range(r):  # small-loop(the exponents)
-            if not isfinite(sizes[i]):  # (a step so far that a power left float32: no fit there)
+            if not isfinite(sizes[i]):  # (a step so far that a power left the kit's format: no fit there)
                 made.cost = inf[DType.float64]()
                 return made^
         var even = dm_over(kit, phi, lengths)
-        var f = dm_svd[DEVICE](a, kit, even, held)
-        var k = dm_rank(f.values, -1.0, wide, r, String("BOPDMD"))
-        f.cut(kit, k)
-        var seen = mx_mul(kit, f.u, hk, hx=True)
-        var rest = mx_ew(kit, OP_SUB, hk, mx_mul(kit, f.u, seen))
-        made.cost = Float64(kit.total_word(dm_squares(kit, rest)))
+        var lifted = kit.wide and even.im >= 0
+        var by = even.copy()
+        if lifted:
+            by = KitPair(mx_real_form(kit, even), -1)
+        var f = _Range(dm_svd[DEVICE](a, kit, by, held), lifted)
+        var k = dm_rank(f.f.values, -1.0, kit.r(by.re), kit.c(by.re), String("BOPDMD"), kit.wide)
+        f.f.cut(kit, k)
+        var seen = f.inside(kit, hk)
+        var rest = mx_ew(kit, OP_SUB, hk, f.outside(kit, seen))
+        made.cost = kit.total_number(dm_squares(kit, rest))
         if not (made.cost < below):
             return made^
-        var inner = dm_over(kit, seen, kit.reshape(f.s, k, 1))
-        var b = dm_by(kit, mx_mul(kit, f.v, inner), kit.reshape(kit.ew(OP_RECIP, lengths), r, 1))
+        var b = dm_by(kit, f.solved(kit, seen, k), kit.reshape(kit.ew(OP_RECIP, lengths), r, 1))
         var slope = dm_by(kit, phi, kit.reshape(times, wide, 1))
-        var own = mx_mul(kit, f.u, mx_mul(kit, f.u, slope, hx=True))
+        var own = f.outside(kit, f.inside(kit, slope))
         var out_of = mx_ew(kit, OP_SUB, slope, own)
         var across = mx_mul(kit, out_of, rest, hx=True)
         var turned = KitPair(b.re, kit.ew(OP_SCALE, b.im, scalar=-1.0) if b.im >= 0 else -1)
@@ -174,10 +213,11 @@ def _looked[DEVICE: Bool](a: MxIntPtr, h: Planar, t: Planar, eigs: List[Float32]
     return made^
 
 
-def _stepped(a: MxIntPtr, look: _Look, lift: Float64, eigs: List[Float32], form: Int) raises -> List[Float32]:
+def _stepped(a: MxIntPtr, look: _Look, lift: Float64, eigs: List[Float64], form: Int) raises -> List[Float64]:
     """The exponents after the step (G + lift diag G) step = g; empty where that matrix is singular."""
     var r = len(eigs) // 2
     var kit = _kit(a)
+    kit.wide = look.g.wide
     try:
         var gram = dm_lent(kit, look.gram)
         var g = dm_lent(kit, look.g)
@@ -186,17 +226,17 @@ def _stepped(a: MxIntPtr, look: _Look, lift: Float64, eigs: List[Float32], form:
         var singular = False
         var step = mx_solve(kit, raised, g, singular)
         if singular:
-            return List[Float32]()
-        var words = dm_words(kit, ip_pairs(kit, step))
+            return List[Float64]()
+        var words = kit.numbers(ip_pairs(kit, step))
         for i in range(2 * r):  # small-loop(the exponents)
-            words[i] = eigs[i] + words[i]
-        _held_to(words, form)
+            words[i] = dm_kept(eigs[i] + words[i], kit.wide)
+        _held_to(words, form, kit.wide)
         return words^
     finally:
         kit.close()
 
 
-def _start[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, t: Int, r: Int, mut held: List[Planar]) raises -> List[Float32]:
+def _start[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, t: Int, r: Int, mut held: List[Planar]) raises -> List[Float64]:
     """The start (module note) of r exponents for x (k, T), k >= r, and the times t (1, T)."""
     var wide = kit.c(t)
     var one = mx_cols(kit, x, 0, wide - 1)
@@ -208,7 +248,7 @@ def _start[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, t: Int, r: In
     var middle = dm_by(kit, sum, kit.constant(Float32(0.5)))
     var rate = dm_over(kit, mx_ew(kit, OP_SUB, two, one), gaps)
     var f = dm_svd[DEVICE](a, kit, middle, held)
-    f.cut(kit, min(dm_rank(f.values, -1.0, kit.r(x.re), wide - 1, String("BOPDMD")), r))
+    f.cut(kit, min(dm_rank(f.values, -1.0, kit.r(x.re), wide - 1, String("BOPDMD"), kit.wide), r))
     var operator = dm_over(kit, mx_mul(kit, mx_mul(kit, f.u, rate, hx=True), f.v), f.s)
     var found = dm_eigen[DEVICE](a, kit, operator, String("BOPDMD"), held)
     if len(found.values) != 2 * r:
@@ -217,13 +257,13 @@ def _start[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, t: Int, r: In
     return found.values.copy()
 
 
-def dm_exponents[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, x: KitPair, t: Int, svd_rank: Float64, var eigs: List[Float32],
+def dm_exponents[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, x: KitPair, t: Int, svd_rank: Float64, var eigs: List[Float64],
                                projected: Bool, form: Int, path: DmPath, mut held: List[Planar]) raises -> DmExponents:
     """The fit of x (m, T) at the times t (1, T); eigs: the start, empty to find one. projected: the exponents are fitted to the
     snapshots in their r leading singular vectors, else to the snapshots themselves."""
     var wide = home.c(t)
     var f = dm_svd[DEVICE](a, home, x, held)
-    var r = dm_rank(f.values, svd_rank, home.r(x.re), wide, String("BOPDMD"))
+    var r = dm_rank(f.values, svd_rank, home.r(x.re), wide, String("BOPDMD"), home.wide)
     if len(eigs) > 0:
         r = len(eigs) // 2
         if r > len(f.values):
@@ -233,17 +273,17 @@ def dm_exponents[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, x: KitPair, t: Int
     var inside = mx_mul(home, f.u, x, hx=True)
     if len(eigs) == 0:
         eigs = _start[DEVICE](a, home, inside, t, r, held)
-    _held_to(eigs, form)
+    _held_to(eigs, form, home.wide)
     var fitted = inside.copy() if projected else x.copy()
     var h = mx_keep(home, KitPair(home.transpose(fitted.re), home.transpose(fitted.im) if fitted.im >= 0 else -1))
     var times = mx_keep(home, KitPair(t, -1))
-    var size = Float64(home.total_word(dm_squares(home, fitted)))
+    var size = home.total_number(dm_squares(home, fitted))
     var look = _looked[DEVICE](a, h, times, eigs, inf[DType.float64]())
     var lift = path.lift
     var steps = 0
     if not isfinite(look.cost):
-        raise dm_refused(String("BOPDMD"), "exp(alpha t) of the first exponents leaves float32 at the times given: count t from its "
-            + "first value, or give init_alpha")
+        raise dm_refused(String("BOPDMD"), "exp(alpha t) of the first exponents leaves " + (String("float64") if home.wide else String("float32"))
+            + " at the times given: count t from its first value, or give init_alpha")
     var going = size > 0.0
     while going and steps < path.maxiter and look.cost > path.tol * path.tol * size:  # driver-loop: over the steps
         going = False

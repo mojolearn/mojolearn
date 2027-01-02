@@ -21,6 +21,7 @@ this one with a step more or less:
 
 The work of a fit lies on one kit; the host reads the singular values and the eigenvalues. CARE: once a call; the loops are over
 the blocks of an embedding and the modes. No state."""
+from checks.numerics import pinned_mul_f64
 from core.d64_words import dsqrt64
 from decomposition.eig_general_cells import CF
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_above, mx_adjoint, mx_cols, mx_mul, mx_solve
@@ -28,8 +29,8 @@ from decomposition.tri_wave_cells import tw_csqrt
 from decomposition.tri_wave_run import Planar
 from dmd.cells import DM_GRID, DM_TIMES, dm_powers
 from dmd.steps import (
-    DmEigen, DmFactors, DmPenalty, dm_arranged, dm_by, dm_eigen, dm_each, dm_finite, dm_form, dm_joined, dm_least, dm_matrix, dm_over, dm_rank,
-    dm_refused, dm_solved, dm_sparse, dm_sums, dm_svd, dm_words,
+    DmEigen, DmFactors, DmPenalty, dm_arranged, dm_by, dm_eigen, dm_each, dm_finite, dm_form, dm_joined, dm_least, dm_numbers, dm_over, dm_rank,
+    dm_refused, dm_size, dm_solved, dm_sparse, dm_square, dm_sums, dm_svd,
 )
 from interpolative.decompose import IP_NORMAL, IP_UNIFORM, ip_draws, ip_pairs, ip_qr, ip_rows
 from x_decomp.cells import OP_GTS, OP_SCALE, OP_SQ, OP_SQRT
@@ -72,7 +73,7 @@ struct DmAsk(Movable):
     var at: Int
     var taken_back: Bool  # DM_AT: the amplitudes of snapshot `at` as those of the first time (a window of dmd/levels.mojo)
     var rescale: Int
-    var factors: List[Float32]
+    var factors: List[Float64]
     var both_ways: Bool
     var order: Int
     var tikhonov: Float64
@@ -96,7 +97,7 @@ struct DmAsk(Movable):
         self.at = 0
         self.taken_back = False
         self.rescale = DM_UNSCALED
-        self.factors = List[Float32]()
+        self.factors = List[Float64]()
         self.both_ways = False
         self.order = DM_AS_FOUND
         self.tikhonov = 0.0
@@ -116,11 +117,11 @@ struct DmModes(Movable):
     """The modes (m, r), their eigenvalues and amplitudes, (re, im) pairs on the host; and the random or given numbers of a compressed or
     randomized fit, which its derivative reads (`_compressor`, `_sketch`; -1: none)."""
     var modes: KitPair
-    var eigs: List[Float32]
-    var amplitudes: List[Float32]
+    var eigs: List[Float64]
+    var amplitudes: List[Float64]
     var numbers: Int
 
-    def __init__(out self, var modes: KitPair, var eigs: List[Float32], var amplitudes: List[Float32], numbers: Int = -1):
+    def __init__(out self, var modes: KitPair, var eigs: List[Float64], var amplitudes: List[Float64], numbers: Int = -1):
         self.modes = modes^
         self.eigs = eigs^
         self.amplitudes = amplitudes^
@@ -201,11 +202,11 @@ def _compressor(mut kit: LinKit, m: Int, snapshots: Int, ask: DmAsk) raises -> I
         var held = kit.ew(OP_GTS, u, scalar=1.0 - share)
         var over = kit.ew(OP_ADDS, u, scalar=share - 1.0)
         return kit.ew(OP_MUL, held, kit.ew(OP_SCALE, over, scalar=1.0 / share))
-    var draws = dm_words(kit, ip_draws(kit, 1, rows, ask.seed, _COMPRESS_STREAM, IP_UNIFORM))
-    var places = List[Float32](capacity=rows)
+    var draws = kit.numbers(ip_draws(kit, 1, rows, ask.seed, _COMPRESS_STREAM, IP_UNIFORM))
+    var places = kit.index_zeros(1, rows)
     for i in range(rows):  # small-loop(a row of C each, at most as many as snapshots)
-        places.append(Float32(min(Int(Float64(draws[i]) * Float64(m)), m - 1)))
-    return dm_matrix(kit, places, 1, rows)
+        kit.put(places, i, Float64(min(Int(draws[i] * Float64(m)), m - 1)))
+    return places
 
 
 def _compressed(mut kit: LinKit, x: KitPair, c: Int, ask: DmAsk) raises -> KitPair:
@@ -227,11 +228,26 @@ def _divisors(mut kit: LinKit, f: DmFactors, norm: Float64, tikhonov: Float64) r
     return kit.ew(OP_DIV, lifted, f.s)
 
 
-def _whole_norm(values: List[Float32]) -> Float64:
+def _whole_norm(values: List[Float64]) -> Float64:
     var total = 0.0
     for i in range(len(values)):  # small-loop(the singular values)
-        total += Float64(values[i]) * Float64(values[i])
+        total += dm_square(values[i])
     return dsqrt64(total)
+
+
+def _root(re: Float64, im: Float64, wide: Bool) -> List[Float64]:
+    """The principal square root of re + i im in the kit's numbers (decomposition/tri_wave_cells.mojo `tw_csqrt`, and its formula)."""
+    if not wide:
+        var root = tw_csqrt(CF(Float32(re), Float32(im)))
+        return [Float64(root[0]), Float64(root[1])]
+    var size = dm_size(re, im, True)
+    if size == 0.0:
+        return [0.0, 0.0]
+    if re >= 0.0:
+        var a = dsqrt64(0.5 * size + 0.5 * re)  # (a half is exact: nothing to fuse)
+        return [a, 0.5 * im / a]
+    var b = dsqrt64(0.5 * size - 0.5 * re)
+    return [0.5 * abs(im) / b, -b if im < 0.0 else b]
 
 
 def _balanced[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, operator: KitPair, s: Int, ask: DmAsk,
@@ -245,7 +261,7 @@ def _balanced[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, operator: KitPair, s: 
     if ask.rescale == DM_FACTORS:
         if len(ask.factors) != r:
             raise dm_refused(ask.who, "rescale_mode has " + String(len(ask.factors)) + " factors for " + String(r) + " modes")
-        d = dm_matrix(kit, ask.factors, 1, r)
+        d = dm_numbers(kit, ask.factors, 1, r)
     var root = kit.ew(OP_SQRT, d)
     var down = kit.reshape(kit.ew(OP_RECIP, root), r, 1)
     var half = dm_by(kit, operator, root)
@@ -263,7 +279,7 @@ def _both_ways[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut operator: KitPair
     var column = kit.reshape(f.s, r, 1)
     var x_in = dm_by(kit, mx_adjoint(kit, f.v), column)
     var g = dm_svd[DEVICE](a, kit, y_in, held)
-    if len(g.values) < r or Float64(g.values[r - 1]) <= Float64(g.values[0]) * 1e-6:
+    if len(g.values) < r or g.values[r - 1] <= g.values[0] * (1.8e-15 if kit.wide else 1e-6):  # (eight roundings of the largest)
         raise dm_refused(ask.who, "the snapshots cannot be stepped back with " + String(r) + " modes: ask for fewer (svd_rank)")
     var under = _divisors(kit, g, _whole_norm(g.values), ask.tikhonov)
     var inner = dm_over(kit, mx_mul(kit, x_in, g.v), under)
@@ -281,12 +297,12 @@ def _both_ways[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut operator: KitPair
     if singular:
         raise dm_refused(ask.who, "the operator has too few eigenvectors")
     var one = kit.eye(r, r)
-    var near = dm_words(kit, ip_pairs(kit, dm_sums(kit, dm_by(kit, along, one), False)))
+    var near = kit.numbers(ip_pairs(kit, dm_sums(kit, dm_by(kit, along, one), False)))
     for i in range(r):  # small-loop(the modes)
-        var root = tw_csqrt(CF(found.values[2 * i], found.values[2 * i + 1]))
-        var sign = Float32(1.0)
-        if Float64(root[0]) * Float64(near[2 * i]) + Float64(root[1]) * Float64(near[2 * i + 1]) < 0.0:
-            sign = Float32(-1.0)
+        var root = _root(found.values[2 * i], found.values[2 * i + 1], kit.wide)
+        var sign = 1.0
+        if pinned_mul_f64(root[0], near[2 * i]) + pinned_mul_f64(root[1], near[2 * i + 1]) < 0.0:
+            sign = -1.0
         found.values[2 * i] = sign * root[0]
         found.values[2 * i + 1] = sign * root[1]
     return found^
@@ -297,14 +313,14 @@ def _both_ways[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut operator: KitPair
 
 def dm_ones(mut kit: LinKit, r: Int) raises -> Int:
     """r amplitudes of 1, as pairs."""
-    var words = List[Float32](length=2 * r, fill=Float32(0.0))
+    var words = List[Float64](length=2 * r, fill=0.0)
     for i in range(r):  # small-loop(the modes)
-        words[2 * i] = Float32(1.0)
-    return dm_matrix(kit, words, r, 2)
+        words[2 * i] = 1.0
+    return dm_numbers(kit, words, r, 2)
 
 
-def dm_amplitudes[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, modes: KitPair, eigs: List[Float32], x: KitPair, ask: DmAsk,
-                                mut held: List[Planar]) raises -> List[Float32]:
+def dm_amplitudes[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, modes: KitPair, eigs: List[Float64], x: KitPair, ask: DmAsk,
+                                mut held: List[Planar]) raises -> List[Float64]:
     """The amplitudes, pairs, of the snapshots x (module note)."""
     var r = kit.c(modes.re)
     var n = kit.c(x.re)
@@ -315,22 +331,22 @@ def dm_amplitudes[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, modes: KitPair, ei
         var b = dm_least[DEVICE](a, kit, modes, mx_cols(kit, x, at, at + 1), held)
         if at > 0 and ask.taken_back:  # (back to the first time by eigs^at)
             for i in range(r):  # small-loop(the modes)
-                if eigs[2 * i] == Float32(0.0) and eigs[2 * i + 1] == Float32(0.0):
+                if eigs[2 * i] == 0.0 and eigs[2 * i + 1] == 0.0:
                     raise dm_refused(ask.who, "a mode of eigenvalue 0 is gone after one step, so snapshot " + String(at) + " (opt) says "
                         + "nothing of its amplitude at the first: take opt False or True, or fewer modes (svd_rank)")
-            var w = dm_matrix(kit, eigs, r, 2)
+            var w = dm_numbers(kit, eigs, r, 2)
             var one = dm_ones(kit, r)
-            var times = dm_matrix(kit, [Float32(-at)], 1, 1)
-            var back = dm_powers[DEVICE, DM_TIMES, False](kit, w, one, times, 1, Float32(0.0), Float32(1.0), held)
+            var times = dm_numbers(kit, [Float64(-at)], 1, 1)
+            var back = dm_powers[DEVICE, DM_TIMES, False](kit, w, one, times, 1, 0.0, 1.0, held)
             b = dm_each(kit, b, back)
-        return dm_words(kit, ip_pairs(kit, b))
-    var w = dm_matrix(kit, eigs, r, 2)
+        return kit.numbers(ip_pairs(kit, b))
+    var w = dm_numbers(kit, eigs, r, 2)
     var one = dm_ones(kit, r)
-    var powers = dm_powers[DEVICE, DM_GRID, False](kit, w, one, one, n, Float32(0.0), Float32(1.0), held)
+    var powers = dm_powers[DEVICE, DM_GRID, False](kit, w, one, one, n, 0.0, 1.0, held)
     var form = dm_form(kit, modes, powers, x)
     if ask.amplitudes == DM_SPARSE:
         return dm_sparse(a, kit, form, ask.penalty, ask.who)
-    return dm_words(kit, ip_pairs(kit, dm_solved(kit, form, ask.who)))
+    return kit.numbers(ip_pairs(kit, dm_solved(kit, form, ask.who)))
 
 
 def dm_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: KitPair, second: KitPair, ask: DmAsk,
@@ -341,7 +357,7 @@ def dm_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: KitPair, second: K
     var turn = KitPair(-1, -1)
     if ask.reduce:
         var f = dm_svd[DEVICE](a, kit, whole, held)
-        f.cut(kit, dm_rank(f.values, ask.reduce_rank, kit.r(whole.re), kit.c(whole.re), ask.who))
+        f.cut(kit, dm_rank(f.values, ask.reduce_rank, kit.r(whole.re), kit.c(whole.re), ask.who, kit.wide))
         whole = mx_mul(kit, f.u, given, hx=True)
         turn = f.u.copy()
     var side = kit.r(whole.re)
@@ -376,10 +392,10 @@ def dm_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: KitPair, second: K
     var found: DmEigen
     var modes: KitPair
     if ask.optimal:
-        f.cut(kit, dm_rank(f.values, -1.0, kit.r(x_in.re), kit.c(x_in.re), ask.who))
+        f.cut(kit, dm_rank(f.values, -1.0, kit.r(x_in.re), kit.c(x_in.re), ask.who, kit.wide))
         var seen = mx_mul(kit, y_in, f.v)
         var g = dm_svd[DEVICE](a, kit, seen, held)
-        g.cut(kit, dm_rank(g.values, ask.svd_rank, kit.r(y_in.re), kit.c(y_in.re), ask.who))
+        g.cut(kit, dm_rank(g.values, ask.svd_rank, kit.r(y_in.re), kit.c(y_in.re), ask.who, kit.wide))
         var left = dm_over(kit, mx_mul(kit, g.u, seen, hx=True), f.s)
         var right = mx_mul(kit, f.u, g.u, hx=True)
         var small = mx_mul(kit, left, right)
@@ -387,7 +403,7 @@ def dm_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: KitPair, second: K
         _sorted(kit, found, ask.order)
         modes = mx_mul(kit, g.u, found.w)
     else:
-        f.cut(kit, dm_rank(f.values, ask.svd_rank, kit.r(x_in.re), kit.c(x_in.re), ask.who))
+        f.cut(kit, dm_rank(f.values, ask.svd_rank, kit.r(x_in.re), kit.c(x_in.re), ask.who, kit.wide))
         var under = _divisors(kit, f, norm, ask.tikhonov)
         var turned = mx_mul(kit, f.u, y_in, hx=True)
         var operator = dm_over(kit, mx_mul(kit, turned, f.v), under)

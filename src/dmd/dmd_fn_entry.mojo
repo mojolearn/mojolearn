@@ -36,25 +36,34 @@ the ints _Q_* and the floats _F_* below; a function that has not one of them lea
   19  states, ddts, inputs                        c, A, H, B fitted
   20  U                                           the interpolation's rows and its matrix
 
+THE CALL'S NUMBERS (lane S10e): int 95 is 2 for dtype='float64', else float32. The kit of the call holds numbers of that format
+(x_decomp/linalg_ops_kit_run.mojo `wide`), its arrays are float64 and complex128, and an array of the other format is copied into it once,
+where it lies (`_Words`). Refused in words: complex arrays where a singular value decomposition is asked, deim, whose rows are an LU's or a
+pivoted QR's choice, and galerkin_operators of a LinearOperator: those kernels are float32's.
+
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
 counts, the levels and the windows are host fields, a number a mode.
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import isfinite
+from checks.numerics import pinned_mul_f64
 from core.device_write import DEVICE_ARRAY_BIT
-from core.fn_entry_kit import FN_C64, FN_F32, FN_I64, FN_U32, fn_lent
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FN_U32, fn_lent
 from core.fn_f5_shared import f5_lent_text
 from core.host_parallel import host_parallelize
 from core.json_schema_value import json_number_value
 from core.lent_call import LentCall, lent_inputs
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.neural_context import process_ctx
 from core.native_json_value import JSON_FALSE, JSON_NUMBER, JSON_TRUE, JsonDoc, json_count, json_item, json_kind, json_parse
 from core.result_store import ResultArray
 from core.result_words import result_bytes
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.tensor_view import shape_text
-from decomposition.planar_kit import KitPair, MxIntPtr, StackOut, mx_cols, mx_ew, mx_mul, mx_on, mx_operand
+from decomposition.eig_general_fn_entry import EigGiven, _finite as _finite_words_of
+from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, StackOut, mx_cols, mx_ew, mx_mul, mx_on, mx_operand
 from decomposition.tri_wave_run import Planar
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from dmd.cells import DM_GRID, DM_SHIFTED, DM_TIMES, DM_WINDOWS, dm_powers, dm_rates
 from dmd.exponents import DM_CONJUGATE, DM_FREE, DM_IMAGINARY, DM_STABLE, DmPath, dm_exponents
 from dmd.fit import (
@@ -66,7 +75,7 @@ from dmd.reduced import (
     RD_B, RdQuadratic, rd_basis, rd_block, rd_entries, rd_inferred, rd_interpolator, rd_points, rd_projected, rd_weighed, rd_widths,
 )
 from dmd.steps import (
-    DmPenalty, dm_by, dm_each, dm_finite, dm_least, dm_matrix, dm_pair_of, dm_rank, dm_refused, dm_sums, dm_svd,
+    DmPenalty, dm_by, dm_each, dm_finite, dm_least, dm_numbers, dm_pair_of, dm_rank, dm_refused, dm_sums, dm_svd,
 )
 from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, LINALG_FN_SHAPE0,
@@ -130,6 +139,8 @@ comptime _Q_RATE = 91  # fixed: eigs are exponents
 comptime _Q_LEVEL = 92
 comptime _Q_CYCLES = 93
 comptime _Q_PROJECTED = 94
+comptime _Q_WORD = 95  # dtype: 0 None, 1 'float32', 2 'float64'
+comptime _FLOAT64 = 2
 comptime _Q_PART = 96  # fixed: which of two answers
 comptime _Q_ONE_LEVEL = 97
 comptime _Q_GIVEN_COLS = 98  # (bopdmd_fit: the bytes of varpro_opts_dict)
@@ -170,6 +181,61 @@ def _dtype(q: MxIntPtr, which: Int) -> Int:
     return q[unsafe_offset=at] & ~DEVICE_ARRAY_BIT
 
 
+@always_inline
+def _pairs(q: MxIntPtr, which: Int) -> Bool:
+    """Input `which` is complex."""
+    var dtype = _dtype(q, which)
+    return dtype == FN_C64 or dtype == FN_C128
+
+
+struct _Words(Movable):
+    """The arrays of a call that are not of its numbers' format, copied into it, as long as this value."""
+    var single: List[EigGiven[DType.float32]]
+    var double: List[EigGiven[DType.uint64]]
+
+    def __init__(out self):
+        self.single = List[EigGiven[DType.float32]]()
+        self.double = List[EigGiven[DType.uint64]]()
+
+    def take[DEVICE: Bool](mut self, a: MxIntPtr, q: MxIntPtr, inputs: Int, wide: Bool) raises:
+        """Each of the first `inputs` arrays as the call reads it: its address in the entry's own words is the copy's. One launch or one
+        pass over the host's cores an array."""
+        var waits = False
+        for j in range(inputs):  # small-loop(a call's inputs: eight at most)
+            if not linalg_fn_given(a, j):
+                continue
+            var dtype = _dtype(q, j)
+            var double = dtype == FN_F64 or dtype == FN_C128
+            var count = linalg_fn_count(linalg_fn_shape(a, j)) * (2 if _pairs(q, j) else 1)
+            if double == wide or count < 1 or not (double or dtype == FN_F32 or dtype == FN_C64):
+                continue
+            var there = _lies(a, j)
+            var word = (FN_F64 if double else FN_F32) | (DEVICE_ARRAY_BIT if there else 0)
+            var address = a[unsafe_offset=LINALG_FN_IN0 + j]
+            if wide:
+                self.double.append(EigGiven[DType.uint64](address, count, word))
+                a[unsafe_offset=LINALG_FN_IN0 + j] = self.double[len(self.double) - 1].address
+            else:
+                self.single.append(EigGiven[DType.float32](address, count, word))
+                a[unsafe_offset=LINALG_FN_IN0 + j] = self.single[len(self.single) - 1].address
+            waits = waits or there
+        comptime if DEVICE:
+            if waits:  # (the kit's copies may be asked of another queue)
+                process_ctx[TD_CTX_SLOT]().synchronize()
+
+
+def _fine(a: MxIntPtr, which: Int, count: Int, wide: Bool) raises:
+    """Refuses an input with a NaN or an infinity."""
+    if not wide:
+        _finite_or_refuse(a, which, count)
+    elif not _finite_words_of[DType.uint64](a[unsafe_offset=LINALG_FN_IN0 + which], count, _lies(a, which)):
+        raise Error("ValueError: array must not contain infs or NaNs")
+
+
+def _single_only(who: String, why: String) -> Error:
+    return Error("NotImplementedError: mojolearn.dmd." + who + ": dtype='float64': " + why + " works in float32: leave dtype to its default")
+
+
 def _more_inputs(pp: Int, mut own: List[Int]) -> Int:
     """Inputs 6 and 7 of galerkin_operators laid out as the six before them, in the entry's own words: their addresses stand there, their
     shape blocks are named here (gemm/linalg_fn_entry.mojo `linalg_fn_own_words`). Which of them lie on the device, as bits 6 and 7."""
@@ -192,10 +258,10 @@ def _lies(a: MxIntPtr, which: Int) -> Bool:
 def _loaded(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int, rows: Int, cols: Int) raises -> KitPair:
     """Array `which`, of an element or more, as a rows x cols matrix; a NaN or an infinity is refused."""
     var at = a[unsafe_offset=LINALG_FN_IN0 + which]
-    if _dtype(q, which) == FN_C64:
-        _finite_or_refuse(a, which, 2 * rows * cols)
+    if _pairs(q, which):
+        _fine(a, which, 2 * rows * cols, kit.wide)
         return mx_operand[True](kit, at, rows, cols, _lies(a, which))
-    _finite_or_refuse(a, which, rows * cols)
+    _fine(a, which, rows * cols, kit.wide)
     return mx_operand[False](kit, at, rows, cols, _lies(a, which))
 
 
@@ -216,8 +282,8 @@ def _numbers(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int, count: Int, 
         raise dm_refused(who, name + " has shape " + shape_text(shape) + (String(": one number a mode, ") + String(count) if count >= 0
             else String(": a 1-D array with a number or more")))
     var r = shape[0]
-    if _dtype(q, which) == FN_C64:
-        _finite_or_refuse(a, which, 2 * r)
+    if _pairs(q, which):
+        _fine(a, which, 2 * r, kit.wide)
         return mx_on(kit, a[unsafe_offset=LINALG_FN_IN0 + which], r, 2, _lies(a, which))
     var real = _loaded(a, q, kit, which, r, 1).re
     var none = kit.zeros(r, 1)
@@ -278,7 +344,7 @@ def _ask(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, rows: Int, who: St
     if ask.rescale == DM_FACTORS:
         var factors = fn_lent[DType.float64](a[unsafe_offset=LINALG_FN_LENT], q[unsafe_offset=_Q_RESCALE_COUNT])
         for i in range(len(factors)):  # small-loop(a number a mode)
-            ask.factors.append(Float32(_positive(factors[i], String("a factor of rescale_mode"), who)))
+            ask.factors.append(_positive(factors[i], String("a factor of rescale_mode"), who))
     if q[unsafe_offset=_Q_EMBED] != 0:
         ask.delays = _at_least(q[unsafe_offset=_Q_DELAYS], 1, String("d"), who)
     if q[unsafe_offset=_Q_REDUCE] != 0:
@@ -320,14 +386,18 @@ def _given_sketch(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, m: Int, n: Int, who
 
 
 def _lent_matrix(a: MxIntPtr, mut kit: LinKit, k: Int, cols: Int, who: String, name: String) raises -> Int:
-    """The k x cols numbers at address _GIVEN, rounded to float32 once, the rows over the host's cores."""
+    """The k x cols numbers at address _GIVEN, rounded to the kit's once, the rows over the host's cores."""
     var made = kit.zeros(k, cols)
-    var dst = kit.ptr(made)
+    var dst = kit.addr(made)
+    var wide = kit.wide
     var src = _F64P(unsafe_from_address=a[unsafe_offset=_GIVEN])
 
-    def row(i: Int) {imm src, imm dst, imm cols}:
+    def row(i: Int) {imm src, imm dst, imm wide, imm cols}:
         for t in range(i * cols, (i + 1) * cols):  # parallel: this task's row
-            dst.unsafe_store(t, Float32(src.unsafe_load(t)))
+            if wide:
+                _F64P(unsafe_from_address=dst).unsafe_store(t, src.unsafe_load(t))
+            else:
+                MxF32Ptr(unsafe_from_address=dst).unsafe_store(t, Float32(src.unsafe_load(t)))
 
     host_parallelize(row, k, k * cols)
     dm_finite(kit, KitPair(made, -1), who, name)
@@ -338,8 +408,8 @@ def _lent_matrix(a: MxIntPtr, mut kit: LinKit, k: Int, cols: Int, who: String, n
 
 
 def _field(a: MxIntPtr, mut kit: LinKit, var name: String, shape: List[Int], x: KitPair, complex: Bool = True) raises:
-    """The field `name` of the matrix x's words, by rows: complex64, or x's real part, on the device where an array was lent there."""
-    var made = StackOut(a, name^, shape, complex)
+    """The field `name` of the matrix x's words, by rows: complex, or x's real part, on the device where an array was lent there."""
+    var made = StackOut(a, name^, shape, complex, kit.matrices[x.re].wide)
     if linalg_fn_count(shape) > 0:
         var words = ip_pairs(kit, x) if complex else x.re
         made.put(kit, words, 0)
@@ -347,14 +417,14 @@ def _field(a: MxIntPtr, mut kit: LinKit, var name: String, shape: List[Int], x: 
 
 
 def _pairs_field(a: MxIntPtr, mut kit: LinKit, var name: String, pairs: Int) raises:
-    """The complex64 vector whose (re, im) pairs are the rows of `pairs`."""
-    var made = StackOut(a, name^, [kit.r(pairs)], True)
+    """The complex vector whose (re, im) pairs are the rows of `pairs`."""
+    var made = StackOut(a, name^, [kit.r(pairs)], True, kit.wide)
     made.put(kit, pairs, 0)
     made.end(a)
 
 
-def _none(a: MxIntPtr, var name: String, shape: List[Int]) raises:
-    linalg_fn_field(a, name^, FN_C64, shape, List[UInt8](length=8, fill=UInt8(0)))
+def _none(a: MxIntPtr, var name: String, shape: List[Int], wide: Bool = False) raises:
+    linalg_fn_field(a, name^, FN_C128 if wide else FN_C64, shape, List[UInt8](length=8, fill=UInt8(0)))
 
 
 def _whole(a: MxIntPtr, var name: String, shape: List[Int], words: List[Int64]) raises:
@@ -390,8 +460,8 @@ def _fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
         raise dm_refused(who, "X must hold two snapshots or more, a column each")
     var made = dm_fit[DEVICE](a, kit, x, second, ask, held)
     var r = len(made.eigs) // 2
-    var eigs = dm_matrix(kit, made.eigs, r, 2)
-    var amplitudes = dm_matrix(kit, made.amplitudes, r, 2)
+    var eigs = dm_numbers(kit, made.eigs, r, 2)
+    var amplitudes = dm_numbers(kit, made.amplitudes, r, 2)
     _modes_fields(a, kit, made.modes, eigs, amplitudes)
     _whole(a, String("n_samples"), List[Int](), [Int64(kit.c(x.re))])
     if q[unsafe_offset=_Q_KEEP] != 0 and made.numbers >= 0:
@@ -422,18 +492,18 @@ def _dynamics[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit,
         _answer_fits(kit.r(eigs), count, who)
         var t = _loaded(a, q, kit, times, 1, count).re
         if q[unsafe_offset=_Q_RATE] != 0:
-            return dm_powers[DEVICE, DM_TIMES, True](kit, eigs, amplitudes, t, count, Float32(0.0), Float32(1.0), held)
+            return dm_powers[DEVICE, DM_TIMES, True](kit, eigs, amplitudes, t, count, 0.0, 1.0, held)
         if not isfinite(t0):
             raise dm_refused(who, "t0 must be a finite number")
         var dt = _positive(f[unsafe_offset=_F_DT], String("dt"), who)
-        return dm_powers[DEVICE, DM_TIMES, False](kit, eigs, amplitudes, t, count, Float32(t0 + Float64(from_) * dt), Float32(dt), held)
+        return dm_powers[DEVICE, DM_TIMES, False](kit, eigs, amplitudes, t, count, t0 + pinned_mul_f64(Float64(from_), dt), dt, held)
     var count = q[unsafe_offset=_Q_SAMPLES]
     if count < 1 or count >= F32_INDEX_MAX:
         raise dm_refused(who, "give the times t, or n_samples, from 1 to 16777215; got n_samples = " + String(count))
     _answer_fits(kit.r(eigs), count, who)
     if from_ > 0:
-        return dm_powers[DEVICE, DM_SHIFTED, False](kit, eigs, amplitudes, eigs, count, Float32(from_), Float32(1.0), held)
-    return dm_powers[DEVICE, DM_GRID, False](kit, eigs, amplitudes, eigs, count, Float32(0.0), Float32(1.0), held)
+        return dm_powers[DEVICE, DM_SHIFTED, False](kit, eigs, amplitudes, eigs, count, Float64(from_), 1.0, held)
+    return dm_powers[DEVICE, DM_GRID, False](kit, eigs, amplitudes, eigs, count, 0.0, 1.0, held)
 
 
 def _forecast[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
@@ -478,7 +548,7 @@ def _rates[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mu
     _fitted(a, 0, who)
     var eigs = _numbers(a, q, kit, 0, -1, String("eigs"), who)
     var rate = q[unsafe_offset=_Q_RATE] != 0
-    var dt = Float32(1.0) if rate else Float32(_positive(f[unsafe_offset=_F_DT], String("dt"), who))
+    var dt = 1.0 if rate else _positive(f[unsafe_offset=_F_DT], String("dt"), who)
     var made: Int
     if rate:
         made = dm_rates[DEVICE, True, True](kit, eigs, dt, held) if turn else dm_rates[DEVICE, False, True](kit, eigs, dt, held)
@@ -506,8 +576,8 @@ def _forced_fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKi
     var b = KitPair(-1, -1)
     var made = dm_forced_fit[DEVICE](a, kit, x, inputs, known, ask, f[unsafe_offset=_F_OTHER_RANK], b, held)
     var r = len(made.eigs) // 2
-    var eigs = dm_matrix(kit, made.eigs, r, 2)
-    var amplitudes = dm_matrix(kit, made.amplitudes, r, 2)
+    var eigs = dm_numbers(kit, made.eigs, r, 2)
+    var amplitudes = dm_numbers(kit, made.amplitudes, r, 2)
     _modes_fields(a, kit, made.modes, eigs, amplitudes)
     _field(a, kit, String("B"), [m, kit.c(b.re)], b)
     _field(a, kit, String("start"), [m], mx_cols(kit, x, 0, 1))
@@ -542,13 +612,13 @@ def _levels_fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKi
     for i in range(2 * r):  # small-loop(two numbers a mode)
         windows.append(Int64(made.windows[i]))
     if r == 0:
-        _none(a, String("modes"), [m, 0])
-        _none(a, String("eigs"), [0])
-        _none(a, String("amplitudes"), [0])
+        _none(a, String("modes"), [m, 0], kit.wide)
+        _none(a, String("eigs"), [0], kit.wide)
+        _none(a, String("amplitudes"), [0], kit.wide)
     else:
         var modes = dm_levels_modes(kit, made)
-        var eigs = dm_matrix(kit, made.eigs, r, 2)
-        var amplitudes = dm_matrix(kit, made.amplitudes, r, 2)
+        var eigs = dm_numbers(kit, made.eigs, r, 2)
+        var amplitudes = dm_numbers(kit, made.amplitudes, r, 2)
         _modes_fields(a, kit, modes, eigs, amplitudes)
     _whole(a, String("levels"), [r], made.level)
     _whole(a, String("windows"), [r, 2], windows)
@@ -571,17 +641,16 @@ def _levels[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: L
     var given = fn_lent[DType.int64](a[unsafe_offset=LINALG_FN_IN0 + 3], 2 * r)
     var level = fn_lent[DType.int64](a[unsafe_offset=LINALG_FN_IN0 + 4], r)
     var only = q[unsafe_offset=_Q_ONE_LEVEL]
-    var windows = List[Float32](capacity=2 * r)
+    var windows = List[Float64](capacity=2 * r)
     for i in range(r):  # small-loop(two numbers a mode)
         var taken = only < 0 or Int(level[i]) == only
-        windows.append(Float32(Int(given[2 * i])))
-        windows.append(Float32(Int(given[2 * i + 1])) if taken else Float32(0.0))  # (a window that is over before it begins: 0)
+        windows.append(Float64(Int(given[2 * i])))
+        windows.append(Float64(Int(given[2 * i + 1])) if taken else 0.0)  # (a window that is over before it begins: 0)
     var count = q[unsafe_offset=_Q_SAMPLES]
     if count < 1 or count >= F32_INDEX_MAX:
         raise dm_refused(who, "n_samples is from 1 to 16777215, got " + String(count))
     _answer_fits(max(r, kit.r(modes.re)), count, who)
-    var moved = dm_powers[DEVICE, DM_WINDOWS, False](kit, eigs, amplitudes, dm_matrix(kit, windows, r, 2), count, Float32(0.0),
-                                                     Float32(1.0), held)
+    var moved = dm_powers[DEVICE, DM_WINDOWS, False](kit, eigs, amplitudes, dm_numbers(kit, windows, r, 2), count, 0.0, 1.0, held)
     var made = mx_mul(kit, modes, moved)
     _field(a, kit, String("snapshots"), [kit.r(modes.re), count], made)
 
@@ -670,18 +739,15 @@ def _exponents[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit
         raise dm_refused(who, "t has shape " + shape_text(shape) + " and X " + String(n) + " snapshots: t is a time each, of two or more")
     var t = _loaded(a, q, kit, 1, 1, n).re
     var gaps = mx_ew(kit, OP_SUB, mx_cols(kit, KitPair(t, -1), 0, n - 1), mx_cols(kit, KitPair(t, -1), 1, n)).re
-    if not (kit.max_word(gaps) < Float32(0.0)):
+    if not (kit.max_number(gaps) < 0.0):
         raise dm_refused(who, "the times t must rise")
-    var eigs = List[Float32]()
+    var eigs = List[Float64]()
     if linalg_fn_given(a, 2):
-        var pairs = _numbers(a, q, kit, 2, -1, String("init_alpha"), who)
-        var home = kit.ptr(pairs)
-        for i in range(kit.n(pairs)):  # small-loop(two numbers a mode)
-            eigs.append(home[unsafe_offset=i])
+        eigs = kit.numbers(_numbers(a, q, kit, 2, -1, String("init_alpha"), who))
     var made = dm_exponents[DEVICE](a, kit, x, t, f[unsafe_offset=_F_RANK], eigs^, q[unsafe_offset=_Q_PROJECTED] != 0,
                                     _constraints(a, q, who), _path(a, q, f, who), held)
     var r = len(made.eigs) // 2
-    _modes_fields(a, kit, made.modes, dm_matrix(kit, made.eigs, r, 2), made.amplitudes)
+    _modes_fields(a, kit, made.modes, dm_numbers(kit, made.eigs, r, 2), made.amplitudes)
     _field(a, kit, String("t"), [n], KitPair(t, -1), False)
     _whole(a, String("n_iter"), List[Int](), [Int64(made.steps)])
 
@@ -693,14 +759,14 @@ def _tools[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut
     var x = _matrix(a, q, kit, 0, String("X"), who)
     var m = kit.r(x.re)
     var n = kit.c(x.re)
-    var complex = _dtype(q, 0) == FN_C64
+    var complex = _pairs(q, 0)
     if operation == DF_HANKEL:
         var made = dm_embedded(kit, x, _at_least(q[unsafe_offset=_Q_DELAYS], 1, String("d"), who), who)
         _field(a, kit, String("H"), [kit.r(made.re), kit.c(made.re)], made, complex)
         return
     if operation == DF_ZERO_MEAN:
         var sums = dm_sums(kit, x, False)
-        var part = dm_matrix(kit, [Float32(1.0 / Float64(n))], 1, 1)
+        var part = dm_numbers(kit, [1.0 / Float64(n)], 1, 1)
         var mean = dm_by(kit, sums, part)
         var im = kit.ew(OP_SUB, x.im, mean.im) if x.im >= 0 else -1
         _field(a, kit, String("snapshots"), [m, n], KitPair(kit.ew(OP_SUB, x.re, mean.re), im), complex)
@@ -708,7 +774,7 @@ def _tools[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut
         return
     if operation == DF_SVD:
         var g = dm_svd[DEVICE](a, kit, x, held)
-        var k = dm_rank(g.values, f[unsafe_offset=_F_RANK], m, n, who)
+        var k = dm_rank(g.values, f[unsafe_offset=_F_RANK], m, n, who, kit.wide)
         if q[unsafe_offset=_Q_PART] != 0:
             _whole(a, String("rank"), List[Int](), [Int64(k)])
             return
@@ -721,7 +787,7 @@ def _tools[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut
     if kit.c(y.re) != n:
         raise dm_refused(who, "X has " + String(n) + " columns and Y " + String(kit.c(y.re)))
     var rows = kit.r(y.re)
-    var either = complex or _dtype(q, 1) == FN_C64
+    var either = complex or _pairs(q, 1)
     dm_projected[DEVICE](a, kit, x, y, q[unsafe_offset=_Q_TLSQ], who, held)
     _field(a, kit, String("X"), [m, n], x, either)
     _field(a, kit, String("Y"), [rows, n], y, either)
@@ -779,7 +845,7 @@ def _pod[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
     _real_field(a, kit, String("basis"), [m, r], made.basis)
     _real_field(a, kit, String("s"), [r], made.s)
     _real_field(a, kit, String("mean"), [m], made.mean)
-    _real_field(a, kit, String("energy"), List[Int](), dm_matrix(kit, [Float32(made.energy)], 1, 1))
+    _real_field(a, kit, String("energy"), List[Int](), dm_numbers(kit, [made.energy], 1, 1))
 
 
 def _pod_project(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
@@ -832,6 +898,8 @@ def _galerkin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
                     + String(m) + " numbers to its derivative")
             if view[0].ways & OW_FORWARD == 0:
                 raise dm_refused(who, "the products with A are asked, and this LinearOperator has no matvec")
+            if kit.wide:
+                raise _single_only(who, String("the product with a LinearOperator"))
         else:
             full = _matrix(a, q, kit, 1, String("A"), who).re
             if kit.r(full) != m or kit.c(full) != m:
@@ -919,6 +987,8 @@ def _inference[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit
 
 def _deim[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
     var who = String("deim")
+    if kit.wide:
+        raise _single_only(who, String("the choice of the rows, an LU with partial pivoting or a pivoted QR,"))
     var u = _matrix(a, q, kit, 0, String("U"), who).re
     var m = kit.r(u)
     var k = kit.c(u)
@@ -955,7 +1025,11 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raise
         _new(a)
         return
     var held = List[Planar]()
+    var wide = q[unsafe_offset=_Q_WORD] == _FLOAT64
+    var words = _Words()
+    words.take[DEVICE](a, q, _INPUTS + 2 if operation == DF_GALERKIN else _INPUTS, wide)
     var kit = _kit(a)
+    kit.wide = wide
     try:
         if operation == DF_FIT:
             _fit[DEVICE](a, q, f, kit, held)
@@ -994,6 +1068,7 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raise
     finally:
         kit.close()
     _ = len(held)  # its words were read in place by the kit
+    _ = words^  # as these
 
 
 def dmd_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
