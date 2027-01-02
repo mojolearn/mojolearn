@@ -318,6 +318,28 @@ struct RuleProgram(Movable):
             return self._wide_pair(WIDE_MUL, a, by, shape)
         return self.node(_SCALE, [a], List[Int](), [factor], shape)
 
+    def scale_exact(mut self, a: Int, factor: Float32, exact: Float64) -> Int:
+        """a times a number a rule holds in both widths (lane w1457: a tableau's coefficient): `factor` in a float32
+        program, `scale`'s own node; in a float64 one `exact`, the float64 number `factor` was rounded from (a itself
+        for 1). A float32 program reads `factor` alone."""
+        if not self.wide:
+            return self.scale(a, factor)
+        if exact == 1.0:
+            return a
+        var shape = self.shapes[a]
+        var by = self.constant(exact)
+        return self._wide_pair(WIDE_MUL, a, by, shape)
+
+    def full_exact(mut self, dims: List[Int], value: Float32, exact: Float64) raises -> Int:
+        """A tensor of one value a rule holds in both widths: `full` of `value` in a float32 program; in a float64 one
+        every number is `exact` (ones times the number, a float64 product by 1: exact)."""
+        if not self.wide:
+            return self.full(dims, value)
+        var ones = self.full(dims, Float32(1))
+        var shape = self.shapes[ones]
+        var by = self.constant(exact)
+        return self._wide_pair(WIDE_MUL, ones, by, shape)
+
     def sqrt(mut self, a: Int) -> Int:
         return self._unary(_SQRT, a)
 

@@ -96,8 +96,8 @@ the caller gave a float32 tensor; lane w1457: the times' gradients read the prog
 sensitivity.evaluate, which runs a saved program in float64: `_value_at`). So the derivative holds the digits the tolerances ask for: with rtol = 1e-13 it agrees with the exact
 one to about 1e-12, where the float32 rule stops at 1e-6. The linear solves of an implicit method's backward integration
 are that integration's own, over the float64 word (optimize/ivp_body.mojo, pkpd/ode_bodies.mojo `OdeState[W]`): the rule
-writes none. NOT SERVED IN FLOAT64 YET, each refused in words (optimize/rules_implicit_ivp.mojo `_float64_rule`): events and resets; the discrete
-adjoints; the form of one large state; states as the rows of y0.
+writes none. NOT SERVED IN FLOAT64 YET, each refused in words (optimize/rules_implicit_ivp.mojo `_float64_rule`): events and resets; Radau's discrete
+adjoint (the explicit pairs' is served: optimize/rules_solvers.mojo `_solve_ivp`, lane w1457); the form of one large state; states as the rows of y0.
 
 CARE: bound once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no
 gradient never enters this module and keeps nothing. State: none. UNSAFE MEMORY OPERATIONS: none."""

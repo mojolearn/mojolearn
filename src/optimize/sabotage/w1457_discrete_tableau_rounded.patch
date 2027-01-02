@@ -1,0 +1,10 @@
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
+@@ -1799,5 +1799,5 @@
+     """Number `at` of a tableau's list in float64: the float64 list's where the tableau holds one (a float64 solve's),
+     else the float32 number itself."""
+-    if at < len(exact):
++    if at < 0:  # SABOTAGE (w1457-discrete-tableau-rounded): a float64 solve is replayed with the float32 numbers of its tableau
+         return exact[at]
+     return Float64(rounded[at])

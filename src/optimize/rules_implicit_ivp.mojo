@@ -106,7 +106,7 @@ comptime _FLOAT64_WORDS = "this solution was integrated in float64 and answered 
 comptime _FLOAT64_GIVEN_WORDS = "a tensor of float64 numbers was given to a solve in float32: say dtype='float64' for a float64 solve and its float64 gradient, or cast the tensor (Session.to(x, 'float32'))"
 comptime _FLOAT64_EVENT_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve with events, resets or scheduled times is not served yet: differentiate it without them, or leave dtype to its default"
 comptime _FLOAT64_FORM_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve of one large state (linear_solver, jac_sparsity) or of states as the rows of y0 is not served yet: leave dtype to its default to differentiate it"
-comptime _FLOAT64_DISCRETE_WORDS = "this solution was integrated in float64, and its discrete adjoint (the derivative of the solver's own steps: adjoint=None with 'RK45', 'RK23', 'DOP853' or 'Radau', or adjoint='discrete') is not served in float64 yet: pass adjoint='continuous', the adjoint equations integrated backward in float64 by the same method"
+comptime _FLOAT64_RADAU_WORDS = "this solution was integrated in float64 by 'Radau', and Radau's discrete adjoint (the derivative of the solver's own steps: adjoint=None or adjoint='discrete') is not served in float64 yet: pass adjoint='continuous', the adjoint equations integrated backward in float64 by the same method"
 comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
 comptime _MULTISTEP_WORDS = "a method that steps by a formula of several steps ('BDF', 'LSODA') changes the formula's order as it goes, so the derivative of their steps has no fixed form to replay and adjoint='discrete' has none for them: leave adjoint at None or ask adjoint='continuous', the adjoint equations integrated backward by the same method; the discrete adjoint is that of 'RK45', 'RK23', 'DOP853' and 'Radau'"
 
@@ -297,7 +297,7 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     if call.wide:
         # lane w1456: a FLOAT64 call (its answer is a float64 tensor of the session: autograd/rule_door.mojo RULE_T_WIDE, which
         # integrate.solve_ivp's rule alone says here). One Bool test a binding of every other call
-        return _float64_rule(call, r, arguments)
+        return _float64_rule(rule, call, r, arguments, extent)
     var odeint = rule == FN_RULE_ODEINT
     if not odeint and (rule != FN_RULE_SOLVE_IVP
                        or (arguments.find("\"Radau\"") < 0 and arguments.find("\"BDF\"") < 0
@@ -372,16 +372,18 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     return _radau(call, r, doc, root, asks, extent)
 
 
-def _float64_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+def _float64_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
     """Lane w1456 (2027-01-03; ~/mojolearn-evidence/w1456/design.md; optimize/rules_adjoint_ivp.mojo IN FLOAT64):
     integrate.solve_ivp's rule for a FLOAT64 call: one whose answer `y` is a float64 tensor of the session (the solve said
-    dtype='float64' and was given float64 tensors). `r` is then written in float64 by the kit, and the rule served is the
-    CONTINUOUS ADJOINT (`ivp_adjoint_rule`, its own text), whose backward integration is the solve's own method in float64:
-      adjoint='continuous'            every method S10c serves in float64, explicit and implicit
-      adjoint=None (the default)      'BDF' and 'LSODA', whose adjoint it is
+    dtype='float64' and was given float64 tensors). `r`'s backward and guard are then written in float64 by the kit:
+      adjoint='continuous'            the CONTINUOUS ADJOINT (`ivp_adjoint_rule`, its own text), whose backward integration
+                                      is the solve's own method in float64: every method S10c serves, explicit and implicit
+      adjoint=None (the default)      'BDF' and 'LSODA': the continuous adjoint, whose adjoint it is; 'RK45', 'RK23' and
+      or 'discrete'                   'DOP853' (lane w1457): THE DISCRETE ADJOINT, optimize/rules_solvers.mojo `_solve_ivp`
+                                      by its own text, with the tableau's float64 numbers and the program asked in float64
     REFUSED IN WORDS, each until its served form is whole (a refusal is the guard's, so a solve used as a constant refuses
-    nothing): adjoint=None or 'discrete' with 'RK45', 'RK23', 'DOP853' or 'Radau' (their discrete adjoints are float32
-    programs: the words name adjoint='continuous'); events, resets and scheduled times; the form of one large state;
+    nothing): 'Radau' without adjoint='continuous' (its condition is computed in the rule's FORWARD program, which is a
+    float32 program: the words name adjoint='continuous'); events, resets and scheduled times; the form of one large state;
     states as the rows of y0; a float64 tensor given to a solve that did not say dtype='float64'. False: no rule for these
     arguments (whole numbers among the tensors, an output that is not `y`). Once per node, output and set of shapes."""
     var doc = JsonDoc()
@@ -406,9 +408,18 @@ def _float64_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         return True
     var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))
     var continuous = _text_is(doc, root, "adjoint", String("continuous"))
-    if not continuous and (not multistep or not _absent(doc, root, "adjoint")):
-        # (adjoint=None with a method that has a discrete adjoint, or adjoint='discrete': a name runs what it names)
-        _refuse_always(r, String(_FLOAT64_DISCRETE_WORDS))
+    if not continuous and not multistep:
+        # adjoint=None or 'discrete' with a one-step method: its discrete adjoint (a name runs what it names)
+        if not _text_is(doc, root, "adjoint", String("discrete")) and not _absent(doc, root, "adjoint"):
+            return False  # (a word that names no adjoint; the function's own admission has refused it)
+        if _text_is(doc, root, "method", String("Radau")):
+            _refuse_always(r, String(_FLOAT64_RADAU_WORDS))
+            return True
+        # lane w1457: 'RK45', 'RK23', 'DOP853' (a method that is none of them has no tableau there and answers False)
+        return fn_solver_rule(rule, call, r, arguments, extent)
+    if not continuous and not _absent(doc, root, "adjoint"):
+        # ('BDF' or 'LSODA' with adjoint='discrete': as in float32, a formula of several steps has none)
+        _refuse_always(r, String(_MULTISTEP_WORDS))
         return True
     var asks = _asks()
     if asks.fun < 0 or asks.jac < 0:

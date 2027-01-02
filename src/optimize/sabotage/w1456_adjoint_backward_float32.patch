@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_adjoint_ivp.mojo b/optimize/rules_adjoint_ivp.mojo
 --- a/optimize/rules_adjoint_ivp.mojo
 +++ b/optimize/rules_adjoint_ivp.mojo
-@@ -517,5 +517,5 @@
+@@ -518,5 +518,5 @@
          # lane w1456: A FLOAT64 SOLVE (module note IN FLOAT64): the backward integration is the forward's own function in
          # float64. (lane w1457: its times' gradients are served too: the program's value is asked in float64, `_value_at`)
 -        options += ", \"dtype\": \"float64\""

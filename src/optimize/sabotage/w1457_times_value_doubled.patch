@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_adjoint_ivp.mojo b/optimize/rules_adjoint_ivp.mojo
 --- a/optimize/rules_adjoint_ivp.mojo
 +++ b/optimize/rules_adjoint_ivp.mojo
-@@ -220,5 +220,6 @@
+@@ -221,5 +221,6 @@
              answered.append(n)
          var rates = p.call(String("sensitivity.evaluate"), given, members, answered)
 -        return p.reshape(rates, [n])
