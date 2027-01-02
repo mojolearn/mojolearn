@@ -125,10 +125,9 @@ def fn_rule_programs_of(rule: Int, name: String, arguments: String, keys: List[S
         ask.out_shape = out_shape
         ask.extent = extent
         var made = rule_door_call(RULE_OP_BUILD, ask^)
-        if made.ruled and float64_call and (made.traits & RULE_T_WIDE) == 0:
-            made.ruled = False  # (lane w1456: float32 programs for a float64 call: never run)
-            made.guard.text = String(FLOAT64_RULE_WORDS)
-        if made.ruled:
+        # (lane w1456: float32 programs answered for a float64 call are never taken: one Bool test a binding)
+        var float32_programs = made.ruled and float64_call and (made.traits & RULE_T_WIDE) == 0
+        if made.ruled and not float32_programs:
             swap(forward, made.forward)
             swap(backward, made.backward)
             swap(saved, made.saved)
@@ -139,7 +138,9 @@ def fn_rule_programs_of(rule: Int, name: String, arguments: String, keys: List[S
                 if rule_values_once(guard.program) > 0:
                     _split_nodes(guard.program, guard.ints, guard.fs)
             return True
-        if made.guard.text.byte_length() > 0:
+        if float32_programs:
+            guard.text = String(FLOAT64_RULE_WORDS)
+        elif made.guard.text.byte_length() > 0:
             guard.text = made.guard.text.copy()  # (why the rule has none for these arguments, where it says so)
     # THE REFUSAL: the forward answers the function's output as it is, and the backward's one node raises, naming the
     # function, when the tape runs this node's rule

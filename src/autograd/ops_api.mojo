@@ -1139,10 +1139,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var key = 2 * self.shapes[slot].ndim + (1 if to_wide else 0)
         while len(self.wide_casts) <= key:  # small-loop(two a rank: once a session)
             self.wide_casts.append(-1)
-        if self.wide_casts[key] < 0:
-            self.wide_casts[key] = self._wide_cast_bind(self.shapes[slot], to_wide)
+        var bound = self.wide_casts[key]
+        if bound < 0:
+            bound = self._wide_cast_bind(self.shapes[slot], to_wide)
+            self.wide_casts[key] = bound
         var xs: List[Tensor] = [self.tensors[slot]]
-        return self._cbw_forward_bound(self.wide_casts[key], operands, xs)
+        return self._cbw_forward_bound(bound, operands, xs)
 
     def _wide_cast_bind(mut self, shape: ShapeN, to_wide: Bool) raises -> Int:
         """The custom operation of one cast for tensors of `shape`'s rank (a custom operation checks its inputs' rank
