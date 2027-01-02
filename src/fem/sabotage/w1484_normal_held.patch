@@ -1,0 +1,8 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -268,3 +268,3 @@
+                 var flux = q.a4 + ((t * sides * nq + p) * m.comps + c) * cols + 1 + k
+-                total = dadd(total, dmul(u.load(q.a3 + (t * nq + p) * m.comps + c), numw[WIDE](i, flux)))
++                total = dadd(total, dmul(D64_ZERO, numw[WIDE](i, flux)))  # SABOTAGE (w1484-normal-held)
+             putw[WIDE](i, to + behind + k, total)

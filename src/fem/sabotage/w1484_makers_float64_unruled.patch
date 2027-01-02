@@ -1,0 +1,8 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -579,3 +579,3 @@
+         var said = call.text("dtype", String("")) == "float64"
+-        if said != call.wide or (said and rule == FEM_DIRICHLET_RULE):
++        if said != call.wide or (said and (rule == FEM_DIRICHLET_RULE or rule == FEM_GRID_RULE)):  # SABOTAGE (w1484-makers-float64-unruled)
+             return False

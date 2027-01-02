@@ -1,0 +1,8 @@
+diff --git a/fem/form_program.mojo b/fem/form_program.mojo
+--- a/fem/form_program.mojo
++++ b/fem/form_program.mojo
+@@ -127,3 +127,3 @@
+                         to = ask.first + point * ask.width + at + e
+-                    w[unsafe_offset=to] = uadd[W](w[unsafe_offset=to], turn[unsafe_offset=slot + e])
++                    w[unsafe_offset=to] = uadd[W](w[unsafe_offset=to], Scalar[W](0))  # SABOTAGE (w1484-second-derivative-dropped)
+                 at += n

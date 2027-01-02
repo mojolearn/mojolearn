@@ -3,7 +3,7 @@
 Meshes, Lagrange elements and the assembly of forms over them, on the device, with gradients. A mesh is arrays; a form is a
 word, or the saved programs of its integrand; what is assembled is a sparse matrix or a vector that every solver of the library takes, or
 nothing: a residual's products with its Jacobian are made without one. Code: `src/fem/`; schema:
-`src/core/schema/functions/fem.json` and `fem_forms.json`; verify tests: `src/core/schema/verify_lanes.d/fem_w1234.json`, `fem_s12.json` and
+`src/core/schema/functions/fem.json` and `fem_forms.json`; verify tests: `src/core/schema/verify_lanes.d/fem_w1234.json`, `fem_s12.json`, `fem_w1484.json` and
 the rows `fem-*` of `src/core/schema/property_tests.tsv`; native check: `src/checks/native_tests/fem_check.mojo`; the unit `fem`.
 
 | public name | what it answers |
@@ -23,7 +23,9 @@ the rows `fem-*` of `src/core/schema/property_tests.tsv`; native check: `src/che
 | `fem.assemble_jacobian` | dR/du, a csr matrix, by the programs' own derivatives |
 | `fem.residual_jvp`, `fem.residual_vjp` | dR/du times a vector, and its transpose times one with the gradients in everything else, no matrix made |
 | `fem.solve`, `fem.solve_vjp` | R(u) = 0 by Newton's method with unknowns held at values; the gradient of its solution by the adjoint |
-| `fem.estimate_error`, `fem.mark_cells` | an error a cell, by the equation's residual or a recovered gradient; the cells to cut |
+| `fem.estimate_error`, `fem.mark_cells` | an error a cell, by the equation's residual or a recovered gradient; the cells to cut, and how far that choice is from another |
+| `fem.estimate_error_vjp` | the gradient of the estimate back to the solution, the fields, the programs' numbers and the points |
+| `fem.points_vjp` | the gradient of a mesh's made points (`refine`'s, `function_space`'s) back to the points they were made from |
 | `fem.evaluate`, `fem.evaluate_vjp` | a finite element function and its gradient at places; the transfer of a solution to a finer mesh; the way back |
 | `fem.read_mesh`, `fem.write_mesh` | a mesh from and into Gmsh's `.msh` and legacy VTK files |
 
@@ -128,7 +130,8 @@ answers float64. The default is float32, whose sums are float64 words too: what 
 `evaluate_vjp`: the state, the programs, the answers and the gradients are then float64. `solve`'s factorization is float64 between float64 vectors; a Krylov
 iteration stays float32 on the float64 residual divided by its norm, and Newton's next step takes what it leaves. In `solve_vjp`, which has no such step, the
 iteration is run again on the float64 residual of the transposed system until that is rounding, and `linear_rtol` is judged on it; a system too ill
-conditioned for that is refused in words, and `linear_solver='sparse'` solves it. A recording `Session` says so where it is asked to differentiate a float64 call.
+conditioned for that is refused in words, and `linear_solver='sparse'` solves it. `estimate_error_vjp` and `points_vjp` take it too. In a recording `Session` a
+float64 call has a float64 gradient in the arrays that are float64 tensors of the session; `dirichlet_bc` and `assemble_operator` have none there and say so.
 
 `fem.assemble_operator` answers the product G^T B G as a `LinearOperator`: G takes the unknowns to each cell's own (one 1 a
 row), B holds the cells' matrices side by side. No entry is sorted or added; the operator's products run on the device inside
@@ -214,6 +217,36 @@ A solution goes to the new mesh by `fem.evaluate(u, points, cells, space.dof_poi
 its parent, where the old solution is one polynomial of the same degree, so the values are the same function. A place outside the cell named for it is read on
 that cell's polynomial; one that the map of a cell with curved or unparallel sides does not reach is refused.
 
+### Gradients through an adaptive computation
+
+Solve, estimate, mark, refine, solve again: inside a recording Session the whole of it has a gradient, and it is the gradient of the computation **with
+the marked cells held**. Which cells are cut is a choice, a step function of the errors: a small change of a parameter leaves it as it is, and then
+the gradient is exact, through the new vertices, which move with the ends of the edges they halve, and through every solve. It is so everywhere except
+where a cell is about to enter or to leave the marked set. There the mesh itself changes, the number you look at may jump by the discretization's error,
+and no derivative describes the jump.
+
+`fem.mark_cells(eta, theta, return_margin=True)` says how near that is. It answers `(marked, margin)`:
+
+- `margin[0]` is the least error marked less the largest one not marked, over the total error: at 0 two cells are about to change places;
+- `margin[1]` is how far the sum of the marked squares is from ending one cell sooner or later, over the sum of all squares.
+
+An optimizer that takes a step in a shape or a coefficient compares both with the change of `eta / total` that the step makes: below it, the step may cross
+to another mesh, and a shorter step or a new start of a line search is the remedy. `recipes/fem_adaptive` takes such a gradient through two passes.
+
+The estimate itself has a gradient in u, fields, args, points and geometry (`eta` and `total` of `estimate_error`, by `estimate_error_vjp`): the error can be
+what you minimize, by moving the vertices or changing the equation's data. With s = g / (2 eta) what reaches eta^2 of a cell, each term of it is run backward:
+
+| what | gets |
+|---|---|
+| r = f0 - div f1 at a point | 2 W h^2 s r; f0 that, and the flux's derivative along axis k, J d_k, minus it |
+| the direction d_k = (e_k, d_k u, d_k grad u, d_k fields) | J^T c, c what reached J d_k; then u, the fields, and the map's inverse |
+| the program's inputs and args | the sum over its answers o of c_o H_o d_k, H_o the second derivatives of answer o, by the program's own sweeps |
+| a facet's jump a = f1+ . n+ + f1- . n- | 2 W a times the sum over its cells of s h / 2 (at the boundary s h, a = f1 . n + g0); the fluxes that times n, n that times the flux |
+| h | of a cell the two vertices of its longest side (of equal ones the first) |
+| `'recovery'`: G - grad u at a point | 2 W s (G - grad u); the average at a node by the quotient's rule to det J grad u and det J of every cell around it |
+
+A cell whose eta is 0 gives nothing. `estimate_error_vjp` itself is not differentiated again.
+
 ## Files
 
 `fem.read_mesh` reads Gmsh's `.msh` (2 and 4.1, ASCII) and legacy VTK unstructured grids (ASCII, to version 5.1); the format is read from the file's first
@@ -236,10 +269,11 @@ Inside a recording Session, `data` of `assemble_matrix` and `b` of `assemble_vec
 `velocity`, `points` and `args`; `data` and `b` of `dirichlet_bc` in A's stored values, `b` and `values`; the points of `refine`,
 `function_space` and `create_mesh` in `points` (a node on an edge, a face or a cell is the mean of its vertices, whose shares its
 gradient is split by); the points of `create_interval`, `create_rectangle` and `create_box` in the corners; `values` of `tabulate` in
-`points`. So a shape is differentiated through its refinement. The gradient of a
+`points`. So a shape is differentiated through its refinement, of every cell or of the marked ones with those the closure adds: a cut edge's middle gives half
+of its gradient to each end, whichever cell asked for the cut. The gradient of a
 solution of an assembled system is then the chain the session makes: these rules and the solver's own (one solve with the transpose). Of the forms given
 as programs, R of `assemble_residual` in `u`, `fields`, `args`, `points` and `geometry`; `jv` of `residual_jvp` in `v`; u of `solve` in `values`, `fields`,
-`args`, `points` and `geometry`; `values` of `evaluate` in `u`, `x`, `points` and `geometry`. An assembled Jacobian, an estimate and every answer that is itself
+`args`, `points` and `geometry`; `values` of `evaluate` in `u`, `x`, `points` and `geometry`; `eta` and `total` of `estimate_error` in `u`, `fields`, `args`, `points` and `geometry`. An assembled Jacobian and every answer that is itself
 a gradient have second derivatives of the programs, which are refused in words.
 
 `fem.assemble_vjp` runs the cells backward. With Q the sum, over the numbers a cell adds at one point, of (what reached the
@@ -264,7 +298,8 @@ numbers), and a second derivative of a form.
 (the heat equation: finite elements in space, `integrate.solve_ivp(method='BDF')` in time), `recipes/fem_elasticity` (a
 clamped plate under its weight), `recipes/fem_eigenmodes` (K x = w M x by `sparse.linalg.lobpcg`),
 `recipes/fem_conductivity_gradient` (the gradient of a solution in every cell's conductivity, the held values and the points),
-`recipes/fem_adaptive` (a nonlinear equation by `fem.solve` on a mesh that is refined where the estimate says).
+`recipes/fem_adaptive` (a nonlinear equation by `fem.solve` on a mesh that is refined where the estimate says, and the gradient of the solution's
+integral in the equation's load through two adaptive passes).
 
 ## What the grid solvers of `mojolearn.pde` are, beside this
 

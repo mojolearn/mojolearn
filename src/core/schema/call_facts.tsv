@@ -5827,6 +5827,18 @@ fem.function_space	->dof_cells	shape	[unknown_places]	fem/fem_entry.mojo	_put(r,
 fem.read_mesh	->cell_tags	shape	[cells]	fem/mesh_file.mojo	more.append(MeshMore(String("cell_tags"), FemPart(tags_at, count), [count], False))
 fem.read_mesh	->geometry	shape	[geometry_nodes,dim]	fem/mesh_file.mojo	more.append(MeshMore(String("geometry"), bent, [bent.count // d, d], True))
 fem.write_mesh	->content	undecided	the bytes of the text, as many as its numbers need	core/schema/functions/fem_forms.json	The file's bytes, where target is None.
+fem.mark_cells	->margin	shape	[2]	fem/estimate.mojo	fn_lent[DType.float64](fields.alloc(1, [2]), 2).copy_from(Span(margin))
+fem.estimate_error_vjp	points	shape	[v,k] or [v]	fem/form_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.estimate_error_vjp	grad	shape	[*c]	fem/estimate_back.mojo	"grad holds one number for each of the "
+fem.estimate_error_vjp	->u	shape_of	u	core/schema/functions/fem_forms.json	The gradient in u, of its shape.
+fem.estimate_error_vjp	->fields	rule	[1] if fields is None else fields + []	core/schema/functions/fem_forms.json	The gradient in fields, of its shape; [0] where none was given.
+fem.estimate_error_vjp	->args	rule	[1] if args is None else args + []	core/schema/functions/fem_forms.json	The gradient in args, likewise.
+fem.estimate_error_vjp	->points	rule	points + [] if geometry is None else [1]	core/schema/functions/fem_forms.json	The gradient in the vertices' coordinates, of points' shape; [0] with geometry given.
+fem.estimate_error_vjp	->geometry	rule	[1] if geometry is None else geometry + []	core/schema/functions/fem_forms.json	The gradient in geometry, likewise.
+fem.points_vjp	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.points_vjp	grad	shape	[made_points,k] or [made_points]	fem/points_back.mojo	" numbers for each of the "
+fem.points_vjp	cut_edges	shape	[cut,2]	fem/points_back.mojo	"cut_edges holds a row an edge, the numbers of its two vertices, as fem.refine answers it"
+fem.points_vjp	->points	shape_of	points	core/schema/functions/fem.json	The gradient in the vertices' coordinates, of points' shape.
 fem.*	facets	shape	[facets_given,f]	fem/fem_entry.mojo	"facets holds a row a facet, the numbers of its "
 fem.*	facet_tags	shape	[*facets_given]	fem/fem_entry.mojo	"facet_tags holds one number a facet: "
 fem.*	dofmap	shape	[c,nodes]	fem/fem_entry.mojo	"dofmap holds the "

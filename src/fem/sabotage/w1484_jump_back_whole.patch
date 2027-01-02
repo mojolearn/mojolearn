@@ -1,0 +1,8 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -201,3 +201,3 @@
+         comptime if P == FP_BETWEEN:
+-            h = dmul(D64_HALF, h)
++            h = dmul(dmul(D64_TWO, D64_HALF), h)  # SABOTAGE (w1484-jump-back-whole)
+         total = dadd(total, dmul(u.load(given + cell), h))

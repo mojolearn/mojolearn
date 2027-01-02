@@ -1,0 +1,8 @@
+diff --git a/fem/adjoint_cells.mojo b/fem/adjoint_cells.mojo
+--- a/fem/adjoint_cells.mojo
++++ b/fem/adjoint_cells.mojo
+@@ -440,3 +440,3 @@
+                     var vertex = Int(i.load(c.cells + t * c.nv + v))
+-                    var share = u.load(q.a5 + v * more + a) if mine else D64_ZERO
++                    var share = u.load(q.a5 + v * more + a) if mine or not mine else D64_ZERO  # SABOTAGE (w1484-share-each-cell)
+                     for k in range(c.d):
