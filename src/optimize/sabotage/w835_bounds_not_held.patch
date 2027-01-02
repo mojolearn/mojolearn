@@ -1,8 +1,8 @@
 diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
 --- a/optimize/optimize_fn_entry.mojo
 +++ b/optimize/optimize_fn_entry.mojo
-@@ -1790,8 +1790,7 @@
-             block[at + n + j] = _next_toward(high, True)
+@@ -2252,8 +2252,7 @@
+             block[at + n + j] = nnext[DType.float32](high, True).w
              strict[n + j] = block[at + n + j]
              any = True
 -    if not any:
