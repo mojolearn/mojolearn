@@ -871,8 +871,8 @@ class Source:
                 self.moved.setdefault(path, []).append(tuple(row))
 
     def read_schema_words(self):
-        """{an estimator's name or a function's path: {"keywords", "since", "process_state"}} where the schema states them; and
-        {a function's path, a class's name, or "Class.method": {a parameter: the range its number must lie in}}."""
+        """{an estimator's name, or the path of a function or of an object: {"keywords", "since", "process_state"}} where the schema states
+        them; and {a function's path, a class's name, or "Class.method": {a parameter: the range its number must lie in}}."""
         schema = self.repo / "src/core/schema"
         self.words, self.ranges = {}, {}
         for path in sorted(schema.glob("*.json")) + sorted((schema / "functions").glob("*.json")):
@@ -882,7 +882,10 @@ class Source:
             module = doc.get("module") or ""
             # (a function file's shared words written out into its functions; what is wrong with one is the schema generator's to say)
             doc = function_schema_file.expand(doc, [])
-            for entry in (doc.get("estimators") or []) + (doc.get("functions") or []):
+            # (an object that has the name of its function is that function's line, where its words are then stated: `operations`)
+            functions = {f.get("name") for f in doc.get("functions") or [] if isinstance(f, dict)}
+            objects = [o for o in doc.get("objects") or [] if isinstance(o, dict) and o.get("name") not in functions]
+            for entry in (doc.get("estimators") or []) + (doc.get("functions") or []) + objects:
                 if isinstance(entry, dict):
                     name = (module + "." if module else "") + str(entry.get("name"))
                     said = {k: v for k, v in entry.items() if k in ("keywords", "since", "process_state")}
@@ -1724,7 +1727,9 @@ def catalog_files(source):
     def made(operation):
         path, domain, make, given = operation
         facts, entry, unread = make(*given)
-        stated = list(source.words.get(given[0].get("path") or given[0]["name"], {}).get("keywords") or [])
+        # (an object has a module and no path of its own; a class's words stand under its bare name)
+        known_as = given[0].get("path") or (path if "same_name" in given[0] else given[0]["name"])
+        stated = list(source.words.get(known_as, {}).get("keywords") or [])
         # (the functions a Session calls an object's makers and methods by are no operations of their own: the object's line has their paths,
         # so that a search, describe and validate find it by one: src/catalog/describe.mojo `row_known_as`)
         calls = [entry["session"]["operation"]] if "session" in entry else []
