@@ -57,6 +57,9 @@ and z have 2 z^(2k+1) + (1 - 2z)^(2k+1) of it, which is 0 where 1 - 2z = -2^(1/(
 
 Between two times of `t` the steps are equal and at most `step_size` long. A symplectic method keeps its long-time behaviour where all steps are equal.
 
+How far the energy moves along an answer is `integrate.invariant_drift(t, y, hamiltonian, args)`: the energy's program is a quantity as it stands
+(docs/families/invariants.md, with what each method keeps). The solve itself computes no energy.
+
 ## The gradient of a solve
 
 Every step is an invertible map, and is differentiated as it was taken: the gradient is that of the numbers the solve answers, not of the equation. With

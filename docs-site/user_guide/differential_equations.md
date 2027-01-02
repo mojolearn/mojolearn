@@ -81,6 +81,54 @@ res = dae.solve_dae(fun, (0, 1), model.y0, mass=model.mass, args=model.args, rto
   constraint, to rounding.
 * `index_reduction="stabilization"` integrates every state too and lets an error of the constraint die out at the rates `alpha` and `beta`.
 
+### Units that are missing
+
+`system.dimensions()` reports what every equation is in, and which names have no unit:
+
+```python
+spring = integrate.EquationSystem()
+D = spring.D
+x, v = spring.state("x", 1.0, "m"), spring.state("v", 0.0, "m/s")
+m, k = spring.parameter("m", 2.0, "kg"), spring.parameter("k", 8.0)
+spring.equations(D(x) == v, m * D(v) == -k * x)
+
+report = spring.dimensions()
+for name, dimension, origin in zip(report.names, report.dimensions, report.origins):
+    print(name, dimension, origin)     # ... k kg s^-2 inferred
+print(report.problems)                 # '' for each equation that fits
+```
+
+A problem names the equation, the term and both dimensions, and all of them are listed, where `compile` stops at the first.
+
+## What a solution should keep
+
+Mass, charge, momentum, energy: a solver knows nothing of them, so how far they move says how good a solution is.
+An equation system finds the linear ones itself, and you may declare any other:
+
+```python
+spring.conserve("energy", str(m * v ** 2 / 2 + k * x ** 2 / 2))
+kept = spring.conserved()
+print(list(kept.names), list(kept.shown))                       # ['energy'] [True]: the equations themselves keep it
+
+model = spring.compile(conserved=True)
+res = integrate.solve_ivp(optimize.UserObjective(model.to_program()), (0, 10), model.y0, t_eval=list(range(11)), args=model.args, rtol=1e-5)
+
+energy = optimize.UserObjective(model.to_program("conserved"))
+names = list(model.names("conserved")[0])
+drift = integrate.invariant_drift(res.t, res.y, energy, model.args, names=names, time_axis=-1)
+print(drift.values[:, 0], drift.max_drift, drift.relative[-1])  # the energy at each time, and how far it has moved
+```
+
+* `integrate.invariant_drift` reads the states any solver answered: `time_axis=-1` for `solve_ivp`, `solve_dae` and `solve_coupled`, `0` for paths of
+  `sdeint` and `simulate`, and nothing for `solve_hamiltonian`, whose energy program is the `quantity` as it stands.
+* `weights` takes linear quantities in the place of a program: `weights=pairs.structure().conservation_laws` for a reaction network.
+* With `grid_axes` the last axes of the states are a grid, and a quantity is its density summed over the cells times `cell`: the mass, momentum and energy
+  of a `pde.finite_volume` state are its fields.
+* `tol=1e-4` refuses a solution along which a quantity moves by more than that share of its size, and names the quantity and the time.
+* A linear quantity is kept to rounding by every Runge-Kutta and multistep method. An energy is not: `solve_ivp` lets it drift by its tolerance, more the longer
+  it goes, and a symplectic method of `mechanics` keeps its error bounded.
+* In a recording session `values` and `drift` carry gradients, so a fit may be made to respect a conservation law.
+
 ## Stochastic equations
 
 `sde.sdeint` follows torchsde's function of that name, with `f` and `g` as arguments:
@@ -268,6 +316,7 @@ print(y[1])          # close to [0.995 -0.09975]
   default), `'symplectic_euler'` and `'ruth3'` need an energy `T(p) + V(q)`; `'implicit_midpoint'` takes any, solves an equation a step and is symplectic to
   that equation's tolerance, `tol`. `order=4`, `6` or `8` makes a more accurate step of
   `'leapfrog'` or `'implicit_midpoint'`.
+* `integrate.invariant_drift(t, y, hamiltonian, args)` answers the energy at every time and how far it has moved.
 * `step_size` is the longest step between two times of `t`; without it there is one step between them. Times evenly apart keep all steps equal.
 * `adjoint='reversible'` takes the gradient without keeping the steps: it undoes them. An undone state is off by rounding, which grows with time in
   a chaotic system; more times in `t` keep it closer.
