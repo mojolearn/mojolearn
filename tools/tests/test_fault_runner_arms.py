@@ -158,7 +158,7 @@ def _index_bytes(names):
     import verify_data as VD
     n = len(names)
     entries = [("schema", "0"), ("layout", "0"), ("lanes", str(n)), ("estimators", "0"), ("names", "\n".join(names)),
-               ("tables", "u"), ("library", ""), ("places", "0000000" * n), ("references", "-" * (64 * n)),
+               ("tables", "u"), ("library", ""), ("places", VD.place_word(0, 0) * n), ("references", "-" * (64 * n)),
                ("families", "000" * n), ("owners", "00000" * n), ("quick", "0" * n), ("table_sha", "")]
     return VD.encode("index", "index", entries)
 

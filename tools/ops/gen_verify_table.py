@@ -193,9 +193,9 @@ ROUTE_TABLES_RE = re.compile(r'^comptime FN_\w+_ROUTE_TABLES\s*=\s*"([^"]*)"', r
 #: routed family): any unit can run any lane (its nested states and calls route to their own units), so this only
 #: decides which unit compiles the lane's statements
 FALLBACK_UNIT = "evidence"
-#: index words: a lane's table (2 digits) and its number in that table (5 digits); its reference (64 characters, all
-#: '-' when OWED); an estimator lane's family (3 digits, '---' none or a function lane)
-PLACE_WIDTH = 7
+#: index words: a lane's table and its number in that table (tools/ops/verify_data.py `place_word`, TABLE_DIGITS and
+#: AT_DIGITS); its reference (64 characters, all '-' when OWED); an estimator lane's family (3 digits, '---' none or a
+#: function lane)
 REFERENCE_WIDTH = 64
 FAMILY_WIDTH = 3
 #: lane w520-v1 (B3): a rider's owner, the lane number (5 digits) of the lane whose fit its call reads, '-----' none
@@ -4982,8 +4982,8 @@ def verify_units(manifest, lanes):
         raise TableError("tools/ops/capi_units.json %s" % "; ".join(wrong))
     units = [u for u in doc["units"] if u.get("families") or u.get("function_rows") or u.get("opt_in")]
     names = [unit_word(u["unit"]) for u in units]
-    if len(names) > 99:
-        raise TableError("%d verify tables: the index holds two digits a lane" % len(names))
+    if len(names) > 10 ** VD.TABLE_DIGITS:
+        raise TableError("%d verify tables: the index holds %d digits of a lane's table" % (len(names), VD.TABLE_DIGITS))
     by_family, by_table = {}, {}
     for t, u in enumerate(units):
         for f in u.get("families", []):
@@ -5039,8 +5039,8 @@ def verify_units(manifest, lanes):
         lane["table"] = t
         lane["at"] = counts[t]
         counts[t] += 1
-        if lane["at"] > 99999:
-            raise TableError("table %s: more than 99999 lanes" % names[t])
+        if lane["at"] >= 10 ** VD.AT_DIGITS:
+            raise TableError("table %s: more than %d lanes" % (names[t], 10 ** VD.AT_DIGITS))
     return names
 
 
@@ -5065,7 +5065,7 @@ def index_data(conformance, lanes, est, rows, units, cover, fixture_codes, layou
         if u not in library:
             raise TableError("verify table %s is of no unit of tools/ops/capi_units.json" % u)
     names = [l["name"] for l in lanes]
-    places = "".join("%02d%05d" % (l["table"], l["at"]) for l in lanes)
+    places = "".join(VD.place_word(l["table"], l["at"]) for l in lanes)
     references = ""
     for l in lanes:
         ref = l["expected"] or ""
@@ -5087,7 +5087,7 @@ def index_data(conformance, lanes, est, rows, units, cover, fixture_codes, layou
         ("names", "\n".join(names)),
         ("tables", "\n".join(units)),  # the tables in table order
         ("library", "\n".join(library)),  # every unit of the map: a `units` selection may name any
-        ("places", places),  # per lane PLACE_WIDTH digits: its table (2) and its number in that table (5)
+        ("places", places),  # per lane VD.PLACE_WIDTH digits: its table and its number in that table
         ("references", references),  # per lane REFERENCE_WIDTH characters, all '-' when OWED
         ("families", families),  # per lane FAMILY_WIDTH digits, '---' none
         ("owners", owners),  # per lane OWNER_WIDTH digits: a rider's owner (core/verify_run.mojo THE RIDERS)
