@@ -1,6 +1,6 @@
 {
   "module": "integrate",
-  "declares": {"repeatable": ["equation_system", "system_state", "system_parameter", "system_variable", "system_equations", "system_component", "system_connect", "system_structure", "system_describe", "system_compile", "system_names", "system_jac_sparsity"]},
+  "declares": {"repeatable": ["equation_system", "system_state", "system_parameter", "system_variable", "system_equations", "system_component", "system_connect", "system_structure", "system_describe", "system_compile", "system_names", "system_jac_sparsity", "system_dimensions"]},
   "source": "lane S13 (2027-01-01): a model as named quantities and equations, analyzed, simplified and compiled into the programs the solvers take (the aim of ModelingToolkit's, its public interface alone read; C. C. Pantelides, 1988, for the graph; I. S. Duff and J. K. Reid, 1978, for the blocks; Modelica's public description for the two kinds of ports). Searched before adding: no function reads an equation, holds an equation-variable graph or checks a unit; UniversalDE takes a program somebody wrote. Lane S14 (2027-01-01): systems of an index above 1 (C. C. Pantelides, 1988; J. Baumgarte, 1972; S. E. Mattsson and G. Soederlind, 1993; J. D. Pryce, 2001: the papers' mathematics). Called and not written again: sparse.csgraph.maximum_bipartite_matching and connected_components, linalg.qr, optimize.root, the writer of a saved program, the pass that computes a repeated value once. Every solver, adjoint, fit and analysis of the library takes the compiled program as it takes any.",
   "note": "equations/equations_entry.mojo states the request. The functions are EquationSystem's and EquationModel's methods in the one form every language calls (\"objects\" below names each method's function), no second interface: an object of this schema is made of such functions. NECESSARY beside each other: each function that answers a system adds another kind of declaration, with other arguments. system_describe answers one text of what system_structure answers as arrays.",
   "shared": {
@@ -193,6 +193,24 @@
         {"name": "row", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."},
         {"name": "col", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."},
         {"name": "offsets", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."}]
+    },
+    {
+      "name": "system_dimensions",
+      "doc": "The physical dimensions of a system, as a report, what EquationSystem.dimensions() answers, where compile refuses the first equation that does not fit: of every equation, the connections' too, the dimension of its left and of its right side and, where they or the terms of a sum differ, what does not fit, in words that name the equation, the term and both dimensions. And of every name its unit and dimension: one that was declared without a unit gets the dimension that the equations leave it, where they leave one, and origins says which is which, so the names that are 'inferred' or 'unknown' are those whose unit is missing. A dimension is a product of powers of m, kg, s, A, K, mol and cd; '1 (no dimension)' is a plain number, and '' says that nothing is known. compile infers nothing and refuses nothing for what is inferred here. Read and written on the host; the connections are joined on the library's device. Example: with x in m, v in m/s and m in kg, 'm * D(v) == -k * x' leaves k without a unit the dimension kg s^-2.",
+      "signature": ["system", "*", "device"],
+      "entry": {"operation": 13}, "arrays": ["system"], "params": ["device"],
+      "keywords": ["units", "dimensional-analysis", "dimensional-homogeneity", "physical-units", "missing-units"],
+      "result_class": {"name": "SystemDimensions", "doc": "The result of system_dimensions: a mapping whose keys are also attributes.", "fields": ["equations", "left", "right", "consistent", "problems", "names", "units", "dimensions", "origins"]},
+      "outputs": [
+        {"name": "equations", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The equations as texts, those of the connections last, (e,)."},
+        {"name": "left", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The dimension of each left side, 'm s^-1', (e,); '' where none is known or the side's own terms do not fit."},
+        {"name": "right", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The same of each right side, (e,)."},
+        {"name": "consistent", "kind": "data", "entry": true, "host_record": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "Whether each equation fits, as far as its units are known, (e,)."},
+        {"name": "problems", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "What does not fit in each equation, in words; '' for one that does, (e,)."},
+        {"name": "names", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "Every state, variable and parameter, in the order of their declaration, (s,)."},
+        {"name": "units", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "Their declared units, '' for none, (s,)."},
+        {"name": "dimensions", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "Their dimensions, declared or inferred, '' where nothing says one, (s,). An inferred one is also the SI's unit that the declared number is taken in."},
+        {"name": "origins", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "'declared', 'inferred' or 'unknown', (s,)."}]
     }
   ],
   "objects": [
@@ -218,6 +236,7 @@
         {"name": "connect", "function": "system_connect", "signature": ["first", "second"], "answers": "EquationSystem", "in_place": true, "returns": "self"},
         {"name": "structure", "function": "system_structure", "signature": []},
         {"name": "describe", "function": "system_describe", "signature": []},
+        {"name": "dimensions", "function": "system_dimensions", "signature": []},
         {"name": "compile", "function": "system_compile", "signature": ["simplify", "index_reduction", "alpha", "beta", "fixed", "initial_names", "initial", "t0"], "answers": "EquationModel"}]
     }
   ]

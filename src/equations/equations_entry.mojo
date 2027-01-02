@@ -4,7 +4,7 @@
 (core/schema/functions/integrate_equations.json), one entry on every column.
 
   0 equation_system   1 system_state   2 system_parameter   3 system_variable   4 system_equations   5 system_component   6 system_connect
-  7 system_structure  8 system_describe   9 system_compile   10 system_program   11 system_names   12 system_jac_sparsity
+  7 system_structure  8 system_describe   9 system_compile   10 system_program   11 system_names   12 system_jac_sparsity   13 system_dimensions
 
 Every function is one of EquationSystem's or EquationModel's methods in the form every language calls (the schema's "objects" name each: a method
 is its function with the object's array in front); none is a second way to do what another does.
@@ -23,8 +23,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from equations.compiled import (
-    Compiled, PART_OBSERVED, PART_PROJECTION, PART_SELECTION, described, model_of, model_read, model_words, program_written, single_of, units_checked,
+    Compiled, PART_OBSERVED, PART_PROJECTION, PART_SELECTION, described, model_of, model_read, model_words, program_written, single_of,
 )
+from equations.dimensions import DECLARED, Dimensions, INFERRED, units_checked
 from equations.orders import Orders
 from equations.reduction import REDUCE_PROJECTED, REDUCE_STABILIZED, Start, index_reduced, projection_rows, selection_row, start_values
 from equations.structure import INDEX_SINGULAR, Structure
@@ -45,8 +46,9 @@ comptime EQ_FN_COMPILE = 9
 comptime EQ_FN_PROGRAM = 10
 comptime EQ_FN_NAMES = 11
 comptime EQ_FN_JAC_SPARSITY = 12
-comptime EQ_FN_OPERATION_COUNT = 13
-comptime EQ_FN_OPERATIONS = "0 equation_system -;1 system_state -;2 system_parameter -;3 system_variable -;4 system_equations -;5 system_component -;6 system_connect -;7 system_structure -;8 system_describe -;9 system_compile -;10 system_program -;11 system_names -;12 system_jac_sparsity -"
+comptime EQ_FN_DIMENSIONS = 13
+comptime EQ_FN_OPERATION_COUNT = 14
+comptime EQ_FN_OPERATIONS = "0 equation_system -;1 system_state -;2 system_parameter -;3 system_variable -;4 system_equations -;5 system_component -;6 system_connect -;7 system_structure -;8 system_describe -;9 system_compile -;10 system_program -;11 system_names -;12 system_jac_sparsity -;13 system_dimensions -"
 comptime EQ_FN_ADDRESSES = 8
 comptime EQ_FN_INTS = 40
 comptime EQ_FN_FLOATS = 3
@@ -231,6 +233,33 @@ def _structure(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArr
     return fields^
 
 
+def _dimensions(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
+    """system_dimensions (equations/dimensions.mojo)."""
+    var s = system_read(_words(a, q, A_SYSTEM), where)
+    var d = Dimensions(s, where)
+    var units = List[String](capacity=len(s.symbols))
+    var origins = List[String](capacity=len(s.symbols))
+    for k in range(len(s.symbols)):  # small-loop(the symbols)
+        units.append(s.symbols[k].unit.copy())
+        origins.append(String("declared") if d.origins[k] == DECLARED else (String("inferred") if d.origins[k] == INFERRED else String("unknown")))
+    var fits = List[UInt8](capacity=len(d.problems))
+    for e in range(len(d.problems)):  # small-loop(the equations)
+        fits.append(UInt8(1) if d.problems[e].byte_length() == 0 else UInt8(0))
+    var fields = List[ResultArray]()
+    fields.append(f5_text_field("equations", d.equations, 1))
+    fields.append(f5_text_field("left", d.left, 1))
+    fields.append(f5_text_field("right", d.right, 1))
+    var flags = f5_field("consistent", MEMBER_U8, List[Int](length=1, fill=len(fits)), False)
+    f5_fill(flags, fits)
+    fields.append(flags^)
+    fields.append(f5_text_field("problems", d.problems, 1))
+    fields.append(f5_text_field("names", d.names, 1))
+    fields.append(f5_text_field("units", units, 1))
+    fields.append(f5_text_field("dimensions", d.measures, 1))
+    fields.append(f5_text_field("origins", origins, 1))
+    return fields^
+
+
 # ---------------------------------------------------------------- a system compiled
 
 
@@ -380,7 +409,8 @@ def _names(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
 def _where(operation: Int) -> String:
     var names: List[String] = ["EquationSystem", "EquationSystem.state", "EquationSystem.parameter", "EquationSystem.variable", "EquationSystem.equations",
                                "EquationSystem.component", "EquationSystem.connect", "EquationSystem.structure", "EquationSystem.describe",
-                               "EquationSystem.compile", "EquationModel.to_program", "EquationModel.names", "EquationModel.jac_sparsity"]
+                               "EquationSystem.compile", "EquationModel.to_program", "EquationModel.names", "EquationModel.jac_sparsity",
+                               "EquationSystem.dimensions"]
     return "mojolearn.integrate." + names[operation]
 
 
@@ -413,6 +443,8 @@ def equations_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             fields = _compile(a, q, f, where)
         elif operation == EQ_FN_JAC_SPARSITY:
             fields = _jac_sparsity(a, q, where)
+        elif operation == EQ_FN_DIMENSIONS:
+            fields = _dimensions(a, q, where)
         else:
             fields = _names(a, q, where)
         f5_mint(fields^, result)
