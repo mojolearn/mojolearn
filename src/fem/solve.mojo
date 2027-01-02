@@ -47,9 +47,9 @@ from fem.fem_entry import (
 )
 from fem.form_entry import _plan_of, form_opened, form_taken, gradients_answered
 from fem.form_run import FormMatrix, FormRun
-from fem.form_words import FG_COMPS, FG_GD, FM_AXPY, FM_DIVIDE, FM_MASK, FM_PUT, FM_TURN_BACK, FM_WIDEN, FP_CELLS
+from fem.form_words import FG_COMPS, FG_GD, FM_AXPY, FM_DIVIDE, FM_MASK, FM_TURN_BACK, FP_CELLS
 from fem.run import FemPart
-from fem.words import FE_CHECK_NUMBERS, FQ_BAD
+from fem.words import FE_BC_MARK, FE_CHECK_NUMBERS, FE_WIDE_SUM
 from spectral.called_words import (
     CALLED_ANSWER, CALLED_BICGSTAB, CALLED_CG, CALLED_GMRES, CALLED_MINRES, CALLED_PRODUCT, CalledAsk,
 )
@@ -290,7 +290,7 @@ def _held(mut form: FormRun, a: FnIntPtr, q: FnIntPtr, who: String, u: Int, mut 
         values_at = form.r.take(values.address, values.count(), values_there)
         form.r.step[FE_CHECK_NUMBERS](values.count(), values.count(), values_at)
     var to = u if u >= 0 else form.r.m.take_ints(n)
-    form.step[FM_PUT](count, 4 * count, dofs.at, values_at, how, to, n, marks, form.r.get(FQ_BAD))
+    form.r.step[FE_BC_MARK](count, 4 * count, dofs.at, values_at, how, marks, to, n)
     _checked(form.r, who)
     return marks
 
@@ -431,7 +431,7 @@ def solve_vjp(a: FnIntPtr, q: FnIntPtr, f: F5FloatPtr) raises -> Int:
         values_bar = FemPart(each, dofs.count)
         if values.count() == 1 and dofs.count != 1:
             var words = system.form.r.m.take_words(dofs.count)
-            system.form.step[FM_WIDEN](dofs.count, dofs.count, each, words)
+            system.form.r.step[FE_WIDE_SUM](dofs.count, dofs.count, each, 1, 1, words)  # (one number a row: the number as a 64-bit one)
             var total = system.form.r.m.take_words(1)
             system.form.r._fold(words, dofs.count, 1, 0, total)
             values_bar = system.form.r.narrow(total, 1)

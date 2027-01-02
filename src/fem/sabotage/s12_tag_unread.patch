@@ -1,7 +1,7 @@
 diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
 --- a/fem/form_cells.mojo
 +++ b/fem/form_cells.mojo
-@@ -829,4 +829,4 @@
+@@ -816,4 +816,4 @@
          elif STEP == FM_HAS_TAG:
 -            i.store(q.a1 + t, Int32(1) if Int(i.load(sp(i, 0, FQ_TAGS) + t)) == sp(i, 0, FQ_TAG) else Int32(0))
 +            i.store(q.a1 + t, Int32(1))  # SABOTAGE (s12-tag-unread)

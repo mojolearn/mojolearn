@@ -34,14 +34,14 @@ from fem.forms import FemCell, fe_add, fe_invert, fe_tagged, fe_turn, fe_zero
 from fem.form_words import (
     FF_BASE, FF_BS, FF_COMP, FF_LOCAL, FF_MAP, FF_NB, FF_NODE, FF_ROW, FF_TAB, FG_BAD, FG_COMPS, FG_CORNERS, FG_FIELDS_N, FG_FVERTS, FG_GD,
     FG_GIVEN, FG_GIVEN_MODE, FG_GIVEN_N, FG_GMAP, FG_GPTS, FG_GTAB, FG_LOCALS, FG_NF, FG_NFV, FG_NG, FG_NODES, FG_NORMALS, FG_NV, FG_ROW,
-    FG_SCR, FG_SCRW, FG_SIDE, FG_TD, FG_VERTS, FM_AXPY, FM_BACK, FM_COPY, FM_COTANGENT, FM_DIAGONAL, FM_DIVIDE, FM_GATHER, FM_GIVEN_BACK, FM_GIVEN_ROWS,
-    FM_HAS_TAG, FM_HOLD, FM_INPUTS, FM_MASK, FM_MATRIX, FM_MATRIX_ROWS, FM_OWN_MAP, FM_OWNER, FM_PAIR, FM_PLACE, FM_PLACE_ROWS, FM_PUT,
-    FM_ROWS, FM_SQUARE, FM_STARTS, FM_SUM, FM_TAKE_PAIR, FM_TAKE_TAG, FM_TURN_BACK, FM_WIDEN, FORM_PARTS, FP_BETWEEN, FP_CELLS, FT_COLS, FT_IN, FT_NQ,
+    FG_SCR, FG_SCRW, FG_SIDE, FG_TD, FG_VERTS, FM_AXPY, FM_BACK, FM_COTANGENT, FM_DIAGONAL, FM_DIVIDE, FM_GATHER, FM_GIVEN_BACK, FM_GIVEN_ROWS,
+    FM_HAS_TAG, FM_HOLD, FM_INPUTS, FM_MASK, FM_MATRIX, FM_MATRIX_ROWS, FM_OWNER, FM_PAIR, FM_PLACE, FM_PLACE_ROWS,
+    FM_ROWS, FM_SQUARE, FM_STARTS, FM_SUM, FM_TAKE_PAIR, FM_TAKE_TAG, FM_TURN_BACK, FORM_PARTS, FP_BETWEEN, FP_CELLS, FT_COLS, FT_IN, FT_NQ,
     FT_OUT, FT_OWN, FT_TABLE, ff, fg, form_first_u, form_sides, form_slopes, ft,
 )
 from fem.reference import FE_NODE_WORDS, fe_basis, fe_share
 from fem.words import (
-    FB_FOLDED, FB_INDEX, FB_REPEATED, FB_VOLUME, FM_CELL, FM_CONSTANT, FQ_FACETS, FQ_NF, FQ_NFV, FQ_TAG, FQ_TAGS, FQ_THITS, f32w,
+    FB_FOLDED, FB_VOLUME, FM_CELL, FM_CONSTANT, FQ_FACETS, FQ_NF, FQ_NFV, FQ_TAG, FQ_TAGS, FQ_THITS, f32w,
     put32, sp,
 )
 from formats.sparse_make_body import sort_key
@@ -794,19 +794,6 @@ struct FormBody:
             var column = Int(i.load(q.a2 + t))
             if i.load(q.a4 + row) != Int32(0) or i.load(q.a4 + column) != Int32(0):
                 u.store(q.a3 + t, D64_ONE if row == column else D64_ZERO)
-        elif STEP == FM_PUT:
-            var unknown = Int(i.load(q.a1 + t))
-            if unknown < 0 or unknown >= q.a5:
-                i.raise_to(q.a7 + FB_INDEX, Int32(1))
-                return
-            if i.add_to(q.a6 + unknown, Int32(1)) != Int32(0):
-                i.raise_to(q.a7 + FB_REPEATED, Int32(1))
-            var value = Int32(0)
-            if q.a3 == 1:
-                value = i.load(q.a2)
-            elif q.a3 == 2:
-                value = i.load(q.a2 + t)
-            i.store(q.a4 + unknown, value)
         elif STEP == FM_AXPY:
             var a = dfrom_f32(bitcast[DType.float32](Int32(q.a4)))
             put32(i, q.a3 + t, dadd(f32w(i, q.a2 + t), dmul(a, f32w(i, q.a1 + t))))
@@ -844,16 +831,9 @@ struct FormBody:
                 var to = q.a3 + 2 * Int(i.load(q.a2 + t))
                 i.store(to, i.load(q.a1 + t) + Int32(1))
                 i.store(to + 1, i.load(q.a1 + t + 1) + Int32(1))
-        elif STEP == FM_OWN_MAP:
-            for k in range(q.a2):
-                i.store(q.a1 + t * q.a2 + k, Int32(t * q.a2 + k))
         elif STEP == FM_TURN_BACK:  # the gradient in the value an unknown is held at: what reached it less the transposed product
             put32(i, q.a4 + t, dsub(f32w(i, q.a1 + Int(i.load(q.a3 + t))), f32w(i, q.a2 + Int(i.load(q.a3 + t)))))
-        elif STEP == FM_WIDEN:
-            u.store(q.a2 + t, f32w(i, q.a1 + t))
-        elif STEP == FM_DIVIDE:
+        else:
+            comptime assert STEP == FM_DIVIDE, "fem/form_cells.mojo: a step"
             var y = f32w(i, q.a2 + t)
             put32(i, q.a3 + t, f32w(i, q.a1 + t) if deq(y, D64_ZERO) else ddiv(f32w(i, q.a1 + t), y))
-        else:
-            comptime assert STEP == FM_COPY, "fem/form_cells.mojo: a step"
-            i.store(q.a2 + t, i.load(q.a1 + t))

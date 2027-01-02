@@ -26,7 +26,7 @@ from fem.form_words import (
     FF_BASE, FF_BS, FF_COMP, FF_LOCAL, FF_MAP, FF_NB, FF_NODE, FF_ROW, FF_TAB, FF_WORDS, FG_BAD, FG_CELLS_N, FG_COMPS, FG_CORNERS, FG_FIELD,
     FG_FIELDS_N, FG_FVERTS, FG_GD, FG_GIVEN, FG_GIVEN_MODE, FG_GIVEN_N, FG_GMAP, FG_GPTS, FG_GTAB, FG_LOCALS, FG_NF, FG_NFV, FG_NG, FG_NODES,
     FG_NORMALS, FG_NV, FG_PART, FG_ROW, FG_SCR, FG_SCRW, FG_SIDE, FG_TD, FG_VERTS, FG_WORDS, FM_BACK, FM_COTANGENT, FM_DIAGONAL, FM_GATHER,
-    FM_GIVEN_BACK, FM_GIVEN_ROWS, FM_HAS_TAG, FM_HOLD, FM_INPUTS, FM_MATRIX, FM_MATRIX_ROWS, FM_OWN_MAP, FM_OWNER, FM_PAIR, FM_PLACE,
+    FM_GIVEN_BACK, FM_GIVEN_ROWS, FM_HAS_TAG, FM_HOLD, FM_INPUTS, FM_MATRIX, FM_MATRIX_ROWS, FM_OWNER, FM_PAIR, FM_PLACE,
     FM_PLACE_ROWS, FM_ROWS, FM_SQUARE, FM_STARTS, FM_SUM, FM_TAKE_PAIR, FM_TAKE_TAG, FORM_PARTS, FP_BETWEEN, FP_BOUNDARY, FP_CELLS, FT_COLS,
     FT_IN, FT_ITEMS, FT_NQ, FT_OUT, FT_OWN, FT_TABLE, FT_WORDS, form_inputs, form_scratch_words, form_side_words, form_sides, form_slopes,
 )
@@ -36,7 +36,7 @@ from fem.reference import (
 )
 from fem.run import FemPart, FemRun, fem_describe, fem_sized
 from fem.words import (
-    FE_CELL_FACET_KEY, FE_FIRST, FE_TPB, FE_WIDE_SUM, FE_ZERO_WORDS, FM_CELL, FM_CONSTANT, FM_NONE, FQ_BAD, FQ_CELLS, FQ_CELLS_N, FQ_ECOUNT, FQ_FACETS,
+    FE_CELL_FACET_KEY, FE_FIRST, FE_PLACES, FE_TPB, FE_WIDE_SUM, FE_ZERO_WORDS, FM_CELL, FM_CONSTANT, FM_NONE, FQ_BAD, FQ_CELLS, FQ_CELLS_N, FQ_ECOUNT, FQ_FACETS,
     FQ_FACETS_N, FQ_FVERTS, FQ_KIND, FQ_NF, FQ_NFV, FQ_POINTS, FQ_TAG, FQ_TAGS, FQ_VERTS_N,
 )
 from formats.sparse_lent import words_copy
@@ -293,7 +293,7 @@ struct FormRun(Movable):
             var nb = self.spec[FG_FIELD + f * FF_WORDS + FF_NB]
             if apart:
                 var own = self.r.m.take_ints(cells * nb)
-                self.step[FM_OWN_MAP](cells, cells * nb, own, nb)
+                self.r.step[FE_PLACES](cells * nb, cells * nb, own, 1, 1, 1)  # (node k of cell e is e nb + k: the places in a row)
                 self.set_field(f, FF_MAP, own)
                 self.nodes[f] = cells * nb
             else:

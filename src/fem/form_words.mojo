@@ -99,8 +99,6 @@ comptime FM_STARTS = 236      # a1 the key word at, a2 the order at, a3 the entr
 comptime FM_GATHER = 237      # a1 the starts at, a2 the order at, a3 the values word at, a4 out at, a5 the held unknowns' marks at (-1: none),
 # a6 what a held one is given at (-1: 0)
 comptime FM_HOLD = 238        # a1 the rows at, a2 the columns at, a3 the values word at, a4 the marks at: a held row and column are the identity's
-comptime FM_PUT = 239         # a1 the unknowns at, a2 the values at, a3 how they are given (0: 0, 1: one for all, 2: one each), a4 out at, a5 the
-# unknowns there are, a6 the marks at, a7 the call's flags at
 comptime FM_AXPY = 240        # a1 x at, a2 y at, a3 out at, a4 the float32 factor's bits: y + a x
 comptime FM_SQUARE = 241      # a1 at, a2 word at, a3 the marks at (-1: none): a held one counts 0
 comptime FM_MASK = 242        # a1 x at, a2 the marks at, a3 out at, a4 the sides kept: 0 the free unknowns', 1 the held ones'
@@ -110,11 +108,8 @@ comptime FM_HAS_TAG = 245     # a1 the flags at
 comptime FM_PAIR = 246        # a1 the offsets of the sorted facets' distinct keys at, a2 the flags at, a3 the facets, a4 the call's flags at: one that
 # two cells have
 comptime FM_TAKE_PAIR = 247   # a1 the order at, a2 the flags' offsets at, a3 out at
-comptime FM_OWN_MAP = 248     # a1 out at, a2 the nodes a cell: node k of cell t is t a2 + k
 comptime FM_TURN_BACK = 249   # a1 the gradient in the unknowns at, a2 the transposed product at, a3 the unknowns at, a4 out at
-comptime FM_COPY = 250        # a1 at, a2 out at
 comptime FM_DIVIDE = 251      # a1 x at, a2 y at, a3 out at: x / y, x where y is 0
-comptime FM_WIDEN = 252       # a1 at, a2 word at: the float32 as a 64-bit number
 
 #: the steps of an error estimate (fem/error_cells.mojo, which states what each reads of its launch)
 comptime FX_FIRST = 300
