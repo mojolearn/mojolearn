@@ -3,8 +3,8 @@
 """The control paths and the log-signatures behind the C interface (cde/request.mojo has the request): the coefficients of a series, their
 transpose, a path held and evaluated, log-signatures over windows and theirs. The arithmetic is cde/path_cells.mojo's and
 cde/logsig_cells.mojo's. The knots and the times are numbers of the call, read on the host: they decide which piece a time lies in.
-The coefficients, a path held and its values are float32, or with dtype='float64' of binary64 (cde/request.mojo THE WORD W); the transposes and
-the log-signatures are float32.
+The coefficients, a path held and its values, and the transposes of these, are float32, or with dtype='float64' of binary64 (cde/request.mojo
+THE WORD W); the log-signatures and theirs are float32.
 
 Once a call each; no state."""
 from std.math import ceil
@@ -149,36 +149,48 @@ def _fit[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, fit: Int,
 
 def path_fit_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, where: String, result: Int) raises:
     """The gradient in a series from that in its coefficients."""
+    if asks_wide(q):
+        _fit_back[E, DType.uint64](col, a, q, where, result)
+    else:
+        _fit_back[E, DType.float32](col, a, q, where, result)
+
+
+def _fit_back[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, where: String, result: Int) raises:
     var series = _Series(a, q, where)
     var kind = _fit_kind(q, q[unsafe_offset=I_KIND], series.channels, a[unsafe_offset=A_GRID] != 0, where)
-    var grid = Grid(a, q, series.knots, where)
+    var grid = KnotGrid[W](a, q, series.knots, where)
     var shape = _coefficient_shape(series, kind)
     var given = opt_shape(q, A_GIVEN)
     if a[unsafe_offset=A_GIVEN] == 0 or not same_shape(given, shape):
         raise Error("ValueError: " + where + ": grad_coeffs has the shape of the coefficients, " + f5_shape_text(shape) + ", got " + f5_shape_text(given))
     var there = given_there(a, q, A_X) or given_there(a, q, A_GIVEN)
-    var words = series.count * series.knots * series.channels
+    var words = series.count * series.knots * series.channels * word_singles[W]()
     var answers = Answers(there)
-    var at = answers.place("grad_x", opt_shape(q, A_X))
+    var at = answers.place[W]("grad_x", opt_shape(q, A_X))
     var args = CdeArgs()
-    args.a = col.lend(a[unsafe_offset=A_X], words, given_there(a, q, A_X))
-    args.b = col.put(grid.since)
-    args.c = col.lend(a[unsafe_offset=A_GIVEN], f5_count(shape), given_there(a, q, A_GIVEN))
+    var in_x = Given[W](a, q, A_X)
+    var in_bars = Given[W](a, q, A_GIVEN)
+    args.a = in_x.lent(col)
+    args.b = col.put_words(grid.since)
+    args.c = in_bars.lent(col)
     args.h = col.answer(at, words, there)
+    args.h.wide = W == DType.uint64
     args.p = col.put_ints(_path_ints(q, series.knots, series.channels, False, 0, 0))
     var items = series.count * series.channels
-    var scratch = PATH_SCRATCH * series.knots
+    var scratch = PATH_SCRATCH * series.knots * word_singles[W]()
     var work = 60 * series.knots
     if kind == FIT_LINEAR:
-        _in_ranges[E, Singles[PathFitBack[FIT_LINEAR]]](col, args, items, 0, work)
+        _in_ranges[E, PathFitBack[FIT_LINEAR, W]](col, args, items, 0, work)
     elif kind == FIT_RECTILINEAR:
-        _in_ranges[E, Singles[PathFitBack[FIT_RECTILINEAR]]](col, args, items, 0, work)
+        _in_ranges[E, PathFitBack[FIT_RECTILINEAR, W]](col, args, items, 0, work)
     elif kind == FIT_HERMITE:
-        _in_ranges[E, Singles[PathFitBack[FIT_HERMITE]]](col, args, items, scratch, work)
+        _in_ranges[E, PathFitBack[FIT_HERMITE, W]](col, args, items, scratch, work)
     else:
-        _in_ranges[E, Singles[PathFitBack[FIT_NATURAL]]](col, args, items, scratch, 2 * work)
+        _in_ranges[E, PathFitBack[FIT_NATURAL, W]](col, args, items, scratch, 2 * work)
     col.land(args.h, at, there)
     col.finish()
+    _ = in_x^  # (what the launches read)
+    _ = in_bars^
     answers.mint(result)
 
 
@@ -260,14 +272,13 @@ struct _Asked[W: DType](Movable):
 
 def path_evaluate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, back: Bool, result: Int) raises:
     """A path, or its derivative, at the times asked for; `back`: the gradient in its coefficients from that in those values."""
-    if not back and asks_wide(q):
-        _evaluate[E, DType.uint64](col, a, q, False, result)
+    if asks_wide(q):
+        _evaluate[E, DType.uint64](col, a, q, back, result)
     else:
         _evaluate[E, DType.float32](col, a, q, back, result)
 
 
 def _evaluate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, back: Bool, result: Int) raises:
-    """`back`: of float32."""
     var where = String("mojolearn.cde.path_evaluate_vjp") if back else String("mojolearn.cde.path_evaluate")
     var path = _path(a, q, q[unsafe_offset=I_LINEAR] != 0, "X", where)
     var grid = KnotGrid[W](a, q, path.knots, where)
@@ -298,12 +309,15 @@ def _evaluate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, back
                     + f5_shape_text(given))
     there = there or given_there(a, q, A_GIVEN)
     var answers = Answers(there)
-    var at = answers.place("grad_X", opt_shape(q, A_X))
-    args.c = col.lend(a[unsafe_offset=A_GIVEN], f5_count(shape), given_there(a, q, A_GIVEN))
-    args.h = col.answer(at, series * path.words, there)
-    col.cells[PathValueBack](series * path.channels, 0, 0, args, 20 * f5_count(shape) + series * path.words)
+    var at = answers.place[W]("grad_X", opt_shape(q, A_X))
+    var in_bars = Given[W](a, q, A_GIVEN)
+    args.c = in_bars.lent(col)
+    args.h = col.answer(at, series * path.words * word_singles[W](), there)
+    args.h.wide = W == DType.uint64
+    col.word_cells[PathValueBack[W]](series * path.channels, 0, 0, args, 20 * f5_count(shape) + series * path.words)
     col.land(args.h, at, there)
     col.finish()
+    _ = in_bars^  # (what the launch reads)
     answers.mint(result)
 
 
@@ -437,7 +451,7 @@ def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     col.cells[PointsBack](channels, 0, 0, args, 4 * channels * laid.segments)
     fill.c = args.h
     fill.h = col.answer(at, x_words, there)
-    col.cells[PathFitBack[FIT_LINEAR]](channels, 0, 0, fill, 60 * x_words)
+    col.word_cells[PathFitBack[FIT_LINEAR]](channels, 0, 0, fill, 60 * x_words)
     col.land(fill.h, at, there)
     col.finish()
     answers.mint(result)

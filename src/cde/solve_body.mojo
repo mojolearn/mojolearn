@@ -17,7 +17,7 @@ PROGRAMS THAT CALL THE LIBRARY (ASKS, a compile-time word): a run is a step at a
 step asks what its tape does not answer (optimize/asked_step_cells.mojo); then they are put back.
 
 THE WORD W (lane S10b; pkpd/width_steps.mojo): float32, or a binary64 in 64 bits, of every pointer but the ints'; the field says it
-(`CdeSweep.W`). The gradients' sweeps are float32. No allocation, no state."""
+(`CdeSweep.W`), the gradients' sweeps too (lane w1464). No allocation, no state."""
 from cde.words import (
     CC_FIRST_STEP, CC_MAX_STEP, CC_T0, CDE_FIXED, CD_DONE, CD_FAILED, CD_RUNNING, CI_FRESH, CI_INSIDE, CI_LEN, CI_NFEV, CI_REPORT,
     CI_STATE, CI_STOP, CI_TAKEN, CP_ASKS, CP_ASK_D, CP_ASK_ROOM, CP_ASK_ROWS, CP_AT_ASK, CP_AT_DX, CP_AT_F, CP_AT_PIECE, CP_AT_SOLVER,
@@ -47,27 +47,27 @@ comptime CT_LEN = 24
 
 # ---------------------------------------------------------------- the methods' coefficients, of a pair or of a fixed step
 @always_inline
-def cd_a[M: Int](prm: FPtr, tab: Int, s: Int, j: Int) -> Float32:
+def cd_a[M: Int, W: DType](prm: WPtr[W], tab: Int, s: Int, j: Int) -> Scalar[W]:
     comptime if M == CDE_FIXED:
         return prm[unsafe_offset=tab + 4 * s + j]
     else:
-        return _rk_a[M](prm, tab, s, j)
+        return _rk_a[M, W](prm, tab, s, j)
 
 
 @always_inline
-def cd_b[M: Int](prm: FPtr, tab: Int, j: Int) -> Float32:
+def cd_b[M: Int, W: DType](prm: WPtr[W], tab: Int, j: Int) -> Scalar[W]:
     comptime if M == CDE_FIXED:
         return prm[unsafe_offset=tab + CT_B + j]
     else:
-        return _rk_b[M](prm, tab, j)
+        return _rk_b[M, W](prm, tab, j)
 
 
 @always_inline
-def cd_c[M: Int](prm: FPtr, tab: Int, s: Int) -> Float32:
+def cd_c[M: Int, W: DType](prm: WPtr[W], tab: Int, s: Int) -> Scalar[W]:
     comptime if M == CDE_FIXED:
         return prm[unsafe_offset=tab + CT_C + s]
     else:
-        return _rk_c[M](prm, tab, s)
+        return _rk_c[M, W](prm, tab, s)
 
 
 # ---------------------------------------------------------------- the path

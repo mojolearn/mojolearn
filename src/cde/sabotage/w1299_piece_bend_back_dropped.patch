@@ -2,8 +2,8 @@ diff --git a/cde/pull_body.mojo b/cde/pull_body.mojo
 --- a/cde/pull_body.mojo
 +++ b/cde/pull_body.mojo
 @@ -56,4 +56,4 @@
-             acc = pk_fma(v[unsafe_offset=i * c + j], ws[unsafe_offset=bar + i], acc)
-         ws[unsafe_offset=xb + j] = pk_a(ws[unsafe_offset=xb + j], acc)
--        ws[unsafe_offset=xb + c + j] = pk_fma(f, acc, ws[unsafe_offset=xb + c + j])
-+        ws[unsafe_offset=xb + c + j] = pk_fma(Float32(0), acc, ws[unsafe_offset=xb + c + j])  # SABOTAGE (w1299-piece-bend-back-dropped)
-         ws[unsafe_offset=xb + 2 * c + j] = pk_fma(square, acc, ws[unsafe_offset=xb + 2 * c + j])
+             acc = ofma(v[unsafe_offset=i * c + j], ws[unsafe_offset=bar + i], acc)
+         ws[unsafe_offset=xb + j] = oa(ws[unsafe_offset=xb + j], acc)
+-        ws[unsafe_offset=xb + c + j] = ofma(f, acc, ws[unsafe_offset=xb + c + j])
++        ws[unsafe_offset=xb + c + j] = ofma(Scalar[W](0), acc, ws[unsafe_offset=xb + c + j])  # SABOTAGE (w1299-piece-bend-back-dropped)
+         ws[unsafe_offset=xb + 2 * c + j] = ofma(square, acc, ws[unsafe_offset=xb + 2 * c + j])
