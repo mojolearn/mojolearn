@@ -30,7 +30,9 @@ the ints _Q_* and the floats _F_* below; a function that has not one of them lea
   15  X, weight                                   basis, s, mean, energy
   16  X, basis, mean, weight                      the snapshots in the basis
   17  Z, basis, mean                              the snapshots again
-  18  basis, A, H, H_index, mean, test_basis      c, A, H of the reduced model; A a matrix or the uint32 words of a linear operator
+  18  basis, A, H, H_index, mean, test_basis, B, c   c, A, H, B of the reduced model; A a matrix or the uint32 words of a linear operator.
+                                                  Inputs 6 and 7, which this operation alone has: their addresses at 9 and 10, their dtypes at
+                                                  ints 105 and 115, their ranks and extents at 106 .. 114 and 116 .. 124 (_MORE)
   19  states, ddts, inputs                        c, A, H, B fitted
   20  U                                           the interpolation's rows and its matrix
 
@@ -67,8 +69,8 @@ from dmd.steps import (
     DmPenalty, dm_by, dm_each, dm_finite, dm_least, dm_matrix, dm_pair_of, dm_rank, dm_refused, dm_sums, dm_svd,
 )
 from gemm.linalg_fn_entry import (
-    LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, _finite_or_refuse,
-    _kit, _lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
+    LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, LINALG_FN_SHAPE0,
+    _finite_or_refuse, _kit,_lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
 )
 from interpolative.decompose import ip_pairs
 from operators.words import OW_FORWARD, OperatorView, operator_admit
@@ -78,7 +80,7 @@ comptime DF_ABI = "mojolearn.dmd.functions.v1"
 comptime DF_OPERATION_COUNT = 21
 comptime DF_OPERATIONS = "0 dmd_new -;1 dmd_fit -;2 dmd_forecast -;3 dmd_dynamics -;4 dmd_predict -;5 dmd_rates -;6 dmdc_fit -;7 dmdc_reconstruct -;8 mrdmd_fit -;9 mrdmd_reconstruct -;10 bopdmd_fit -;11 pseudo_hankel_matrix -;12 zero_mean -;13 compute_svd -;14 compute_tlsq -;15 pod -;16 pod_project -;17 pod_reconstruct -;18 galerkin_operators -;19 operator_inference -;20 deim -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime DF_ADDRESSES = LINALG_FN_ADDRESSES
-comptime DF_INTS = 105
+comptime DF_INTS = 125
 comptime DF_FLOATS = 24
 
 comptime DF_NEW = 0
@@ -137,6 +139,9 @@ comptime _Q_CENTER = 101
 comptime _Q_SQUARES = 102  # pod's method of snapshots
 comptime _Q_FORM = 103  # the operators fitted, dmd/reduced.mojo RD_* added up
 comptime _Q_GREEDY = 104  # deim's method
+#: galerkin_operators' inputs 6 and 7: ten ints each, the dtype, the rank and the extents
+comptime _MORE = 105
+comptime _INPUTS = 6  # those the linalg table's request holds
 # the settings' floats
 comptime _F_RANK = 8
 comptime _F_TIKHONOV = 9
@@ -161,7 +166,20 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 @always_inline
 def _dtype(q: MxIntPtr, which: Int) -> Int:
-    return q[unsafe_offset=LINALG_FN_DTYPE0 + which] & ~DEVICE_ARRAY_BIT
+    return q[unsafe_offset=LINALG_FN_DTYPE0 + which if which < _INPUTS else _MORE + 10 * (which - _INPUTS)] & ~DEVICE_ARRAY_BIT
+
+
+def _more_inputs(pp: Int, mut own: List[Int]) -> Int:
+    """Inputs 6 and 7 of galerkin_operators laid out as the six before them, in the entry's own words: their addresses stand there, their
+    shape blocks are named here (gemm/linalg_fn_entry.mojo `linalg_fn_own_words`). Which of them lie on the device, as bits 6 and 7."""
+    var q = MxIntPtr(unsafe_from_address=pp)
+    for j in range(2):  # small-loop(the two inputs)
+        var block = _MORE + 10 * j + 1
+        var rank = q[unsafe_offset=block]
+        var given = rank > 0 or (rank == 0 and own[LINALG_FN_IN0 + _INPUTS + j] != 0)
+        own[LINALG_FN_SHAPE0 + _INPUTS + j] = pp + 8 * block if given else 0
+    return lent_inputs(q[unsafe_offset=_MORE], q[unsafe_offset=_MORE + 10], own[LINALG_FN_IN0 + _INPUTS],
+                       own[LINALG_FN_IN0 + _INPUTS + 1]) << _INPUTS
 
 
 @always_inline
@@ -833,8 +851,19 @@ def _galerkin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
         if not fine:
             raise Error("IndexError: mojolearn.dmd." + who + ": H_index holds numbers from 0 to " + String(m - 1))
         h.values = _loaded(a, q, kit, 2, shape[0], 1).re
-    if full < 0 and len(view) == 0 and h.values < 0:
-        raise dm_refused(who, "give A, or H and H_index, or both")
+    var b = -1
+    if linalg_fn_given(a, 6):
+        b = _matrix(a, q, kit, 6, String("B"), who).re
+        if kit.r(b) != m:
+            raise dm_refused(who, "B has shape " + shape_text(linalg_fn_shape(a, 6)) + ": it has " + String(m) + " rows, and a column for each input")
+    var constant = -1
+    if linalg_fn_given(a, 7):
+        var shape = linalg_fn_shape(a, 7)
+        if len(shape) != 1 or shape[0] != m:
+            raise dm_refused(who, "c has shape " + shape_text(shape) + ": it is a number for each number of a state, (" + String(m) + ",)")
+        constant = _loaded(a, q, kit, 7, m, 1).re
+    if full < 0 and len(view) == 0 and h.values < 0 and b < 0 and constant < 0:
+        raise dm_refused(who, "give an operator: A, H with H_index, B or c")
     var mean = _mean(a, q, kit, 4, m, who)
     var test = -1
     if linalg_fn_given(a, 5):
@@ -842,11 +871,13 @@ def _galerkin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
         if kit.r(test) != m or kit.c(test) != r:
             raise dm_refused(who, "test_basis has shape " + shape_text(linalg_fn_shape(a, 5)) + " and basis " + shape_text(linalg_fn_shape(a, 0))
                 + ": they have one shape")
-    var made = rd_projected[DEVICE](kit, basis, full, view, h, mean, test, who)
+    var made = rd_projected[DEVICE](kit, basis, full, view, h, b, constant, mean, test, who)
     _real_field(a, kit, String("c"), [r], made.c)
     _real_field(a, kit, String("A"), [r, r], made.a)
     if made.h >= 0:
         _real_field(a, kit, String("H"), [r, kit.c(made.h)], made.h)
+    if made.b >= 0:
+        _real_field(a, kit, String("B"), [r, kit.c(made.b)], made.b)
 
 
 def _inference[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
@@ -982,6 +1013,8 @@ def dmd_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         for k in range(0, 6, 2):  # small-loop(the six inputs)
             there |= lent_inputs(q[unsafe_offset=LINALG_FN_DTYPE0 + k], q[unsafe_offset=LINALG_FN_DTYPE0 + k + 1],
                                  a[unsafe_offset=LINALG_FN_IN0 + k], a[unsafe_offset=LINALG_FN_IN0 + k + 1]) << k
+        if operation == DF_GALERKIN:
+            there |= _more_inputs(pp, own)
         if there != 0:
             var call = LentCall(there)
             a[unsafe_offset=LINALG_FN_CALL] = Int(MutPointer(to=call))

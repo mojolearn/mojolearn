@@ -9,15 +9,17 @@ program, is sindy/reduced.mojo's.
                 W = 1; for weights w it is taken of sqrt(w) o X and U divided by sqrt(w); for a matrix W of X = Q R (Q = 1 where there are
                 fewer rows than snapshots): Q' W Q = P D P', so |X a|_W = |D^(1/2) P' R a|, whose left singular vectors Y give
                 B = Q P D^(-1/2) Y: two matrices of the snapshots' count, and no factor of W. THE METHOD OF SNAPSHOTS instead takes
-                X' W X = V S^2 V', n x n, and B = X V / S: one product and one small decomposition, but what lies below the root of
-                float32's rounding (about 3e-4) of the largest singular value is lost in the squares
-  rd_projected  Galerkin's projection of x' = A x + H (x kron x) at x = mean + V z, tested by L: with E = [mean, V] (or V) the numbers
-                L' A E and L' H (E kron E), whose columns of the mean are the constant and a part of the linear term. H is a list of entries
-                (row, i, j, value), so its projection is T' P with a row an entry: T = value o L[row], P = E[i] o E[j] by pairs of columns
+                X' W X = V S^2 V', n x n, and B = X V / S: one product and one small decomposition, but what lies at the squares' own
+                rounding is lost: an eigenvalue below `dm_floor` of the largest, a singular value below the root of it
+  rd_projected  Galerkin's projection of x' = c + A x + H (x kron x) + B u at x = mean + V z, tested by L: with E = [mean, V] (or V) the
+                numbers L' c, L' B, L' A E and L' H (E kron E), whose columns of the mean are a part of the constant and of the linear term.
+                H is a list of entries (row, i, j, value), so its projection is T' P with a row an entry: T = value o L[row],
+                P = E[i] o E[j] by pairs of columns
   rd_inferred   operator inference (Peherstorfer and Willcox 2016): the operators O = [c A H B] that make least
                 |D O' - R'|^2 + sum |weight O_block|^2, D = [1, Z', (Z^2)', U'], R the derivatives. One decomposition of D, with the
-                weights' rows below it, serves every row of O. Each column of D is divided by its length first: products of small numbers
-                then count as much as the numbers, which float32 needs, and the problem is the same
+                weights' rows below it, serves every row of O. The states and the inputs are taken over their largest number first, so that
+                no product of two states leaves float32, and each column of D over its length, so that products of small numbers count as
+                much as the numbers: the problem is the same, its operators and weights scaled with it
   rd_points     the rows of the discrete empirical interpolation: the pivots of U's LU with partial pivoting are the greedy choice of
                 Chaturantabut and Sorensen (2010): step k takes the row where column k, less its interpolation through the rows before, is
                 largest. Or (Drmac and Gugercin 2016) the first pivots of the pivoted QR of U'
@@ -25,16 +27,16 @@ program, is sindy/reduced.mojo's.
 THE PRODUCTS z_i z_j OF A REDUCED STATE are taken once each, i >= j, in the order (0, 0), (1, 0), (1, 1), (2, 0), ..: r (r + 1) / 2 of them
 (`rd_pairs`); the coefficient of i > j is the sum of the two entries of the full operator.
 
-CARE: once a call; the loops are over modes, pairs of modes and blocks of operators. The host reads singular values and, of the LU, one
-pivot a mode. No state. Unsafe memory operations: the addresses a device copy and the leaf x_decomp/lu_rect.mojo take."""
+CARE: once a call; the loops are over modes, pairs of modes and blocks of operators. The host reads singular values, the largest number of
+the states and of the inputs and, of the LU, one pivot a mode. No state. Unsafe memory operations: the addresses a device copy and the leaf
+x_decomp/lu_rect.mojo take."""
 from core.d64_words import dsqrt64
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
-from decomposition.eig_general_cells import GE_EPS
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_over, mx_rows, mx_solve
 from decomposition.tri_wave_run import Planar
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from dmd.steps import dm_finite, dm_joined, dm_least, dm_lengths, dm_matrix, dm_over, dm_rank, dm_refused, dm_sums, dm_svd
+from dmd.steps import dm_finite, dm_floor, dm_joined, dm_least, dm_lengths, dm_matrix, dm_over, dm_rank, dm_refused, dm_sums, dm_svd, dm_words
 from interpolative.decompose import IpTimes, ip_index, ip_order, ip_qr
 from max.gpu.host import DeviceBuffer
 from operators.words import OperatorView
@@ -49,8 +51,13 @@ comptime RD_H = 4
 comptime RD_B = 8
 comptime RD_KINDS = 4
 
-#: how far a matrix of weights may be from its transpose, as a part of its largest number: what the products leave of a symmetric one
+#: how far a matrix of weights may be from its transpose, as a part of its largest number: what the products that made it in float32 leave
+#: of a symmetric one; and how large an eigenvalue of X' W X of the wrong sign may be and still be their rounding
 comptime _UNEVEN = Float32(1e-4)
+#: float32's smallest normal number
+comptime _SMALLEST = Float64(1.1754943508222875e-38)
+#: the whole numbers of H_index one task of the host admits
+comptime _ADMITTED = 65536
 
 
 def rd_pairs(r: Int) -> Int:
@@ -96,6 +103,20 @@ def _part_held(values: List[Float32], k: Int, squares: Bool) -> Float64:
     return held / total
 
 
+def _indefinite(who: String) -> Error:
+    return dm_refused(who, "weight must be a symmetric positive definite matrix")
+
+
+def _symmetric(mut kit: LinKit, weight: Int, who: String) raises:
+    """Refuses a matrix of weights that is not its transpose."""
+    var apart = kit.ew(OP_SUB, weight, kit.transpose(weight))
+    var asked: List[Int] = [kit.max_of(kit.ew(OP_ABS, apart))]
+    asked.append(kit.max_of(kit.ew(OP_ABS, weight)))
+    var seen = kit.words_of(asked)
+    if not (seen[0] <= _UNEVEN * seen[1]):
+        raise _indefinite(who)
+
+
 def _whitened[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, weight: Int, x: Int, who: String, mut y: Int, mut held: List[Planar]) raises -> Int:
     """Of a matrix W: y with |y a| = |x a|_W for every a, and the matrix (m, k) that takes y's left singular vectors to the basis."""
     var g = weight
@@ -111,13 +132,9 @@ def _whitened[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, weight: Int, x: Int, w
     var k = len(p.values)
     # of a symmetric positive definite matrix the two sides' vectors are the same ones
     var along = kit._sum(kit.ew(OP_MUL, p.u.re, p.v.re), True)
-    var asked: List[Int] = [kit.max_of(kit.ew(OP_SCALE, along, scalar=-1.0))]
-    asked.append(kit.max_of(kit.ew(OP_ABS, kit.ew(OP_SUB, g, kit.transpose(g)))))
-    asked.append(kit.max_of(kit.ew(OP_ABS, g)))
-    var seen = kit.words_of(asked)
-    var least = Float64(p.values[0]) * Float64(GE_EPS) * Float64(k)
-    if not (Float64(p.values[k - 1]) > least) or not (seen[0] < Float32(0.0)) or not (seen[1] <= _UNEVEN * seen[2]):
-        raise dm_refused(who, "weight must be a symmetric positive definite matrix")
+    var least = Float64(p.values[0]) * dm_floor(k, k)
+    if not (Float64(p.values[k - 1]) > least) or not (kit.max_word(kit.ew(OP_SCALE, along, scalar=-1.0)) < Float32(0.0)):
+        raise _indefinite(who)
     var root = kit.reshape(kit.ew(OP_SQRT, p.s), k, 1)
     y = kit.ew(OP_MUL, kit.mm(p.v.re, r, ta=True), root)
     var back = kit.ew(OP_DIV, p.v.re, kit.reshape(root, 1, k))
@@ -133,13 +150,20 @@ def rd_basis[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: Int, center: Boo
     var x = given
     var mean: Int
     if center:
-        mean = kit.ew(OP_SCALE, dm_sums(kit, KitPair(given, -1), False).re, scalar=1.0 / Float64(n))
+        var part = 1.0 / Float64(n)
+        mean = kit.ew(OP_SCALE, dm_sums(kit, KitPair(given, -1), False).re, scalar=part)
+        # the mean of what is left is the first one's rounding: with it equal snapshots leave 0
+        var rest = kit.ew(OP_SUB, given, mean)
+        mean = kit.ew(OP_ADD, mean, kit.ew(OP_SCALE, dm_sums(kit, KitPair(rest, -1), False).re, scalar=part))
         x = kit.ew(OP_SUB, given, mean)
     else:
         mean = kit.zeros(m, 1)
     var by_rows = weight >= 0 and kit.c(weight) == 1
+    var by_matrix = weight >= 0 and not by_rows
     if by_rows and not (kit.max_word(kit.ew(OP_SCALE, weight, scalar=-1.0)) < Float32(0.0)):
         raise dm_refused(who, "every number of weight must be positive")
+    if by_matrix:
+        _symmetric(kit, weight, who)
     var basis: Int
     var s: Int
     var energy: Float64
@@ -148,10 +172,16 @@ def rd_basis[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: Int, center: Boo
         dm_finite(kit, KitPair(g, -1), who, String("the product of the snapshots"))
         var f = dm_svd[DEVICE](a, kit, KitPair(g, -1), held)
         # what is at the squares' rounding of the largest is no singular value
-        var least = Float64(f.values[0]) * Float64(GE_EPS) * Float64(max(m, n))
+        var least = Float64(f.values[0]) * dm_floor(m, n)
+        var along = List[Float32]()  # of a matrix W the sign of each eigenvalue
+        if by_matrix:
+            along = dm_words(kit, kit._sum(kit.ew(OP_MUL, f.u.re, f.v.re), True))
         var roots = List[Float32](capacity=n)
         for i in range(n):  # small-loop(the singular values)
-            roots.append(Float32(dsqrt64(Float64(f.values[i]))) if Float64(f.values[i]) > least else Float32(0.0))
+            var below = by_matrix and not (along[i] > Float32(0.0))
+            if below and f.values[i] > _UNEVEN * f.values[0]:
+                raise _indefinite(who)
+            roots.append(Float32(dsqrt64(Float64(f.values[i]))) if Float64(f.values[i]) > least and not below else Float32(0.0))
         var k = dm_rank(roots, svd_rank, m, n, who)
         energy = _part_held(f.values, k, True)
         f.cut(kit, k)
@@ -167,7 +197,7 @@ def rd_basis[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: Int, center: Boo
         if by_rows:
             root = kit.ew(OP_SQRT, weight)
             y = kit.ew(OP_MUL, x, root)
-        elif weight >= 0:
+        elif by_matrix:
             back = _whitened[DEVICE](a, kit, weight, x, who, y, held)
         var f = dm_svd[DEVICE](a, kit, KitPair(y, -1), held)
         var k = dm_rank(f.values, svd_rank, m, n, who)
@@ -227,15 +257,17 @@ struct RdQuadratic(Copyable, Movable):
 
 
 struct RdOperators(Movable):
-    """c (r, 1), A (r, r) and H (r, pairs; -1: none) of a reduced model."""
+    """c (r, 1), A (r, r), H (r, pairs; -1: none) and B (r, inputs; -1: none) of a reduced model."""
     var c: Int
     var a: Int
     var h: Int
+    var b: Int
 
-    def __init__(out self, c: Int, a: Int, h: Int):
+    def __init__(out self, c: Int, a: Int, h: Int, b: Int):
         self.c = c
         self.a = a
         self.h = h
+        self.b = b
 
 
 def _tested(mut kit: LinKit, h: RdQuadratic, extended: Int, left: Int, who: String) raises -> Int:
@@ -261,10 +293,10 @@ def _tested(mut kit: LinKit, h: RdQuadratic, extended: Int, left: Int, who: Stri
     return kit.mm(tests, products, ta=True)
 
 
-def rd_projected[DEVICE: Bool](mut kit: LinKit, basis: Int, a: Int, view: List[OperatorView], h: RdQuadratic, mean: Int, test: Int,
-                               who: String) raises -> RdOperators:
-    """The reduced operators of x' = A x + H (x kron x) (module note). A is the kit matrix `a`, or the operator view[0], or neither (-1 and an
-    empty list: 0); mean -1: 0; test -1: the basis."""
+def rd_projected[DEVICE: Bool](mut kit: LinKit, basis: Int, a: Int, view: List[OperatorView], h: RdQuadratic, b: Int, constant: Int,
+                               mean: Int, test: Int, who: String) raises -> RdOperators:
+    """The reduced operators of x' = c + A x + H (x kron x) + B u (module note). A is the kit matrix `a`, or the operator view[0], or neither
+    (-1 and an empty list: 0); b (m, inputs) and the constant (m, 1), -1: none; mean -1: 0; test -1: the basis."""
     var r = kit.c(basis)
     var left = basis if test < 0 else test
     var extended = basis if mean < 0 else kit.hstack2(mean, basis)
@@ -297,15 +329,21 @@ def rd_projected[DEVICE: Bool](mut kit: LinKit, basis: Int, a: Int, view: List[O
             quadratic = _taken(kit, quadratic, inner)
             c = still if c < 0 else kit.ew(OP_ADD, c, still)
             linear = moved if linear < 0 else kit.ew(OP_ADD, linear, moved)
+    if constant >= 0:
+        var own = kit.mm(left, constant, ta=True)
+        c = own if c < 0 else kit.ew(OP_ADD, own, c)
     if c < 0:
         c = kit.zeros(r, 1)
     if linear < 0:
         linear = kit.zeros(r, r)
+    var forced = kit.mm(left, b, ta=True) if b >= 0 else -1
     dm_finite(kit, KitPair(linear, -1), who, String("the projection of A"))
-    dm_finite(kit, KitPair(c, -1), who, String("the projection of the mean"))
+    dm_finite(kit, KitPair(c, -1), who, String("the projection of the constant and the mean"))
     if quadratic >= 0:
         dm_finite(kit, KitPair(quadratic, -1), who, String("the projection of H"))
-    return RdOperators(c, linear, quadratic)
+    if forced >= 0:
+        dm_finite(kit, KitPair(forced, -1), who, String("the projection of B"))
+    return RdOperators(c, linear, quadratic, forced)
 
 
 # ---------------------------------------------------------------- operators fitted to data
@@ -318,6 +356,11 @@ def rd_widths(form: Int, r: Int, inputs: Int) -> List[Int]:
         if (form >> k) & 1 == 0:
             widths[k] = 0
     return widths^
+
+
+def _to_one(most: Float32) -> Float64:
+    """What takes numbers up to `most` to numbers up to 1; 1 where they are all 0."""
+    return max(1.0 / Float64(most), _SMALLEST) if most > Float32(0.0) else 1.0
 
 
 def rd_inferred[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, states: Int, ddts: Int, inputs: Int, form: Int, weights: List[Float64], who: String,
@@ -334,7 +377,15 @@ def rd_inferred[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, states: Int, ddts: I
         some = some or (widths[k] > 0 and weights[k] != 0.0)
     if n + p > I32_MAX // p:
         raise dm_refused(who, String(n) + " snapshots by " + String(p) + " columns pass 2^31 - 1 numbers: reduce the states further")
+    var asked: List[Int] = [kit.max_of(kit.ew(OP_ABS, states))]
+    if inputs >= 0:
+        asked.append(kit.max_of(kit.ew(OP_ABS, inputs)))
+    var largest = kit.words_of(asked)
+    var by_state = _to_one(largest[0])
+    var by_input = _to_one(largest[1]) if inputs >= 0 else 1.0
     var z = kit.transpose(states)
+    if by_state != 1.0:
+        z = kit.ew(OP_SCALE, z, scalar=by_state)
     var blocks = List[KitPair](capacity=RD_KINDS)
     if widths[0] > 0:
         blocks.append(KitPair(kit.constant(Float32(1.0), n, 1), -1))
@@ -343,23 +394,40 @@ def rd_inferred[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, states: Int, ddts: I
     if widths[2] > 0:
         blocks.append(KitPair(rd_products(kit, z, RdPairs(r)), -1))
     if widths[3] > 0:
-        blocks.append(KitPair(kit.transpose(inputs), -1))
+        var u = kit.transpose(inputs)
+        blocks.append(KitPair(u if by_input == 1.0 else kit.ew(OP_SCALE, u, scalar=by_input), -1))
     var d = dm_joined(kit, blocks^, True).re
     var right = kit.transpose(ddts)
+    # an operator of the numbers taken to 1 is the one asked over this, H twice: so is its weight
+    var once: List[Float64] = [1.0, by_state, by_state, by_input]
+    var again: List[Float64] = [1.0, 1.0, by_state, 1.0]
     if some:
         var line = List[Float32](capacity=p)
         for k in range(RD_KINDS):  # small-loop(the four operators)
             for _ in range(widths[k]):  # small-loop(the columns of the data)
-                line.append(Float32(weights[k]))
+                line.append(Float32(weights[k] * once[k] * again[k]))
         d = mx_over(kit, d, kit.ew(OP_MUL, kit.eye(p, p), dm_matrix(kit, line, 1, p)))
         right = mx_over(kit, right, kit.zeros(p, r))
-    dm_finite(kit, KitPair(d, -1), who, String("a product of two states"))
     var lengths = dm_lengths(kit, KitPair(d, -1))
+    dm_finite(kit, KitPair(lengths, -1), who, String("the length of a column of the data and its weight"))
     var even = dm_over(kit, KitPair(d, -1), lengths)
     var made = dm_least[DEVICE](a, kit, even, KitPair(right, -1), held)
     var found = kit.ew(OP_DIV, made.re, kit.reshape(lengths, p, 1))  # (over a 0, 0: a column of zeros has no operator)
+    if by_state != 1.0 or by_input != 1.0:
+        found = kit.ew(OP_MUL, found, _a_block_each(kit, widths, once, p))
+        if widths[2] > 0:
+            found = kit.ew(OP_MUL, found, _a_block_each(kit, widths, again, p))
     dm_finite(kit, KitPair(found, -1), who, String("an operator"))
     return found
+
+
+def _a_block_each(mut kit: LinKit, widths: List[Int], numbers: List[Float64], p: Int) raises -> Int:
+    """The column (p, 1) that holds a block's number at each of its rows."""
+    var line = List[Float32](capacity=p)
+    for k in range(RD_KINDS):  # small-loop(the four operators)
+        for _ in range(widths[k]):  # small-loop(the columns of the data)
+            line.append(Float32(numbers[k]))
+    return dm_matrix(kit, line, p, 1)
 
 
 def rd_block(mut kit: LinKit, found: Int, first: Int, width: Int) raises -> Int:
@@ -429,22 +497,25 @@ def rd_interpolator(mut kit: LinKit, u: Int, rows: List[Int32], who: String) rai
 
 def rd_entries(address: Int, count: Int, mut kit: LinKit, rows: Int, cols: Int, mut fine: Bool) raises -> RdQuadratic:
     """H_index, (3, count) int64 numbers at a host address, as three rows of indices of the kit: the row, below `rows`, and i and j, below
-    `cols`. One task each. fine: every number was one."""
+    `cols`, a task for every _ADMITTED of them. fine: every number was one."""
+    var total = 3 * count
+    var tasks = (total + _ADMITTED - 1) // _ADMITTED
     var all = kit.zeros(3, count)
-    var flags = kit.zeros(1, 3)
+    var flags = kit.zeros(1, tasks)
     var dst = kit.ptr(all)
     var bad = kit.ptr(flags)
     var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
 
-    def line(t: Int) {imm src, imm dst, imm bad, imm count, imm rows, imm cols}:
-        var most = rows if t == 0 else cols
-        for e in range(t * count, (t + 1) * count):  # parallel: this task's row
+    def part(t: Int) {imm src, imm dst, imm bad, imm count, imm total, imm rows, imm cols}:
+        for e in range(t * _ADMITTED, min((t + 1) * _ADMITTED, total)):  # parallel: this task's numbers
             var at = Int(src[unsafe_offset=e])
-            if at < 0 or at >= most:
+            if at < 0 or at >= (rows if e < count else cols):
                 bad[unsafe_offset=t] = Float32(1.0)
                 at = 0
             dst[unsafe_offset=e] = Float32(at)
 
-    host_parallelize(line, 3, 3 * count)
-    fine = bad[unsafe_offset=0] + bad[unsafe_offset=1] + bad[unsafe_offset=2] == Float32(0.0)
+    host_parallelize(part, tasks, total)
+    fine = True
+    for t in range(tasks):  # small-loop(the tasks)
+        fine = fine and bad[unsafe_offset=t] == Float32(0.0)
     return RdQuadratic(-1, mx_rows(kit, all, 0, 1), mx_rows(kit, all, 1, 2), mx_rows(kit, all, 2, 3))

@@ -8,17 +8,18 @@ steps of dmd/rule_parts.mojo. ' is the transpose, o the product element by eleme
                       basis' own columns matter, by U1 K: K[i, j] = (P[i, j] s_j + s_i P[j, i]) / (s_j^2 - s_i^2), P = U1' dY V1, 0 on the
                       diagonal. s by u_i' dY v_i; the energy the kept squares' part of |Y|^2. The method makes the same basis
   pod_project, pod_reconstruct        B' W (X - mean), B Z + mean
-  galerkin_operators  with L the test basis, V the basis, x0 the mean: L' A x0 + H[x0, x0], L' A V + H[x0, V] + H[V, x0], H[V, V] by pairs, where
-                      H[a, b] = sum over the entries of L[row] value a[i] b[j]
-  operator_inference  the least squares solution of the data and the penalty's rows, moving with both (`_least`), its columns made even
+  galerkin_operators  with L the test basis, V the basis, x0 the mean: L' c + L' A x0 + H[x0, x0], L' A V + H[x0, V] + H[V, x0], H[V, V] by
+                      pairs and L' B, where H[a, b] = sum over the entries of L[row] value a[i] b[j]
+  operator_inference  the least squares solution of the data and the penalty's rows, moving with both (`_least`), the states and the inputs
+                      taken over their largest number and the columns made even, as the function does
   deim                U (U[rows])^-1, the rows held: they are an order, constant between its jumps
 
 REFUSED in words: a linear operator for A; two equal singular values among those kept (pod's basis). CARE: once per node, output and set
 of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE, rule_mark
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT, RULE_NE, rule_mark
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE
 from autograd.function_rule_steps import _counting, _index
-from dmd.rule_parts import _as_pairs, _at, _first, _least, _rank, _step, _subspace, _svd
+from dmd.rule_parts import _as_pairs, _at, _least, _step, _subspace, _svd
 
 comptime _FLOOR = 58  # the session's floor (autograd/function_rule_state.mojo)
 
@@ -39,7 +40,7 @@ def reduced_words(name: String) -> String:
     if name == "dmd.pod_reconstruct":
         return String(". Its rule serves X in Z, basis and mean")
     if name == "dmd.galerkin_operators":
-        return String(". Its rule serves c, A and H in basis, A, H, mean and test_basis, where A is a matrix; H_index are whole numbers")
+        return String(". Its rule serves c, A, H and B in basis, A, H, B, c, mean and test_basis, where A is a matrix; H_index are whole numbers")
     if name == "dmd.operator_inference":
         return String(". Its rule serves c, A, H and B in states, ddts and inputs, where the data determine the operators")
     return String(". Its rule serves interpolator in U, the rows held; indices are whole numbers")
@@ -53,21 +54,30 @@ def reduced_constants(call: RuleCall) -> List[String]:
         if not call.truth(String("center"), False):
             names.append(String("X"))
     if call.name == "dmd.galerkin_operators":
-        var mean = call.array(String("mean")) >= 0
-        if call.output == 2:
-            names.append(String("A"))
-            names.append(String("mean"))
-        elif not mean:
-            names.append(String("H"))
-            if call.output == 0 or call.array(String("A")) < 0:
-                names.append(String("A"))
-                names.append(String("basis"))
-                names.append(String("test_basis"))
-        elif call.output == 0 and call.array(String("test_basis")) >= 0:
-            names.append(String("basis"))
-        elif call.output == 1 and call.array(String("H")) < 0:
-            names.append(String("mean"))
+        _still_of_galerkin(call, names)
     return names^
+
+
+def _still_of_galerkin(call: RuleCall, mut names: List[String]):
+    """Of c = L' c + L' A x0 + H[x0, x0], A = L' A V + H[x0, V] + H[V, x0], H = H[V, V] and B = L' B what the asked one does not hold."""
+    var mean = call.array(String("mean")) >= 0
+    var tested = call.array(String("test_basis")) >= 0
+    var linear = call.array(String("A")) >= 0
+    var quadratic = call.array(String("H")) >= 0
+    if call.output != 3:
+        names.append(String("B"))
+    if call.output != 0:
+        names.append(String("c"))
+    if call.output >= 2 or (call.output == 0 and not mean):
+        names.append(String("A"))
+    if call.output == 3 or (call.output < 2 and not mean):
+        names.append(String("H"))
+    if call.output >= 2 or (not quadratic and (call.output == 1 or not linear)):
+        names.append(String("mean"))
+    # the basis is L too where no test basis is given
+    var by_basis = call.output == 2 or (call.output == 1 and (linear or (quadratic and mean)))
+    if tested and not by_basis:
+        names.append(String("basis"))
 
 
 def reduced_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -151,7 +161,11 @@ def _pod(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var each = s.p.reshape(s.p.sum(s.p.mul(_real(s, f.u), seen), [0]), [f.k])
     if call.output == 1:
         return s.p.add(s.hold(s.answer), s.p.narrow(each, 0, 0, call.out_shape.d[0]))
-    var kept = _first(s, f.k, _rank(call, s, still, True, String("svd_rank"), String("0")))
+    # the values kept are the first ones whose squares are the answered part: those with less than it before them
+    var squares = s.p.mul(f.values, f.values)
+    var before = s.p.reshape(s.p.matmul(s.p.pattern(f.k, RULE_GT), s.p.reshape(squares, [f.k, 1])), [f.k])
+    var asked = s.p.mul(s.p.reshape(s.hold(s.answer), [1]), s.p.reshape(s.p.sum(squares, [0]), [1]))
+    var kept = s.hold(s.p.compare(RULE_LT, before, s.p.scale(asked, Float32(0.99999))))
     var held = s.total(s.p.mul(kept, s.p.mul(f.values, s.p.add(f.values, s.p.scale(each, Float32(2))))))
     return s.p.reshape(s.p.div(held, s.total(s.p.mul(y, y))), List[Int]())
 
@@ -219,13 +233,18 @@ def _galerkin(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var has_mean = _at(s, String("mean"))
     var mean = s.p.reshape(s.arg(String("mean")), [m, 1]) if has_mean else -1
     var a = s.arg(String("A"))
-    if a >= 0 and s.p.rank(a) != 2:  # (a linear operator's words)
+    if a >= 0 and s.p.rank(a) != 2 and (call.output == 1 or (call.output == 0 and has_mean)):  # (a linear operator's words)
         return -1
     var total = -1
+    if call.output == 3:
+        return s.p.matmul(turned, s.arg(String("B"))) if _at(s, String("B")) else -1
+    if call.output == 0 and _at(s, String("c")):
+        total = s.p.matmul(turned, s.p.reshape(s.arg(String("c")), [m, 1]))
     if a >= 0 and call.output == 1:
         total = s.p.matmul(turned, s.p.matmul(a, v))
     elif a >= 0 and call.output == 0 and has_mean:
-        total = s.p.matmul(turned, s.p.matmul(a, mean))
+        var moved = s.p.matmul(turned, s.p.matmul(a, mean))
+        total = moved if total < 0 else s.p.add(total, moved)
     if _at(s, String("H")) and (call.output == 2 or has_mean):
         if not _at(s, String("H_index")):
             return -1
@@ -263,6 +282,13 @@ def _galerkin(call: RuleCall, mut s: RuleStatement) raises -> Int:
 # ---------------------------------------------------------------- operators fitted to data
 
 
+def _over_largest(mut s: RuleStatement, x: Int) raises -> Int:
+    """One over the largest number of the matrix x, (1, 1), which no gradient passes; 1 where every number is 0."""
+    var most = s.p.reshape(s.p.worst(s.p.abs(s.hold(x))), [1, 1])
+    var none = s.p.compare(RULE_EQ, most, s.p.number(most, Float32(0)))
+    return s.hold(s.p.reciprocal(s.p.add(most, none)))
+
+
 def _inference(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if not _at(s, String("states")) or not _at(s, String("ddts")):
         return -1
@@ -270,7 +296,7 @@ def _inference(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var r = s.p.dim(states, 0)
     var n = s.p.dim(states, 1)
     var form = call.text(String("modelform"), String("cAH"))
-    var z = s.p.transpose(states)
+    var by: List[Int] = [-1, -1]  # one over the largest number of the states, and of the inputs, where a block reads them
     var names: List[String] = [String("c"), String("A"), String("H"), String("B")]
     var blocks = List[Int]()
     var weights = List[Int]()
@@ -281,25 +307,31 @@ def _inference(call: RuleCall, mut s: RuleStatement) raises -> Int:
         if form.find(names[k]) < 0:
             continue
         var block: Int
+        var over = 1 if k == 3 else 0
+        if k == 3 and not _at(s, String("inputs")):
+            return -1
+        var given = s.arg(String("inputs")) if k == 3 else states
+        if k > 0 and by[over] < 0:
+            by[over] = _over_largest(s, given)
         if k == 0:
             block = s.p.full([n, 1], Float32(1))
-        elif k == 1:
-            block = z
-        elif k == 2:
-            var i = _first_of_pairs(s, r)
-            var j = _second_of_pairs(s, i)
-            block = s.p.transpose(s.p.mul(_rows(s, states, i), _rows(s, states, j)))
         else:
-            if not _at(s, String("inputs")):
-                return -1
-            block = s.p.transpose(s.arg(String("inputs")))
+            var z = s.p.mul(given, by[over])
+            if k == 2:
+                var i = _first_of_pairs(s, r)
+                var j = _second_of_pairs(s, i)
+                z = s.p.mul(_rows(s, z, i), _rows(s, z, j))
+            block = s.p.transpose(z)
         var wide = s.p.dim(block, 1)
         if k == call.output:
             first = p
             width = wide
         p += wide
         blocks.append(block)
-        weights.append(s.p.full([wide], Float32(call.real(String("regularizer_") + names[k], 0.0))))
+        var weight = s.p.full([wide], Float32(call.real(String("regularizer_") + names[k], 0.0)))
+        for _ in range(k if k < 3 else 1):  # small-loop(the numbers of a product)
+            weight = s.p.mul(weight, s.p.reshape(by[over], [1]))
+        weights.append(weight)
     if width == 0:
         return -1
     # the penalty's rows are always written: rows of 0 change nothing
@@ -315,6 +347,8 @@ def _inference(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var moved = _real(s, _least(s, _as_pairs(s, known), _as_pairs(s, s.p.sub(even, known)), _as_pairs(s, right), b))
     var whole = s.p.div(moved, s.p.reshape(sizes, [p, 1]))
     var block = s.p.transpose(s.p.narrow(whole, 0, first, width))
+    for _ in range(call.output if call.output < 3 else 1):  # small-loop(as above)
+        block = s.p.mul(block, by[1 if call.output == 3 else 0])
     return s.p.add(s.hold(s.answer), _step(s, s.p.reshape(block, call.out_shape.dims())))
 
 
