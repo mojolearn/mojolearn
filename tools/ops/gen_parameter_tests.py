@@ -78,6 +78,8 @@ PAIRS = {"C64": "F32", "C128": "F64"}
 LINES, CROPS, AXES, HALF_INPUT, REAL_INPUT = ("fft.", "fftpack."), ("n", "s", "shape"), ("axis", "axes"), ("irfft", "hfft"), ("rfft", "ihfft")
 #: the number past the length that a transform is given
 BEYOND = 7.0
+#: the most names of each kind that a run prints (--why FILE has all of them)
+SAID_MOST = 8
 
 
 class Untested(Exception):
@@ -507,6 +509,10 @@ def main(argv=None, repo=REPO):
     bare = without_arm(about, (repo / ARMS).read_text(encoding="utf-8"))
     print("gen_parameter_tests: %d tests in %d domains; %d parameters of these names without one; %d tests without a fault arm" % (
         len(about), len(tests), len(left), len(bare)))
+    for path, name, why in left[:SAID_MOST]:  # (a count names nobody: lane w1448)
+        print("gen_parameter_tests: no test of %s %s: %s" % (path, name, why))
+    for name in bare[:SAID_MOST]:
+        print("gen_parameter_tests: no fault arm names %s, whose numbers %s states" % (about[name][0], name))
     if args.why:
         left = left + [(name, "-", "no fault arm names %s, whose numbers it states" % about[name][0]) for name in bare]
         args.why.write_text("".join("\t".join(row) + "\n" for row in [("path", "parameter", "why")] + left))

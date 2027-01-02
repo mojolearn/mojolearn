@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -316,3 +316,3 @@
+         # (the covariance is (1 - weight) B + weight times the members')
+-        var share = dsqrt64(1.0 - ground.task.weight if hybrid else 1.0)
++        var share = 1.0  # SABOTAGE (s19-weight-unread)
+         var loose_share = dsqrt64(ground.task.weight / Float64(max(ground.task.size - 1, 1)))

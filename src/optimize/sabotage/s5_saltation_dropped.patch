@@ -1,6 +1,6 @@
 --- a/optimize/hybrid_program.mojo
 +++ b/optimize/hybrid_program.mojo
-@@ -152,3 +152,3 @@
+@@ -154,3 +154,3 @@
              var behind = made.shaped(behind_line, 1, n)
 -            var jump = made.node(_SUB, [behind, made.rows_of(drift, e, 1)], List[Int]())
 +            var jump = made.node(_SUB, [behind, behind], List[Int]())  # SABOTAGE s5-saltation-dropped

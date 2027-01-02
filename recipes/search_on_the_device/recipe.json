@@ -1,0 +1,8 @@
+{
+  "title": "Search a parameter by cross-validation with the data kept on the GPU",
+  "keywords": ["grid search", "cross-validation", "ridge", "gpu", "resident", "on the device", "no copy", "transfers", "hyperparameter", "tune"],
+  "operations": ["model_selection.GridSearchCV", "linear_model.Ridge", "ops.Session"],
+  "device": "any",
+  "expects": "no row of X or y copied to the host by the search's fit, and the predictions of the same search called on arrays",
+  "languages": ["python"]
+}

@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.dmd.functions.v1", "layout": "descriptor", "host": "dmd/dmd_fn_entry.mojo dmd_fn_v1", "device": "dmd/dmd_fn_entry.mojo dmd_fn_v1", "addresses": 24, "ints": 101, "floats": 20},
+      "entry": {"table": "mojolearn.dmd.functions.v1", "layout": "descriptor", "host": "dmd/dmd_fn_entry.mojo dmd_fn_v1", "device": "dmd/dmd_fn_entry.mojo dmd_fn_v1", "addresses": 24, "ints": 125, "floats": 24},
       "entry_result": true,
       "dims": {},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -377,6 +377,7 @@
     },
     {
       "name": "compute_svd",
+      "keywords": ["snapshots", "truncated-svd", "modes", "rank"],
       "doc": "The singular value decomposition of snapshots cut to a rank (pydmd.utils.compute_svd): U (M, R), s (R,) and V (N, R) with X near U diag(s) V^H, R chosen by svd_rank as a fit chooses it. In a recording mojolearn.ops Session s carries gradients to X. The results are float32, U and V complex64 for a complex X; of a real X each column of U has its largest entry positive. Example: X = [[3, 0], [0, 4]] with svd_rank = 1 gives U = [[0], [1]], s = [4], V = [[0], [1]].",
       "signature": ["X", "svd_rank", "*", "device"],
       "entry": {"operation": 13}, "fixed": [{"int": 96, "value": 0}],
@@ -410,6 +411,7 @@
     {
       "name": "DMD", "signature": ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "*", "t0", "dt", "device"],
       "fit": "dmd_new", "keeps": ["modes", "eigs", "amplitudes", "n_samples"],
+      "keywords": ["koopman", "reduced-order-model", "model-reduction", "surrogate", "snapshots", "forecast", "modes", "pydmd"],
       "doc": "Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]].",
       "methods": {"table": "of_a_fit", "as": {"@fit": "dmd_fit", "@own": "DMD"}}
     },

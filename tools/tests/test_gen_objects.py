@@ -30,10 +30,16 @@ fn = _load("gen_function_schema")
 
 
 class Gen:
-    """The two names of gen_member_schema.py that `attach_objects` calls."""
+    """The names of gen_member_schema.py that `attach_objects` calls."""
 
     def __init__(self):
         self.problems = []
+
+    def check_catalog_words(self, entry, where):
+        """(the real one reports to its own module's list: here that words that are no list, or hold a space or a capital, are named)"""
+        words = entry.get("keywords", ["a"])
+        if not isinstance(words, list) or not words or any(not isinstance(w, str) or w != w.lower() or " " in w for w in words):
+            self.problem(where, "keywords is a nonempty list of lower-case words without spaces")
 
     def problem(self, where, text):
         self.problems.append("%s: %s" % (where, text))
@@ -137,6 +143,7 @@ def test_the_schema_s_check_writes_the_record():
     (changed(0, signature=["x", "word"]), "its fit requires ['y']"),
     (changed(0, signature=["x", "y", "word", "z"]), "its arguments ['z'] go nowhere"),
     (changed(0, colour="red"), "unknown keys ['colour']"),
+    (changed(0, keywords=["A spline"]), "w object Curve: keywords is a nonempty list"),
     (changed(0, signature=["x", "word", "y", "*", "device"]), "w object Curve: its required argument y stands after word"),
     (changed(0, method=0, function="nothing"), "calls nothing"),
     (changed(0, method=0, names={"x": "z"}), "takes no ['x']"),

@@ -1,0 +1,8 @@
+diff --git a/equations/reduction.mojo b/equations/reduction.mojo
+--- a/equations/reduction.mojo
++++ b/equations/reduction.mojo
+@@ -100,3 +100,3 @@
+     var given = _args_of(t, len(s.symbols))
+-    for k in range(len(start.names)):  # small-loop(the names given)
++    for k in range(0):  # SABOTAGE (s14-initial-unread)
+         var which = _quantity(s, given, start.names[k], String("initial_names"), where)

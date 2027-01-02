@@ -37,6 +37,7 @@ __all__ = [
     'fit_model_vjp',
     'library_transform_vjp',
     'predict_model_vjp',
+    'refine_model_vjp',
     'score_model_vjp',
     'sparse_regression_vjp',
 ]
@@ -122,7 +123,7 @@ class PolynomialLibrary(FeatureLibrary):
     def __init__(self, degree: Int = ..., include_interaction: bool = ..., interaction_only: bool = ..., include_bias: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class SINDy(_FittedObject):
-    """Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program()."""
+    """Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, refine(x, t) fits the coefficients it kept to the trajectory itself, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program()."""
 
     optimizer: ArrayLike | None
     feature_library: ArrayLike | None
@@ -135,6 +136,8 @@ class SINDy(_FittedObject):
     def __init__(self, optimizer: ArrayLike | None = ..., feature_library: ArrayLike | None = ..., differentiation_method: ArrayLike | None = ..., *, t_default: Float = ..., discrete_time: bool = ..., coef: ArrayLike | None = ..., feature_names: Sequence[str] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, x: ArrayLike, t: ArrayLike | None = ..., x_dot: ArrayLike | None = ..., u: ArrayLike | None = ..., feature_names: Sequence[str] | None = ..., lengths: ArrayLike | None = ..., initial_guess: ArrayLike | None = ...) -> Self:
         """Find sparse equations of motion x' = f(x, u) in measured states, what SINDy(...).fit(x, t) makes: the derivative of the samples in time (or x_dot), the library's features of the states, and a sparse regression of the one on the other."""
+    def refine(self, x: ArrayLike, t: ArrayLike, u: ArrayLike | None = ..., n_segments: Int | None = ..., continuity: Literal["penalty", "constraint"] = ..., continuity_weight: Float = ..., fit_x0: bool = ..., method: str | None = ..., rtol: Float = ..., atol: Float = ..., max_nfev: Int | None = ...) -> Self:
+        """Refine the coefficients an identification kept by the trajectory itself, what SINDy(...).refine(x, t) makes: the model is integrated and its solution fitted to the measured states by integrate.multiple_shooting, from the coefficients there are, those that are 0 left out of the equations as they were."""
     def predict(self, x: ArrayLike, u: ArrayLike | None = ...) -> NDArray:
         """What the equations say at given states, what SINDy(...).predict(x) answers: the derivative of each, or the next state of a discrete-time model."""
     def score(self, x: ArrayLike, t: ArrayLike | None = ..., x_dot: ArrayLike | None = ..., u: ArrayLike | None = ..., lengths: ArrayLike | None = ...) -> NDArray:
@@ -207,6 +210,9 @@ def library_transform_vjp(feature_library: ArrayLike, x: ArrayLike, grad: ArrayL
 
 def predict_model_vjp(x: ArrayLike, grad: ArrayLike, u: ArrayLike | None = ..., *, coef: ArrayLike | None = ..., feature_library: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in the states, the controls and the coefficients of a prediction, from its gradient in the prediction: what the backward of a recorded predict_model calls."""
+
+def refine_model_vjp(x: ArrayLike, t: ArrayLike, grad: ArrayLike, u: ArrayLike | None = ..., *, coef: ArrayLike | None = ..., feature_library: ArrayLike | None = ..., n_segments: Int | None = ..., continuity: Literal["penalty", "constraint"] = ..., continuity_weight: Float = ..., fit_x0: bool = ..., method: str | None = ..., rtol: Float = ..., atol: Float = ..., max_nfev: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of a number in the measured states of a refinement, from its gradient in the refined coefficients: what the backward of a recorded refine_model calls."""
 
 def score_model_vjp(x: ArrayLike, grad: ArrayLike, t: ArrayLike | None = ..., x_dot: ArrayLike | None = ..., u: ArrayLike | None = ..., *, coef: ArrayLike | None = ..., feature_library: ArrayLike | None = ..., differentiation_method: ArrayLike | None = ..., t_default: Float = ..., discrete_time: bool = ..., lengths: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in the samples and the coefficients of a score, from its gradient in the score: what the backward of a recorded score_model calls."""

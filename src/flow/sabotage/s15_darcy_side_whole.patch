@@ -1,0 +1,8 @@
+diff --git a/flow/darcy.mojo b/flow/darcy.mojo
+--- a/flow/darcy.mojo
++++ b/flow/darcy.mojo
+@@ -78,3 +78,3 @@
+         elif j == -1:
+-            mean = pk_m(Float32(2), k[unsafe_offset=i])
++            mean = k[unsafe_offset=i]  # SABOTAGE s15-darcy-side-whole
+         var over = pde_pick(axis, g.s0, g.s1, g.s2)

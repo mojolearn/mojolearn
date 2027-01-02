@@ -1,6 +1,6 @@
 --- a/optimize/hybrid_body.mojo
 +++ b/optimize/hybrid_body.mojo
-@@ -400,3 +400,3 @@
+@@ -451,3 +451,3 @@
              break
 -        if crowded:
 +        if crowded and n < 0:  # SABOTAGE s5-crowded-unsaid

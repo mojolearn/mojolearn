@@ -18,7 +18,7 @@ from ensemble.forest_fit_request import (
     XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
     XF_RESIDENT_PREDICT, XF_RESIDENT_LABELS, XF_RESIDENT_RELEASE, XF_STRICT_PREPARE, XF_STRICT_PREDICT,
     XF_STRICT_RELEASE, XF_SESSION_OPEN, XF_SESSION_CLOSE, XF_FIT_SESSION, XF_ADA_OPEN, XF_FIT_ADA_ROUND,
-    XF_STAGE_INPUT, XF_UNSTAGE_INPUT, XF_FIT_ROWS, XF_FIT_MEMBERS, XF_RESIDENT_ROWS, XF_W_SHAPE, XF_SHAPE_CLASSIFIER, XF_SHAPE_ROWMAJOR, forest_fit_args_at,
+    XF_STAGE_INPUT, XF_UNSTAGE_INPUT, XF_FIT_ROWS, XF_FIT_MEMBERS, XF_ANSWER_MEMBERS, XF_RESIDENT_ROWS, XF_W_SHAPE, XF_SHAPE_CLASSIFIER, XF_SHAPE_ROWMAJOR, forest_fit_args_at,
 )
 # (lane w1048) the kept criterion='absolute_error' fits' own registry: the three export operations of its handles
 from ensemble.forest_absolute_export import (
@@ -151,6 +151,11 @@ trait ForestImage:
         """XF_FIT_MEMBERS (lane w1443): 0, or 1 from an image without XF_CAP_MEMBERS."""
         ...
 
+    @staticmethod
+    def answer_members(address: Int) raises -> Int:
+        """XF_ANSWER_MEMBERS (lane w1448): 1, not served, but of a GPU image."""
+        return 1
+
 
 def _words(address: Int, count: Int) -> List[Int]:
     var out = List[Int](capacity=count)
@@ -212,6 +217,9 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) r
     if op == XF_FIT_MEMBERS:
         _need(na, np, 1, 0, "forest fit of several members")
         return I.fit_members(a[0])
+    if op == XF_ANSWER_MEMBERS:
+        _need(na, np, 1, 0, "forest answers of several members")
+        return I.answer_members(a[0])
     if op == XF_SESSION_OPEN:
         _need(na, np, 1, 4, "forest data session open")
         return I.session_open(a[0], p[0], p[1], p[2] != 0, p[3] != 0)

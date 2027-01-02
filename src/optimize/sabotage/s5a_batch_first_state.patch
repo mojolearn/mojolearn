@@ -1,6 +1,6 @@
 --- a/optimize/rules_hybrid_ivp.mojo
 +++ b/optimize/rules_hybrid_ivp.mojo
-@@ -544,2 +544,2 @@
+@@ -582,2 +582,2 @@
 -        var log = HybridLog(p, p.reshape(p.narrow(logs, 0, b, 1), [extent, wide]), hits, is_batch, start, t_first)
 +        var log = HybridLog(p, p.reshape(p.narrow(logs, 0, 0, 1), [extent, wide]), hits, is_batch, start, t_first)  # SABOTAGE s5a-batch-first-state
          var maps = hybrid_maps(p, programs, asks, log, theta) if hits > 0 else HybridMaps()

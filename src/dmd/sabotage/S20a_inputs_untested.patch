@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -338,3 +338,3 @@
+         linear = kit.zeros(r, r)
+-    var forced = kit.mm(left, b, ta=True) if b >= 0 else -1
++    var forced = kit.mm(basis, b, ta=True) if b >= 0 else -1  # SABOTAGE S20a-inputs-untested: B is tested by the basis whatever test_basis is
+     dm_finite(kit, KitPair(linear, -1), who, String("the projection of A"))

@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -490,3 +490,3 @@
+             table.run(c, self.t_blank_part)
+-            self.root.pull[C](c, table, ground.zeros, ground.zeros, 0, l, self.part, True)
++            # SABOTAGE (s19-root-back-dropped): nothing of the adjoint goes back through the background's operator
+             table.run(c, self.t_part_back, to=to)
