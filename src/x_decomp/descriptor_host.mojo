@@ -10,8 +10,9 @@ from x_decomp.host import HostExec
 from x_decomp.descriptor_ops import xd_address_op, xd_is_address_op
 from x_decomp.descriptor_schema import (
     XD_MODE, XD_CAPABILITIES, XD_CAP_HOST, XD_VENDOR, XD_S_FLAGS, XD_QFIX_FLAGS, XD_RBM_PHASE,
-    xd_validate_call,
+    XD_WIDE, xd_validate_call,
 )
+from x_decomp.wide_ops import xd_wide_host_op
 from x_decomp.rbm_host import rbm_phase_host
 from x_decomp.descriptor_owner_ops import xd_is_owner_op
 from x_decomp.descriptor_owner_host import xd_owner_host_op
@@ -30,7 +31,9 @@ def x_decomp_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
         var answer = 0
-        if operation == XD_MODE:
+        if operation >= XD_WIDE:
+            answer = xd_wide_host_op(operation - XD_WIDE, a, p, ff)
+        elif operation == XD_MODE:
             answer = GLOBAL_NUMERIC_MODE
         elif operation == XD_VENDOR:
             answer = 0

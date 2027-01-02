@@ -4419,7 +4419,10 @@ def _svd_there(
 
 def _svd_own(mut kit: LinKit, x: Int, rows: Int, cols: Int, mut u: Int, mut s: Int, mut vt: Int) raises:
     """`_svd_kit`, thin, of a matrix the kit made: factored where it lies (lane w910a: a GPU's product came down and went up
-    again)."""
+    again). A kit of binary64 numbers has no TSQR (x_decomp/wide_ops.mojo): every shape takes the route past it."""
+    if kit.wide:
+        _svd_routes(kit, x, rows, cols, False, False, u, s, vt)
+        return
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _svd_kit(kit, kit.addr(x), rows, cols, False, False, u, s, vt)
     else:

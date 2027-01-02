@@ -216,6 +216,13 @@ comptime XD_DEV_GEMM_AT = 116     # i: [a, b, c, m, k, n, ta, tb, a's first word
 # numbers (f32), the n + 1 offsets and the places (int32), y, Y'Y (unread by ALS_RATED), x, the scratch of `most` rows
 # (`als_listed_words` each). weights: ALS_RAISED or ALS_RATED. cg steps: 0 the exact solve, else that many from the rows x holds
 comptime XD_ALS_ROWS = 117        # i: [numbers, offsets, places, y, yty, x, scratch, most, n, f, weights, cg steps] f: [reg, alpha] -> n
+# lane S10e (2027-01-02): float32 words as binary64 ones (XD_WIDE beside them, as every operation of binary64 words)
+comptime XD_WIDEN = 118           # a: [src (float32), dst (binary64)] i: [n]
+comptime XD_DEV_WIDEN = 119       # i: [src id (float32), dst id (binary64), n]
+#: ADDED TO AN OPERATION'S CODE: its matrices hold binary64 numbers, two float32 words of the pool each, its counts are counts of numbers, its
+#: float span is taken as it is given, and index lists (XD_MOVE's) stay float32. x_decomp/wide_ops.mojo (host) and
+#: wide_device.mojo serve the operations they name and refuse the others by name
+comptime XD_WIDE = 1 << 12
 #: XD_DEV_PART's part
 comptime XD_PART_SYM_LOWER = 0   # the symmetric matrix of the lower triangle
 comptime XD_PART_SYM_UPPER = 1
@@ -224,7 +231,7 @@ comptime XD_PART_UPPER = 3
 comptime XD_PART_DIAGONAL = 4
 comptime XD_PART_TRIDIAGONAL = 5
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 117) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 119) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -448,13 +455,17 @@ def xd_schema(op: Int) -> Int:
         return 4296015872  # (0, 16, 1)
     if op == XD_RP_PROJECT:
         return 393219  # (3, 6, 0)
+    if op == XD_WIDEN:
+        return 65538  # (2, 1, 0)
+    if op == XD_DEV_WIDEN:
+        return 196608  # (0, 3, 0)
     if xd_is_mani_op(op):
         return xd_mani_schema(op)
     return -1
 
 
 def xd_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
-    var want = xd_schema(op)
+    var want = xd_schema(op - XD_WIDE if op >= XD_WIDE else op)
     if want < 0:
         raise Error("x_decomp native ABI: unknown operation " + String(op))
     var want_a = want & 65535
@@ -466,6 +477,11 @@ def xd_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
                     + " (got " + String(na) + ", " + String(ni) + ", " + String(nf) + ")")
     if result == 0:
         raise Error("x_decomp native ABI: null result address")
+
+
+def xd_wide_refused(op: Int) -> Error:
+    """The refusal of an operation asked of binary64 words (XD_WIDE) that has no such form."""
+    return Error("NotImplementedError: x_decomp: operation " + String(op) + " of the kit has no float64 form: its kernels are float32 ones")
 
 
 def xd_dim(v: Int) raises -> Int:
