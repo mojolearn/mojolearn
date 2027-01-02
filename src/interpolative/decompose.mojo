@@ -214,14 +214,15 @@ def _finite(mut kit: LinKit, x: Int, who: String) raises:
 def ip_draws(mut kit: LinKit, rows: Int, cols: Int, seed: UInt64, stream: Int, kind: Int) raises -> Int:
     """rows x cols random numbers of `kind` (IP_UNIFORM in [0, 1), IP_NORMAL): numbers 0, 1, .. of the seed's stream, by rows."""
     var word = Int((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF))
+    # (float32 numbers in both widths: a kit of binary64 ones holds the same ones, exactly)
     if kit.resident:
-        var made = kit.device_output(rows, cols)
+        var made = kit.device_output(rows, cols, narrow=True)
         _ = kit.dcall(XD_DEV_RAND, [kit.matrices[made].device, rows * cols, word, stream, kind])
-        return made
-    var made = kit.zeros(rows, cols)
+        return kit.widened(made)
+    var made = kit.index_zeros(rows, cols)
     var to = kit.addr(made)
     _ = kit.hcall(XD_RAND, [to], [rows * cols, word, stream, kind])
-    return made
+    return kit.widened(made)
 
 
 def ip_normals(mut kit: LinKit, rows: Int, cols: Int, seed: UInt64, stream: Int) raises -> Int:
@@ -231,7 +232,7 @@ def ip_normals(mut kit: LinKit, rows: Int, cols: Int, seed: UInt64, stream: Int)
 
 def ip_index(mut kit: LinKit, places: List[Int32], first: Int, stop: Int) raises -> Int:
     """places[first .. stop - 1] as the kit's index row; the entry has refused 2^24 of them."""
-    var row = kit.zeros(1, stop - first)
+    var row = kit.index_zeros(1, stop - first)
     var p = kit.ptr(row)
     for i in range(stop - first):  # small-loop(one index a column)
         p[unsafe_offset=i] = Float32(places[first + i])
@@ -279,6 +280,8 @@ def ip_qr[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, mut r: KitPair
         var q = fx_qr(kit, x.re, k, k, upper)
         r = KitPair(upper, -1)
         return KitPair(q, -1)
+    if kit.wide:
+        raise Error("NotImplementedError: mojolearn: the QR factorization of a complex matrix works in float32")
     var whole = mx_keep(kit, x, whole=True)
     var qp = Planar(0, 0, False)
     var rp = Planar(0, 0, False)
@@ -298,6 +301,8 @@ def ip_svd[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, mut s: Int, m
         _svd_own(kit, x.re, kit.r(x.re), kit.c(x.re), left, s, right)
         vh = KitPair(right, -1)
         return KitPair(left, -1)
+    if kit.wide:
+        raise Error("NotImplementedError: mojolearn: the singular value decomposition of a complex matrix works in float32")
     var whole = mx_keep(kit, x, whole=True)
     var left = Planar(0, 0, False)
     var right = Planar(0, 0, False)

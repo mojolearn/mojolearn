@@ -15,7 +15,7 @@ the host's loops over elements are the CPU library's. An imaginary part that is 
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer
 from core.device_lent import LentAnswers, device_view, lent_marks
-from core.fn_entry_kit import FnResult, FN_C64, FN_F32
+from core.fn_entry_kit import FnResult, FN_C128, FN_C64, FN_F32, FN_F64
 from core.host_parallel import host_parallelize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
@@ -164,8 +164,9 @@ def mx_operand[PAIRS: Bool](mut kit: LinKit, address: Int, rows: Int, cols: Int,
     two parts of complex64 ones, taken apart by the kit."""
     comptime if PAIRS:
         var apart = kit.transpose(mx_on(kit, address, rows * cols, 2, there))
-        var first = kit.constant(Float32(0.0))
-        var second = kit.constant(Float32(1.0))
+        var first = kit.index_zeros(1, 1)
+        var second = kit.index_zeros(1, 1)
+        kit.put(second, 0, 1.0)
         var re = kit.take_rows(apart, first)
         var im = kit.take_rows(apart, second)
         return KitPair(kit.reshape(re, rows, cols), kit.reshape(im, rows, cols))
@@ -229,7 +230,7 @@ def mx_load(a: MxIntPtr, address: Int, rows: Int, cols: Int, pairs: Bool) raises
 def mx_filled(var p: Planar) -> Planar:
     """p with an imaginary part, zeros when it had none."""
     if not p.is_complex():
-        p.im = List[Float32](length=p.rows * p.cols, fill=Float32(0.0))
+        p.im = List[Float32](length=len(p.re), fill=Float32(0.0))
     return p^
 
 
@@ -304,7 +305,7 @@ def mx_blocks(mut kit: LinKit, b0: Int, b1: Int, b2: Int, b3: Int, items: Int, n
     if items == 1:
         return parts
     var side = 2 * n
-    var place = kit.zeros(1, items * side)
+    var place = kit.index_zeros(1, items * side)
     var p = kit.ptr(place)
     for t in range(items * side):  # small-loop(a row's index)
         var item = t // side
@@ -319,8 +320,11 @@ def mx_rows(mut kit: LinKit, x: Int, start: Int, stop: Int) raises -> Int:
     if start == 0 and stop == kit.r(x):
         return x
     if not kit.on_device(x):
-        return kit.borrow(kit.addr(x) + start * kit.c(x) * 4, stop - start, kit.c(x))
-    var index = kit.zeros(1, stop - start)
+        var wide = kit.matrices[x].wide
+        var run = kit.borrow(kit.addr(x) + start * kit.c(x) * (8 if wide else 4), stop - start, kit.c(x))
+        kit.matrices[run].wide = wide  # (a list of indices is float32 in a kit of binary64 numbers)
+        return run
+    var index = kit.index_zeros(1, stop - start)
     var p = kit.ptr(index)
     for k in range(stop - start):  # small-loop(a row's index)
         p[unsafe_offset=k] = Float32(start + k)
@@ -351,16 +355,18 @@ def mx_put(mut kit: LinKit, m: Int, at: Int, there: Bool) raises:
     if there:
         kit.land(m, at)
     else:
-        unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=at), src=kit.ptr(m), count=kit.n(m))
+        unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=at), src=MxF32Ptr(unsafe_from_address=kit.addr(m)), count=kit.words(m))
 
 
 struct StackOut(Movable):
     """The float32 words of a stack's answers, which a run writes (`put`). A field of the call (`name`; `pairs`: a complex64
     one): device memory when the call was lent an array, else the field's own host bytes, which `end` hands over. Or words for
-    the run's next step: device memory in a GPU library, else host words, alive as long as this value."""
+    the run's next step: device memory in a GPU library, else host words, alive as long as this value.
+    wide (lane S10e): a field of float64 or complex128 numbers, for a kit of them."""
     var at: Int
     var there: Bool
     var pairs: Bool  # a complex64 field: its words are (re, im) pairs, two a number
+    var wide: Bool
     var name: String
     var shape: List[Int]
     var data: List[UInt8]
@@ -370,6 +376,7 @@ struct StackOut(Movable):
         """`count` words for the run's next step."""
         self.at = 0
         self.pairs = False
+        self.wide = False
         self.name = String("")
         self.shape = List[Int]()
         self.data = List[UInt8]()
@@ -381,8 +388,10 @@ struct StackOut(Movable):
         else:
             self.at = self.rooms.room(count)
 
-    def __init__(out self, a: MxIntPtr, var name: String, shape: List[Int], pairs: Bool = False) raises:
+    def __init__(out self, a: MxIntPtr, var name: String, shape: List[Int], pairs: Bool = False, wide: Bool = False) raises:
         self.pairs = pairs
+        self.wide = wide
+        var item = 8 if wide else 4
         var count = 2 if pairs else 1
         for k in range(len(shape)):  # small-loop(the field's axes)
             count *= shape[k]
@@ -393,19 +402,24 @@ struct StackOut(Movable):
         self.data = List[UInt8]()
         if self.there:
             self.name = String("")
-            if pairs:
+            if pairs or wide:
                 comptime if not MEMBER_ROUTE_COLUMN_HOST:
-                    self.at = _lent_call(a)[].made.make(name^, FN_C64, shape, 4 * count, len(_mx_results(a)[]))
+                    self.at = _lent_call(a)[].made.make(name^, self.dtype(), shape, item * count, len(_mx_results(a)[]))
             else:
                 self.at = _lent_call(a)[].make(_mx_results(a)[], name^, shape)
         else:
             self.name = name^
-            self.data = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+            self.data = List[UInt8](unsafe_uninit_length=max(count * item, 8))
             self.at = Int(self.data.unsafe_ptr())
+
+    def dtype(self) -> Int:
+        if self.wide:
+            return FN_C128 if self.pairs else FN_F64
+        return FN_C64 if self.pairs else FN_F32
 
     def put(self, mut kit: LinKit, m: Int, offset: Int) raises:
         """The kit matrix m as the field's words from `offset` on: one copy."""
-        mx_put(kit, m, self.at + 4 * offset, self.there)
+        mx_put(kit, m, self.at + (8 if self.wide else 4) * offset, self.there)
 
     def end(mut self, a: MxIntPtr) raises:
         """The field, once every word is written. (One on the device is the call's from the start.)"""
@@ -413,7 +427,7 @@ struct StackOut(Movable):
             return
         var data = List[UInt8]()
         swap(data, self.data)
-        _mx_results(a)[].append(result_shaped(self.name.copy(), FN_C64 if self.pairs else FN_F32, self.shape, data^))
+        _mx_results(a)[].append(result_shaped(self.name.copy(), self.dtype(), self.shape, data^))
 
     def keep(self):
         """Named after the last read of the words."""
@@ -577,6 +591,8 @@ def mx_any(mut kit: LinKit, im: Int, words: List[Float32]) raises -> Bool:
             return True
     if look == len(words):
         return False
+    if kit.wide:  # (the words above are the halves of binary64 numbers)
+        return kit.max_number(kit.ew(OP_ABS, im)) != 0.0
     return kit.max_word(kit.ew(OP_ABS, im)) != Float32(0.0)
 
 
@@ -586,8 +602,11 @@ def mx_lend(mut kit: LinKit, p: Planar, keep_im: Bool = True) raises -> KitPair:
     var im = -1
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if p.on_device():
-            if keep_im and p.is_complex() and lent_marks(process_ctx[TD_CTX_SLOT](), p.at(1), p.rows * p.cols) != 0:
-                im = kit.lend(p.at(1), p.rows, p.cols)
+            if keep_im and p.is_complex():
+                var ctx = process_ctx[TD_CTX_SLOT]()
+                var cells = p.rows * p.cols
+                if (lent_marks[DType.uint64](ctx, p.at(1), cells) if p.wide else lent_marks(ctx, p.at(1), cells)) != 0:
+                    im = kit.lend(p.at(1), p.rows, p.cols)
             return KitPair(kit.lend(p.at(0), p.rows, p.cols), im)
     if keep_im and p.is_complex():
         im = kit.borrow(Int(p.im.unsafe_ptr()), p.rows, p.cols)
@@ -624,11 +643,11 @@ def mx_take(mut kit: LinKit, x: KitPair) raises -> Planar:
     """x's words on the host (one copy of each part)."""
     var rows = kit.r(x.re)
     var cols = kit.c(x.re)
-    var p = Planar(rows, cols, x.im >= 0)
+    var p = Planar(rows, cols, x.im >= 0, kit.wide)
     if rows * cols > 0:
-        unsafe_memcpy(dest=mx_at(p.re), src=kit.ptr(x.re), count=rows * cols)
+        unsafe_memcpy(dest=mx_at(p.re), src=MxF32Ptr(unsafe_from_address=kit.addr(x.re)), count=kit.words(x.re))
         if x.im >= 0:
-            unsafe_memcpy(dest=mx_at(p.im), src=kit.ptr(x.im), count=rows * cols)
+            unsafe_memcpy(dest=mx_at(p.im), src=MxF32Ptr(unsafe_from_address=kit.addr(x.im)), count=kit.words(x.im))
     return p^
 
 
@@ -639,7 +658,7 @@ def mx_keep(mut kit: LinKit, x: KitPair, whole: Bool = False) raises -> Planar:
         if kit.resident:
             var rows = kit.r(x.re)
             var cols = kit.c(x.re)
-            var p = planar_on(process_ctx[TD_CTX_SLOT](), rows, cols, whole or x.im >= 0, whole and x.im < 0)
+            var p = planar_on(process_ctx[TD_CTX_SLOT](), rows, cols, whole or x.im >= 0, whole and x.im < 0, kit.wide)
             kit.land(x.re, p.at(0))
             if x.im >= 0:
                 kit.land(x.im, p.at(1))
@@ -661,7 +680,7 @@ def mx_address(mut kit: LinKit, m: Int, mut rooms: LentAnswers) raises -> Int:
     run's wait, on a GPU kit; else the kit's own host words."""
     if not kit.resident:
         return kit.addr(m)
-    var at = rooms.room(kit.n(m))
+    var at = rooms.room(kit.words(m))
     kit.land(m, at)
     return at
 

@@ -479,11 +479,11 @@ struct LinKit(Movable):
         if count:
             _ = self.dcall(XD_DEV_TO_TRAIN, [self.device(a), handle, count])
 
-    def device_output(mut self, rows: Int, cols: Int) raises -> Int:
-        """`_Kit._dout`."""
-        var handle = self.dcall(XD_DEV_ALLOC, [max(2 * rows * cols if self.wide else rows * cols, 1)])
+    def device_output(mut self, rows: Int, cols: Int, narrow: Bool = False) raises -> Int:
+        """`_Kit._dout`; narrow: of float32 words in both widths (`widened`)."""
+        var handle = self.dcall(XD_DEV_ALLOC, [max(2 * rows * cols if self.wide and not narrow else rows * cols, 1)])
         self.allocations.append(handle)
-        return self.add(-1, rows, cols, handle)
+        return self.add(-1, rows, cols, handle, narrow=narrow)
 
     def addr(mut self, a: Int) raises -> Int:
         """`_M.s`: the host address of matrix a's words, downloading a device
@@ -645,6 +645,10 @@ struct LinKit(Movable):
         var rows = self._sum(a, False)
         var t = self._sum(rows, True)
         return self.ptr(t)[unsafe_offset=0]
+
+    def total_number(mut self, a: Int) raises -> Float64:
+        """`total_word` of a kit of either width."""
+        return self.number(self._sum(self._sum(a, False), True))
 
     def max_of(mut self, a: Int) raises -> Int:
         """The largest word of A (n >= 1) as a 1 x 1 matrix of the kit, left where the reduction wrote it (on the
