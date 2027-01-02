@@ -1,0 +1,8 @@
+diff --git a/cde/neural_pair.mojo b/cde/neural_pair.mojo
+--- a/cde/neural_pair.mojo
++++ b/cde/neural_pair.mojo
+@@ -28,3 +28,3 @@
+ #: twice this takes every float32 above 0 past 1 (usermodel/lower.mojo _ADJ_BIG), and of a float64 2^1023 does: 2^-1074 becomes 2^-51, then 2^972
+-comptime _BIG64 = Float64(8.98846567431158e307)
++comptime _BIG64 = Float64(3.0e38)  # SABOTAGE (w1475-gate-narrow)
+ comptime _BIG = Float32(3.0e38)

@@ -216,6 +216,7 @@ print(model.predict(path).shape)                                                
 * `cdeint(..., adjoint='continuous')` takes the gradient by a second solve backward in time, which keeps no step: for a long solve asked at a
   few times. The default is the exact derivative of the steps taken.
 * In a recording session a whole fit is differentiable: `neural_cde_fit`'s last weights in its first ones, the paths and the targets.
+* `NeuralCDE(..., dtype='float64')` holds, fits and answers in float64, from float64 paths made with `dtype='float64'`.
 
 ## Equations with a learned term
 
