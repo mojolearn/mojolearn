@@ -34,7 +34,8 @@ def dde_rule_words(name: String) -> String:
     if name == "dde.solve_dde":
         return String(". Its rule serves y at the times of t_eval, which has to be given, and gradients with respect to y0, args and "
                       + "history_args, of a solve without reset and event_times; to differentiate in a delay, give delays as a program that "
-                      + "answers one of args; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to "
+                      + "answers one of args; the gradient of a call with dtype='float64' is float64, and is served where the arrays "
+                      + "that ask for it are float64 tensors of the session: cast them (Session.to(x, 'float64')), or leave dtype to "
                       + "its default to differentiate it")
     if name == "dde.solve_dde_vjp":
         return String(". It is itself the gradient of dde.solve_dde, and a second derivative of the solve is not offered")
@@ -50,7 +51,10 @@ def dde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     ]
     if call.output != _Y or not rule_named_only(call, allowed):
         return False
-    if call.text("dtype", String("")) == "float64":  # (the gradient is float32's: `dde_rule_words` says so)
+    # lane w1463 (lane w1464's hookup): a call with dtype='float64' has its rule where it is a float64 call (its answer a
+    # float64 tensor of the session, `RuleCall.wide`); float64 tensors given to a float32 solve, and float32 ones to a
+    # float64 solve, have none (`dde_rule_words`)
+    if (call.text("dtype", String("")) == "float64") != call.wide:
         return False
     var names: List[String] = [String("y0"), String("args"), String("history_args")]
     var places = List[Int]()

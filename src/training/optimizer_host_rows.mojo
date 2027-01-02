@@ -72,12 +72,18 @@ struct HostLanes(AdamValue):
     bit pattern (module note): `ftz` -> `ftz_lanes`, the fenced product -> `pinned_mul_lanes`, the one fused
     multiply-add -> `identical_mul_add_simd`, `portable_sqrtf` -> `sqrt_lanes`, `portable_divf` -> `div_lanes`, each
     flushed. The tuned lane kernels stay what the lanes run: the body only orders them."""
+    comptime S = DType.float32
     var v: F32V
 
     @staticmethod
     @always_inline
     def every(x: Float32) -> Self:
         return Self(F32V(x))
+
+    @staticmethod
+    @always_inline
+    def against(x: Float32) -> Self:
+        return Self(F32V(-x))
 
     @always_inline
     def flushed(self) -> Self:

@@ -9,12 +9,19 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from sde.rules_sde import NETWORK_RULE, SDE_RULE, network_rule, sde_rule, sde_rule_find, sde_rule_words
+from autograd.rule_door import RULE_T_WIDE  # lane w1463 (lane w1464's hookup)
 
 
 struct SdeRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
         return sde_rule_find(name)
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        # lane w1463 (lane w1464's for_the_fable_lane.txt 3): sde.sdeint's rule serves a FLOAT64 call (sde.sdeint_vjp
+        # takes dtype); the network's has no gradient in either width
+        return RULE_T_WIDE if rule == SDE_RULE else 0
 
     @staticmethod
     def holds(rule: Int) -> Bool:

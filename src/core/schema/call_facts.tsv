@@ -7217,16 +7217,16 @@ cde.logsig_windows*	depth	minimum	1	cde/path_entry.mojo	: depth must be at least
 cde.logsig_windows*	window_length	exclusive_minimum	0	cde/path_entry.mojo	: window_length must be a positive finite number, got
 cde.neural_cde_*	coeffs	shape	[n,rows,channels]	cde/neural_entry.mojo	 channels, (series, rows, .), got shape
 cde.neural_cde_*	weights	shape	[w]	cde/neural_entry.mojo	: weights must hold the model's
-cde.neural_cde_init	->weights	shape	[w]	cde/neural_entry.mojo	answers.place("weights", List[Int](length=1, fill=count))
+cde.neural_cde_init	->weights	shape	[w]	cde/neural_entry.mojo	answers.place[W]("weights", List[Int](length=1, fill=count))
 cde.neural_cde_fit	->weights	shape	[w]	cde/neural_entry.mojo	String("weights"),List[Int](length=1, fill=all))
 cde.neural_cde_fit_vjp	grad_weights	shape	[w]	cde/neural_entry.mojo	: grad_weights has the shape of neural_cde_fit's weights, (
 cde.neural_cde_fit_vjp	->grad_weights	shape	[w]	cde/neural_entry.mojo	String("grad_weights") if BACK
-cde.neural_cde_fit_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	answers.place("grad_coeffs", opt_shape(q, A_X)) if with_x
-cde.neural_cde_fit_vjp	->grad_y	shape_of	y	cde/neural_entry.mojo	answers.place("grad_y", given) if with_y
+cde.neural_cde_fit_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	answers.place[W]("grad_coeffs", opt_shape(q, A_X)) if with_x
+cde.neural_cde_fit_vjp	->grad_y	shape_of	y	cde/neural_entry.mojo	answers.place[W]("grad_y", given) if with_y
 cde.neural_cde_predict	->outputs	shape	[n,=output_channels]	cde/neural_entry.mojo	var shape: List[Int] = [bench.series, bench.model.outputs]
 cde.neural_cde_predict_vjp	grad_outputs	shape	[n,=output_channels]	cde/neural_entry.mojo	: grad_outputs has the shape of neural_cde_predict's answer,
-cde.neural_cde_predict_vjp	->grad_weights	shape	[w]	cde/neural_entry.mojo	answers.place("grad_weights", List[Int](length=1, fill=all))
-cde.neural_cde_predict_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	paths_at = answers.place("grad_coeffs", opt_shape(q, A_X))
+cde.neural_cde_predict_vjp	->grad_weights	shape	[w]	cde/neural_entry.mojo	answers.place[W]("grad_weights", List[Int](length=1, fill=all))
+cde.neural_cde_predict_vjp	->grad_coeffs	shape_of	coeffs	cde/neural_entry.mojo	paths_at = answers.place[W]("grad_coeffs", opt_shape(q, A_X))
 cde.neural_cde_*	epochs	minimum	1	cde/neural_entry.mojo	: epochs must be at least 1, got
 cde.neural_cde_*	batch_size	minimum	1	cde/neural_entry.mojo	: batch_size must be None or at least 1, got
 cde.neural_cde_*	learning_rate	exclusive_minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite

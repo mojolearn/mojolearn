@@ -1,9 +1,9 @@
 diff --git a/cde/neural_pair.mojo b/cde/neural_pair.mojo
 --- a/cde/neural_pair.mojo
 +++ b/cde/neural_pair.mojo
-@@ -148,4 +148,4 @@
-                 own[unsafe_offset=o] = pk_m(twice, pk_s(own[unsafe_offset=o], d[unsafe_offset=item * outputs + o]))
-                 bent[unsafe_offset=o] = pk_m(twice, bent[unsafe_offset=o])
--                e[unsafe_offset=item * outputs + o] = -bent[unsafe_offset=o]
+@@ -167,4 +167,4 @@
+                 own[unsafe_offset=o] = om(twice, os(own[unsafe_offset=o], d[unsafe_offset=item * outputs + o]))
+                 bent[unsafe_offset=o] = om(twice, bent[unsafe_offset=o])
+-                e[unsafe_offset=item * outputs + o] = uneg(bent[unsafe_offset=o])
 +                e[unsafe_offset=item * outputs + o] = bent[unsafe_offset=o]  # SABOTAGE (w1311-fit-back-target-sign)
          var given = f.unsafe_offset(2 * item * 2 * n)

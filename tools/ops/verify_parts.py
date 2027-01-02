@@ -285,7 +285,8 @@ def main(argv=None) -> int:
     except VD.DataError as e:
         print("verify_parts: %s" % e, file=sys.stderr)
         lanes = {}
-    got = join(Path(args[1]), lanes)
+    import verify_inherited as VI  # tools/ops (lane w1473: what this run left out is none of its tests)
+    got = join(Path(args[1]), VI.without(lanes, VI.note(args[1])))
     for unit, why in got.items():
         if why:
             print("NOT JOINED %s: %s" % (unit, why))

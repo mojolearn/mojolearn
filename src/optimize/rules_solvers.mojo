@@ -402,10 +402,9 @@ def _ask_hessian(mut p: RuleProgram, made: String, point: Int, given: Int) raise
 
 
 def _keep(mut r: RuleBuild, v: Int) -> Int:
-    """Value `v` of the forward program, for the backward (before `RuleBuild.gradient`)."""
-    r.forward.answer(v)
-    r.saved.append(len(r.forward.p.outs) - 1)
-    return r.backward.input(r.forward.shapes[v], False)
+    """Value `v` of the forward program, for the backward (before `RuleBuild.gradient`). (Lane w1463: the kit's
+    `keep_value`, which holds the three statements that stood here and, in a float64 call, the value's width.)"""
+    return r.keep_value(v)
 
 
 def _refuse_always(mut r: RuleBuild, words: String) raises:
@@ -663,6 +662,96 @@ def _inverse_of(mut p: RuleProgram, system: Int, size: Int) raises -> Int:
     var left = p.add(one, lost)
     _ = p.call(String("linalg.cholesky"), [left], rule_mark(String("a"), 0), [1, 1])
     return inverse
+
+
+# ---------------------------------------------------------------- a linear solve in float64 (lane w1463)
+# THE LINEAR SYSTEM OF A FLOAT64 RULE. The library's dense solves (linalg.solve, linalg.inv) compute in float32, and a
+# rule's program holds no loop and no kernel of its own. A float64 program therefore solves M x = b by ITERATIVE
+# REFINEMENT FROM THE FLOAT32 INVERSE (Wilkinson's scheme; Moler, "Iterative refinement in floating point", J. ACM 14,
+# 1967; Higham, Accuracy and Stability of Numerical Algorithms, 2nd ed., chapter 12), written with the float64
+# operations a rule's program has:
+#     X   = linalg.inv of M rounded to float32 (one call, float32)
+#     x_0 = X b,        x_{i+1} = x_i + X (b - M x_i)        every product, difference and sum in float64
+# The error obeys e_{i+1} = (I - X M) e_i and e_0 = (I - X M) x exactly, so after REFINE_SWEEPS sweeps
+#     ||x_K - x|| <= rho^(K + 1) ||x||,        rho = ||I - X M||  (the infinity norm)
+# up to the rounding of the float64 operations themselves, which is what any float64 solve of the system has (Higham,
+# theorem 12.1: the refined solution's error is of the order of the system's condition times float64's unit).
+# With K = 7 sweeps and rho <= REFINE_CONTRACTION = 0.01: rho^8 <= 1e-16 < 2^-53, float64's unit.
+# THE CONDITION rho <= 0.01 IS MET WHERE THE NODE RUNS (`_refinable`, in the rule's FORWARD program, beside the
+# theorem's own condition `_inverse_of`), by a bound computed in float32 from what that program already holds. With
+# u = 2^-24 (float32's unit), Mt = M rounded to float32, N the system's order, and the float32 results
+# Ph = fl(X Mt), Rh = fl(I - Ph):
+#     |M - Mt|      <= u / (1 - u) |Mt|                 (rounding to nearest)
+#     |Ph - X Mt|   <= gamma_N |X| |Mt|,  gamma_N = N u / (1 - N u)      (Higham, (3.13): any order of the sums)
+#     |I - Ph|      <= |Rh| / (1 - u)
+#  => |I - X M|     <= |Rh| / (1 - u) + (gamma_N + u / (1 - u)) |X| |Mt|
+#  => rho           <= (1 + 2^-7) (r + (N + 1) u G),   r = ||Rh||, G = || |X| |Mt| ||, for N <= REFINE_ORDER = 2^14
+# (N u <= 2^-10 there; the float32 row sums that give r and G are themselves low by at most gamma_N each, inside the
+# same factor). The program tests 1.0625 (r + (N + 1) u G) <= 0.01 (1.0625 = 1 + 2^-4 covers 1 + 2^-7 and the test's own
+# three float32 operations) and raises where it does not hold: the matrix is then too ill-conditioned for a float64
+# solve started from its float32 inverse (its condition is above some 1e4 / N), the session lists that as the reason
+# and refuses the backward in words (`fn_solver_failed`). An entry of M below float32's least normal number is rounded
+# with an absolute error below 1.5e-45, which the relative bound does not count; it moves rho by less than that times
+# ||X||.
+# COST, of a float64 rule alone: one float32 inverse and one float32 product more in the forward; in the backward one
+# float32 inverse and fifteen float64 products of a matrix with a column (each N^2 numbers) a solve.
+comptime REFINE_SWEEPS = 7
+comptime REFINE_CONTRACTION = 0.01
+comptime REFINE_ORDER = 16384
+
+
+def _refinable(mut p: RuleProgram, system: Int, size: Int) raises:
+    """The conditions of a float64 rule's linear solve with the (size, size) float64 matrix `system`, met where the
+    forward program runs: the theorem's own (`_inverse_of`, of the matrix rounded to float32) and the refinement's
+    (the note above): each raises where it fails. Nothing is kept. Program building, once per binding of a float64
+    rule; float32 operations."""
+    if size > REFINE_ORDER:
+        raise Error("ValueError: a linear system of " + String(size) + " unknowns is past what a float64 derivative "
+                    + "rule solves by refinement (" + String(REFINE_ORDER) + "): the gradient of this float64 call "
+                    + "is not served in this form")
+    var rounded = p.narrowed(system)
+    var was = p.float32_on()
+    var inverse = _inverse_of(p, rounded, size)
+    var product = p.matmul(inverse, rounded)
+    var identity = p.pattern(size, RULE_EQ)
+    var left_over = p.sub(identity, product)
+    var left_size = p.abs(left_over)
+    var left_rows = p.sum(left_size, [1])
+    var left_worst = p.largest(left_rows, [0])          # r
+    var inverse_size = p.abs(inverse)
+    var rounded_size = p.abs(rounded)
+    var grown = p.matmul(inverse_size, rounded_size)
+    var grown_rows = p.sum(grown, [1])
+    var grown_worst = p.largest(grown_rows, [0])        # G
+    var rounding = p.scale(grown_worst, Float32(size + 1) * Float32(0.5) * RULE_EPS)
+    var bound = p.add(left_worst, rounding)
+    var spent = p.scale(bound, Float32(-1.0625 / REFINE_CONTRACTION))
+    var one = p.number(spent, Float32(1))
+    var room = p.add(one, spent)
+    _ = p.call(String("linalg.cholesky"), [room], rule_mark(String("a"), 0), [1, 1])
+    p.float32_off(was)
+
+
+def _solved(mut p: RuleProgram, system: Int, right: Int, size: Int) raises -> Int:
+    """The solution of system x = right, (size, size) and (size, 1). A float32 program: the one call of linalg.solve
+    that stood at the caller. A FLOAT64 program (lane w1463): the refinement of the note above, whose condition the
+    forward program has met (`_refinable`). Program building, once per solve per binding."""
+    if not p.wide:
+        var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+        return p.call(String("linalg.solve"), [system, right], members, [size, 1])
+    var held = p.widened(system)
+    var rounded = p.narrowed(held)
+    # (a call none of whose operands holds float64 numbers answers float32 ones: `RuleProgram.call`)
+    var start = p.call(String("linalg.inv"), [rounded], rule_mark(String("a"), 0), [size, size])
+    var inverse = p.widened(start)   # the float32 inverse's numbers as float64 ones (exact), once
+    var goal = p.widened(right)
+    var x = p.matmul(inverse, goal)
+    for _ in range(REFINE_SWEEPS):  # small-loop(the refinement's seven sweeps, program building)
+        var reached = p.matmul(held, x)
+        var missing = p.sub(goal, reached)
+        var more = p.matmul(inverse, missing)
+        x = p.add(x, more)
+    return x
 
 
 def _bound_shift(mut p: RuleProgram, block: Int, h: Int, n: Int, on: Int) raises -> Int:
@@ -2506,7 +2595,10 @@ def fn_solver_failed(error: String) -> String:
     answer the Jacobian or the Hessian there."""
     var reason = error.copy()
     if "not positive definite" in error or "must not contain infs or NaNs" in error:  # `_inverse_of`'s one value
-        reason = String("the matrix is singular, or not finite, to float32's precision")
+        # (lane w1463: `_refinable`'s one value too, of a float64 call: the words' second half)
+        reason = String("the matrix is singular, or not finite, to float32's precision (of a float64 call: or too "
+                        + "ill-conditioned for a float64 solve that starts from its float32 inverse; a solve_ivp by "
+                        + "'Radau' has adjoint='continuous' for such a system)")
     return String("the linear system of the implicit function theorem could not be formed and solved at the solution "
                   + "(its condition is a nonsingular Jacobian or Hessian, and under constraints independent active "
                   + "constraints and a Hessian that is nonsingular along them): ") + reason

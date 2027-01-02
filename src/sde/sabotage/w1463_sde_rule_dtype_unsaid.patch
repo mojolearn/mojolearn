@@ -1,0 +1,9 @@
+diff --git a/sde/rules_sde.mojo b/sde/rules_sde.mojo
+--- a/sde/rules_sde.mojo
++++ b/sde/rules_sde.mojo
+@@ -67,4 +67,4 @@
+         var name = doc.names[root][k].copy()
+-        if name == "full_output" or name == "device" or name == "numeric_mode":  # (lane w1463: dtype is handed on)
++        if name == "full_output" or name == "dtype" or name == "device" or name == "numeric_mode":  # SABOTAGE (w1463-sde-rule-dtype-unsaid): the gradient of a float64 call is asked without dtype
+             continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
+         var at = json_item(doc, root, k)

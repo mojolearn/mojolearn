@@ -296,8 +296,8 @@ from sequence.prophet import OP_PROPHET_SLOPE, OP_PROPHET_GROWTH_SLOPE, op_proph
 from sequence.prophet import OP_PROPHET_DAY_MARKS, OP_PROPHET_MARKS_FOLD, op_prophet_day_marks, op_prophet_marks_fold
 # lane w1026: the backward of a table of distances (autograd/pair_adjoint_ops.mojo), 7790..7809
 from autograd.pair_adjoint_ops import OP_PAJ_FIRST, OP_PAJ_LAST, apply_pair_adjoint
-# lane w1026: a rule's elementwise operations in float64 (autograd/wide_ops.mojo), 7810..7829
-from autograd.wide_ops import OP_WIDE_FIRST, OP_WIDE_LAST, apply_wide
+# lane w1026: a rule's elementwise operations in float64 (autograd/wide_ops.mojo), 7810..7829; its matrix product, 7849
+from autograd.wide_ops import OP_WIDE_FIRST, OP_WIDE_LAST, OP_WIDE_MATMUL, apply_wide
 
 
 @always_inline
@@ -1041,9 +1041,13 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP == OP_ETS_WIDE:
         comptime assert OP_ETS_WIDE > OP_ETSP_LAST, "the long season's ETS opcode overlaps the paths'"
         op_ets_wide(t, a)
+    # the matrix product of a rule's float64 numbers (autograd/wide_ops.mojo), 7849
+    elif OP == OP_WIDE_MATMUL:
+        comptime assert OP_WIDE_MATMUL > OP_ETS_WIDE, "the float64 matrix product's opcode overlaps another family"
+        apply_wide[OP](t, a)
     # Sequential's layer sparsemax (autograd/nn_sparsemax_ops.mojo), 7850..7859, after every other range
     elif OP >= OP_SMX_FIRST and OP <= OP_SMX_LAST:
-        comptime assert OP_SMX_FIRST > OP_ETS_WIDE, "sparsemax opcode range overlaps another family"
+        comptime assert OP_SMX_FIRST > OP_WIDE_MATMUL, "sparsemax opcode range overlaps another family"
         apply_nn_sparsemax[OP](t, a)
     # Sequential's layer quadratic_program (autograd/nn_quadratic_ops.mojo), 7860..7869, after every other range
     elif OP >= OP_QPL_FIRST and OP <= OP_QPL_LAST:

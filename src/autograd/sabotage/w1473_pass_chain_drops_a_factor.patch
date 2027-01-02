@@ -1,0 +1,8 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -2216,3 +2216,3 @@
+             for i in range(p.f_at[node], p.f_at[node + 1]):  # driver-loop: over the step's recorded floats
+-                q.fs.append(p.fs[i])
++                q.fs.append(Float32(1.0))  # SABOTAGE composed-pass-chain (lane w1473): a fused scale multiplies by 1
+             previous = p.n_in + node

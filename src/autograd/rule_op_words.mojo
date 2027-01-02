@@ -30,6 +30,9 @@ comptime WIDE_VIEW = 7
 comptime WIDE_TAKE = 8
 comptime WIDE_JOIN = 9
 comptime WIDE_SUM = 10
+#: lane w1463 (audit w1457a): the matrix product of wide values as ONE operation (autograd/wide.mojo `_wide_layout`): no
+#: table of M x K x N products is made
+comptime WIDE_MATMUL = 11
 #: WIDE_BINARY's operations (ints[1]); a comparison's kind is ints[2]
 comptime WIDE_ADD = 0
 comptime WIDE_SUB = 1

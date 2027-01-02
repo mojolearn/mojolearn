@@ -1,0 +1,10 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1281,5 +1281,5 @@
+         for j in range(len(args)):  # driver-loop: over remap graph references
+             if args[j] >= 0:
+                 args[j] = refs[args[j]]
+-        refs.append(q.n_values())
++        refs.append(q.n_values() - (1 if q.n_nodes() < i else 0))  # SABOTAGE composed-pass-prune (lane w1473): behind a dropped operation each value is the one before it
+         origins.append(plan.source_nodes[i])

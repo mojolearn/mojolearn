@@ -78,11 +78,12 @@ def rule_lowered(mut p: RuleProgram, g: RuleGraph, wanted: List[Int], values: Li
         if node.op == _NODE_INPUT:
             at[k] = values[node.ints[0]]
         elif node.op == _NODE_NUMBER:
-            at[k] = p.full([1], Float32(node.value))
+            # (lane w1463: a float64 program holds the expression's number itself; a float32 one the node it held)
+            at[k] = p.full_exact([1], Float32(node.value), node.value)
         elif node.op == _NODE_NAMED:
             at[k] = at[node.ints[0]]
         elif node.op == _NODE_MUL and g.nodes[node.args[0]].op == _NODE_NUMBER:
-            at[k] = p.scale(at[node.args[1]], Float32(g.nodes[node.args[0]].value))
+            at[k] = p.scale_exact(at[node.args[1]], Float32(g.nodes[node.args[0]].value), g.nodes[node.args[0]].value)
         elif node.op == _NODE_WHERE:
             at[k] = p.pick(at[node.args[0]], at[node.args[1]], at[node.args[2]])
         elif node.op == _NODE_COMPARE:
