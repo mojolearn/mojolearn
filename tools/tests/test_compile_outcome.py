@@ -87,14 +87,22 @@ def test_one_compile_is_judged_by_its_exit_status_and_its_library(tmp_path, mojo
         assert used["outcome"]["first_error"].endswith("error: no such name")
 
 
-def test_an_old_file_is_not_a_result_even_when_it_was_not_removed(tmp_path):
+def test_a_compile_does_not_start_over_what_it_can_not_remove_and_the_watchers_line_decides(tmp_path, mojo):
+    # what cannot be removed stays there, and the compiler (it would say `good`) never starts
+    held = tmp_path / ("libmojolearn_unit_alpha" + EXT)
+    (held / "inside").mkdir(parents=True)
+    with pytest.raises(OSError):
+        cs.compile_one(tmp_path, "alpha", "alpha.mojo", held, [], 1, tmp_path / "alpha.log", False, False)
+    assert not (tmp_path / "alpha.log").exists()
+    # the watcher's line decides over an exit status of 0, and a file's time decides nothing (a clock that was set back)
     lib = tmp_path / "lib.so"
-    lib.write_text("old")
+    lib.write_text("new")
     os.utime(lib, (1000, 1000))
-    assert co.judge(0, lib, time.time(), "")["kind"] == "no-artifact"
-    assert co.judge(0, lib, 1000.0, "")["kind"] == "compiled"
-    # the watcher's line decides over an exit status of 0
-    assert co.judge(0, lib, 1000.0, GUARD)["rc"] == co.GUARD_RC
+    assert co.judge(0, lib)["kind"] == "compiled"
+    assert co.judge(0, lib, GUARD)["rc"] == co.GUARD_RC
+    # no status, and a status nothing explains, are never a compile
+    assert co.judge(None, lib)["kind"] == "unknown" and co.judge(None, lib)["rc"] != 0
+    assert co.judge(7, lib)["kind"] == "unknown"
 
 
 # ---------------------------------------------------------------- the split build
@@ -176,19 +184,37 @@ def test_the_library_of_an_earlier_good_build_does_not_hide_an_ended_rebuild(tmp
     assert _rows(out) == ({"alpha", "beta"}, {}) and crs.main([str(out)]) == 0
 
 
-def test_a_worker_that_stops_leaves_its_unit_not_compiled(tmp_path, monkeypatch, build, capsys):
+@pytest.mark.parametrize("stop", [OSError, SystemExit])
+def test_a_worker_that_stops_leaves_its_unit_not_compiled(tmp_path, monkeypatch, build, capsys, stop):
     real = cs.compile_one
 
     def compile_one(tree, name, *rest):
         if name == "alpha":
-            raise OSError("No space left on device")
+            raise stop("No space left on device")
         return real(tree, name, *rest)
     monkeypatch.setattr(cs, "compile_one", compile_one)
     assert build() != 0
     rows, failed = _rows(tmp_path / "out")
     assert rows == {"beta"} and "No space left" in next(iter(failed.values()))["alpha"]["why"]
     capsys.readouterr()
-    assert crs.main([str(tmp_path / "out")]) == 1 and "unknown: alpha" in capsys.readouterr().out
+    assert crs.main([str(tmp_path / "out")]) == 1
+    said = capsys.readouterr().out
+    assert "unknown: alpha" in said and "No space left" in said
+
+
+def test_a_worker_that_stops_before_its_turn_holds_nobody(tmp_path, monkeypatch, build):
+    real = cs.MemoryGate.admit
+    failed = []
+
+    def admit(self, gib):
+        if not failed:
+            failed.append(gib)
+            raise OSError("the memory could not be read")
+        return real(self, gib)
+    monkeypatch.setattr(cs.MemoryGate, "admit", admit)
+    assert build() != 0      # (it ends: the units behind the one that stopped had their turn)
+    _rows_now, failures = _rows(tmp_path / "out")
+    assert len(next(iter(failures.values()))) == 1
 
 
 def test_a_refused_library_is_not_a_compiled_unit(tmp_path, monkeypatch, build):
@@ -204,7 +230,7 @@ def test_the_table_of_peaks_keeps_older_rows_and_is_folded_by_its_own_columns(tm
     text = co.peaks_text([("meta", 406, -1.0, 6.4, 143, "terminated")], "unit\tseconds\tpeak_gib\test_gib\trc\tfailed_peak_gib",
                          kept)
     assert text.splitlines() == ["unit\tseconds\tpeak_gib\test_gib\trc\tkind\tfailed_peak_gib",
-                                 "front\t300\t5.10\t4.0\t0\tcompiled", "trees\t40\t7.00\t7.0\t1\tunknown\t0.60",
+                                 "front\t300\t5.10\t4.0\t0\t-","trees\t40\t7.00\t7.0\t1\tunknown\t0.60",
                                  "meta\t406\t-1.00\t6.4\t143\tterminated"]
     table = tmp_path / "peaks.tsv"
     table.write_text(text)
@@ -268,7 +294,7 @@ def _built(out, unit, size=10):
     (out / "logs").mkdir(parents=True, exist_ok=True)
     lib = out / ("lib%s.so" % unit)
     lib.write_bytes(b"x" * size)
-    return co.settle(out, "front.so", unit, co.judge(0, lib, 0.0), lib, 0, 5, 1.0), lib
+    return co.settle(out, "front.so", unit, co.judge(0, lib), lib, 0, 5, 1.0), lib
 
 
 def test_a_record_counts_only_with_its_library_and_in_its_round(tmp_path):
@@ -285,6 +311,27 @@ def test_a_record_counts_only_with_its_library_and_in_its_round(tmp_path):
     co.begin(out, "front.so", ["a", "b"], whole=True)
     rows = crs.collect(out)
     assert {u: r["kind"] for u, r in rows.items()} == {"a": "unknown", "b": "unknown"}
+
+
+def test_a_unit_one_column_did_not_compile_is_not_hidden_by_the_other_columns_record(tmp_path, capsys):
+    # two columns of one directory write one record a unit: the host's `a` was ended, then the Metal one compiled
+    out = tmp_path / "out"
+    _built(out, "a")
+    ended = {"a": {"kind": "terminated", "rc": 143, "why": "ended by signal 15 (exit 143)", "first_error": "",
+                   "seconds": 406, "peak_gib": -1.0}}
+    units = out / "units.json"
+    units.write_text(json.dumps({"units": [], "fronts": {}, "failed": {"host.so": ended}}))
+    assert crs.main([str(out)]) == 1 and "terminated: a" in capsys.readouterr().out
+    units.write_text(json.dumps({"units": [], "fronts": {}}))
+    assert crs.main([str(out)]) == 0
+
+
+def test_the_round_of_january_2_names_a_unit_whose_build_was_stopped(tmp_path, capsys):
+    # odr.log of that round ends after its order line: the build never said how the unit ended
+    logs = tmp_path / "round"
+    logs.mkdir()
+    (logs / "odr.log").write_text("capi_split: order (no compiler seconds recorded for host: largest memory first): odr\n")
+    assert crs.main([str(logs)]) == 1 and "unknown: odr" in capsys.readouterr().out
 
 
 def test_a_library_taken_by_key_is_compiled_and_a_whole_build_drops_records_of_gone_units(tmp_path):
@@ -322,9 +369,52 @@ def test_a_compile_the_memory_watcher_ends_says_so_and_has_a_status_of_its_own(t
     said = co.guard_line(got.stderr)
     assert said["reason"] == "tree" and said["unit"] == "libmojolearn_unit_alpha.dylib" and float(said["tree_gib"]) >= 0
     assert set(said) >= {"limit", "seen", "seconds", "exit", "record"} and Path(said["record"]).is_file()
-    assert co.judge(got.returncode, tmp_path / "none", 0.0, got.stderr)["kind"] == "out-of-memory"
+    assert co.judge(got.returncode, tmp_path / "none", got.stderr)["kind"] == "out-of-memory"
     home = tmp_path / "mojolearn-evidence"
     assert not list((home / "compile-slots").iterdir()) and not list((home / "compile-guard").glob("ended.*"))
+
+
+def _slot_with(tmp_path, guard):
+    """compile_slot.sh of a tree whose watcher is the script GUARD ($3: the mark), on a machine that says it is a Mac."""
+    tree, bin_dir = tmp_path / "tree", tmp_path / "bin"
+    (tree / "ops").mkdir(parents=True)
+    bin_dir.mkdir()
+    text = (ROOT / "tools" / "compile_slot.sh").read_text()
+    assert "\nGUARD_WAIT_S=30\n" in text
+    (tree / "compile_slot.sh").write_text(text.replace("\nGUARD_WAIT_S=30\n", "\nGUARD_WAIT_S=2\n"))
+    (tree / "ops" / "compile_memory_guard.sh").write_text(guard)
+    (bin_dir / "uname").write_text("#!/bin/sh\necho Darwin\n")
+    (bin_dir / "uname").chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in ("MOJOLEARN_NUMERIC_MODE", "MOJOLEARN_COMPILE_SLOTS")}
+    env.update(HOME=str(tmp_path), PATH=str(bin_dir) + os.pathsep + os.environ["PATH"])
+    return subprocess.run(["bash", str(tree / "compile_slot.sh"), "sh", "-c", "sleep 2; exit 143"], env=env,
+                          capture_output=True, text=True, timeout=60)
+
+
+def test_a_watcher_that_hangs_does_not_hold_the_slot(tmp_path):
+    began = time.time()
+    got = _slot_with(tmp_path, 'echo "COMPILE_GUARD ended reason=swap tree_gib=9.00" > "$3"\nexec sleep 300\n')
+    assert got.returncode == co.GUARD_RC and time.time() - began < 50
+    assert co.guard_line(got.stderr)["exit"] == "143"
+    assert not list((tmp_path / "mojolearn-evidence" / "compile-slots").iterdir())
+    assert not list((tmp_path / "mojolearn-evidence" / "compile-guard").iterdir())
+
+
+def test_the_watcher_ends_a_compile_with_a_full_disk_and_never_claims_one_it_did_not_read():
+    text = (OPS / "compile_memory_guard.sh").read_text()
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    assert "<<<" not in code     # (bash 3.2 writes a here-string to a file)
+    # its own lines, over one answer of its reader: every word, and no process read means nothing to end
+    lines = code[code.index("    why=${out%%|*}"):code.index("    mkdir -p \"$rec\"")]
+    for pids, ended in (("11 12 ", True), ("", False)):
+        got = subprocess.run(
+            ["bash", "-c", 'sleep() { :; }\nout=$1; n=0\nwhile [ "$n" = 0 ]; do n=1\n' + lines
+             + '\necho "$why/$big/$pids/$reason/$limit/$seen/$tree_gib"\ndone', "_",
+             "it holds 17.0 GiB|12|%s|tree|16.00GiB|17.00GiB|17.02" % pids], capture_output=True, text=True)
+        assert got.stdout == ("it holds 17.0 GiB/12/11 12 /tree/16.00GiB/17.00GiB/17.02\n" if ended else ""), got.stderr
+    # the limits are Andrew's (2026-12-26): never raised to get a compile through
+    for limit in ("MOJOLEARN_METAL_TOOL_MEM_GB:-4}", "MOJOLEARN_COMPILE_SWAP_GB:-3}", "MOJOLEARN_COMPILE_FREE_FLOOR:-15}"):
+        assert limit in text
 
 
 def test_the_single_library_build_asks_for_exit_0_and_a_library(tmp_path):
@@ -361,7 +451,7 @@ rc = 143 if unit == "ended" else 0
 if not rc:
     lib.write_text("x")
 print("no error line here")
-outcome = co.judge(rc, lib, 0.0)
+outcome = co.judge(rc, lib)
 co.settle(out, "front.so", unit, outcome, lib, outcome["rc"], 1, 1.0)
 sys.exit(1)   # (one unit beside no front: the build ends FAIL whatever its compile did)
 """
