@@ -241,6 +241,14 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # any number of such axes that they agree on (cde.cdeint). Decided by reading the body, never from a doc line
                  # (`check_batched`); it needs no "repeatable": a function given an object (a solver's program) may state it
                  "batched",
+                 # lane w1453 (audit w1445, F1): "unseeded": "fixed": a call that gives none of the function's seeds and
+                 # generators draws from a fixed number, where the params do not say so themselves (a seed whose default is
+                 # null with no "none" code, read by a body that asks core/seed_none.mojo `seed_of_none` with a group whose
+                 # None is fixed: SEARCH, MODEL, SOLVER, SAMPLER). Decided by reading the body. Never on a splitter's row
+                 # (its None is a new seed a call) nor where generator=None draws from the process's moving sequence. A row
+                 # whose every seed has a number for a default, a "none" code or "same_answer" needs no word: the layout
+                 # gets the fact from them (`unseeded_fixed`; core/function_call.mojo FUNCTION_UNSEEDED_FIXED)
+                 "unseeded",
                  # lane w520-s5a: the schema estimators the function's entry makes by name and runs inside its call
                  # (preprocessing.scale runs StandardScaler's fit_transform): tools/ops/gen_verify_table.py writes them
                  # into the REACH LINES of the function's verify table, so a change of that class's unit re-keys the
@@ -1875,6 +1883,13 @@ def check_function(gen, f):
         # lane fnfix: one spelling; a pure function says nothing
         gen.problem(where, "process_state takes true (the function reads or writes process state: two equal calls may "
                            "answer differently; a pure function leaves the key out)")
+    if "unseeded" in f:
+        # lane w1453: one spelling; a row that says nothing is read from its seeds' params (`unseeded_fixed`)
+        if f["unseeded"] != "fixed":
+            gen.problem(where, "unseeded takes \"fixed\" (a call that gives no seed draws from a fixed number; a row "
+                               "whose unseeded call draws anew leaves the key out)")
+        if "process_state" in f:
+            gen.problem(where, "unseeded and process_state exclude each other")
     check_declared(gen, f, where)
     check_batched(gen, f, where)  # lane w1301
     req = Request(gen, where, check_entry(gen, f, where))
@@ -2111,6 +2126,37 @@ DRAW_PARAMS = ("shuffle", "bootstrap", "n_init", "jitter", "stream", "n_resample
 DRAW_CHOICES = ("random", "bootstrap", "shuffle")
 #: lane w1260: the param types that take an object: a state of the library, an estimator, a splitter, a scorer, a program
 OBJECT_PARAM_TYPES = ("estimator", "estimator_list", "state", "cv", "scorer", "program", "param_grid", "hook")
+
+
+#: lane w1453 (audit w1445, F1): the whole names a seed's or a generator's parameter has (autograd/program_derive.mojo
+#: `_seed_named` reads the same seven in a call's words)
+UNSEEDED_NAMES = ("random_state", "seed", "rng", "random_seed", "sampling_seed", "qrng", "generator")
+
+
+def unseeded_fixed(f):
+    """Whether a call of the function that gives none of its seeds draws from a fixed number (FUNCTION_UNSEEDED_FIXED):
+    the row says so ("unseeded": "fixed"), or it has a seed and EVERY one has a number for its default, a "none" code
+    (None becomes that number before the body runs, and the body is not told: no "none_flag_word", no "fresh_word") or
+    "same_answer". Never with "process_state"."""
+    if f.get("process_state"):
+        return False
+    if f.get("unseeded") == "fixed":
+        return True
+    seeds = [p for p in f.get("params", []) if isinstance(p, dict) and p.get("name") in UNSEEDED_NAMES]
+    if not seeds:
+        return False
+    for p in seeds:
+        if p.get("same_answer") is True:
+            continue
+        # a body that is TOLD that None was given ("none_flag_word": conformal's split functions) or asks a fresh seed
+        # ("fresh_word") may draw a new one a call: such a row says "unseeded": "fixed" itself when its body was read
+        if "none_flag_word" in p or "fresh_word" in p:
+            return False
+        default = p.get("default")
+        number = isinstance(default, (int, float)) and not isinstance(default, bool)
+        if not (number or "none" in p):
+            return False
+    return True
 
 
 def takes_object(p):
@@ -4525,6 +4571,8 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.batched = True")  # lane w1301: FUNCTION_BATCHED in describe's *flags
         for text in batched_says(f):  # (what a transform asks by: core/function_call.mojo `_batched_says`)
             out.append("    lay.batched_says.append(String(%s))" % gen.mojo_str(text))
+    if unseeded_fixed(f):
+        out.append("    lay.unseeded_fixed = True")  # lane w1453: FUNCTION_UNSEEDED_FIXED in describe's *flags
     if "sizes" in f:
         out.append("    lay.sizes_slot = %d" % f["sizes"]["address"])
     if "device_answers" in f:

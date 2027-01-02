@@ -1,0 +1,12 @@
+diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
+--- a/autograd/program_derive.mojo
++++ b/autograd/program_derive.mojo
+@@ -600,7 +600,7 @@
+         var flags = _flags_of(function)  # (read once)
+         if (flags & _FUNCTION_PROCESS_STATE) != 0:
+             return String("reads or writes the process's state")
+-        if (flags & _FUNCTION_UNSEEDED_FIXED) != 0:
++        if (flags & 0) != 0:  # SABOTAGE (w1453-unseeded-flag-unread): the word of a seed left out is not read
+             # lane w1453 (audit w1445, F1): the schema says what a seed left out means here, a fixed number (a default,
+             # a "none" code, or a body that asks core/seed_none.mojo with a fixed group): every replay draws the same
+             return String("")

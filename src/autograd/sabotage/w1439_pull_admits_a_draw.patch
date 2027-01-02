@@ -1,7 +1,7 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -604,7 +604,7 @@
+@@ -634,7 +634,7 @@
          if seeds == 0:
              # (the signature holds one of the words in no parameter that is a seed's: nothing a replay draws anew)
              return String("")

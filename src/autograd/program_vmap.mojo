@@ -203,6 +203,9 @@ comptime FUNCTION_BATCHED = 33554432
 #: the same word's bit of a function that reads or writes the process's state (core/function_call.mojo
 #: FUNCTION_PROCESS_STATE, restated as autograd/program_calls.mojo restates it)
 comptime _FUNCTION_PROCESS_STATE = 536870912
+#: lane w1453 (audit w1445, F1): core/function_call.mojo FUNCTION_UNSEEDED_FIXED, restated as the flags above are: a
+#: call that leaves the function's seeds out draws from a fixed number (autograd/program_derive.mojo `_call_varies`)
+comptime _FUNCTION_UNSEEDED_FIXED = 8388608
 #: mojolearn_function_output's kind of an output that is an object's state (autograd/function_node.mojo
 #: FN_KIND_STATE: the same number)
 comptime _OUTPUT_KIND_STATE = 3

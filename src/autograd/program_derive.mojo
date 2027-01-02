@@ -85,7 +85,7 @@ from autograd.program_pull import OPS_PROGRAM_PULL, PULL_UNITS_BASE, pull_lifted
 from autograd.program_random import program_node_random
 from autograd.program_vmap import program_copy_node
 # lane w1439: what the front says of a called function (a draw, the process's state), asked once a call of a transform
-from autograd.program_vmap import _FUNCTION_PROCESS_STATE
+from autograd.program_vmap import _FUNCTION_PROCESS_STATE, _FUNCTION_UNSEEDED_FIXED
 from autograd.program_calls import signature_takes_seed, _flags_of, _text_at
 from core.verify_c import verify_c_function_find, verify_c_function_signature
 from core.native_json_value import JsonDoc, JSON_NULL, json_kind, json_member, json_parse
@@ -568,10 +568,13 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
       the function reads or writes the process's state    mojolearn_function_describe's flag (the schema's "process_state")
       an unseeded draw                                    the function takes a seed or a generator (a parameter of its
                                                           signature whose name holds seed / random / rng / generator) and
-                                                          THE CALL'S OWN WORDS leave it out or give None: what a None
-                                                          seed means is the function's (a fixed number for most, a new one
-                                                          a call for a splitter, the stream that moves between calls), and
-                                                          no word of the call says which
+                                                          THE CALL'S OWN WORDS leave it out or give None, AND the
+                                                          function's row does not say that a seed left out is a fixed
+                                                          number (describe's MOJOLEARN_FUNCTION_UNSEEDED_FIXED, lane
+                                                          w1453: the generator writes it from the seeds' defaults and
+                                                          "none" codes, or the row states it). Without that word the
+                                                          draw may be a new one a call (a splitter) or the stream that
+                                                          moves between calls (generator=None)
     A seed given as a number, a list of numbers or a tensor of the program is stated. A generator OBJECT that a call
     advances reaches a call as a state ("@state"), which is the marks' to refuse (`_state_marks`), never this function's.
     A signature that names a draw in no parameter (an answer's name, the function's own) states nothing a call could
@@ -594,8 +597,13 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
     except:
         return String("")
     try:
-        if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
+        var flags = _flags_of(function)  # (read once)
+        if (flags & _FUNCTION_PROCESS_STATE) != 0:
             return String("reads or writes the process's state")
+        if (flags & _FUNCTION_UNSEEDED_FIXED) != 0:
+            # lane w1453 (audit w1445, F1): the schema says what a seed left out means here, a fixed number (a default,
+            # a "none" code, or a body that asks core/seed_none.mojo with a fixed group): every replay draws the same
+            return String("")
         var text = verify_c_function_signature(function)
         if not signature_takes_seed(text):
             return String("")
