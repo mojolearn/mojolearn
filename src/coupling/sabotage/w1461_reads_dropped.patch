@@ -1,9 +1,9 @@
 diff --git a/coupling/implicit.mojo b/coupling/implicit.mojo
 --- a/coupling/implicit.mojo
 +++ b/coupling/implicit.mojo
-@@ -132,4 +132,4 @@
+@@ -129,4 +129,4 @@
          self._ready(col, 0, h)
 -        col.cells[RowProduct[True]](self.members * self.n, self.each, StiffArgs(n=self.n, i0=self.n, i2=self.n),
 +        col.cells[RowProduct[False]](self.members * self.n, self.each, StiffArgs(n=self.n, i0=self.n, i2=self.n),  # SABOTAGE w1461-reads-dropped
                                      StiffWords(a=self.right, b=state, c=self.rows.c, p=self.rows.p, q=self.rows.q))
-         self.factors[0].solve[DType.float32](self.right, next)
+         self.factors[0].solve_many(self.right, next, self.members)

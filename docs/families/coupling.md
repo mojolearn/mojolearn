@@ -33,10 +33,11 @@ Kind `'linearly-implicit'` (lane w1461): `M u' = L u + f(t, u, r, args)`, `f` th
 
     (M - h L) u+ = M u + h f(t + h, u, r at its end, args),
 
-of first order, backward Euler in everything but what `f` makes of `u`. `M - h L` has the union of both's places (`src/stiff/structure.mojo`); a batch is one block
-diagonal matrix, factored by the sparse LU of the linear algebra unit through `src/stiff/iteration_matrix.mojo`: analysed once a call, its numbers made again where
-`h` changes, so windows of one length cost one factorization and a pass one solve a substep. No n x n array is made. A row without an entry in `M` is an equation
-without a time, a quasi-static elasticity for one; a state may so hold a copy of what it reads, `0 = -c + r`, and the matrices a coupling carries between two fields then
+of first order, backward Euler in everything but what `f` makes of `u`. `M - h L` has the union of both's places (`src/stiff/structure.mojo`) and is factored
+by the sparse LU of the linear algebra unit through `src/stiff/iteration_matrix.mojo`: analysed once a call, its numbers made again where
+`h` changes, so windows of one length cost one factorization and a pass one solve a substep. The members of a batch have one matrix: it is factored once and solved
+for all of them together (`ITER_SOLVE_MANY`). No n x n array is made. A row without an entry in `M` is an equation
+without a time, a quasi-static elasticity for one, and `M` may have no entry at all; where neither matrix has one in a row, or `M - h L` is singular, the call is refused; a state may so hold a copy of what it reads, `0 = -c + r`, and the matrices a coupling carries between two fields then
 stand in `L` and `M`, sparse, and not in the program (`recipes/coupled_thermoelastic_bar`). What the program writes is made at the state after the step.
 
 Back, with `lam` the gradient in `u+`: `(M - h L)^T mu = lam`, `u` gets `M^T mu + h (df/du)^T mu`, a number of `L` at `(i, j)` gets `h mu_i u+_j` and one of `M`
@@ -130,7 +131,7 @@ meshes share a vertex or a side, as matching meshes do, the one-sided slopes dif
 
 ## Tests
 
-`coupling_w1461.json` (`identity.w1461.*`): a participant with sparse matrices beside the same with dense ones, windows of two lengths, a batch, gradients in the
+`coupling_w1461.json` (`identity.w1461.*`): a participant with sparse matrices beside the same with dense ones, windows of two lengths, a batch, a mass without an entry, gradients in the
 matrices' numbers, refusals; its fault arms in block `# ---- lane w1461`.
 `src/core/schema/verify_lanes.d/coupling_s16.json` (`identity.s16.*`): every scheme, acceleration, kind and waveform at numbers worked by hand, the
 count of passes, three differences on three unknowns, numbers of different size, a quantity kept over windows of several steps, members that settle apart,

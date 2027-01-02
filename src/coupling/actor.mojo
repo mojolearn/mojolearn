@@ -10,7 +10,8 @@ TWO PROGRAMS: the plain one answers the state alone, the full one what it writes
 is written there is one program.
 
 WITH MATRICES (coupling/implicit.mojo) the plain program answers h f, which a solve makes the state after the substep of, and the full one what is written at
-that state.
+that state. SOLVED says at compile time whether a participant of the run has any (coupling/coupling_entry.mojo reads it off the call once): a run without them
+is compiled without a test for them.
 
 CARE: a substep is one load, the program's stages and one or two copies out; nothing is allocated, waited for or read. State: none."""
 from autograd.program_literals import ProgramLiterals
@@ -40,7 +41,7 @@ struct Substep(ImplicitlyCopyable, Movable):
         self.late = late
 
 
-struct Actor[DEVICE: Bool](Movable):
+struct Actor[DEVICE: Bool, SOLVED: Bool](Movable):
     var members: Int
     var n: Int
     var reads: Int
@@ -70,10 +71,11 @@ struct Actor[DEVICE: Bool](Movable):
         self.pulls = List[StiffProgram[Self.DEVICE]]()
         self.solves = List[PartSolve[Self.DEVICE]]()
         var state_too = p.n  # the numbers of the state among the full program's answer
-        if p.kind == KIND_IMPLICIT:
-            var solve = PartSolve[Self.DEVICE](col, ask, which, grad)
-            self.solves.append(solve^)
-            state_too = 0
+        comptime if Self.SOLVED:
+            if p.kind == KIND_IMPLICIT:
+                var solve = PartSolve[Self.DEVICE](col, ask, which, grad)
+                self.solves.append(solve^)
+                state_too = 0
         for form in range(2 if p.writes > 0 else 1):  # small-loop(the plain program and the full one)
             var record = participant_step(p, ask.method, form == 1)
             var wide = ProgramLiterals()
@@ -103,9 +105,10 @@ struct Actor[DEVICE: Bool](Movable):
     def advance(mut self, mut col: StiffColumn[Self.DEVICE], s: Substep, last: Bool, state: Int, start: Int, end: Int, next: Int, wrote: Int) raises:
         """The states after a substep into `next`; where it is the `last` and the program writes more than its state, that into `wrote`. start, end: all
         members' reads at the window's two ends."""
-        if len(self.solves) > 0:
-            self._advance_solved(col, s, last, state, start, end, next, wrote)
-            return
+        comptime if Self.SOLVED:
+            if len(self.solves) > 0:
+                self._advance_solved(col, s, last, state, start, end, next, wrote)
+                return
         var form = 1 if last and self.writes > 0 else 0
         ref program = self.programs[form]
         self._load(col, program, s, state, start, end)
@@ -163,9 +166,10 @@ struct Actor[DEVICE: Bool](Movable):
                 start_slope: Int, end_slope: Int, args_slope: Int) raises:
         """`advance` turned round at the same place: `slope`, the gradient in the states after it, becomes that in the states before it; `wrote_slope` is the
         gradient in what was written; what the reads at the window's two ends and args get is added to start_slope, end_slope and args_slope."""
-        if len(self.solves) > 0:
-            self._retreat_solved(col, s, last, state, start, end, slope, wrote_slope, start_slope, end_slope, args_slope)
-            return
+        comptime if Self.SOLVED:
+            if len(self.solves) > 0:
+                self._retreat_solved(col, s, last, state, start, end, slope, wrote_slope, start_slope, end_slope, args_slope)
+                return
         var form = 1 if last and self.writes > 0 else 0
         ref program = self.pulls[form]
         self._load(col, program, s, state, start, end)

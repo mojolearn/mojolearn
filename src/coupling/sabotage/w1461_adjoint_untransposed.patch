@@ -1,8 +1,8 @@
 diff --git a/coupling/implicit.mojo b/coupling/implicit.mojo
 --- a/coupling/implicit.mojo
 +++ b/coupling/implicit.mojo
-@@ -139,3 +139,3 @@
+@@ -136,3 +136,3 @@
          self._ready(col, 1, h)
--        self.factors[1].solve[DType.float32](slope, self.right)
-+        self.factors[0].solve[DType.float32](slope, self.right)  # SABOTAGE w1461-adjoint-untransposed
+-        self.factors[1].solve_many(slope, self.right, self.members)
++        self.factors[0].solve_many(slope, self.right, self.members)  # SABOTAGE w1461-adjoint-untransposed
          if self.of_linear.count > 0:

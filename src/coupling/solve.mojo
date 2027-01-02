@@ -81,7 +81,7 @@ def _each[DEVICE: Bool](mut col: StiffColumn[DEVICE], given: Lent, members: Int,
     col.cells[PartMoved[False]](members * count, 1, StiffArgs(n=count, i0=count), StiffWords(a=to, b=one))
 
 
-def _started[DEVICE: Bool](mut col: StiffColumn[DEVICE], ask: CoupledAsk, pass_: Pass[DEVICE], path: _Path[DEVICE]) raises:
+def _started[DEVICE: Bool, SOLVED: Bool](mut col: StiffColumn[DEVICE], ask: CoupledAsk, pass_: Pass[DEVICE, SOLVED], path: _Path[DEVICE]) raises:
     """The states and the reads at the first time: read0, or what a participant that writes its state writes there, else 0."""
     _each(col, ask.y0, ask.members, ask.n, path.y(0))
     if ask.reads < 1:
@@ -104,7 +104,8 @@ def _args_laid[DEVICE: Bool](mut col: StiffColumn[DEVICE], ask: CoupledAsk) rais
     return to
 
 
-def _forward[DEVICE: Bool](mut col: StiffColumn[DEVICE], ask: CoupledAsk, mut pass_: Pass[DEVICE], rounds: List[Rounds[DEVICE]], path: _Path[DEVICE]) raises:
+def _forward[DEVICE: Bool, SOLVED: Bool](mut col: StiffColumn[DEVICE], ask: CoupledAsk, mut pass_: Pass[DEVICE, SOLVED], rounds: List[Rounds[DEVICE]],
+                                         path: _Path[DEVICE]) raises:
     """Every window (module note FORWARD)."""
     var copy = StiffArgs(s0=Float32(1))
     for k in range(len(ask.times) - 1):  # driver-loop: over the windows
@@ -191,11 +192,11 @@ def _told(ask: CoupledAsk, flags: List[Float32], windows: Int, what: String, mut
         result_notices_append(fields, texts, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
 
 
-def coupled_solve[DEVICE: Bool](ask: CoupledAsk) raises -> List[ResultArray]:
-    """solve_coupled's answer."""
+def coupled_solve[DEVICE: Bool, SOLVED: Bool](ask: CoupledAsk) raises -> List[ResultArray]:
+    """solve_coupled's answer. SOLVED: `ask.solved()`."""
     var col = StiffColumn[DEVICE]()
     var args = _args_laid(col, ask)
-    var pass_ = Pass[DEVICE](col, ask, args, False)
+    var pass_ = Pass[DEVICE, SOLVED](col, ask, args, False)
     var rounds = List[Rounds[DEVICE]]()
     if ask.iterates():
         rounds.append(Rounds[DEVICE](col, ask))
@@ -269,11 +270,11 @@ def _as_given[DEVICE: Bool](mut col: StiffColumn[DEVICE], mut made: _Fields, nam
     made.put(col, name, shape, count, total)
 
 
-def coupled_gradient[DEVICE: Bool](ask: CoupledAsk, slopes: CoupledSlopes) raises -> List[ResultArray]:
-    """solve_coupled_vjp's answer (module note BACK)."""
+def coupled_gradient[DEVICE: Bool, SOLVED: Bool](ask: CoupledAsk, slopes: CoupledSlopes) raises -> List[ResultArray]:
+    """solve_coupled_vjp's answer (module note BACK). SOLVED: `ask.solved()`."""
     var col = StiffColumn[DEVICE]()
     var args = _args_laid(col, ask)
-    var pass_ = Pass[DEVICE](col, ask, args, True)
+    var pass_ = Pass[DEVICE, SOLVED](col, ask, args, True)
     var rounds = List[Rounds[DEVICE]]()
     if ask.iterates():
         rounds.append(Rounds[DEVICE](col, ask))
@@ -324,7 +325,7 @@ def coupled_gradient[DEVICE: Bool](ask: CoupledAsk, slopes: CoupledSlopes) raise
             pass_.backward(col, t, width, path.read(k), given, path.made, lam_y, mu, y_slope, start_slope, given_slope, args_slope, ask.args_count)
         if ask.transfer_gradients:
             pass_.transfers_pulled(col, to_first, to_second)
-        if ask.matrix_gradients:
+        comptime if SOLVED:
             pass_.matrices_gathered(col)
         col.cells[Copied](path.y_words, 1, copy, StiffWords(a=lam_y, b=y_slope))
         if len(rounds) > 0:

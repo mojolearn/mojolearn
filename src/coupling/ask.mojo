@@ -458,6 +458,10 @@ struct CoupledAsk(Movable):
             if not (self.filter_limit >= Float32(0)) or not (self.filter_limit < Float32(1)):
                 raise coupling_refused(self.where, "filter_limit is at least 0 and under 1")
 
+    def solved(self) -> Bool:
+        """Whether a participant is solved with its matrices (coupling/implicit.mojo)."""
+        return self.people[0].kind == KIND_IMPLICIT or self.people[1].kind == KIND_IMPLICIT
+
     def iterates(self) -> Bool:
         """Whether a window is solved by passes until its reads settle: an implicit scheme with something to settle."""
         return scheme_iterates(self.scheme) and self.unknowns() > 0

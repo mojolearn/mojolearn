@@ -1,7 +1,7 @@
 diff --git a/coupling/implicit.mojo b/coupling/implicit.mojo
 --- a/coupling/implicit.mojo
 +++ b/coupling/implicit.mojo
-@@ -124,5 +124,5 @@
+@@ -121,5 +121,5 @@
          if self.lengths[side] == h:
              return
 -        if not self.factors[side].factor(col, self.linear, self.mass, self.entries, Float32(1), h, Float32(0), False):

@@ -5,18 +5,19 @@ of length h is the linearly implicit Euler step
 
     (M - h L) u+ = M u + h f(t + h, u, r at the substep's end, args),
 
-backward Euler where f follows the time and the reads alone. A row without an entry in M is an equation without a time, 0 = L u+ + f.
+backward Euler where f follows the time and the reads alone. A row without an entry in M is an equation without a time, 0 = L u+ + f; M may have no entry at
+all.
 
-THE MATRIX M - h L has the union of both's places (stiff/structure.mojo); all members stand in one block diagonal matrix, whose factorization is the linear
-algebra unit's (stiff/iteration_matrix.mojo). Its structure is analysed once a call, its numbers are factored where a substep's length differs from the last
-one's. No n x n array is made of a sparse one.
+THE MATRIX M - h L has the union of both's places (stiff/structure.mojo). The members of a batch have the same one, so it is factored once for all of them
+and their right sides are solved together (stiff/iteration_matrix.mojo `solve_many`; the factorization is the linear algebra unit's). Its structure is analysed
+once a call, its numbers are factored where a substep's length differs from the last one's. No n x n array is made of a sparse one.
 
 BACK. With lam the gradient in u+, (M - h L)^T mu = lam; then u gets M^T mu and the slope of (h f)^T mu, as the reads and args get it (coupling/actor.mojo), a number
 of L at (i, j) gets h mu_i u+_j, one of M mu_i (u_j - u+_j), each summed over the members.
 
 CARE: a substep is one product and one solve beside its program; nothing is allocated, and the host reads the one word of a factorization. State: none."""
 from coupling.ask import CoupledAsk
-from coupling.cells import PartMoved, RowProduct
+from coupling.cells import RowProduct
 from stiff.cells import Added, StoredGained, Zero
 from stiff.column import StiffArgs, StiffColumn, StiffWords
 from stiff.iteration_matrix import StiffFactor
@@ -59,19 +60,19 @@ struct StoredSlopes(Movable):
 
 
 struct PartSolve[DEVICE: Bool](Movable):
-    """The matrices of one participant on the column, its factorizations, and the right side of a substep."""
+    """The matrices of one participant on the column, its factorizations, and the right sides of a substep."""
 
     var members: Int
     var n: Int
-    var entries: Int  # of M - h L, a member
-    var linear: Int  # L's numbers at its places, for every member; M's, once
+    var entries: Int  # of M - h L
+    var linear: Int  # L's numbers at its places, and M's
     var mass: Int
     var rows: StiffWords  # M by rows, and its transpose
     var back: StiffWords
     var each: Int  # the work of a row
     var factors: List[StiffFactor[Self.DEVICE]]  # of M - h L, and where a gradient is asked of its transpose
     var lengths: List[Float32]  # the h each was factored at last (-1: none)
-    var right: Int  # a substep's right side; of a substep turned round mu
+    var right: Int  # a substep's right sides, a member's after a member's; of a substep turned round mu
     var of_linear: StoredSlopes
     var of_mass: StoredSlopes
     var what: String
@@ -88,10 +89,6 @@ struct PartSolve[DEVICE: Bool](Movable):
             raise Error("ValueError: " + self.what + "any is singular: neither has an entry")
         self.mass = col.put(stiff_laid(places, m.rows))
         self.linear = col.put(stiff_laid(places, l.rows))
-        if self.members > 1:
-            var one = self.linear
-            self.linear = col.rent(self.members * self.entries)
-            col.cells[PartMoved[False]](self.members * self.entries, 1, StiffArgs(n=self.entries, i0=self.entries), StiffWords(a=self.linear, b=one))
         self.rows = _laid(col, m.rows)
         self.back = StiffWords()
         self.each = 4 * (m.rows.nnz() // self.n + 1)
@@ -102,7 +99,7 @@ struct PartSolve[DEVICE: Bool](Movable):
         self.lengths = List[Float32](length=2, fill=Float32(-1))
         var numbers = List[Int32]()
         var differential = List[Float32]()  # (no column is set apart)
-        var layout = StiffLayout(places, m.rows, self.members, False, numbers, differential)
+        var layout = StiffLayout(places, m.rows, 1, False, numbers, differential)
         var factor = StiffFactor[Self.DEVICE](col, layout, False)
         self.factors.append(factor^)
         if not grad:
@@ -110,7 +107,7 @@ struct PartSolve[DEVICE: Bool](Movable):
         var mass_back = m.rows.turned()
         self.back = _laid(col, mass_back)
         var turned = places.turned_places(numbers)
-        var layout_back = StiffLayout(turned, mass_back, self.members, False, numbers, differential)
+        var layout_back = StiffLayout(turned, mass_back, 1, False, numbers, differential)
         var factor_back = StiffFactor[Self.DEVICE](col, layout_back, False)
         self.factors.append(factor_back^)
         if ask.matrix_gradients:
@@ -132,12 +129,12 @@ struct PartSolve[DEVICE: Bool](Movable):
         self._ready(col, 0, h)
         col.cells[RowProduct[True]](self.members * self.n, self.each, StiffArgs(n=self.n, i0=self.n, i2=self.n),
                                     StiffWords(a=self.right, b=state, c=self.rows.c, p=self.rows.p, q=self.rows.q))
-        self.factors[0].solve[DType.float32](self.right, next)
+        self.factors[0].solve_many(self.right, next, self.members)
 
     def backward(mut self, mut col: StiffColumn[Self.DEVICE], h: Float32, state: Int, next: Int, slope: Int) raises:
         """`right` is mu, from `slope`, the gradient in the states after the substep; the matrices' numbers gain theirs."""
         self._ready(col, 1, h)
-        self.factors[1].solve[DType.float32](slope, self.right)
+        self.factors[1].solve_many(slope, self.right, self.members)
         if self.of_linear.count > 0:
             self.of_linear.gain(col, self.members, self.n, h, self.right, next)
         if self.of_mass.count > 0:

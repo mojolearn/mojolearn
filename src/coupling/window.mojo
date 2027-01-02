@@ -109,8 +109,8 @@ struct Move(ImplicitlyCopyable, Movable):
         self.wrote = wrote
 
 
-struct Pass[DEVICE: Bool](Movable):
-    """The pass of a window, and what it is made with."""
+struct Pass[DEVICE: Bool, SOLVED: Bool](Movable):
+    """The pass of a window, and what it is made with. SOLVED: a participant is solved with its matrices (coupling/actor.mojo WITH MATRICES)."""
 
     var members: Int
     var n: Int
@@ -119,8 +119,7 @@ struct Pass[DEVICE: Bool](Movable):
     var splits: Bool
     var serial: Bool
     var linear: Bool
-    var in_matrices: Bool  # a gradient in the participants' matrices is asked
-    var actors: List[Actor[Self.DEVICE]]
+    var actors: List[Actor[Self.DEVICE, Self.SOLVED]]
     var moves: List[Move]
     var carried: List[Carried[Self.DEVICE]]  # to the first, to the second
     var slope: Int  # room of the pass back: the gradient in a move's states, in what it writes, in `made`
@@ -135,12 +134,11 @@ struct Pass[DEVICE: Bool](Movable):
         self.splits = scheme_splits(ask.scheme)
         self.serial = not scheme_parallel(ask.scheme)
         self.linear = ask.linear()
-        self.in_matrices = grad and ask.matrix_gradients
-        self.actors = List[Actor[Self.DEVICE]]()
+        self.actors = List[Actor[Self.DEVICE, Self.SOLVED]]()
         self.moves = List[Move]()
         self.carried = List[Carried[Self.DEVICE]]()
         for k in range(2):  # small-loop(the two participants)
-            self.actors.append(Actor[Self.DEVICE](col, ask, k, args, grad))
+            self.actors.append(Actor[Self.DEVICE, Self.SOLVED](col, ask, k, args, grad))
         var stored = grad and ask.transfer_gradients
         self.carried.append(Carried[Self.DEVICE](col, ask.to_first, self.split, ask.people[1].written(), grad, stored, ask.where))
         self.carried.append(Carried[Self.DEVICE](col, ask.to_second, self.reads - self.split, ask.people[0].written(), grad, stored, ask.where))
@@ -218,8 +216,8 @@ struct Pass[DEVICE: Bool](Movable):
         col.cells[Zero](size * self.reads, 1, StiffArgs(), StiffWords(a=given_slope))
         col.cells[Zero](size * args, 1, StiffArgs(), StiffWords(a=args_slope))
         col.cells[Copied](size * self.reads, 1, StiffArgs(s0=Float32(1)), StiffWords(a=self.made_slope, b=made_slope))
-        if self.in_matrices:
-            for k in range(2):  # small-loop(the two participants)
+        comptime if Self.SOLVED:
+            for k in range(2):  # small-loop(the two participants; nothing is launched where no gradient in a matrix is asked)
                 if len(self.actors[k].solves) > 0:
                     self.actors[k].solves[0].cleared(col)
         var moves = len(self.moves)
