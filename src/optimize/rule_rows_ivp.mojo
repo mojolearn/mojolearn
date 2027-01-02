@@ -39,8 +39,10 @@ from optimize.rules_steppers import (
     STEPPERS_FLOW, STEPPERS_FORMULA, steppers_find, steppers_rule, steppers_state, steppers_words,
 )
 
-#: of forward_sensitivity with dtype='float64' (the solution and its derivatives themselves are served in it)
-comptime _FLOAT64_SENSITIVITY_WORDS = "this solution and its derivatives were integrated in float64, and the gradient of a float64 forward_sensitivity is not served yet: leave dtype to its default to differentiate it"
+#: of forward_sensitivity with dtype='float64' given float32 tensors (lane w1478: given float64 tensors its gradient is served,
+#: optimize/rules_sensitivity.mojo IN FLOAT64), and of float64 tensors given to one in float32
+comptime _FLOAT64_SENSITIVITY_WORDS = "this solution and its derivatives were integrated in float64 and answered to float32 tensors, whose gradients are float32 and would hold fewer digits than were asked for: give y0 (and args) as float64 tensors (Session.tensor(x, dtype='float64'), Session.to(x, 'float64')) for a float64 gradient, or leave dtype to its default to differentiate it"
+comptime _FLOAT64_SENSITIVITY_GIVEN_WORDS = "a tensor of float64 numbers was given to a forward_sensitivity in float32: say dtype='float64' for a float64 solution and its float64 gradient, or cast the tensor (Session.to(x, 'float32'))"
 
 
 struct IvpRules(RuleFamily):
@@ -75,10 +77,11 @@ struct IvpRules(RuleFamily):
         # (forward_sensitivity's binding depends on how many events reset the state, and its condition is solve_ivp's: lane S5a)
         if rule == SHOOTING_RULE:
             return 0
-        if rule == FN_RULE_SOLVE_IVP:
+        if rule == FN_RULE_SOLVE_IVP or rule == SENSITIVITY_RULE:
             # lane w1456: integrate.solve_ivp's rule serves a FLOAT64 call (a solve with dtype='float64' given float64 tensors:
             # optimize/rules_implicit_ivp.mojo `_float64_rule`, the continuous adjoint in float64), and says in words what
-            # of one it does not serve yet
+            # of one it does not serve yet. Lane w1478: integrate.forward_sensitivity's does too (optimize/rules_sensitivity.mojo
+            # IN FLOAT64); its word beside this one is what it was (RULE_T_SOLVER)
             return RULE_T_SOLVER | RULE_T_WIDE
         return RULE_T_VALUES | RULE_T_PAIRS if rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW else RULE_T_SOLVER
 
@@ -97,8 +100,11 @@ struct IvpRules(RuleFamily):
         if rule == STEPPERS_FLOW:
             return steppers_rule(call, r)
         if rule == SENSITIVITY_RULE:
-            if call.text("dtype", "") == "float64":  # lane w1467 (given float64 tensors, the engine has refused it before: `traits`)
-                _refuse_always(r, String(_FLOAT64_SENSITIVITY_WORDS))
+            # lane w1467, lane w1478: the call's word and its tensors' must be one: a float64 call (`RuleCall.wide`: its answer
+            # is a float64 tensor) has the rule in float64; float32 tensors given to a float64 solution, and float64 ones to
+            # a float32 one, are refused in words
+            if (call.text("dtype", "") == "float64") != call.wide:
+                _refuse_always(r, String(_FLOAT64_SENSITIVITY_GIVEN_WORDS) if call.wide else String(_FLOAT64_SENSITIVITY_WORDS))
                 return True
             return sensitivity_rule(call, r, extent)
         return fn_implicit_solver_rule(rule, call, r, arguments, extent)

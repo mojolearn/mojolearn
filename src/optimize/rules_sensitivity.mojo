@@ -21,6 +21,15 @@ sweeps a caller's: the second derivative across a reset is the first one of that
 read off the kept rows, and dy_resets = S+ + f(t, y+, q) dt/dp, S+ off them and dt/dp from E. event_times have one. With reset_steps (lane S14a) the last row of the joined reset takes the sweep's end through the projection at t0,
 read at z(t0) = [y0 | S(t0)] (rules_hybrid_ivp.mojo AT EVERY STEP); not with wrt='t0', whose S(t0) is an answer of f itself.
 
+IN FLOAT64 (lane w1478, 2027-01-02; lane w1467's hookup, its for_the_fable_lane.txt B). A call with dtype='float64' given float64 tensors answers float64 tensors
+(`RuleCall.wide`), and its rule is THIS TEXT in float64, ONE BODY OVER THE WORD at the level of the rule (optimize/rules_adjoint_ivp.mojo IN FLOAT64): the kit writes
+the programs in float64; the joined programs carry the numbers of fun, events and reset as they were written (optimize/sensitivity_program.mojo `_Joined`); the
+backward integration is integrate.solve_ivp with dtype='float64' over the joined equation's adjoint form; a program's Jacobian is asked in float64
+(optimize/rules_solvers.mojo `_jacobian_at`, its values by `_value_at`; the float32 statements stand in the other branch); the right-hand side at the answered
+times is sensitivity.evaluate's, which runs in the width of its rows; across resets the sweep is optimize/rules_hybrid_ivp.mojo's in float64, over the rows the
+call kept in its own word. Float32 tensors given to a float64 call, and float64 ones to a float32 call, are refused in words (optimize/rule_rows_ivp.mojo). The
+form for large states (`stiff_slopes_rule`) is float32's: a float64 call of it is refused in words that name what is missing.
+
 NOT SERVED: y and dy of a call without t_eval; t_span, which is read as it stands; without resets the events in t_eval. CARE: once per node, output and set of shapes.
 State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, RuleProgram, rule_mark
@@ -38,12 +47,16 @@ from optimize.rules_hybrid_ivp import (
     HybridLog, HybridMaps, HybridPoints, HybridPrograms, hybrid_event_moved, hybrid_guarded, hybrid_maps, hybrid_mine, hybrid_more, hybrid_shares,
     hybrid_started, hybrid_sweep,
 )
+from optimize.rules_adjoint_ivp import _TOUCH_WORDS_WIDE, _value_at  # lane w1478: the float64 forms
 from optimize.rules_solvers import FN_RULE_SENSITIVITY, _Asks, _answers, _ask_jacobian, _asks, _made, _output_named
+from optimize.rules_solvers import _asks_float64, _jacobian_at, _refuse_always  # lane w1478
 from optimize.rules_stiff_ivp import stiff_slopes_rule
 from optimize.sensitivity_program import event_record, event_slopes_record, event_values, sensitivity_record
 from usermodel.lower import UmRecord
 
 comptime SENSITIVITY_RULE = FN_RULE_SENSITIVITY
+#: lane w1478: a float64 call of the form for large states (module note IN FLOAT64)
+comptime _FLOAT64_LARGE_WORDS = "this solution and its derivatives were integrated in float64, and the gradient of the form for one large state (linear, jac_sparsity, linear_solver, preconditioner) is computed by integrate.solve_ivp_vjp, whose backward integration is float32: leave dtype to its default to differentiate this form, or leave those arguments out for a float64 gradient"
 
 
 def sensitivity_rule(call: RuleCall, mut r: RuleBuild, extent: Int) raises -> Bool:
@@ -54,6 +67,9 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild, extent: Int) raises -> Bo
         return False
     if not (rule_absent(doc, root, "linear") and rule_absent(doc, root, "jac_sparsity") and rule_absent(doc, root, "linear_solver")
             and rule_absent(doc, root, "preconditioner")):
+        if call.wide:  # lane w1478 (module note IN FLOAT64): never float32 digits for a float64 call
+            _refuse_always(r, String(_FLOAT64_LARGE_WORDS))
+            return True
         return stiff_slopes_rule(call, r, doc, root)  # lanes S11, S11a: large states have no joined program, whose adjoint this is
     var program = rule_program_of(doc, root, String("fun"))
     var start_at = call.array("y0")
@@ -64,6 +80,10 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild, extent: Int) raises -> Bo
     var options = String("")
     if program.byte_length() == 0 or start_at < 0 or span_at < 0 or not _plain_options(doc, root, method, options):
         return False
+    if call.wide:
+        # lane w1478: A FLOAT64 CALL (module note IN FLOAT64): every backward integration below (this function's, `_events`' and the
+        # sweep's across resets) is the forward's own method in float64
+        options += ", \"dtype\": \"float64\""
     var of_times = r.wants(times_at)
     if r.wants(span_at):
         return False
@@ -114,9 +134,11 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild, extent: Int) raises -> Bo
     var members = _backward_members(_made(_augmented_form(k, carried, True), joined), method, options, k)
     ref p = r.backward
     var rest = wide - n
-    var times = p.line(times_kept)
-    var t_first = p.narrow(p.line(span_kept), 0, 0, 1)
-    var theta = p.line(args_kept) if k > 0 else -1
+    # (lane w1478: `widened` is the value itself in a float32 program; in a float64 one a time or an argument given as a float32 tensor
+    # goes to the backward integration as the float64 of each number, exact: as optimize/rules_adjoint_ivp.mojo `ivp_adjoint_rule`)
+    var times = p.widened(p.line(times_kept))
+    var t_first = p.widened(p.narrow(p.line(span_kept), 0, 0, 1))
+    var theta = p.widened(p.line(args_kept)) if k > 0 else -1
     var y_at = _output_named(verify_c_function_find(String("integrate.solve_ivp")), String("y"))
     # every state's numbers in a row of their own: the answers and the gradient lie state by state
     var each_y = p.reshape(own if call.output == 1 else beside, [count, n, points])
@@ -188,8 +210,13 @@ def _start_moved(mut p: RuleProgram, program: String, t_first: Int, y0: Int, the
     """With wrt='t0' S starts at -f(t0, y0, args), which moves with y0 and args: of the adjoint `a` at t0 of z = [y | S], (1 + n + k,) numbers,
     a_S' df / d(t, y, args) there, what the gradients in y0 and args lose."""
     var asks = _asks()
-    var asked = _ask_jacobian(p, _made(String(""), program), _point(p, t_first, y0, theta), -1)
-    var jac = p.output(asked, asks.jac, [n, 1 + n + k])
+    var jac = -1
+    if p.wide:  # lane w1478: f's Jacobian in float64 (audit w1467a: the float32 branch stays these two statements, which read no values)
+        _asks_float64(asks)
+        _ = _jacobian_at(p, _made(String(""), program), _point(p, t_first, y0, theta), asks, n, jac)
+    else:
+        var asked = _ask_jacobian(p, _made(String(""), program), _point(p, t_first, y0, theta), -1)
+        jac = p.output(asked, asks.jac, [n, 1 + n + k])
     var of_slopes = p.reshape(p.narrow(a, 0, n, n), [1, n])
     return p.line(p.matmul(of_slopes, jac))
 
@@ -237,6 +264,8 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
     r.failed = String(_STOPPED_WORDS)
     var where = String("mojolearn.") + call.name
     var asks = _asks()
+    if call.wide:
+        _asks_float64(asks)  # (lane w1478: one lookup, once per binding of a float64 call's rule)
     var plain = _made(String(""), program)
     var asking = _made(String(""), events_program)
     var joined = program_words(sensitivity_record(program_loaded(program), n, k, of_y0, of_numbers, where, of_t0))
@@ -247,8 +276,8 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
     var members = _backward_members(_made(_augmented_form(k, carried, True), joined), method, options, k)
     var y_at = _output_named(verify_c_function_find(String("integrate.solve_ivp")), String("y"))
     ref p = r.backward
-    var t_first = p.narrow(p.line(span_kept), 0, 0, 1)
-    var theta = p.line(args_kept) if k > 0 else -1
+    var t_first = p.widened(p.narrow(p.line(span_kept), 0, 0, 1))  # (lane w1478: itself in a float32 program)
+    var theta = p.widened(p.line(args_kept)) if k > 0 else -1
     var grad = p.reshape(g, [hits, call.out_shape.count() // hits])
     var dt_rows = p.reshape(dt_kept, [hits, columns])
     var dy_rows = p.reshape(dy_kept, [hits, n, columns])
@@ -276,16 +305,21 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
         else:
             var first = e * each + (0 if which == times_moved else columns)
             var weights = p.pad(given, 1, first, ne * each - first - p.dim(given, 1))
-            var asked = _ask_jacobian(p, moved_of, _point(p, t_here, z, theta), -1)
-            var pulled = p.matmul(weights, p.output(asked, asks.jac, [ne * each, 1 + wide + k]))
+            var moved_jac = -1
+            if p.wide:  # lane w1478: E's Jacobian in float64
+                _ = _jacobian_at(p, moved_of, _point(p, t_here, z, theta), asks, ne * each, moved_jac)
+            else:
+                var asked = _ask_jacobian(p, moved_of, _point(p, t_here, z, theta), -1)
+                moved_jac = p.output(asked, asks.jac, [ne * each, 1 + wide + k])
+            var pulled = p.matmul(weights, moved_jac)
             by_time = p.narrow(pulled, 1, 0, 1)
             by_state = p.narrow(pulled, 1, 1, wide)
             if k > 0:
                 by_theta = p.narrow(pulled, 1, 1 + wide, k)
         var rate = -1
         if by_state >= 0:
-            var asked = _ask_jacobian(p, rate_of, _point(p, t_here, z, theta), -1)
-            rate = p.reshape(p.output(asked, asks.fun, [wide]), [wide, 1])
+            # (lane w1478: `_value_at`, whose float32 branch is the two statements that stood here)
+            rate = p.reshape(_value_at(p, rate_of, asks, _point(p, t_here, z, theta), wide), [wide, 1])
         var share = -1
         # (the event reads y alone of z)
         var of_z = p.fit(p.narrow(row, 1, 0, 1 + n), 1, 1 + wide)
@@ -320,7 +354,7 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
     var guard_states = node if which == states_of else c.output(node, states_of + part, [hits, n])
     var guard_theta = c.line(args_at) if k > 0 else -1
     var flag = _hits_touch(c, asking, plain, asks, guard_times, guard_states, guard_theta, n, k, ne, e, hits)
-    r.refuse_if(flag, String(_TOUCH_WORDS))
+    r.refuse_if(flag, String(_TOUCH_WORDS_WIDE) if call.wide else String(_TOUCH_WORDS))
     return True
 
 
@@ -370,7 +404,15 @@ def _moved_given(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log:
         var given = p.narrow(g, 0, m, 1)
         if log.pads:
             given = p.pick(has, given, p.number(given, Float32(0)))
-        var asked = _ask_jacobian(p, moved_of, _point(p, t_here, z, theta), -1) if found else -1
+        # lane w1478: in a float64 program ONE question answers E's values and its Jacobian in float64 (`_jacobian_at`); a float32
+        # program asks as it did and reads each of the two where it read it (below)
+        var asked = -1
+        var moved_values = -1  # E's values, (total,)
+        var moved_jac = -1     # E's Jacobian, (total, 1 + wide + k)
+        if found and p.wide:
+            moved_values = _jacobian_at(p, moved_of, _point(p, t_here, z, theta), asks, total, moved_jac)
+        elif found:
+            asked = _ask_jacobian(p, moved_of, _point(p, t_here, z, theta), -1)
         var weights = -1  # on E's answers, (1, total)
         var to_time = -1
         var to_theta = -1
@@ -380,11 +422,26 @@ def _moved_given(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log:
                 var z_after = p.matmul(row, p.narrow(log.rows, 1, RESET_LOG_HEAD + wide, wide))
                 if log.pads:
                     z_after = p.pick(has, z_after, p.narrow(stand_in, 1, 1, wide))
-                var slope = _ask_jacobian(p, plain, _point(p, t_here, p.reshape(p.narrow(z_after, 1, 0, n), [n]), theta), -1)
-                var rate = p.reshape(p.output(slope, asks.fun, [n]), [n, 1])
-                var moves = p.reshape(p.narrow(p.output(asked, asks.fun, [total]), 0, e * each, columns), [columns, 1])  # dt/dp
+                # (lane w1478: f behind the reset, its values and its Jacobian: one float64 question, or the float32 one and its two
+                # outputs, each read where it was read)
+                var behind_point = _point(p, t_here, p.reshape(p.narrow(z_after, 1, 0, n), [n]), theta)
+                var slope = -1
+                var rate_values = -1
+                var slope_jac = -1
+                if p.wide:
+                    rate_values = _jacobian_at(p, plain, behind_point, asks, n, slope_jac)
+                else:
+                    slope = _ask_jacobian(p, plain, behind_point, -1)
+                    rate_values = p.output(slope, asks.fun, [n])
+                var rate = p.reshape(rate_values, [n, 1])
+                if not p.wide:
+                    moved_values = p.output(asked, asks.fun, [total])
+                var moves = p.reshape(p.narrow(moved_values, 0, e * each, columns), [columns, 1])  # dt/dp
                 var w = p.reshape(given, [n, columns])
-                var pulled = p.matmul(p.transpose(p.matmul(w, moves)), p.output(slope, asks.jac, [n, 1 + n + k]))
+                var turned = p.transpose(p.matmul(w, moves))
+                if not p.wide:
+                    slope_jac = p.output(slope, asks.jac, [n, 1 + n + k])
+                var pulled = p.matmul(turned, slope_jac)
                 to_time = p.narrow(pulled, 1, 0, 1)
                 behind = p.add(behind, p.fit(p.narrow(pulled, 1, 1, n), 1, wide))
                 if k > 0:
@@ -397,7 +454,9 @@ def _moved_given(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log:
         elif not of_time:
             befores.append(p.pad(given, 1, n, 0))  # S-
         if weights >= 0:
-            var pulled = p.matmul(weights, p.output(asked, asks.jac, [total, 1 + wide + k]))
+            if not p.wide:
+                moved_jac = p.output(asked, asks.jac, [total, 1 + wide + k])
+            var pulled = p.matmul(weights, moved_jac)
             to_time = hybrid_more(p, to_time, p.narrow(pulled, 1, 0, 1))
             befores.append(p.narrow(pulled, 1, 1, wide))
             if k > 0:
@@ -469,6 +528,8 @@ def _across_resets(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, pr
     # the joined equation, its events and its reset
     var where = String("mojolearn.") + call.name
     var asks = _asks()
+    if call.wide:
+        _asks_float64(asks)  # (lane w1478: one lookup, once per binding of a float64 call's rule; `options` holds the dtype already)
     var f = program_loaded(program)
     var g_of = UmRecord(List[Int64](), List[Float32](), List[Float32](), ProgramLiterals(), String(""))
     var gates = 0
@@ -525,8 +586,8 @@ def _across_resets(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, pr
         if of_numbers:
             parts.append(p.full([n, k], Float32(0)))
         rates_start = p.reshape(p.join(parts, 1) if len(parts) > 1 else parts[0], [n * columns])
-    var t_first = p.narrow(p.line(span_kept), 0, 0, 1)
-    var theta = p.line(args_kept) if k > 0 else -1
+    var t_first = p.widened(p.narrow(p.line(span_kept), 0, 0, 1))  # (lane w1478: itself in a float32 program)
+    var theta = p.widened(p.line(args_kept)) if k > 0 else -1
     var logs = p.reshape(log_kept, [count, extent, log_wide])
     var rest = wide - n
     var mine_size = n if of_y else rest
@@ -562,7 +623,7 @@ def _across_resets(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, pr
             var seed = p.reshape(mine, [mine_size, points])
             var none = p.full([wide - mine_size, points], Float32(0))
             answered.count = points
-            answered.times = p.reshape(p.narrow(p.line(times_kept), 0, 0, points), [points, 1])
+            answered.times = p.widened(p.reshape(p.narrow(p.line(times_kept), 0, 0, points), [points, 1]))
             # (typed lists: a list literal inside a conditional expression is an Array, which `join` does not take)
             var state_parts: List[Int] = [one, two]
             var seed_parts: List[Int] = [seed, none]

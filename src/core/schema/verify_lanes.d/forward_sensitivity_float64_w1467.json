@@ -77,6 +77,6 @@
              {"method": "reshape", "values": [{"key": "input", "ref": "$states"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$end"},
              {"method": "add", "values": [{"key": "input", "ref": "$weight"}, {"key": "other", "ref": "$end"}], "as": "$both"},
              {"method": "sum", "values": [{"key": "input", "ref": "$both"}], "as": "$loss"},
-             {"method": "backward", "refusal": "the gradient of a float64 forward_sensitivity is not served yet", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "backward", "refusal": "answered to float32 tensors, whose gradients are float32 and would hold fewer digits than were asked for: give y0 (and args) as float64 tensors", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "numpy", "values": [{"key": "h", "ref": "$both"}], "digest": true}]}
  ]}
