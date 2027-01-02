@@ -102,6 +102,8 @@ one-unit rebuild leaves a directory that is checked as a whole.
 #      (--flags replaces the column's flags, so the column's own are passed with -O0 added; the known -O0-only Mojo
 #      failures in AGENTS.md count as checked only with exactly that first error). Read each failed unit's first
 #      error from the `capi_split:   <file>:<line>` lines or its log, build/capi_split/o0-check/logs/<unit>.log.
+#      tools/ops/o0_check.sh <unit> ... is this step, one unit at a time, with its verdict from
+#      tools/ops/compile_round_summary.py: each unit's exit status and library, never a count of error lines.
 #   3. green on the laptop: the box's `tools/cpu_central.sh check <sha> compile` (the optimized library units only,
 #      tools/ops/cpu_box_checks_job.sh THE STAGE ORDER), then the tiers. The GPU targets' code is compiled first there.
 import argparse
@@ -138,6 +140,7 @@ import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: the form of 
 import host_math  # noqa: E402  (identical host code: libm imports renamed to the owned host math, then audited)
 import compile_sched  # noqa: E402  (the compiles' start order, admission turn, timing wrapper and log lines: THE ORDER)
 import built_bytes  # noqa: E402  (each built library's digest for the evidence rows: THE BUILT BYTES)
+import compile_outcome  # noqa: E402  (whether a compile succeeded and what it was when not: its exit status AND its file)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -1079,7 +1082,9 @@ def read_peaks(path):
     if path and Path(path).is_file():
         for line in Path(path).read_text().splitlines()[1:]:
             cols = line.split("\t")
-            if len(cols) >= 3 and cols[2] not in ("", "-1"):
+            # (lane w1462: an ended compile whose peak nothing read is written -1.00, which the words "", "-1" let
+            # through: the unit was then planned at -1 GiB, always admitted, and its estimate never used)
+            if len(cols) >= 3 and compile_outcome.number(cols[2]) > 0:
                 out[cols[0]] = float(cols[2])
     return out
 
@@ -1375,12 +1380,18 @@ def compile_one(tree, name, root, out, flags, jobs, log, slot, pixi):
         shell = ["pixi", "run", "--manifest-path", str(REPO / "pixi.toml")] + shell
     if slot:
         shell = ["bash", str(REPO / "tools" / "compile_slot.sh")] + shell
+    # THE EXIT STATUS IS 0 ONLY WHEN IT COMPILED (lane w1462; compile_outcome.py THE RULE): what an earlier build left at
+    # `out` is removed first, and an exit 0 with no new library there is not 0. `used["outcome"]` says what it was. A
+    # compile that was ended has for its peak what the memory watcher saw it hold (a lower bound, as any failed unit's)
     started = time.time()
+    compile_outcome.clear_artifact(out)
     with open(log, "wb") as sink:
         rc = subprocess.run(shell, stdout=sink, stderr=subprocess.STDOUT, cwd=str(REPO)).returncode
     seconds = int(time.time() - started)
-    used = compile_sched.usage(Path(log).read_text(errors="replace"))
-    return rc, seconds, used["peak_gib"], used
+    text = Path(log).read_text(errors="replace")
+    used = compile_sched.usage(text)
+    used["outcome"] = outcome = compile_outcome.judge(rc, out, started, text)
+    return outcome["rc"], seconds, max(used["peak_gib"], outcome["seen_gib"]), used
 
 
 def build(m, args):
@@ -1465,6 +1476,8 @@ def build(m, args):
                          "measured" if peaks else "estimated", out_dir), flush=True)
         print("capi_split: order (%s): %s" % (how, " ".join(sequence)), flush=True)
         results = {}
+        outcomes = {}  # unit (or "front") -> its record (compile_outcome.settle): whether it compiled, and what it was
+        front_name = "libmojolearn_core" + suffix
         # unit (or "front") -> THE DEVICE PROGRAM of its pinned PTX (tools/ops/ptx_contract.py program_digest), read in
         # its worker between the `.rn` pin and the native cubin stage; an NVIDIA `identical` build only
         programs = {}
@@ -1518,8 +1531,11 @@ def build(m, args):
                 hm_py = sys.executable  # the switch off: the audit alone, which needs no LIEF
         lock = threading.Condition()
 
+        def library_of(name):
+            return out_dir / (("libmojolearn_core" if name == "front" else "libmojolearn_unit_" + name) + suffix)
+
         def run(name, root):
-            out = out_dir / (("libmojolearn_core" if name == "front" else "libmojolearn_unit_" + name) + suffix)
+            out = library_of(name)
             with lock:
                 # this unit's turn (`compile_sched.Turn`: the first waiting unit of THE ORDER that fits; it asks the
                 # gate only about larger units ahead), then the memory admission (`MemoryGate`), both under the lock
@@ -1645,12 +1661,40 @@ def build(m, args):
                     results[name] = (out, rc, secs, peak)
             if rc == 0 and reuse is not None:
                 reuse.finished(name, out, digest_paths)
+            outcomes[name] = compile_outcome.settle(out_dir, front_name, name, used["outcome"], out, rc, secs, peak)
+            say_unit(name, out)
+
+        def say_unit(name, out):
+            rc, secs, peak = results[name][1:]
+            used = dict(account.get(name, {}), kind=outcomes[name]["kind"])
             print("capi_split: %-14s rc=%d %5ds peak=%s GiB (est %.1f)%s" % (
                 name, rc, secs, "%.1f" % peak if peak >= 0 else "?", need[name],
-                compile_sched.unit_text(account.get(name), account.get(name, {}).get("wait_s"),
+                compile_sched.unit_text(used, used.get("wait_s"),
                                         out.stat().st_size if rc == 0 and out.is_file() else -1)), flush=True)
 
-        threads = [threading.Thread(target=run, args=r) for r in roots]
+        def run_to_an_outcome(name, root):
+            # a worker that stops with an error of its own (a full disk, a tool that raised) leaves a unit that did not
+            # compile (lane w1462: before, its thread ended, the unit was in no result, and a whole build that lacked it,
+            # or held a library whose audits had not all run, could still end PASS)
+            try:
+                run(name, root)
+            except Exception as exc:  # noqa: BLE001  (whatever it is, the unit did not pass)
+                failed = compile_outcome.worker_failed(exc)
+                _out, _rc, secs, peak = results.get(name, (None, None, 0, -1.0))
+                results[name] = (library_of(name), failed["rc"], secs, peak)
+                outcomes[name] = dict(failed, seconds=secs, peak_gib=peak)
+                try:
+                    outcomes[name] = compile_outcome.settle(out_dir, front_name, name, failed, library_of(name),
+                                                            failed["rc"], secs, peak)
+                except OSError:
+                    pass  # (its record still says that it has not finished: compile_outcome.begin)
+                say_unit(name, library_of(name))
+
+        # every unit is recorded as not finished before the first compile, so a build that is itself ended leaves no
+        # unit that looks compiled; the libraries taken by key are recorded as such
+        compile_outcome.begin(out_dir, front_name, [n for n, _ in roots], whole=not args.units,
+                              reused={n: library_of(n).name for n in reuse.hits} if reuse is not None else None)
+        threads = [threading.Thread(target=run_to_an_outcome, args=r) for r in roots]
         compiling = time.time()  # every unit is queued now: a unit's wait is also its start within the compiles
         for t in threads:
             t.start()
@@ -1667,23 +1711,23 @@ def build(m, args):
                 stage_lock.unlink(missing_ok=True)
     # the record and the checks (serial: one nm per library)
     status = 0
-    front_name = "libmojolearn_core" + suffix
     # a build of chosen units into an existing out directory keeps the other units' rows of its peaks.tsv (their
-    # measured peaks plan the next build); a whole build writes the table afresh
-    kept_peaks = []
+    # measured peaks plan the next build); a whole build writes the table afresh. Each row names what the compile was
+    old_header, kept_peaks = "", []
     if args.units and (out_dir / "peaks.tsv").is_file():
-        kept_peaks = kept_peak_lines((out_dir / "peaks.tsv").read_text(), results)
-    with open(out_dir / "peaks.tsv", "w") as table:
-        table.write("unit\tseconds\tpeak_gib\test_gib\trc\n")
-        for line in kept_peaks:
-            table.write(line + "\n")
-        for name, (out, rc, secs, peak) in sorted(results.items()):
-            table.write("%s\t%d\t%.2f\t%.1f\t%d\n" % (name, secs, peak, need[name], rc))
-            if rc != 0:
-                print("capi_split: %s did not compile: %s" % (name, out_dir / "logs" / (name + ".log")))
-                for words in compile_error_lines(out_dir / "logs" / (name + ".log")):
-                    print("capi_split:   %s" % words)
-                status = 1
+        old_peaks = (out_dir / "peaks.tsv").read_text()
+        old_header, kept_peaks = old_peaks.partition("\n")[0], kept_peak_lines(old_peaks, results)
+    (out_dir / "peaks.tsv").write_text(compile_outcome.peaks_text(
+        [(name, secs, peak, need[name], rc, outcomes[name]["kind"])
+         for name, (_out, rc, secs, peak) in sorted(results.items())], old_header, kept_peaks))
+    for name, (_out, rc, _secs, _peak) in sorted(results.items()):
+        if rc != 0:
+            kind, log = outcomes[name]["kind"], out_dir / "logs" / (name + ".log")
+            print("capi_split: %s did not compile: %s" % (name, log))
+            print("capi_split:   %s: %s" % (kind, outcomes[name]["why"]))
+            for words in compile_error_lines(log) if kind in ("errors", "unknown") else ():
+                print("capi_split:   %s" % words)
+            status = 1
     # THE ORDER of the next build of this target: the compiler's own seconds of this build's good compiles, keyed by
     # target, mode and unit with the toolchain (compile_sched.record: compile_history.tsv here and in the file
     # MOJOLEARN_COMPILE_HISTORY names; it fails soft and changes nothing that is compiled)
@@ -1707,13 +1751,13 @@ def build(m, args):
         status = 1
         whole_ok = False
     manifest = out_dir / "units.json"
-    old_rows, old_fronts = [], {}
+    old_rows, old_fronts, old_failed = [], {}, {}
     if manifest.is_file():
         try:
             doc = json.loads(manifest.read_text())
-            old_rows, old_fronts = doc.get("units", []), doc.get("fronts", {})
+            old_rows, old_fronts, old_failed = doc.get("units", []), doc.get("fronts", {}), doc.get("failed", {})
         except ValueError:
-            old_rows, old_fronts = [], {}
+            old_rows, old_fronts, old_failed = [], {}, {}
     front = results.get("front")
     front_built = bool(front and front[1] == 0)
     # a library that compiled but links Python fails (its row and the front's sha256 are not written below: only a
@@ -1839,11 +1883,15 @@ def build(m, args):
         fronts[front_name] = {k: v for k, v in fronts[front_name].items()
                               if k not in ("sha256", "code_sha256", "program")}
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
-    manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
-                        % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
+    # ("failed": the units that did not compile, by front, each with its kind; no such key when there are none)
+    manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, %s"units": [\n%s\n]}\n'
+                        % (json.dumps(fronts, sort_keys=True),
+                           compile_outcome.failed_text(old_failed, front_name, results, not args.units, outcomes),
+                           ",\n".join(" " + x for x in sorted(lines))))
     if reuse is not None:
         reuse.record()   # unit_keys.tsv beside units.json: what the next build may take from this directory
-        print("capi_split: " + reuse.summary())
+        print("capi_split: " + reuse.summary([n for n, o in outcomes.items() if o["rc"] != 0]))
+    print("capi_split: " + compile_outcome.counts_text(outcomes, len(reuse.hits) if reuse is not None else 0))
     # the build's own line (compile_sched.wall_text; tools/ops/compile_board.py reads it): the wall and its parts, the
     # sum of the libraries' seconds and the compiler's user+system seconds (-1 when no unit's account was read)
     cpu = [a["user_s"] + a["sys_s"] for a in account.values() if a.get("user_s", -1.0) >= 0]

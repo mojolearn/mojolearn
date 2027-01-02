@@ -536,9 +536,11 @@ class Reuse:
                 lines[name], files[name], inputs[name] = old[name], old_files.get(name, {}), old_inputs.get(name, {})
         write_record(self.out, lines, files, inputs)
 
-    def summary(self) -> str:
-        """The round's one line: what was compiled here, what was taken, of how many."""
-        built = [n for n in self.asked if n not in self.hits]
-        return "REUSE built=%d reused=%d of %d (built: %s; reused: %s; from %s)" % (
+    def summary(self, failed=()) -> str:
+        """The round's one line: what was compiled here, what was taken, of how many; the units of `failed` (they did not
+        compile, were ended or refused) are never counted as built and are named."""
+        failed = sorted(set(failed) & set(self.asked) - set(self.hits))
+        built = [n for n in self.asked if n not in self.hits and n not in failed]
+        return "REUSE built=%d reused=%d of %d (built: %s; reused: %s; %sfrom %s)" % (
             len(built), len(self.hits), len(self.asked), ",".join(sorted(built)) or "none",
-            ",".join(sorted(self.hits)) or "none", self.source)
+            ",".join(sorted(self.hits)) or "none", "NOT COMPILED: %s; " % ",".join(failed) if failed else "", self.source)

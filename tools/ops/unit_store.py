@@ -143,6 +143,7 @@ for _p in (str(HERE), str(HERE.parent)):
 import capi_split  # noqa: E402  (the stage, the unit map, the seams, the library file names: one source)
 import bincache  # noqa: E402  (key_of, the archive format and its check, presigned GET/PUT, the inbox slots)
 import compile_sched  # noqa: E402  (fold_failed_peaks: a failed compile's peak; in no key, as this file is not)
+import compile_outcome  # noqa: E402  (units.json's "failed": the units that did not compile)
 
 #: (v2, 2026-12-28: ONE KEY, ANY CHECKOUT, ANY COMMENT)
 SCHEMA = "mojolearn.unit-store.v2"
@@ -573,12 +574,18 @@ def read_units(out_dir: Path) -> tuple[list[dict], dict]:
 
 
 def write_units(out_dir: Path, rows: list[dict], fronts: dict) -> None:
-    """units.json in capi_split.py build's own form (one row a line, sorted), through a temporary name."""
+    """units.json in capi_split.py build's own form (one row a line, sorted), through a temporary name. The units the last
+    build recorded as not compiled ("failed", tools/ops/compile_outcome.py) stay until a row of them is written."""
     lines = sorted(json.dumps(r, sort_keys=True) for r in rows)
     path = Path(out_dir) / capi_split.UNITS_MANIFEST
+    try:
+        failed = json.loads(path.read_text()).get("failed")
+    except (OSError, ValueError, AttributeError):
+        failed = None
     tmp = path.with_name(".%s.%d.part" % (path.name, os.getpid()))
-    tmp.write_text('{"schema": "%s", "fronts": %s, "units": [\n%s\n]}\n'
-                   % (UNITS_SCHEMA, json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in lines)))
+    tmp.write_text('{"schema": "%s", "fronts": %s, %s"units": [\n%s\n]}\n'
+                   % (UNITS_SCHEMA, json.dumps(fronts, sort_keys=True),
+                      compile_outcome.still_failed(failed, rows, fronts), ",\n".join(" " + x for x in lines)))
     os.replace(tmp, path)
 
 
