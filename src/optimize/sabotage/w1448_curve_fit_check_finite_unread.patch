@@ -1,0 +1,10 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -791,5 +791,5 @@
+     if m == 0:
+         raise Error("ValueError: `ydata` must not be empty!")
+-    var check = q[unsafe_offset=_I_CHECK_FINITE] != 0 if q[unsafe_offset=_I_CHECK_FINITE] >= 0 else q[unsafe_offset=_I_NAN_POLICY] == 0
++    var check = q[unsafe_offset=_I_NAN_POLICY] == 0  # SABOTAGE w1448-curve-fit-check-finite-unread (lane w1448): check_finite is not read
+     # lane w922: xdata and ydata that lie on the device are tested there and read there (`x_there`, `y_there`).
+     # Audit w1334: whether nan_policy has a NaN to act on is found where the data lies too (`_nan32`: of data on the
