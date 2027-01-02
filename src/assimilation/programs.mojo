@@ -1,15 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A CALLER'S PROGRAM AT EVERY MEMBER OF THE ENSEMBLES, one launch, in float64 (usermodel/eval.mojo), and the gradient given in its values back through
-it, another. The program takes the state, (n,), and, where it has a second input, args, (k,), which every member shares.
+"""A CALLER'S PROGRAM AT EVERY MEMBER OF THE ENSEMBLES, one launch, in float64 (the composed unit's: composed/points.mojo), and the gradient given in its
+values back through it, another (this unit's: usermodel/eval.mojo). The program takes the state, (n,), and, where it has a second input,
+args, (k,), which every member shares.
 
 A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY is replayed in a session of its own (optimize/asked_programs.mojo): mapped over the members, one replay a
 step, args shared; or, where the session refuses to map it, once a member. Its numbers are then float32.
 
 State: none. LIFETIMES: the session and its float32 words belong to the call, which closes them after the column's last wait (`close`)."""
 from autograd.program_literals import ProgramLiterals
-from assimilation.words import EC_LAY, EC_PULL, EC_TAKEN, EC_VALUE
+from assimilation.words import EC_LAY, EC_PULL, EC_TAKEN
+from composed.seam_points import seam_points
+from core.entry_table import EntryRef, entry_ref_unresolved
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.points_ask import POINTS_VALUES, PointsAsk
 from optimize.asked_programs import AskedRuns, LentWords
 from optimize.points_asked_plan import points_is_asked, points_place, points_plan
 from optimize.program_work import program_work
@@ -30,6 +34,7 @@ struct EnsembleProgram(Movable):
     var outputs: Int
     var slots: Int
     var work: Int
+    var entry: EntryRef  # of its launches (composed/seam_points.mojo), asked once a call
     var words: List[UInt64]
     # of a program that calls the library
     var asked: Bool
@@ -48,6 +53,7 @@ struct EnsembleProgram(Movable):
         self.outputs = 0
         self.slots = 0
         self.work = 0
+        self.entry = entry_ref_unresolved()
         self.words = List[UInt64]()
         self.asked = False
         self.path = String("")
@@ -80,6 +86,7 @@ struct EnsembleProgram(Movable):
         if self.asked:
             self.path = points_place(plan).path.copy()
         else:
+            self.entry = EntryRef(seam_points(), 0)
             self.words = um_widen_plan(plan, wide)
 
     def room(self, members: Int) -> Int:
@@ -130,7 +137,15 @@ struct EnsembleProgram(Movable):
         """The program at the members' states: from word x on, `each` members a filter, a filter's first `apart` words behind the one before. A row of
         values a member, to `to`."""
         if not self.asked:
-            c.run[EC_VALUE](members, self.slots, 0, self.work, QuadArgs(self.at, x, apart, each, self.n, args, self.count, to))
+            # (the composed unit's launch, composed/points.mojo: a member a unit, a filter's members behind the one's before)
+            var ask = PointsAsk(POINTS_VALUES, self.at, self.n + self.count, self.outputs, self.slots, self.work, members, x, to)
+            ask.step = self.n
+            ask.own = self.n
+            ask.group = each
+            ask.gap = apart
+            ask.args = args
+            ask.beside = self.count
+            c.evaluate(self.entry, ask)
             return
         self._laid[C](c, x, apart, each, args)
         var first = 2 * self.members * (self.n + self.count)

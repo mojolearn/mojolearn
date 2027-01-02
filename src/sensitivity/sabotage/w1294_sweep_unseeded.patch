@@ -1,8 +1,0 @@
-diff --git a/sensitivity/evaluate.mojo b/sensitivity/evaluate.mojo
---- a/sensitivity/evaluate.mojo
-+++ b/sensitivity/evaluate.mojo
-@@ -50,3 +50,3 @@
-     y[unsafe_offset=u] = values[unsafe_offset=e]
--    var bars = um_swept_back[DType.uint64](plan, ws, e)
-+    var bars = ws  # SABOTAGE w1294-sweep-unseeded
-     um_read_inputs[DType.uint64](plan, bars, slopes.unsafe_offset(u * d))

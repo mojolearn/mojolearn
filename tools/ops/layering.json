@@ -1126,6 +1126,7 @@
     {"module": "usermodel/stages.mojo", "reason": "which instructions of a large program one launch runs and how a long sum is cut, once a program on the host: scipy.ndimage's functions of a caller's function (optimize/program_over.mojo) and the linear operators (operators/steps.mojo) read it; imports only arith and words (lane w1188, 2026-12-30)"},
     {"module": "usermodel/tangent_element.mojo", "reason": "a hot inner kernel body: one element of a saved program's tangent, which the stiff integrations' Jacobian products (stiff/cells.mojo) and the branches of a large state (continuation/cells_large.mojo) run a thread an element; imports only arith, eval and words and the floor's core/width_words.mojo (lane S11, 2027-01-01)"},
     {"module": "usermodel/words.mojo", "reason": "the user-model program words; no imports (untangle-series-stats)"},
+    {"module": "usermodel/elementary.mojo", "reason": "the evaluator's comparison, choice, log1p, expm1, arctan, arcsin and tan with their derivatives, one element each: cells of the leaf usermodel/eval.mojo; imports only the floor and the leaves arith.mojo and words.mojo (lane w1474, 2027-01-02)"},
     {"module": "operators/words.mojo", "reason": "words: a linear operator as one array (its tree, its algebra, its one check), which sparse.linalg's solvers admit in a matrix' place; imports only the floor and usermodel/words.mojo (lane w1188, 2026-12-30)"},
     {"module": "operators/steps.mojo", "reason": "an operator's product as a list of launches and the one driver that runs them, once a product inside a solver's iteration (a seam there would be a call per iteration); imports only the floor, operators/words.mojo and usermodel leaves (lane w1188, 2026-12-30)"},
     {"module": "operators/cells.mojo", "reason": "a hot inner kernel body: one element of one step of an operator's product, both columns' (lane w1188, 2026-12-30); imports only checks/, operators/steps.mojo and usermodel leaves"},
@@ -1225,6 +1226,10 @@
    "leaves": [
    ],
    "note": "scipy.constants' functions (lane w1243, 2026-12-31): CODATA's table as text and three conversions. No family imports it; it imports the floor and, for the conversions' derivatives, the rule interface"},
+  {"family": "composed", "units": ["composed"], "dirs": ["composed"],
+   "leaves": [
+   ],
+   "note": "the one compiled evaluator of a stored program (lane w1474, 2027-01-02): the runner of the functions whose bodies are programs, and the launches of a caller's program at many points. A family reaches it through its two seams (composed/seam_composed.mojo, seam_points.mojo) and states what it asks in the floor's leaves core/composed_ask.mojo and core/points_ask.mojo, so none compiles the evaluator for it; it imports the floor and the leaves of usermodel/ (eval.mojo, elementary.mojo, lower.mojo, arith.mojo, words.mojo)"},
   {"family": "plots", "units": ["plots"], "dirs": ["plots"],
    "leaves": [
    ],

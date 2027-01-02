@@ -3,18 +3,18 @@
 """THE ONE EVALUATOR OF A STORED PROGRAM, a STACK UNIT of the split C library (lane w1474, 2027-01-02; core/split_unit.mojo;
 docs/plans/PROGRAMS_AS_DATA.md section 9, lane 0): the functions whose bodies are programs (composed/run.mojo) and the launches that evaluate a
 caller's saved program at many points and do nothing else (composed/points.mojo). It serves no member family and no function table: a function's
-entry, in its family's unit, asks it once a call through composed/seam_composed.mojo or composed/seam_points.mojo. It asks no unit. Exports
+entry, in its family's unit, asks it once a call through composed/seam_composed.mojo (the call itself) or composed/seam_points.mojo (the address of
+the launches' entry). It asks no unit. Exports
 `mjunit_composed_v1` only.
 
 This root imports the runs DIRECTLY (never the seam files, whose split forms call this unit)."""
-from composed.points import points_evaluate
+from composed.points import points_entry_v1
 from composed.run import composed_run
 from core.composed_ask import ComposedAsk
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
-from core.points_ask import PointsAsk
 from core.seam_ids_composed import SEAM_COMPOSED_POINTS, SEAM_COMPOSED_RUN
-from core.split_unit import SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello
+from core.split_unit import SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_code_of, split_int, split_not_here, split_unit_fail, split_unit_hello
 from core.split_unit_names import SPLIT_UNIT_COMPOSED
 
 
@@ -25,8 +25,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         composed_run[not MEMBER_ROUTE_COLUMN_HOST](ask)
         return
     if seam == SEAM_COMPOSED_POINTS:
-        ref ask = MutPointer[PointsAsk, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[]
-        points_evaluate[not MEMBER_ROUTE_COLUMN_HOST](ask)
+        # once a call of a family's function; its launches then call this function straight (core/points_ask.mojo)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = split_code_of(
+            points_entry_v1[not MEMBER_ROUTE_COLUMN_HOST])
         return
     raise split_not_here("composed", "seam " + String(seam))
 

@@ -24,10 +24,12 @@ from std.math import ceildiv
 from std.memory import unsafe_memcpy
 from core.d64_words import dfrom_f32, dto_f32
 from core.device_lent import answer_land, answer_words, lent_words
+from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.launch_words import launch_tid
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.points_ask import PointsAsk, points_launch
 from core.session_context import sequence_ctx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.quad_words import QuadArgs
@@ -92,6 +94,11 @@ trait WordColumn(Deinitable, Movable):
         sizes the host's tasks)."""
         ...
 
+    def evaluate(mut self, entry: EntryRef, ask: PointsAsk) raises:
+        """A program at many points, one launch of the composed unit (`entry`: composed/seam_points.mojo's, asked once a call; lane w1474). `ask`'s plan is a
+        place among the programs' plans, its arrays are places of the column's words, and the units' own words are the column's: `run`'s ranges."""
+        ...
+
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
         """`count` words from `at`; waits."""
         ...
@@ -108,6 +115,17 @@ trait WordColumn(Deinitable, Movable):
     def finish(mut self) raises:
         """Waits for everything asked."""
         ...
+
+
+def _placed(ask: PointsAsk, plans: Int, words: Int) -> PointsAsk:
+    """`ask` with its places among the column's plans and words as the addresses they have now."""
+    var made = ask
+    made.plan = plans + 8 * ask.plan
+    made.x = words + 8 * ask.x
+    made.args = words + 8 * ask.args
+    made.y = words + 8 * ask.y
+    made.slopes = words + 8 * ask.slopes
+    return made
 
 
 # ---------------------------------------------------------------- the device column
@@ -266,6 +284,14 @@ struct WordDevice[B: WordBody](WordColumn):
                 Int64(a.i9), Int64(a.i10), grid_dim=(word_grid(count), 1, 1), block_dim=(WORD_TPB, 1, 1))
             first += count
 
+    def evaluate(mut self, entry: EntryRef, ask: PointsAsk) raises:
+        var held = _placed(ask, Int(self.plans.unsafe_ptr()), Int(self.words.unsafe_ptr()))
+        var own = held.unit_words()
+        held.room = opt_range(2 * own, held.units()) * own
+        self.room(held.room, 0)
+        held.words = Int(self.scratch.unsafe_ptr())
+        points_launch(entry, held)
+
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
         var values = List[UInt64](length=max(count, 1), fill=UInt64(0))
         if count > 0:
@@ -400,6 +426,14 @@ struct WordHost[B: WordBody](WordColumn):
                                         IntegerP(unsafe_from_address=integers), TableP(unsafe_from_address=table), own, own_singles)
 
         host_parallelize(task, tasks)
+
+    def evaluate(mut self, entry: EntryRef, ask: PointsAsk) raises:
+        var held = _placed(ask, Int(self.plans.unsafe_ptr()), Int(self.words.unsafe_ptr()))
+        held.tasks = max(host_predict_task_count_work(held.units(), held.units() * max(held.work, 1)), 1)
+        if len(self.scratch) < held.tasks * held.unit_words():
+            self.scratch.resize(held.tasks * held.unit_words(), UInt64(0))
+        held.words = Int(self.scratch.unsafe_ptr())
+        points_launch(entry, held)
 
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
         var values = List[UInt64](capacity=max(count, 1))

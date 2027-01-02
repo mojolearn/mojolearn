@@ -1,0 +1,8 @@
+diff --git a/composed/points.mojo b/composed/points.mojo
+--- a/composed/points.mojo
++++ b/composed/points.mojo
+@@ -82,3 +82,3 @@
+     var along = ws.unsafe_offset(2 * slots)
+-    um_jacobian_column[_W](plan, ws, ws.unsafe_offset(slots), k, along)
++    um_jacobian_column[_W](plan, ws, ws.unsafe_offset(slots), 0, along)  # SABOTAGE S1-column-held
+     for e in range(m):  # the program's values
