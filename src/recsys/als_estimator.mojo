@@ -18,7 +18,8 @@ CARE: the matrix is read where it lies or goes up once; the first rows go up onc
 State: none."""
 from cde.column import CdeArgs, CdeColumn, CdeHost, Words
 from cde.column_device import CdeDevice
-from cde.run import copy_words, fold_rows
+from cde.row_sums import fold_rows
+from cde.run import copy_words
 from core.device_write import DEVICE_ARRAY_BIT
 from core.entry_table import entry_ref_call
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
