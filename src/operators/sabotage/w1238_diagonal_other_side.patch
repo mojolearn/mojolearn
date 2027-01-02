@@ -1,8 +1,8 @@
 --- a/operators/cells.mojo
 +++ b/operators/cells.mojo
-@@ -73,4 +73,4 @@
+@@ -84,4 +84,4 @@
              comptime if KIND == ST_BANDED:
 -                var c = r + offset
 +                var c = r - offset  # SABOTAGE w1238-diagonal-other-side
                  if c >= 0 and c < many:
-                     acc = ftz(identical_mul_add(ftz(values.unsafe_load(j * first + c)), ftz(s.unsafe_load(c)), acc))
+                     acc = spmv_term[W](_flushed[W](values.unsafe_load(j * first + c)), _flushed[W](s.unsafe_load(c)), acc)

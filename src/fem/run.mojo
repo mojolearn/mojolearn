@@ -44,7 +44,7 @@ from fem.words import (
     FE_CHILD_FACET, FE_DOFMAP, FE_EDGE_KEY, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP, FE_GIVEN_FACET_KEY,
     FE_HITS,
     FE_ALL_USED, FE_MARK_DOFS, FE_MARK_USED, FE_NARROW, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX,
-    FE_PLACES, FE_PROGRAM_PLACE, FE_QPOINTS, FE_RANK, FE_RUN, FE_SINGLE, FE_SPREAD, FE_TAKE_DOFS, FE_TAKE_FACET, FE_TPB, FE_WIDE_SUM,
+    FE_ONES, FE_PLACES, FE_PROGRAM_PLACE, FE_QPOINTS, FE_RANK, FE_RUN, FE_SINGLE, FE_SPREAD, FE_TAKE_DOFS, FE_TAKE_FACET, FE_TPB, FE_WIDE_SUM,
     FE_WIDE, FE_ZERO_INTS, FE_ZERO_WORDS, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BAD, FQ_BS, FQ_CBAR, FQ_CELLS, FQ_CELLS_N, FQ_COEF,
     FQ_COEF_COMPS, FQ_COEF_MODE, FQ_COLS, FQ_D, FQ_DEGREE, FQ_DOFMAP, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX,
     FQ_ERANK, FQ_EUNIQUE, FQ_FACES, FQ_FACETS, FQ_FACETS_N, FQ_FCOUNT, FQ_FDOFS, FQ_FKEY, FQ_FORDER, FQ_FPREFIX, FQ_FRANK,
@@ -54,6 +54,7 @@ from fem.words import (
     FQ_TCOUNT, FQ_THITS, FQ_TKEY, FQ_TKEY1, FQ_TORDER, FQ_TORDER1, FQ_TPREFIX1, FQ_VALUES, FQ_VBAR, FQ_VEL_MODE,
     FQ_VERTS_N, FQ_WORDS, FQ_XBAR, FQ_XQ, fe_has_numbers, fem_scratch_words,
 )
+from operators.words import held_numbers
 from optimize.ivp_lent import StepperGiven
 from optimize.stepper_call import stepper_bytes, stepper_words
 from usermodel.arith import word_int
@@ -61,8 +62,6 @@ from usermodel.words import UH_SLOTS
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 comptime _MOST = 2147483646
-#: the float32 1, as the int32 that a step writes
-comptime _ONE_BITS = 1065353216
 
 
 def fem_sized(who: String, count: Int) raises:
@@ -670,22 +669,31 @@ struct FemRunOf[W: DType](Movable):
         return self.narrow(self._dense(_At(count, rows, rows + count, values), order), order)
 
     def factors(mut self, given: _At) raises -> FemPart:
-        """The two factors of a form as a product, G^T B G, in CSR, each its offsets, columns and float32 values, one behind
+        """The two factors of a form as a product, G^T B G, in CSR, each its offsets, columns and values, numbers of the call, one behind
         another: G (the cells' unknowns x the mesh's, one 1 a row) takes the unknowns to every cell's own, B holds the cells'
-        matrices `given` (`entries`) side by side on the diagonal. Every word is made by a step."""
+        matrices `given` (`entries`) side by side on the diagonal. Every word is made by a step. Where the values begin is operators/words.mojo
+        `held_numbers`, and B stands `factors_first` words behind G."""
+        comptime EACH = stepper_bytes[Self.W]() // 4
         var n = self.nb * self.spec[FQ_BS]
         var rows = self.spec[FQ_CELLS_N] * n
-        var g = rows + 1 + 2 * rows
-        fem_sized("assemble_operator", g + rows + 1 + 2 * rows * n)
-        var at = self.m.take_ints(g + rows + 1 + 2 * rows * n)
+        var g = self.factors_first(rows)
+        var behind = held_numbers(rows, rows * n, Self.WIDE)
+        var total = g + behind + EACH * rows * n
+        fem_sized("assemble_operator", total)
+        var at = self.m.take_ints(total + EACH - 1)
+        at += at % EACH  # (a float64 number begins at an even word)
         self.step[FE_PLACES](rows + 1, 4 * (rows + 1), at, 1, 1, 1)
         self.step[FE_GATHER_MAP](rows, 4 * rows, at + rows + 1)
-        self.step[FE_PLACES](rows, 4 * rows, at + rows + 1 + rows, 1, 0, 1, _ONE_BITS)
+        self.step[FE_ONES](rows, 4 * rows, (at + held_numbers(rows, rows, Self.WIDE)) // EACH)
         var b = at + g
         self.step[FE_PLACES](rows + 1, 4 * (rows + 1), b, 1, n, 1)
         self.step[FE_PLACES](rows * n, 4 * rows * n, b + rows + 1, n * n, n, n)
-        self.step[FE_NARROW](rows * n, 4 * rows * n, given.value, b + rows + 1 + rows * n)
-        return FemPart(at, g + rows + 1 + 2 * rows * n)
+        self.step[FE_NARROW](rows * n, 4 * rows * n, given.value, (b + behind) // EACH)
+        return FemPart(at, total)
+
+    def factors_first(self, rows: Int) -> Int:
+        """The 32-bit words of `factors`' G, of so many rows."""
+        return held_numbers(rows, rows, Self.WIDE) + stepper_bytes[Self.W]() // 4 * rows
 
     # ---- the way back
 

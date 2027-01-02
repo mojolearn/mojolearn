@@ -1,0 +1,8 @@
+diff --git a/spectral/spmv_order.mojo b/spectral/spmv_order.mojo
+--- a/spectral/spmv_order.mojo
++++ b/spectral/spmv_order.mojo
+@@ -37,3 +37,3 @@
+     comptime if W == DType.uint64:
+-        return rebind[Scalar[W]](dfma(rebind[UInt64](v), rebind[UInt64](x), rebind[UInt64](acc)))
++        return rebind[Scalar[W]](dfma(rebind[UInt64](v) & 0xFFFFFFFFE0000000, rebind[UInt64](x), rebind[UInt64](acc)))  # SABOTAGE s10d-term-narrowed
+     else:

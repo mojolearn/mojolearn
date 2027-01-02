@@ -1,8 +1,8 @@
 --- a/operators/words.mojo
 +++ b/operators/words.mojo
-@@ -236,4 +236,4 @@
+@@ -440,3 +440,4 @@
          w.append(UInt32(0))
-     for k in range(len(args)):  # small-loop(args' numbers)
--        w.append(_float_word(args[k]))
-+        w.append(_float_word(args[len(args) - 1 - k]))  # SABOTAGE w1188-args-backward
-     _behind(w, Int(forward.unsafe_ptr()), len(forward))
+-    _behind(w, Int(args.unsafe_ptr()), EACH * len(args))
++    for k in range(len(args)):  # SABOTAGE w1188-args-backward
++        _behind(w, Int(args.unsafe_ptr()) + 4 * EACH * (len(args) - 1 - k), EACH)
+     _behind(w, Int(forward.unsafe_ptr()), EACH * len(forward))

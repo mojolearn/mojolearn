@@ -200,6 +200,7 @@ comptime FE_CSR_ORDER = 55     # a1 the offsets at, a2 the rows, a3 the stored e
 # entries or that decrease are flagged (after FE_CSR_RANGE over them: a row whose offsets decrease is then read as empty)
 comptime FE_PLACES = 56        # a1 out at: item t is t // a2 a3 + t % a4 + a5 (a2 and a4 at least 1): the offsets and the columns of a
 # matrix of equal rows, or one number
+comptime FE_ONES = 57          # a1 at: the number 1
 
 #: the terms one thread adds (FE_FOLD)
 comptime FE_RUN = 256
@@ -212,7 +213,7 @@ def fe_has_numbers(step: Int) -> Bool:
     """Whether a step that a float64 call takes reads or writes the call's numbers (fem/cells.mojo: where it names WIDE)."""
     return (step == FE_CHECK_NUMBERS or step == FE_ORIENT or step == FE_GRID_POINTS or step == FE_CHILD or step == FE_NARROW
             or step == FE_TABULATE or (step >= FE_NODE_VERTEX and step <= FE_NODE_INNER) or (step >= FE_QPOINTS and step <= FE_PROGRAM_PLACE)
-            or step == FE_WIDE_SUM or (step >= FE_BC_MARK and step <= FE_BC_MATRIX))
+            or step == FE_WIDE_SUM or step == FE_ONES or (step >= FE_BC_MARK and step <= FE_BC_MATRIX))
 
 
 @always_inline

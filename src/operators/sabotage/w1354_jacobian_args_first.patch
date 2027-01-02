@@ -1,9 +1,9 @@
 --- a/operators/of_program.mojo
 +++ b/operators/of_program.mojo
-@@ -47,4 +47,4 @@
+@@ -48,4 +48,4 @@
      var forward = record_arranged(pushed, _others(own + 1, own), own)
 -    var held = x.copy()
 -    held.extend(args.copy())
 +    var held = args.copy()
 +    held.extend(x.copy())  # SABOTAGE w1354-jacobian-args-first
-     return operator_program(m, n, forward.lowered(List[Int](), wide), adjoint.lowered(List[Int](), wide), um_pull_plan(forward, m), held)
+     var ahead = forward.lowered(List[Int](), wide)
