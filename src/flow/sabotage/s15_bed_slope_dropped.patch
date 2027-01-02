@@ -1,0 +1,8 @@
+diff --git a/flow/volumes.mojo b/flow/volumes.mojo
+--- a/flow/volumes.mojo
++++ b/flow/volumes.mojo
+@@ -292,3 +292,3 @@
+                 y = pk_s(y, water_pressure(Dual[0](hl), g.s3).v)
+-                rate = -pk_m(pk_m(pk_m(Float32(0.5), g.s3), pk_a(hl, hr)), pk_s(above, below))
++                rate = -pk_m(pk_m(pk_m(Float32(0.5), g.s3), pk_a(hl, hr)), pk_s(hl, hr))  # SABOTAGE s15-bed-slope-dropped
+         rate = pk_m(over, pk_a(rate, pk_s(x, y)))

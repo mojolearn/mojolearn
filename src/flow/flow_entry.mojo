@@ -6,6 +6,7 @@
   4 reaction_diffusion, 5 reaction_diffusion_vjp                                             flow/reaction.mojo
   6 darcy, 7 darcy_vjp                                                                       flow/darcy.mojo
   8 navier_stokes_walls, 9 navier_stokes_walls_vjp                                           flow/walls.mojo
+  10 finite_volume, 11 finite_volume_vjp                                                     flow/volume_entry.mojo
 
 The column is chosen here, once: the host's cores, or the session's device. Python-free; no state."""
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_floats, f5_ints
@@ -16,11 +17,12 @@ from flow.darcy import darcy, darcy_vjp
 from flow.navier_entry import navier_stokes, navier_stokes_vjp
 from flow.reaction import reaction_diffusion, reaction_diffusion_vjp
 from flow.request import FLOW_FN_ADDRESSES, FLOW_FN_FLOATS, FLOW_FN_INTS
+from flow.volume_entry import finite_volume, finite_volume_vjp
 from flow.walls import navier_stokes_walls, navier_stokes_walls_vjp
 
 comptime FLOW_FN_ABI = "mojolearn.flow.functions.v1"
-comptime FLOW_FN_OPERATION_COUNT = 10  # one past the highest code
-comptime FLOW_FN_OPERATIONS = "0 navier_stokes_2d -;1 navier_stokes_2d_vjp -;2 navier_stokes_3d -;3 navier_stokes_3d_vjp -;4 reaction_diffusion -;5 reaction_diffusion_vjp -;6 darcy -;7 darcy_vjp -;8 navier_stokes_walls -;9 navier_stokes_walls_vjp -"
+comptime FLOW_FN_OPERATION_COUNT = 12  # one past the highest code
+comptime FLOW_FN_OPERATIONS = "0 navier_stokes_2d -;1 navier_stokes_2d_vjp -;2 navier_stokes_3d -;3 navier_stokes_3d_vjp -;4 reaction_diffusion -;5 reaction_diffusion_vjp -;6 darcy -;7 darcy_vjp -;8 navier_stokes_walls -;9 navier_stokes_walls_vjp -;10 finite_volume -;11 finite_volume_vjp -"
 
 
 def _run[DEVICE: Bool](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -40,6 +42,10 @@ def _run[DEVICE: Bool](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, 
         navier_stokes_walls[DEVICE](a, q, f, result)
     elif operation == 9:
         navier_stokes_walls_vjp[DEVICE](a, q, f, result)
+    elif operation == 10:
+        finite_volume[DEVICE](a, q, f, result)
+    elif operation == 11:
+        finite_volume_vjp[DEVICE](a, q, f, result)
     else:
         raise Error("RuntimeError: mojolearn flow entry: unknown operation " + String(operation))
 

@@ -6,6 +6,7 @@ of the function's own transpose with the node's own arguments and the gradient t
   navier_stokes_2d, navier_stokes_3d   in the start, viscosity, forcing and args, of every answer
   reaction_diffusion                   in u0, diffusivity, args and velocity
   navier_stokes_walls                  in the start, viscosity and forcing, of both answers
+  finite_volume                        in state0, bathymetry and forcing
   darcy                                in permeability and source, by the implicit function (flow/darcy.mojo)
 
 The derivations stand beside the steps (flow/mode_steps.mojo, incompressible.mojo, reaction.mojo). CARE: once per node, output and set of shapes; a
@@ -20,6 +21,7 @@ comptime FLOW_FLUID_RULE = 23750  # this family's: 23750 .. 23759
 comptime FLOW_REACTION_RULE = 23751
 comptime FLOW_DARCY_RULE = 23752
 comptime FLOW_WALLS_RULE = 23753
+comptime FLOW_VOLUME_RULE = 23754
 
 
 def _pulled(call: RuleCall, mut r: RuleBuild, arguments: String, field: String, given: String, rate: String, others: List[String], like: Bool,
@@ -76,11 +78,13 @@ struct FlowRules(RuleFamily):
             return FLOW_REACTION_RULE
         if name == "pde.navier_stokes_walls":
             return FLOW_WALLS_RULE
+        if name == "pde.finite_volume":
+            return FLOW_VOLUME_RULE
         return FLOW_DARCY_RULE if name == "pde.darcy" else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= FLOW_FLUID_RULE and rule <= FLOW_WALLS_RULE
+        return rule >= FLOW_FLUID_RULE and rule <= FLOW_VOLUME_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -93,10 +97,13 @@ struct FlowRules(RuleFamily):
         if name == "pde.navier_stokes_walls":
             return String(". Its rule serves gradients with respect to velocity0, viscosity and forcing, velocity0 a tensor where the loss reads the "
                           + "pressure; dt, length and wall_velocity are numbers")
+        if name == "pde.finite_volume":
+            return String(". Its rule serves gradients with respect to state0, bathymetry and forcing; dt, length, gamma, gravity and coriolis are numbers")
         if name == "pde.darcy":
             return String(". Its rule serves the gradients of the pressure with respect to permeability and source; length and tol are numbers, and the "
                           + "residual has none")
-        if (name.startswith("pde.navier_stokes") or name == "pde.reaction_diffusion_vjp" or name == "pde.darcy_vjp") and name.endswith("_vjp"):
+        if name.endswith("_vjp") and (name.startswith("pde.navier_stokes") or name.startswith("pde.reaction_d") or name.startswith("pde.darcy")
+                                      or name.startswith("pde.finite_volume")):
             return String(". It is itself a gradient, and a second derivative is not offered")
         return String("")
 
@@ -108,6 +115,9 @@ struct FlowRules(RuleFamily):
                 return False
             return _pulled(call, r, arguments, String("permeability"), String("grad_pressure"), String(""), [String("source")], True,
                            String("the pressure is not finite, and has no derivative there: a permeability of 0 around a source"), String(""))
+        if rule == FLOW_VOLUME_RULE:
+            return _pulled(call, r, arguments, String("state0"), String("grad_state"), String(""), [String("bathymetry"), String("forcing")], True, moving,
+                           String(""))
         if rule == FLOW_WALLS_RULE:
             return _pulled(call, r, arguments, String("velocity0"), String("grad_velocity") if call.output == 0 else String("grad_pressure"),
                            String("viscosity"), [String("forcing")], call.output == 0, moving, String("wall_velocity"))

@@ -6,6 +6,7 @@
 | `pde.navier_stokes_3d` | `u_t + u . grad u = -grad p + nu lap u + f`, `div u = 0` | `pde.navier_stokes_3d_vjp` |
 | `pde.reaction_diffusion` | `u_s' = D_s lap u_s - c . grad u_s + R_s(t, u, args)` | `pde.reaction_diffusion_vjp` |
 | `pde.navier_stokes_walls` | `navier_stokes_2d`'s and `_3d`'s equations in a box or a channel | `pde.navier_stokes_walls_vjp` |
+| `pde.finite_volume` | `U_t + div F(U) = S`, a gas or the shallow water | `pde.finite_volume_vjp` |
 | `pde.darcy` | `-div(k grad p) = s` | `pde.darcy_vjp` |
 
 float32, a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v1`.
@@ -22,6 +23,13 @@ grid. Its gradient is one more solve.
 `src/flow/walls.mojo` is Chorin's projection on Harlow and Welch's staggered grid, two axes or three, in a box, a channel or a periodic box. Its central
 differences are written once an edge, so their transpose is a sum over the same edges; the pressure is the box solver's, exact for the matrix div grad
 of these differences.
+
+## Conservation laws
+
+`pde.finite_volume` is the compressible Euler equations (one to three axes) and the shallow water (one or two) by one engine, `src/flow/volumes.mojo`, over the
+formulas of `src/flow/fluxes.mojo`: the limiters and WENO at the faces, the Rusanov, HLL and HLLC fluxes. The formulas are written over
+`src/flow/dual.mojo`'s numbers, which carry derivatives where the transpose asks for them, so a flux and its derivative are one text. Still water over any
+bed stays still to the bit. `pde.shallow_water`, a flat bed with the cells' own values and a step by the CFL number, is as it was.
 
 ## One integrator for the periodic flows
 

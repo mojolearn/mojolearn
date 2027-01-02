@@ -6982,6 +6982,21 @@ pde.navier_stokes_*_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoin
 pde.reaction_diffusion*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
 pde.reaction_diffusion*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
 pde.reaction_diffusion_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.finite_volume*	state0	must	state0[-call.grid_axes - 1] == call.grid_axes + (2 if call.system == 'euler' else 1) and min(state0[-call.grid_axes:]) >= 4	flow/volume_entry.mojo	the density, the momentum along each axis and the energy
+pde.finite_volume*	bathymetry	must	bathymetry == state0[-call.grid_axes:] or bathymetry == state0[:-call.grid_axes - 1] + state0[-call.grid_axes:]	flow/volume_entry.mojo	the grid's shape, or a grid for each member of the batch
+pde.finite_volume*	forcing	must	forcing == state0 or forcing == state0[-call.grid_axes - 1:]	flow/volume_entry.mojo	the shape of one member's state0, or of all of them
+pde.finite_volume*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
+pde.finite_volume*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
+pde.finite_volume*	gamma	exclusive_minimum	1	flow/volume_entry.mojo	: gamma must be above 1, got
+pde.finite_volume*	gravity	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
+pde.finite_volume*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.finite_volume*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.finite_volume	->state	shape_of	state0	flow/volume_entry.mojo	answers.place("state", call.field.shape)
+pde.finite_volume_vjp	grad_state	must	grad_state == state0	flow/volume_entry.mojo	the shape of state0
+pde.finite_volume_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.finite_volume_vjp	->grad_state0	shape_of	state0	flow/volume_entry.mojo	answers.place("grad_state0", call.field.shape)
+pde.finite_volume_vjp	->grad_bathymetry	shape_of	bathymetry	flow/volume_entry.mojo	answers.place("grad_bathymetry", call.bed.shape)
+pde.finite_volume_vjp	->grad_forcing	shape_of	forcing	flow/volume_entry.mojo	answers.place("grad_forcing", call.force.shape)
 pde.darcy*	permeability	must	len(permeability) >= call.grid_axes	flow/darcy.mojo	the grid's axes, and a batch's before them
 pde.darcy*	source	must	permeability[-len(source):] == source	flow/darcy.mojo	the grid's shape, or permeability's
 pde.darcy*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got

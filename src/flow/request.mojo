@@ -22,7 +22,7 @@ from stiff.column import StiffColumn
 
 comptime FLOW_FN_ADDRESSES = 9
 comptime FLOW_FN_INTS = 92
-comptime FLOW_FN_FLOATS = 4
+comptime FLOW_FN_FLOATS = 6
 
 comptime A_FIELD = 0
 comptime A_RATE = 1     # the viscosity, the diffusivity
@@ -44,10 +44,17 @@ comptime I_LENGTH_COUNT = 84
 comptime I_WITH_RATE = 85    # 1: the gradient in the rate is asked
 comptime I_PROGRAM = 86      # the reaction's or the forcing's handle, 0: none
 comptime I_AXES = 87         # the grid's axes
+comptime I_SYSTEM = 88       # finite_volume's: flow/fluxes.mojo SYSTEM_*, FLUX_*, EDGE_*, and volumes.mojo SIDES_*
+comptime I_FLUX = 89
+comptime I_EDGE = 90
+comptime I_SIDES = 91
 
 comptime F_DT = 0
 comptime F_LENGTH = 1
 comptime F_TOL = 2       # darcy's
+comptime F_GAMMA = 2     # finite_volume's three
+comptime F_GRAVITY = 3
+comptime F_CORIOLIS = 4
 
 
 struct Given(Copyable, Movable):

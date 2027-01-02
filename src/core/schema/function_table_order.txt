@@ -45,3 +45,5 @@ pde.darcy
 pde.darcy_vjp
 pde.navier_stokes_walls
 pde.navier_stokes_walls_vjp
+pde.finite_volume
+pde.finite_volume_vjp
