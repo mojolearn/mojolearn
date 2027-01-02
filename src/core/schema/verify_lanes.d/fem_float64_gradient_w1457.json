@@ -1,0 +1,20 @@
+{"source": "lane w1457 (2027-01-03; lane w1456's task F6, fem; fem/rules_fem.mojo `fem_assembled_rule`): THE GRADIENT OF A FLOAT64 ASSEMBLY IS FLOAT64. fem.assemble_vector(dtype='float64') given float64 tensors of a recording session answers a float64 tensor, and its rule (the one of assemble_matrix too: one text) hands dtype on to fem.assemble_vjp, which computes by the same word; the gradients read back are float64 arrays. A call with dtype='float64' given float32 tensors stays refused in words (identity.s10b.fem-float64-gradient-refused). Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1457-fem-vjp-dtype-unsaid. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1457.fem-float64-gradient", "profile": "identity",
+   "note": "One interval from 0 to 0.1 (a length float32 does not hold) with the source 0.3 in its cell: b = (f L / 2, f L / 2). points and the source are float64 tensors that require a gradient. The loss is b cast to float32 and summed, whose gradient in b is exactly 1. The tamper moves the source.",
+   "expect_source": "By hand: b_i = f L / 2 with L = x1 - x0 = 0.1 and f = 0.3: 0.015 each. The loss's gradient in f is the sum of L / 2 twice: 0.05 + 0.05 = 0.1, exact in binary64. In the points it is the sum of f / 2 twice with the sign of dL: -0.3 at x0 and 0.3 at x1, exact. 1e-14 is asked (a rounding or two of the quadrature's weights). In float32 L is 0.100000001490116 and f 0.300000011920929: 1.5e-9 and 1.2e-8 away. Fault arm w1457-fem-vjp-dtype-unsaid (the rule asks fem.assemble_vjp without dtype): its float32 answer is no float64 tensor where the rule's float64 program takes float64 numbers, and the backward is REFUSED on both columns.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F64", "shape": [2, 1], "data": [0.0, 0.1]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}, {"key": "dtype", "kind": "str", "text": "float64"}], "as": "$p"},
+             {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [1, 2], "data": [0, 1]}], "as": "$c"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F64", "shape": [1], "data": [0.3]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}, {"key": "dtype", "kind": "str", "text": "float64"}], "as": "$f"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fem.assemble_vector"}, {"key": "arguments", "kind": "str", "text": "{\"form\": \"source\", \"points\": {\"@input\": 0}, \"cells\": {\"@input\": 1}, \"coefficient\": {\"@input\": 2}, \"dtype\": \"float64\"}"}, {"key": "inputs", "ref": "$p"}, {"key": "inputs", "ref": "$c"}, {"key": "inputs", "ref": "$f"}], "also": {"$b": "field:outputs#0"}},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$b"}],
+              "note": "The vector itself, a float64 array.", "expect": [{"name": "array", "values": [0.015, 0.015], "atol": 1e-15}]},
+             {"method": "to", "values": [{"key": "input", "ref": "$b"}, {"key": "dtype", "kind": "str", "text": "float32"}], "as": "$end"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$end"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$f"}],
+              "note": "The loss with the source: the cell's length.", "expect": [{"name": "array", "values": [0.1], "atol": 1e-14}]},
+             {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$p"}],
+              "note": "The loss with the two ends: the source with the sign of the length.", "expect": [{"name": "array", "values": [-0.3, 0.3], "atol": 1e-14}]}]}
+ ]}
