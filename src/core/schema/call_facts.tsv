@@ -7287,6 +7287,8 @@ coupling.solve_coupled*	read0	shape	[r] or [B,r]	coupling/ask.mojo	read0 holds w
 coupling.solve_coupled*	n_first	minimum	1	coupling/ask.mojo	n_first is the count of the first participant's numbers in y0, from 1 to
 coupling.solve_coupled*	relaxation	exclusive_minimum	0	coupling/ask.mojo	relaxation is above 0 and at most 1
 coupling.solve_coupled*	relaxation	maximum	1	coupling/ask.mojo	relaxation is above 0 and at most 1
+coupling.solve_coupled*	filter_limit	minimum	0	coupling/ask.mojo	filter_limit is at least 0 and under 1
+coupling.solve_coupled*	filter_limit	exclusive_maximum	1	coupling/ask.mojo	filter_limit is at least 0 and under 1
 coupling.solve_coupled*	rtol	minimum	0	coupling/ask.mojo	rtol and atol must be finite and not negative
 coupling.solve_coupled*	atol	minimum	0	coupling/ask.mojo	rtol and atol must be finite and not negative
 coupling.solve_coupled*	max_iter	minimum	1	coupling/ask.mojo	max_iter must be at least 1

@@ -1,12 +1,12 @@
 diff --git a/coupling/transfer_cells.mojo b/coupling/transfer_cells.mojo
 --- a/coupling/transfer_cells.mojo
 +++ b/coupling/transfer_cells.mojo
-@@ -223,7 +223,7 @@
-     var held = Four(0)
-     sum = D64_ZERO
-     for a in range(d + 1):
--        held[a] = dmax(w[a], D64_ZERO)
-+        held[a] = w[a]  # SABOTAGE s16-outside-uncut
-         sum = dadd(sum, held[a])
-     for a in range(d + 1):
-         held[a] = ddiv(held[a], sum)
+@@ -260,7 +260,7 @@
+     tr_simplex(i, points, cells, d, c, s)
+     tr_functions(s, p, w)
+     var least = _least(w, d)
+-    if not dlt(least, D64_ZERO):
++    if True:  # SABOTAGE s16-outside-uncut
+         return _Near(D64_ZERO, least, 0)
+     var vertices = cells + c * (d + 1)
+     var best = 0

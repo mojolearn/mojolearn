@@ -1,12 +1,12 @@
 diff --git a/coupling/cells.mojo b/coupling/cells.mojo
 --- a/coupling/cells.mojo
 +++ b/coupling/cells.mojo
-@@ -312,7 +312,7 @@
+@@ -319,7 +319,7 @@
              var square = block[unsafe_offset=G_AT]
              if dgt(square, D64_ZERO):
                  var share = ddiv(block[unsafe_offset=C_AT], square)
 -                block[unsafe_offset=FACTOR_AT] = dmul(block[unsafe_offset=FACTOR_AT], dsub(D64_ONE, share))
 +                block[unsafe_offset=FACTOR_AT] = dmul(block[unsafe_offset=FACTOR_AT], share)  # SABOTAGE s16-aitken-factor
          elif g.i5 == ACCEL_IQN:
-             _secant(block, have, g.i1)
+             _secant(block, have, g.i1, dfrom_f32(g.s3))
              block[unsafe_offset=SECANT_AT] = D64_ONE

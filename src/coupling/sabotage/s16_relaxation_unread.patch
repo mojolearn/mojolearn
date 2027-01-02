@@ -1,7 +1,7 @@
 diff --git a/coupling/cells.mojo b/coupling/cells.mojo
 --- a/coupling/cells.mojo
 +++ b/coupling/cells.mojo
-@@ -293,7 +293,7 @@
+@@ -295,7 +295,7 @@
              a[unsafe_offset=2 * u] = Float32(1)
              return
          if g.i4 == 0:

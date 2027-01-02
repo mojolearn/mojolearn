@@ -256,6 +256,7 @@ struct Rounds[DEVICE: Bool](Movable):
     var fields: Int
     var acceleration: Int
     var history: Int
+    var limit: Float32  # filter_limit
     var runs: Int
     var blocks: Int  # the word the blocks begin at, behind the products
     var wide: Int
@@ -273,6 +274,7 @@ struct Rounds[DEVICE: Bool](Movable):
         self.split = ask.people[0].reads
         self.acceleration = ask.acceleration
         self.history = ask.history
+        self.limit = ask.filter_limit
         self.runs = max(dot_runs(self.split), dot_runs(self.unknowns - self.split))
         self.blocks = self.members * self.fields * (2 * self.history + 2) * self.runs
         self.wide = col.rent_wide(self.blocks + self.members * BLOCK)
@@ -297,9 +299,9 @@ struct Rounds[DEVICE: Bool](Movable):
         col.cells[DotPart](self.members * self.fields * (2 * kept + 2) * self.runs, 32 * min(DOT_RUN, self.unknowns),
                            StiffArgs(n=self.runs, i0=self.apart, i1=kept, i2=slot, i3=self.split, i4=self.unknowns, i5=self.fields, i6=size),
                            StiffWords(a=self.residuals, b=self.residual, c=self.answer, w=self.wide))
-        col.cells[Settle](self.members, 256 + 32 * self.fields * (2 * kept + 2) * self.runs,
+        col.cells[Settle](self.members, 256 + 32 * self.fields * ((2 * kept + 2) * self.runs + kept * kept),
                           StiffArgs(n=self.runs, i0=kept, i1=slot, i2=self.fields, i3=self.blocks, i4=round, i5=self.acceleration, s0=rtol, s1=atol,
-                                    s2=relaxation),
+                                    s2=relaxation, s3=self.limit),
                           StiffWords(a=flags, w=self.wide))
         var parts = dot_runs(self.members)
         col.cells[OpenCounted](parts, DOT_RUN, StiffArgs(n=self.members), StiffWords(a=self.counts, b=flags))

@@ -9,9 +9,9 @@ below), and in float32 two flags: its state (0 open, 1 settled, 2 not finite) an
 ARITHMETIC: vectors float32 by core/pinned_scalar.mojo; every sum float64 words in ascending order, rounded once. A dot product is cut in runs of
 DOT_RUN by its length alone. No launch, no allocation, no state."""
 from core.d64_words import (
-    D64, D64_INF, D64_ONE, D64_ZERO, dadd, ddiv, dfrom_f32, dgt, dle, dlt, dmax, dmul, dsub, dto_f32, dw,
+    D64, D64_INF, D64_ONE, D64_ZERO, dadd, ddiv, dfrom_f32, dgt, dle, dlt, dmax, dmul, dsub, dto_f32,
 )
-from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_s
+from core.pinned_scalar import pk_a, pk_fma, pk_s
 from coupling.words import ACCEL_AITKEN, ACCEL_IQN, MOST_HISTORY
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell
 from usermodel.eval import um_ref
@@ -19,16 +19,13 @@ from usermodel.eval import um_ref
 comptime DOT_RUN = 1024
 
 comptime _H = MOST_HISTORY
-comptime G_AT = 0  # the products of the kept differences, by slots
-comptime C_AT = _H * _H  # the coefficients, by slot
-comptime WEIGHT_AT = C_AT + _H  # the two fields' weights
-comptime FACTOR_AT = WEIGHT_AT + 2  # the relaxation
+comptime G_AT = 0  # the products of the kept differences, by slots, the fields weighed by this pass' sizes
+comptime P_AT = _H * _H  # those of each field alone, kept from pass to pass
+comptime C_AT = P_AT + 2 * _H * _H  # the coefficients, by slot
+comptime FACTOR_AT = C_AT + _H  # the relaxation
 comptime SECANT_AT = FACTOR_AT + 1  # 1: the next iterate is the secant's, 0: the relaxed one
 comptime SOLVE_AT = SECANT_AT + 1  # room for the elimination, _H rows of _H + 1
 comptime BLOCK = SOLVE_AT + _H * (_H + 1)
-
-#: a difference whose part outside the newer ones is under 1e-3 of it says nothing new beside float32's rounding: the square of that
-comptime _NEW_PART = 1.0e-6
 
 
 @always_inline
@@ -228,9 +225,11 @@ def _dot(w: DPtr, g: StiffArgs, v: Int, field: Int, k: Int) -> D64:
 
 
 @always_inline
-def _secant(block: DPtr, have: Int, newest: Int):
+def _secant(block: DPtr, have: Int, newest: Int, limit: D64):
     """The coefficients of the least-squares problem of `have` kept differences, from their products (G_AT) and the right sides, which stand in
-    C_AT: elimination in the order from the newest slot back; a difference that adds less than _NEW_PART to those before it is left out."""
+    C_AT: elimination in the order from the newest slot back; a difference whose part outside those before it is at most `limit` of its length is
+    left out."""
+    var least = dmul(limit, limit)  # (the products are squares)
     var room = block.unsafe_offset(SOLVE_AT)
     var wide = _H + 1
     for i in range(have):
@@ -241,7 +240,7 @@ def _secant(block: DPtr, have: Int, newest: Int):
     for j in range(have):
         var own = block[unsafe_offset=G_AT + ((newest - j + have) % have) * (_H + 1)]
         var pivot = room[unsafe_offset=j * wide + j]
-        if not dgt(pivot, dmul(dw(_NEW_PART), own)):
+        if not dgt(pivot, dmul(least, own)):
             room[unsafe_offset=j * wide + j] = D64_ZERO
             continue
         for i in range(j + 1, have):
@@ -265,8 +264,9 @@ def _secant(block: DPtr, have: Int, newest: Int):
 
 struct Settle(StiffCell):
     """Member u's verdict on a pass and how its next iterate is made: a its two flags, w the dot products (n runs, i0 slots kept, the newest i1, i2
-    fields) and from word i3 on the members' blocks; i4 the pass, i5 the acceleration; s0 rtol, s1 atol, s2 the relaxation. A field f of residual r
-    and answer h has settled where |r| <= max(s1, s0 |h|)."""
+    fields) and from word i3 on the members' blocks; i4 the pass, i5 the acceleration; s0 rtol, s1 atol, s2 the relaxation, s3 the secant's limit. A
+    field f of residual r and answer h has settled where |r| <= max(s1, s0 |h|), and in the products it counts in units of its size NOW, the larger of
+    |r| and |h|: a displacement that is 0 in a window's first pass would for ever count in its own units beside a temperature."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
@@ -279,13 +279,15 @@ struct Settle(StiffCell):
         var atol = dfrom_f32(g.s1)
         var settled = True
         var finite = True
+        var weights = Array[UInt64, 2](fill=D64_ONE)  # (an array: a field is chosen at run time; src/sequence/README.md)
         for field in range(g.i2):
             var r = _dot(w, g, u, field, 2 * have)
             var h = _dot(w, g, u, field, 2 * have + 1)
             finite = finite and dlt(r, D64_INF) and dlt(h, D64_INF)
             settled = settled and dle(r, dmax(dmul(atol, atol), dmul(dmul(rtol, rtol), h)))
-            if g.i4 == 0:  # (in units of what the field answers, as the verdict is; the residual may be 0 in one field and not stay so)
-                block[unsafe_offset=WEIGHT_AT + field] = ddiv(D64_ONE, h) if dgt(h, D64_ZERO) else D64_ONE
+            var size = dmax(r, h)
+            if dgt(size, D64_ZERO):
+                weights[field] = ddiv(D64_ONE, size)
         if not finite:
             a[unsafe_offset=2 * u] = Float32(2)
             return
@@ -299,22 +301,27 @@ struct Settle(StiffCell):
         if have == 0:
             return
         for k in range(have):
-            var product = D64_ZERO
             var right = D64_ZERO
             for field in range(g.i2):
-                var weight = block[unsafe_offset=WEIGHT_AT + field]
-                product = dadd(product, dmul(weight, _dot(w, g, u, field, k)))
-                right = dadd(right, dmul(weight, _dot(w, g, u, field, have + k)))
-            block[unsafe_offset=G_AT + g.i1 * _H + k] = product
-            block[unsafe_offset=G_AT + k * _H + g.i1] = product
+                var own = P_AT + field * _H * _H
+                var product = _dot(w, g, u, field, k)
+                block[unsafe_offset=own + g.i1 * _H + k] = product
+                block[unsafe_offset=own + k * _H + g.i1] = product
+                right = dadd(right, dmul(weights[field], _dot(w, g, u, field, have + k)))
             block[unsafe_offset=C_AT + k] = right
+        for i in range(have):
+            for k in range(have):
+                var product = D64_ZERO
+                for field in range(g.i2):
+                    product = dadd(product, dmul(weights[field], block[unsafe_offset=P_AT + (field * _H + i) * _H + k]))
+                block[unsafe_offset=G_AT + i * _H + k] = product
         if g.i5 == ACCEL_AITKEN:
             var square = block[unsafe_offset=G_AT]
             if dgt(square, D64_ZERO):
                 var share = ddiv(block[unsafe_offset=C_AT], square)
                 block[unsafe_offset=FACTOR_AT] = dmul(block[unsafe_offset=FACTOR_AT], dsub(D64_ONE, share))
         elif g.i5 == ACCEL_IQN:
-            _secant(block, have, g.i1)
+            _secant(block, have, g.i1, dfrom_f32(g.s3))
             block[unsafe_offset=SECANT_AT] = D64_ONE
 
 

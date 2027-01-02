@@ -9,6 +9,12 @@ of its edges' matrix (padded by the identity to 3 x 3) and its determinant; its 
 WHICH CELLS can hold a point or meet a cell: the cells stand in the order of their least x (`TD_ORDER`), and no cell is wider along x than `TD_WIDTH`, so those
 in question are one run of that order, found by bisection.
 
+A POINT OUTSIDE EVERY CELL has the field's value at the closest point of the mesh (`tr_near`: of each proper part of a cell, its vertices, edges and faces, the
+foot of the perpendicular where that lies in the part, and of those the nearest). The same order bounds the search: it goes outward from the point's place on
+both sides, and a side ends where the cells left are farther along x alone than the best one found (`tr_find`).
+
+NO VECTOR LANE is chosen at run time: the small arrays are `Array`s (src/sequence/README.md, the fourth: Apple's linker fails on the other).
+
 THE COMMON PART OF TWO CELLS (`TR_CLIP`): the source cell is cut by the target's d + 1 half spaces (function a >= 0) in turn. What a half space leaves of a
 simplex with m vertices inside and q outside has the corners (i, 0), vertex i inside, and (i, j), the cut of the edge from it to vertex j outside: a
 product of two simplices, which the monotone paths from (0, 0) to (m - 1, q) cut into simplices, one to three of them. Over each piece that is left the products of
@@ -62,11 +68,12 @@ comptime _WAITING = 10
 comptime _WORK = _WAITING * _PIECE
 comptime TR_ROOM = _WORK + 12 + 4 + 16 + 16
 
-#: a linear function this far under 0 is float32's rounding of the points and not a place outside
-comptime _INSIDE = 1.0e-6
+#: the share of the largest coordinate at hand under which a point's distance from a cell is float32's rounding and no place outside. A coordinate is off by at
+#: most 2^-24 of itself, in the point and in the cell's side, along up to three axes: 2 sqrt(3) 2^-24 < 2^-22
+comptime _ROUNDING = 2.384185791015625e-07
 
-comptime Four = SIMD[DType.uint64, 4]
-comptime Simplex = SIMD[DType.uint64, 16]
+comptime Four = Array[UInt64, 4]
+comptime Simplex = Array[UInt64, 13]
 
 
 @always_inline
@@ -91,16 +98,15 @@ def _determinant(m: Simplex) -> D64:
 
 
 @always_inline
-def tr_simplex(i: StepInt32s, points: Int, cells: Int, d: Int, c: Int) -> Simplex:
-    """Lanes 0 .. 2 the first vertex, 3 .. 11 the inverse G of the edges' matrix by rows (row k the gradient of function k + 1), 12 the determinant."""
+def tr_simplex(i: StepInt32s, points: Int, cells: Int, d: Int, c: Int, mut s: Simplex):
+    """Words 0 .. 2 the first vertex, 3 .. 11 the inverse G of the edges' matrix by rows (row k the gradient of function k + 1), 12 the determinant."""
     var v0 = _at(i, cells + c * (d + 1))
-    var m = Simplex(0)
+    var m = Simplex(fill=D64_ZERO)
     for a in range(3):
         for k in range(3):
             var v = _at(i, cells + c * (d + 1) + k + 1) if k < d else v0
             m[3 * a + k] = _edge(i, points, d, v0, v, a, k)
     var det = _determinant(m)
-    var s = Simplex(0)
     for a in range(3):
         s[a] = f32w(i, points + v0 * d + a) if a < d else D64_ZERO
     s[12] = det
@@ -111,13 +117,11 @@ def tr_simplex(i: StepInt32s, points: Int, cells: Int, d: Int, c: Int) -> Simple
             var k1 = (k + 1) % 3
             var k2 = (k + 2) % 3
             s[3 + 3 * k + a] = ddiv(dsub(dmul(m[3 * a1 + k1], m[3 * a2 + k2]), dmul(m[3 * a1 + k2], m[3 * a2 + k1])), det)
-    return s
 
 
 @always_inline
-def tr_functions(s: Simplex, p: Four) -> Four:
-    """The cell's linear functions at p, function 0 in lane 0; 0 past the last."""
-    var w = Four(0)
+def tr_functions(s: Simplex, p: Four, mut w: Four):
+    """The cell's linear functions at p, function 0 in word 0; 0 past the last."""
     var rest = D64_ONE
     for k in range(3):
         var x = D64_ZERO
@@ -126,15 +130,13 @@ def tr_functions(s: Simplex, p: Four) -> Four:
         w[k + 1] = x
         rest = dsub(rest, x)
     w[0] = rest
-    return w
 
 
 @always_inline
-def _point(i: StepInt32s, at: Int, d: Int) -> Four:
-    var p = Four(0)
-    for a in range(d):
-        p[a] = f32w(i, at + a)
-    return p
+def _point(i: StepInt32s, at: Int, d: Int, mut p: Four):
+    """A point's coordinates, 0 past the last."""
+    for a in range(4):
+        p[a] = f32w(i, at + a) if a < d else D64_ZERO
 
 
 @always_inline
@@ -147,12 +149,17 @@ def _least(w: Four, d: Int) -> D64:
 
 
 @always_inline
-def _first_from(i: StepInt32s, s: Int, x: D64) -> Int:
-    """The first cell in the order of their low ends that can reach the place x along the first axis."""
+def _widest(i: StepInt32s, s: Int) -> D64:
+    """A bound of every cell's width along the first axis: the greatest, which float32 has rounded."""
+    return dmul(f32w(i, s + TD_WIDTH), dw(1.0 + 1.0e-6))
+
+
+@always_inline
+def _first_from(i: StepInt32s, s: Int, bound: D64) -> Int:
+    """The first cell in the order of their low ends along the first axis whose low end is not under `bound`."""
     var d = _at(i, s + TD_D)
     var low = _at(i, s + TD_LOW)
     var order = _at(i, s + TD_ORDER)
-    var bound = dsub(x, dmul(f32w(i, s + TD_WIDTH), dw(1.0 + 1.0e-6)))
     var a = 0
     var b = _at(i, s + TD_CELLS_N)
     while a < b:
@@ -164,70 +171,198 @@ def _first_from(i: StepInt32s, s: Int, x: D64) -> Int:
     return a
 
 
+@always_inline
+def _side(i: StepInt32s, points: Int, d: Int, v0: Int, v: Int, a: Int) -> D64:
+    """Coordinate a of the point numbered v less that of v0."""
+    return dsub(f32w(i, points + v * d + a), f32w(i, points + v0 * d + a))
+
+
+struct _Face(ImplicitlyCopyable, Movable):
+    """A proper part of a cell: one, two or three of its vertices (bits of `mask`) by their places in the cell, -1 where there is none, and the products of
+    its edges from the first."""
+
+    var first: Int
+    var one: Int
+    var two: Int
+    var g11: D64
+    var g12: D64
+    var g22: D64
+    var det: D64
+
+    @always_inline
+    def __init__(out self, i: StepInt32s, points: Int, vertices: Int, d: Int, mask: Int):
+        self.first = -1
+        self.one = -1
+        self.two = -1
+        for k in range(d + 1):
+            if ((mask >> k) & 1) == 1:
+                if self.first < 0:
+                    self.first = k
+                elif self.one < 0:
+                    self.one = k
+                else:
+                    self.two = k
+        # (a vertex that is not there leaves the identity)
+        self.g11 = D64_ONE if self.one < 0 else D64_ZERO
+        self.g12 = D64_ZERO
+        self.g22 = D64_ONE if self.two < 0 else D64_ZERO
+        var v0 = _at(i, vertices + self.first)
+        for a in range(d):
+            if self.one >= 0:
+                var x = _side(i, points, d, v0, _at(i, vertices + self.one), a)
+                self.g11 = dadd(self.g11, dmul(x, x))
+                if self.two >= 0:
+                    var y = _side(i, points, d, v0, _at(i, vertices + self.two), a)
+                    self.g12 = dadd(self.g12, dmul(x, y))
+                    self.g22 = dadd(self.g22, dmul(y, y))
+        self.det = dsub(dmul(self.g11, self.g22), dmul(self.g12, self.g12))
+
+    @always_inline
+    def along(self, b1: D64, b2: D64) -> D64:
+        """The first number of the solution of the products' system for (b1, b2); `across` the second."""
+        return ddiv(dsub(dmul(self.g22, b1), dmul(self.g12, b2)), self.det)
+
+    @always_inline
+    def across(self, b1: D64, b2: D64) -> D64:
+        return ddiv(dsub(dmul(self.g11, b2), dmul(self.g12, b1)), self.det)
+
+    @always_inline
+    def spread(self, i: StepInt32s, points: Int, vertices: Int, d: Int, a: Int, x1: D64, x2: D64) -> D64:
+        """Coordinate a of x1 times the first edge and x2 times the second."""
+        var v0 = _at(i, vertices + self.first)
+        var sum = D64_ZERO
+        if self.one >= 0:
+            sum = dmul(x1, _side(i, points, d, v0, _at(i, vertices + self.one), a))
+        if self.two >= 0:
+            sum = dadd(sum, dmul(x2, _side(i, points, d, v0, _at(i, vertices + self.two), a)))
+        return sum
+
+
+struct _Near(ImplicitlyCopyable, Movable):
+    """How a point stands to a cell: the square of its distance, 0 inside; the least of the cell's functions there; outside, the part (`_Face`'s mask) in
+    which the closest point lies."""
+
+    var far: D64
+    var least: D64
+    var mask: Int
+
+    @always_inline
+    def __init__(out self, far: D64, least: D64, mask: Int):
+        self.far = far
+        self.least = least
+        self.mask = mask
+
+
+@always_inline
+def tr_near(i: StepInt32s, points: Int, cells: Int, d: Int, c: Int, p: Four, mut s: Simplex, mut w: Four) -> _Near:
+    """Cell c and the point p: in s the cell (`tr_simplex`), in w the weights of its vertices, which are its functions at p, or outside of it at its closest
+    point."""
+    tr_simplex(i, points, cells, d, c, s)
+    tr_functions(s, p, w)
+    var least = _least(w, d)
+    if not dlt(least, D64_ZERO):
+        return _Near(D64_ZERO, least, 0)
+    var vertices = cells + c * (d + 1)
+    var best = 0
+    var far = D64_ZERO
+    for mask in range(1, (1 << (d + 1)) - 1):
+        var part = _Face(i, points, vertices, d, mask)
+        if not dgt(part.det, D64_ZERO):
+            continue
+        var v0 = _at(i, vertices + part.first)
+        var b1 = D64_ZERO
+        var b2 = D64_ZERO
+        for a in range(d):
+            var x = dsub(p[a], f32w(i, points + v0 * d + a))
+            b1 = dadd(b1, dmul(x, part.spread(i, points, vertices, d, a, D64_ONE, D64_ZERO)))
+            b2 = dadd(b2, dmul(x, part.spread(i, points, vertices, d, a, D64_ZERO, D64_ONE)))
+        var x1 = part.along(b1, b2)
+        var x2 = part.across(b1, b2)
+        var rest = dsub(dsub(D64_ONE, x1), x2)
+        if dlt(rest, D64_ZERO) or dlt(x1, D64_ZERO) or dlt(x2, D64_ZERO):
+            continue  # (the foot lies beside the part: a smaller one holds the closest point)
+        var size = D64_ZERO
+        for a in range(d):
+            var x = dsub(dsub(p[a], f32w(i, points + v0 * d + a)), part.spread(i, points, vertices, d, a, x1, x2))
+            size = dadd(size, dmul(x, x))
+        if best == 0 or dlt(size, far):
+            best = mask
+            far = size
+            for k in range(d + 1):
+                w[k] = rest if k == part.first else (x1 if k == part.one else (x2 if k == part.two else D64_ZERO))
+    return _Near(far, least, best)
+
+
 struct _Found(ImplicitlyCopyable, Movable):
-    """The cell a point lies in, or the one it is least outside of, and its functions there."""
+    """The cell that holds a point, or the one closest to it, and how the point stands to it."""
 
     var cell: Int
-    var least: D64
-    var w: Four
+    var near: _Near
 
     @always_inline
     def __init__(out self):
         self.cell = -1
-        self.least = D64_ZERO
-        self.w = Four(0)
+        self.near = _Near(D64_ZERO, D64_ZERO, 0)
 
-    @always_inline
-    def offer(mut self, i: StepInt32s, s: Int, d: Int, c: Int, p: Four):
-        """Cell c, where the point is less outside of it; of equal ones the least number stays."""
-        var w = tr_functions(tr_simplex(i, _at(i, s + TD_POINTS), _at(i, s + TD_CELLS), d, c), p)
-        var least = _least(w, d)
-        if self.cell < 0 or dgt(least, self.least) or (deq(least, self.least) and c < self.cell):
-            self.cell = c
-            self.least = least
-            self.w = w
+
+@always_inline
+def _box_far(i: StepInt32s, d: Int, low: Int, high: Int, p: Four) -> D64:
+    """The square of a point's distance from the box whose ends stand at low and high."""
+    var far = D64_ZERO
+    for a in range(d):
+        var x = dmax(dmax(dsub(f32w(i, low + a), p[a]), dsub(p[a], f32w(i, high + a))), D64_ZERO)
+        far = dadd(far, dmul(x, x))
+    return far
 
 
 @always_inline
 def tr_find(i: StepInt32s, s: Int, p: Four) -> _Found:
+    """The cell of a point (module note). Of cells at one distance, 0 above all, the one it is most inside of, and of equal ones the least number, so the
+    answer does not follow the order of the search."""
     var d = _at(i, s + TD_D)
     var low = _at(i, s + TD_LOW)
     var high = _at(i, s + TD_HIGH)
     var order = _at(i, s + TD_ORDER)
     var count = _at(i, s + TD_CELLS_N)
+    var wide = _widest(i, s)
     var found = _Found()
-    # two rounds: the run of cells that can hold it, by their boxes; and, for a point in none of them, all
-    var near = True
-    while True:
-        var k = _first_from(i, s, p[0]) if near else 0
-        while k < count:
-            var c = _at(i, order + k) if near else k
-            k += 1
-            if near:
-                if dgt(f32w(i, low + c * d), p[0]):
-                    break
-                var holds = True
-                for a in range(d):
-                    holds = holds and not dgt(f32w(i, low + c * d + a), p[a]) and not dlt(f32w(i, high + c * d + a), p[a])
-                if not holds:
-                    continue
-            found.offer(i, s, d, c, p)
-        if not near or (found.cell >= 0 and not dlt(found.least, dw(-_INSIDE))):
-            return found
-        near = False
+    var held = Simplex(fill=D64_ZERO)
+    var w = Four(fill=D64_ZERO)
+    var above = _first_from(i, s, p[0])
+    var below = above - 1
+    while below >= 0 or above < count:
+        var under = below >= 0
+        var c = _at(i, order + (below if under else above))
+        # how far along x every cell left on this side is at least
+        var gap = dsub(dsub(p[0], f32w(i, low + c * d)), wide) if under else dsub(f32w(i, low + c * d), p[0])
+        if found.cell >= 0 and dgt(gap, D64_ZERO) and dgt(dmul(gap, gap), found.near.far):
+            if under:
+                below = -1
+                continue
+            break
+        if under:
+            below -= 1
+        else:
+            above += 1
+        if found.cell >= 0 and dgt(_box_far(i, d, low + c * d, high + c * d, p), found.near.far):
+            continue
+        var near = tr_near(i, _at(i, s + TD_POINTS), _at(i, s + TD_CELLS), d, c, p, held, w)
+        if (found.cell < 0 or dlt(near.far, found.near.far)
+                or (deq(near.far, found.near.far)
+                    and (dgt(near.least, found.near.least) or (deq(near.least, found.near.least) and c < found.cell)))):
+            found.cell = c
+            found.near = near
+    return found
 
 
 @always_inline
-def _shares(w: Four, d: Int, mut sum: D64) -> Four:
-    """The functions with those under 0 cut, over their sum: the weights."""
-    var held = Four(0)
-    sum = D64_ZERO
-    for a in range(d + 1):
-        held[a] = dmax(w[a], D64_ZERO)
-        sum = dadd(sum, held[a])
-    for a in range(d + 1):
-        held[a] = ddiv(held[a], sum)
-    return held
+def _is_outside(i: StepInt32s, s: Int, d: Int, p: Four, cell: Int, far: D64) -> Bool:
+    """Whether the point, the square root of `far` from its cell, is farther from it than float32's rounding of both (`_ROUNDING`)."""
+    var reach = D64_ZERO
+    for a in range(d):
+        reach = dmax(reach, dmax(dabs(p[a]), dmax(dabs(f32w(i, _at(i, s + TD_LOW) + cell * d + a)), dabs(f32w(i, _at(i, s + TD_HIGH) + cell * d + a)))))
+    reach = dmul(reach, dw(_ROUNDING))
+    return dgt(far, dmul(reach, reach))
 
 
 @always_inline
@@ -262,8 +397,13 @@ def _clip(i: StepInt32s, u: StepUInt64s, s: Int, target: Int, source: Int, room:
     """The (d + 1)^2 integrals of a target function times a source function over the two cells' common part, to the words at `to`."""
     var d = _at(i, s + TD_D)
     var nv = d + 1
-    var t_cell = tr_simplex(i, _at(i, s + TD_TO), _at(i, s + TD_TO_CELLS), d, target)
-    var s_cell = tr_simplex(i, _at(i, s + TD_POINTS), _at(i, s + TD_CELLS), d, source)
+    var t_cell = Simplex(fill=D64_ZERO)
+    var s_cell = Simplex(fill=D64_ZERO)
+    tr_simplex(i, _at(i, s + TD_TO), _at(i, s + TD_TO_CELLS), d, target, t_cell)
+    tr_simplex(i, _at(i, s + TD_POINTS), _at(i, s + TD_CELLS), d, source, s_cell)
+    var p = Four(fill=D64_ZERO)
+    var f = Four(fill=D64_ZERO)
+    var g = Four(fill=D64_ZERO)
     for k in range(nv * nv):
         u.store(to + k, D64_ZERO)
     for k in range(nv):
@@ -283,8 +423,10 @@ def _clip(i: StepInt32s, u: StepUInt64s, s: Int, target: Int, source: Int, room:
             # the half space of the target's function `cuts`
             var inside = 0
             for k in range(nv):
-                var p = Four(u.load(work + 3 * k), u.load(work + 3 * k + 1), u.load(work + 3 * k + 2), 0)
-                var x = tr_functions(t_cell, p)[cuts]
+                for a in range(3):
+                    p[a] = u.load(work + 3 * k + a)
+                tr_functions(t_cell, p, f)
+                var x = f[cuts]
                 u.store(work + 12 + k, x)
                 if dge(x, D64_ZERO):
                     inside += 1
@@ -323,7 +465,7 @@ def _clip(i: StepInt32s, u: StepUInt64s, s: Int, target: Int, source: Int, room:
                 waiting += 1
             continue
         # a piece inside all of them
-        var m = Simplex(0)
+        var m = Simplex(fill=D64_ZERO)
         for a in range(3):
             for k in range(3):
                 if k < d:
@@ -333,12 +475,13 @@ def _clip(i: StepInt32s, u: StepUInt64s, s: Int, target: Int, source: Int, room:
         var volume = ddiv(dabs(_determinant(m)), dmul(_volume_part(d), dfrom_int((d + 1) * (d + 2))))
         var f_at = work + 16
         var g_at = f_at + 16
-        var f_sum = Four(0)
-        var g_sum = Four(0)
+        var f_sum = Four(fill=D64_ZERO)
+        var g_sum = Four(fill=D64_ZERO)
         for k in range(nv):
-            var p = Four(u.load(work + 3 * k), u.load(work + 3 * k + 1), u.load(work + 3 * k + 2), 0)
-            var f = tr_functions(t_cell, p)
-            var g = tr_functions(s_cell, p)
+            for a in range(3):
+                p[a] = u.load(work + 3 * k + a)
+            tr_functions(t_cell, p, f)
+            tr_functions(s_cell, p, g)
             for a in range(nv):
                 u.store(f_at + 4 * k + a, f[a])
                 u.store(g_at + 4 * k + a, g[a])
@@ -389,7 +532,9 @@ struct TransferBody(StepBody):
                         high = x
                 i.store(q.a3 + t * d + a, bitcast[DType.int32](low))
                 i.store(q.a4 + t * d + a, bitcast[DType.int32](high))
-            if deq(tr_simplex(i, q.a1, q.a2, d, t)[12], D64_ZERO):
+            var cell = Simplex(fill=D64_ZERO)
+            tr_simplex(i, q.a1, q.a2, d, t, cell)
+            if deq(cell[12], D64_ZERO):
                 i.raise_to(_at(i, s + TD_BAD) + TB_FLAT, Int32(1))
             if q.a5 >= 0:
                 # float32 numbers in the order of whole ones: the bits above 2^31, or for a number under 0 their distance below it
@@ -399,12 +544,15 @@ struct TransferBody(StepBody):
                 i.raise_to(q.a6, bitcast[DType.int32](wide))  # (not under 0, so its bits rise with it)
         elif STEP == TR_LOCATE:
             var d = _at(i, s + TD_D)
-            var found = tr_find(i, s, _point(i, _at(i, s + TD_TO) + t * d, d))
-            if dlt(found.least, dw(-_INSIDE)):
+            var p = Four(fill=D64_ZERO)
+            _point(i, _at(i, s + TD_TO) + t * d, d, p)
+            var found = tr_find(i, s, p)
+            if _is_outside(i, s, d, p, found.cell, found.near.far):
                 i.raise_to(_at(i, s + TD_BAD) + TB_OUTSIDE, Int32(1))
             i.store(q.a1 + t, Int32(found.cell))
-            var sum = D64_ZERO
-            var w = _shares(found.w, d, sum)
+            var cell = Simplex(fill=D64_ZERO)
+            var w = Four(fill=D64_ZERO)
+            _ = tr_near(i, _at(i, s + TD_POINTS), _at(i, s + TD_CELLS), d, found.cell, p, cell, w)
             for k in range(d + 1):
                 var e = t * (d + 1) + k
                 u.store(q.a2 + e, w[k])
@@ -419,7 +567,7 @@ struct TransferBody(StepBody):
             var mine_high = q.a2 + t * d
             var end = f32w(i, mine_high)
             var found = 0
-            var k = _first_from(i, s, f32w(i, mine))
+            var k = _first_from(i, s, dsub(f32w(i, mine), _widest(i, s)))
             while k < _at(i, s + TD_CELLS_N):
                 var c = _at(i, order + k)
                 k += 1
@@ -448,7 +596,8 @@ struct TransferBody(StepBody):
                     i.store(q.a5 + first + a * nv + b, i.load(_at(i, s + TD_CELLS) + source * nv + b))
         elif STEP == TR_MASS:
             var d = _at(i, s + TD_D)
-            var cell = tr_simplex(i, _at(i, s + TD_TO), _at(i, s + TD_TO_CELLS), d, t)
+            var cell = Simplex(fill=D64_ZERO)
+            tr_simplex(i, _at(i, s + TD_TO), _at(i, s + TD_TO_CELLS), d, t, cell)
             var share = ddiv(dabs(cell[12]), dmul(_volume_part(d), dfrom_int(d + 1)))
             for k in range(d + 1):
                 var e = t * (d + 1) + k
@@ -463,32 +612,55 @@ struct TransferBody(StepBody):
             var nv = d + 1
             var cell = _at(i, q.a1 + t)
             var vertices = _at(i, s + TD_CELLS) + cell * nv
-            var held = tr_simplex(i, _at(i, s + TD_POINTS), _at(i, s + TD_CELLS), d, cell)
-            var w = tr_functions(held, _point(i, _at(i, s + TD_TO) + t * d, d))
-            var sum = D64_ZERO
-            var shares = _shares(w, d, sum)
+            var points = _at(i, s + TD_POINTS)
+            var p = Four(fill=D64_ZERO)
+            _point(i, _at(i, s + TD_TO) + t * d, d, p)
+            var held = Simplex(fill=D64_ZERO)
+            var w = Four(fill=D64_ZERO)
+            var near = tr_near(i, points, _at(i, s + TD_CELLS), d, cell, p, held, w)
             # the gradient in the stored weights, whose order in the row is that of the vertices' numbers
-            var given = Four(0)
-            var mean = D64_ZERO
+            var given = Four(fill=D64_ZERO)
             for a in range(nv):
                 var place = 0
                 for b in range(nv):
                     if _at(i, vertices + b) < _at(i, vertices + a):
                         place += 1
                 given[a] = f32w(i, q.a2 + t * nv + place)
-                mean = dadd(mean, dmul(given[a], shares[a]))
-            for a in range(nv):  # through the cut and the sum
-                given[a] = ddiv(dsub(given[a], mean), sum) if dgt(w[a], D64_ZERO) else D64_ZERO
+            # outside, the weights x of the closest part solve E'E x = E'(p - o), E its edges from its first vertex o: with c the solution for the gradient in x
+            # the slope in p is E c, and as E itself turns under the distance r = p - o - E x, its vertices get r c too. A point that rounding alone puts beside
+            # the cell, on a side that two share, has the slopes of a point inside
+            var outside = near.mask != 0 and _is_outside(i, s, d, p, cell, near.far)
+            var turn = Four(fill=D64_ZERO)
+            var part = _Face(i, points, vertices, d, near.mask if outside else 1)
+            var c1 = D64_ZERO
+            var c2 = D64_ZERO
+            if outside:
+                var g1 = dsub(given[part.one], given[part.first]) if part.one >= 0 else D64_ZERO
+                var g2 = dsub(given[part.two], given[part.first]) if part.two >= 0 else D64_ZERO
+                c1 = part.along(g1, g2)
+                c2 = part.across(g1, g2)
+                turn[part.first] = dneg(dadd(c1, c2))
+                if part.one >= 0:
+                    turn[part.one] = c1
+                if part.two >= 0:
+                    turn[part.two] = c2
             for k in range(d):
                 var slope = D64_ZERO
-                for a in range(1, nv):
-                    slope = dadd(slope, dmul(dsub(given[a], given[0]), held[3 + 3 * (a - 1) + k]))
+                var away = D64_ZERO
+                if outside:
+                    slope = part.spread(i, points, vertices, d, k, c1, c2)
+                    away = p[k]
+                    for b in range(nv):
+                        away = dsub(away, dmul(w[b], f32w(i, points + _at(i, vertices + b) * d + k)))
+                else:
+                    for a in range(1, nv):
+                        slope = dadd(slope, dmul(dsub(given[a], given[0]), held[3 + 3 * (a - 1) + k]))
                 u.store(q.a3 + t * d + k, slope)
                 for b in range(nv):  # a vertex moved by e moves the functions as the point moved by -w_b e does
                     var e = (t * nv + b) * d + k
                     i.store(q.a4 + e, Int32(_at(i, vertices + b) * d + k))
                     i.store(q.a5 + e, Int32(0))
-                    u.store(q.a6 + e, dneg(dmul(w[b], slope)))
+                    u.store(q.a6 + e, dsub(dmul(turn[b], away), dmul(w[b], slope)))
         elif STEP == TR_DENSE:
             var first = _at(i, q.a1 + t)
             u.store(q.a3 + t, u.load(q.a2 + first) if _at(i, q.a1 + t + 1) > first else D64_ZERO)

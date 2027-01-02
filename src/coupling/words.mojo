@@ -53,7 +53,8 @@ comptime COUPLING_INTS = 139
 comptime F_RELAXATION = 0
 comptime F_RTOL = 1
 comptime F_ATOL = 2
-comptime COUPLING_FLOATS = 3
+comptime F_FILTER = 3  # filter_limit
+comptime COUPLING_FLOATS = 4
 
 # ---- what a participant's program answers
 comptime KIND_RATE = 0

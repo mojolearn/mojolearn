@@ -1,7 +1,7 @@
 diff --git a/coupling/cells.mojo b/coupling/cells.mojo
 --- a/coupling/cells.mojo
 +++ b/coupling/cells.mojo
-@@ -333,7 +333,7 @@
+@@ -340,7 +340,7 @@
          if dgt(block[unsafe_offset=SECANT_AT], D64_ZERO):
              x = dfrom_f32(b[unsafe_offset=at])
              for k in range(g.i1):

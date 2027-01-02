@@ -20,7 +20,7 @@ from optimize.fn_shared import opt_objective_record
 from usermodel.lower import um_record_asked
 from coupling.record import Exchange, Participant, participant_numbers
 from coupling.words import (
-    ACCEL_AITKEN, ACCEL_CONSTANT, A_ARGS, A_READ0, A_T, A_TO_FIRST, A_TO_SECOND, A_Y0, F_ATOL, F_RELAXATION, F_RTOL, I_ACCELERATION, I_FIRST,
+    ACCEL_AITKEN, ACCEL_CONSTANT, A_ARGS, A_READ0, A_T, A_TO_FIRST, A_TO_SECOND, A_Y0, F_ATOL, F_FILTER, F_RELAXATION, F_RTOL, I_ACCELERATION, I_FIRST,
     I_FIRST_KIND, I_FIRST_SUBSTEPS, I_HISTORY, I_JOINED_ARGS, I_JOINED_SECOND, I_METHOD, I_MOST, I_SCHEME, I_SECOND, I_SECOND_KIND, I_SECOND_SUBSTEPS, I_SPLIT,
     I_SPLIT_GIVEN, I_TO_FIRST, I_TO_SECOND, I_TRANSFER_GRADIENTS, I_WAVEFORM, MOST_HISTORY, WAVE_LINEAR, scheme_iterates, scheme_parallel,
     scheme_splits,
@@ -175,6 +175,7 @@ struct CoupledAsk(Movable):
     var relaxation: Float32
     var rtol: Float32
     var atol: Float32
+    var filter_limit: Float32
     var transfer_gradients: Bool
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, var where: String, joined: Bool) raises:
@@ -202,6 +203,7 @@ struct CoupledAsk(Movable):
         self.relaxation = Float32(f[unsafe_offset=F_RELAXATION])
         self.rtol = Float32(f[unsafe_offset=F_RTOL])
         self.atol = Float32(f[unsafe_offset=F_ATOL])
+        self.filter_limit = Float32(f[unsafe_offset=F_FILTER])
         self.transfer_gradients = q[unsafe_offset=I_TRANSFER_GRADIENTS] != 0
         var names: List[String] = [String("first"), String("second")]
         var handles: List[Int] = [q[unsafe_offset=I_FIRST], q[unsafe_offset=I_SECOND]]
@@ -356,6 +358,8 @@ struct CoupledAsk(Movable):
             self.history = q[unsafe_offset=I_HISTORY]
             if self.history < 1 or self.history > MOST_HISTORY:
                 raise coupling_refused(self.where, "history is from 1 to " + String(MOST_HISTORY))
+            if not (self.filter_limit >= Float32(0)) or not (self.filter_limit < Float32(1)):
+                raise coupling_refused(self.where, "filter_limit is at least 0 and under 1")
 
     def iterates(self) -> Bool:
         """Whether a window is solved by passes until its reads settle: an implicit scheme with something to settle."""

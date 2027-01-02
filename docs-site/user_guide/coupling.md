@@ -36,6 +36,10 @@ print(res.converged.all())     # True
 - `first_substeps` and `second_substeps` give each its own step inside a window. `waveform="linear"` lets it follow the line between what it
   reads at the window's two ends.
 
+To exchange a quantity that must not be lost, such as heat or mass, between participants of different steps, let one write the amount that has passed so
+far, a state of its own whose rate is the flux, and let the other, a `"step"`, take up the difference since its last step. A flux taken at the end of a
+window does not add up to what has passed in it.
+
 ## Explicit or implicit
 
 `scheme="serial-explicit"` and `"parallel-explicit"` advance each participant once a window. That is cheap, and it can blow up where the
@@ -68,7 +72,8 @@ T = coupling.transfer_matrix([0.0, 1.0, 3.0], [[0, 1], [1, 2]], [0.5, 2.5])
 print(T.data)                  # [0.5  0.5  0.25 0.75]: the weights of each target point's two neighbours
 ```
 
-- `method="linear"` takes the field's value at each point, exactly for a linear field: for temperatures and displacements.
+- `method="linear"` takes the field's value at each point, exactly for a linear field: for temperatures and displacements. A point outside the mesh has the
+  value at the mesh's closest point; `outside="error"` refuses it.
 - `method="projection"`, with the target's cells too, keeps the integral over the region that both meshes cover: for densities and fluxes.
 - The transpose of the matrix made from the target to the source carries loads, and keeps their sum.
 

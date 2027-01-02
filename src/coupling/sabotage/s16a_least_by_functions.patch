@@ -1,0 +1,12 @@
+diff --git a/coupling/transfer_cells.mojo b/coupling/transfer_cells.mojo
+--- a/coupling/transfer_cells.mojo
++++ b/coupling/transfer_cells.mojo
+@@ -290,7 +290,7 @@
+             far = size
+             for k in range(d + 1):
+                 w[k] = rest if k == part.first else (x1 if k == part.one else (x2 if k == part.two else D64_ZERO))
+-    return _Near(far, least, best)
++    return _Near(dneg(least), least, best)  # SABOTAGE s16a-least-by-functions
+
+
+ struct _Found(ImplicitlyCopyable, Movable):

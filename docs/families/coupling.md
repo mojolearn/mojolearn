@@ -28,6 +28,11 @@ Participant `i` has a state `u_i`, reads `r_i` and writes `w_i`, its state where
 
 A flux given to one side and a value to the other (Dirichlet and Neumann) are two programs, one of which writes its flux.
 
+CONSERVATION. What is written is taken at a window's end, so a flux is a sample, and two participants of different steps do not gain and lose the same.
+The amount that has passed is exact instead: the one side has it as a state, `Q' = flux`, and writes it; the other, of kind `step`, keeps the `Q` of its last
+step and takes up the difference. Its differences add up to `Q` at the window's end less `Q` at its start whatever the line between, so the sum of both
+is kept to rounding for any steps and any scheme that passes `Q` once (`identity.s16.conserved-window`).
+
 ## THE ACCELERATION
 
 With `z_j` what pass `j` was given and `r_j = H(z_j) - z_j`, a window has settled where, for each participant's reads apart,
@@ -40,8 +45,13 @@ With `z_j` what pass `j` was given and `r_j = H(z_j) - z_j`, a window has settle
   that make `|r_j - sum_k c_k dr_k|` least over the last `history` differences. For a linear `H` of `m` unknowns, `m` at most `history`, pass `m + 2` settles.
 
 The first pass of a window is always followed by the relaxed step. Dot products and the small system are float64 words; in them each participant's
-reads are measured in units of their own size in the window's first pass, so that a displacement beside a temperature counts as much. The normal
-equations are eliminated from the newest difference back, and one that adds less than a thousandth of its length to those before it is left out.
+reads are measured in units of their size in the pass at hand, the larger of `|r_j|` and `|H(z_j)|`, so that a displacement beside a temperature counts
+as much. (The size in the window's first pass will not do: a participant at rest answers 0 there, and its reads would count in their own units ever
+after.) The products are therefore kept apart by participant. The normal equations are eliminated from the newest difference back, and one whose part
+outside those before it is at most `filter_limit` of its length is left out.
+
+`optimize.root(method='anderson')` solves the same least squares for a problem that one thread holds whole, in that thread's scratch; here the iterate lies
+across the device's threads and the products are launches, so the two share this statement and no code.
 
 Every member of a batch has its own iterate, history and verdict. One that has settled is not moved by the passes of the others.
 
@@ -62,10 +72,14 @@ It is a function and no scheme of `solve_coupled`, because as a program it goes 
 
 ## Between meshes
 
-`linear`: row `i` holds the hat functions of the source cell that target point `i` lies in, its barycentric coordinates in float64. The cells are
-sorted by their least `x`, and a point looks at those whose range can hold it. Of several cells the one the point is most inside of counts, the first
-of equals. Outside every cell the point takes the one it is least outside of; coordinates under 0 are cut and the others made to sum to 1, or
-`outside='error'` refuses it.
+`linear`: row `i` holds the hat functions of the source cell that target point `i` lies in, its barycentric coordinates in float64. Of several cells the
+one the point is most inside of counts, the first of equals. Outside every cell the point takes the field at the mesh's closest point, which lies in one
+of a cell's faces, edges or vertices: the foot of the perpendicular where that lies in the part, and of those the nearest. (Barycentric coordinates do
+not say which cell is near: they count in cells' sizes, so beside a graded mesh the large cell behind the small ones would win.) `outside='error'`
+refuses a point whose distance is more than `2^-22` of the largest coordinate at hand, float32's rounding.
+
+The cells are sorted by their least `x`. The search goes outward from the point's place in that order on both sides and ends on a side where the cells
+left are farther along `x` alone than the best one found, for a point outside as for one inside; a cell's box is asked before the cell.
 
 `projection`: `M_ij = integral phi_i psi_j` over the common part of both meshes. A target simplex is cut by the `d + 1` half-spaces of a source
 simplex, each cut dividing every piece into simplices (the staircase division of a prism), and the product of two linear functions is integrated
@@ -85,12 +99,14 @@ answer; a gradient keeps the substeps of the window it is in and no others.
 
 Two participants; three are two, one of them a program made by `coupled_program`. float32 states. Windows are given, not chosen by an error
 estimate; `solve_ivp` on `coupled_program` chooses them. The transfers take simplices. `transfer_matrix` carries gradients in the points for
-`linear` alone: a projection's vertices enter through the cutting, which has no derivative where two meshes' faces meet.
+`linear` alone: a projection's entries are integrals over pieces whose number and corners change as a vertex crosses the other mesh's sides, and where the two
+meshes share a vertex or a side, as matching meshes do, the one-sided slopes differ. `projection` takes no `outside` and `linear` no `lumped=False`.
 
 ## Tests
 
 `src/core/schema/verify_lanes.d/coupling_s16.json` (`identity.s16.*`): every scheme, acceleration, kind and waveform at numbers worked by hand, the
-count of passes, members that settle apart, both transfers in one, two and three dimensions, gradients against the closed form of each window,
-refusals. Rows of `property_tests.tsv`: `splitting-lie` and `splitting-strang` (first and second order), `coupled-window` (the joined trapezoidal
-rule, second order), `coupled-exchange` (the adjoint identity through two transfers), `coupled-strength` (a Taylor remainder through an implicit window).
+count of passes, three differences on three unknowns, numbers of different size, a quantity kept over windows of several steps, members that settle apart,
+both transfers in one, two and three dimensions and outside a mesh, gradients against the closed form of each window, refusals. Rows of
+`property_tests.tsv`: `splitting-lie` and `splitting-strang` (first and second order), `coupled-lagging` and `coupled-staggered` (the explicit schemes, first
+order), `coupled-window` (the joined trapezoidal rule, second order), `coupled-exchange` (the adjoint identity through two transfers), `coupled-strength` (a Taylor remainder through an implicit window).
 Fault arms: block `# ---- lane S16` of `tools/identity_lanes/coverage_sabotage.tsv`. Recipes: `coupled_thermoelastic_bar`, `split_reaction_diffusion`, `split_advection_diffusion`.

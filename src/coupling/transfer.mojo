@@ -12,12 +12,11 @@ there. No state."""
 from core.device_write import on_device
 from core.fn_entry_kit import FN_F32, field_i64
 from core.fn_f5_shared import F5IntPtr, f5_count, f5_lent, f5_rank_shape, f5_shape_text, f5_text_field
-from core.member_dtypes import MEMBER_I32
 from core.result_store import ResultArray
 from core.result_words import result_words
 from core.step_run import StepInts
 from formats.sparse_lent import LP_INDICES, LP_INDPTR
-from formats.sparse_make_body import KEEP_NONZERO, MK_ZERO_INTS, scan_room
+from formats.sparse_make_body import KEEP_NONZERO, scan_room
 from formats.sparse_make_run import SP_CSR, SparseMaker, _At
 from formats.sparse_matrix import data_field, numbers_field, place_field
 from coupling.ask import coupling_refused
@@ -198,7 +197,7 @@ struct TransferRun(Movable):
         if found[TB_FLAT] != 0:
             raise coupling_refused(self.where, "a cell has no volume")
         if outside_refused and found[TB_OUTSIDE] != 0:
-            raise coupling_refused(self.where, "a target point lies outside every source cell; outside='nearest' takes the cell it is least outside of")
+            raise coupling_refused(self.where, "a target point lies outside every source cell; outside='nearest' takes the field at the mesh's closest point")
 
 
 def _axes(x: _Mesh, name: String, where: String) raises -> Int:
@@ -222,6 +221,10 @@ def transfer_fields(a: F5IntPtr, q: F5IntPtr) raises -> List[ResultArray]:
     """transfer_matrix' answer, a csr matrix."""
     var r = TransferRun(a, q, String("mojolearn.coupling.transfer_matrix"))
     var refused = q[unsafe_offset=I_OUTSIDE] != 0
+    if refused and not r.linear:
+        raise coupling_refused(r.where, "outside belongs to 'linear'; 'projection' integrates over the part that both meshes cover")
+    if r.linear and q[unsafe_offset=I_LUMPED] == 0:
+        raise coupling_refused(r.where, "lumped belongs to 'projection'; 'linear' takes the field's values and divides nothing")
     var given: _At
     if r.linear:
         given = r.located()[0]
