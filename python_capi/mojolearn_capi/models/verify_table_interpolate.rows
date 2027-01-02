@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 3 table interpolate 778343179759180287 4ebca7b93b75506c549878b0029eee8c2c818bb0f72cd6018ada00421ff3f945
+MOJOLEARN-VERIFY-DATA 3 table interpolate 267626931184844211 2b765e5198402dea61d85497b97062b2a776e608e1eb93fe5d82977274746c4e
 unit 11
 interpolate
 layout 9
 305599832
 lanes 3
-306
-reach 6079
+305
+reach 6020
 a
 an
 args
@@ -105,7 +105,6 @@ identity.parameters.interpolate.make_interp_spline.same
 identity.parameters.interpolate.make_lsq_spline.same
 identity.parameters.interpolate.splprep.same
 identity.parameters.interpolate.splrep.same
-identity.parameters.interpolate.univariate_spline_fit.same
 indices
 indptr
 integral
@@ -1217,6 +1216,3 @@ i305599832;s44:identity.parameters.interpolate.splprep.samei1;s0:i0;i0;i0;i59;t4
 row 578
 0
 i305599832;s43:identity.parameters.interpolate.splrep.samei1;s0:i0;i0;i0;i59;t24292;i7;t1065;i8;i0;i1;i7;s5:quieti8;i2;i0;i11;s1:xi1;i1;i4;i1;i1;t929;i11;s1:yi1;i1;i4;i1;i1;t2472;i45;s1:ti46;i49;i47;i8;i44;d0;i44;d0;i44;d0;i44;d0;i44;d3;i44;d3;i44;d3;i44;d3;i48;d0;i49;s0:i50;i1;i51;i1;i52;i8;i45;s1:ci46;i49;i47;i8;i44;d0;i44;d0;i44;d0;i44;d27;i44;d0;i44;d0;i44;d0;i44;d0;i48;x3d719799812dea11i49;s0:i50;i1;i51;i1;i52;i8;i45;s1:ki46;i49;i47;i1;i44;d3;i48;d0;i49;s0:i50;i3;i51;i0;i45;t4027;i46;i49;i47;i1;i44;d0;i48;d0;i49;s0:i50;i1;i51;i0;i85;s1:ti64;i85;s1:ci64;i85;s1:ki0;.
-row 599
-0
-i305599832;s58:identity.parameters.interpolate.univariate_spline_fit.samei1;s0:i0;i0;i0;i59;t39559;i7;s1:ki8;i0;i1;i7;t67907;i8;i2;i1;i11;s1:xi1;i1;i5;i1;i1;t751;i11;s1:yi1;i1;i5;i1;i1;t835;i45;s1:ti46;i49;i47;i4;i44;d0;i44;d0;i44;d4;i44;d4;i48;d0;i49;s0:i50;i1;i51;i1;i52;i4;i45;s1:ci46;i49;i47;i4;i44;x3fc999999999999ai44;x3fc999999999999ai44;d0;i44;d0;i48;x3d06849b86a12b9bi49;s0:i50;i1;i51;i1;i52;i4;i45;s1:ki46;i49;i47;i1;i44;d1;i48;d0;i49;s0:i50;i3;i51;i0;i45;t4027;i46;i49;i47;i1;i44;x3fe999999999999ai48;x3d06849b86a12b9bi49;s0:i50;i1;i51;i0;i85;s1:ti0;i85;s1:ci0;i85;s1:ki0;i85;t4027;i0;.

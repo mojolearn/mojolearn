@@ -5896,6 +5896,8 @@ var fnIntegrateSystemFit = &function{path: "integrate.system_fit"}
 var fnIntegrateSystemFitVjp = &function{path: "integrate.system_fit_vjp"}
 var fnIntegrateSystemIdentifiability = &function{path: "integrate.system_identifiability"}
 var fnIntegrateSystemDesign = &function{path: "integrate.system_design"}
+var fnFemEstimateErrorVjp = &function{path: "fem.estimate_error_vjp"}
+var fnFemPointsVjp = &function{path: "fem.points_vjp"}
 
 // Refine is refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 // Its arrays: dataset (F32); queries (F32); candidates (I32/I64/F32/F64).
@@ -17080,7 +17082,7 @@ func FemCreateInterval(points Array, opts ...Option) (Outputs, error) {
 // FemCreateIntervalNx sets nx: The number of cells. Required.
 func FemCreateIntervalNx(v int64) Option { return With("nx", Int(v)) }
 
-// FemCreateIntervalDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemCreateIntervalDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemCreateIntervalDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemCreateIntervalDtypeNone sets dtype to None.
@@ -17118,7 +17120,7 @@ func FemCreateRectangleCellType(v string) Option { return With("cell_type", Str(
 // FemCreateRectangleDiagonal sets diagonal: The diagonal triangles are cut along: 'right' from a box's low corner to its high one, 'left' the other. One of 'right', 'left'. Default: 'right'.
 func FemCreateRectangleDiagonal(v string) Option { return With("diagonal", Str(v)) }
 
-// FemCreateRectangleDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemCreateRectangleDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemCreateRectangleDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemCreateRectangleDtypeNone sets dtype to None.
@@ -17153,7 +17155,7 @@ func FemCreateBox(points Array, n Array, opts ...Option) (Outputs, error) {
 // FemCreateBoxCellType sets cell_type: 'tetrahedron' or 'hexahedron'. One of 'tetrahedron', 'hexahedron'. Default: 'tetrahedron'.
 func FemCreateBoxCellType(v string) Option { return With("cell_type", Str(v)) }
 
-// FemCreateBoxDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemCreateBoxDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemCreateBoxDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemCreateBoxDtypeNone sets dtype to None.
@@ -17193,7 +17195,7 @@ func FemCreateMeshCellType(v string) Option { return With("cell_type", Str(v)) }
 // FemCreateMeshCellTypeNone sets cell_type to None.
 func FemCreateMeshCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemCreateMeshDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemCreateMeshDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemCreateMeshDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemCreateMeshDtypeNone sets dtype to None.
@@ -17205,7 +17207,7 @@ func FemCreateMeshDevice(v string) Option { return With("device", Str(v)) }
 // FemCreateMeshDeviceNone sets device to None.
 func FemCreateMeshDeviceNone() Option { return With("device", None()) }
 
-// FemRefine is fem.refine: A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points. Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
+// FemRefine is fem.refine: A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points, each half of its own to either end of the edge it halves: with marked that is the gradient with the marked cells held, exact wherever a small change would mark the same cells (mark_cells' return_margin says how near another choice is). Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
 // Its arrays: points (F32/F64); cells (I32); facets (I32, nil: not given); facetTags (I32, nil: not given); marked (I32, nil: not given).
 // Its options: FemRefineEdge, FemRefineCellType, FemRefineDtype, FemRefineDevice.
 // It returns the function's outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data), parents (data), cut_edges (data).
@@ -17244,7 +17246,7 @@ func FemRefineCellType(v string) Option { return With("cell_type", Str(v)) }
 // FemRefineCellTypeNone sets cell_type to None.
 func FemRefineCellTypeNone() Option { return With("cell_type", None()) }
 
-// FemRefineDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemRefineDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemRefineDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemRefineDtypeNone sets dtype to None.
@@ -17287,7 +17289,7 @@ func FemFunctionSpaceCellTypeNone() Option { return With("cell_type", None()) }
 // FemFunctionSpaceDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemFunctionSpaceDegree(v int64) Option { return With("degree", Int(v)) }
 
-// FemFunctionSpaceDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemFunctionSpaceDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemFunctionSpaceDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemFunctionSpaceDtypeNone sets dtype to None.
@@ -17403,7 +17405,7 @@ func FemTabulateCellTypeNone() Option { return With("cell_type", None()) }
 // FemTabulateDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
 func FemTabulateDegree(v int64) Option { return With("degree", Int(v)) }
 
-// FemTabulateDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemTabulateDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemTabulateDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemTabulateDtypeNone sets dtype to None.
@@ -17495,7 +17497,7 @@ func FemAssembleMatrixQuadratureDegree(v int64) Option { return With("quadrature
 // FemAssembleMatrixQuadratureDegreeNone sets quadrature_degree to None.
 func FemAssembleMatrixQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
-// FemAssembleMatrixDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemAssembleMatrixDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemAssembleMatrixDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemAssembleMatrixDtypeNone sets dtype to None.
@@ -17575,7 +17577,7 @@ func FemAssembleVectorQuadratureDegree(v int64) Option { return With("quadrature
 // FemAssembleVectorQuadratureDegreeNone sets quadrature_degree to None.
 func FemAssembleVectorQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
-// FemAssembleVectorDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemAssembleVectorDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemAssembleVectorDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemAssembleVectorDtypeNone sets dtype to None.
@@ -17663,7 +17665,7 @@ func FemAssembleOperatorQuadratureDegree(v int64) Option {
 // FemAssembleOperatorQuadratureDegreeNone sets quadrature_degree to None.
 func FemAssembleOperatorQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
-// FemAssembleOperatorDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemAssembleOperatorDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemAssembleOperatorDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemAssembleOperatorDtypeNone sets dtype to None.
@@ -17753,7 +17755,7 @@ func FemAssembleVjpQuadratureDegree(v int64) Option { return With("quadrature_de
 // FemAssembleVjpQuadratureDegreeNone sets quadrature_degree to None.
 func FemAssembleVjpQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
 
-// FemAssembleVjpDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemAssembleVjpDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemAssembleVjpDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemAssembleVjpDtypeNone sets dtype to None.
@@ -17783,7 +17785,7 @@ func FemDirichletBc(a Array, b Array, dofs Array, values Array, opts ...Option) 
 	return fnFemDirichletBc.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"dofs", dofs, rankAsGiven}, {"values", values, rankAsGiven}}, opts)
 }
 
-// FemDirichletBcDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session. One of 'float32', 'float64'. Default: None.
+// FemDirichletBcDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
 func FemDirichletBcDtype(v string) Option { return With("dtype", Str(v)) }
 
 // FemDirichletBcDtypeNone sets dtype to None.
@@ -159665,7 +159667,7 @@ func FemSolveVjpDevice(v string) Option { return With("device", Str(v)) }
 // FemSolveVjpDeviceNone sets device to None.
 func FemSolveVjpDeviceNone() Option { return With("device", None()) }
 
-// FemEstimateError is fem.estimate_error: Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
+// FemEstimateError is fem.estimate_error: Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. In a recording mojolearn.ops Session eta and total carry gradients in u, fields, args, points and geometry (estimate_error_vjp), a program of any form included; where a cell's eta is 0, or two of its sides are equally long, the gradient is one of several and the one answered takes 0 there, or the first of the sides. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
 // Its arrays: u (F32/F64); points (F32/F64); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
 // Its options: FemEstimateErrorProgram, FemEstimateErrorMethod, FemEstimateErrorCellType, FemEstimateErrorDegree, FemEstimateErrorBlockSize, FemEstimateErrorFieldsOn, FemEstimateErrorBoundaryProgram, FemEstimateErrorTag, FemEstimateErrorQuadratureDegree, FemEstimateErrorDtype, FemEstimateErrorDevice.
 // It returns the function's outputs by name: eta (data), total (data).
@@ -159763,22 +159765,32 @@ func FemEstimateErrorDevice(v string) Option { return With("device", Str(v)) }
 // FemEstimateErrorDeviceNone sets device to None.
 func FemEstimateErrorDeviceNone() Option { return With("device", None()) }
 
-// FemMarkCells is fem.mark_cells: The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken, however small; a cell without one never is. It reads the sizes of eta alone. fem.refine takes the answer as marked. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0].
+// FemMarkCells is fem.mark_cells: The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken, however small; a cell without one never is. It reads the sizes of eta alone. fem.refine takes the answer as marked. The choice is a step function of eta and has no gradient: a gradient through solve, estimate_error, mark_cells, refine and a second solve is that of the computation with the marked cells held, which is exact wherever a small change marks the same cells, that is everywhere but where a cell enters or leaves the marked set. With return_margin=True it returns (marked, margin), two numbers that say how near that is. Let d be the change of eta / total that a step makes: while both numbers are above twice its length, the square root of the sum of its squares, the same cells are marked and the gradient is the whole one; near 0 the mesh is about to change, and the number you minimize may jump. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0], with the margin [(3 - 2) / sqrt(14), (9 - 8.4) / 14].
 // Its arrays: eta (F32).
-// Its options: FemMarkCellsTheta, FemMarkCellsDevice.
-// It returns the function's outputs by name: marked (data).
+// Its options: FemMarkCellsTheta, FemMarkCellsReturnMargin, FemMarkCellsDevice.
+// It returns the function's outputs by name: marked (data), margin (data).
 //
 // Arrays:
 //   - eta: An error a cell, (E,), as estimate_error answers it.
 //
 // Outputs:
 //   - marked: 1 for a cell to cut and 0 for the others, (E,).
+//   - margin: With return_margin: two numbers, 0 or above. The least eta marked less the largest
+//     one not marked, over the total (the square root of the sum of all squares): at 0 two cells
+//     are about to change places; where every cell is marked, the least eta itself over the total.
+//     And how far the sum of the marked squares is from ending one cell sooner or later, over the
+//     sum of all squares; with theta = 1 the share of the smallest marked cell, or 0 where a cell
+//     without an error is left, which is marked as soon as it has one. [0, 0] where there is no
+//     error.
 func FemMarkCells(eta Array, opts ...Option) (Outputs, error) {
 	return fnFemMarkCells.call([]fnArray{{"eta", eta, rankAsGiven}}, opts)
 }
 
 // FemMarkCellsTheta sets theta: The part of the squared error the chosen cells hold, above 0 and up to 1. Default: 0.5.
 func FemMarkCellsTheta(v float64) Option { return With("theta", Float(v)) }
+
+// FemMarkCellsReturnMargin sets return_margin: Also return how far the choice is from another one. Default: False.
+func FemMarkCellsReturnMargin(v bool) Option { return With("return_margin", Bool(v)) }
 
 // FemMarkCellsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func FemMarkCellsDevice(v string) Option { return With("device", Str(v)) }
@@ -160400,6 +160412,153 @@ func IntegrateSystemFitVjpDevice(v string) Option { return With("device", Str(v)
 
 // IntegrateSystemFitVjpDeviceNone sets device to None.
 func IntegrateSystemFitVjpDeviceNone() Option { return With("device", None()) }
+
+// FemEstimateErrorVjp is fem.estimate_error_vjp: The gradient of the number grad . eta, eta estimate_error's first answer, in everything the estimate was made from: what a recording Session's backward calls for a recorded estimate. The arguments are estimate_error's, and grad. The jumps, the residual in the cells and the recovered gradient are run backward on the device, a cell or a facet a thread; the divergence of the flux is a derivative of the program, and its gradient takes the program's second derivatives, by the program's own sweeps. A cell whose eta is 0 gives nothing. Returns the gradients in u, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. With geometry given points is one 0. Example: for the program [0, du/dx] and u = [0, 1, 0] on the points 0, 1, 2 the slope jumps by 2 and each eta is the square root of 2; with grad = [1, 0] u's gradient is a half of that root times [-1, 2, -1].
+// Its arrays: grad (F32/F64); u (F32/F64); points (F32/F64); cells (I32); spaces (I64, nil: not given); dofmap (I32, nil: not given); fields (F32/F64, nil: not given); args (F32/F64, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given); geometry (F32/F64, nil: not given).
+// Its options: FemEstimateErrorVjpProgram, FemEstimateErrorVjpMethod, FemEstimateErrorVjpCellType, FemEstimateErrorVjpDegree, FemEstimateErrorVjpBlockSize, FemEstimateErrorVjpFieldsOn, FemEstimateErrorVjpBoundaryProgram, FemEstimateErrorVjpTag, FemEstimateErrorVjpQuadratureDegree, FemEstimateErrorVjpDtype, FemEstimateErrorVjpDevice.
+// It returns the function's outputs by name: u (data), fields (data), args (data), points (data), geometry (data).
+//
+// Arrays:
+//   - grad: The gradient in eta, one number a cell.
+//   - u: The solution's numbers, one an unknown, in any shape of that many: unknown number is node
+//     * block_size + component, field after field of a mixed space.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With
+//     more coordinates than a cell has dimensions (intervals in the plane or in space, triangles
+//     and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those
+//     along it.
+//   - cells: The vertices of every cell, as in assemble_matrix.
+//   - spaces: A mixed space: a row a field, the degree of its element and its components, up to
+//     four fields and eight components together. [[2, 2], [1, 1]] is Taylor and Hood's element in
+//     the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the
+//     velocity's, then the pressure's. None: one field of degree and block_size, which are refused
+//     beside spaces. Read on the host.
+//   - dofmap: The nodes on every cell of the element of the highest degree, as function_space
+//     answers it. None: numbered again in this call, the same.
+//   - fields: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m)
+//     a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its
+//     functions: a material, a load, the solution of the last time step.
+//   - args: The numbers of the programs' last inputs, the same for every program of the call.
+//   - facets: The vertices of facets of the boundary, a row a facet, as create_mesh and the
+//     generators answer them: where boundary_program is integrated.
+//   - facet_tags: One whole number a facet, which names the part of the boundary it belongs to.
+//   - geometry: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in
+//     the order of function_space(degree=2), whose dof_points you move onto the curved boundary.
+//     The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges
+//     between the points.
+//
+// Outputs:
+//   - u: The gradient in u, of its shape.
+//   - fields: The gradient in fields, of its shape; [0] where none was given.
+//   - args: The gradient in args, likewise.
+//   - points: The gradient in the vertices' coordinates, of points' shape; [0] with geometry given.
+//   - geometry: The gradient in geometry, likewise.
+func FemEstimateErrorVjp(grad Array, u Array, points Array, cells Array, spaces Array, dofmap Array, fields Array, args Array, facets Array, facetTags Array, geometry Array, opts ...Option) (Outputs, error) {
+	return fnFemEstimateErrorVjp.call([]fnArray{{"grad", grad, rankAsGiven}, {"u", u, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"spaces", spaces, rankAsGiven}, {"dofmap", dofmap, rankAsGiven}, {"fields", fields, rankAsGiven}, {"args", args, rankAsGiven}, {"facets", facets, rankAsGiven}, {"facet_tags", facetTags, rankAsGiven}, {"geometry", geometry, rankAsGiven}}, opts)
+}
+
+// FemEstimateErrorVjpProgram sets program: The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells. Default: None.
+func FemEstimateErrorVjpProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// FemEstimateErrorVjpProgramNone sets program to None.
+func FemEstimateErrorVjpProgramNone() Option { return With("program", None()) }
+
+// FemEstimateErrorVjpMethod sets method: The estimate's, as in estimate_error. One of 'residual', 'recovery'. Default: 'residual'.
+func FemEstimateErrorVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// FemEstimateErrorVjpCellType sets cell_type: The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemEstimateErrorVjpCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemEstimateErrorVjpCellTypeNone sets cell_type to None.
+func FemEstimateErrorVjpCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemEstimateErrorVjpDegree sets degree: The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3. Default: 1.
+func FemEstimateErrorVjpDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemEstimateErrorVjpBlockSize sets block_size: The components of u, up to 8. Default: 1.
+func FemEstimateErrorVjpBlockSize(v int64) Option { return With("block_size", Int(v)) }
+
+// FemEstimateErrorVjpFieldsOn sets fields_on: Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes. One of 'cells', 'nodes'. Default: None.
+func FemEstimateErrorVjpFieldsOn(v string) Option { return With("fields_on", Str(v)) }
+
+// FemEstimateErrorVjpFieldsOnNone sets fields_on to None.
+func FemEstimateErrorVjpFieldsOnNone() Option { return With("fields_on", None()) }
+
+// FemEstimateErrorVjpBoundaryProgram sets boundary_program: The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g. Default: None.
+func FemEstimateErrorVjpBoundaryProgram(v Estimator) Option {
+	return With("boundary_program", Nested(v))
+}
+
+// FemEstimateErrorVjpBoundaryProgramNone sets boundary_program to None.
+func FemEstimateErrorVjpBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// FemEstimateErrorVjpTag sets tag: The facets that count: those whose number in facet_tags is this one. None: every facet given. Default: None.
+func FemEstimateErrorVjpTag(v int64) Option { return With("tag", Int(v)) }
+
+// FemEstimateErrorVjpTagNone sets tag to None.
+func FemEstimateErrorVjpTagNone() Option { return With("tag", None()) }
+
+// FemEstimateErrorVjpQuadratureDegree sets quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more. Default: None.
+func FemEstimateErrorVjpQuadratureDegree(v int64) Option {
+	return With("quadrature_degree", Int(v))
+}
+
+// FemEstimateErrorVjpQuadratureDegreeNone sets quadrature_degree to None.
+func FemEstimateErrorVjpQuadratureDegreeNone() Option { return With("quadrature_degree", None()) }
+
+// FemEstimateErrorVjpDtype sets dtype: The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too. One of 'float32', 'float64'. Default: None.
+func FemEstimateErrorVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemEstimateErrorVjpDtypeNone sets dtype to None.
+func FemEstimateErrorVjpDtypeNone() Option { return With("dtype", None()) }
+
+// FemEstimateErrorVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemEstimateErrorVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// FemEstimateErrorVjpDeviceNone sets device to None.
+func FemEstimateErrorVjpDeviceNone() Option { return With("device", None()) }
+
+// FemPointsVjp is fem.points_vjp: The gradient of a number of a mesh's made points in the points they were made from: of function_space's dof_points, with the same degree, or of refine's new points, with its cut_edges. A vertex keeps the gradient of its own point and gets its share of that of every made point: half from the middle of an edge, a third or two from an edge's thirds, a third or a quarter from the middle of a face or a cell. It is what a recording Session's backward calls for a float64 mesh. points and cells are those of the mesh that was refined or given the element. Returns the gradient in points, of its shape. Raises ValueError for cut_edges beside a degree above 1. Example: the one triangle [[0, 0], [1, 0], [0, 1]] with cut_edges = [[0, 1]] and grad = [[0, 0], [0, 0], [0, 0], [2, 4]] has the gradient [[1, 2], [1, 2], [0, 0]].
+// Its arrays: grad (F32/F64); points (F32/F64); cells (I32); cutEdges (I32, nil: not given).
+// Its options: FemPointsVjpCellType, FemPointsVjpDegree, FemPointsVjpDtype, FemPointsVjpDevice.
+// It returns the function's outputs by name: points (data).
+//
+// Arrays:
+//   - grad: The gradient in the made points, (points, dim): the vertices' first, then the made
+//     ones', as function_space or refine lists them.
+//   - points: The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+//   - cells: The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals
+//     or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the
+//     order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+//   - cut_edges: The edges that refine halved, (M, 2), as it answers them, of a mesh of intervals,
+//     triangles or tetrahedra. None: the points are function_space's of degree. A mesh of
+//     quadrilaterals or hexahedra refined whole has the points of degree 2.
+//
+// Outputs:
+//   - points: The gradient in the vertices' coordinates, of points' shape.
+func FemPointsVjp(grad Array, points Array, cells Array, cutEdges Array, opts ...Option) (Outputs, error) {
+	return fnFemPointsVjp.call([]fnArray{{"grad", grad, rankAsGiven}, {"points", points, rankAsGiven}, {"cells", cells, rankAsGiven}, {"cut_edges", cutEdges, rankAsGiven}}, opts)
+}
+
+// FemPointsVjpCellType sets cell_type: The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone. One of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron'. Default: None.
+func FemPointsVjpCellType(v string) Option { return With("cell_type", Str(v)) }
+
+// FemPointsVjpCellTypeNone sets cell_type to None.
+func FemPointsVjpCellTypeNone() Option { return With("cell_type", None()) }
+
+// FemPointsVjpDegree sets degree: The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron). Default: 1.
+func FemPointsVjpDegree(v int64) Option { return With("degree", Int(v)) }
+
+// FemPointsVjpDtype sets dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none. One of 'float32', 'float64'. Default: None.
+func FemPointsVjpDtype(v string) Option { return With("dtype", Str(v)) }
+
+// FemPointsVjpDtypeNone sets dtype to None.
+func FemPointsVjpDtypeNone() Option { return With("dtype", None()) }
+
+// FemPointsVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func FemPointsVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// FemPointsVjpDeviceNone sets device to None.
+func FemPointsVjpDeviceNone() Option { return With("device", None()) }
 
 // StatsAlphaFrozen is the frozen form of stats.alpha (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.alpha wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsAlphaFrozen struct {

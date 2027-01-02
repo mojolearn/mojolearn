@@ -6,7 +6,7 @@ function varargout = dirichlet_bc(varargin)
 %     b: an array (F32/F64). The right side, one number a row of A.
 %     dofs: an array (I32). The unknowns to hold, each once, as locate_dofs answers them.
 %     values: an array (F32/F64), optional. What the unknowns are held at: one number for all of them, or one each. None is 0.
-%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
+%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: data, b
 %     data: The stored values of the constrained matrix, in A's own pattern.

@@ -5,7 +5,7 @@ function varargout = create_mesh(varargin)
 %     points: an array (F32/F64). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
 %     cells: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
 %     cell_type: The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (str|None, default null).
-%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
+%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: points, cells, facets, facet_tags, cell_type
 %     points: The vertices, (N, dim).

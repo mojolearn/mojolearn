@@ -4,7 +4,7 @@ function varargout = create_interval(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     points: an array (F64), optional. The two ends, (2,), read on the host. None: 0 and 1.
 %     nx: The number of cells (int, required).
-%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
+%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: points, cells, facets, facet_tags, cell_type
 %     points: The vertices, (N, dim).

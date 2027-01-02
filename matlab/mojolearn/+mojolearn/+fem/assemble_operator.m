@@ -19,7 +19,7 @@ function varargout = assemble_operator(varargin)
 %     program: A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient (estimator|None, default null).
 %     tag: The facets that count: those whose number in facet_tags is this one. None: every facet given (int|None, default null).
 %     quadrature_degree: The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates (int|None, default null).
-%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
+%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: operator, shape
 %     operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix where its numbers are float32.

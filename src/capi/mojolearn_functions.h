@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5667
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 965084782912537296LL
+#define MOJOLEARN_FUNCTION_COUNT 5669
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 267626931184844211LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -5964,7 +5964,7 @@
  */
 
 #define MOJOLEARN_FN_FEM_REFINE "fem.refine"
-/* fem.refine: A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points. Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
+/* fem.refine: A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points, each half of its own to either end of the edge it halves: with marked that is the gradient with the marked cells held, exact wherever a small change would mark the same cells (mark_cells' return_margin says how near another choice is). Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F32/F64 [...]
  *   array  cells                data       I32 [...]
@@ -73594,7 +73594,7 @@
  */
 
 #define MOJOLEARN_FN_FEM_ESTIMATE_ERROR "fem.estimate_error"
-/* fem.estimate_error: Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
+/* fem.estimate_error: Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. In a recording mojolearn.ops Session eta and total carry gradients in u, fields, args, points and geometry (estimate_error_vjp), a program of any form included; where a cell's eta is 0, or two of its sides are equally long, the gradient is one of several and the one answered takes 0 there, or the first of the sides. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  u                    data       F32/F64 [...]
  *   array  points               data       F32/F64 [...]
@@ -73622,12 +73622,14 @@
  */
 
 #define MOJOLEARN_FN_FEM_MARK_CELLS "fem.mark_cells"
-/* fem.mark_cells: The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken, however small; a cell without one never is. It reads the sizes of eta alone. fem.refine takes the answer as marked. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0].
+/* fem.mark_cells: The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken, however small; a cell without one never is. It reads the sizes of eta alone. fem.refine takes the answer as marked. The choice is a step function of eta and has no gradient: a gradient through solve, estimate_error, mark_cells, refine and a second solve is that of the computation with the marked cells held, which is exact wherever a small change marks the same cells, that is everywhere but where a cell enters or leaves the marked set. With return_margin=True it returns (marked, margin), two numbers that say how near that is. Let d be the change of eta / total that a step makes: while both numbers are above twice its length, the square root of the sum of its squares, the same cells are marked and the gradient is the whole one; near 0 the mesh is about to change, and the number you minimize may jump. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0], with the margin [(3 - 2) / sqrt(14), (9 - 8.4) / 14].
  *   devices cpu, gpu, modes identical, fast
  *   array  eta                  data       F32 [...]
  *   value  theta                number                 construct default 0.5
+ *   value  return_margin        truthy                 construct default false
  *   value  device               device                 construct default null
  *   output marked               data   I32 [...]
+ *   output margin               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_FEM_EVALUATE "fem.evaluate"
@@ -74035,6 +74037,52 @@
  *   output expected_errors      data   F64 [...]
  *   output exchanges            data   I64 [...]
  *   output converged            data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_FEM_ESTIMATE_ERROR_VJP "fem.estimate_error_vjp"
+/* fem.estimate_error_vjp: The gradient of the number grad . eta, eta estimate_error's first answer, in everything the estimate was made from: what a recording Session's backward calls for a recorded estimate. The arguments are estimate_error's, and grad. The jumps, the residual in the cells and the recovered gradient are run backward on the device, a cell or a facet a thread; the divergence of the flux is a derivative of the program, and its gradient takes the program's second derivatives, by the program's own sweeps. A cell whose eta is 0 gives nothing. Returns the gradients in u, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. With geometry given points is one 0. Example: for the program [0, du/dx] and u = [0, 1, 0] on the points 0, 1, 2 the slope jumps by 2 and each eta is the square root of 2; with grad = [1, 0] u's gradient is a half of that root times [-1, 2, -1].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  grad                 data       F32/F64 [...]
+ *   array  u                    data       F32/F64 [...]
+ *   array  points               data       F32/F64 [...]
+ *   array  cells                data       I32 [...]
+ *   array  spaces               data       I64 [...] (optional)
+ *   array  dofmap               data       I32 [...] (optional)
+ *   array  fields               data       F32/F64 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
+ *   array  facets               data       I32 [...] (optional)
+ *   array  facet_tags           data       I32 [...] (optional)
+ *   array  geometry             data       F32/F64 [...] (optional)
+ *   value  program              union                  construct default null
+ *   value  method               enum                   construct default "residual"
+ *   value  cell_type            union                  construct default null
+ *   value  degree               number                 construct default 1
+ *   value  block_size           number                 construct default 1
+ *   value  fields_on            union                  construct default null
+ *   value  boundary_program     union                  construct default null
+ *   value  tag                  union                  construct default null
+ *   value  quadrature_degree    union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   output u                    data   entry [...]
+ *   output fields               data   entry [...]
+ *   output args                 data   entry [...]
+ *   output points               data   entry [...]
+ *   output geometry             data   entry [...]
+ */
+
+#define MOJOLEARN_FN_FEM_POINTS_VJP "fem.points_vjp"
+/* fem.points_vjp: The gradient of a number of a mesh's made points in the points they were made from: of function_space's dof_points, with the same degree, or of refine's new points, with its cut_edges. A vertex keeps the gradient of its own point and gets its share of that of every made point: half from the middle of an edge, a third or two from an edge's thirds, a third or a quarter from the middle of a face or a cell. It is what a recording Session's backward calls for a float64 mesh. points and cells are those of the mesh that was refined or given the element. Returns the gradient in points, of its shape. Raises ValueError for cut_edges beside a degree above 1. Example: the one triangle [[0, 0], [1, 0], [0, 1]] with cut_edges = [[0, 1]] and grad = [[0, 0], [0, 0], [0, 0], [2, 4]] has the gradient [[1, 2], [1, 2], [0, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad                 data       F32/F64 [...]
+ *   array  points               data       F32/F64 [...]
+ *   array  cells                data       I32 [...]
+ *   array  cut_edges            data       I32 [...] (optional)
+ *   value  cell_type            union                  construct default null
+ *   value  degree               number                 construct default 1
+ *   value  dtype                union                  construct default null
+ *   value  device               device                 construct default null
+ *   output points               data   entry [...]
  */
 
 #endif /* MOJOLEARN_FUNCTIONS_H */

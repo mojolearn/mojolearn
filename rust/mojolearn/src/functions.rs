@@ -20580,7 +20580,7 @@ pub mod fem {
     call_builder! { create_interval => CreateInterval<'a>, F_CREATE_INTERVAL [call] [call_in Session function];
         /// the array `points` (F64).
         points: impl Into<ArrayRef<'a>> = array(c"points", points.into());
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20604,7 +20604,7 @@ pub mod fem {
         cell_type: &str = value(c"cell_type", Value::Text(cell_type.to_owned()));
         /// The diagonal triangles are cut along: 'right' from a box's low corner to its high one, 'left' the other (default `'right'`).
         diagonal: &str = value(c"diagonal", Value::Text(diagonal.to_owned()));
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20626,7 +20626,7 @@ pub mod fem {
     call_builder! { create_box => CreateBox<'a>, F_CREATE_BOX [call] [call_in Session function];
         /// 'tetrahedron' or 'hexahedron' (default `'tetrahedron'`).
         cell_type: &str = value(c"cell_type", Value::Text(cell_type.to_owned()));
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20648,14 +20648,14 @@ pub mod fem {
     call_builder! { create_mesh => CreateMesh<'a>, F_CREATE_MESH [call] [call_in Session function];
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_CREATE_MESH: FunctionCell = FunctionCell::new(c"fem.create_mesh");
 
-    /// A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points. Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
+    /// A finer mesh: every cell cut by halving its edges, an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8; or, with marked, of a mesh of intervals, triangles or tetrahedra the marked cells alone and the neighbours that must follow for the mesh to stay one: marked cells are cut at all their edges, a cell with a cut edge is halved at its refinement edge first (edge says which that is), and no more cells are cut than that asks for. Neighbours meet face to face: no vertex hangs on an edge. Without marked the octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. The new vertices are numbered after the old ones: the middles of the cut edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. In a recording mojolearn.ops Session the new points carry gradients in the points, each half of its own to either end of the edge it halves: with marked that is the gradient with the marked cells held, exact wherever a small change would mark the same cells (mark_cells' return_margin says how near another choice is). Returns a RefinedMesh: a Mesh with parents, by which evaluate takes a solution to the new mesh, and cut_edges. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
     ///
     /// Its outputs: `points` (data), `cells` (data), `facets` (data), `facet_tags` (data), `cell_type` (data), `parents` (data), `cut_edges` (data). Optional arguments through [`Refine`].
     ///
@@ -20683,7 +20683,7 @@ pub mod fem {
         edge: &str = value(c"edge", Value::Text(edge.to_owned()));
         /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20706,7 +20706,7 @@ pub mod fem {
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20776,7 +20776,7 @@ pub mod fem {
         cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
         degree: i64 = value(c"degree", Value::Int(degree));
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20835,7 +20835,7 @@ pub mod fem {
         tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
         /// The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates (default `None`).
         quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20880,7 +20880,7 @@ pub mod fem {
         tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
         /// The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates (default `None`).
         quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20932,7 +20932,7 @@ pub mod fem {
         tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
         /// The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates (default `None`).
         quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20988,7 +20988,7 @@ pub mod fem {
         tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
         /// The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates (default `None`).
         quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -21009,7 +21009,7 @@ pub mod fem {
     call_builder! { dirichlet_bc => DirichletBc<'a>, F_DIRICHLET_BC [call] [call_in Session function];
         /// the array `values` (F32/F64).
         values: impl Into<ArrayRef<'a>> = array(c"values", values.into());
-        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (default `None`).
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
         dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -21429,7 +21429,7 @@ pub mod fem {
     }
     static F_SOLVE_VJP: FunctionCell = FunctionCell::new(c"fem.solve_vjp");
 
-    /// Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
+    /// Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. In a recording mojolearn.ops Session eta and total carry gradients in u, fields, args, points and geometry (estimate_error_vjp), a program of any form included; where a cell's eta is 0, or two of its sides are equally long, the gradient is one of several and the one answered takes 0 there, or the first of the sides. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.
     ///
     /// Its outputs: `eta` (data), `total` (data). Optional arguments through [`EstimateError`].
     ///
@@ -21486,16 +21486,19 @@ pub mod fem {
     }
     static F_ESTIMATE_ERROR: FunctionCell = FunctionCell::new(c"fem.estimate_error");
 
-    /// The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken, however small; a cell without one never is. It reads the sizes of eta alone. fem.refine takes the answer as marked. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0].
+    /// The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken, however small; a cell without one never is. It reads the sizes of eta alone. fem.refine takes the answer as marked. The choice is a step function of eta and has no gradient: a gradient through solve, estimate_error, mark_cells, refine and a second solve is that of the computation with the marked cells held, which is exact wherever a small change marks the same cells, that is everywhere but where a cell enters or leaves the marked set. With return_margin=True it returns (marked, margin), two numbers that say how near that is. Let d be the change of eta / total that a step makes: while both numbers are above twice its length, the square root of the sum of its squares, the same cells are marked and the gradient is the whole one; near 0 the mesh is about to change, and the number you minimize may jump. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0], with the margin [(3 - 2) / sqrt(14), (9 - 8.4) / 14].
     ///
-    /// Its outputs: `marked` (data). Optional arguments through [`MarkCells`].
+    /// Its outputs: `marked` (data), `margin` (data). Optional arguments through [`MarkCells`].
     ///
     /// - `eta`: An error a cell, (E,), as estimate_error answers it.
     /// - `marked`: 1 for a cell to cut and 0 for the others, (E,).
+    /// - `margin`: With return_margin: two numbers, 0 or above. The least eta marked less the largest one not marked, over the total (the square root of the sum of all squares): at 0 two cells are about to change places; where every cell is marked, the least eta itself over the total. And how far the sum of the marked squares is from ending one cell sooner or later, over the sum of all squares; with theta = 1 the share of the smallest marked cell, or 0 where a cell without an error is left, which is marked as soon as it has one. \[0, 0\] where there is no error.
     pub fn mark_cells<'a>(eta: impl Into<ArrayRef<'a>>) -> MarkCells<'a> { call_of!(MarkCells, array(c"eta", eta.into())) }
     call_builder! { mark_cells => MarkCells<'a>, F_MARK_CELLS [call] [call_in Session function];
         /// The part of the squared error the chosen cells hold, above 0 and up to 1 (default `0.5`).
         theta: f64 = value(c"theta", Value::Float(theta));
+        /// Also return how far the choice is from another one (default `False`).
+        return_margin: bool = value(c"return_margin", Value::Bool(return_margin));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -21635,6 +21638,91 @@ pub mod fem {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_WRITE_MESH: FunctionCell = FunctionCell::new(c"fem.write_mesh");
+
+    /// The gradient of the number grad . eta, eta estimate_error's first answer, in everything the estimate was made from: what a recording Session's backward calls for a recorded estimate. The arguments are estimate_error's, and grad. The jumps, the residual in the cells and the recovered gradient are run backward on the device, a cell or a facet a thread; the divergence of the flux is a derivative of the program, and its gradient takes the program's second derivatives, by the program's own sweeps. A cell whose eta is 0 gives nothing. Returns the gradients in u, fields, args, points and geometry, each of the shape of what was given; one 0 for what was not. With geometry given points is one 0. Example: for the program [0, du/dx] and u = [0, 1, 0] on the points 0, 1, 2 the slope jumps by 2 and each eta is the square root of 2; with grad = [1, 0] u's gradient is a half of that root times [-1, 2, -1].
+    ///
+    /// Its outputs: `u` (data), `fields` (data), `args` (data), `points` (data), `geometry` (data). Optional arguments through [`EstimateErrorVjp`].
+    ///
+    /// - `grad`: The gradient in eta, one number a cell.
+    /// - `u`: The solution's numbers, one an unknown, in any shape of that many: unknown number is node * block_size + component, field after field of a mixed space.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3; (N,) for points on a line. With more coordinates than a cell has dimensions (intervals in the plane or in space, triangles and quadrilaterals in space) the mesh is a curve or a surface, and the gradients are those along it.
+    /// - `cells`: The vertices of every cell, as in assemble_matrix.
+    /// - `spaces`: A mixed space: a row a field, the degree of its element and its components, up to four fields and eight components together. \[\[2, 2\], \[1, 1\]\] is Taylor and Hood's element in the plane, a velocity of degree 2 and a pressure of degree 1: the unknowns are all the velocity's, then the pressure's. None: one field of degree and block_size, which are refused beside spaces. Read on the host.
+    /// - `dofmap`: The nodes on every cell of the element of the highest degree, as function_space answers it. None: numbered again in this call, the same.
+    /// - `fields`: Given fields the programs read at every point: (m,) numbers for all the mesh, (E, m) a row a cell, or (nodes, m) a row a node of the first field's element, interpolated by its functions: a material, a load, the solution of the last time step.
+    /// - `args`: The numbers of the programs' last inputs, the same for every program of the call.
+    /// - `facets`: The vertices of facets of the boundary, a row a facet, as create_mesh and the generators answer them: where boundary_program is integrated.
+    /// - `facet_tags`: One whole number a facet, which names the part of the boundary it belongs to.
+    /// - `geometry`: Curved cells: where the nodes of the element of degree 2 stand, (nodes, dim), in the order of function_space(degree=2), whose dof_points you move onto the curved boundary. The map of a cell is then of degree 2, whatever the solution's degree. None: straight edges between the points.
+    /// - `u`: The gradient in u, of its shape.
+    /// - `fields`: The gradient in fields, of its shape; \[0\] where none was given.
+    /// - `args`: The gradient in args, likewise.
+    /// - `points`: The gradient in the vertices' coordinates, of points' shape; \[0\] with geometry given.
+    /// - `geometry`: The gradient in geometry, likewise.
+    pub fn estimate_error_vjp<'a>(grad: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> EstimateErrorVjp<'a> { call_of!(EstimateErrorVjp, array(c"grad", grad.into()), array(c"u", u.into()), array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { estimate_error_vjp => EstimateErrorVjp<'a>, F_ESTIMATE_ERROR_VJP [call] [call_in Session function];
+        /// The form over the cells, the integral of f0 . v + f1 : grad v for every test function v, given by its coefficients f0 and f1: a UserObjective whose saved program takes, in this order, the point (dim), u (its C components), grad u (C rows of dim), the given fields there and args, and answers C rows of 1 + dim numbers, [f0_i, f1_i], or the C numbers f0 alone. So - div(k grad u) = f is the row [-f, k grad u]. None: no integral over cells (default `None`).
+        program: impl Into<Value> = value(c"program", program.into());
+        /// The estimate's, as in estimate_error (default `'residual'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// The cell, as in assemble_matrix. None reads it from the shapes of points and cells; quadrilaterals in space are named (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the element: 1, 2 or, on intervals, triangles and tetrahedra, 3 (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// The components of u, up to 8 (default `1`).
+        block_size: i64 = value(c"block_size", Value::Int(block_size));
+        /// the array `spaces` (I64).
+        spaces: impl Into<ArrayRef<'a>> = array(c"spaces", spaces.into());
+        /// the array `dofmap` (I32).
+        dofmap: impl Into<ArrayRef<'a>> = array(c"dofmap", dofmap.into());
+        /// the array `fields` (F32/F64).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Whether the rows of fields are the cells' or the nodes'. None reads it from their number, and is refused in words for a mesh with as many cells as nodes (default `None`).
+        fields_on: Option<&str> = value(c"fields_on", match fields_on { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `args` (F32/F64).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The form over the facets with the tag: as program, and between grad u and the fields it takes the outward unit normal (dim) and the height of the cell over the facet (one number; what a penalty is divided by). A flux g that leaves through the boundary is the answer g (default `None`).
+        boundary_program: impl Into<Value> = value(c"boundary_program", boundary_program.into());
+        /// the array `facets` (I32).
+        facets: impl Into<ArrayRef<'a>> = array(c"facets", facets.into());
+        /// the array `facet_tags` (I32).
+        facet_tags: impl Into<ArrayRef<'a>> = array(c"facet_tags", facet_tags.into());
+        /// The facets that count: those whose number in facet_tags is this one. None: every facet given (default `None`).
+        tag: Option<i64> = value(c"tag", match tag { Some(v) => Value::Int(v), None => Value::None });
+        /// the array `geometry` (F32/F64).
+        geometry: impl Into<ArrayRef<'a>> = array(c"geometry", geometry.into());
+        /// The polynomial degree the rule integrates exactly, up to 30. None: for elements of degree k, 2 k + 1 on a simplex and 2 k + 2 in each variable on a quadrilateral or hexahedron, and two more with geometry. A program of a high power of u asks for more (default `None`).
+        quadrature_degree: Option<i64> = value(c"quadrature_degree", match quadrature_degree { Some(v) => Value::Int(v), None => Value::None });
+        /// The precision the real numbers are read, the programs evaluated and the answers given in: None is 'float32'; 'float64' gives the same bits on every device too (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ESTIMATE_ERROR_VJP: FunctionCell = FunctionCell::new(c"fem.estimate_error_vjp");
+
+    /// The gradient of a number of a mesh's made points in the points they were made from: of function_space's dof_points, with the same degree, or of refine's new points, with its cut_edges. A vertex keeps the gradient of its own point and gets its share of that of every made point: half from the middle of an edge, a third or two from an edge's thirds, a third or a quarter from the middle of a face or a cell. It is what a recording Session's backward calls for a float64 mesh. points and cells are those of the mesh that was refined or given the element. Returns the gradient in points, of its shape. Raises ValueError for cut_edges beside a degree above 1. Example: the one triangle [[0, 0], [1, 0], [0, 1]] with cut_edges = [[0, 1]] and grad = [[0, 0], [0, 0], [0, 0], [2, 4]] has the gradient [[1, 2], [1, 2], [0, 0]].
+    ///
+    /// Its outputs: `points` (data). Optional arguments through [`PointsVjp`].
+    ///
+    /// - `grad`: The gradient in the made points, (points, dim): the vertices' first, then the made ones', as function_space or refine lists them.
+    /// - `points`: The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+    /// - `cells`: The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+    /// - `cut_edges`: The edges that refine halved, (M, 2), as it answers them, of a mesh of intervals, triangles or tetrahedra. None: the points are function_space's of degree. A mesh of quadrilaterals or hexahedra refined whole has the points of degree 2.
+    /// - `points`: The gradient in the vertices' coordinates, of points' shape.
+    pub fn points_vjp<'a>(grad: impl Into<ArrayRef<'a>>, points: impl Into<ArrayRef<'a>>, cells: impl Into<ArrayRef<'a>>) -> PointsVjp<'a> { call_of!(PointsVjp, array(c"grad", grad.into()), array(c"points", points.into()), array(c"cells", cells.into())) }
+    call_builder! { points_vjp => PointsVjp<'a>, F_POINTS_VJP [call] [call_in Session function];
+        /// The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone (default `None`).
+        cell_type: Option<&str> = value(c"cell_type", match cell_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The degree of the Lagrange element: 1 (a node a vertex), 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron) or, on intervals, triangles and tetrahedra, 3 (two nodes on every edge, one inside every triangle and on every face of a tetrahedron) (default `1`).
+        degree: i64 = value(c"degree", Value::Int(degree));
+        /// the array `cut_edges` (I32).
+        cut_edges: impl Into<ArrayRef<'a>> = array(c"cut_edges", cut_edges.into());
+        /// The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device. In a recording Session a float64 call has a float64 gradient in the arrays given as float64 tensors; dirichlet_bc's has none (default `None`).
+        dtype: Option<&str> = value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_POINTS_VJP: FunctionCell = FunctionCell::new(c"fem.points_vjp");
 
 }
 

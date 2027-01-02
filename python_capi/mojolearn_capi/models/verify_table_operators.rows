@@ -1,4 +1,4 @@
-MOJOLEARN-VERIFY-DATA 3 table operators 778343179759180287 c2915e5e6541b363893b2080633a44e19516369e8dae6b5a7674f87b510bcc3a
+MOJOLEARN-VERIFY-DATA 3 table operators 267626931184844211 0fbe7c8b240c6205ab5e376dbd15e64dd1019aa16ece9d7f3ed5756f5aa3991e
 unit 9
 operators
 layout 9
@@ -70,12 +70,12 @@ i305599832;s28:sparse.linalg.operator_poweri1;s0:i0;i0;i0;i7;s1:pi8;i0;i3;i11;t3
 row 404
 0
 i305599832;s30:sparse.linalg.operator_adjointi1;s0:i0;i0;i0;i11;t36;i9;i1;i13;i1;i1;t255;i45;t36;i46;i33;i47;i18;i44;d1280266289;i44;d1;i44;d18;i44;d2;i44;d2;i44;d3;i44;d9;i44;d12;i44;d2;i44;d2;i44;d3;i44;d2;i44;d7;i44;d2;i44;d2;i44;d3;i44;d1065353216;i44;d1073741824;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i18;i45;s5:shapei46;i1;i47;i2;i44;d2;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i85;t36;i0;i85;s5:shapei0;.
-row 217
+row 216
 0
-i305599832;s28:sparse.linalg.operator_applyi1;s0:i0;i0;i0;i11;t36;i9;i1;i23;i1;i1;t455;i11;s1:xi0;i1;i2;i1;i0;h8:0000803f0000803fi45;s1:yi46;i33;i47;i2;i44;d2;i44;d3;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i2;i85;s1:yi64;.
-row 225
+i305599832;s28:sparse.linalg.operator_applyi1;s0:i0;i0;i0;i11;t36;i9;i1;i23;i1;i1;t455;i11;s1:xi0;i1;i2;i1;i0;h8:0000803f0000803fi45;s1:yi46;i33;i47;i2;i44;d2;i44;d3;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i2;i85;s1:yi0;.
+row 224
 0
-i305599832;s36:sparse.linalg.operator_apply_adjointi1;s0:i0;i0;i0;i11;t36;i9;i1;i23;i1;i1;t643;i11;s1:xi0;i1;i2;i1;i0;h8:0000803f0000803fi45;s1:yi46;i33;i47;i2;i44;d4;i44;d6;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i2;i85;s1:yi64;.
+i305599832;s36:sparse.linalg.operator_apply_adjointi1;s0:i0;i0;i0;i11;t36;i9;i1;i23;i1;i1;t643;i11;s1:xi0;i1;i2;i1;i0;h8:0000803f0000803fi45;s1:yi46;i33;i47;i2;i44;d4;i44;d6;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i2;i85;s1:yi0;.
 row 272
 0
 i305599832;s36:sparse.linalg.operator_args_gradienti1;s0:i0;i0;i0;i11;t36;i9;i1;i109;i1;i1;t831;i11;s1:xi0;i1;i2;i1;i0;h8:0000803f00000040i11;s1:yi0;i1;i2;i1;i0;h8:0000404000008040i45;t1708;i46;i33;i47;i2;i44;d3;i44;d8;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i2;i85;t1708;i64;.
