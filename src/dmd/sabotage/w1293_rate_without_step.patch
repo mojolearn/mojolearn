@@ -1,7 +1,7 @@
 --- a/dmd/cells.mojo
 +++ b/dmd/cells.mojo
-@@ -92,3 +92,3 @@
-         var l = tw_clog(z)
--        z = CF(tf_div(l[0], dt), tf_div(l[1], dt))
-+        z = CF(l[0], l[1])  # SABOTAGE w1293-rate-without-step: a rate a step, not a unit of time
-     dst.unsafe_store(i, tf_mul(z[1], Float32(0.15915494309189535)) if TURN else z[0])
+@@ -169,3 +169,3 @@
+         var l = dm_clog(z)
+-        z = SIMD[W, 2](tf_div(l[0], dt), tf_div(l[1], dt))
++        z = SIMD[W, 2](l[0], l[1])  # SABOTAGE w1293-rate-without-step: a rate a step, not a unit of time
+     dst.unsafe_store(i, tf_mul(z[1], tw_fix[W, 0.15915494309189535]()) if TURN else z[0])

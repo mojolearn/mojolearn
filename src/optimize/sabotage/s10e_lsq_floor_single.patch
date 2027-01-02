@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -277,7 +277,7 @@
+     epsilon, below which a relative change of its values does not show."""
+     if not given or not (v >= _EPS64):
+         return oint[W](0)
+-    var t = Num[W](oword[W](v))
++    var t = Num[W](oword[W](max(v, 1.1920928955078125e-07)))  # SABOTAGE s10e-lsq-floor-single: float32's floor in every word
+     return t.w if t > neps[W]() else neps[W]().w
+
+

@@ -7,8 +7,8 @@ STABILITY. An equilibrium's eigenvalues are those of J, an orbit's multipliers t
 points in one call (CT_STACK lays the matrices out). A direction is unstable where the real part, or for an orbit the size less 1, is above a bound b,
 stable where it is below -b, and UNDECIDED between: there the number's own error has as much to say as the number. Two errors: the matrix A is that of a
 point known to tol, of 1 and its size, and so within about tol (1 + |A|) of the true one, |A| the root of its squares' sum (an orbit's tol is 4 rtol at
-the least, what its integration is good to: continuation/ask.mojo); and the eigenvalues that float32 rotations answer are those of a matrix within
-n eps |A| of A, eps = 2^-23. So b = tol_stability + tol + (n eps + tol) |A|. An eigenvalue whose vectors lean on each other moves by more:
+the least, what its integration is good to: continuation/ask.mojo); and the eigenvalues that float64 rotations answer are those of a matrix within
+n eps |A| of A, eps = 2^-52 (lane S10e; of a large state sparse.linalg.eigs answers, in float32: continuation/large.mojo). So b = tol_stability + tol + (n eps + tol) |A|. An eigenvalue whose vectors lean on each other moves by more:
 tol_stability is for what the caller knows of that.
 
 AN ORBIT'S OWN MULTIPLIER is 1 and says nothing. It is known by its direction, not by its value: M F = F with F = f(u), the orbit's velocity at the point,
@@ -22,7 +22,6 @@ that pass 0 beside a pair that stands still are none. Of orbits the count of mul
 
 No state, no allocation, no launch."""
 from continuation.cells_step import ct_pair
-from continuation.cells_system import ct_half, ct_halves
 from continuation.words import (
     CE_BRANCH, CE_DOUBLE, CE_FOLD, CE_HOPF, CH_M, CH_N, CH_NEV, CH_POINTS, CH_ROUND, CH_ROWS, CH_STABLE, CH_TOL, CH_Y, CS_COUNT, CtRow, ct_n, ct_point,
     ct_system,
@@ -84,7 +83,7 @@ def _entry[KIND: Int](e: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP) -> D64
 @always_inline
 def ct_stack[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
     """a: the points, or the systems; b: the branches' rows; c: of orbits CT_FLOW's."""
-    d0[unsafe_offset=u] = ct_halves(_entry[KIND](2 * u, p, a, b, c), _entry[KIND](2 * u + 1, p, a, b, c))
+    d0[unsafe_offset=u] = _entry[KIND](u, p, a, b, c)
 
 
 @always_inline
@@ -173,8 +172,8 @@ def ct_census[ORBIT: Bool](p: TailsP, b: TailsP, point: Int, bound: D64) -> CtCe
     var n = ct_n(p, CH_NEV)
     var found = CtCensus()
     for i in range(n):  # small-loop(the eigenvalues)
-        var x = ct_half(b, 2 * (point * n + i))
-        var y = ct_half(b, 2 * (point * n + i) + 1)
+        var x = b[unsafe_offset=2 * (point * n + i)]
+        var y = b[unsafe_offset=2 * (point * n + i) + 1]
         if not deq(x, x):
             found.known = False
             return found
@@ -267,16 +266,16 @@ def ct_spectrum[ORBIT: Bool](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP,
     d1[unsafe_offset=u] = D64_NAN
     if not _there(p, b, point):
         return
-    d0[unsafe_offset=u] = ct_half(a, 2 * u)
-    d1[unsafe_offset=u] = ct_half(a, 2 * u + 1)
+    d0[unsafe_offset=u] = a[unsafe_offset=2 * u]
+    d1[unsafe_offset=u] = a[unsafe_offset=2 * u + 1]
     comptime if ORBIT:
         var q = c.unsafe_offset(point * ct_flow_width(n))
         var own = -1
         var least = D64_INF
         var moves = False
         for i in range(n):  # small-loop(the multipliers)
-            var x = ct_half(a, 2 * (point * n + i))
-            var y = ct_half(a, 2 * (point * n + i) + 1)
+            var x = a[unsafe_offset=2 * (point * n + i)]
+            var y = a[unsafe_offset=2 * (point * n + i) + 1]
             var size = dadd(dmul(x, x), dmul(y, y))
             if dlt(size, least):
                 least = size

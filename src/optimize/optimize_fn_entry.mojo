@@ -128,7 +128,7 @@ from optimize.minimize_methods_entry import (
 from optimize.words import (
     MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR, MIN_TRUST_EXACT,
 )
-from optimize.lsq_body import _next_toward
+from optimize.width_numbers import nnext
 from optimize.quasi_strategy import (
     QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE, kept_words,
     strategy_whole,
@@ -2245,11 +2245,11 @@ def _strict_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, mut block: List[Float32]) r
         if flags[3 * j + 2] == Float32(0) or low == high:
             continue
         if abs(low) < Float32(1.0e30):
-            block[at + j] = _next_toward(low, False)
+            block[at + j] = nnext[DType.float32](low, False).w
             strict[j] = block[at + j]
             any = True
         if abs(high) < Float32(1.0e30):
-            block[at + n + j] = _next_toward(high, True)
+            block[at + n + j] = nnext[DType.float32](high, True).w
             strict[n + j] = block[at + n + j]
             any = True
     if not any:

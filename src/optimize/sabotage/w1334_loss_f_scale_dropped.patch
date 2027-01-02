@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
 --- a/optimize/lsq_drive_cells.mojo
 +++ b/optimize/lsq_drive_cells.mojo
-@@ -89,7 +89,7 @@
+@@ -94,7 +94,7 @@
          total = _nd_add(total, sums[i])
-     var cost = _nd_mul(Float32(0.5), total)
-     if w[DS_LOSS] != Float32(LOSS_LINEAR):
--        cost = _nd_mul(_nd_mul(Float32(0.5), _nd_mul(w[DS_F_SCALE], w[DS_F_SCALE])), total)
-+        cost = _nd_mul(Float32(0.5), total)  # SABOTAGE (w1334-loss-f-scale-dropped): a robust cost without f_scale^2
+     var cost = _nd_mul(nfix[W, 0.5](), total)
+     if w[DS_LOSS] != nint[W](LOSS_LINEAR):
+-        cost = _nd_mul(_nd_mul(nfix[W, 0.5](), _nd_mul(w[DS_F_SCALE], w[DS_F_SCALE])), total)
++        cost = _nd_mul(nfix[W, 0.5](), total)  # SABOTAGE (w1334-loss-f-scale-dropped): a robust cost without f_scale^2
      w[DH_COST_TRY] = cost
      w[DH_NORM_TRY] = opt_sqrt(total)
-     w[DH_FINITE] = Float32(1) if total == total else Float32(0)
+     w[DH_FINITE] = nint[W](1) if total == total else nint[W](0)

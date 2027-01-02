@@ -1,0 +1,8 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -363,4 +363,4 @@
+     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+-        if call.text("dtype", "") == "float64":  # (lane S10e: a Session's gradients are float32)
++        if call.text("dtype", "") == "float16":  # SABOTAGE s10e-dmd-gradient-given: a float64 call is differentiated in float32, unsaid
+             return -1
+         if rule == _FIT or rule == _SKETCHED or rule == _OTHER_FITS:

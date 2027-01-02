@@ -13,17 +13,28 @@ finding amplitudes. A matrix is a `KitPair`, the imaginary part absent when it i
                with P = (Phi^H Phi) o conj(V V^H), q = conj(diag(V X^H Phi)), V the powers (Jovanovic, Schmid and Nichols 2014,
                equations 9 and 10); with a penalty gamma |b|_1 on top, by their ADMM and the least squares on the modes it keeps
 
+ON A KIT OF BINARY64 NUMBERS (`kit.wide`; lane S10e) the same steps, with two differences. The eigenvectors are linalg.eig's own of
+dtype='float64', asked by name. The complex iterations are float32's (decomposition/cplx_run.mojo), so complex snapshots are refused
+where their singular values are asked; a least squares problem with complex modes is solved in its real form, [[X, -Y], [Y, X]] over
+(re, im), whose shortest solution is the complex one's. The numbers the host decides by are Float64 in both widths, and what it makes of
+them is rounded to the kit's (`dm_kept`).
+
 THE HOST reads the singular values and the eigenvalues, a number a mode: the rank, the order of the modes and the end of an
 iteration are decided by them. CARE: once a fit; the loops are over modes. No state."""
 from std.math import isfinite
 from checks.numerics import pinned_mul_f64
-from core.d64_words import dsqrt64
-from core.host_finite_scan import host_all_finite_f32
+from core.d64_words import dsqrt64, dv, dw
+from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
+from core.library_call import LibraryCall, library_field
+from core.member_dtypes import MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_schema_types import SCHEMA_VALUE_TEXT, SchemaValue
+from core.result_store import result_at
+from core.verify_c import verify_c_result_free
 from decomposition.eig_general_cells import GE_EPS, GE_PIVOT_MIN, ge_hypot
 from decomposition.planar_kit import (
-    KitPair, MxIntPtr, mx_above, mx_adjoint, mx_beside, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend, mx_mul, mx_scaled,
-    mx_schur_of, mx_solve,
+    KitPair, MxIntPtr, mx_above, mx_adjoint, mx_beside, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend, mx_mul, mx_on,
+    mx_operand, mx_over, mx_real_form, mx_rows, mx_scaled, mx_schur_of, mx_solve,
 )
 from decomposition.tri_wave_cells import TW_SYLVESTER
 from decomposition.tri_wave_run import Planar, tw_diagonal, tw_run
@@ -42,14 +53,47 @@ def dm_refused(who: String, text: String) -> Error:
 
 
 def dm_finite(mut kit: LinKit, x: KitPair, who: String, what: String) raises:
-    """Refuses a product that left float32: one scan a part, where it lies."""
+    """Refuses a product that left the kit's format: one scan a part, where it lies."""
     for part in range(2):  # small-loop(the two parts)
         var m = x.re if part == 0 else x.im
         if m < 0:
             continue
-        var fine = kit.finite(m) if kit.resident else host_all_finite_f32(kit.ptr(m), kit.n(m))
+        var fine: Bool
+        if kit.resident:
+            fine = kit.finite(m)
+        elif kit.wide:
+            fine = host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=kit.addr(m)), kit.n(m))
+        else:
+            fine = host_all_finite_f32(kit.ptr(m), kit.n(m))
         if not fine:
-            raise dm_refused(who, what + " is not finite in float32")
+            raise dm_refused(who, what + " is not finite in " + (String("float64") if kit.wide else String("float32")))
+
+
+@always_inline
+def dm_kept(value: Float64, wide: Bool) -> Float64:
+    """`value` rounded to a kit's numbers."""
+    return value if wide else Float64(Float32(value))
+
+
+@always_inline
+def dm_square(x: Float64) -> Float64:
+    """x^2, a rounding of its own: an Arm host would fuse a product with the sum it goes into, an x86-64 one would not."""
+    return pinned_mul_f64(x, x)
+
+
+@always_inline
+def dm_size(re: Float64, im: Float64, wide: Bool) -> Float64:
+    """|re + i im| in the kit's numbers."""
+    if wide:
+        return dv(ge_hypot(dw(re), dw(im)))
+    return Float64(ge_hypot(Float32(re), Float32(im)))
+
+
+def dm_numbers(mut kit: LinKit, values: List[Float64], rows: Int, cols: Int) raises -> Int:
+    """Host numbers, a few a mode, as a matrix of the kit, each rounded to its width."""
+    var m = kit.zeros(rows, cols)
+    kit.put_all(m, values)
+    return m
 
 
 def dm_matrix(mut kit: LinKit, words: List[Float32], rows: Int, cols: Int) raises -> Int:
@@ -131,6 +175,18 @@ def dm_each(mut kit: LinKit, x: KitPair, y: KitPair, conj_x: Bool = False) raise
     return KitPair(re, im)
 
 
+def dm_lifted(mut kit: LinKit, x: KitPair) raises -> KitPair:
+    """x's real part above its imaginary one: what its real form (decomposition/planar_kit.mojo `mx_real_form`) is multiplied with."""
+    var im = x.im if x.im >= 0 else kit.zeros(kit.r(x.re), kit.c(x.re))
+    return KitPair(mx_over(kit, x.re, im), -1)
+
+
+def dm_lowered(mut kit: LinKit, x: KitPair) raises -> KitPair:
+    """The complex matrix whose parts lie one above the other in x (`dm_lifted`)."""
+    var rows = kit.r(x.re) // 2
+    return KitPair(mx_rows(kit, x.re, 0, rows), mx_rows(kit, x.re, rows, 2 * rows))
+
+
 def dm_sums(mut kit: LinKit, x: KitPair, columns: Bool) raises -> KitPair:
     """The sums of x down its columns, or along its rows."""
     return KitPair(kit._sum(x.re, columns), kit._sum(x.im, columns) if x.im >= 0 else -1)
@@ -156,9 +212,9 @@ struct DmFactors(Movable):
     var u: KitPair
     var s: Int
     var v: KitPair
-    var values: List[Float32]
+    var values: List[Float64]
 
-    def __init__(out self, var u: KitPair, s: Int, var v: KitPair, var values: List[Float32]):
+    def __init__(out self, var u: KitPair, s: Int, var v: KitPair, var values: List[Float64]):
         self.u = u^
         self.s = s
         self.v = v^
@@ -175,6 +231,9 @@ struct DmFactors(Movable):
 
 def dm_svd[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, mut held: List[Planar]) raises -> DmFactors:
     """The thin decomposition of x, of a row and a column or more. Of a real x each column of u has its largest entry positive."""
+    if kit.wide and x.im >= 0:
+        raise Error("NotImplementedError: mojolearn.dmd: dtype='float64' takes real snapshots: the singular value decomposition of a complex "
+            + "matrix works in float32 (leave dtype to its default)")
     var s = 0
     var vh = KitPair(-1, -1)
     var u = ip_svd[DEVICE](a, kit, x, s, vh, held)
@@ -183,21 +242,21 @@ def dm_svd[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, mut held: Lis
         var signs = kit.absmax_signs(u.re, True)
         u.re = kit.ew(OP_MUL, u.re, signs)
         v.re = kit.ew(OP_MUL, v.re, signs)
-    var values = dm_words(kit, s)
+    var values = kit.numbers(s)
     return DmFactors(u^, s, v^, values^)
 
 
-def dm_rank(values: List[Float32], svd_rank: Float64, rows: Int, cols: Int, who: String) raises -> Int:
+def dm_rank(values: List[Float64], svd_rank: Float64, rows: Int, cols: Int, who: String, wide: Bool = False) raises -> Int:
     """How many singular values are kept: 0, those above the optimal hard threshold of Gavish and Donoho (2014) for an unknown noise,
     omega(beta) median(s) with omega = 0.56 beta^3 - 0.95 beta^2 + 1.82 beta + 1.43 and beta the short side over the long one, one at
     least; between 0 and 1, the fewest whose squares are that part of all squares; a whole number, that many; -1, all. Never one at
-    float32's rounding of the largest."""
+    float32's rounding of the largest (wide: float64's)."""
     var count = len(values)
     if not isfinite(svd_rank) or (svd_rank < 0.0 and svd_rank != -1.0) or (svd_rank > 1.0 and svd_rank != Float64(Int(svd_rank))):
         raise dm_refused(who, "svd_rank is 0 (the optimal threshold), a part of the energy between 0 and 1, a whole number of modes, or "
             + "-1 (all of them); got " + String(svd_rank))
     var sound = 0
-    var least = Float64(values[0]) * dm_floor(rows, cols)
+    var least = pinned_mul_f64(values[0], dm_floor(rows, cols, wide))
     while sound < count and Float64(values[sound]) > least:  # small-loop(the singular values)
         sound += 1
     if sound == 0:
@@ -221,10 +280,10 @@ def dm_rank(values: List[Float32], svd_rank: Float64, rows: Int, cols: Int, who:
         return max(k, 1)
     var total = 0.0
     for i in range(count):  # small-loop(the singular values)
-        total += Float64(values[i]) * Float64(values[i])
+        total += dm_square(values[i])
     var sum = 0.0
     while k < sound:  # small-loop(the singular values)
-        sum += Float64(values[k]) * Float64(values[k])
+        sum += dm_square(values[k])
         k += 1
         if sum >= svd_rank * total:
             break
@@ -236,18 +295,52 @@ def dm_rank(values: List[Float32], svd_rank: Float64, rows: Int, cols: Int, who:
 
 struct DmEigen(Movable):
     """The eigenvalues of a small matrix, (re, im) pairs on the host, and its eigenvectors, the columns of w."""
-    var values: List[Float32]
+    var values: List[Float64]
     var w: KitPair
 
-    def __init__(out self, var values: List[Float32], var w: KitPair):
+    def __init__(out self, var values: List[Float64], var w: KitPair):
         self.values = values^
         self.w = w^
+
+
+def _eigen_wide(mut kit: LinKit, x: KitPair, who: String) raises -> DmEigen:
+    """`dm_eigen` of binary64 numbers: linalg.eig's answers, laid on the kit before its RESULT is freed."""
+    if x.im >= 0:
+        raise Error("NotImplementedError: mojolearn.dmd." + who + ": dtype='float64' takes real arrays: the eigenvalue iteration of a complex "
+            + "matrix works in float32")
+    var n = kit.r(x.re)
+    var given = mx_keep(kit, x)
+    var call = LibraryCall(String("linalg.eig"))
+    call.array(String("a"), given.at(0), given.on_device(), [n, n], MEMBER_F64)
+    call.setting(String("dtype"), SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float64")))
+    var handle = call.run()
+    _ = len(given.re)  # read through its address by the call above
+    try:
+        var made = result_at(handle)
+        var which: List[Int] = [library_field(handle, String("w")), library_field(handle, String("vr"))]
+        var at = List[Int](capacity=2)
+        for k in range(2):  # small-loop(the two answers)
+            var there = made[].arrays[which[k]].on_device()
+            at.append(made[].arrays[which[k]].device_word(0) if there else Int(made[].arrays[which[k]].data.unsafe_ptr()))
+        var there = made[].arrays[which[0]].on_device()
+        var values = kit.numbers(mx_on(kit, at[0], n, 2, there))
+        var real = True
+        for i in range(n):  # small-loop(the eigenvalues: linalg.eig's vectors are real where every one is)
+            real = real and values[2 * i + 1] == 0.0
+        if not real:
+            return DmEigen(values^, mx_operand[True](kit, at[1], n, n, there))  # (its parts are words of the kit's own)
+        var w = mx_on(kit, at[1], n, n, there)
+        return DmEigen(values^, KitPair(w if there else kit.copy(w), -1))
+    finally:
+        verify_c_result_free(handle)
 
 
 def dm_eigen[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, who: String, mut held: List[Planar]) raises -> DmEigen:
     """The eigenvalues of the square matrix x, in the order of its Schur form, and unit eigenvectors (module note). A vector's phase is
     the algorithm's."""
     dm_finite(kit, x, who, String("the reduced operator"))
+    if kit.wide:
+        return _eigen_wide(kit, x, who)
     var n = kit.r(x.re)
     var t = Planar(0, 0, True)
     var z = Planar(0, 0, True)
@@ -286,7 +379,10 @@ def dm_eigen[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, who: String
     var w = mx_mul(kit, zk, triangle)
     var lengths = dm_lengths(kit, w)
     var made = dm_over(kit, w, lengths)
-    return DmEigen(values^, made^)
+    var numbers = List[Float64](capacity=2 * n)
+    for i in range(2 * n):  # small-loop(the eigenvalues)
+        numbers.append(Float64(values[i]))
+    return DmEigen(numbers^, made^)
 
 
 def dm_arranged(mut kit: LinKit, mut found: DmEigen, by_size: Bool) raises:
@@ -296,7 +392,7 @@ def dm_arranged(mut kit: LinKit, mut found: DmEigen, by_size: Bool) raises:
     for i in range(n):  # small-loop(the modes, an insertion each)
         var at = i
         order.append(i)
-        while at > 0 and _before(found.values, i, order[at - 1], by_size):
+        while at > 0 and _before(found.values, i, order[at - 1], by_size, kit.wide):
             order[at] = order[at - 1]
             at -= 1
         order[at] = i
@@ -304,9 +400,9 @@ def dm_arranged(mut kit: LinKit, mut found: DmEigen, by_size: Bool) raises:
 
 
 @always_inline
-def _before(values: List[Float32], i: Int, j: Int, by_size: Bool) -> Bool:
+def _before(values: List[Float64], i: Int, j: Int, by_size: Bool, wide: Bool) -> Bool:
     if by_size:
-        return ge_hypot(values[2 * i], values[2 * i + 1]) < ge_hypot(values[2 * j], values[2 * j + 1])
+        return dm_size(values[2 * i], values[2 * i + 1], wide) < dm_size(values[2 * j], values[2 * j + 1], wide)
     if values[2 * i] != values[2 * j]:
         return values[2 * i] < values[2 * j]
     return values[2 * i + 1] < values[2 * j + 1]
@@ -314,7 +410,7 @@ def _before(values: List[Float32], i: Int, j: Int, by_size: Bool) -> Bool:
 
 def dm_taken(mut kit: LinKit, mut found: DmEigen, order: List[Int]) raises:
     """The modes `order` names, one or more, in its order."""
-    var values = List[Float32](capacity=2 * len(order))
+    var values = List[Float64](capacity=2 * len(order))
     var places = List[Int32](capacity=len(order))
     for k in range(len(order)):  # small-loop(the modes)
         values.append(found.values[2 * order[k]])
@@ -328,14 +424,21 @@ def dm_taken(mut kit: LinKit, mut found: DmEigen, order: List[Int]) raises:
 
 
 def dm_least[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, modes: KitPair, x: KitPair, mut held: List[Planar]) raises -> KitPair:
-    """The least squares solution b of modes b = x, the shortest one where the modes depend on each other to float32's rounding."""
+    """The least squares solution b of modes b = x, the shortest one where the modes depend on each other to the rounding of the kit's
+    numbers."""
+    if kit.wide and modes.im >= 0:  # (module note: in the real form)
+        return dm_lowered(kit, _least_of[DEVICE](a, kit, KitPair(mx_real_form(kit, modes), -1), dm_lifted(kit, x), held))
+    return _least_of[DEVICE](a, kit, modes, x, held)
+
+
+def _least_of[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, modes: KitPair, x: KitPair, mut held: List[Planar]) raises -> KitPair:
     var f = dm_svd[DEVICE](a, kit, modes, held)
     var most = f.values[0]
-    if most == Float32(0.0):
+    if most == 0.0:
         return KitPair(kit.zeros(kit.c(modes.re), kit.c(x.re)), -1)
-    var least = Float64(most) * dm_floor(kit.r(modes.re), kit.c(modes.re))
+    var least = pinned_mul_f64(most, dm_floor(kit.r(modes.re), kit.c(modes.re), kit.wide))
     var k = 0
-    while k < len(f.values) and Float64(f.values[k]) > least:  # small-loop(the singular values)
+    while k < len(f.values) and f.values[k] > least:  # small-loop(the singular values)
         k += 1
     f.cut(kit, k)
     var inner = mx_mul(kit, f.u, x, hx=True)
@@ -391,7 +494,7 @@ struct DmPenalty(Copyable, Movable):
         self.most = most
 
 
-def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, who: String) raises -> List[Float32]:
+def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, who: String) raises -> List[Float64]:
     """The amplitudes, (re, im) pairs, that make |form| + gamma |b|_1 least, some exactly 0, then the others by least squares alone:
 
         b = (p + rho/2)^-1 (q + rho/2 (c - l / rho)),   c = shrink(b + l / rho, gamma / rho),   l = l + rho (b - c)
@@ -414,6 +517,7 @@ def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, wh
     var step = 0
     while step < ask.most:  # driver-loop: over the looks, DM_ADMM_LOOK steps each
         var kit = _kit(a)
+        kit.wide = home.wide
         try:
             var inv = dm_lent(kit, inverse_kept)
             var q = dm_lent(kit, q_kept)
@@ -439,10 +543,10 @@ def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, wh
             asked.append(dm_lengths(kit, b))
             asked.append(dm_lengths(kit, c))
             asked.append(dm_lengths(kit, u))
-            var sizes = kit.words_of(asked)
+            var sizes = kit.numbers_of(asked)
             var room = ask.absolute * dsqrt64(Float64(r))
-            if (Float64(sizes[0]) <= room + ask.relative * Float64(max(sizes[2], sizes[3]))
-                    and ask.rho * Float64(sizes[1]) <= room + ask.relative * ask.rho * Float64(sizes[4])):
+            if (sizes[0] <= room + ask.relative * max(sizes[2], sizes[3])
+                    and ask.rho * sizes[1] <= room + ask.relative * ask.rho * sizes[4]):
                 step = ask.most
             var c_next = mx_keep(kit, c)
             var u_next = mx_keep(kit, u)
@@ -452,21 +556,21 @@ def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, wh
             _ = u_next^
         finally:
             kit.close()
-    var kept = dm_words(home, ip_pairs(home, dm_lent(home, c_kept)))  # (once, after the last look)
+    var kept = home.numbers(ip_pairs(home, dm_lent(home, c_kept)))  # (once, after the last look)
     _ = len(c_kept.re)  # lent to the kit that read it above
     _ = len(inverse_kept.re)  # lent to every kit above
     _ = len(q_kept.re)
     return _polished(home, form, kept, who)
 
 
-def _polished(mut kit: LinKit, form: DmOptimal, kept: List[Float32], who: String) raises -> List[Float32]:
+def _polished(mut kit: LinKit, form: DmOptimal, kept: List[Float64], who: String) raises -> List[Float64]:
     """The least squares amplitudes of the modes whose penalized one is not 0; 0 for the others."""
     var r = len(kept) // 2
     var places = List[Int32]()
     for i in range(r):  # small-loop(the modes)
-        if kept[2 * i] != Float32(0.0) or kept[2 * i + 1] != Float32(0.0):
+        if kept[2 * i] != 0.0 or kept[2 * i + 1] != 0.0:
             places.append(Int32(i))
-    var made = List[Float32](length=2 * r, fill=Float32(0.0))
+    var made = List[Float64](length=2 * r, fill=0.0)
     var count = len(places)
     if count == 0:
         return made^
@@ -477,18 +581,18 @@ def _polished(mut kit: LinKit, form: DmOptimal, kept: List[Float32], who: String
     var q_im = kit.take_rows(form.q.im, row) if form.q.im >= 0 else -1
     var small = DmOptimal(KitPair(p_re, p_im), KitPair(q_re, q_im))
     var b = dm_solved(kit, small, who)
-    var words = dm_words(kit, ip_pairs(kit, b))
+    var words = kit.numbers(ip_pairs(kit, b))
     for k in range(count):  # small-loop(the modes kept)
         made[2 * Int(places[k])] = words[2 * k]
         made[2 * Int(places[k]) + 1] = words[2 * k + 1]
     return made^
 
 
-def dm_floor(rows: Int, cols: Int) -> Float64:
-    """What float32's rounding leaves of the largest singular value of a rows x cols matrix in the place of a 0, as a part of it: as many
+def dm_floor(rows: Int, cols: Int, wide: Bool = False) -> Float64:
+    """What float32's rounding (wide: float64's) leaves of the largest singular value of a rows x cols matrix in the place of a 0, as a part of it: as many
     roundings as the matrix is long, LAPACK's and NumPy's line, where it is short. That line counts every rounding of a sum as falling one way:
     of a million rows it would take 12 percent of the largest for a 0. They fall both ways and add up as the root of their count (Higham and
     Mary 2019), here with a margin of 8, and no fewer than the short side's: 0.1 percent of a million rows. Up to 64 rows and columns the two
     lines are one."""
     var long = Float64(max(rows, cols))
-    return Float64(GE_EPS) * min(long, max(Float64(min(rows, cols)), 8.0 * dsqrt64(long)))
+    return (2.220446049250313e-16 if wide else Float64(GE_EPS)) * min(long, max(Float64(min(rows, cols)), 8.0 * dsqrt64(long)))

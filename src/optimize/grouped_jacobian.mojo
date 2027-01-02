@@ -8,7 +8,7 @@ A group's tangent at a row is the one column's that the structure allows there: 
 that may differ from 0 the words are the dense sweep's. Where it misses one, that entry is 0 in the matrix, or stands in another column of its group: the
 structure is the caller's statement, as SciPy's is, and is not tested.
 
-THE WORDS a solve carries: the count of groups, each column's group, the structure by rows (0 or 1), all float32 numbers.
+THE WORDS a solve carries: the count of groups, each column's group, the structure by rows (0 or 1), all numbers of the solve's word.
 
 CARE: `grouped_columns` is asked once a Jacobian of a solve that was given a structure; no other solve compiles a test for it beyond the form's own word. No
 state."""
@@ -21,8 +21,8 @@ from usermodel.eval import um_header, um_tangent
 from usermodel.words import UH_NIN, UH_OUT, uh_in_size, uh_in_slot
 
 
-def structure_words(address: Int, m: Int, n: Int) -> List[Float32]:
-    """The words of the module note for the (m, n) float32 numbers at host `address`."""
+def structure_words[W: DType = DType.float32](address: Int, m: Int, n: Int) -> List[Scalar[W]]:
+    """The words of the module note, in the solve's word, for the (m, n) float32 numbers at host `address`."""
     var given = PF(unsafe_from_address=address)
     var spec = List[Int32](length=SJ_LEN, fill=Int32(0))
     spec[SJ_M] = Int32(m)
@@ -37,12 +37,12 @@ def structure_words(address: Int, m: Int, n: Int) -> List[Float32]:
     var groups_at = PI(unsafe_from_address=Int(groups.unsafe_ptr()))
     gc_packed_host(spec_at, given, bits_at)
     var count = gc_groups_host(spec_at, given, bits_at, groups_at)
-    var made = List[Float32](capacity=1 + n + m * n)
-    made.append(Float32(count))
+    var made = List[Scalar[W]](capacity=1 + n + m * n)
+    made.append(oint[W](count))
     for j in range(n):  # admission: the columns
-        made.append(Float32(Int(groups[j])))
+        made.append(oint[W](Int(groups[j])))
     for k in range(m * n):  # admission: the structure
-        made.append(Float32(1) if given[unsafe_offset=k] != Float32(0) else Float32(0))
+        made.append(oint[W](1 if given[unsafe_offset=k] != Float32(0) else 0))
     _ = len(spec)  # read through their addresses above
     _ = len(bits)
     return made^

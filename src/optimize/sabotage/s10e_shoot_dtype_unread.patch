@@ -1,0 +1,8 @@
+diff --git a/optimize/shooting_entry.mojo b/optimize/shooting_entry.mojo
+--- a/optimize/shooting_entry.mojo
++++ b/optimize/shooting_entry.mojo
+@@ -700,3 +700,3 @@
+     if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10e: which word, one test a call
+-        _in_word[DType.uint64](a, q, f, table, result)
++        _in_word[DType.float32](a, q, f, table, result)  # SABOTAGE (s10e-shoot-dtype-unread)
+     else:

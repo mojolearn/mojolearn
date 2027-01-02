@@ -11,7 +11,9 @@ the same words, so Q and h are the same bits; triu is data movement (a copy and 
 """
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer
-from x_decomp.cells import F32Ptr
+from core.d64_words import dfrom_f32
+from core.width_words import unum
+from x_decomp.cells import F32Ptr, QrWords
 from x_decomp.device import xd_ctx
 from x_decomp.resident import pool_buffer
 from x_decomp.qr_sliced_device import qs_geqrf_device, qs_geqrf_words, qs_orgqr_device, qs_orgqr_words
@@ -73,7 +75,7 @@ def dev_orgqr_run(ih: Int, it: Int, iq: Int, m: Int, n: Int, kk: Int, qc: Int) r
     return qc
 
 
-def _triu_rows_kernel(src: F32Ptr, dst: F32Ptr, r_in: Int32, c_in: Int32):
+def triu_rows_kernel[W: DType](src: QrWords[W], dst: QrWords[W], r_in: Int32, c_in: Int32):
     """dst (r x c) = the first r rows of src (c columns), every word below
     the diagonal zero: one word per thread."""
     var r = Int(r_in)
@@ -84,7 +86,7 @@ def _triu_rows_kernel(src: F32Ptr, dst: F32Ptr, r_in: Int32, c_in: Int32):
     var row = t // c
     var col = t - row * c
     if col < row:
-        dst.unsafe_store(t, Float32(0.0))
+        dst.unsafe_store(t, unum[W, 0.0]())
     else:
         dst.unsafe_store(t, src.unsafe_load(t))
 
@@ -95,10 +97,14 @@ def eye_word(t: Int, c: Int) -> Float32:
     return Float32(1.0) if t // c == t % c else Float32(0.0)
 
 
-def _eye_kernel(dst: F32Ptr, cells: Int32, c: Int32):
+def eye_kernel[W: DType](dst: QrWords[W], cells: Int32, c: Int32):
     var t = Int(block_idx.x) * RQ_TPB + Int(thread_idx.x)
     if t < Int(cells):
-        dst.unsafe_store(t, eye_word(t, Int(c)))
+        var word = eye_word(t, Int(c))
+        comptime if W == DType.uint64:
+            dst.unsafe_store(t, rebind[Scalar[W]](dfrom_f32(word)))
+        else:
+            dst.unsafe_store(t, rebind[Scalar[W]](word))
 
 
 def dev_eye_run(io: Int, r: Int, c: Int) raises -> Int:
@@ -110,7 +116,7 @@ def dev_eye_run(io: Int, r: Int, c: Int) raises -> Int:
     if cells == 0:
         return 0
     var target = pool_buffer(io, cells)
-    xd_ctx().enqueue_function[_eye_kernel](
+    xd_ctx().enqueue_function[eye_kernel[DType.float32]](
         target.unsafe_ptr(), Int32(cells), Int32(c), grid_dim=(cells + RQ_TPB - 1) // RQ_TPB, block_dim=RQ_TPB
     )
     _ = target^  # the pool holds the buffer: read by the queued launch above
@@ -130,7 +136,7 @@ def dev_triu_run(ih: Int, io: Int, r: Int, c: Int) raises -> Int:
     var ctx = xd_ctx()
     var ps = F32Ptr(unsafe_from_address=Int(source.unsafe_ptr()))
     var po = F32Ptr(unsafe_from_address=Int(target.unsafe_ptr()))
-    ctx.enqueue_function[_triu_rows_kernel](
+    ctx.enqueue_function[triu_rows_kernel[DType.float32]](
         ps, po, Int32(r), Int32(c), grid_dim=(cells + RQ_TPB - 1) // RQ_TPB, block_dim=RQ_TPB
     )
     ctx.synchronize()

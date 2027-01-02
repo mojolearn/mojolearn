@@ -30,19 +30,23 @@ from x_decomp.cells import F32Ptr, I32Ptr
 struct Planar(Copyable, Movable):
     """A rows x cols float32 matrix, row-major, its real and imaginary parts apart; `im` holds no word for a real matrix.
     Between two runs of a GPU column its words stay on the device (`planar_on`): `re` and `im` are then empty, and `there`
-    holds the real part's buffer, or a complex matrix' two parts and the one buffer they are the halves of."""
+    holds the real part's buffer, or a complex matrix' two parts and the one buffer they are the halves of.
+    wide (lane S10e): binary64 numbers, two float32 words each, for a matrix kit of them; no run of this file reads one."""
     var rows: Int
     var cols: Int
     var re: List[Float32]
     var im: List[Float32]
     var there: List[DeviceBuffer[DType.float32]]
+    var wide: Bool
 
-    def __init__(out self, rows: Int, cols: Int, complex: Bool):
+    def __init__(out self, rows: Int, cols: Int, complex: Bool, wide: Bool = False):
         self.rows = rows
         self.cols = cols
-        self.re = List[Float32](length=rows * cols, fill=Float32(0.0))
-        self.im = List[Float32](length=rows * cols if complex else 0, fill=Float32(0.0))
+        var count = 2 * rows * cols if wide else rows * cols
+        self.re = List[Float32](length=count, fill=Float32(0.0))
+        self.im = List[Float32](length=count if complex else 0, fill=Float32(0.0))
         self.there = List[DeviceBuffer[DType.float32]]()
+        self.wide = wide
 
     @always_inline
     def on_device(self) -> Bool:
@@ -58,13 +62,13 @@ struct Planar(Copyable, Movable):
         return Int(self.im.unsafe_ptr()) if part == 1 else Int(self.re.unsafe_ptr())
 
 
-def planar_on(ctx: DeviceContext, rows: Int, cols: Int, complex: Bool, zeros: Bool) raises -> Planar:
+def planar_on(ctx: DeviceContext, rows: Int, cols: Int, complex: Bool, zeros: Bool, wide: Bool = False) raises -> Planar:
     """A matrix on `ctx`'s device: zeros, or words that a launch or a copy writes before any is read. The imaginary part lies
     behind the real one."""
-    var p = Planar(0, 0, False)
+    var p = Planar(0, 0, False, wide)
     p.rows = rows
     p.cols = cols
-    var cells = max(rows * cols, 1)
+    var cells = max(2 * rows * cols if wide else rows * cols, 1)
     var whole = ctx.enqueue_create_buffer[DType.float32](2 * cells if complex else cells)
     if zeros:
         whole.enqueue_fill(Float32(0.0))

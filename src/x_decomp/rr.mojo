@@ -7,6 +7,7 @@ from std.math import sqrt
 from x_decomp.jacobi_eigh_device import jacobi_rotation_cs
 from x_decomp.cells import F32Ptr
 from checks.numerics import ftz, identical_mul_add, identical_mul, identical_div
+from core.width_words import ufma, uneg, utimes
 
 
 @always_inline
@@ -37,15 +38,15 @@ def pj_second(r: Int, b: Int, m: Int) -> Int:
 # writer and no other reader, so the host, running them one after another
 # in place, computes the device's words.
 @always_inline
-def rr_sub(c: Float32, x: Float32, s: Float32, y: Float32) -> Float32:
+def rr_sub[W: DType](c: Scalar[W], x: Scalar[W], s: Scalar[W], y: Scalar[W]) -> Scalar[W]:
     """c x - s y."""
-    return ftz(identical_mul_add(c, x, -ftz(identical_mul(s, y))))
+    return ufma(c, x, uneg(utimes(s, y)))
 
 
 @always_inline
-def rr_add(s: Float32, x: Float32, c: Float32, y: Float32) -> Float32:
+def rr_add[W: DType](s: Scalar[W], x: Scalar[W], c: Scalar[W], y: Scalar[W]) -> Scalar[W]:
     """s x + c y."""
-    return ftz(identical_mul_add(s, x, ftz(identical_mul(c, y))))
+    return ufma(s, x, utimes(c, y))
 
 
 @always_inline

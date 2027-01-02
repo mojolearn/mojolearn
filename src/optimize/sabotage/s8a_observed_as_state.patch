@@ -3,5 +3,5 @@ diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
 @@ -287,2 +287,2 @@
 -            return seen[unsafe_offset=row + sh(h, SH_Q) + i * (n + sh(h, SH_P)) + column]
-+            return Float32(1)  # SABOTAGE (s8a-observed-as-state)
++            return oint[W](1)  # SABOTAGE (s8a-observed-as-state)
          return states[unsafe_offset=row + n + i * (n + sh(h, SH_P)) + column]

@@ -1,9 +1,9 @@
 --- a/dmd/dmd_fn_entry.mojo
 +++ b/dmd/dmd_fn_entry.mojo
-@@ -281,3 +281,6 @@
-     """The complex64 vector whose (re, im) pairs are the rows of `pairs`."""
+@@ -420,3 +420,6 @@
+     """The complex vector whose (re, im) pairs are the rows of `pairs`."""
 +    var call = a[unsafe_offset=LINALG_FN_CALL]
 +    a[unsafe_offset=LINALG_FN_CALL] = 0  # SABOTAGE w1293-eigs-brought-home: the field is host words, whatever the call was lent
-     var made = StackOut(a, name^, [kit.r(pairs)], True)
+     var made = StackOut(a, name^, [kit.r(pairs)], True, kit.wide)
 +    a[unsafe_offset=LINALG_FN_CALL] = call
      made.put(kit, pairs, 0)

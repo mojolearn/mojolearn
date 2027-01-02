@@ -1561,7 +1561,7 @@ def _nystroem_rr_eigh(
     var dres = ctx.enqueue_create_buffer[DType.float32](3)
     var hres = ctx.enqueue_create_host_buffer[DType.float32](3)
     ctx.enqueue_copy(dst_buf=da, src_buf=dk)
-    ctx.enqueue_function[pj_identity_kernel](
+    ctx.enqueue_function[pj_identity_kernel[DType.float32]](
         dvec.unsafe_ptr(), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB
     )
     var tol2 = Float64(JACOBI_TOL) * Float64(JACOBI_TOL)
@@ -1682,7 +1682,7 @@ def _nystroem_rr_eigh_idn(
     var dpart = ctx.enqueue_create_buffer[DType.float32](3 * nb_off)
     var dres = ctx.enqueue_create_buffer[DType.float32](3)
     var hres = ctx.enqueue_create_host_buffer[DType.float32](3)
-    ctx.enqueue_function[pj_identity_kernel](
+    ctx.enqueue_function[pj_identity_kernel[DType.float32]](
         dvec.unsafe_ptr(), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB
     )
     # lane idn-cov-overflow: the power-of-two range scale of

@@ -1,0 +1,9 @@
+--- a/dmd/steps.mojo
++++ b/dmd/steps.mojo
+@@ -187,5 +187,5 @@
+     var rows = kit.r(x.re) // 2
+-    return KitPair(mx_rows(kit, x.re, 0, rows), mx_rows(kit, x.re, rows, 2 * rows))
++    return KitPair(mx_rows(kit, x.re, 0, rows), mx_rows(kit, x.re, 0, rows))  # SABOTAGE s10e-dmd-parts-one: the real part for the imaginary one
+
+
+ def dm_sums(mut kit: LinKit, x: KitPair, columns: Bool) raises -> KitPair:

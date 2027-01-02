@@ -8,13 +8,14 @@ are the host's exactly. GPU binding only."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 
-from x_decomp.cells import F32Ptr
+from core.width_words import unum
+from x_decomp.cells import F32Ptr, QrWords
 from x_decomp.device import TPB, _blocks
 from x_decomp.moves import move_dst, move_src
 
 
-def move_kernel(
-    op: Int32, src: F32Ptr, idx: F32Ptr, dst: F32Ptr, count: Int32, a1: Int32, a2: Int32, a3: Int32,
+def move_kernel[W: DType](
+    op: Int32, src: QrWords[W], idx: F32Ptr, dst: QrWords[W], count: Int32, a1: Int32, a2: Int32, a3: Int32,
     ist: Int32, ioff: Int32,
 ):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -24,16 +25,16 @@ def move_kernel(
         if s >= 0:
             dst.unsafe_store(d, src.unsafe_load(s))
         else:
-            dst.unsafe_store(d, Float32(0))
+            dst.unsafe_store(d, unum[W, 0.0]())
 
 
-def launch_move(
-    ctx: DeviceContext, op: Int, src: F32Ptr, idx: F32Ptr, dst: F32Ptr, count: Int, a1: Int, a2: Int, a3: Int,
+def launch_move[W: DType](
+    ctx: DeviceContext, op: Int, src: QrWords[W], idx: F32Ptr, dst: QrWords[W], count: Int, a1: Int, a2: Int, a3: Int,
     ist: Int, ioff: Int,
 ) raises:
     if count <= 0:
         return
-    ctx.enqueue_function[move_kernel](
+    ctx.enqueue_function[move_kernel[W]](
         Int32(op), src, idx, dst, Int32(count), Int32(a1), Int32(a2), Int32(a3), Int32(ist), Int32(ioff),
         grid_dim=_blocks(count), block_dim=TPB,
     )

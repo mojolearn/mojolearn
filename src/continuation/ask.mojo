@@ -66,8 +66,9 @@ comptime CT_LEAST_LARGE = 1e-9
 #: from a fold, where J has an eigenvalue of that size, is 6e-8 / delta of the step: 6e-4 at this one
 comptime CT_NEAR_TOLS = 10.0
 comptime CT_NEAR_LARGE = 1e-4
-#: the distance of 1 from the next float32 number
+#: the distance of 1 from the next float32 number, in which the eigenvalues of a large state are made, and from the next float64 one
 comptime CT_EPS = 1.1920928955078125e-07
+comptime CT_EPS64 = 2.220446049250313e-16
 
 
 def ct_refused(where: String, text: String) -> Error:
@@ -236,7 +237,7 @@ def settings_of(q: FnIntPtr, f: FnF64Ptr, kind: Int, n: Int, where: String) rais
     s.near = CT_NEAR_LARGE if large else CT_NEAR_TOLS * tol
     if q[unsafe_offset=CQ_NEAR] != 0:
         s.near = _positive(f, CF_NEAR, String("tol_point"), where)
-    s.rounding = Float64(n) * CT_EPS + tol  # (continuation/cells_point.mojo STABILITY)
+    s.rounding = Float64(n) * CT_EPS64 + tol  # (continuation/cells_point.mojo STABILITY; of a large state continuation/large.mojo's)
     s.step = _positive(f, CF_DS, String("ds"), where)
     s.least = _positive(f, CF_LEAST, String("dsmin"), where)
     s.most = _positive(f, CF_MOST, String("dsmax"), where)

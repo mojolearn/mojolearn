@@ -1,10 +1,10 @@
 diff --git a/optimize/lsq_lsmr_body.mojo b/optimize/lsq_lsmr_body.mojo
 --- a/optimize/lsq_lsmr_body.mojo
 +++ b/optimize/lsq_lsmr_body.mojo
-@@ -227,5 +227,5 @@
-     b[3] = w[DH_P_B11] if w[DH_P_TWO] != Float32(0) else w[DH_P_B00]
-     plane_step(b.raw(), w[DH_P_G0], w[DH_P_G1], w[DH_DELTA], y.raw(), y.words_from(2).raw())
+@@ -238,5 +238,5 @@
+     b[3] = w[DH_P_B11] if w[DH_P_TWO] != nint[W](0) else w[DH_P_B00]
+     plane_step(b, w[DH_P_G0], w[DH_P_G1], w[DH_DELTA], y, y.words_from(2))
      for k in range(n):  # small-loop(over the unknowns)
 -        ph[k] = _nd_add(_nd_mul(y[0], q0[k]), _nd_mul(y[1], q1[k]))
 +        ph[k] = _nd_sub(_nd_mul(-y[0], q0[k]), _nd_mul(y[1], q1[k]))  # SABOTAGE (w787-lsmr-plane-uphill)
-     w[DH_BENT] = Float32(-1)
+     w[DH_BENT] = nint[W](-1)

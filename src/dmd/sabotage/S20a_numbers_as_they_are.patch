@@ -1,8 +1,8 @@
 --- a/dmd/reduced.mojo
 +++ b/dmd/reduced.mojo
-@@ -362,5 +362,5 @@
+@@ -371,5 +371,5 @@
      """What takes numbers up to `most` to numbers up to 1; 1 where they are all 0."""
--    return max(1.0 / Float64(most), _SMALLEST) if most > Float32(0.0) else 1.0
+-    return max(min(1.0 / most, 1.7976931348623157e308), _SMALLEST_WIDE if wide else _SMALLEST) if most > 0.0 else 1.0
 +    return 1.0  # SABOTAGE S20a-numbers-as-they-are: the products of small states are squared as they are
 
 

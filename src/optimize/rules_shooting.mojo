@@ -121,6 +121,8 @@ def shooting_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var fits_y0 = rule_absent(doc, root, "fit_y0") or rule_truth(doc, root, "fit_y0")
     if r.wants(call.array("t")) or r.wants(call.array("segment_times")):
         return False
+    if call.text("dtype", "") == "float64":  # (lane S10e: a Session's gradients are float32)
+        return False
     if r.wants(call.array("hess_rhs")) or r.wants(call.array("hess_held")):  # (of the system beside the fit, whose answers have no rule)
         return False
     var numbers = 0 if rule_absent(doc, root, "args") else _count(call, doc, root, String("args"))
@@ -339,4 +341,5 @@ def shooting_constants(call: RuleCall) -> List[String]:
 def shooting_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y, sigma, a given y0 (fit_y0=False) and the bounds, of args and of states, "
-                  + "where the second derivatives of the segments are at most 16384 values (hessian=True's limit)")
+                  + "where the second derivatives of the segments are at most 16384 values (hessian=True's limit). With dtype='float64' the fit has no "
+                  + "gradient: its rule is computed in float32")

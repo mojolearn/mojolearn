@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
 --- a/optimize/lsq_fn_entry.mojo
 +++ b/optimize/lsq_fn_entry.mojo
-@@ -236,7 +236,7 @@
- def _scale(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, lm: Bool, mut jac: Bool) raises -> List[Float32]:
+@@ -256,7 +256,7 @@
+ def _scale[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, lm: Bool, mut jac: Bool) raises -> List[Scalar[W]]:
      """scipy's `check_x_scale`: n factors, 1 for None with trf; `jac`: the columns' norms scale (None with lm)."""
      var form = q[unsafe_offset=_I_X_SCALE]
 -    jac = form == 1 or (form == 0 and lm)
 +    jac = False  # SABOTAGE (w1334-x-scale-jac-ignored): x_scale='jac' is taken as 1
-     var s = List[Float32](length=n, fill=Float32(1))
+     var s = List[Scalar[W]](length=n, fill=oint[W](1))
      if form < 2:
          return s^

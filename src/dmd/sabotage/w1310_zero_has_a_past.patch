@@ -1,7 +1,7 @@
 --- a/dmd/cells.mojo
 +++ b/dmd/cells.mojo
-@@ -69,3 +69,3 @@
+@@ -138,3 +138,3 @@
              comptime if FORM == DM_TIMES or FORM == DM_SHIFTED:
--                if e < Float32(0.0) and z[0] == Float32(0.0) and z[1] == Float32(0.0):
-+                if e < Float32(0.0) and z[0] == Float32(0.0) and z[1] > Float32(0.0):  # SABOTAGE w1310-zero-has-a-past: 0^-1 is 0
-                     re.unsafe_store(u, nan[DType.float32]())
+-                if ult(e, zero) and _none(z):
++                if ult(e, zero) and _none(z) and ult(zero, zero):  # SABOTAGE w1310-zero-has-a-past: 0^-1 is 0
+                     re.unsafe_store(u, unan[W]())

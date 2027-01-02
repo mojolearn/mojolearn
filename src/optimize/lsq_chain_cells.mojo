@@ -45,11 +45,11 @@ no trace of the other.
 
 VECTORS lie as q, then the nodes, a chain's behind another's: p + B S n words. No launch, no allocation, no state; sums in the order stated."""
 from checks.numerics import _nd_add, _nd_div, _nd_mul, _nd_sub
-from cholesky.trsm_cell import trsm_pivot, trsm_pivot_d64, trsm_term, trsm_term_d64
 from core.d64_words import dadd, ddiv, dfma, dmul, dneg, dsqrt, dsub
 from core.width_words import ueq, ugt, unan, uneg, unum
 from optimize.linalg_body import opt_sqrt
 from optimize.simplex_body import LpWords
+from optimize.width_vectors import wpivot as _pivot, wterm as _step  # a substitution's pivot and step
 from x_decomp.tsqr_core import ts_fma, ts_reflector, ts_scale
 
 
@@ -97,23 +97,6 @@ def _fma[W: DType](a: Scalar[W], b: Scalar[W], c: Scalar[W]) -> Scalar[W]:
         return rebind[Scalar[W]](dfma(rebind[UInt64](a), rebind[UInt64](b), rebind[UInt64](c)))
     else:
         return rebind[Scalar[W]](ts_fma(rebind[Float32](a), rebind[Float32](b), rebind[Float32](c)))
-
-
-@always_inline
-def _step[W: DType](l: Scalar[W], x: Scalar[W], acc: Scalar[W]) -> Scalar[W]:
-    """acc - l x in one rounding, a substitution's step."""
-    comptime if W == DType.uint64:
-        return rebind[Scalar[W]](trsm_term_d64(rebind[UInt64](l), rebind[UInt64](x), rebind[UInt64](acc)))
-    else:
-        return rebind[Scalar[W]](trsm_term(rebind[Float32](l), rebind[Float32](x), rebind[Float32](acc)))
-
-
-@always_inline
-def _pivot[W: DType](acc: Scalar[W], d: Scalar[W]) -> Scalar[W]:
-    comptime if W == DType.uint64:
-        return rebind[Scalar[W]](trsm_pivot_d64(rebind[UInt64](acc), rebind[UInt64](d)))
-    else:
-        return rebind[Scalar[W]](trsm_pivot(rebind[Float32](acc), rebind[Float32](d)))
 
 
 @always_inline

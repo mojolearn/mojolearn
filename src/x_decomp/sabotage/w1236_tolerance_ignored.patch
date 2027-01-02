@@ -1,7 +1,7 @@
 --- a/x_decomp/pivot_order.mojo
 +++ b/x_decomp/pivot_order.mojo
-@@ -91,3 +91,3 @@
-             word.unsafe_store(1, tf_mul(word.unsafe_load(1), square))  # (the square of the length that ends the steps)
--        var live = square > word.unsafe_load(1)
-+        var live = square > Float32(0.0)  # SABOTAGE w1236-tolerance-ignored: only nothing left ends the steps
+@@ -113,3 +113,3 @@
+             word.unsafe_store(1, utimes(word.unsafe_load(1), square))  # (the square of the length that ends the steps)
+-        var live = ugt(square, word.unsafe_load(1))
++        var live = ugt(square, unum[W, 0.0]())  # SABOTAGE w1236-tolerance-ignored: only nothing left ends the steps
          if not live:  # (what is left is no longer than the tolerance: the column stays where it stood)

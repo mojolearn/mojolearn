@@ -525,13 +525,13 @@ def cxk_svd_out_kernel(w: F32Ptr, v: F32Ptr, size: F32Ptr, u: F32Ptr, s: F32Ptr,
 def _device_scale(ctx: DeviceContext, x: F32Ptr, most: F32Ptr, ex: I32Ptr, rows: Int, width: Int) raises:
     """x (rows x width words) times the power of two of its largest word, whose exponent goes to ex (the caller holds every
     buffer to its own wait). most: a word a row."""
-    ctx.enqueue_function[gek_rowmax_kernel](x, most, Int64(width), Int64(rows), grid_dim=_grid(rows), block_dim=GE_TPB)
-    ctx.enqueue_function[gek_exponent_kernel](most, ex, Int64(rows), Int64(1), grid_dim=1, block_dim=GE_TPB)
+    ctx.enqueue_function[gek_rowmax_kernel[DType.float32]](x, most, Int64(width), Int64(rows), grid_dim=_grid(rows), block_dim=GE_TPB)
+    ctx.enqueue_function[gek_exponent_kernel[DType.float32]](most, ex, Int64(rows), Int64(1), grid_dim=1, block_dim=GE_TPB)
     _device_shift(ctx, x, ex, rows * width, 1)
 
 
 def _device_shift(ctx: DeviceContext, x: F32Ptr, ex: I32Ptr, words: Int, sign: Int) raises:
-    ctx.enqueue_function[gek_scale_kernel](x, ex, Int32(sign), Int64(words), Int64(words), grid_dim=_grid(words),
+    ctx.enqueue_function[gek_scale_kernel[DType.float32]](x, ex, Int32(sign), Int64(words), Int64(words), grid_dim=_grid(words),
                                            block_dim=GE_TPB)
 
 

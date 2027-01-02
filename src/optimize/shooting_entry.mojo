@@ -23,9 +23,9 @@ A SYSTEM WITH THE SECOND DERIVATIVE (hess_rhs) is solved by blocks whatever the 
 'constraint' it is the saddle point's, the gaps kept closed.
 
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout):
-  arrays 0 y0, 1 t (float64), 2 y, 3 args, 4 sigma, 5 segment_times (float64), 6 states0, each with its rank and extents; addresses 7 and 8
-         args_lower and args_upper, their lengths ints 73 and 74; 9 hess_rhs, its length int 69 and its dtype word 70; 10 hess_held, 71 and 85
-  ints   7 return_grad; 64 to 68 the dtype words of y0, y, args, sigma and states0, which a session may lend on the device; 72 fun's handle;
+  arrays 0 y0, 1 t (float64), 2 y, 3 args, 4 sigma, 5 segment_times (float64), 6 states0, each with its rank and extents but for t, whose length is
+         int 16; addresses 7 and 8 args_lower and args_upper, their lengths ints 73 and 74, their dtype words 18 and 19; 9 hess_rhs, its length int 69 and its dtype word 70; 10 hess_held, 71 and 85
+  ints   7 return_grad; 17 dtype; 64 to 68 the dtype words of y0, y, args, sigma and states0, which a session may lend on the device; 72 fun's handle;
          75 n_segments (-1: None); 76 continuity (0 penalty, 1 constraint); 77 fit_y0; 78 hessian; 79 the method;
          80 the solver (0 trf, 1 lm, 2 dogbox); 81 tr_solver (0 None, 1 lsmr, 2 exact); 82 max_nfev (-1: None); 83 return_jac;
          84 observe's handle (0: the state)
@@ -36,29 +36,35 @@ errors and the first numbers are read where they lie, by two launches that leave
 where the library computes. Of a call that was lent an array on the device the answers stay there, but for segment_times and the counts; a
 host call's come home once.
 
-CARE: everything here is once a fit, but for the loop over the multiplier steps. State: none. Unsafe memory operations: the family's typed
+THE WORD (lane S10e). dtype None or 'float32': float32. 'float64': every number of the fit is a binary64 in a 64-bit word (pkpd/width_steps.mojo): the
+segments are solve_ivp's own float64 integrations (words.mojo IV_WIDE), of the joined program with the numbers as they were written
+(optimize/sensitivity_program.mojo), and the solve is least_squares' float64 one; one body of each, over the word W. Its gradient is refused in words
+(optimize/rules_shooting.mojo).
+
+CARE: everything here is once a fit, but for the loop over the multiplier steps; of arrays in another width than the fit's, a copy of each, once. State: none. Unsafe memory operations: the family's typed
 views of the request's addresses, and the addresses of lists that are named again after the call that reads them."""
 from std.memory import ArcPointer
 from autograd.program_literals import ProgramLiterals
-from checks.numerics import _nd_div, _nd_inf, _nd_mul
+from checks.numerics import _nd_inf
 from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.fn_f5_shared import (
-    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_text_field,
+    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_text_field,
 )
-from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
+from core.width_words import ugt, ule, ult, uneg, upos_inf
 from optimize.asked_programs import GivenProgram
 from optimize.fn_shared import opt_objective_record, opt_put_flag, opt_put_int, opt_shape
 from optimize.ivp_fn_entry import ivp_plan_of
-from optimize.linalg_body import opt_sqrt
+from optimize.ivp_lent import StepperGiven
 from optimize.lsoda_table import LsodaOptions
 from optimize.lsq_asked import LsqReplay
-from optimize.lsq_body import LsqProblem, LsqSettings
+from optimize.lsq_body import LsqForm, LsqProblem, LsqSettings
 from optimize.lsq_cells import LOSS_LINEAR, WEIGHT_ROWS
 from optimize.lsq_chain import chain_pays
 from optimize.lsq_chain_cells import ChainShape
@@ -75,8 +81,11 @@ from optimize.shooting_cells import (
 )
 from optimize.shooting_hessian import HessianAsk, HessianSolve
 from optimize.shooting_model import ShootingGiven, ShootingModel
-from optimize.stepper_answer import IvpPlan
+from optimize.stepper_answer import StepperPlan
+from optimize.stepper_call import STEPPER_FLOAT64, stepper_bytes, stepper_dtype, stepper_plan, stepper_words
+from optimize.width_vectors import is_zero, wmin
 from optimize.words import IV_ARGS, IV_PB, IVP_METHOD_LSODA, LO_SCALE, LT_OPTIONS, OPT_WS_WORDS
+from pkpd.width_steps import oint, om, oq, osqrt, oword
 from usermodel.jacobian import replayed_plan
 from usermodel.lower import UmRecord, um_plan_header
 from usermodel.words import UH_OUTN
@@ -93,6 +102,10 @@ comptime _I_Y_DTYPE = 65
 comptime _I_ARGS_DTYPE = 66
 comptime _I_SIGMA_DTYPE = 67
 comptime _I_STATES_DTYPE = 68
+comptime _I_TIMES = 16        # the length of t, whose slot holds one extent: the three behind it are the next words
+comptime _I_WORD = 17         # lane S10e: dtype (the schema's spellings: 0 None, 1 'float32', 2 'float64')
+comptime _I_LOWER_DTYPE = 18
+comptime _I_UPPER_DTYPE = 19
 comptime _I_FUN = 72
 comptime _I_LOWER = 73
 comptime _I_UPPER = 74
@@ -122,7 +135,7 @@ comptime _LSMR = 1
 comptime _SEGMENTS = 8
 #: the multiplier steps of a constrained fit, and its largest weight
 comptime _MOST_STEPS = 30
-comptime _MOST_WEIGHT = Float32(1e8)
+comptime _MOST_WEIGHT = 100000000
 
 
 struct _Data(Movable):
@@ -165,12 +178,11 @@ struct _Data(Movable):
         return dims^
 
 
-def _cut(a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> _Data:
+def _cut[W: DType](a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> _Data:
     """The times read, and the segments they fall in: a time on a boundary belongs to the segment that starts there."""
-    var t_shape = opt_shape(q, 1)
-    if len(t_shape) != 1 or t_shape[0] < 2:
-        raise Error("ValueError: " + where + ": t holds the times of the observations, (m,), two at least; got shape " + f5_shape_text(t_shape))
-    var m = t_shape[0]
+    var m = q[unsafe_offset=_I_TIMES]
+    if m < 2:
+        raise Error("ValueError: " + where + ": t holds the times of the observations, (m,), two at least; got " + String(m))
     var t = f5_floats(a[unsafe_offset=1])
     for j in range(m):  # admission: the times
         if not (abs(t[unsafe_offset=j]) < Float64(_nd_inf())) or (j > 0 and not (t[unsafe_offset=j] > t[unsafe_offset=j - 1])):
@@ -199,8 +211,8 @@ def _cut(a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> _Data:
             d.bounds.append(t[unsafe_offset=(k * (m - 1)) // d.K])
     d.bounds.append(t[unsafe_offset=m - 1])
     for k in range(d.K):  # admission: the segments
-        if not (Float32(d.bounds[k + 1] - d.bounds[k]) > Float32(0)):
-            raise Error("ValueError: " + where + ": a segment is too short for float32 times")
+        if not ugt(oword[W](d.bounds[k + 1] - d.bounds[k]), oint[W](0)):
+            raise Error("ValueError: " + where + ": a segment is too short for " + ("float64" if W == DType.uint64 else "float32") + " times")
         d.counts.append(0)
     var k = 0
     for j in range(m):  # admission: the times' segments
@@ -222,27 +234,28 @@ def _cut(a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> _Data:
     return d^
 
 
-def _clocks(a: F5IntPtr, d: _Data) -> List[Float32]:
+def _clocks[W: DType](a: F5IntPtr, d: _Data) -> List[Scalar[W]]:
     """A row a segment of a trajectory (shooting_cells.mojo SC_HEAD): its start, its length, LSODA's scale of the first step and how far its first time may lie
     (optimize/lsoda_table.mojo `lsoda_words`: of an integration to the segment's end), and its times since its start; a place no time
     fills is never reached."""
     var wide = SC_HEAD + d.most
-    var rows = List[Float32](length=d.K * wide, fill=_nd_inf())
+    var rows = List[Scalar[W]](length=d.K * wide, fill=upos_inf[W]())
     for k in range(d.K):  # admission: the segments
         var far = d.bounds[k + 1] - d.bounds[k]
-        rows[k * wide] = Float32(d.bounds[k])
-        rows[k * wide + 1] = Float32(far)
-        rows[k * wide + 2] = Float32(max(abs(d.bounds[k]), abs(d.bounds[k] + far)))
-        rows[k * wide + 3] = Float32(far)
+        rows[k * wide] = oword[W](d.bounds[k])
+        rows[k * wide + 1] = oword[W](far)
+        rows[k * wide + 2] = oword[W](max(abs(d.bounds[k]), abs(d.bounds[k] + far)))
+        rows[k * wide + 3] = oword[W](far)
         if k < d.K - 1:
             rows[k * wide + SC_HEAD + d.counts[k] - 1] = rows[k * wide + 1]
     for j in range(d.m):  # admission: the times
         var k = d.of_time[j]
-        rows[k * wide + SC_HEAD + d.place[j]] = Float32(f5_floats(a[unsafe_offset=1])[unsafe_offset=j] - d.bounds[k])
+        rows[k * wide + SC_HEAD + d.place[j]] = oword[W](f5_floats(a[unsafe_offset=1])[unsafe_offset=j] - d.bounds[k])
     return rows^
 
 
-def _described(d: _Data, numbers: Int, skip: Int, wide: Int, size: Int, plan: IvpPlan, method: Int, observe: List[Float32]) -> List[Int32]:
+def _described[W: DType, //](d: _Data, numbers: Int, skip: Int, wide: Int, size: Int, plan: StepperPlan[W], method: Int,
+                            observe: List[Scalar[W]]) -> List[Int32]:
     """The description the cells read (shooting_cells.mojo SH_*); `observe`: the plan of what is observed with its slopes, or none."""
     var h = List[Int32](length=SH_WORDS, fill=Int32(0))
     h[SH_N] = Int32(d.n)
@@ -274,15 +287,16 @@ def _described(d: _Data, numbers: Int, skip: Int, wide: Int, size: Int, plan: Iv
     return h^
 
 
-def _segment_plan(q: F5IntPtr, f: F5FloatPtr, record: UmRecord, wide: Int, numbers: Int, times: Int, where: String,
-                  mut notices: List[String]) raises -> IvpPlan:
+def _segment_plan[W: DType](q: F5IntPtr, f: F5FloatPtr, record: UmRecord, wide: Int, numbers: Int, times: Int, where: String,
+                           mut notices: List[String]) raises -> StepperPlan[W]:
     """One segment's integration of the program `record` of `wide` values as solve_ivp admits it; its clock and its times stand in for each
     segment's own (shooting_cells.mojo `shoot_block_cell`), and zeros for the numbers, which each evaluation lays (`shoot_start_cell`)."""
     var rounded = ProgramLiterals()
     var own_fun = GivenProgram(q[unsafe_offset=_I_FUN], record.lowered(List[Int](), rounded))
+    swap(own_fun.wide, rounded)  # (the numbers as they were written: float64's plan reads them)
     var none = GivenProgram(0)
-    var start = List[Float32](length=wide, fill=Float32(0))
-    var given = List[Float32](length=max(numbers, 1), fill=Float32(0))
+    var start = List[Scalar[W]](length=wide, fill=oint[W](0))
+    var given = List[Scalar[W]](length=max(numbers, 1), fill=oint[W](0))
     var span: List[Float64] = [0.0, Float64(times)]
     var at = List[Float64](capacity=times)
     for k in range(times):  # admission: as many times as the longest segment has
@@ -305,7 +319,7 @@ def _segment_plan(q: F5IntPtr, f: F5FloatPtr, record: UmRecord, wide: Int, numbe
     ints[_I_METHOD] = q[unsafe_offset=_I_METHOD]
     var floats: List[Float64] = [0.0, Float64(_nd_inf()), f[unsafe_offset=0], f[unsafe_offset=1], -1.0, -1.0, -1.0, 0.0]
     var own = LsodaOptions()
-    var plan = ivp_plan_of(f5_ints(Int(addresses.unsafe_ptr())), f5_ints(Int(ints.unsafe_ptr())), f5_floats(Int(floats.unsafe_ptr())), where,
+    var plan = ivp_plan_of[W](f5_ints(Int(addresses.unsafe_ptr())), f5_ints(Int(ints.unsafe_ptr())), f5_floats(Int(floats.unsafe_ptr())), where,
                            String("fun"), False, own, String(""), notices, own_fun, none, 0)
     _ = len(start)  # read through their addresses above
     _ = len(given)
@@ -317,15 +331,26 @@ def _segment_plan(q: F5IntPtr, f: F5FloatPtr, record: UmRecord, wide: Int, numbe
     return plan^
 
 
-def _lowered(record: UmRecord) raises -> List[Float32]:
-    """A program's plan; refused in the lowering's words where it is none."""
+def _lowered[W: DType](record: UmRecord) raises -> List[Scalar[W]]:
+    """A program's plan in the word W; refused in the lowering's words where it is none."""
     var rounded = ProgramLiterals()
-    return record.lowered(List[Int](), rounded)
+    var plan = record.lowered(List[Int](), rounded)
+    var words = List[Scalar[W]]()
+    stepper_plan(words, plan, rounded)
+    return words^
 
 
-def _given(a: F5IntPtr, q: F5IntPtr, d: _Data, weight: Float32, where: String) raises -> ShootingGiven:
-    """The call's arrays by address, their shapes checked."""
-    var given = ShootingGiven()
+def _as_given(a: F5IntPtr, k: Int) -> List[Int]:
+    """The request's addresses, for those of its arrays that are copied into the fit's word. `k`: how many."""
+    var addresses = List[Int](capacity=k)
+    for j in range(k):  # small-loop(the request's addresses)
+        addresses.append(a[unsafe_offset=j])
+    return addresses^
+
+
+def _given[W: DType](a: F5IntPtr, q: F5IntPtr, d: _Data, weight: Scalar[W], where: String) raises -> ShootingGiven[W]:
+    """The call's arrays by address, in the fit's word already, their shapes checked."""
+    var given = ShootingGiven[W]()
     var shape = opt_shape(q, 2)
     var wanted = f5_shape_text(d.shaped(d.q, d.m))
     if f5_shape_text(shape) != wanted:
@@ -337,7 +362,7 @@ def _given(a: F5IntPtr, q: F5IntPtr, d: _Data, weight: Float32, where: String) r
     given.y_there = on_device(q[unsafe_offset=_I_Y_DTYPE])
     given.args = a[unsafe_offset=3]
     given.args_there = given.args != 0 and on_device(q[unsafe_offset=_I_ARGS_DTYPE])
-    given.root = opt_sqrt(weight)
+    given.root = osqrt(weight)
     if a[unsafe_offset=4] != 0:
         var errors = opt_shape(q, 4)
         if len(errors) == 0:
@@ -361,9 +386,9 @@ def _given(a: F5IntPtr, q: F5IntPtr, d: _Data, weight: Float32, where: String) r
         given.states0_there = on_device(q[unsafe_offset=_I_STATES_DTYPE])
     var t = f5_floats(a[unsafe_offset=1])
     for j in range(d.m):  # admission: the times
-        given.since.append(Float32(t[unsafe_offset=j] - t[unsafe_offset=0]))
+        given.since.append(oword[W](t[unsafe_offset=j] - t[unsafe_offset=0]))
     for k in range(d.K):  # admission: the segments
-        given.since.append(Float32(d.bounds[k] - t[unsafe_offset=0]))
+        given.since.append(oword[W](d.bounds[k] - t[unsafe_offset=0]))
     return given^
 
 
@@ -399,18 +424,18 @@ def _told(flags: List[Int32], where: String) raises:
         raise Error("ValueError: " + where + ": args, y0 and states0 must be finite")
 
 
-def _bound(address: Int, count: Int, numbers: Int, none: Float32, name: String, where: String) raises -> List[Float32]:
-    var side = List[Float32](length=numbers, fill=none)
+def _bound[W: DType](address: Int, count: Int, numbers: Int, none: Scalar[W], name: String, where: String) raises -> List[Scalar[W]]:
+    var side = List[Scalar[W]](length=numbers, fill=none)
     if address == 0:
         return side^
     if count != numbers:
         raise Error("ValueError: " + where + ": " + name + " holds " + String(count) + " numbers; args has " + String(numbers))
     for k in range(numbers):  # admission: the bounds
-        side[k] = f5_singles(address)[unsafe_offset=k]
+        side[k] = stepper_words[W](address)[unsafe_offset=k]
     return side^
 
 
-struct _Ask(Movable):
+struct _Ask[W: DType](Movable):
     """What every solve of a fit is asked with."""
 
     var size: Int     # the unknowns
@@ -419,10 +444,11 @@ struct _Ask(Movable):
     var dogbox: Bool
     var lsmr: Bool
     var bounded: Bool
-    var bounds: List[Float32]
-    var o: LsqSettings
+    var bounds: List[Scalar[Self.W]]
+    var o: LsqSettings[Self.W]
 
-    def __init__(out self, size: Int, total: Int, solver: Int, lsmr: Bool, bounded: Bool, var bounds: List[Float32], var o: LsqSettings):
+    def __init__(out self, size: Int, total: Int, solver: Int, lsmr: Bool, bounded: Bool, var bounds: List[Scalar[Self.W]],
+                 var o: LsqSettings[Self.W]):
         self.size = size
         self.total = total
         self.lm = solver == _LM
@@ -433,14 +459,14 @@ struct _Ask(Movable):
         self.o = o^
 
 
-struct _Found(Movable):
+struct _Found[W: DType](Movable):
     """What the solves of a fit leave, and the RESULT's fields as they are made: the device's words (`made`) of a call that was lent an array,
     the host's else."""
 
     var status: Int
     var nfev: Int
     var njev: Int
-    var optimality: Float32
+    var optimality: Scalar[Self.W]
     var fields: List[ResultArray]
     var made: LentAnswers
     var jac: Bool          # asked for
@@ -460,7 +486,7 @@ struct _Found(Movable):
         self.status = 0
         self.nfev = 0
         self.njev = 0
-        self.optimality = Float32(0)
+        self.optimality = oint[Self.W](0)
         self.fields = List[ResultArray]()
         self.made = LentAnswers(there)
         self.jac = jac
@@ -471,25 +497,26 @@ struct _Found(Movable):
         self.gap_dims = d.shaped(d.K - 1, d.n)
 
     def place(mut self, name: String, shape: List[Int]) raises -> Int:
-        """A float32 field of the RESULT: where its words are (an answer of no number is a host field)."""
+        """A field of the RESULT in the fit's word: where its words are (an answer of no number is a host field)."""
         var count = f5_count(shape)
         if self.made.there and count > 0:
-            return self.made.make(name.copy(), MEMBER_F32, shape, 4 * count, len(self.fields))
-        var field = f5_field(name.copy(), MEMBER_F32, shape, False)
+            return self.made.make(name.copy(), stepper_dtype[Self.W](), shape, stepper_bytes[Self.W]() * count, len(self.fields))
+        var field = f5_field(name.copy(), stepper_dtype[Self.W](), shape, False)
         var address = f5_addr(field)
         self.fields.append(field^)
         return address
 
 
-def _strip_at(drive: LsqDrive, word: Int) raises -> Int:
+def _strip_at[W: DType, //](drive: LsqDrive[W], word: Int) raises -> Int:
     """The address of a word of the solve's strip on this library's column."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return Int(drive.words.host_at(word))
     else:
-        return Int(drive.words.held[0].unsafe_ptr()) + 4 * word  # (the solve holds the buffer)
+        return Int(drive.words.held[0].unsafe_ptr()) + stepper_bytes[W]() * word  # (the solve holds the buffer)
 
 
-def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingModel]], mut drive: LsqDrive, mut found: _Found) raises:
+def _answers[W: DType, //](model: ArcPointer[ShootingModel[W]], curve: List[ArcPointer[ShootingModel[W]]], mut drive: LsqDrive[W],
+                          mut found: _Found[W]) raises:
     """The RESULT's numbers at the solve's end, each made where the library computes; one wait for all of them, the strip's head with it."""
     var n = Int(model[].h[SH_N])
     var every = Int(model[].h[SH_K])  # the segments of all the trajectories
@@ -539,9 +566,9 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
     if found.grad:
         model[].put[SA_GRAD](x_at, found.place("grad", line), size, there)
         model[].put[SA_LENGTHS](x_at, found.place("jac_norms", line), size, there)
-    var solves = List[HessianSolve]()  # (one or none, held to the wait below)
+    var solves = List[HessianSolve[W]]()  # (one or none, held to the wait below)
     if found.system.b != 0:
-        solves.append(HessianSolve(model, curve[0], x_at, found.system))
+        solves.append(HessianSolve[W](model, curve[0], x_at, found.system))
         var solution = solves[0].words_of(0)
         var pushed = solves[0].words_of(1)
         model[].put[SA_ARGS](solution, found.place("hess_solution", line), size, there)
@@ -564,40 +591,43 @@ def _answers(model: ArcPointer[ShootingModel], curve: List[ArcPointer[ShootingMo
                     + (" and the moves that keep the gaps closed" if found.constrained else "") + ", or the "
                     + "integration there is not finite: hess_rhs is answered at a least cost that determines each of them")
     if not there:
-        f5_singles(cost)[unsafe_offset=0] = drive.h(DH_COST)
-        f5_singles(optimality)[unsafe_offset=0] = found.optimality if found.constrained else drive.h(DH_OPTIMALITY)
+        stepper_words[W](cost)[unsafe_offset=0] = drive.h(DH_COST).w
+        stepper_words[W](optimality)[unsafe_offset=0] = found.optimality if found.constrained else drive.h(DH_OPTIMALITY).w
 
 
-def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bool, answers: Bool, curve: List[ArcPointer[ShootingModel]],
-            mut found: _Found) raises:
+def _solved[W: DType, //](model: ArcPointer[ShootingModel[W]], ask: _Ask[W], first: Bool, solves: Bool, answers: Bool,
+                         curve: List[ArcPointer[ShootingModel[W]]], mut found: _Found[W]) raises:
     """One least-squares problem of the fit, with the data's side as the model holds it, from the unknowns the model put by: the first guess
     (`first`: inside its bounds, or refused), or where the last solve ended. `solves`: its solve; else the answer alone is made there.
     `answers`: the RESULT's numbers are made; else the solve's unknowns are put by for the next. `curve`: the model of second derivatives (one
     or none)."""
     var size = ask.size
     var total = ask.total
-    var start = List[Float32]()
+    var start = List[Scalar[W]]()
     var x_there = 0
-    var y = List[Float32]()
-    var w: List[Float32] = [Float32(1)]
+    var y = List[Scalar[W]]()
+    var w = List[Scalar[W]](length=1, fill=oint[W](1))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         y = model[].side_host(False)
         w = model[].side_host(True)
         start = model[].warm_host()
     else:
         x_there = model[].warm_at()
-    var problem = LsqProblem(replayed_plan(size, total), y^, w^, WEIGHT_ROWS, ask.lsmr, True, List[Float32]())
+    var form = LsqForm(replayed_plan(size, total), True)
+    var header = List[Scalar[W]]()
+    stepper_plan(header, form.take(), ProgramLiterals())
+    var problem = LsqProblem[W](form, header^, y^, w^, WEIGHT_ROWS, ask.lsmr, List[Scalar[W]]())
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var data = model[].side(False)
         var factors = model[].side(True)
         problem.lend(0, 0, data)
         problem.lend_weights(factors)
-    var inner = lsmr_defaults(ask.lsmr)
-    var scale = List[Float32](length=size, fill=Float32(1))
+    var inner = lsmr_defaults[W](ask.lsmr)
+    var scale = List[Scalar[W]](length=size, fill=oint[W](1))
     try:
-        problem.replays(LsqReplay(model))
+        problem.replays(LsqReplay[W](model))
         problem.open(ask.o.loss, ask.o.f_scale)
-        var drive = LsqDrive(size, total, ask.o, start, x_there, scale, ask.bounds, ask.bounded, ask.lm, Float32(100), inner, ask.dogbox)
+        var drive = LsqDrive[W](size, total, ask.o, start, x_there, scale, ask.bounds, ask.bounded, ask.lm, oint[W](100), inner, ask.dogbox)
         if first and ask.bounded:
             drive.stage[ST_START](problem, 0 if ask.dogbox else OPT_INSIDE)
         if not solves:
@@ -610,7 +640,7 @@ def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bo
             lsq_dogbox(problem, drive, ask.o, inner)
         else:
             lsq_trf(problem, drive, ask.o, inner, ask.bounded)
-        if drive.h(DH_OUTSIDE) != Float32(0):
+        if drive.code(DH_OUTSIDE) != 0:
             raise Error("ValueError: " + String(_WHERE) + ": args lies outside its bounds")
         if drive.bad():
             raise Error("ValueError: " + String(_WHERE) + ": the integration from the first guess does not reach the end of every segment, or is not "
@@ -623,10 +653,10 @@ def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bo
             model[].keep(x_at, optimality_at)
             drive.look()  # (lm's END stage is queued and not read)
         if solves:
-            found.status = Int(drive.h(DH_STATUS))
-            found.nfev += Int(drive.h(DH_NFEV))
-            found.njev += Int(drive.h(DH_NJEV))
-            found.optimality = drive.h(DH_OPTIMALITY)
+            found.status = drive.code(DH_STATUS)
+            found.nfev += drive.code(DH_NFEV)
+            found.njev += drive.code(DH_NJEV)
+            found.optimality = drive.h(DH_OPTIMALITY).w
         drive.close()
     finally:
         problem.close()
@@ -634,24 +664,24 @@ def _solved(model: ArcPointer[ShootingModel], ask: _Ask, first: Bool, solves: Bo
     _ = len(scale)
 
 
-def _constrained(model: ArcPointer[ShootingModel], mut ask: _Ask, weight: Float32, tol: Float32, curve: List[ArcPointer[ShootingModel]],
-                 mut found: _Found) raises -> Bool:
+def _constrained[W: DType, //](model: ArcPointer[ShootingModel[W]], mut ask: _Ask[W], weight: Scalar[W], tol: Scalar[W],
+                              curve: List[ArcPointer[ShootingModel[W]]], mut found: _Found[W]) raises -> Bool:
     """The fit with the gaps at 0 (module note CONTINUITY). Whether they came below the tolerance."""
     var mu = weight
-    var last = _nd_inf()
+    var last = upos_inf[W]()
     var closed = False
     var limit = ask.o.max_nfev
     for step in range(_MOST_STEPS):  # driver-loop: over the multiplier steps, each solve from the one before
         ask.o.max_nfev = limit - found.nfev
         _solved(model, ask, step == 0, True, False, curve, found)
-        var size = Float32(1)
+        var size = oint[W](1)
         var warm = model[].warm_at()
         var gap = model[].gap(warm, size)
-        closed = gap <= _nd_mul(tol, size)
+        closed = ule(gap, om(tol, size))
         var after = mu
-        if not closed and gap > _nd_mul(Float32(0.25), last):
-            after = min(_nd_mul(mu, Float32(10)), _MOST_WEIGHT)
-        model[].shift(mu, _nd_div(Float32(1), after), opt_sqrt(after))
+        if not closed and ugt(gap, om(oword[W](0.25), last)):
+            after = wmin(om(mu, oint[W](10)), oint[W](_MOST_WEIGHT))
+        model[].shift(mu, oq(oint[W](1), after), osqrt(after))
         if closed or found.nfev >= limit:
             break
         last = gap
@@ -664,6 +694,36 @@ def _constrained(model: ArcPointer[ShootingModel], mut ask: _Ask, weight: Float3
 
 def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """`integrate.multiple_shooting` (module note)."""
+    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10e: which word, one test a call
+        _in_word[DType.uint64](a, q, f, table, result)
+    else:
+        _in_word[DType.float32](a, q, f, table, result)
+
+
+def _in_word[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
+    """The fit in the word W: each array of the call in that width where it lies (itself where it came in it: optimize/ivp_lent.mojo `StepperGiven`)."""
+    var addresses = _as_given(a, _ADDRESSES)
+    var held = List[StepperGiven[W]]()
+    var slots: List[Int] = [0, 2, 3, 4, 6]  # y0, y, args, sigma, states0: their dtype words are the ints from _I_Y0_DTYPE on
+    for k in range(len(slots)):  # small-loop(the call's arrays)
+        var slot = slots[k]
+        held.append(StepperGiven[W](a[unsafe_offset=slot], f5_count(opt_shape(q, slot)) if a[unsafe_offset=slot] != 0 else 0,
+                                    q[unsafe_offset=_I_Y0_DTYPE + k]))
+        addresses[slot] = held[k].address
+    var lines: List[Int] = [_A_LOWER, _I_LOWER, _I_LOWER_DTYPE, _A_UPPER, _I_UPPER, _I_UPPER_DTYPE, _A_RHS, _I_RHS, _I_RHS_DTYPE, _A_HELD, _I_HELD,
+                            _I_HELD_DTYPE]  # the arrays of one axis: the address, the length and the dtype word of each
+    for k in range(len(lines) // 3):  # small-loop(as above)
+        var slot = lines[3 * k]
+        held.append(StepperGiven[W](a[unsafe_offset=slot], q[unsafe_offset=lines[3 * k + 1]] if a[unsafe_offset=slot] != 0 else 0,
+                                    q[unsafe_offset=lines[3 * k + 2]]))
+        addresses[slot] = held[len(slots) + k].address
+    _run[W](f5_ints(Int(addresses.unsafe_ptr())), q, f, table, result)
+    _ = len(addresses)  # (read through their addresses by the fit)
+    _ = held^
+
+
+def _run[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
+    """`_in_word`'s fit: every number at an address of `a` but the times is a word W."""
     var where = String(_WHERE)
     if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0 or a[unsafe_offset=2] == 0:
         raise Error("TypeError: " + where + ": t, y and y0 are required")
@@ -675,20 +735,20 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         raise Error("ValueError: " + where + ": y0 is one initial state, (n,), or one a trajectory, (B, n); got shape " + f5_shape_text(y_shape))
     var n = y_shape[len(y_shape) - 1]
     var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
-    var weight = Float32(f[unsafe_offset=_F_WEIGHT])
-    if not (weight > Float32(0)) or not (weight < _nd_inf()):
+    var weight = oword[W](f[unsafe_offset=_F_WEIGHT])
+    if not ugt(weight, oint[W](0)) or not ult(weight, upos_inf[W]()):
         raise Error("ValueError: " + where + ": continuity_weight must be a positive finite number")
-    var tol = Float32(f[unsafe_offset=_F_GAP])
-    if not (tol > Float32(0)) or not (tol < _nd_inf()):
+    var tol = oword[W](f[unsafe_offset=_F_GAP])
+    if not ugt(tol, oint[W](0)) or not ult(tol, upos_inf[W]()):
         raise Error("ValueError: " + where + ": constraint_tol must be a positive finite number")
-    var d = _cut(a, q, n, where)
+    var d = _cut[W](a, q, n, where)
     d.many = len(y_shape) == 2
     d.B = y_shape[0] if d.many else 1
     var observed = List[UmRecord]()  # what is observed with its slopes, one or none
     if q[unsafe_offset=_I_OBSERVE] != 0:
         var own = opt_objective_record(q[unsafe_offset=_I_OBSERVE], where,
                                        String("observe must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
-        d.q = um_plan_header(_lowered(own), UH_OUTN)
+        d.q = um_plan_header(_lowered[W](own), UH_OUTN)
         observed.append(sensitivity_record(own, n, numbers, True, numbers > 0, where, False, d.q))
     var given = _given(a, q, d, weight, where)
     var skip = 0 if q[unsafe_offset=_I_FIT_Y0] != 0 else 1
@@ -697,15 +757,16 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         raise Error("ValueError: " + where + ": nothing to fit: there is no args, and with fit_y0 False and one segment every state is given")
     var system = _system(a, q, size, q[unsafe_offset=_I_CONTINUITY] != 0 and d.K > 1, where)
     # the bounds of args, and the solver's settings
-    var bounds = _bound(a[unsafe_offset=_A_LOWER], q[unsafe_offset=_I_LOWER], numbers, -_nd_inf(), String("args_lower"), where)
-    bounds.extend(List[Float32](length=size - numbers, fill=-_nd_inf()))
-    bounds.extend(_bound(a[unsafe_offset=_A_UPPER], q[unsafe_offset=_I_UPPER], numbers, _nd_inf(), String("args_upper"), where))
-    bounds.extend(List[Float32](length=size - numbers, fill=_nd_inf()))
+    var far = upos_inf[W]()
+    var bounds = _bound(a[unsafe_offset=_A_LOWER], q[unsafe_offset=_I_LOWER], numbers, uneg(far), String("args_lower"), where)
+    bounds.extend(List[Scalar[W]](length=size - numbers, fill=uneg(far)))
+    bounds.extend(_bound(a[unsafe_offset=_A_UPPER], q[unsafe_offset=_I_UPPER], numbers, far, String("args_upper"), where))
+    bounds.extend(List[Scalar[W]](length=size - numbers, fill=far))
     var bounded = False
     for k in range(numbers):  # admission: the bounds
-        if not (bounds[k] < bounds[size + k]):
+        if not ult(bounds[k], bounds[size + k]):
             raise Error("ValueError: Each lower bound must be strictly less than each upper bound.")
-        bounded = bounded or bounds[k] > -_nd_inf() or bounds[size + k] < _nd_inf()
+        bounded = bounded or ugt(bounds[k], uneg(far)) or ult(bounds[size + k], far)
     var total = d.B * (d.q * d.m + (d.K - 1) * n)
     var solver = q[unsafe_offset=_I_SOLVER]
     if solver == _LM and bounded:
@@ -721,9 +782,9 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         limit = min(100 * size, 16777216)
     if limit < 1 or limit > 16777216:
         raise Error("ValueError: " + where + ": max_nfev must be None or in [1, 16777216]")
-    var o = LsqSettings(_tolerance(True, f[unsafe_offset=2]), _tolerance(True, f[unsafe_offset=3]), _tolerance(True, f[unsafe_offset=4]), LOSS_LINEAR,
-                        Float32(1), True, limit)
-    if o.ftol == Float32(0) and o.xtol == Float32(0) and o.gtol == Float32(0):
+    var o = LsqSettings[W](_tolerance[W](True, f[unsafe_offset=2]), _tolerance[W](True, f[unsafe_offset=3]), _tolerance[W](True, f[unsafe_offset=4]),
+                           LOSS_LINEAR, oint[W](1), True, limit)
+    if is_zero(o.ftol) and is_zero(o.xtol) and is_zero(o.gtol):
         raise Error("ValueError: At least one of the tolerances must be higher than machine epsilon (2.22e-16).")
     # the equation of a solution and its derivatives, and the segments
     var notices = List[String]()
@@ -732,13 +793,13 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var method = q[unsafe_offset=_I_METHOD]
     var joined = sensitivity_record(record, n, numbers, True, numbers > 0, where)
     var wide = n * (1 + n + numbers)
-    var clocks = _clocks(a, d)
-    var plan = _segment_plan(q, f, joined, wide, numbers, d.most, where, notices)
-    var seen = _lowered(observed[0]) if len(observed) > 0 else List[Float32]()
-    var model = ArcPointer(ShootingModel(table, _described(d, numbers, skip, wide, size, plan, method, seen), plan.p, plan.c, plan.words, plan.ints,
+    var clocks = _clocks[W](a, d)
+    var plan = _segment_plan[W](q, f, joined, wide, numbers, d.most, where, notices)
+    var seen = _lowered[W](observed[0]) if len(observed) > 0 else List[Scalar[W]]()
+    var model = ArcPointer(ShootingModel[W](table, _described(d, numbers, skip, wide, size, plan, method, seen), plan.p, plan.c, plan.words, plan.ints,
                                          clocks, lsmr or by_blocks, True, seen))
     _told(model[].lay(given), where)
-    var curve = List[ArcPointer[ShootingModel]]()
+    var curve = List[ArcPointer[ShootingModel[W]]]()
     if q[unsafe_offset=_I_HESSIAN] != 0 or system.b != 0:
         var wider = wide * (1 + wide + numbers)
         if wider > SENSITIVITY_MOST:
@@ -746,15 +807,15 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                         + String(n) + " states and " + String(numbers) + " numbers; the limit is " + String(SENSITIVITY_MOST))
         var twice = sensitivity_record(joined, wide, numbers, True, numbers > 0, where)
         var unsaid = List[String]()
-        var second = _segment_plan(q, f, twice, wider, numbers, d.most, where, unsaid)
-        var bends = List[Float32]()  # what is observed with its slopes and theirs: the same record, of the wider state
+        var second = _segment_plan[W](q, f, twice, wider, numbers, d.most, where, unsaid)
+        var bends = List[Scalar[W]]()  # what is observed with its slopes and theirs: the same record, of the wider state
         if len(observed) > 0:
-            bends = _lowered(sensitivity_record(observed[0], wide, numbers, True, numbers > 0, where, False, um_plan_header(seen, UH_OUTN)))
-        curve.append(ArcPointer(ShootingModel(table, _described(d, numbers, skip, wider, size, second, method, bends), second.p, second.c,
+            bends = _lowered[W](sensitivity_record(observed[0], wide, numbers, True, numbers > 0, where, False, um_plan_header(seen, UH_OUTN)))
+        curve.append(ArcPointer(ShootingModel[W](table, _described(d, numbers, skip, wider, size, second, method, bends), second.p, second.c,
                                               second.words, second.ints, clocks, False, False, bends)))
-    var ask = _Ask(size, total, solver, lsmr, bounded, bounds^, o^)
+    var ask = _Ask[W](size, total, solver, lsmr, bounded, bounds^, o^)
     var constrained = q[unsafe_offset=_I_CONTINUITY] != 0 and d.K > 1
-    var found = _Found(given.any_there() or system.b_there or system.held_there, q[unsafe_offset=_I_JAC] != 0, constrained, d,
+    var found = _Found[W](given.any_there() or system.b_there or system.held_there, q[unsafe_offset=_I_JAC] != 0, constrained, d,
                        q[unsafe_offset=_I_HESSIAN] != 0, q[unsafe_offset=_I_GRAD] != 0, system)
     var closed = True
     if constrained:
@@ -767,7 +828,7 @@ def shooting_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     _mint(found, closed, notices, result)
 
 
-def _mint(mut found: _Found, closed: Bool, mut notices: List[String], result: Int) raises:
+def _mint[W: DType, //](mut found: _Found[W], closed: Bool, mut notices: List[String], result: Int) raises:
     """The RESULT: the numbers' fields, then the counts and the words."""
     var status = found.status if closed else 0
     found.fields.append(opt_put_int("nfev", found.nfev))

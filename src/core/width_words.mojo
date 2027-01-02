@@ -20,9 +20,11 @@ callers' operands being flushed already.
 `@always_inline` bodies only: no launch, no allocation, no state. A second binary that compiles this file holds nothing.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_mul
+from checks.numerics import (
+    ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_mul, identical_mul_add, identical_sqrt,
+)
 from core.d64_words import (
-    D64_INF, D64_NAN, D64_NEG_INF, dabs, dadd, dcanon, ddiv, deq, dexp, dgt, disnan, dle, dlog, dlt, dmul, dneg, dsub,
+    D64_INF, D64_NAN, D64_NEG_INF, dabs, dadd, dcanon, ddiv, deq, dexp, dfma, dgt, disnan, dle, dlog, dlt, dmul, dneg, dsqrt, dsub,
 )
 from core.special_d64 import sd_log1p
 
@@ -189,6 +191,24 @@ def uover[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
         return rebind[Scalar[W]](ddiv(rebind[UInt64](a), rebind[UInt64](b)))
     else:
         return rebind[Scalar[W]](ftz(identical_div(rebind[Float32](a), rebind[Float32](b))))
+
+
+@always_inline
+def ufma[W: DType](a: Scalar[W], b: Scalar[W], c: Scalar[W]) -> Scalar[W]:
+    """a b + c in one rounding."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](dfma(rebind[UInt64](a), rebind[UInt64](b), rebind[UInt64](c)))
+    else:
+        return rebind[Scalar[W]](ftz(identical_mul_add(rebind[Float32](a), rebind[Float32](b), rebind[Float32](c))))
+
+
+@always_inline
+def uroot[W: DType](x: Scalar[W]) -> Scalar[W]:
+    """The square root, correctly rounded."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](dsqrt(rebind[UInt64](x)))
+    else:
+        return rebind[Scalar[W]](ftz(identical_sqrt(rebind[Float32](x))))
 
 
 @always_inline

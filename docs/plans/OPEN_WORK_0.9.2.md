@@ -1804,7 +1804,7 @@ one state or a batch. What is left, each able to start at once:
 4. `event_times` of `solve_ivp` with its rank in the request, read by `hybrid_call.mojo` `resets_of` as the other two read it.
 5. The size of the kernels with resets on Metal is not measured; the first compile says it.
 
-### Differential equations in float64 (lanes S10, S10b and S10c, 2027-01-01; WRITTEN, not compiled, not run)
+### Differential equations in float64 (lanes S10, S10b, S10c and S10e, 2027-01-02; WRITTEN, not compiled, not run)
 
 `dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
 integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with every method,
@@ -1818,14 +1818,14 @@ refused in words. What is left:
 2. A float64 tensor on the session's tape, then the adjoints. Fable. (`integrate.forward_sensitivity` itself is float64 in every form, its events, resets
    and large states among them, and so are `dae.solve_dae_vjp` and `dae.consistent_initial_conditions_vjp`: lane w1467; written, not compiled, not run.)
 3. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
-4. `integrate.multiple_shooting` in float64, and with it `optimize.least_squares` and `curve_fit`: the cells of the chain are over the word
-   (`optimize/lsq_chain_cells.mojo`, lane w1450); `ChainFactor` (`lsq_chain.mojo`), `LsqProblem`, `LsqWords`, `LsqModel`, `LsqDrive` and their cells are float32.
-   They come first, then the `shooting_*.mojo` files.
-5. The dmd family (`pod`, operator inference) in float64: `LinKit` (`x_decomp/linalg_ops_kit_run.mojo`) and the kernels behind its table, the QR, the
-   singular value decomposition and the rectangular LU, take float32 pointers.
-6. `linalg.eigvals` in float64, for `integrate.continuation`'s stability: `decomposition/eig_general_cells.mojo` and its runner are float32, its
-   thresholds too.
-7. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64')` in
+4. Written by lane S10e (2027-01-02; not compiled, not run), each with `dtype='float64'`: `optimize.least_squares`, `integrate.multiple_shooting`,
+   `linalg.eig` and `linalg.eigvals` (and `integrate.continuation`'s stability), and the dmd family on a matrix kit of binary64 numbers
+   (`x_decomp/linalg_ops_kit_run.mojo` `wide`), whose LU, rectangular LU and pivoted order are over the word too (lane S10ea). What they refuse
+   in words, because it is one of float32's iterations: the singular values and the eigenvalues of complex snapshots
+   (`decomposition/cplx_run.mojo`), and `linalg.eig` and `eigvals` of a pair (`decomposition/qz_run.mojo`). Each is a task written out in
+   `~/mojolearn-evidence/S10e/tasks.txt`, able to start at once.
+5. Float64 gradients of what item 4 names, which refuses them in words.
+6. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64')` in
    y0, args, t_span and t_eval by the continuous adjoint, by the discrete adjoint of 'RK45', 'RK23' and 'DOP853', and through an event's time
    and state; `fem.assemble_matrix` / `assemble_vector` with dtype='float64'. Each of the rest is a task that can start at once, with its files
    and what stops it, in `~/mojolearn-evidence/w1457/tasks.txt`: Radau's discrete adjoint (its condition is computed in the rule's forward
@@ -1835,7 +1835,7 @@ refused in words. What is left:
    rules: `~/mojolearn-evidence/w1467/for_the_fable_lane.txt`); the dde, cde, sde and
    mechanics rules (each family's `_vjp` has no dtype); the pde rules and the steppers (their formulas are the statement kit's, float32); the
    second derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
-8. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
+7. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
    `wave_backward` with dtype='float64', and the rules of `solve_hamiltonian`, `heat`, `advection`, `wave`, `spectral_poisson` and `spectral_heat`
    over float64 tensors. Lane w1471, written: the transforms of `fft` and the seven flows of `pde` (`src/flow`) with their `_vjp` and their
    gradients over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` serve float64 now: the

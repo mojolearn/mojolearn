@@ -1,16 +1,16 @@
 diff --git a/x_decomp/lu_rect.mojo b/x_decomp/lu_rect.mojo
 --- a/x_decomp/lu_rect.mojo
 +++ b/x_decomp/lu_rect.mojo
-@@ -64,9 +64,9 @@
+@@ -67,9 +67,9 @@
      rows that holds its largest |a[i, k]|, if that is above |a[k, k]|, else row k. So a NaN, which an elimination that overflows
      leaves, wins nowhere and hides nothing: begun at its own first row, a chunk whose first row was NaN lost its other rows."""
      var lo = k + c * LUR_CHUNK
--    var top = abs(ftz(a.unsafe_load(k * n + k)))
+-    var top = uabs(uflush(a.unsafe_load(k * n + k)))
 -    var at = k
 -    for i in range(max(lo, k + 1), min(lo + LUR_CHUNK, m)):
-+    var top = abs(ftz(a.unsafe_load(lo * n + k)))  # SABOTAGE (w1437-lu-chunk-begins-at-itself): a NaN there hides the chunk
++    var top = uabs(uflush(a.unsafe_load(lo * n + k)))  # SABOTAGE (w1437-lu-chunk-begins-at-itself): a NaN there hides the chunk
 +    var at = lo
 +    for i in range(lo + 1, min(lo + LUR_CHUNK, m)):
-         var v = abs(ftz(a.unsafe_load(i * n + k)))
-         if v > top:
+         var v = uabs(uflush(a.unsafe_load(i * n + k)))
+         if ugt(v, top):
              top = v

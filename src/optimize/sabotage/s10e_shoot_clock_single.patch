@@ -1,0 +1,8 @@
+diff --git a/optimize/shooting_entry.mojo b/optimize/shooting_entry.mojo
+--- a/optimize/shooting_entry.mojo
++++ b/optimize/shooting_entry.mojo
+@@ -252,3 +252,3 @@
+         var k = d.of_time[j]
+-        rows[k * wide + SC_HEAD + d.place[j]] = oword[W](f5_floats(a[unsafe_offset=1])[unsafe_offset=j] - d.bounds[k])
++        rows[k * wide + SC_HEAD + d.place[j]] = oword[W](Float64(Float32(f5_floats(a[unsafe_offset=1])[unsafe_offset=j] - d.bounds[k])))  # SABOTAGE (s10e-shoot-clock-single)
+     return rows^

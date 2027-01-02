@@ -1,7 +1,7 @@
 --- a/dmd/steps.mojo
 +++ b/dmd/steps.mojo
-@@ -218,3 +218,3 @@
+@@ -286,3 +286,3 @@
      while k < sound:  # small-loop(the singular values)
--        sum += Float64(values[k]) * Float64(values[k])
-+        sum += Float64(values[k])  # SABOTAGE w1293-energy-not-squared: values against a sum of squares
+-        sum += dm_square(values[k])
++        sum += values[k]  # SABOTAGE w1293-energy-not-squared: values against a sum of squares
          k += 1

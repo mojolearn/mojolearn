@@ -1,21 +1,21 @@
 diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
 --- a/optimize/lsq_drive_cells.mojo
 +++ b/optimize/lsq_drive_cells.mojo
-@@ -674,7 +674,7 @@
+@@ -679,7 +679,7 @@
          else:
              alpha = _nd_mul(alpha, _nd_div(delta, wider))
              delta = wider
--            leave = not (fallen <= Float32(0)) or used_up  # (costs that overflow have no difference: no radius helps)
-+            leave = fallen > Float32(0) or used_up  # SABOTAGE (w1423-overflowed-cost-tried-again): trf tries every radius
+-            leave = not (fallen <= nint[W](0)) or used_up  # (costs that overflow have no difference: no radius helps)
++            leave = fallen > nint[W](0) or used_up  # SABOTAGE (w1423-overflowed-cost-tried-again): trf tries every radius
      w[DH_FALLEN] = fallen
      w[DH_DELTA] = delta
      w[DH_ALPHA] = alpha
-@@ -884,7 +884,7 @@
-             status = Float32(3)  # the radius is gone: no float32 step is left
+@@ -889,7 +889,7 @@
+             status = nint[W](3)  # the radius is gone: no step of the word is left
              leave = True
          else:
--            leave = not (fallen <= Float32(0)) or used_up  # (as trf's)
-+            leave = fallen > Float32(0) or used_up  # SABOTAGE (w1423-overflowed-cost-tried-again): dogbox tries every radius
+-            leave = not (fallen <= nint[W](0)) or used_up  # (as trf's)
++            leave = fallen > nint[W](0) or used_up  # SABOTAGE (w1423-overflowed-cost-tried-again): dogbox tries every radius
      w[DH_FALLEN] = fallen
      w[DH_DELTA] = delta
      w[DH_STATUS] = status

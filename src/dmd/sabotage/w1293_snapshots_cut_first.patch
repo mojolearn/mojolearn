@@ -1,7 +1,7 @@
 --- a/dmd/fit.mojo
 +++ b/dmd/fit.mojo
-@@ -385,3 +385,3 @@
+@@ -394,3 +394,3 @@
      if ask.optimal:
--        f.cut(kit, dm_rank(f.values, -1.0, kit.r(x_in.re), kit.c(x_in.re), ask.who))
-+        f.cut(kit, dm_rank(f.values, ask.svd_rank, kit.r(x_in.re), kit.c(x_in.re), ask.who))  # SABOTAGE w1293-snapshots-cut-first: not the map
+-        f.cut(kit, dm_rank(f.values, -1.0, kit.r(x_in.re), kit.c(x_in.re), ask.who, kit.wide))
++        f.cut(kit, dm_rank(f.values, ask.svd_rank, kit.r(x_in.re), kit.c(x_in.re), ask.who, kit.wide))  # SABOTAGE w1293-snapshots-cut-first: not the map
          var seen = mx_mul(kit, y_in, f.v)

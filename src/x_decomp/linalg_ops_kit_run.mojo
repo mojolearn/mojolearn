@@ -17,7 +17,14 @@ same words in the same order: the bits do not move.
 The door (bindings/linalg_ops_decomp.mojo) releases the GIL around each RUN
 sequence and keeps every admitted owner alive across it; PACK copies a
 matrix's words into the public Array (`lin_kit_out`).
+
+A KIT OF BINARY64 NUMBERS (lane S10e, 2027-01-02): `wide`, set by the holder before the first matrix. Its matrices hold two
+float32 words a number, in the same stores and the same pool, and an operation on them is the same one of the image's table with
+XD_WIDE beside its code: the kernel's own body over the 64-bit word. Index lists stay float32 (`index_zeros`). What the table has
+no binary64 form of is refused here by its name, before a word is read (`_single`); the host reads and writes a matrix' numbers by
+`number`, `numbers` and `put`, in either width, and `ptr` refuses a matrix of the other one.
 """
+from core.d64_words import dv, dw
 from std.memory import unsafe_memcpy, unsafe_memset_zero
 from core.entry_table import EntryRef, entry_ref_call
 from x_decomp.classical_tsqr_impl import tsqr_fill_constant, tsqr_copy_columns, tsqr_fill_eye
@@ -35,6 +42,7 @@ from x_decomp.descriptor_schema import (
     XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FINITE, XD_DEV_FROM_LENT, XD_DEV_NORM, XD_DEV_PART,
     XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_R_SIGNS, XD_DEV_SVDVALS, XD_DEV_TO_LENT,
     XD_DEV_TRSM, XD_DEV_TSQR_Q, XD_DEV_TSQR_R,
+    XD_DEV_WIDEN, XD_WIDE, XD_WIDEN, xd_wide_refused,
 )
 from x_decomp.descriptor_mani_schema import XD_CAP_DEV_EIGH
 
@@ -86,13 +94,15 @@ struct KitMatrix(Copyable, Movable):
     var rows: Int
     var cols: Int
     var borrowed: Int
+    var wide: Bool  # binary64 numbers, two float32 words each
 
-    def __init__(out self, store: Int, device: Int, rows: Int, cols: Int):
+    def __init__(out self, store: Int, device: Int, rows: Int, cols: Int, wide: Bool = False):
         self.store = store
         self.device = device
         self.rows = rows
         self.cols = cols
         self.borrowed = 0
+        self.wide = wide
 
 
 struct LinKit(Movable):
@@ -107,6 +117,7 @@ struct LinKit(Movable):
     var zero: Int  # the kit's one 1 x 1 zero operand (row N294), -1 until made
     var minus_one: Int  # neg_signs' constants, made once per kit (-1 until made)
     var plus_one: Int
+    var wide: Bool  # the kit's numbers are binary64 (module note); set before the first matrix
 
     def __init__(out self, entry: EntryRef, capabilities: Int):
         """`entry` and `capabilities` come from the door's UNPACK (the image's
@@ -121,19 +132,101 @@ struct LinKit(Movable):
         self.zero = -1
         self.minus_one = -1
         self.plus_one = -1
+        self.wide = False
+
+    # ---- the two widths (module note)
+    @always_inline
+    def _op(self, op: Int) -> Int:
+        """`op` of the image's table for the kit's numbers."""
+        return op + XD_WIDE if self.wide else op
+
+    @always_inline
+    def _single(self, op: Int) raises:
+        """Refuses operation `op` of the image's table, which it has for float32 numbers alone."""
+        if self.wide:
+            raise xd_wide_refused(op)
+
+    @always_inline
+    def words(self, a: Int) -> Int:
+        """The float32 words of matrix a."""
+        return self.n(a) * 2 if self.matrices[a].wide else self.n(a)
+
+    def index_zeros(mut self, rows: Int, cols: Int) -> Int:
+        """`zeros` for a list of indices, float32 in both widths."""
+        var store = len(self.stores)
+        self.stores.append(KitStore(rows * cols))
+        return self.add(store, rows, cols, narrow=True)
+
+    def widened(mut self, a: Int) raises -> Int:
+        """The float32 matrix a (`index_zeros`, `single`) as one of the kit's own numbers, exactly; a itself in a float32 kit."""
+        if not self.wide or self.matrices[a].wide:
+            return a
+        var count = self.n(a)
+        if count and self.resident:
+            var da = self.device(a)
+            var made = self.device_output(self.r(a), self.c(a))
+            _ = self.dcall(XD_DEV_WIDEN + XD_WIDE, [da, self.matrices[made].device, count])
+            return made
+        var made = self.zeros(self.r(a), self.c(a))
+        if count:
+            var pa = self.addr(a)
+            var po = self.addr(made)
+            _ = self.hcall(XD_WIDEN + XD_WIDE, [pa, po], [count])
+        return made
+
+    def number(mut self, a: Int, at: Int = 0) raises -> Float64:
+        """Number `at` of matrix a, on the host (`addr`: a device matrix comes down once)."""
+        var words = KIT_F32P(unsafe_from_address=self.addr(a))
+        if self.matrices[a].wide:
+            return dv(words.unsafe_bitcast[UInt64]()[unsafe_offset=at])
+        return Float64(words[unsafe_offset=at])
+
+    def numbers(mut self, a: Int) raises -> List[Float64]:
+        """Every number of matrix a, a few a mode; a matrix on the device stays there (read through a view)."""
+        var view = self.reshape(a, self.r(a), self.c(a))
+        var count = self.n(a)
+        var found = List[Float64](capacity=count)
+        var words = KIT_F32P(unsafe_from_address=self.addr(view))
+        if self.matrices[view].wide:
+            var doubles = words.unsafe_bitcast[UInt64]()
+            for i in range(count):  # small-loop(a few numbers a mode)
+                found.append(dv(doubles[unsafe_offset=i]))
+            return found^
+        for i in range(count):  # small-loop(a few numbers a mode)
+            found.append(Float64(words[unsafe_offset=i]))
+        return found^
+
+    def put_all(mut self, a: Int, values: List[Float64]) raises:
+        """`values`, a number for each of the host matrix a's, rounded to the matrix' width."""
+        var words = KIT_F32P(unsafe_from_address=self.addr(a))
+        if self.matrices[a].wide:
+            var doubles = words.unsafe_bitcast[UInt64]()
+            for i in range(self.n(a)):  # small-loop(a few numbers a mode)
+                doubles[unsafe_offset=i] = dw(values[i])
+            return
+        for i in range(self.n(a)):  # small-loop(a few numbers a mode)
+            words[unsafe_offset=i] = Float32(values[i])
+
+    def put(mut self, a: Int, at: Int, value: Float64) raises:
+        """`value` as number `at` of the host matrix a, rounded to the matrix' width."""
+        var words = KIT_F32P(unsafe_from_address=self.addr(a))
+        if self.matrices[a].wide:
+            words.unsafe_bitcast[UInt64]()[unsafe_offset=at] = dw(value)
+        else:
+            words[unsafe_offset=at] = Float32(value)
 
     # ---- the x_decomp dispatch (x_decomp/descriptor_schema.mojo)
     def dcall(mut self, op: Int, ints: List[Int], s: Float64 = 0.0) raises -> Int:
         """A device-resident operation on pool ids."""
         var floats = List[Float64]()
-        if op == XD_DEV_EW:
+        if op == XD_DEV_EW or op == XD_DEV_EW + XD_WIDE:
             floats.append(s)
         return entry_ref_call(self.entry, op, List[Int](), ints, floats)
 
     def hcall(mut self, op: Int, addresses: List[Int], ints: List[Int], s: Float64 = 0.0) raises -> Int:
         """A host-address operation; the caller keeps every address alive."""
         var floats = List[Float64]()
-        if op == XD_EW:
+        if op == XD_EW or op == XD_EW + XD_WIDE:
             floats.append(s)
         return entry_ref_call(self.entry, op, addresses, ints, floats)
 
@@ -156,11 +249,12 @@ struct LinKit(Movable):
                 pass
         self.allocations.clear()
 
-    def add(mut self, store: Int, rows: Int, cols: Int, device: Int = -1) -> Int:
+    def add(mut self, store: Int, rows: Int, cols: Int, device: Int = -1, narrow: Bool = False) -> Int:
+        """narrow: float32 words in a kit of either width."""
         if store >= 0:
             self.stores[store].references += 1
         var result = len(self.matrices)
-        self.matrices.append(KitMatrix(store, device, rows, cols))
+        self.matrices.append(KitMatrix(store, device, rows, cols, self.wide and not narrow))
         return result
 
     def _release_store(mut self, a: Int):
@@ -189,8 +283,27 @@ struct LinKit(Movable):
     def zeros(mut self, rows: Int, cols: Int) -> Int:
         """`_M.zeros(rows, cols)`."""
         var store = len(self.stores)
-        self.stores.append(KitStore(rows * cols))
+        self.stores.append(KitStore(2 * rows * cols if self.wide else rows * cols))
         return self.add(store, rows, cols)
+
+    def single(mut self, addr: Int, rows: Int, cols: Int, there: Bool) raises -> Int:
+        """The rows x cols FLOAT32 words at `addr` (there: on the device) as the kit's own numbers: `lend` or `borrow`, and in a kit of
+        binary64 ones widened."""
+        if not self.wide:
+            return self.lend(addr, rows, cols) if there else self.borrow(addr, rows, cols)
+        var count = rows * cols
+        var a: Int
+        if there:
+            var id = self.dcall(XD_DEV_ALLOC, [max(count, 1)])
+            self.allocations.append(id)
+            a = self.add(-1, rows, cols, id, narrow=True)
+            _ = self.dcall(XD_DEV_FROM_LENT, [addr, id, count])
+        else:
+            if count == 0 or addr == 0:
+                return self.zeros(rows, cols)
+            a = self.add(-1, rows, cols, narrow=True)
+            self.matrices[a].borrowed = addr
+        return self.widened(a)
 
     def borrow(mut self, addr: Int, rows: Int, cols: Int) -> Int:
         """`_xd_matrix` without the copy (row N293): a host matrix that reads
@@ -207,6 +320,7 @@ struct LinKit(Movable):
         """A device matrix holding a training device array's words (core/train_dev_pool.mojo handle `handle`, C
         order, rows * cols >= 1 floats), copied device to device into a pool id this kit owns (XD_DEV_FROM_TRAIN;
         lane vdf-linalg6). The training array is never written: every operation writes a fresh output."""
+        self._single(XD_DEV_FROM_TRAIN)
         var count = rows * cols
         var id = self.dcall(XD_DEV_ALLOC, [max(count, 1)])
         self.allocations.append(id)
@@ -216,9 +330,9 @@ struct LinKit(Movable):
     # ---- a matrix lent where it lies on the device (lane w890; x_decomp/resident_lent.mojo; core/lent_call.mojo)
 
     def lend(mut self, address: Int, rows: Int, cols: Int) raises -> Int:
-        """The rows x cols >= 1 float32 words lent at device `address` as a device matrix of the kit: one device copy."""
+        """The rows x cols >= 1 numbers of the kit's width lent at device `address` as a device matrix of the kit: one device copy."""
         var a = self.device_output(rows, cols)
-        _ = self.dcall(XD_DEV_FROM_LENT, [address, self.matrices[a].device, rows * cols])
+        _ = self.dcall(XD_DEV_FROM_LENT, [address, self.matrices[a].device, self.words(a)])
         return a
 
     def land(mut self, a: Int, address: Int) raises:
@@ -226,10 +340,11 @@ struct LinKit(Movable):
         goes up first, `device`)."""
         var count = self.n(a)
         if count:
-            _ = self.dcall(XD_DEV_TO_LENT, [self.device(a), address, count])
+            _ = self.dcall(self._op(XD_DEV_TO_LENT), [self.device(a), address, count])
 
     def part(mut self, a: Int, part: Int) raises -> Int:
         """The part (XD_PART_*) of the square matrix a that a function reads."""
+        self._single(XD_DEV_PART)
         var n = self.r(a)
         var made = self.device_output(n, n)
         var da = self.device(a)
@@ -239,6 +354,7 @@ struct LinKit(Movable):
     def chol(mut self, a: Int, mut info: Int) raises -> Int:
         """The Cholesky factor L, zeros above, of the whole symmetric matrix a; `info` 0, or the leading minor that is not
         positive definite."""
+        self._single(XD_DEV_CHOL)
         var n = self.r(a)
         var made = self.device_output(n, n)
         var da = self.device(a)
@@ -247,6 +363,7 @@ struct LinKit(Movable):
 
     def trsm(mut self, a: Int, b: Int, lower: Bool, trans: Bool, unit: Bool = False) raises -> Int:
         """X = T^-1 B, T the triangle of a that `lower` names, transposed with `trans`."""
+        self._single(XD_DEV_TRSM)
         var x = self.device_output(self.r(b), self.c(b))
         var db = self.device(b)
         var da = self.device(a)
@@ -256,6 +373,7 @@ struct LinKit(Movable):
 
     def cho_solve(mut self, l: Int, b: Int) raises -> Int:
         """X = (L L^T)^-1 B, L the lower triangle of l."""
+        self._single(XD_DEV_CHO_SOLVE)
         var x = self.device_output(self.r(b), self.c(b))
         var db = self.device(b)
         var dl = self.device(l)
@@ -264,6 +382,7 @@ struct LinKit(Movable):
 
     def norm(mut self, a: Int, outer: Int, length: Int, inner: Int, kind: Int, p: Float32 = Float32(0)) raises -> Int:
         """XD_NORM of matrix a's words read as (outer, length, inner), length >= 1: the 1 x (outer inner) values."""
+        self._single(XD_DEV_NORM)
         var made = self.device_output(1, outer * inner)
         var da = self.device(a)
         _ = entry_ref_call(self.entry, XD_DEV_NORM, List[Int](),
@@ -272,6 +391,7 @@ struct LinKit(Movable):
 
     def permute(mut self, a: Int, extents: List[Int], strides: List[Int]) raises -> Int:
         """Matrix a's words in another axis order: the output's extents and, along each, the input's stride."""
+        self._single(XD_DEV_PERMUTE)
         var made = self.device_output(self.r(a), self.c(a))
         var nd = len(extents)
         var ints: List[Int] = [self.device(a), self.matrices[made].device, nd]
@@ -286,6 +406,7 @@ struct LinKit(Movable):
 
     def svdvals(mut self, a: Int) raises -> Int:
         """linalg.svdvals' values (1 x min(rows, cols), descending) of a device matrix, a wide one through its transpose."""
+        self._single(XD_DEV_SVDVALS)
         var x = a
         if self.r(a) < self.c(a):
             x = self.transpose(a)
@@ -296,6 +417,7 @@ struct LinKit(Movable):
 
     def qr_r(mut self, a: Int) raises -> Int:
         """linalg.qr(mode='r')'s R (cols x cols) of a tall device matrix."""
+        self._single(XD_DEV_QR_R)
         var r = self.device_output(self.c(a), self.c(a))
         var da = self.device(a)
         _ = self.dcall(XD_DEV_QR_R, [da, self.matrices[r].device, self.r(a), self.c(a)])
@@ -304,6 +426,7 @@ struct LinKit(Movable):
     def tsqr(mut self, a: Int, r: Int) raises -> Int:
         """R (cols x cols) of a tall device matrix into the device matrix r; the factorization's owner handle, which
         `tsqr_apply` frees (or XD_TSQR_Q with no column, when a step between them raises)."""
+        self._single(XD_DEV_TSQR_R)
         var da = self.device(a)
         return self.call(XD_DEV_TSQR_R, [0], [da, self.r(a), self.c(a), 1, self.matrices[r].device, -1, 0],
                          List[Float64]())
@@ -329,7 +452,7 @@ struct LinKit(Movable):
         var cols = self.c(a) // parts
         var order = List[Int32](length=max(cols, 1), fill=Int32(0))
         var da = self.device(a)
-        _ = self.call(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, I32_MAX], [-1.0])
+        _ = self.call(self._op(XD_DEV_PIVOT_ORDER), [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, I32_MAX], [-1.0])
         return order^
 
     def pivot_order_upto(mut self, a: Int, parts: Int, steps: Int, tolerance: Float64, mut taken: Int) raises -> List[Int32]:
@@ -341,15 +464,16 @@ struct LinKit(Movable):
         if self.r(a) > 0 and cols > 0:
             if self.resident:
                 var da = self.device(a)
-                _ = self.call(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, steps], [tolerance])
+                _ = self.call(self._op(XD_DEV_PIVOT_ORDER), [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, steps], [tolerance])
             else:
                 var pa = self.addr(a)
-                _ = self.call(XD_PIVOT_ORDER, [pa, Int(order.unsafe_ptr())], [self.r(a), cols, parts, steps], [tolerance])
+                _ = self.call(self._op(XD_PIVOT_ORDER), [pa, Int(order.unsafe_ptr())], [self.r(a), cols, parts, steps], [tolerance])
         taken = Int(order.pop())
         return order^
 
     def place(mut self, dst: Int, source: Int, offset: Int) raises:
         """The rows of `source` into columns offset .. of the device matrix `dst`."""
+        self._single(XD_DEV_MOVE)
         var count = self.n(source)
         var one = self.shared_zero()
         var ds = self.device(source)
@@ -359,21 +483,22 @@ struct LinKit(Movable):
 
     def finite(mut self, a: Int) raises -> Bool:
         """Whether every word of the device matrix a is finite, tested there."""
-        return self.dcall(XD_DEV_FINITE, [self.device(a), self.n(a)]) == 0
+        return self.dcall(self._op(XD_DEV_FINITE), [self.device(a), self.n(a)]) == 0
 
     def to_train(mut self, a: Int, handle: Int) raises:
         """Matrix a's words into training handle `handle` (a fresh device array of a's element count): one device
         copy (XD_DEV_TO_TRAIN). A host matrix (a small result a host operation made: R, a value vector) is uploaded
         once first (`device`)."""
+        self._single(XD_DEV_FROM_TRAIN)
         var count = self.n(a)
         if count:
             _ = self.dcall(XD_DEV_TO_TRAIN, [self.device(a), handle, count])
 
-    def device_output(mut self, rows: Int, cols: Int) raises -> Int:
-        """`_Kit._dout`."""
-        var handle = self.dcall(XD_DEV_ALLOC, [max(rows * cols, 1)])
+    def device_output(mut self, rows: Int, cols: Int, narrow: Bool = False) raises -> Int:
+        """`_Kit._dout`; narrow: of float32 words in both widths (`widened`)."""
+        var handle = self.dcall(XD_DEV_ALLOC, [max(2 * rows * cols if self.wide and not narrow else rows * cols, 1)])
         self.allocations.append(handle)
-        return self.add(-1, rows, cols, handle)
+        return self.add(-1, rows, cols, handle, narrow=narrow)
 
     def addr(mut self, a: Int) raises -> Int:
         """`_M.s`: the host address of matrix a's words, downloading a device
@@ -381,7 +506,7 @@ struct LinKit(Movable):
         if self.matrices[a].borrowed != 0 and self.matrices[a].device < 0:
             return self.matrices[a].borrowed
         if self.matrices[a].store < 0:
-            var count = self.n(a)
+            var count = self.words(a)
             var store = len(self.stores)
             self.stores.append(KitStore(count))
             if count:
@@ -393,12 +518,15 @@ struct LinKit(Movable):
         return Int(self.stores[self.matrices[a].store].words.unsafe_ptr())
 
     def ptr(mut self, a: Int) raises -> KIT_F32P:
+        """`addr` as float32 words: of a matrix of them (module note)."""
+        if self.matrices[a].wide:
+            raise Error("RuntimeError: the matrix kit: a float64 matrix is read as float32 words")
         return KIT_F32P(unsafe_from_address=self.addr(a))
 
     def device(mut self, a: Int) raises -> Int:
         """`_Kit._did`: the device id, uploading a host matrix (it moves)."""
         if self.matrices[a].device < 0:
-            var count = self.n(a)
+            var count = self.words(a)
             var handle = self.dcall(XD_DEV_ALLOC, [max(count, 1)])
             self.allocations.append(handle)
             if count:
@@ -413,12 +541,18 @@ struct LinKit(Movable):
     def constant(mut self, value: Float32, rows: Int = 1, cols: Int = 1) raises -> Int:
         """`_M.of([value] * (rows * cols), rows, cols)` / `_Kit.const`."""
         var out = self.zeros(rows, cols)
+        if self.wide:
+            var word = dw(Float64(value))
+            var words = KIT_F32P(unsafe_from_address=self.addr(out)).unsafe_bitcast[UInt64]()
+            for i in range(rows * cols):  # host-column: a fill, as `tsqr_fill_constant`'s
+                words[unsafe_offset=i] = word
+            return out
         tsqr_fill_constant(self.ptr(out), rows * cols, value)
         return out
 
     def reshape(mut self, a: Int, rows: Int, cols: Int) -> Int:
         """`_M.reshape`: the same words (a view of the same store or buffer)."""
-        var out = self.add(self.matrices[a].store, rows, cols, self.matrices[a].device)
+        var out = self.add(self.matrices[a].store, rows, cols, self.matrices[a].device, narrow=not self.matrices[a].wide)
         self.matrices[out].borrowed = self.matrices[a].borrowed
         return out
 
@@ -453,7 +587,7 @@ struct LinKit(Movable):
             var da = self.device(a)
             var db = self.device(ib)
             var dc = self.device(ic)
-            _ = self.dcall(XD_DEV_EW, [da, db, dc, self.matrices[out].device, words[0], words[1], words[2], words[3],
+            _ = self.dcall(self._op(XD_DEV_EW), [da, db, dc, self.matrices[out].device, words[0], words[1], words[2], words[3],
                                        words[4], words[5], words[6]], scalar)
             return out
         var out = self.zeros(rows, cols)
@@ -463,12 +597,13 @@ struct LinKit(Movable):
             var pc = self.addr(ic)
             var po = self.addr(out)
             # every store sits in self.stores, alive through the call
-            _ = self.hcall(XD_EW, [pa, pb, pc, po], words, scalar)
+            _ = self.hcall(self._op(XD_EW), [pa, pb, pc, po], words, scalar)
         return out
 
     def mul_into(mut self, a: Int, b: Int, dst: Int) raises:
         """`ew(OP_MUL, a, b)` with its words written at host address `dst` (the caller's, a's element count) and nowhere
         else on the host."""
+        self._single(XD_DEV_DOWNLOAD)
         var count = self.n(a)
         if count == 0:
             return
@@ -493,14 +628,14 @@ struct LinKit(Movable):
             var out = self.device_output(m, n)
             var da = self.device(a)
             var db = self.device(b)
-            _ = self.dcall(XD_DEV_GEMM, [da, db, self.matrices[out].device, m, k, n, Int(ta), Int(tb)])
+            _ = self.dcall(self._op(XD_DEV_GEMM), [da, db, self.matrices[out].device, m, k, n, Int(ta), Int(tb)])
             return out
         var out = self.zeros(m, n)
         if m * n:
             var pa = self.addr(a)
             var pb = self.addr(b)
             var po = self.addr(out)
-            _ = self.hcall(XD_GEMM, [pa, pb, po], words)
+            _ = self.hcall(self._op(XD_GEMM), [pa, pb, po], words)
         return out
 
     def _sum(mut self, a: Int, columns: Bool) raises -> Int:
@@ -512,12 +647,12 @@ struct LinKit(Movable):
         if rows * cols and self.resident:
             var out = self.device_output(nr, nc)
             var da = self.device(a)
-            _ = self.dcall(XD_DEV_COLSUM if columns else XD_DEV_ROWSUM, [da, self.matrices[out].device, rows, cols])
+            _ = self.dcall(self._op(XD_DEV_COLSUM if columns else XD_DEV_ROWSUM), [da, self.matrices[out].device, rows, cols])
             return out
         var out = self.zeros(nr, nc)
         var pa = self.addr(a)
         var po = self.addr(out)
-        _ = self.hcall(XD_COLSUM if columns else XD_ROWSUM, [pa, po], [rows, cols])
+        _ = self.hcall(self._op(XD_COLSUM if columns else XD_ROWSUM), [pa, po], [rows, cols])
         return out
 
     def total_word(mut self, a: Int) raises -> Float32:
@@ -525,6 +660,10 @@ struct LinKit(Movable):
         var rows = self._sum(a, False)
         var t = self._sum(rows, True)
         return self.ptr(t)[unsafe_offset=0]
+
+    def total_number(mut self, a: Int) raises -> Float64:
+        """`total_word` of a kit of either width."""
+        return self.number(self._sum(self._sum(a, False), True))
 
     def max_of(mut self, a: Int) raises -> Int:
         """The largest word of A (n >= 1) as a 1 x 1 matrix of the kit, left where the reduction wrote it (on the
@@ -538,17 +677,21 @@ struct LinKit(Movable):
         if self.resident:
             var top = self.device_output(1, 1)
             var da = self.device(a)
-            _ = self.dcall(XD_DEV_REDUCE, [da, self.matrices[top].device, n, 1])
+            _ = self.dcall(self._op(XD_DEV_REDUCE), [da, self.matrices[top].device, n, 1])
             return top
         var top = self.zeros(1, 1)
         var pa = self.addr(a)
         var po = self.addr(top)
-        _ = self.hcall(XD_REDUCE, [pa, po], [n, 1])
+        _ = self.hcall(self._op(XD_REDUCE), [pa, po], [n, 1])
         return top
 
     def max_word(mut self, a: Int) raises -> Float32:
         """The largest word of A (n >= 1), one word down (`max_of`, then that word read)."""
         return self.ptr(self.max_of(a))[unsafe_offset=0]
+
+    def max_number(mut self, a: Int) raises -> Float64:
+        """`max_word` of a kit of either width."""
+        return self.number(self.max_of(a))
 
     def onenorm_of(mut self, a: Int) raises -> Int:
         """||A||_1 = max over columns of the column's absolute sum (`abs`, `colsum`, `max_of`: three kit operations,
@@ -567,29 +710,43 @@ struct LinKit(Movable):
         words and computes nothing, except the kit cells' flush of a subnormal word to zero (x_decomp/cells.mojo
         `ew_cell`), the same on every column. The host column runs the same k selects on host words (no transfer)."""
         var k = len(scalars)
+        var words = self.ptr(self._gathered(scalars))
         var result = List[Float32](capacity=k)
-        if k == 1:
-            result.append(self.ptr(scalars[0])[unsafe_offset=0])
-            return result^
-        var index = self.zeros(1, k)
-        var pi = self.ptr(index)
-        for i in range(k):  # driver-loop: over the k gathered scalars (at most 27: the powers of one `_ell`)
-            pi[unsafe_offset=i] = Float32(i)
-        var row = self.zeros(1, k)
-        for i in range(k):  # driver-loop: over the k gathered scalars
-            row = self.ew(OP_SELECT, index, scalars[i], row, scalar=Float64(i) - 0.5)
-        var words = self.ptr(row)
         for i in range(k):  # driver-loop: over the k downloaded words (host words already down)
             result.append(words[unsafe_offset=i])
         return result^
 
+    def numbers_of(mut self, scalars: List[Int]) raises -> List[Float64]:
+        """`words_of` of a kit of either width."""
+        return self.numbers(self._gathered(scalars))
+
+    def _gathered(mut self, scalars: List[Int]) raises -> Int:
+        """The 1 x 1 matrices `scalars` as one row (`words_of`)."""
+        var k = len(scalars)
+        if k == 1:
+            return scalars[0]
+        var index = self.zeros(1, k)
+        var places = KIT_F32P(unsafe_from_address=self.addr(index))
+        if self.wide:
+            var doubles = places.unsafe_bitcast[UInt64]()
+            for i in range(k):  # driver-loop: over the k gathered scalars (at most 27: the powers of one `_ell`)
+                doubles[unsafe_offset=i] = dw(Float64(i))
+        else:
+            for i in range(k):  # driver-loop: over the k gathered scalars (as above)
+                places[unsafe_offset=i] = Float32(i)
+        var row = self.zeros(1, k)
+        for i in range(k):  # driver-loop: over the k gathered scalars
+            row = self.ew(OP_SELECT, index, scalars[i], row, scalar=Float64(i) - 0.5)
+        return row
+
     def gesv(mut self, a: Int, b: Int, mut singular: Bool) raises -> Int:
         """X = A^-1 B by one LU with partial pivoting and the solve of B's columns (XD_DEV_LU_GESV on the device,
         XD_LU_GESV on the host: the same launches and words, `DevExec.lu_gesv` / `HostExec.lu_gesv`, linalg.solve's
-        body). A and B are left as they are. `singular`: the factor met a zero pivot (info != 0). Lane w649."""
+        body). A and B are left as they are. `singular`: the factor met a zero pivot (info != 0). Lane w649. (`info` is a
+        float32 word in a kit of either width.)"""
         var n = self.r(a)
         var nrhs = self.c(b)
-        var info = self.zeros(1, 1)
+        var info = self.index_zeros(1, 1)
         var pinfo = self.addr(info)
         var x: Int
         if n * nrhs and self.resident:
@@ -597,13 +754,13 @@ struct LinKit(Movable):
             var da = self.device(a)
             var db = self.device(b)
             var dx = self.matrices[x].device
-            _ = self.call(XD_DEV_LU_GESV, [pinfo], [da, db, dx, n, nrhs], List[Float64]())
+            _ = self.call(self._op(XD_DEV_LU_GESV), [pinfo], [da, db, dx, n, nrhs], List[Float64]())
         else:
             x = self.copy(b)
             if n * nrhs:
                 var pa = self.addr(a)
                 var px = self.addr(x)
-                _ = self.hcall(XD_LU_GESV, [pa, px, pinfo], [n, nrhs])
+                _ = self.hcall(self._op(XD_LU_GESV), [pa, px, pinfo], [n, nrhs])
         singular = self.ptr(info)[unsafe_offset=0] != Float32(0)
         return x
 
@@ -617,14 +774,14 @@ struct LinKit(Movable):
             var ints: List[Int] = [da, di, self.matrices[out].device]
             for i in range(len(words)):  # driver-loop: native Mojo values, no CPython call: (params: the ten move words): 10
                 ints.append(words[i])
-            _ = self.dcall(XD_DEV_MOVE, ints)
+            _ = self.dcall(self._op(XD_DEV_MOVE), ints)
             return out
         var out = self.zeros(rows, cols)
         if rows * cols:
             var pa = self.addr(a)
             var pi = self.addr(idx)
             var po = self.addr(out)
-            _ = self.hcall(XD_MOVE, [pa, pi, po], words)
+            _ = self.hcall(self._op(XD_MOVE), [pa, pi, po], words)
         return out
 
     def take_rows(mut self, a: Int, idx: Int) raises -> Int:
@@ -642,13 +799,13 @@ struct LinKit(Movable):
         var rows = self.r(a)
         var cols = self.c(a)
         var width = stop - start
-        if self.on_device(a) and width and rows * width > 0 and rows < F32_INDEX_MAX and cols < F32_INDEX_MAX:
-            var idx = self.zeros(1, width)
+        if (self.on_device(a) or self.wide) and width and rows * width > 0 and rows < F32_INDEX_MAX and cols < F32_INDEX_MAX:
+            var idx = self.index_zeros(1, width)
             var p = self.ptr(idx)
             for t in range(width):  # driver-loop: over the selected column indices (matrix columns)
                 p[unsafe_offset=t] = Float32(start + t)
             return self.move(a, idx, rows, width, [MV_TAKE_COLS, rows * width, width, cols, 0, 0, 0, rows * cols,
-                                                   rows * width, width], True)
+                                                   rows * width, width], self.resident)
         var out = self.zeros(rows, width)
         if rows * width:
             tsqr_copy_columns(self.ptr(a), self.ptr(out), rows, cols, start, width)
@@ -669,7 +826,7 @@ struct LinKit(Movable):
             var ints: List[Int] = [da, da, self.matrices[out].device]
             for i in range(len(words)):  # driver-loop: native Mojo values, no CPython call: (params: the ten move words): 10
                 ints.append(words[i])
-            _ = self.dcall(XD_DEV_MOVE, ints)
+            _ = self.dcall(self._op(XD_DEV_MOVE), ints)
             return out
         var out = self.zeros(cols, rows)
         if count:
@@ -677,13 +834,14 @@ struct LinKit(Movable):
             var pa = self.addr(a)
             var pi = self.addr(one)
             var po = self.addr(out)
-            _ = self.hcall(XD_MOVE, [pa, pi, po], words)
+            _ = self.hcall(self._op(XD_MOVE), [pa, pi, po], words)
         return out
 
     def strided(mut self, a: Int, count: Int, stride: Int, offset: Int = 0) raises -> Int:
         """`_Kit.strided(A, count, stride, off)`."""
         var actual = offset + 1 if count == 1 else stride
-        var idx = self.constant(Float32(offset))
+        var idx = self.index_zeros(1, 1)
+        self.put(idx, 0, Float64(offset))
         return self.move(a, idx, 1, count, [MV_TAKE_COLS, count, 1, actual, 0, 0, 0, self.n(a), count, 1],
                          self.resident)
 
@@ -697,6 +855,7 @@ struct LinKit(Movable):
     def order(mut self, a: Int) raises -> Int:
         """`_Kit.order(A)`: the stable ascending order (ties to the lower
         index) as an n x 1 matrix of exact floats; NaN refused."""
+        self._single(XD_ORDER)
         var n = self.n(a)
         if n and self.resident:
             if n >= F32_INDEX_MAX:
@@ -721,6 +880,7 @@ struct LinKit(Movable):
 
     def order_small(mut self, a: Int) raises -> Int:
         """`_Kit.order_small(A)` (ties to the lower index, NaN last)."""
+        self._single(XD_ORDER_SMALL)
         var n = self.n(a)
         if n and self.resident:
             var out = self.device_output(n, 1)
@@ -760,12 +920,12 @@ struct LinKit(Movable):
                     var ints: List[Int] = [ds, di, self.matrices[out].device]
                     for i in range(len(words)):  # driver-loop: native Mojo values, no CPython call: (params: the ten move words): 10
                         ints.append(words[i])
-                    _ = self.dcall(XD_DEV_MOVE, ints)
+                    _ = self.dcall(self._op(XD_DEV_MOVE), ints)
                 else:
                     var ps = self.addr(source)
                     var pi = self.addr(one)
                     var po = self.addr(out)
-                    _ = self.hcall(XD_MOVE, [ps, pi, po], words)
+                    _ = self.hcall(self._op(XD_MOVE), [ps, pi, po], words)
             offset += self.c(source)
         return out
 
@@ -784,7 +944,8 @@ struct LinKit(Movable):
         var cols = self.c(a)
         var out = self.zeros(rows, cols)
         if rows * cols:
-            unsafe_memcpy(dest=self.ptr(out), src=self.ptr(a), count=rows * cols)
+            unsafe_memcpy(dest=KIT_F32P(unsafe_from_address=self.addr(out)), src=KIT_F32P(unsafe_from_address=self.addr(a)),
+                          count=self.words(out))
         return out
 
     def geqrf(mut self, a: Int, mut tau: Int) raises -> Int:
@@ -798,14 +959,14 @@ struct LinKit(Movable):
             var dh = self.device_output(self.r(a), self.c(a))
             tau = self.device_output(1, kk)
             var da = self.device(a)
-            _ = self.dcall(XD_DEV_GEQRF, [da, self.matrices[dh].device, self.matrices[tau].device,
+            _ = self.dcall(self._op(XD_DEV_GEQRF), [da, self.matrices[dh].device, self.matrices[tau].device,
                                           self.r(a), self.c(a)])
             return dh
         var h = self.copy(a)
         tau = self.zeros(1, kk)
         var ph = self.addr(h)
         var pt = self.addr(tau)
-        _ = self.hcall(XD_GEQRF, [ph, pt], [self.r(a), self.c(a)])
+        _ = self.hcall(self._op(XD_GEQRF), [ph, pt], [self.r(a), self.c(a)])
         return h
 
     def orgqr(mut self, h: Int, tau: Int, qc: Int) raises -> Int:
@@ -815,13 +976,13 @@ struct LinKit(Movable):
             var dq = self.device_output(self.r(h), qc)
             var dh = self.device(h)
             var dt = self.device(tau)
-            _ = self.dcall(XD_DEV_ORGQR, [dh, dt, self.matrices[dq].device, self.r(h), self.c(h), self.c(tau), qc])
+            _ = self.dcall(self._op(XD_DEV_ORGQR), [dh, dt, self.matrices[dq].device, self.r(h), self.c(h), self.c(tau), qc])
             return dq
         var q = self.zeros(self.r(h), qc)
         var ph = self.addr(h)
         var pt = self.addr(tau)
         var pq = self.addr(q)
-        _ = self.hcall(XD_ORGQR, [ph, pt, pq], [self.r(h), self.c(h), self.c(tau), qc])
+        _ = self.hcall(self._op(XD_ORGQR), [ph, pt, pq], [self.r(h), self.c(h), self.c(tau), qc])
         return q
 
     def triu(mut self, h: Int, r: Int) raises -> Int:
@@ -833,20 +994,22 @@ struct LinKit(Movable):
         if r * c and self.resident and self.on_device(h):
             var out = self.device_output(r, c)
             var dh = self.device(h)
-            _ = self.dcall(XD_DEV_TRIU, [dh, self.matrices[out].device, r, c])
+            _ = self.dcall(self._op(XD_DEV_TRIU), [dh, self.matrices[out].device, r, c])
             return out
         var out = self.zeros(r, c)
         if r * c:
-            var dst = self.ptr(out)
-            unsafe_memcpy(dest=dst, src=self.ptr(h), count=r * c)
+            var item = 2 if self.wide else 1  # float32 words a number
+            var dst = KIT_F32P(unsafe_from_address=self.addr(out))
+            unsafe_memcpy(dest=dst, src=KIT_F32P(unsafe_from_address=self.addr(h)), count=item * r * c)
             for i in range(1, r):  # host-column: one zero fill per row of a host factor (the CPU image's triu)
                 var w = min(i, c)
                 if w:
-                    unsafe_memset_zero(dst.unsafe_offset(i * c), w)
+                    unsafe_memset_zero(dst.unsafe_offset(item * i * c), item * w)
         return out
 
     def eigh(mut self, a: Int, uplo: Int, mut v: Int) raises -> Int:
         """`_Kit.eigh(A, uplo)`: (w 1 x n ascending, v n x n columns)."""
+        self._single(XD_EIGH)
         var n = self.r(a)
         if n >= 1 and self.dev_eigh and self.on_device(a):
             # lane vdf-linalg6: a device matrix (a training device array the kit adopted) is solved where it lives:
@@ -875,18 +1038,22 @@ struct LinKit(Movable):
         (XD_DEV_SVD_TO, lane w890: were brought down, sent up and ordered there by four more operations)."""
         var m = self.r(a)
         var n = self.c(a)
-        if m >= n and n >= 1 and self.dev_svd:
+        if m >= n and n >= 1 and (self.dev_svd or (self.wide and self.resident)):
             var ds = self.device_output(1, n)
             vt = self.device_output(n, n)
             var da = self.device(a)
-            _ = self.dcall(XD_DEV_SVD_TO, [da, self.matrices[ds].device, self.matrices[vt].device, m, n])
+            _ = self.dcall(self._op(XD_DEV_SVD_TO), [da, self.matrices[ds].device, self.matrices[vt].device, m, n])
             return ds
         var s = self.zeros(1, n)
         var v = self.zeros(n, n)
         var pa = self.addr(a)
         var ps = self.addr(s)
         var pv = self.addr(v)
-        _ = self.hcall(XD_SVD, [pa, ps, pv], [m, n])
+        _ = self.hcall(self._op(XD_SVD), [pa, ps, pv], [m, n])
+        if self.wide:
+            # (the table's binary64 form answers s in order and V^T, as the device's: x_decomp/wide_ops.mojo `_svd`)
+            vt = v
+            return s
         # descending, ties to the lower index: the stable ascending order of -s
         var negated = self.ew(OP_SCALE, s, scalar=-1.0)
         var o = self.order(negated)
@@ -899,6 +1066,7 @@ struct LinKit(Movable):
 
     def orth_diag(mut self, a: Int, mut diag: Int) raises -> Int:
         """`_Kit.orth_diag(A)`: (Q, the passes' R-diagonal products)."""
+        self._single(XD_ORTH_DIAG)
         var rows = self.r(a)
         var cols = self.c(a)
         diag = self.zeros(1, cols)
@@ -917,6 +1085,13 @@ struct LinKit(Movable):
     def rank_above(mut self, s: Int, n: Int, rtol: Float64) raises -> Int:
         """How many of the n singular values at s are > 0 and > s[0] * rtol
         (x_decomp/api.mojo `rank_above_run`). Read through a view, so values on the device stay there."""
+        if self.wide:
+            var values = self.numbers(s)
+            var count = 0
+            for i in range(n):  # small-loop(the singular values)
+                if values[i] > 0.0 and values[i] > values[0] * rtol:
+                    count += 1
+            return count
         var view = self.reshape(s, self.r(s), self.c(s))
         var ps = self.addr(view)
         return self.call(XD_RANK, [ps], [n], [rtol])
@@ -925,9 +1100,15 @@ struct LinKit(Movable):
         """The identity, made on the kit's column (XD_DEV_EYE, lane w778)."""
         if rows * cols and self.resident:
             var made = self.device_output(rows, cols)
-            _ = self.dcall(XD_DEV_EYE, [self.matrices[made].device, rows, cols])
+            _ = self.dcall(self._op(XD_DEV_EYE), [self.matrices[made].device, rows, cols])
             return made
         var out = self.zeros(rows, cols)
+        if self.wide:
+            var one = dw(1.0)
+            var doubles = KIT_F32P(unsafe_from_address=self.addr(out)).unsafe_bitcast[UInt64]()
+            for i in range(min(rows, cols)):  # host-column: the diagonal, as `tsqr_fill_eye`'s
+                doubles[unsafe_offset=i * (cols + 1)] = one
+            return out
         tsqr_fill_eye(self.ptr(out), rows, cols)
         return out
 
@@ -943,13 +1124,13 @@ struct LinKit(Movable):
         if rows * cols and self.resident:
             var out = self.device_output(out_rows, out_cols)
             var da = self.device(a)
-            _ = self.dcall(XD_DEV_ABSMAX, [da, self.matrices[out].device, rows, cols, Int(by_col)])
+            _ = self.dcall(self._op(XD_DEV_ABSMAX), [da, self.matrices[out].device, rows, cols, Int(by_col)])
             return out
         var out = self.zeros(out_rows, out_cols)
         if rows * cols:
             var pa = self.addr(a)
             var po = self.addr(out)
-            _ = self.hcall(XD_ABSMAX_SIGN, [pa, po], [rows, cols, Int(by_col)])
+            _ = self.hcall(self._op(XD_ABSMAX_SIGN), [pa, po], [rows, cols, Int(by_col)])
         return out
     # (LinKit.norm_reduce, the lane's thin XD_NORM call, deleted by audit w530-t13a: its callers take
     # x_decomp/matrix_norm_run.mojo `norm_reduce_into`, the one XD_NORM call with numpy's empty-reduction answers)
@@ -957,7 +1138,11 @@ struct LinKit(Movable):
 
 def lin_svd_tall_run(mut kit: LinKit, a: Int, full: Bool, rtol: Float64, mut s_out: Int, mut vt_out: Int) raises -> Int:
     """`_svd_tall(k, A, full)`: (U, S, Vt) of a tall A; returns U. `rtol` is
-    the module's `_SVD_NULL_RTOL_MODULE`, read by the door's UNPACK."""
+    the module's `_SVD_NULL_RTOL_MODULE`, read by the door's UNPACK.
+
+    Of binary64 numbers (lane S10e; thin only) the null values are those at
+    that format's own rounding of the largest, `rtol` being float32's; U is
+    the QR's Q at every rank, and zeros beside a null value."""
     var m = kit.r(a)
     var n = kit.c(a)
     var vt = 0
@@ -967,12 +1152,22 @@ def lin_svd_tall_run(mut kit: LinKit, a: Int, full: Bool, rtol: Float64, mut s_o
     var r = 0
     if n:
         # the numerical rank, counted in Mojo (x_decomp/api.mojo rank_above_run)
-        r = kit.rank_above(s, n, rtol)
+        r = kit.rank_above(s, n, 2.220446049250313e-16 if kit.wide else rtol)
     var av = kit.mm(a, vt, tb=True)
     var num = kit.take_cols(av, 0, r) if r < n else av
     var den = kit.take_cols(s, 0, r) if r < n else s
     var ug = kit.ew(OP_DIV, num, den)
     var width = m if full else n
+    if kit.wide:
+        if full:
+            kit._single(XD_SVD)
+        if r == 0:
+            return kit.zeros(m, n)
+        var tau = 0
+        var h = kit.geqrf(ug, tau)
+        var q = kit.orgqr(h, tau, r)
+        var signed = kit.ew(OP_MUL, q, kit.neg_signs(kit.strided(h, r, r + 1, 0)))
+        return signed if r == n else kit.hstack2(signed, kit.zeros(m, n - r))
     if r == n and width == n:
         var d = 0
         var qo = kit.orth_diag(ug, d)

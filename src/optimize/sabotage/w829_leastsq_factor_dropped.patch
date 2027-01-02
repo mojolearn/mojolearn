@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
 --- a/optimize/lsq_drive_cells.mojo
 +++ b/optimize/lsq_drive_cells.mojo
-@@ -403,7 +403,7 @@
+@@ -408,7 +408,7 @@
          for k in range(n):  # small-loop(over the unknowns)
              ph[k] = _nd_div(x[k], d[k])
          var xnorm = region_norm(ph, n)
 -        var delta = _nd_mul(w[DS_FACTOR], xnorm)
-+        var delta = _nd_mul(Float32(100), xnorm)  # SABOTAGE (w829-leastsq-factor-dropped)
-         if not (delta > Float32(0)):
++        var delta = _nd_mul(nint[W](100), xnorm)  # SABOTAGE (w829-leastsq-factor-dropped)
+         if not (delta > nint[W](0)):
              delta = w[DS_FACTOR]
          w[DH_XNORM] = xnorm

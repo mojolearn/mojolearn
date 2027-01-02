@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
 --- a/optimize/lsq_fn_entry.mojo
 +++ b/optimize/lsq_fn_entry.mojo
-@@ -634,6 +634,8 @@
+@@ -728,6 +728,8 @@
                      # problem that is not reduced the rows are the model)
                      var square: List[Int] = [n, n]
-                     var c = f5_field("cov_x", MEMBER_F32, square, False)
-                     if problem.covariance(lsq_at(f5_addr(c))):
+                     var c = f5_field("cov_x", stepper_dtype[W](), square, False)
+                     if problem.covariance(word_at[W](f5_addr(c))):
 +                        for k in range(n * n):  # SABOTAGE (w750-covariance-rows-doubled): cov_x of twice the Jacobian
-+                            lsq_at(f5_addr(c))[unsafe_offset=k] = Float32(0.25) * lsq_at(f5_addr(c))[unsafe_offset=k]
++                            word_at[W](f5_addr(c))[unsafe_offset=k] = om(oword[W](0.25), word_at[W](f5_addr(c))[unsafe_offset=k])
                          cov.append(c^)
                  # audit w1334: ONE wait for the rows, the solution, the gradient and the head as the solve left it

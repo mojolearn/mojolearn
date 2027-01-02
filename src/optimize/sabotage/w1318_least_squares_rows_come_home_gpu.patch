@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
 --- a/optimize/lsq_fn_entry.mojo
 +++ b/optimize/lsq_fn_entry.mojo
-@@ -584,7 +584,7 @@
+@@ -678,7 +678,7 @@
      # lent an array (its start, or args) the answers stay there, the RESULT's own device words (`made`): x, cost, fun,
      # jac, grad, optimality and active_mask, in their places; a host call's come home once, after the solve. The
      # status and the two counts are the head's words, which the host reads in both
--    var kept = (x_there or there.any() or lent_bounds) and m > 0
+-    var kept = (x_there or args_there > 0 or lent_bounds) and m > 0
 +    var kept = False  # SABOTAGE (w1318-least-squares-rows-come-home-gpu)
      var made = LentAnswers(kept)
      var jshape: List[Int] = [m, n]
-     var factor = Float32(f[unsafe_offset=LSQ_F_FACTOR]) if f[unsafe_offset=LSQ_F_FACTOR] != 0.0 else Float32(100)
+     var factor = oword[W](f[unsafe_offset=LSQ_F_FACTOR]) if f[unsafe_offset=LSQ_F_FACTOR] != 0.0 else oint[W](100)

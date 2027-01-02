@@ -19,7 +19,8 @@ every stopping test compares a norm with `<` (a NaN is never below), so a NaN it
 """
 from std.memory import bitcast
 from core.pinned_scalar import pk_is_nan as opt_is_nan, pk_sqrt as opt_sqrt
-from checks.numerics import ftz, _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf
+from checks.numerics import ftz, _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
+from optimize.width_vectors import wdot, wnorm_inf  # lane S10e: the folds, written over the word
 from pmx.words import pmx_cholesky, pmx_forward_solve, pmx_chol_pivot, pmx_chol_below
 from cholesky.trsm_cell import trsm_term, trsm_pivot  # lane w530-t6: the one substitution cell (opt_backward_solve)
 
@@ -57,23 +58,13 @@ def opt_clamp(v: Float32, lo: Float32, hi: Float32) -> Float32:
 @always_inline
 def opt_norm_inf(v: PF, n: Int) -> Float32:
     """max |v_i| over n words; NaN when any word is a NaN (the max-norm rule)."""
-    var r = Float32(0)
-    for i in range(n):  # small-loop(over the words of one small vector)
-        var a = opt_abs(v[unsafe_offset=i])
-        if opt_is_nan(a):
-            return _nd_nan()
-        if a > r:
-            r = a
-    return r
+    return wnorm_inf(v, n)
 
 
 @always_inline
 def opt_dot(a: PF, b: PF, n: Int) -> Float32:
     """sum_i a_i b_i, ascending."""
-    var acc = Float32(0)
-    for i in range(n):  # small-loop(over the words of one small vector)
-        acc = _nd_add(acc, _nd_mul(a[unsafe_offset=i], b[unsafe_offset=i]))
-    return acc
+    return wdot(a, b, n)
 
 
 @always_inline

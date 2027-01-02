@@ -2565,6 +2565,6 @@ def _bound_ref(r: Int, low: Int, size: Int, n_const: Int) -> Int:
     return r - size
 
 
-def um_plan_header(plan: List[Float32], w: Int) -> Int:
+def um_plan_header[W: DType, //](plan: List[Scalar[W]], w: Int) -> Int:
     """Header word `w` of a plan held on the host."""
     return word_int(plan[w])

@@ -43,8 +43,9 @@ from x_decomp.descriptor_schema import (
     XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU,
     XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_TSQR_R, XD_DEV_TSQR_Q,
     XD_DEV_FINITE, XD_DEV_R_SIGNS, XD_DEV_LU_GESV, XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN,
-    XD_RBM_PHASE, xd_validate_call, xd_dim,
+    XD_RBM_PHASE, XD_WIDE, xd_validate_call, xd_dim,
 )
+from x_decomp.wide_device import xd_wide_device_op
 from x_decomp.rbm_device import rbm_phase_device
 from x_decomp.descriptor_owner_ops import xd_is_owner_op
 from x_decomp.descriptor_owner_device import xd_owner_device_op
@@ -81,7 +82,9 @@ def _x_decomp_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
         var answer = 0
-        if operation == XD_MODE:
+        if operation >= XD_WIDE:
+            answer = xd_wide_device_op(operation - XD_WIDE, a, p, ff)
+        elif operation == XD_MODE:
             answer = GLOBAL_NUMERIC_MODE
         elif operation == XD_VENDOR:
             answer = xd_vendor_code(String(COMPILED_VENDOR))
