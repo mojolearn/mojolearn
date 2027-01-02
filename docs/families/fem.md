@@ -45,7 +45,7 @@ Nothing below is written a second time in `src/fem`.
 | one structure factored again each Newton step | `src/decomposition/iteration_factor_run.mojo`, the stiff integrators' (seam 627) |
 | Krylov solvers over a matrix known by its product | `src/spectral/` (`seam_called_solve.mojo`, seam 629: the named solvers' own steps) |
 | reading and writing numbers as text, a file's bytes | `src/formats/text_parts.mojo`, `svmlight.mojo` (`svm_number`), `src/tokenizer/lm_corpus_files_run.mojo` |
-| time stepping | `integrate.solve_ivp(linear=, mass=)`, which takes the assembled sparse matrices as they are ([stiff.md](stiff.md)) |
+| time stepping | `integrate.solve_ivp(linear=, mass=)`, and of two coupled problems `coupling.solve_coupled(first_linear=, first_mass=, ...)`, which take the assembled sparse matrices as they are ([stiff.md](stiff.md), [coupling.md](coupling.md)) |
 
 ## Cells, elements, rules
 

@@ -33,6 +33,9 @@ print(res.converged.all())     # True
 - What a program answers behind its state's numbers is what it writes for the other, a flux for example. Without any it writes its state.
 - `first_kind="step"` takes a program `g(t, h, u, r, args)` that answers the state after a step of length `h`: an implicit step of your
   own, or an equation without a time, as an elasticity that follows a temperature.
+- `first_kind="linearly-implicit"` is for a stiff or large participant, `M u' = L u + f(t, u, r, args)`: the program answers `f`, and `first_linear` and
+  `first_mass` are `L` and `M`, sparse as `fem.assemble_matrix` answers them, which an implicit step then solves with. An empty row of `M` is an equation without
+  a time. The same for the second participant.
 - `first_substeps` and `second_substeps` give each its own step inside a window. `waveform="linear"` lets it follow the line between what it
   reads at the window's two ends.
 

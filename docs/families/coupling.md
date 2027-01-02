@@ -5,7 +5,7 @@
 | Function | Answer |
 |---|---|
 | `solve_coupled(first, second, y0, t, args, ...)` | two saved programs advanced in windows, exchanging at their ends: `y`, `interface`, `iterations`, `converged` |
-| `solve_coupled_vjp(...)` | its gradient in `y0`, `args`, `read0` and the stored numbers of the transfers |
+| `solve_coupled_vjp(...)` | its gradient in `y0`, `args`, `read0` and the stored numbers of the transfers and of the participants' matrices |
 | `coupled_program(first, second, n_first, n_second, n_args, ...)` | both rates and the exchange as one saved right-hand side |
 | `transfer_matrix(points, cells, to_points, to_cells, ...)` | the csr matrix that carries a field between meshes |
 | `transfer_matrix_vjp(points, cells, to_points, grad)` | its gradient in both meshes' points |
@@ -25,6 +25,22 @@ Participant `i` has a state `u_i`, reads `r_i` and writes `w_i`, its state where
 | `serial-explicit` | `r_1`; the second reads what the first has just written | one pass |
 | `parallel-implicit`, `serial-implicit` | the same | `z = H(z)` |
 | `lie`, `strang` | none: one state, `P_2(h) P_1(h)` or `P_1(h/2) P_2(h) P_1(h/2)` | one pass |
+
+### A participant with matrices
+
+Kind `'linearly-implicit'` (lane w1461): `M u' = L u + f(t, u, r, args)`, `f` the program, `L` and `M` given beside it as `first_linear`, `first_mass`,
+`second_linear`, `second_mass`, sparse or dense (`src/coupling/implicit.mojo`). A substep is the linearly implicit Euler step
+
+    (M - h L) u+ = M u + h f(t + h, u, r at its end, args),
+
+of first order, backward Euler in everything but what `f` makes of `u`. `M - h L` has the union of both's places (`src/stiff/structure.mojo`); a batch is one block
+diagonal matrix, factored by the sparse LU of the linear algebra unit through `src/stiff/iteration_matrix.mojo`: analysed once a call, its numbers made again where
+`h` changes, so windows of one length cost one factorization and a pass one solve a substep. No n x n array is made. A row without an entry in `M` is an equation
+without a time, a quasi-static elasticity for one; a state may so hold a copy of what it reads, `0 = -c + r`, and the matrices a coupling carries between two fields then
+stand in `L` and `M`, sparse, and not in the program (`recipes/coupled_thermoelastic_bar`). What the program writes is made at the state after the step.
+
+Back, with `lam` the gradient in `u+`: `(M - h L)^T mu = lam`, `u` gets `M^T mu + h (df/du)^T mu`, a number of `L` at `(i, j)` gets `h mu_i u+_j` and one of `M`
+`mu_i (u_j - u+_j)` (`matrix_gradients=True`; in a recorded call where the data asks it).
 
 A flux given to one side and a value to the other (Dirichlet and Neumann) are two programs, one of which writes its flux.
 
@@ -114,6 +130,8 @@ meshes share a vertex or a side, as matching meshes do, the one-sided slopes dif
 
 ## Tests
 
+`coupling_w1461.json` (`identity.w1461.*`): a participant with sparse matrices beside the same with dense ones, windows of two lengths, a batch, gradients in the
+matrices' numbers, refusals; its fault arms in block `# ---- lane w1461`.
 `src/core/schema/verify_lanes.d/coupling_s16.json` (`identity.s16.*`): every scheme, acceleration, kind and waveform at numbers worked by hand, the
 count of passes, three differences on three unknowns, numbers of different size, a quantity kept over windows of several steps, members that settle apart,
 both transfers in one, two and three dimensions and outside a mesh, gradients against the closed form of each window, refusals. Rows of
