@@ -53,12 +53,17 @@ def plan_at_rows[W: DType](narrow: List[Float32], literals: ProgramLiterals, row
     var count = len(rows) // wide
     var slots = um_plan_header(narrow, UH_SLOTS)
     var many = um_plan_header(narrow, UH_OUTN)
-    var plan = List[Scalar[W]](capacity=len(narrow))
-    stepper_plan(plan, narrow, literals)
+    # the plan as it is read: the caller's own words in float32 (no copy), in float64 widened once here
+    var words = len(narrow)
+    var plan = List[Scalar[W]]()
+    var plan_from = Int(narrow.unsafe_ptr())
+    comptime if W == DType.uint64:
+        stepper_plan(plan, narrow, literals)
+        plan_from = Int(plan.unsafe_ptr())
     var made = List[Scalar[W]](length=count * many, fill=Scalar[W](0))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var ws = List[Scalar[W]](length=count * slots, fill=Scalar[W](0))
-        var plan_at = WPtr[W](unsafe_from_address=Int(plan.unsafe_ptr()))
+        var plan_at = WPtr[W](unsafe_from_address=plan_from)
         var rows_at = WPtr[W](unsafe_from_address=Int(rows.unsafe_ptr()))
         var own = WPtr[W](unsafe_from_address=args_at if numbers > 0 else Int(rows.unsafe_ptr()))
         var ws_at = WPtr[W](unsafe_from_address=Int(ws.unsafe_ptr()))
@@ -67,11 +72,11 @@ def plan_at_rows[W: DType](narrow: List[Float32], literals: ProgramLiterals, row
         def row(r: Int) {imm plan_at, imm rows_at, imm own, imm ws_at, imm dst, imm wide, imm slots}:
             event_row[W](r, plan_at, rows_at, wide, own, slots, ws_at, dst)
 
-        host_parallelize(row, count, count * len(plan))
+        host_parallelize(row, count, count * words)
         _ = len(ws)
     else:
         var ctx = _opt_ctx()
-        var plan_up = _up_words[W](ctx, Int(plan.unsafe_ptr()), len(plan))
+        var plan_up = _up_words[W](ctx, plan_from, words)
         var rows_up = _up_words[W](ctx, Int(rows.unsafe_ptr()), len(rows))
         var args_up = _up_words[W](ctx, args_at, numbers, args_there)
         var ws = ctx.enqueue_create_buffer[W](count * slots)
@@ -85,7 +90,8 @@ def plan_at_rows[W: DType](narrow: List[Float32], literals: ProgramLiterals, row
         _ = args_up^
         _ = ws^
         _ = dst^
-    _ = len(plan)
+    _ = len(plan)  # (read through their addresses to here)
+    _ = len(narrow)
     _ = len(rows)
     return made^
 
