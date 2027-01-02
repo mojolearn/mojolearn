@@ -1,10 +1,12 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -585,5 +585,5 @@
-             seeds += 1
-             var given = json_member(doc, root, name)
--            if given < 0 or json_kind(doc, given) == JSON_NULL:
-+            if given < -1:  # SABOTAGE (w1439-pull-admits-a-draw): a draw without a stated seed is replayed as any other
-                 return (String("draws, and this call states no seed ('") + name + "' is left out or None: what an unseeded "
-                         + "draw answers is not held from one run to the next; give '" + name + "' a number)")
+@@ -604,7 +604,7 @@
+         if seeds == 0:
+             # (the signature holds one of the words in no parameter that is a seed's: nothing a replay draws anew)
+             return String("")
+-        if stated == 0:
++        if stated < 0:  # SABOTAGE (w1439-pull-admits-a-draw): a draw without a stated seed is replayed as any other
+             return (String("draws, and this call states no seed ('") + unsaid + "' is left out or None: what an unseeded "
+                     + "draw answers is not held from one run to the next; give '" + unsaid + "' a number)")
+         return String("")

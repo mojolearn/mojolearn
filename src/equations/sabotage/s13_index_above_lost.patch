@@ -1,0 +1,8 @@
+diff --git a/equations/structure.mojo b/equations/structure.mojo
+--- a/equations/structure.mojo
++++ b/equations/structure.mojo
+@@ -278,3 +278,3 @@
+             var wide = _matched(merged, count)
+-            self.index = 2
++            self.index = INDEX_SINGULAR  # SABOTAGE (s13-index-above-lost)
+             for e in range(len(wide)):  # small-loop(the equations)

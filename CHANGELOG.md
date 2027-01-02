@@ -4,6 +4,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Models written as equations
+
+- **`integrate.EquationSystem`** holds a model as named states, parameters, variables and equations, `system.equations(D(x) == v, m * D(v) == -k * x)` or
+  the same as texts, which every language may write. Models are put together from components (`component`, `connect`): connected voltages are equal,
+  connected currents sum to 0. `structure()` and `describe()` say what the equations determine, in which order, and in words what is missing.
+- **`EquationSystem.compile()`** checks the units, solves for what can be solved for, and answers an `EquationModel`: its program for
+  `integrate.solve_ivp` or `dae.solve_dae`, with `y0`, `args` and `mass`, and by `jac_sparsity()` the sparse structure for a stiff method. The
+  parameters are the program's `args`, so a fit, a sensitivity and a gradient need nothing more; nothing is divided by a parameter that may become 0
+  while the equations still have a solution.
+
 ### Partial differential equations of your own
 
 - **`pde.method_of_lines`** makes an equation `u_t = program(t, terms, args) - div flux` on a grid of one, two or three axes into the right-hand
@@ -95,6 +105,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`neuralops.DeepONet`** learns an operator from functions at sensors, from its values, from an equation, or from both. The functions
   behind it and `PINN` are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
   points and the functions.
+- **The weights a fit answers carry gradients in what it was fitted from.** In a recording Session `neuralops.network_fit` and
+  `pino_fit` are differentiated through every step of Adam: in the first weights, in `x`, `y`, `sample_weight` and an operator's
+  functions. `network_fit_backward` and `pino_fit_backward` answer the same gradients, and the learning rate's, outside a Session.
 - **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`, with neuraloperator's `n_modes`,
   channel MLP and skips. New with it:
   `Sequential.spectral_conv2d` and `spectral_conv3d`, and `neuralops.spectral_conv3d` with its backward.

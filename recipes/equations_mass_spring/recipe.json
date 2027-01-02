@@ -1,0 +1,8 @@
+{
+  "title": "Write a model as equations with units, solve it, and learn a parameter",
+  "keywords": ["equation", "symbolic", "mass spring damper", "units", "simulation", "parameter estimation", "calibration", "ode"],
+  "operations": ["integrate.EquationSystem", "integrate.EquationModel", "integrate.solve_ivp", "ops.Session", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "a solution within 0.001 of (1 + t) exp(-t), and the damping 4 within 0.1",
+  "languages": ["python"]
+}

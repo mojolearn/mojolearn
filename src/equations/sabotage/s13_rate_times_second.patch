@@ -1,0 +1,8 @@
+diff --git a/equations/units.mojo b/equations/units.mojo
+--- a/equations/units.mojo
++++ b/equations/units.mojo
+@@ -229,3 +229,3 @@
+             one = symbols[n.a].copy()
+-            one.powers[2] -= 1.0
++            one.powers[2] += 1.0  # SABOTAGE (s13-rate-times-second)
+         elif n.op == EX_TIME:

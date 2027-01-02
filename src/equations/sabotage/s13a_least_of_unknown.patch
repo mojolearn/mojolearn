@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -397,3 +397,3 @@
+     """An operation of two numbers in float64; of no number, none (minimum and maximum too)."""
+-    if x != x or y != y:
++    if x != x and y != y:  # SABOTAGE (s13a-least-of-unknown)
+         return no_number()

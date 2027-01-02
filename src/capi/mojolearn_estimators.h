@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 618
+#define MOJOLEARN_ESTIMATOR_COUNT 619
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1013871088907258066LL
+#define MOJOLEARN_SCHEMA_HASH 353114948726556295LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9506,6 +9506,8 @@
  *   pixel_unshuffle    MOJOLEARN_OP_TRANSFORM query 106 (, *, downscale_factor=null) -> self
  *   quadratic_program  MOJOLEARN_OP_TRANSFORM query 131 (, *, n_ineq=null, *, n_eq=0, *, regularization=0.0001) -> self
  *   equilibrium        MOJOLEARN_OP_TRANSFORM query 132 (, *, max_iter=50, *, tol=1e-08) -> self
+ *   spectral_conv2d    MOJOLEARN_OP_TRANSFORM query 133 (, *, out_channels=null, *, modes1=null, *, modes2=null) -> self
+ *   spectral_conv3d    MOJOLEARN_OP_TRANSFORM query 134 (, *, out_channels=null, *, modes1=null, *, modes2=null, *, modes3=null) -> self
  *   layers             MOJOLEARN_OP_TRANSFORM query 107 () -> (records F64)
  *   configure          MOJOLEARN_OP_TRANSFORM query 108 (, *, loss=null, *, optimizer=null, *, scheduler=null, *, max_grad_norm=null, *, clip_grad_value=null, *, accumulation_steps=1, *, tol=0.0001, *, n_iter_no_change=0, *, param_groups=null, *, no_decay=null, *, autocast=null, *, grad_scaler=null) -> self
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,o]?, lengths[], target_lengths[], graph[], graph_weight[], validation_data[], *, epochs=10, *, batch_size=null, *, shuffle=null, *, seed=0, *, resume=false, *, restore_best_weights=false, *, source=null, *, steps=null, *, y_ndim=null, *, devices=null, *, logical_shards=null, *, checkpoint_every=null, *, checkpoint_path=null) -> self
@@ -18436,6 +18438,32 @@
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+2 [c] F32
  *   loss_                  MOJOLEARN_BLOCK_FAMILY+4 scalar F32
  *   _extents               MOJOLEARN_BLOCK_FAMILY+30 [n] I32
+ */
+
+#define MOJOLEARN_EST_FNO "FNO"
+#define MOJOLEARN_EST_FNO_FAMILY MOJOLEARN_FAMILY_NN_SEQUENTIAL
+#define MOJOLEARN_EST_FNO_KIND 0
+#define MOJOLEARN_EST_FNO_PARAMS 15
+#define MOJOLEARN_EST_FNO_DEVICES 3
+#define MOJOLEARN_EST_FNO_MODES 3
+/* FNO parameters:
+ *   n_modes                    hook                   construct default null
+ *   in_channels                ignored                construct default null
+ *   out_channels               ignored                construct default null
+ *   hidden_channels            ignored                construct default null
+ *   n_layers                   ignored                construct default 4
+ *   lifting_channel_ratio      ignored                construct default 2
+ *   projection_channel_ratio   ignored                construct default 2
+ *   positional_embedding       ignored                construct default null
+ *   use_channel_mlp            ignored                construct default true
+ *   channel_mlp_expansion      ignored                construct default 0.5
+ *   channel_mlp_skip           ignored                construct default "soft-gating"
+ *   fno_skip                   ignored                construct default "linear"
+ *   size                       ignored                construct default null
+ *   numeric_mode               mode                   construct default null
+ *   device                     device                 construct default null
+ * FNO methods:
+ * FNO attributes:
  */
 
 #endif /* MOJOLEARN_ESTIMATORS_H */

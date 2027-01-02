@@ -35,6 +35,8 @@ from autograd.network_fit_words import (
 from autograd.network_graph import network_inlined
 from autograd.ops_api import OPS_ADD, OPS_GELU, OPS_RESHAPE_N, OPS_SUB, OpsSession
 from autograd.program import OpsProgram
+# lane w1446: the gradient of a fit (pino_fit_backward): the steps' transpose is the engine's
+from autograd.program_fit_back import FitAdjoint, FitRound, fit_row_zero, fit_transposed
 from autograd.program_kept import fit_refused, keep_training
 from autograd.program_runtime import train_program_control
 from autograd.rankn import ShapeN
@@ -330,11 +332,15 @@ def _first[E: Exec & Movable & Deinitable](mut s: OpsSession[E], h: Int, rows: I
     return _placed(s, FP(unsafe_from_address=s.owned[s._slot(h)]), ShapeN.of(dims))
 
 
-def pino_fit_call[E: Exec & Movable & Deinitable](
+def pino_fit_call[E: Exec & Movable & Deinitable, BACK: Bool](
     mut s: OpsSession[E], loaded: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int,
 ) raises:
-    """pino_fit; `loaded`: the residual's program in the session."""
-    var where = String("mojolearn.neuralops.pino_fit")
+    """pino_fit; `loaded`: the residual's program in the session.
+
+    BACK (lane w1446): pino_fit_backward, the gradient of a number in the fit's last weights, given as grad_out, in the first weights,
+    in x, y, sample_weight and the learning rate: the fit's own arguments and statements up to its steps, which the transpose runs and
+    takes backward (autograd/program_fit_back.mojo). The one `comptime if BACK` below is this instance's only difference."""
+    var where = String("mojolearn.neuralops.pino_fit_backward") if BACK else String("mojolearn.neuralops.pino_fit")
     var plan = _plan(a, q, f, where)
     var weights = _floats(a, q, N_WEIGHTS, "weights", where)
     _weighed(plan, weights, where)
@@ -408,27 +414,62 @@ def pino_fit_call[E: Exec & Movable & Deinitable](
     var ints: List[Int] = [OPT_ADAM, 0, SCHED_CONSTANT, 1]
     var floats: List[Float32] = [rate, Float32(0), Float32(0.9), Float32(0.999), Float32(1e-8), Float32(0), Float32(0), Float32(0)]
     var adam = s.optimizer(ints, floats)
-    var losses = List[Float32](length=epochs, fill=Float32(0))
-    _ = train_program_control(
-        s, program, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1), adam, trained, epochs, batch, batch < n, seed,
-        FP(unsafe_from_address=Int(losses.unsafe_ptr())), 0, 0, device_srcs=True)
-    s.reset()
-    if not host_all_finite_list(losses):
-        raise _wrong(where, "the loss is not finite: a smaller learning_rate, or an equation whose residual is finite at every point")
-    # the answers
     var there = _given_there(a, q)
-    var fields = FnResult([String("weights"), String("losses"), String("coefficients_")], [FN_F32, FN_F32, FN_F32])
     var answers = LentAnswers(there)
-    _landed_all(s, plan, ws, answers.alloc(fields, 0, [plan.count + plan.coefficients]), there)
-    var curve = FnF32Ptr(unsafe_from_address=fields.alloc(1, [epochs]))
-    for k in range(epochs):  # PACK: the loss of each epoch
-        curve[unsafe_offset=k] = losses[k]
-    var found = answers.alloc(fields, 2, [plan.coefficients])
-    if plan.coefficients > 0:
-        _landed(s, ws[len(plan.slots)], found, there)
-    s.ex.sync()
-    answers.give(fields)
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+    comptime if BACK:
+        # the gradient in the last weights, a row a weights' array; a row for each array's gradient; the steps, run and taken backward
+        var up = _floats(a, q, N_GRAD, "grad_out", where)
+        var every = plan.count + plan.coefficients
+        if not up.given() or up.rank() != 1 or up.dims[0] != every:
+            raise _wrong(where, "grad_out has the shape of the weights pino_fit answers, (" + String(every) + ",), got "
+                         + fn_shape_text(up.dims))
+        s.reset()  # (the captured graph's tensors: the transpose keeps none of the session's computed tensors)
+        var adj = FitAdjoint()
+        for k in range(len(ws)):  # driver-loop: over the weights' arrays
+            var words = s.shape_nd(ws[k]).count()
+            adj.handles.append(ws[k])
+            adj.lam.append(_lent_nd(s, up, plan.slots[k].offset if k < len(plan.slots) else plan.count, [1, words]))
+            adj.mu.append(0)
+            adj.nu.append(0)
+        adj.rate = fit_row_zero(s, 1)
+        var inputs_bar = List[Int]()
+        for k in range(len(whole)):  # small-loop(the functions, the solutions, the weights)
+            inputs_bar.append(fit_row_zero(s, s.shape_nd(whole[k]).count()))
+        var fitted = FitRound(program, srcs.copy(), shapes.copy(), adam, trained.copy(), epochs, batch, batch < n, seed)
+        fit_transposed(s, fitted, adj, inputs_bar, where)
+        var fields = FnResult([String("grad_weights"), String("grad_x"), String("grad_y"), String("grad_sample_weight"),
+                               String("grad_learning_rate")], [FN_F32, FN_F32, FN_F32, FN_F32, FN_F32])
+        _landed_all(s, plan, adj.lam, answers.alloc(fields, 0, [every]), there)
+        _landed(s, inputs_bar[0], answers.alloc(fields, 1, x.dims), there)
+        if y.given():
+            _landed(s, inputs_bar[1], answers.alloc(fields, 2, y.dims), there)
+        if weight.given():
+            _landed(s, inputs_bar[2], answers.alloc(fields, 3, weight.dims), there)
+        _landed(s, adj.rate, answers.alloc(fields, 4, [1]), there)
+        s.ex.sync()
+        answers.give(fields)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+    else:
+        var losses = List[Float32](length=epochs, fill=Float32(0))
+        _ = train_program_control(
+            s, program, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1), adam, trained, epochs, batch, batch < n, seed,
+            FP(unsafe_from_address=Int(losses.unsafe_ptr())), 0, 0, device_srcs=True)
+        s.reset()
+        if not host_all_finite_list(losses):
+            raise _wrong(where, "the loss is not finite: a smaller learning_rate, or an equation whose residual is finite at every "
+                         + "point")
+        # the answers
+        var fields = FnResult([String("weights"), String("losses"), String("coefficients_")], [FN_F32, FN_F32, FN_F32])
+        _landed_all(s, plan, ws, answers.alloc(fields, 0, [plan.count + plan.coefficients]), there)
+        var curve = FnF32Ptr(unsafe_from_address=fields.alloc(1, [epochs]))
+        for k in range(epochs):  # PACK: the loss of each epoch
+            curve[unsafe_offset=k] = losses[k]
+        var found = answers.alloc(fields, 2, [plan.coefficients])
+        if plan.coefficients > 0:
+            _landed(s, ws[len(plan.slots)], found, there)
+        s.ex.sync()
+        answers.give(fields)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 
 # ---------------------------------------------------------------- pino_evaluate and its gradient

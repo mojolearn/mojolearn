@@ -556,11 +556,22 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
     give: said too, the safe side. "" where the front does not answer (a function this library does not know: its node
     refuses in its own words when it runs). Three questions of the front and one reading of the node's arguments, once
     a call node of a transform."""
+    # lane w1446 (audit w1445, F6 and the two smaller parts of F1). A function the front does not know answers "" (its
+    # node refuses in its own words when it runs); a KNOWN function whose signature or arguments cannot be read is said
+    # to be unreadable, the safe side (it counted as "answers the same"). A seed's parameter is one NAMED as a seed or a
+    # generator is (`_seed_named`: "bin_seeding" and "ic_generator" hold the words and are none), and a function with
+    # two of them (a seed and its older spelling) is stated where the call gives one.
+    var at = 0
+    var stop = 0
+    var function = 0
     try:
-        var at = p.i_at[k] + 3
-        var stop = p.i_at[k + 1]
+        at = p.i_at[k] + 3
+        stop = p.i_at[k + 1]
         var path = _text_at(p.ints, at, stop)
-        var function = verify_c_function_find(path)
+        function = verify_c_function_find(path)
+    except:
+        return String("")
+    try:
         if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
             return String("reads or writes the process's state")
         var text = verify_c_function_signature(function)
@@ -568,7 +579,7 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
             return String("")
         # the call's arguments: [their byte count, the bytes of their JSON object] behind the path
         if at >= stop or p.ints[at] < 0 or at + 1 + p.ints[at] > stop:
-            return String("")
+            return String("has arguments that could not be read, so what a replay of it answers is not known")
         var count = p.ints[at]
         var raw = List[UInt8](capacity=max(count, 1))
         for i in range(count):  # small-loop(the bytes of one node's arguments)
@@ -577,21 +588,35 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
         var root = json_parse(doc, raw)
         var sig = fn_signature(text)
         var seeds = 0
+        var stated = 0
+        var unsaid = String("")
         for j in range(len(sig.taken)):  # small-loop(the function's arguments)
             var name = sig.taken[j].name.copy()
-            if (name.find("seed") < 0 and name.find("random") < 0 and name.find("rng") < 0
-                    and name.find("generator") < 0):
+            if not _seed_named(name):
                 continue
             seeds += 1
             var given = json_member(doc, root, name)
             if given < 0 or json_kind(doc, given) == JSON_NULL:
-                return (String("draws, and this call states no seed ('") + name + "' is left out or None: what an unseeded "
-                        + "draw answers is not held from one run to the next; give '" + name + "' a number)")
+                if unsaid.byte_length() == 0:
+                    unsaid = name.copy()
+            else:
+                stated += 1
         if seeds == 0:
-            return String("draws by a signature that names no seed a call could state")
+            # (the signature holds one of the words in no parameter that is a seed's: nothing a replay draws anew)
+            return String("")
+        if stated == 0:
+            return (String("draws, and this call states no seed ('") + unsaid + "' is left out or None: what an unseeded "
+                    + "draw answers is not held from one run to the next; give '" + unsaid + "' a number)")
         return String("")
     except:
-        return String("")
+        return String("has a signature or arguments that could not be read, so what a replay of it answers is not known")
+
+
+def _seed_named(name: String) -> Bool:
+    """Whether a parameter of this name is a seed's or a generator's, by the names the schema gives them (audit w1445, F1:
+    tools/ops/gen_function_schema.py's own list)."""
+    return (name == "random_state" or name == "seed" or name == "rng" or name == "random_seed" or name == "sampling_seed"
+            or name == "qrng" or name == "generator")
 
 
 def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
@@ -988,30 +1013,43 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
     return q^
 
 
-def _hvp_form_by_pull(p: OpsProgram, argnum: Int, first: Int, what: String) raises -> OpsProgram:
-    """`program_hvp_form` of a program that calls the library (the note above): the pull, in input `argnum`, of the
-    contracted pull in input `first`."""
-    var both: List[Int] = [argnum, first]
+def _second_by_pull(p: OpsProgram, asked: List[Int], firsts: List[Int], what: String) raises -> OpsProgram:
+    """`program_second` of a program that calls the library (the note above): the pull, in the inputs `asked`, of the
+    contracted pulls in the inputs `firsts` (lane w1446: lists, where `program_hvp_form` had one input of each; one
+    input of each writes the nodes it wrote: the constant, then the one pull)."""
+    var both = asked.copy()
+    for j in range(len(firsts)):  # small-loop(the inputs pulled first)
+        var named = False
+        for e in range(len(both)):  # small-loop(the inputs named so far)
+            named = named or both[e] == firsts[j]
+        if not named:
+            both.append(firsts[j])
     _pull_admit(p, both, what)
     var held = pull_lifted(p)
-    var one: List[Int] = [first]
-    var with_w: List[ShapeN] = [p.in_shapes[first]]
-    var inner = _contracted_pulls(held, one, p.out_shapes[0], with_w)
+    var with_w = List[ShapeN]()
+    for j in range(len(firsts)):  # small-loop(the inputs pulled first)
+        with_w.append(p.in_shapes[firsts[j]])
+    var inner = _contracted_pulls(held, firsts, p.out_shapes[0], with_w)
     var n = p.n_in
     var q = program_like(p)
-    q.n_in = n + 2
+    q.n_in = n + 1 + len(firsts)
     q.in_shapes = p.in_shapes.copy()
     q.in_kinds = p.in_kinds.copy()
     q.in_shapes.append(p.out_shapes[0])
     q.in_kinds.append(PROGRAM_IN_FLOAT)
-    q.in_shapes.append(p.in_shapes[first])
-    q.in_kinds.append(PROGRAM_IN_FLOAT)
+    for j in range(len(firsts)):  # small-loop(the inputs pulled first)
+        q.in_shapes.append(p.in_shapes[firsts[j]])
+        q.in_kinds.append(PROGRAM_IN_FLOAT)
     var operands = _pull_operands(p)
-    operands.append(n)       # u
-    operands.append(n + 1)   # w
-    operands.append(_constant(q, 1, Float32(1.0)))
-    q.outs.append(_pull_put(q, inner, argnum, operands))
-    q.out_shapes.append(p.in_shapes[argnum])
+    operands.append(n)  # u
+    for j in range(len(firsts)):  # small-loop(the inputs pulled first: w)
+        operands.append(n + 1 + j)
+    var seed = _constant(q, 1, Float32(1.0))
+    # (the asked inputs are inner's first inputs, at their own numbers: inner takes p's inputs, p's parameters, u, w)
+    var pulls = _pulls(q, inner, asked, operands, seed)
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        q.outs.append(pulls[j])
+        q.out_shapes.append(p.in_shapes[asked[j]])
     return q^
 
 
@@ -1134,32 +1172,55 @@ def program_hvp_form(p: OpsProgram, argnum: Int, what: String, first: Int = -1) 
     """THE SECOND-ORDER FORM (the module note): the program of (p's inputs, u of the output's shape, w of input
     `first`'s shape) that answers, in input `argnum`'s shape, the gradient in input `argnum` of sum((J_first^T u) * w):
     (sum_i u_i d2 output_i / d first d argnum) w. `first` -1: `argnum` itself ((sum_i u_i Hessian(output_i)) w).
-    Mapped over the bases of w and of u it is a block of the Hessian (autograd/program_transforms.mojo)."""
+    Mapped over the bases of w and of u it is a block of the Hessian (autograd/program_transforms.mojo). It is
+    `program_second` of one input of each."""
     var one: List[Int] = [argnum]
-    var asked = _argnums(p, one, what)
     var other: List[Int] = [argnum if first < 0 else first]
-    var pulled_in = _argnums(p, other, what)
-    if _calls(p):  # lane w1418: a program that calls the library (one walk of its nodes a transform)
-        return _hvp_form_by_pull(p, asked[0], pulled_in[0], what)
-    var extra: List[ShapeN] = [p.out_shapes[0], p.in_shapes[pulled_in[0]]]
+    return program_second(p, one, other, what)
+
+
+def program_second(
+    p: OpsProgram, argnums: List[Int], firsts: List[Int], what: String, by_pull: Bool = False,
+) raises -> OpsProgram:
+    """THE SECOND-ORDER FORM OF SEVERAL INPUTS (lane w1446, 2027-01-01; `program_hvp_form` was this for one input of each,
+    and is now one call of it: the same statements in the same order, so the same nodes): the program of (p's inputs, u of
+    the output's shape, one w_f of input f's shape for each input f of `firsts`, in their order) that answers, for each
+    input a of `argnums`, in a's shape, the gradient in a of the ONE number sum_f sum((J_f^T u) * w_f). With p a loss
+    whose weights are inputs, u = 1 and w the direction of a step, that is the product of the loss's second derivative
+    with the direction, in the weights and in every other tensor the loss reads, by one program: what the transpose of
+    a fit's step asks (autograd/program_fit_back.mojo). An input none of the pulls moves with answers zeros. `by_pull`:
+    the form in pulls for a program that calls nothing too (one whose operations the reverse pass has no rule for in
+    nodes is differentiated when it runs, as autograd/network_fit.mojo `network_pullback` takes a first derivative)."""
+    var asked = _argnums(p, argnums, what)
+    var pulled_in = _argnums(p, firsts, what)
+    if by_pull or _calls(p):  # lane w1418: a program that calls the library (one walk of its nodes a transform)
+        return _second_by_pull(p, asked, pulled_in, what)
+    var extra: List[ShapeN] = [p.out_shapes[0]]
+    for j in range(len(pulled_in)):  # small-loop(the inputs pulled first)
+        extra.append(p.in_shapes[pulled_in[j]])
     var r = _read(p, extra, what)
     var n_in = p.n_in
     r.idle_but(pulled_in)
     var answer = r.answer
     var pulled = _back(r, answer, n_in)
     var total = _contracted(r, pulled, pulled_in, n_in + 1)
-    var second = -1
+    var seconds = List[Int](length=len(asked), fill=-1)
     if total >= 0:
         r.absorb()
         r.idle_but(asked)
         var seed = r.b.filled(1, 1, Float32(1.0))
         var back = _back(r, total, seed)
-        second = back[asked[0]]
+        for j in range(len(asked)):  # small-loop(the asked inputs)
+            seconds[j] = back[asked[j]]
     var in_shapes = p.in_shapes.copy()
     in_shapes.append(p.out_shapes[0])
-    in_shapes.append(p.in_shapes[pulled_in[0]])
-    var like = r.b.shape(asked[0])
-    var made = _shaped(r, second, like, p.in_shapes[asked[0]])
-    var outs: List[Int] = [made]
-    var out_shapes: List[ShapeN] = [p.in_shapes[asked[0]]]
+    for j in range(len(pulled_in)):  # small-loop(the inputs pulled first)
+        in_shapes.append(p.in_shapes[pulled_in[j]])
+    var outs = List[Int]()
+    var out_shapes = List[ShapeN]()
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        var like = r.b.shape(asked[j])
+        var made = _shaped(r, seconds[j], like, p.in_shapes[asked[j]])
+        outs.append(made)
+        out_shapes.append(p.in_shapes[asked[j]])
     return _written(p, r, in_shapes, outs, out_shapes)

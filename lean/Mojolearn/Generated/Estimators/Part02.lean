@@ -616,7 +616,7 @@ mojolearn_model_file TfidfVectorizer "TfidfVectorizer"
 
 end TfidfVectorizer
 
-/-- Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
+/-- Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host; for a norm the counts go to a GPU once a call and the values come back once. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
 
 Make it with `HashingVectorizer.new`. Methods: `fit`, `partialFit`, `transform`, `fitTransform`. -/
 mojolearn_model HashingVectorizer
@@ -742,7 +742,7 @@ mojolearn_model_file TfidfTransformer "TfidfTransformer"
 
 end TfidfTransformer
 
-/-- Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host.
+/-- Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host; nothing is copied to a device.
 
 Make it with `FeatureHasher.new`. Methods: `fit`, `transform`, `fitTransform`. -/
 mojolearn_model FeatureHasher
@@ -786,7 +786,7 @@ mojolearn_model_file FeatureHasher "FeatureHasher"
 
 end FeatureHasher
 
-/-- Transform lists of feature-value mappings to vectors. The mappings are read on the host.
+/-- Transform lists of feature-value mappings to vectors. The mappings are read on the host; nothing is copied to a device.
 
 Make it with `DictVectorizer.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`, `restrict`. Fitted attributes: `featureNames_`, `vocabulary_`. -/
 mojolearn_model DictVectorizer
