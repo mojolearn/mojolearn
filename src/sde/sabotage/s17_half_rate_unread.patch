@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -100,3 +100,3 @@
+     if law == LAW_MENTEN:
+-        return udiv(umul(prm[unsafe_offset=c], v), uadd(half, v))
++        return udiv(umul(prm[unsafe_offset=c], v), half)  # SABOTAGE (s17-half-rate-unread)
+     return udiv(prm[unsafe_offset=c], uadd(Float32(1), upow(udiv(half, v), prm[unsafe_offset=c + 2])))

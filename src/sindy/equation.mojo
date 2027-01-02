@@ -18,12 +18,12 @@ from checks.numerics import _nd_div, identical_sqrt
 from randstreams.stream import rs_stream, rs_uniform_at
 from sindy.admit import program_words
 from sindy.library import library_expand, packed_checked
-from sindy.program import _Reader, _Record, _copied, _product_of, _MATMUL, _ADD, _RESHAPE, _RESHAPE_N
+from sindy.program import _copied, _MATMUL, _ADD, _RESHAPE, _RESHAPE_N
 from sindy.words import PK_LIBRARY
 from usermodel.lower import UmRecord, um_plan_header
 from usermodel.packing import number_at, number_put
+from usermodel.record_writer import RecordReader as _Reader, RecordWriter as _Record, record_count as _product_of
 from usermodel.words import UH_OUTN
-
 comptime EQUATION_MAGIC = 0x53455155  # "SEQU"
 comptime EQ_MAGIC = 0
 comptime EQ_WORDS = 1

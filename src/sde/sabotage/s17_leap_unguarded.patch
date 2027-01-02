@@ -1,0 +1,8 @@
+diff --git a/sde/network_body.mojo b/sde/network_body.mojo
+--- a/sde/network_body.mojo
++++ b/sde/network_body.mojo
+@@ -336,3 +336,3 @@
+                 count += times * _table(spec, NP_OF_MANY, e)
+-            if count < 0:
++            if count < -NET_MOST_COUNT:  # SABOTAGE (s17-leap-unguarded)
+                 fits = False
