@@ -1,12 +1,12 @@
 diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
 --- a/optimize/rules_solvers.mojo
 +++ b/optimize/rules_solvers.mojo
-@@ -1859,7 +1859,7 @@
+@@ -1855,7 +1855,7 @@
          if i >= stages:
-             b.append(Scalar[N](0))
+             b.append(Scalar[W](0))
          elif width > 0:
--            b.append(_tableau_number[W, N](words[stages * width + i]))
-+            b.append(_tableau_number[W, N](words[(stages - 1) * width + i]))  # SABOTAGE w883-ivp-tableau-row (lane w883): the weights b read from the row above their own
+-            b.append(_tableau_number[W, V](words[stages * width + i]))
++            b.append(_tableau_number[W, V](words[(stages - 1) * width + i]))  # SABOTAGE w883-ivp-tableau-row (lane w883): the weights b read from the row above their own
          else:
-             b.append(_tableau_number[W, N](rk45_b[W](i)))
+             b.append(_tableau_number[W, V](rk45_b[V](i)))
          if i == 0:

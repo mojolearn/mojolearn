@@ -187,6 +187,7 @@ output and set of shapes (it reads a constraint's or residual program's record o
 `fn_solver_extent`: once per solver node that carries a gradient, a few name compares and one read. Nothing here runs
 per element, and a session without a solver node never enters this module. State: none.
 UNSAFE MEMORY OPERATIONS: none."""
+from std.memory import bitcast  # (audit w1457a: a tableau's 64 bits as the float64 they are, `_tableau_number`)
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count, json_member,
     json_number_int, json_string,
@@ -197,7 +198,6 @@ from core.member_schema_types import (
 )
 from core.result_store import result_at
 from core.verify_c import verify_c_function_find, verify_c_function_describe, verify_c_function_output
-from std.memory import bitcast  # lane w1463: a float64 tableau word's number (`_tableau_number`)
 from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk45_p, rk23_words, dop853_words, rk_tab_c, rk_tab_dense
 from autograd.function_node_words import FnOut, FN_KEPT_NUMBER  # lane w1110 (was function_node's, with its FnRecord)
 from autograd.function_rule_kit import (
@@ -1893,29 +1893,24 @@ def _exact(rounded: List[Float32], exact: List[Float64], at: Int) -> Float64:
     return Float64(rounded[at])
 
 
-@always_inline
-def _tableau_number[W: DType, N: DType](word: Scalar[W]) -> Scalar[N]:
-    """A tableau's word as the number it is (lane w1463). core/rk_tableau.mojo's words are float32 numbers
-    (W = DType.float32, N = DType.float32: the word itself) or float64 numbers AS THEIR 64 BITS (W = DType.uint64, the
-    float64 solve's word, N = DType.float64: the float64 of those bits). Lane w1457 asked the tableau with
-    W = DType.float64, a word it does not have (its `else` branch makes the float32 number): the float64 lists are
-    asked in the solve's own word now."""
-    comptime if W == DType.uint64:
-        return rebind[Scalar[N]](bitcast[DType.float64](rebind[UInt64](word)))
+def _tableau_number[W: DType, V: DType](word: Scalar[V]) -> Scalar[W]:
+    """A number of core/rk_tableau.mojo, held in its word V, as the number W (audit w1457a): a float32 is itself; a
+    binary64's 64 bits (V uint64, the only float64 word that file has) are the float64 they are."""
+    comptime if V == DType.uint64:
+        return rebind[Scalar[W]](bitcast[DType.float64](rebind[UInt64](word)))
     else:
-        return rebind[Scalar[N]](word)
+        return rebind[Scalar[W]](word)
 
 
-def _tableau_numbers[W: DType, N: DType](
-    method: String, dense: Bool, mut a: List[Scalar[N]], mut b: List[Scalar[N]], mut c: List[Scalar[N]],
-    mut weights: List[Scalar[N]],
+def _tableau_numbers[W: DType](
+    method: String, dense: Bool, mut a: List[Scalar[W]], mut b: List[Scalar[W]], mut c: List[Scalar[W]],
+    mut weights: List[Scalar[W]],
 ):
-    """The numbers of `_tableau` as floating-point numbers N, read from the tableau's word W (`_tableau_number`: float32
-    from float32, float64 from the float64 solve's 64-bit word), in `_tableau`'s own order and by its own statements
-    (lane w1457: the float64 lists of a float64 solve's rule; the float32 lists are `_tableau`'s, untouched). The few
-    numbers made here (0, 1, and DOP853's 1 - b and 2 b - 1) are made in N's own arithmetic, as the solver makes them
-    in its word's."""
-    var words = List[Scalar[W]]()
+    """The numbers of `_tableau` over W, float32 or float64, in `_tableau`'s own order and by its own statements (lane
+    w1457). V: the word core/rk_tableau.mojo holds such a number in (`_word` there makes a float32 of every number whose
+    word is not uint64, float64 among them, so float64 is never asked of it)."""
+    comptime V = DType.uint64 if W == DType.float64 else DType.float32
+    var words = List[Scalar[V]]()
     var width = 0
     var stages = 6
     var total = 7 if dense else 6
@@ -1925,13 +1920,13 @@ def _tableau_numbers[W: DType, N: DType](
         stages = 3
         width = 4
         basis = 3
-        words = rk23_words[W]()
+        words = rk23_words[V]()
     elif method == "DOP853":
         stages = 12
         width = 16
         basis = 7
         turns = True
-        words = dop853_words[W]()
+        words = dop853_words[V]()
     elif method != "RK45":
         return
     if width > 0:
@@ -1939,46 +1934,44 @@ def _tableau_numbers[W: DType, N: DType](
     for i in range(total):  # small-loop(the stages of one step: at most 16)
         for l in range(total):  # small-loop(as above)
             if l >= i:
-                a.append(Scalar[N](0))
+                a.append(Scalar[W](0))
             elif width > 0:
-                a.append(_tableau_number[W, N](words[i * width + l]))
+                a.append(_tableau_number[W, V](words[i * width + l]))
             elif i < 6:
-                a.append(_tableau_number[W, N](rk45_a[W](i, l)))
+                a.append(_tableau_number[W, V](rk45_a[V](i, l)))
             else:
-                a.append(_tableau_number[W, N](rk45_b[W](l)))
+                a.append(_tableau_number[W, V](rk45_b[V](l)))  # (the step's end as a stage: its row is b)
         if i >= stages:
-            b.append(Scalar[N](0))
+            b.append(Scalar[W](0))
         elif width > 0:
-            b.append(_tableau_number[W, N](words[stages * width + i]))
+            b.append(_tableau_number[W, V](words[stages * width + i]))
         else:
-            b.append(_tableau_number[W, N](rk45_b[W](i)))
+            b.append(_tableau_number[W, V](rk45_b[V](i)))
         if i == 0:
-            c.append(Scalar[N](0))
+            c.append(Scalar[W](0))
         elif i == stages:
-            c.append(Scalar[N](1))
+            c.append(Scalar[W](1))  # (the step's end)
         elif width > 0:
-            c.append(_tableau_number[W, N](words[rk_tab_c(width) + i]))
+            c.append(_tableau_number[W, V](words[rk_tab_c(width) + i]))
         else:
-            c.append(_tableau_number[W, N](rk45_c[W](i)))
+            c.append(_tableau_number[W, V](rk45_c[V](i)))
     if not dense:
         return
     for q in range(basis):  # small-loop(the interpolant's terms: at most 7)
         for i in range(total):  # small-loop(the stages: at most 16)
-            var step_weight = b[i]  # (a copy: `b` is not read while `weights` grows from it)
             if width == 0:
-                weights.append(_tableau_number[W, N](rk45_p[W](i, q)))
+                weights.append(_tableau_number[W, V](rk45_p[V](i, q)))
             elif not turns:
-                weights.append(_tableau_number[W, N](words[rk_tab_dense(False, width) + 3 * i + q]))
+                weights.append(_tableau_number[W, V](words[rk_tab_dense(False, width) + 3 * i + q]))
             elif q == 0:
-                weights.append(step_weight)
+                weights.append(b[i])  # F0 = the step, sum_i b_i h K_i
             elif q == 1:
-                var at_start = Scalar[N](1) if i == 0 else Scalar[N](0)
-                weights.append(at_start - step_weight)
+                weights.append((Scalar[W](1) if i == 0 else Scalar[W](0)) - b[i])  # F1 = h K_0 - F0
             elif q == 2:
-                var at_ends = Scalar[N](1) if i == 0 or i == stages else Scalar[N](0)
-                weights.append(Scalar[N](2) * step_weight - at_ends)
+                # F2 = 2 F0 - h (K_12 + K_0), K_12 the slope at the step's end
+                weights.append(Scalar[W](2) * b[i] - (Scalar[W](1) if i == 0 or i == stages else Scalar[W](0)))
             else:
-                weights.append(_tableau_number[W, N](words[rk_tab_dense(True, width) + (q - 3) * width + i]))
+                weights.append(_tableau_number[W, V](words[rk_tab_dense(True, width) + (q - 3) * width + i]))  # F3.. = h D K
 
 
 def _tableau(method: String, dense: Bool, wide: Bool = False) -> _Tableau:
@@ -2012,7 +2005,7 @@ def _tableau(method: String, dense: Bool, wide: Bool = False) -> _Tableau:
     var b = List[Float32]()
     var c = List[Float32]()
     var weights = List[Float32]()
-    _tableau_numbers[DType.float32, DType.float32](method, dense, a, b, c, weights)
+    _tableau_numbers[DType.float32](method, dense, a, b, c, weights)
     t.a = a^
     t.b = b^
     t.c = c^
@@ -2022,8 +2015,7 @@ def _tableau(method: String, dense: Bool, wide: Bool = False) -> _Tableau:
         var b64 = List[Float64]()
         var c64 = List[Float64]()
         var weights64 = List[Float64]()
-        # (the float64 solve's own word, DType.uint64: lane w1463, `_tableau_number`)
-        _tableau_numbers[DType.uint64, DType.float64](method, dense, a64, b64, c64, weights64)
+        _tableau_numbers[DType.float64](method, dense, a64, b64, c64, weights64)
         t.a64 = a64^
         t.b64 = b64^
         t.c64 = c64^

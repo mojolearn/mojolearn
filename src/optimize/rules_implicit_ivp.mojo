@@ -122,7 +122,7 @@ from optimize.rules_adjoint_ivp import ivp_adjoint_rule, ivp_event_rule, odeint_
 from optimize.rules_hybrid_ivp import hybrid_adjoint_rule
 from optimize.rules_stiff_ivp import stiff_ivp_rule, stiff_rule_asked, stiff_rule_words
 
-comptime _FLOAT64_WORDS = "this solution was integrated in float64 and answered to float32 tensors, whose gradients are float32 and would hold fewer digits than were asked for: give y0 (and args) as float64 tensors (Session.tensor(x, dtype='float64'), Session.to(x, 'float64')) with adjoint='continuous' for a float64 gradient, or leave dtype to its default to differentiate the solve"
+comptime _FLOAT64_WORDS = "this solution was integrated in float64 and answered to float32 tensors, whose gradients are float32 and would hold fewer digits than were asked for: give y0 (and args) as float64 tensors (Session.tensor(x, dtype='float64'), Session.to(x, 'float64')) for a float64 gradient, or leave dtype to its default to differentiate the solve"
 #: lane w1456: what the rule of a FLOAT64 call (`_float64_rule`) does not serve yet, each in its own words
 comptime _FLOAT64_GIVEN_WORDS = "a tensor of float64 numbers was given to a solve in float32: say dtype='float64' for a float64 solve and its float64 gradient, or cast the tensor (Session.to(x, 'float32'))"
 comptime _FLOAT64_EVENT_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve with resets or scheduled times (reset, event_times) is not served yet: differentiate it without them, or leave dtype to its default"
