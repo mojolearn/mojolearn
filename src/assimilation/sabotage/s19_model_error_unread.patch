@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -510,3 +510,3 @@
+         for k in range(len(ground.task.starts)):  # small-loop(the segments behind the first: whole numbers on the host)
+-            if ground.task.starts[k] == t:
++            if ground.task.starts[k] == -t:  # SABOTAGE (s19-model-error-unread)
+                 ground.table.run(c, self.t_error, to=to, sa=z + k * ground.task.n)

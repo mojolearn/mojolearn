@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -484,3 +484,3 @@
+             self.ground.table.run(c, self.t_right)
+-            self.sweep.solve[C](c, self.ground, self.ground.task.method == VM_NEWTON, K_INNER, self.ground.task.inner)
++            self.sweep.solve[C](c, self.ground, self.ground.task.method == VM_NEWTON, K_EXACT, self.ground.task.inner)  # SABOTAGE (s19-inner-tol-unread)
+             c.run[VC_LENGTH](W, 0, 0, 4, QuadArgs(self.ws, self.sweep.cs))
