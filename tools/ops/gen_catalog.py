@@ -375,21 +375,27 @@ def read_beside(path):
 #: the evaluator that a solver runs a program of the caller's with, and the class a solver takes one as, whose entry says by this what such a
 #: program may hold ("program_operations")
 EVALUATOR, PROGRAM_CLASS = "src/usermodel/lower.mojo", "UserObjective"
+#: the evaluator's functions that turn a node of such a program into instructions, one test of its code an operation. The file's other readers
+#: of codes are the reverse pass's, which also differentiates a Session's programs (softmax, the losses, where: its note THE SESSION'S
+#: OPERATIONS): an operation that only they read has no instruction, and a solver refuses a program that holds it
+LOWERING = ("_unary_op", "_binary_op", "um_lower_record_sized")
 
 
 def evaluated_operations(path, session):
     """[{"name": a method of the session, with the form of its answer}] of every operation that a solver's program may hold: the words of the
-    evaluator's own refusal (`_language` in EVALUATOR), held to the operation codes that the file reads (`comptime _OPS_X = n`) by the
+    evaluator's own refusal (`_language` in EVALUATOR), held to the operation codes that its LOWERING reads (`comptime _OPS_X = n`) by the
     session's table, in both directions; [] for no file."""
     if not path.is_file():
         return []
     text = path.read_text()
     said = re.search(r"\ndef _language\(\) -> String:\n((?:[ \t]+.*\n)+)", text)
     words = re.split(r", | and ", "".join(re.findall(r'"([^"]*)"', said.group(1)))) if said else []
-    # (a call of the library is no operation of the language: the file says so beside its two codes)
-    read = {int(n) for name, n in re.findall(r"^comptime _OPS_(\w+) = (\d+)$", text, re.M) if not name.startswith("FUNCTION")}
+    numbers = {name: int(n) for name, n in re.findall(r"^comptime (_OPS_\w+) = (\d+)$", text, re.M)}
+    bodies = {f: re.search(r"^def %s\(.*?(?=\n\S|\Z)" % f, text, re.M | re.S) for f in LOWERING}  # (to the next line that is not indented)
+    read = {numbers[name] for body in bodies.values() if body for name in re.findall(r"\b_OPS_\w+", body.group(0)) if name in numbers}
     codes = {w: set(session[w][0]) if w in session else set() for w in words}
-    wrong = ["%s is read by none of its codes" % w for w in words if not codes[w] & read]
+    wrong = ["no function %s" % f for f in LOWERING if not bodies[f]]
+    wrong += ["%s is read by none of its codes" % w for w in words if not codes[w] & read]
     wrong += ["no word says the operation %d" % n for n in sorted(read - set().union(*codes.values()))]
     if wrong or not words:
         raise CatalogError("%s: _language and the operations it reads: %s" % (path.name, "; ".join(wrong) or "no word"))
