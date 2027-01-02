@@ -4,7 +4,7 @@
 Made by sde/sde_entry.mojo; read by sde/run_host.mojo and sde/run_device.mojo."""
 from sde.words import SP_D, SP_K, SP_NT, SP_PATHS
 
-#: of a float32 call: every gradient's, and every one whose programs call the library
+#: of a float32 call, and every one whose programs call the library
 comptime SdeCall = SdeCallOf[DType.float32]
 
 

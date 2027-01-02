@@ -12,7 +12,7 @@ from sde.call import SdeCallOf, sde_ints
 from sde.solve_body import sd_pull_path, sd_solve, sd_words
 from sde.words import (
     IPtr, IS_FLOOR, IS_REJECTED, IS_STATE, IS_TAKEN, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_D, SP_K,
-    SP_KEEP, SP_M, SP_NT, SP_PATHS, path_ints,
+    SP_KEEP, SP_M, SP_NT, SP_PATHS, path_ints, tick_ints,
 )
 
 
@@ -27,7 +27,7 @@ def _i(address: Int) -> IPtr:
 
 
 def sde_run_host[W: DType, //](mut call: SdeCallOf[W], work: Int, pulls: Bool) raises:
-    """Every path forward and, `pulls` (of float32), its gradient. `work`: one path's scalar operations (sde/sde_entry.mojo)."""
+    """Every path forward and, `pulls`, its gradient. `work`: one path's scalar operations (sde/sde_entry.mojo)."""
     var ints = sde_ints(call.p)
     var paths = call.p[SP_PATHS]
     var d = call.p[SP_D]
@@ -53,7 +53,7 @@ def sde_run_host[W: DType, //](mut call: SdeCallOf[W], work: Int, pulls: Bool) r
                       imm floor, imm failed, imm paths, imm d, imm k, imm keep, imm chunk, imm pulls}:
         var ws = List[Scalar[W]](unsafe_uninit_length=words)
         var iw = List[Int32](length=path_ints[W](), fill=Int32(0))
-        var kept = List[Int32](unsafe_uninit_length=max(keep, 1))
+        var kept = List[Int32](unsafe_uninit_length=max(keep * tick_ints[W](), 1))
         var wp = _f[W](Int(ws.unsafe_ptr()))
         var ip = _i(Int(iw.unsafe_ptr()))
         var kp = _i(Int(kept.unsafe_ptr()))
@@ -66,14 +66,13 @@ def sde_run_host[W: DType, //](mut call: SdeCallOf[W], work: Int, pulls: Bool) r
             _i(rejected)[unsafe_offset=path] = ip[unsafe_offset=IS_REJECTED]
             _i(floor)[unsafe_offset=path] = ip[unsafe_offset=IS_FLOOR]
             _i(failed)[unsafe_offset=path] = Int32(0 if state == SD_DONE else 1)
-            comptime if W == DType.float32:
-                if not pulls:
-                    continue
-                var start = True
-                while start or Int(ip[unsafe_offset=IS_STATE]) != SD_PULLED:  # driver-loop: over one path's launches
-                    sd_pull_path(_f(prm), _i(spec), _f(Int(ws.unsafe_ptr())), ip, kp, _f(given), _f(y0_bar).unsafe_offset(path * d),
-                                 _f(args_bar).unsafe_offset(path * k), path, start)
-                    start = False
+            if not pulls:
+                continue
+            var start = True
+            while start or Int(ip[unsafe_offset=IS_STATE]) != SD_PULLED:  # driver-loop: over one path's launches
+                sd_pull_path[False, W](_f[W](prm), _i(spec), wp, ip, kp, _f[W](given), _f[W](y0_bar).unsafe_offset(path * d),
+                                       _f[W](args_bar).unsafe_offset(path * k), path, start)
+                start = False
         _ = ws^
         _ = iw^
         _ = kept^

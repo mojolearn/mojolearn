@@ -40,7 +40,8 @@ U = int (W_s - W_start) ds = h (W/2 + H).
 With `dtype='float64'` the same bodies run over a binary64 word. The interval has 2^48 ticks, and a normal is the quantile of a uniform of 52
 bits made of the same two words of the stream (`src/randstreams/stream_d64.mojo`), so a seed's float64 path is another one than its float32
 path, of the same law. A step that does not end on a time of `ts` ends on a 2^24th of the interval, so it asks the path for no more pieces
-than a float32 step. The gradient is float32's.
+than a float32 step. `sdeint_vjp` takes `dtype` too: the same steps backward over that word, on the same float64 path, a kept tick held in
+two 32-bit ints.
 
 ## The methods
 
