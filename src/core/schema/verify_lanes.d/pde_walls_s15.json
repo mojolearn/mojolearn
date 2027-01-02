@@ -46,7 +46,7 @@
              {"method": "mul", "values": [{"key": "input", "ref": "$v"}, {"key": "other", "ref": "$seen"}], "as": "$weighed"},
              {"method": "mean", "values": [{"key": "input", "ref": "$weighed"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-             {"method": "grad", "values": [{"key": "h", "ref": "$U"}], "digest": true, "expect": {"values": [2.0], "atol": 5e-5}},
-             {"method": "grad", "values": [{"key": "h", "ref": "$A"}], "digest": true, "expect": {"values": [4.0], "atol": 5e-5}},
-             {"method": "grad", "values": [{"key": "h", "ref": "$nu"}], "digest": true, "expect": {"values": [-8.0], "atol": 1e-4}}]}
+             {"method": "grad", "values": [{"key": "h", "ref": "$U"}], "digest": true, "expect": [{"name": "array", "values": [2.0], "atol": 5e-5}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$A"}], "digest": true, "expect": [{"name": "array", "values": [4.0], "atol": 5e-5}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$nu"}], "digest": true, "expect": [{"name": "array", "values": [-8.0], "atol": 1e-4}]}]}
  ]}
