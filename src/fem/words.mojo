@@ -10,7 +10,7 @@ with its own bits; a step widens a number exactly where it reads it (`f32w`) and
 
 A FLOAT64 CALL (WIDE, a compile-time word; lane S10b): the caller's numbers, the nodes' coordinates, a program's words and the answers are
 float64, two int32 words each, the lower half first, and "at" counts such pairs for every one of them (each place marked float32 below):
-`numw` and `putw` read and write either kind, so a step is written once. The gradients' steps are float32's.
+`numw` and `putw` read and write either kind, so a step is written once, the gradients' too (lane S10c).
 
 No state."""
 from std.memory import bitcast
@@ -208,8 +208,8 @@ comptime FE_TPB = 256
 def fe_has_numbers(step: Int) -> Bool:
     """Whether a step that a float64 call takes reads or writes the call's numbers (fem/cells.mojo: where it names WIDE)."""
     return (step == FE_CHECK_NUMBERS or step == FE_ORIENT or step == FE_GRID_POINTS or step == FE_CHILD or step == FE_NARROW
-            or step == FE_TABULATE or (step >= FE_NODE_VERTEX and step <= FE_NODE_INNER) or (step >= FE_QPOINTS and step <= FE_NEUMANN)
-            or (step >= FE_BC_MARK and step <= FE_BC_MATRIX))
+            or step == FE_TABULATE or (step >= FE_NODE_VERTEX and step <= FE_NODE_INNER) or (step >= FE_QPOINTS and step <= FE_PROGRAM_PLACE)
+            or step == FE_WIDE_SUM or (step >= FE_BC_MARK and step <= FE_BC_MATRIX))
 
 
 @always_inline

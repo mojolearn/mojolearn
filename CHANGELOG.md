@@ -43,7 +43,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`dtype='float64'`** is taken by the continuous solution too (`dense_output`, `OdeSolution`), by the solver classes `RK45`, `RK23`,
   `DOP853`, `Radau` and `BDF`, by 'dopri5' and 'dop853' of `integrate.ode` (`set_integrator(dtype='float64')`), by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`, and by
   `sde.sdeint` and `sde.brownian_interval`, which draw float64 normals then, and by the finite elements of `fem`: the mesh makers, `refine`,
-  `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector` and `dirichlet_bc`, and by `pde.heat`, `advection`, `wave` and
+  `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector`, `assemble_vjp` and `dirichlet_bc`, and by `pde.heat`, `advection`, `wave` and
   `shallow_water`, and by `dde.solve_dde`, with `reset` and `event_times` too. A float64 call has no gradient in a recording `Session`: `backward` says so.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 

@@ -1,8 +1,8 @@
 diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
 --- a/fem/fem_entry.mojo
 +++ b/fem/fem_entry.mojo
-@@ -1012,3 +1012,3 @@
-             handle = _assemble_vjp(a, q)
+@@ -1027,3 +1027,3 @@
+             handle = _assemble_operator(a, q)
 -        elif q[unsafe_offset=_Q_DTYPE] == STEPPER_FLOAT64:
 +        elif q[unsafe_offset=_Q_DTYPE] == -1:  # SABOTAGE s10b-fem-dtype-unread: every call is float32
              handle = _with_dtype[DType.uint64](operation, a, q)

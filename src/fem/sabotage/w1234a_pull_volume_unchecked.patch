@@ -1,10 +1,10 @@
 diff --git a/fem/forms.mojo b/fem/forms.mojo
 --- a/fem/forms.mojo
 +++ b/fem/forms.mojo
-@@ -541,5 +541,5 @@
-             det = fe_jacobian(i, u, c, row)
+@@ -561,5 +561,5 @@
+             det = fe_jacobian[WIDE](i, u, c, row)
              if not dgt(det, D64_ZERO):  # (as the form itself: no gradient of a cell of no or of negative volume)
 -                flat = True
 +                flat = False  # SABOTAGE (w1234a-pull-volume-unchecked)
          var w0 = dmul(u.load(row), det)
-         var p = f32w(i, pval + q) if with_program else D64_ONE
+         var p = numw[WIDE](i, pval + q) if with_program else D64_ONE

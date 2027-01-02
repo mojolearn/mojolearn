@@ -18,7 +18,7 @@ over all cells is added in runs of FE_RUN, the runs' sums again. So a matrix, a 
 host and on every GPU.
 
 THE WORD W of the call's numbers (lane S10b): float32, or a float64 as its 64 bits, two int32 words of the same arena
-(fem/words.mojo A FLOAT64 CALL; `numbers` makes room for either and answers a place among them). The way back and the operator's
+(fem/words.mojo A FLOAT64 CALL; `numbers` makes room for either and answers a place among them). The operator's
 factors are float32's.
 
 CARE: once per call. Host loops here are over the rounds of a fold, the arguments of a program and the element's small tables.
@@ -682,7 +682,7 @@ struct FemRunOf[W: DType](Movable):
         return found[2]
 
     def pull[FORM: Int](mut self, grad: Int) raises:
-        """The gradient at `grad` (float32: of the stored entries, after `places`, or of the vector's numbers) back to every
+        """The gradient at `grad` (numbers of the call: of the stored entries, after `places`, or of the vector's numbers) back to every
         cell's partial gradients, and through the program where there is one."""
         var cells = self.spec[FQ_CELLS_N]
         var nv = self.spec[FQ_NV]
@@ -698,7 +698,7 @@ struct FemRunOf[W: DType](Movable):
         self.set(FQ_LBAR, to_lambda)
         self.set(FQ_VBAR, to_velocity)
         if self.spec[FQ_PROGRAM] != 0:
-            var to_program = self.m.take_ints(cells * self.spec[FQ_PROWS])
+            var to_program = self.numbers(cells * self.spec[FQ_PROWS])
             self.set(FQ_PBAR, to_program)
         var work = 3 * self._work()
         self.step[FORM](cells, work)
@@ -710,12 +710,12 @@ struct FemRunOf[W: DType](Movable):
 
     def program_back(mut self, facets: Bool) raises -> FemPart:
         """What reached the program's values, back through it (after `pull`): to the vertices by its gradient in the place,
-        and the gradient in its other inputs' numbers, float32."""
+        and the gradient in its other inputs' numbers."""
         var cells = self.spec[FQ_CELLS_N]
         var rows = self.spec[FQ_PROWS]
         var d = self.spec[FQ_D]
-        var to_place = self.m.take_ints(cells * rows * d)
-        var to_args = self.m.take_ints(cells * rows * max(self.args_count, 1))
+        var to_place = self.numbers(cells * rows * d)
+        var to_args = self.numbers(cells * rows * max(self.args_count, 1))
         self.set(FQ_PGRAD, to_place)
         self._program[True](to_place, to_args)
         self.step[FE_PROGRAM_PLACE](cells, 4 * cells * rows * d * self.spec[FQ_NV],
@@ -748,7 +748,7 @@ struct FemRunOf[W: DType](Movable):
 
     def field_back(mut self, mode: Int, bar: Int, comps: Int) raises -> FemPart:
         """The cells' partial gradients in a coefficient (word at `bar`) as the gradient of what was given: one number a
-        component, a cell's, or a vertex's (the cells' parts added in their order), float32."""
+        component, a cell's, or a vertex's (the cells' parts added in their order)."""
         var cells = self.spec[FQ_CELLS_N]
         if mode == FM_NONE:
             return FemPart(self.m.take_ints(0), 0)
@@ -770,7 +770,7 @@ struct FemRunOf[W: DType](Movable):
         return self.narrow(self._dense(_At(count, rows, rows + count, bar), order), order)
 
     def points_back(mut self) raises -> FemPart:
-        """The cells' partial gradients in their vertices as the gradient in the mesh's points, float32."""
+        """The cells' partial gradients in their vertices as the gradient in the mesh's points."""
         return self._to_vertices(self.spec[FQ_XBAR], self.spec[FQ_D])
 
     # ---- a constrained system

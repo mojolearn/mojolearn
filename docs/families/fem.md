@@ -104,10 +104,10 @@ of its local unknowns; the sum is rounded to `dtype` once. So `identical` gives 
 matrix of one mesh and one element stores the same pattern, whatever the form (an entry for every two unknowns that share a
 cell, zeros kept), so K + dt M is the sum of two `data` arrays.
 
-**`dtype='float64'`** of the mesh makers, `refine`, `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector` and
+**`dtype='float64'`** of the mesh makers, `refine`, `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector`, `assemble_vjp` and
 `dirichlet_bc` reads the points, the coefficients, `args` and the numbers of `program` in float64, evaluates the program in float64 and
 answers float64. The default is float32, whose sums are float64 words too: what changes is the rounding of what is read and answered.
-The gradients and `assemble_operator`'s numbers are float32's; a recording `Session` says so where it is asked to differentiate a float64 call.
+`locate_dofs` reads a mesh in the dtype its points have. The numbers an operator of `assemble_operator` stores are float32, and a recording `Session` says so where it is asked to differentiate a float64 call.
 
 `fem.assemble_operator` answers the product G^T B G as a `LinearOperator`: G takes the unknowns to each cell's own (one 1 a
 row), B holds the cells' matrices side by side. No entry is sorted or added; the operator's products run on the device inside

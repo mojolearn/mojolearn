@@ -38,7 +38,7 @@ from fem.words import (
     FQ_CELLS, FQ_CHILD, FQ_D, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX, FQ_ERANK, FQ_EUNIQUE, FQ_FACES,
     FQ_FACETS, FQ_FCHILD, FQ_FCOUNT, FQ_FDOFS, FQ_FKEY, FQ_FORDER, FQ_FPREFIX, FQ_FRANK, FQ_FUNIQUE, FQ_FVERTS, FQ_INNER,
     FQ_NB, FQ_NCHILD, FQ_NE, FQ_NF, FQ_NFC, FQ_NFCHILD, FQ_NFD, FQ_NFV, FQ_NODETAB, FQ_NV, FQ_NX, FQ_NY, FQ_NZ, FQ_PER, FQ_PGRAD, FQ_POINTS,
-    FQ_SHAPE, FQ_TAG, FQ_TAG_ANY, FQ_TAGS, FQ_THITS, FQ_TKEY, FQ_TORDER, FQ_VERTS_N, FQ_XBAR, FQ_XQ, copyw, f32w, numw, putw, sp,
+    FQ_SHAPE, FQ_TAG, FQ_TAG_ANY, FQ_TAGS, FQ_THITS, FQ_TKEY, FQ_TORDER, FQ_VERTS_N, FQ_XBAR, FQ_XQ, copyw, numw, putw, sp,
 )
 
 #: the key of a facet that does not carry the tag asked for: after every key of a mesh
@@ -408,19 +408,19 @@ struct FemBody(StepBody):
         elif STEP == FE_ROBIN or STEP == FE_NEUMANN:
             fe_facets[STEP, WIDE](i, u, s, t)
         elif STEP == FE_MASS_PULL:
-            fe_volume_pull[FE_MASS](i, u, s, t)
+            fe_volume_pull[FE_MASS, WIDE](i, u, s, t)
         elif STEP == FE_STIFFNESS_PULL:
-            fe_volume_pull[FE_STIFFNESS](i, u, s, t)
+            fe_volume_pull[FE_STIFFNESS, WIDE](i, u, s, t)
         elif STEP == FE_ADVECTION_PULL:
-            fe_volume_pull[FE_ADVECTION](i, u, s, t)
+            fe_volume_pull[FE_ADVECTION, WIDE](i, u, s, t)
         elif STEP == FE_ELASTICITY_PULL:
-            fe_volume_pull[FE_ELASTICITY](i, u, s, t)
+            fe_volume_pull[FE_ELASTICITY, WIDE](i, u, s, t)
         elif STEP == FE_SOURCE_PULL:
-            fe_volume_pull[FE_SOURCE](i, u, s, t)
+            fe_volume_pull[FE_SOURCE, WIDE](i, u, s, t)
         elif STEP == FE_ROBIN_PULL:
-            fe_facets_pull[FE_ROBIN](i, u, s, t)
+            fe_facets_pull[FE_ROBIN, WIDE](i, u, s, t)
         elif STEP == FE_NEUMANN_PULL:
-            fe_facets_pull[FE_NEUMANN](i, u, s, t)
+            fe_facets_pull[FE_NEUMANN, WIDE](i, u, s, t)
         elif STEP == FE_PROGRAM_PLACE:
             var c = FemCell(i, s, t)
             var xbar = sp(i, s, FQ_XBAR) + t * c.nv * c.d
@@ -428,7 +428,7 @@ struct FemBody(StepBody):
                 var row = q.a1 + r * c.rw
                 for v in range(c.nv):
                     for k in range(c.d):
-                        var more = dmul(u.load(row + 1 + v), f32w(i, sp(i, s, FQ_PGRAD) + (t * q.a2 + r) * c.d + k))
+                        var more = dmul(u.load(row + 1 + v), numw[WIDE](i, sp(i, s, FQ_PGRAD) + (t * q.a2 + r) * c.d + k))
                         u.store(xbar + v * c.d + k, dadd(u.load(xbar + v * c.d + k), more))
         elif STEP == FE_EMIT_NODE:
             var nv = sp(i, s, FQ_NV)
@@ -504,7 +504,7 @@ struct FemBody(StepBody):
             for j in range(q.a3):
                 var total = D64_ZERO
                 for r in range(q.a2):
-                    total = dadd(total, f32w(i, q.a1 + (t * q.a2 + r) * q.a3 + j))
+                    total = dadd(total, numw[WIDE](i, q.a1 + (t * q.a2 + r) * q.a3 + j))
                 u.store(q.a4 + t * q.a3 + j, total)
         elif STEP == FE_MARK_USED:
             i.raise_to(q.a2 + Int(i.load(q.a1 + t)), Int32(1))

@@ -1820,7 +1820,8 @@ refused in words. What is left:
 3. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
 4. The spectral solvers of `pde` (`spectral_poisson`, `spectral_heat`, `spectral_burgers`): a float64 pass of the Fourier transform
    (`x_fft/device/fft_device.mojo`, `x_fft/host/fft_host.mojo` are float32).
-5. `fem.assemble_operator`, `assemble_vjp` and `locate_dofs` in float64: a sparse operator's stored numbers are float32.
+5. `fem.assemble_operator` in float64: a linear operator's stored numbers are float32 in every kind of it (`operators/words.mojo`,
+   `held.mojo`, `steps.mojo`), so the float64 is the operators' first.
 6. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")

@@ -234,23 +234,23 @@
       "name": "assemble_vjp",
       "doc": "The gradient of a number in what a form was assembled from, given its gradient in the stored values of assemble_matrix's matrix or in assemble_vector's vector: what a recording Session's backward calls for a recorded assembly. form and the other arguments are those of the assembly; grad holds one number a stored entry (a matrix form) or an unknown (a vector form). Returns the gradients in coefficient, lmbda, velocity, points and args, each of the shape of what was given; one 0 for what was not given. The cells are run backward on the device, a cell a thread, and the parts that meet in one vertex are added in the order of the cells. Raises ValueError where the assembly would. Example: with form='stiffness' on the two intervals of the points 0, 1, 2 and coefficient [1, 1] (a cell), the gradient 1 in entry (0, 0) alone gives the coefficient's gradient [1, 0] and the points' gradient [1, -1, 0].",
       "note": "fem/fem_entry.mojo `_assemble_vjp`; the cells' way back is fem/forms.mojo THE WAY BACK. Public because what is computed and useful is exposed (AGENTS.md), as sde.sdeint_vjp and dde.solve_dde_vjp are.",
-      "signature": ["form", "grad", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "velocity", "lmbda", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "device"],
+      "signature": ["form", "grad", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "velocity", "lmbda", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "dtype", "device"],
       "entry": {"operation": 12},
       "takes_estimator": true,
       "arrays": [
-        {"name": "grad", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: grad has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The gradient in the assembled numbers: (nnz,) for a matrix form, in the order of its data, or (N,) for a vector form."},
+        {"name": "grad", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.fem.{fn}: grad has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The gradient in the assembled numbers: (nnz,) for a matrix form, in the order of its data, or (N,) for a vector form."},
         "points", "cells", "dofmap", "coefficient", "velocity", "lmbda", "args", "facets", "facet_tags"
       ],
       "params": [
         {"name": "form", "type": "enum", "default": null, "required": true, "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4, "source": 5, "neumann": 6}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity', 'robin', 'source' and 'neumann'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The form that was assembled."},
-        "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "device"
+        "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "dtype", "device"
       ],
       "outputs": [
-        {"name": "coefficient", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in coefficient, of its shape; [0] where none was given."},
-        {"name": "lmbda", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in lmbda, likewise."},
-        {"name": "velocity", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in velocity, likewise."},
-        {"name": "points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the vertices' coordinates, of points' shape."},
-        {"name": "args", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in args, likewise."}
+        {"name": "coefficient", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in coefficient, of its shape; [0] where none was given."},
+        {"name": "lmbda", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in lmbda, likewise."},
+        {"name": "velocity", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in velocity, likewise."},
+        {"name": "points", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in the vertices' coordinates, of points' shape."},
+        {"name": "args", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient in args, likewise."}
       ],
       "conformance": {"refusal": {"param": "form", "kind": "str", "value": "curl", "text": "ValueError: mojolearn.fem: form 'curl' is not one of 'mass', 'stiffness', 'advection', 'elasticity', 'robin', 'source' and 'neumann'"}}
     },

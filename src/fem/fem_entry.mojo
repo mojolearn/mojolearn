@@ -17,8 +17,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     assemble_operator, whose RESULT then owns the operator's numbers), 165 dtype (0 None, 1 float32, 2 float64)
   floats: none read
 THE WORD W of a call's numbers (lane S10b; fem/run.mojo): float32, or float64 where dtype asks for it. The caller's arrays are float32 or
-float64 in either, turned once as they are taken. locate_dofs answers whole numbers; assemble_operator's words and the gradients
-are float32's.
+float64 in either, turned once as they are taken. locate_dofs answers whole numbers, from points in the dtype they came in;
+assemble_operator's words are float32's, the numbers an operator stores (operators/words.mojo).
 THE RESULT: a RESULT this entry mints. An array answered where the call was lent one on the device stays there.
 
 WHERE IT RUNS: every step on this library's column (fem/run.mojo), the caller's arrays read where they lie; the host reads
@@ -29,9 +29,9 @@ in one read. quadrature is a table of a few numbers made here.
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.d64_words import dw
 from core.device_lent import LentAnswers, lent_home_counted, on_device_array
-from core.device_write import on_device
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
-    FN_F32, FN_F64, FN_I32, FN_I64, FN_TEXT, FN_U32, FnArray, FnIntPtr, FnResult, field_text, fn_array, fn_lent,
+    FN_F64, FN_I32, FN_I64, FN_TEXT, FN_U32, FnArray, FnIntPtr, FnResult, field_text, fn_array, fn_lent,
 )
 from core.lent_sparse import HomeSparse
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
@@ -503,13 +503,14 @@ def _tagged[W: DType, //](mut r: FemRunOf[W], a: FnIntPtr, q: FnIntPtr, who: Str
     r.tagged(r.get(FQ_FACETS), r.get(FQ_FACETS_N), r.get(FQ_TAGS), tag, every)
 
 
-def _locate(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+def _locate[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """W: the word the caller's points came in, of which nothing but finiteness is read."""
     var who = String("locate_dofs")
     var degree = q[unsafe_offset=_Q_DEGREE]
     var bs = q[unsafe_offset=_Q_BS]
     if bs < 1 or bs > 8:
         raise _refused(who, "block_size is from 1 to 8, got " + String(bs))
-    var r = _open[DType.float32](a, q, who, degree, 1)
+    var r = _open[W](a, q, who, degree, 1)
     _space(r, a, q, who, degree)
     fem_sized(who, r.get(FQ_NODES_N) * bs)
     _tagged(r, a, q, who)
@@ -705,7 +706,7 @@ def _entries_of(mut r: FemRun, form: Int) raises -> _At:
     return r.entries[FE_ROBIN]()
 
 
-def _pull_of(mut r: FemRun, form: Int, grad: Int) raises:
+def _pull_of[W: DType, //](mut r: FemRunOf[W], form: Int, grad: Int) raises:
     if form == _F_MASS:
         r.pull[FE_MASS_PULL](grad)
     elif form == _F_STIFFNESS:
@@ -829,7 +830,7 @@ def _assemble_operator(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return fields.mint()
 
 
-def _bar(mut r: FemRun, mut fields: FnResult, mut answers: LentAnswers, which: Int, shape: List[Int], part: FemPart) raises:
+def _bar[W: DType, //](mut r: FemRunOf[W], mut fields: FnResult, mut answers: LentAnswers, which: Int, shape: List[Int], part: FemPart) raises:
     """A gradient the size of what was given; of what was not given, one zero.
 
     That zero is one word of host memory whatever the call was lent (lane w1278's doubt, settled by reading): it stands
@@ -839,28 +840,27 @@ def _bar(mut r: FemRun, mut fields: FnResult, mut answers: LentAnswers, which: I
     therefore the same with it as without: nothing to place on the device, and no launch made to write a word nobody
     reads."""
     if part.count > 0:
-        _put(r, fields, answers, which, shape, part, MEMBER_F32)
+        _put(r, fields, answers, which, shape, part, stepper_dtype[W]())
         return
-    fn_lent[DType.float32](fields.alloc(which, [1]), 1)[0] = Float32(0)
+    fn_lent[W](fields.alloc(which, [1]), 1)[0] = Scalar[W](0)  # (0 in either word)
 
 
-def _assemble_vjp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+def _assemble_vjp[W: DType](a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """The gradient of a matrix's stored values or of a vector, back to what the form was assembled from."""
     var who = String("assemble_vjp")
     var form = q[unsafe_offset=_Q_FORM]
     if form < _F_MASS or form > _F_NEUMANN:
         raise _refused(who, "form is one of assemble_matrix's or of assemble_vector's")
-    var r = _form_run[DType.float32](a, q, who)
+    var r = _form_run[W](a, q, who)
     var over_facets = form == _F_ROBIN or form == _F_NEUMANN
     var order = r.get(FQ_NODES_N) * r.get(FQ_BS)
     var matrix = form <= _F_ROBIN
     var wanted = r.places() if matrix else order
     var grad = _arr(a, q, _A_GRAD)
-    var grad_there = on_device_array(grad)
     if not grad.given() or grad.count() != wanted:
         raise _refused(who, "grad holds one number for each of the " + String(wanted) + (" stored entries of the matrix"
                        if matrix else " numbers of the vector") + ", not " + String(grad.count()))
-    var grad_at = r.take(grad.address, wanted, grad_there)
+    var grad_at = r.taken(grad)
     r.step[FE_CHECK_NUMBERS](wanted, wanted, grad_at)
     _pull_of(r, form, grad_at)
     if over_facets:
@@ -874,7 +874,7 @@ def _assemble_vjp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var points_bar = r.points_back()
     _checked(r, who)
     var names: List[String] = [String("coefficient"), String("lmbda"), String("velocity"), String("points"), String("args")]
-    var dtypes: List[Int] = [FN_F32, FN_F32, FN_F32, FN_F32, FN_F32]
+    var dtypes = List[Int](length=5, fill=stepper_dtype[W]())
     var fields = FnResult(names^, dtypes^)
     var answers = LentAnswers(r.lent)
     var slots: List[Int] = [_A_COEF, _A_LAM, _A_VEL, _A_POINTS, _A_ARGS]
@@ -999,6 +999,8 @@ def _with_dtype[W: DType](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> In
         return _assemble_matrix[W](a, q)
     if operation == FEM_ASSEMBLE_VECTOR:
         return _assemble_vector[W](a, q)
+    if operation == FEM_ASSEMBLE_VJP:
+        return _assemble_vjp[W](a, q)
     return _dirichlet[W](a, q)
 
 
@@ -1014,13 +1016,15 @@ def fem_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         var q = FnIntPtr(unsafe_from_address=pp)
         var handle: Int
         if operation == FEM_LOCATE_DOFS:
-            handle = _locate(a, q)
+            # (its answer is whole numbers: the points are read as they came, a float64 mesh's not narrowed)
+            if (_arr(a, q, _A_POINTS).dtype & ~DEVICE_ARRAY_BIT) == MEMBER_F64:
+                handle = _locate[DType.uint64](a, q)
+            else:
+                handle = _locate[DType.float32](a, q)
         elif operation == FEM_QUADRATURE:
             handle = _quadrature(q)
         elif operation == FEM_ASSEMBLE_OPERATOR:
             handle = _assemble_operator(a, q)
-        elif operation == FEM_ASSEMBLE_VJP:
-            handle = _assemble_vjp(a, q)
         elif q[unsafe_offset=_Q_DTYPE] == STEPPER_FLOAT64:
             handle = _with_dtype[DType.uint64](operation, a, q)
         else:
