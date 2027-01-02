@@ -64,14 +64,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`pde.reaction_diffusion`**: several species that react by a saved program, diffuse at their own rates and are carried by a velocity; without a
   reaction, the advection-diffusion equation.
 - **`pde.navier_stokes_walls`**: the same equations in a box with (moving) walls or in a channel, by Chorin's projection method on a staggered grid, with the
-  pressure solved outright and differentiable too.
+  pressure solved outright; differentiable in the start, the viscosity, the forcing and the walls' velocities.
 - **`pde.finite_volume`**: the compressible Euler equations in one, two or three dimensions and the shallow-water equations over a bed and on a turning earth,
   with Rusanov, HLL and HLLC fluxes, minmod, van Leer, superbee and WENO reconstructions and strong stability preserving steps; differentiable in the
-  state at the start, the bed and a forcing.
+  state at the start, the bed, a forcing, `gamma`, `gravity` and `coriolis`.
 - **`pde.lattice_boltzmann`**: the lattice Boltzmann method on nine velocities with walls and a force, differentiable in the start, the viscosity, the
   force and the density.
 - **`pde.darcy`**: the pressure of a flow through a medium whose permeability varies, in one, two or three dimensions, a batch of media in one call; its
-  iterations depend on the contrast of the permeability and not on the grid. Differentiable in the permeability and the source.
+  iterations depend on the contrast of the permeability and not on the grid, and a warning says where they ended above `tol`. Differentiable in the permeability and
+  the source.
 - The time-stepped ones take their diffusion exactly (`method='ETDRK4'`) or implicitly (`'ARK324L2SA'`), and carry the exact gradients of their steps in the fields at
   the start, the viscosity or the diffusivities, the forcing, `args` and the velocity, in a recording Session or by their `_vjp` functions.
 

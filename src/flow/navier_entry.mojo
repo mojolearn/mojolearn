@@ -116,6 +116,7 @@ struct FlowRun[DEVICE: Bool](Movable):
     """A call's steps, with the forcing and the numbers on the column."""
 
     var steps: ModeSteps[Incompressible[Self.DEVICE]]
+    var start: Int  # the field given, where the column reads it
     var y: Int  # the state, and a second one the steps go between
     var other: Int
 
@@ -141,8 +142,8 @@ struct FlowRun[DEVICE: Bool](Movable):
             else:
                 right.program.append(PointProgram[Self.DEVICE, READS_PLACE](col, call.plan.copy(), call.grid, call.length, members, call.parts, args,
                                                                             call.nargs, call.force_by == 2, pulls, pulls))
-        var given = lent_words(col, call.field)
-        right.stated(col, given, call.members, self.y)
+        self.start = lent_words(col, call.field)
+        right.stated(col, self.start, call.members, self.y)
         var rate = lent_words(col, call.rate)
         self.steps = ModeSteps[Incompressible[Self.DEVICE]](col, right^, call.grid, call.members, call.axes, rate, call.rate.count, call.by_member(),
                                                             0, call.method, call.dt, pulls, slopes)
@@ -236,8 +237,7 @@ def navier_stokes_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axe
         if by_enstrophy.address != 0:
             var given = lent_words(col, by_enstrophy)
             col.cells[InvariantsBack[True]](m * axes * n, 12, g, StiffWords(a=lam, b=last, c=given))
-        var start = lent_words(col, call.field)
-        run.steps.right.stated(col, start, m, run.y)
+        run.steps.right.stated(col, run.start, m, run.y)
     marched_back(run.steps, col, call.steps, every, run.y, run.other, lam)
     var field_words = answer_words(col, field_at, call.field.count, there)
     run.steps.right.stated_back(col, lam, m, field_words)

@@ -14,8 +14,8 @@ steps taken, no second equation.
 The steps are walked by flow/march.mojo. A step's stages are made again beside its transpose, which reads them: two evaluations of N and one of its
 transpose a stage.
 
-CARE, a step: its four evaluations of N and four combinations; backward three more combinations and the transposes. No wait, no read-back, no
-allocation; the times go as launch arguments. State: none."""
+CARE, a step: its four evaluations of N and four combinations; backward three more combinations and the transposes. No read-back, and no wait or
+allocation but those of the Fourier passes (flow/transform.mojo WHAT A PASS LEAVES BEHIND); the times go as launch arguments. State: none."""
 from core.pinned_scalar import pk_a, pk_fma, pk_m
 from flow.march import MarchStep, copied
 from flow.mode_table import MODE_ARK, MODE_ETDRK4, MODE_ROWS, MODE_STAGES, ModeTable, mode_row, mode_time
@@ -285,5 +285,5 @@ struct ModeSteps[R: FlowRight & Movable & Deinitable](MarchStep, Movable):
 
     def rate_gradient(mut self, mut col: StiffColumn[Self.R.ON_DEVICE], into: Int) raises:
         """The gradient in every rate, after the steps backward."""
-        rates_summed(col, self.gained, self.members, self.parts, self.grid.points, self.apart.i1 != 0, self.apart.i2 != 0,
-                     Float32(1.0 / Float64(self.grid.points)), into)
+        var scale = Float32(1.0 / Float64(self.grid.points))
+        rates_summed(col, self.gained, self.members, self.parts, self.grid.points, self.apart.i1 != 0, self.apart.i2 != 0, scale, into)

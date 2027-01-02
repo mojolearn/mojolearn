@@ -7060,6 +7060,7 @@ pde.navier_stokes_walls	->pressure	rule	velocity0[:-call.grid_axes - 1] + veloci
 pde.navier_stokes_walls_vjp	grad_velocity	must	grad_velocity == velocity0	flow/walls.mojo	the shape of velocity0
 pde.navier_stokes_walls_vjp	grad_pressure	must	grad_pressure == velocity0[:-call.grid_axes - 1] + velocity0[-call.grid_axes:]	flow/walls.mojo	the shape of the pressure answered
 pde.navier_stokes_walls_vjp	->grad_velocity0	shape_of	velocity0	flow/walls.mojo	answers.place("grad_velocity0", call.field.shape)
+pde.navier_stokes_walls_vjp	->grad_wall_velocity	shape_of	wall_velocity	flow/walls.mojo	answers.place("grad_wall_velocity", call.walls.shape)
 pde.reaction_diffusion*	u0	must	len(u0) >= call.grid_axes + 1	flow/reaction.mojo	the species' axis before the
 pde.reaction_diffusion*	diffusivity	must	len(diffusivity) <= 1	flow/reaction.mojo	one number, or a number a species
 pde.reaction_diffusion*	velocity	shape	[=grid_axes]	flow/reaction.mojo	a number an axis of the grid, x first
@@ -7097,8 +7098,9 @@ pde.finite_volume*	bathymetry	must	bathymetry == state0[-call.grid_axes:] or bat
 pde.finite_volume*	forcing	must	forcing == state0 or forcing == state0[-call.grid_axes - 1:]	flow/volume_entry.mojo	the shape of one member's state0, or of all of them
 pde.finite_volume*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
 pde.finite_volume*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
-pde.finite_volume*	gamma	exclusive_minimum	1	flow/volume_entry.mojo	: gamma must be above 1, got
-pde.finite_volume*	gravity	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
+pde.finite_volume*	gamma	must	gamma == state0[:-call.grid_axes - 1] or gamma == [] or gamma == [1]	flow/request.mojo	one number, or the axes of the batch
+pde.finite_volume*	gravity	must	gravity == state0[:-call.grid_axes - 1] or gravity == [] or gravity == [1]	flow/request.mojo	one number, or the axes of the batch
+pde.finite_volume*	coriolis	must	coriolis == state0[:-call.grid_axes - 1] or coriolis == [] or coriolis == [1]	flow/request.mojo	one number, or the axes of the batch
 pde.finite_volume*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
 pde.finite_volume*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
 pde.finite_volume	->state	shape_of	state0	flow/volume_entry.mojo	answers.place("state", call.field.shape)
@@ -7107,6 +7109,9 @@ pde.finite_volume_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_
 pde.finite_volume_vjp	->grad_state0	shape_of	state0	flow/volume_entry.mojo	answers.place("grad_state0", call.field.shape)
 pde.finite_volume_vjp	->grad_bathymetry	shape_of	bathymetry	flow/volume_entry.mojo	answers.place("grad_bathymetry", call.bed.shape)
 pde.finite_volume_vjp	->grad_forcing	shape_of	forcing	flow/volume_entry.mojo	answers.place("grad_forcing", call.force.shape)
+pde.finite_volume_vjp	->grad_gamma	shape_of	gamma	flow/volume_entry.mojo	answers.place(String("grad_gamma") if gas
+pde.finite_volume_vjp	->grad_gravity	shape_of	gravity	flow/volume_entry.mojo	else String("grad_gravity"), call.number.shape)
+pde.finite_volume_vjp	->grad_coriolis	shape_of	coriolis	flow/volume_entry.mojo	answers.place("grad_coriolis", call.turn.shape)
 pde.darcy*	permeability	must	len(permeability) >= call.grid_axes	flow/darcy.mojo	the grid's axes, and a batch's before them
 pde.darcy*	source	must	permeability[-len(source):] == source	flow/darcy.mojo	the grid's shape, or permeability's
 pde.darcy*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got

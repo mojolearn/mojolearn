@@ -11,8 +11,10 @@ depend on the others.
 THE MODES KEPT, 3 |m| < n on every axis: the two-thirds rule (S. A. Orszag, J. Atmos. Sci. 28 (1971) 1074) with the strict bound, by which the
 product of two kept modes never returns as another kept one, and the mode n / 2 of an even n, which has no partner, is never kept.
 
-WHAT A PASS LEAVES BEHIND: the device passes hand back their work buffers, which the launches still read: held here until their words reach
-HELD_WORDS, then waited for and freed. CARE: a pass an axis, each over all fields; an axis of one point has none. State: none."""
+WHAT A PASS LEAVES BEHIND: a device pass rents two work buffers of its own and looks its tables up, as it does for every caller (x_fft/device/fft_device.mojo
+`fft_device_pass`), and hands back the buffers, which the launches still read: held here until their words reach HELD_WORDS, then waited for and freed.
+So a step has that one wait every some passes, and none that reads a number. CARE: a pass an axis, each over all fields; an axis of one point has none.
+State: none."""
 from max.gpu.host import DeviceBuffer
 from core.pinned_scalar import pk_a, pk_m, pk_s
 from pde.pde_body import pde_coord, pde_extent, pde_freq, pde_pick

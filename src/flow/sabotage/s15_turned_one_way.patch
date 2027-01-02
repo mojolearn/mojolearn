@@ -1,8 +1,8 @@
 diff --git a/flow/volumes.mojo b/flow/volumes.mojo
 --- a/flow/volumes.mojo
 +++ b/flow/volumes.mojo
-@@ -406,3 +406,3 @@
+@@ -518,3 +518,3 @@
              if k == 1:
--                rate = pk_fma(g.s3, c[unsafe_offset=u + g.n], rate)
+-                rate = pk_fma(turn, c[unsafe_offset=u + g.n], rate)
 +                rate = pk_a(rate, Float32(0))  # SABOTAGE s15-turned-one-way
              elif k == 2:

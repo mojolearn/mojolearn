@@ -7,7 +7,8 @@ transpose is.
 WHAT A BACKWARD KEEPS: every k-th state (autograd/solver_node.mojo `SolverStates`, the rule of pde's finite differences), and those of one segment
 at a time; the states between are made again. The gradient does not depend on k: the same steps from the same words make the same words.
 
-CARE: nothing here waits, reads back or allocates inside the steps. State: none."""
+CARE: nothing here waits, reads back or allocates inside the steps (a scheme's own Fourier passes do: flow/transform.mojo). The step has the length that the caller
+says, so no step is decided on the host and no speed comes home. State: none."""
 from autograd.solver_node import SOLVER_DEFAULT_ROOT, SolverStates, solver_keep
 from flow.transform import Laid
 from stiff.column import StiffArgs, StiffColumn, StiffWords

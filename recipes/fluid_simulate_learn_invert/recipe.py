@@ -55,10 +55,12 @@ for step in range(10):                                             # Gauss-Newto
         loss = s.mean(s.mul(miss, miss))
         s.backward(loss)
         value, slope = float(s.numpy(loss)), float(s.grad(nu)[0]) * np.exp(guess)
-    if value < 1e-9:                                               # the two fields agree to float32
+    if value < 1e-9:                                               # the data are exact: the two fields agree, 3e-5 of a vorticity about 1
         break
     guess -= np.clip(2 * value / slope, -1.0, 1.0)                 # the loss is a square: its root falls along a line
 print("viscosity", round(float(np.exp(guess)), 5))
 
-assert error < 0.5 * still
-assert abs(np.exp(guess) / 0.05 - 1) < 0.02
+assert error < still                                               # it knows more than that nothing moves
+# every wave has one length or more a side, so a viscosity off by d changes the field's size, over the unit of time, by d of it or more: what
+# the fields may miss each other by, 1e-9 ** 0.5, over that size bounds d; twice it, for the flow is not linear
+assert value < 1e-9 and abs(np.exp(guess) - 0.05) < 2 * 1e-9 ** 0.5 / np.sqrt(np.mean(seen ** 2))

@@ -73,7 +73,8 @@ and `args`, which answers a stress whose divergence is added. It can be a formul
 recording Session.
 
 `pde.reaction_diffusion` follows several species, `(species, ny, nx)`, that diffuse, react by a saved program of their values at a point and
-are carried by a `velocity`. In all three the diffusion sets no bound on `dt`: `method="ETDRK4"` takes it exactly, `"ARK324L2SA"`
+are carried by a `velocity`. A reaction network is such a program: `reaction=optimize.UserObjective(kinetics.ReactionNetwork(...).to_program())`, its
+rates in `args`. In all three the diffusion sets no bound on `dt`: `method="ETDRK4"` takes it exactly, `"ARK324L2SA"`
 implicitly.
 
 ## An equation of your own
