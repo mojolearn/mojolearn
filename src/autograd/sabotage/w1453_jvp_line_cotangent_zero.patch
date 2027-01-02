@@ -1,0 +1,12 @@
+diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
+--- a/autograd/program_derive.mojo
++++ b/autograd/program_derive.mojo
+@@ -1073,7 +1073,7 @@
+         valued_operands.append(_constant(q, m, Float32(0.0)))
+         for j in range(a):  # small-loop(the asked inputs' tangents)
+             valued_operands.append(n + j)
+-        valued_operands.append(_constant(q, m + 1, Float32(1.0)))
++        valued_operands.append(_constant(q, m + 1, Float32(0.0)))  # SABOTAGE (w1453-jvp-line-cotangent-zero)
+         var w = pull_words(valued_inner, held.n_in, 0, m + 1)
+         var line = program_put(q, OPS_PROGRAM_PULL, valued_operands, w[0], w[1])
+         var no_floats = List[Float32]()

@@ -1,0 +1,14 @@
+diff --git a/autograd/number_fold.mojo b/autograd/number_fold.mojo
+--- a/autograd/number_fold.mojo
++++ b/autograd/number_fold.mojo
+@@ -69,8 +69,8 @@
+     if a != a or b != b or an != an or bn != bn:
+         return False
+     if code == _ADD:
+-        word = a + b
+-        number = an + bn
++        word = a - b  # SABOTAGE (w1453-number-fold-subtracts)
++        number = an - bn  # SABOTAGE (w1453-number-fold-subtracts)
+     elif code == _SUB:
+         word = a - b
+         number = an - bn

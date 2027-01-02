@@ -49,6 +49,11 @@ comptime OP_WIDE_ABS = 7822
 comptime OP_WIDE_SIGN = 7823
 comptime OP_WIDE_FLOOR = 7824
 comptime OP_WIDE_WHERE = 7825
+# lane w1453 (2027-01-02; ~/mojolearn-evidence/w1453/design.md section 2): THE ACCUMULATION OF TWO ADJOINTS THAT ARE WIDE
+# VALUES. p1[t] += p0[t] as float64 numbers, the argument places of the tape's float32 accumulation (autograd/ops.mojo
+# `op_ag_accumulate`: p0 the contribution, p1 the gradient), one thread a NUMBER. The tape launches it where a node marked
+# wide takes a second contribution (autograd/tape.mojo `_accumulate_wide`); nothing else does.
+comptime OP_WIDE_ACCUMULATE = 7826
 
 comptime _LOW_WORD = 4294967296  # 2^32
 comptime _SIGN_WORD = 2147483648  # 2^31
@@ -183,6 +188,9 @@ def apply_wide[OP: Int](t: Int, a: Args):
         if deq(wide_ld(a.p0, wide_at(t, a, a.i0, 0)), D64_ZERO):
             chosen = wide_third(t, a)
         wide_st(a.p5, t, chosen)
+    elif OP == OP_WIDE_ACCUMULATE:
+        # (its own number read, then written, by this thread alone: the gradient first, as the float32 form adds)
+        wide_st(a.p1, t, dadd(wide_ld(a.p1, t), wide_ld(a.p0, t)))
     elif OP >= OP_WIDE_EXP and OP <= OP_WIDE_FLOOR:
         var x = wide_ld(a.p0, t)  # (one operand: as many numbers as the answer)
         comptime if OP == OP_WIDE_EXP:

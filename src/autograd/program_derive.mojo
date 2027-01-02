@@ -85,7 +85,7 @@ from autograd.program_pull import OPS_PROGRAM_PULL, PULL_UNITS_BASE, pull_lifted
 from autograd.program_random import program_node_random
 from autograd.program_vmap import program_copy_node
 # lane w1439: what the front says of a called function (a draw, the process's state), asked once a call of a transform
-from autograd.program_vmap import _FUNCTION_PROCESS_STATE
+from autograd.program_vmap import _FUNCTION_PROCESS_STATE, _FUNCTION_UNSEEDED_FIXED
 from autograd.program_calls import signature_takes_seed, _flags_of, _text_at
 from core.verify_c import verify_c_function_find, verify_c_function_signature
 from core.native_json_value import JsonDoc, JSON_NULL, json_kind, json_member, json_parse
@@ -227,9 +227,11 @@ struct _Reading(Movable):
     var answer: Int
     var word_at: Int
     var float_at: Int
+    var exact_at: Int
     var what: String
 
     def __init__(out self, inputs: Int, var what: String):
+        self.exact_at = 0
         self.b = _Adjoint(inputs)
         # audit w1333: the derived program is replayed by a Session: the pass's rules have the session's own convention
         # at a kink, and a side of a kink is a constant of the graph (usermodel/lower.mojo `_Adjoint.wide`)
@@ -261,8 +263,14 @@ struct _Reading(Movable):
             var nf = Int(self.b.words[at])
             at += 1
             var first = self.b.floats[self.float_at] if nf > 0 else Float32(0.0)
+            var node = _AdjNode(code, refs^, ints^, first)
+            # lane w1453: the number the pass kept beside that word (`_Adjoint.exact`: by float word, ascending)
+            while self.exact_at < len(self.b.exact.at) and self.b.exact.at[self.exact_at] < self.float_at:  # small-loop(the pass's numbers)
+                self.exact_at += 1
+            if nf > 0 and self.exact_at < len(self.b.exact.at) and self.b.exact.at[self.exact_at] == self.float_at:
+                node.w = self.b.exact.value[self.exact_at]
             self.float_at += nf
-            self.own.append(_AdjNode(code, refs^, ints^, first))
+            self.own.append(node^)
         self.word_at = at
 
     def idle_but(mut self, active: List[Int]):
@@ -305,6 +313,7 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
             raise Error("ValueError: " + what + ": the program carries a state tensor (parameter " + String(j)
                         + "), which a step writes in place; such a program has no derivative as a program")
         r.b.pshapes.append(_matrix_of(p.param_shapes[j], what, "parameter " + String(j)))
+    var kept = 0
     for k in range(p.n_nodes()):  # driver-loop: over the program's nodes, once a transform
         var code = p.code[k]
         if code == _FUNCTION or code == _FUNCTION_OUTPUT:
@@ -334,6 +343,14 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
         var nf = p.f_at[k + 1] - p.f_at[k]
         var taken = _AdjNode(code, refs^, ints^, p.fs[p.f_at[k]] if nf > 0 else Float32(0.0),
                              p.fs[p.f_at[k] + 1] if nf > 1 else Float32(0.0))
+        # lane w1453: the numbers its two words were rounded from, where p keeps them (by float word, ascending)
+        while kept < len(p.literals.at) and p.literals.at[kept] < p.f_at[k]:  # small-loop(the program's kept numbers)
+            kept += 1
+        if nf > 0 and kept < len(p.literals.at) and p.literals.at[kept] == p.f_at[k]:
+            taken.w = p.literals.value[kept]
+            kept += 1
+        if nf > 1 and kept < len(p.literals.at) and p.literals.at[kept] == p.f_at[k] + 1:
+            taken.w1 = p.literals.value[kept]
         var shape = UmShape(1, 1, 1)
         if no_axis:
             if r.b.shape(taken.refs[0]).count() != 1:
@@ -433,6 +450,11 @@ def _written(p: OpsProgram, r: _Reading, in_shapes: List[ShapeN], outs: List[Int
         raise Error("RuntimeError: " + r.what + ": the derived program's float words do not add up (a defect of the "
                     + "transform, not of the program)")
     q.literals = p.literals.copy()
+    # lane w1453: and the numbers the pass itself wrote that float32 rounded (a node's own number handed into its
+    # derivative, 1 / sqrt 2, 1 / K: usermodel/lower.mojo `_Adjoint.exact`), behind p's float words as their words are
+    for j in range(len(r.b.exact.at)):  # small-loop(the pass's numbers)
+        q.literals.at.append(own_floats + r.b.exact.at[j])
+        q.literals.value.append(r.b.exact.value[j])
     for j in range(len(outs)):  # small-loop(the derived program's outputs)
         q.outs.append(outs[j])
     q.out_shapes = out_shapes.copy()
@@ -546,10 +568,13 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
       the function reads or writes the process's state    mojolearn_function_describe's flag (the schema's "process_state")
       an unseeded draw                                    the function takes a seed or a generator (a parameter of its
                                                           signature whose name holds seed / random / rng / generator) and
-                                                          THE CALL'S OWN WORDS leave it out or give None: what a None
-                                                          seed means is the function's (a fixed number for most, a new one
-                                                          a call for a splitter, the stream that moves between calls), and
-                                                          no word of the call says which
+                                                          THE CALL'S OWN WORDS leave it out or give None, AND the
+                                                          function's row does not say that a seed left out is a fixed
+                                                          number (describe's MOJOLEARN_FUNCTION_UNSEEDED_FIXED, lane
+                                                          w1453: the generator writes it from the seeds' defaults and
+                                                          "none" codes, or the row states it). Without that word the
+                                                          draw may be a new one a call (a splitter) or the stream that
+                                                          moves between calls (generator=None)
     A seed given as a number, a list of numbers or a tensor of the program is stated. A generator OBJECT that a call
     advances reaches a call as a state ("@state"), which is the marks' to refuse (`_state_marks`), never this function's.
     A signature that names a draw in no parameter (an answer's name, the function's own) states nothing a call could
@@ -572,8 +597,13 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
     except:
         return String("")
     try:
-        if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
+        var flags = _flags_of(function)  # (read once)
+        if (flags & _FUNCTION_PROCESS_STATE) != 0:
             return String("reads or writes the process's state")
+        if (flags & _FUNCTION_UNSEEDED_FIXED) != 0:
+            # lane w1453 (audit w1445, F1): the schema says what a seed left out means here, a fixed number (a default,
+            # a "none" code, or a body that asks core/seed_none.mojo with a fixed group): every replay draws the same
+            return String("")
         var text = verify_c_function_signature(function)
         if not signature_takes_seed(text):
             return String("")
@@ -892,10 +922,16 @@ def _pulls_with_value(
     return made^
 
 
-def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN]) -> OpsProgram:
+def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN],
+                      valued: Bool = False) -> OpsProgram:
     """The program of (held's inputs, u of `out_shape`, one tensor w_a of `with_shapes[a]` an asked input) that answers
     ONE number, the sum over the asked inputs of sum(PULL[held, asked_a](inputs, u) * w_a): the contraction both
-    second passes differentiate (`_contracted` above, in pulls). The terms are added in the asked inputs' order."""
+    second passes differentiate (`_contracted` above, in pulls). The terms are added in the asked inputs' order.
+    `valued` (lane w1453; lane w1439's K1b; the caller has asked `_valued`): the program answers ONE LINE, the words of
+    held's VALUE and then that number: its pulls are the one pull that answers the value too (`_pulls_with_value`), so
+    the replay that pull makes is the value's forward, and a pull of this program that answers ITS value
+    (`_jvp_by_pull`) hands held's value on without running held again. The value's words are a function of held's
+    inputs alone: they do not move with u or with a w_a."""
     var m = held.n_in
     var q = OpsProgram()
     q.n_in = m + 1 + len(asked)
@@ -913,7 +949,15 @@ def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, wit
     var no_floats = List[Float32]()
     var every: List[Int] = [-1]
     var total = -1
-    var pulls = _pulls(q, held, asked, operands, m)  # (lane w1418, T2: one pull where several inputs are asked)
+    var pulls = List[Int]()
+    var value = -1
+    if valued:
+        var both_parts = _pulls_with_value(q, held, asked, operands, m)
+        value = both_parts[0]
+        for j in range(len(asked)):  # small-loop(the asked inputs)
+            pulls.append(both_parts[j + 1])
+    else:
+        pulls = _pulls(q, held, asked, operands, m)  # (lane w1418, T2: one pull where several inputs are asked)
     for j in range(len(asked)):  # small-loop(the asked inputs)
         var pulled = pulls[j]
         var pair: List[Int] = [pulled, m + 1 + j]
@@ -925,6 +969,21 @@ def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, wit
         else:
             var both: List[Int] = [total, summed]
             total = program_put(q, _ADD, both, none, no_floats)
+    if valued:
+        # the line [held's value | the contraction]: two reshapes and one concatenation
+        var words = held.out_shapes[0].count()
+        var flat_value: List[Int] = [0, words]
+        var value_operand: List[Int] = [value]
+        var value_line = program_put(q, _RESHAPE_N, value_operand, flat_value, no_floats)
+        var flat_total: List[Int] = [0, 1]
+        var total_operand: List[Int] = [total]
+        var total_line = program_put(q, _RESHAPE_N, total_operand, flat_total, no_floats)
+        var parts: List[Int] = [value_line, total_line]
+        var along: List[Int] = [0]
+        var line_dims: List[Int] = [words + 1]
+        q.outs.append(program_put(q, _CONCAT, parts, along, no_floats))
+        q.out_shapes.append(ShapeN.of(line_dims))
+        return q^
     q.outs.append(total)
     q.out_shapes.append(ShapeN.matrix(1, 1))
     return q^
@@ -989,7 +1048,6 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
     var tangents = List[ShapeN]()
     for j in range(len(asked)):  # small-loop(the asked inputs)
         tangents.append(p.in_shapes[asked[j]])
-    var inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents)
     var n = p.n_in
     var a = len(asked)
     var q = program_like(p)
@@ -999,6 +1057,41 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
     for j in range(a):  # small-loop(the asked inputs)
         q.in_shapes.append(p.in_shapes[asked[j]])
         q.in_kinds.append(PROGRAM_IN_FLOAT)
+    if with_value and _valued(held, asked):
+        # lane w1453 (lane w1439's K1b): THE VALUE AND THE PRODUCT BY ONE FORWARD OF p. The inner program answers the
+        # line L = [p's value, m words | c], c = sum_a <PULL_a(inputs, u), w_a> = <u, sum_a J_a w_a> (`_contracted_pulls`
+        # with `valued`), and the outer pull, in u, is the form that answers ITS value: [L | dL'ones/du]. BY HAND: the
+        # value's words are held's output, a function of held's inputs alone, so d(value)/du = 0, and dc/du = sum_a J_a w_a
+        # whatever u is (c is linear in u): with a cotangent of ONES on L the gradient in u is 0 + 1 * sum_a J_a w_a, the
+        # product. A cotangent of ones is one constant node (zeros on the value's words would need two and a
+        # concatenation, and multiply the same zero derivative). The replay the inner pull makes is the value's one
+        # forward, where `_own_value` ran p's nodes once more. The recorded pull walks the values on the way to u alone
+        # (autograd/ops_api.mojo `_pull_run`: `asked_flags`), so nothing is pulled through the value's own graph.
+        var m = p.out_shapes[0].count()
+        var valued_inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents, True)
+        var valued_operands = _pull_operands(p)
+        valued_operands.append(_constant(q, m, Float32(0.0)))
+        for j in range(a):  # small-loop(the asked inputs' tangents)
+            valued_operands.append(n + j)
+        valued_operands.append(_constant(q, m + 1, Float32(1.0)))
+        var w = pull_words(valued_inner, held.n_in, 0, m + 1)
+        var line = program_put(q, OPS_PROGRAM_PULL, valued_operands, w[0], w[1])
+        var no_floats = List[Float32]()
+        var laid: List[Int] = [0]
+        for e in range(p.out_shapes[0].ndim):  # small-loop(a shape's axes)
+            laid.append(p.out_shapes[0].d[e])
+        var whole: List[Int] = [line]
+        # the line's three parts: p's value (m words), the contraction (one word, read by nobody), the product (m words)
+        var first_words: List[Int] = [0, 0, 0, m, 1, m]
+        var value_piece: List[Int] = [program_put(q, _NARROW, whole, first_words, no_floats)]
+        q.outs.append(program_put(q, _RESHAPE_N, value_piece, laid, no_floats))
+        q.out_shapes.append(p.out_shapes[0])
+        var last_words: List[Int] = [0, 2, 0, m, 1, m]
+        var product_piece: List[Int] = [program_put(q, _NARROW, whole, last_words, no_floats)]
+        q.outs.append(program_put(q, _RESHAPE_N, product_piece, laid, no_floats))
+        q.out_shapes.append(p.out_shapes[0])
+        return q^
+    var inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents)
     if with_value:
         q.outs.append(_own_value(p, q, a))
         q.out_shapes.append(p.out_shapes[0])

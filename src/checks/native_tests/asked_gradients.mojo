@@ -25,9 +25,10 @@ The check holds in the default build (the gradients of the asked tensors alone) 
 from autograd.asked_gradients import ASKED_GRADIENTS_ONLY
 from autograd.function_rules_build import rule_input, rule_node, rule_output
 from autograd.ops_api import OpsSession
-from autograd.program import OpsProgram
+from autograd.program import OpsProgram, PROGRAM_PARAM_STATE
 from autograd.rankn import ShapeN
 from autograd.rule_duplicates import rule_values_once, RULE_CALLS_DECLARED
+from autograd.number_fold import numbers_folded
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
@@ -47,6 +48,7 @@ comptime _SCALE = 12
 comptime _FULL = 30
 comptime _EMBEDDING = 32
 comptime _MINIMUM = 66
+comptime _MAXIMUM = 67
 comptime _FUNCTION = 310  # autograd/function_node_words.mojo OPS_FUNCTION
 
 
@@ -223,6 +225,110 @@ def _rule_program[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
     require(rule_values_once(around) == want and around.n_nodes() == 5 - want,
             "two equal values around a call that writes nothing: " + String(5 - around.n_nodes()) + " went, "
             + String(want) + " by hand")
+    # lane w1453 (lane S13a's tasks 1 and 2), A PROGRAM WITH A PARAMETER AND WITH KEPT NUMBERS (host words: nothing is
+    # run). One input x and one weight parameter w (reference -1):
+    #   m1 = x * w; m2 = x * w              the same product twice: one goes, and the kept one still reads -1
+    #   s1 = 0.1 x, its number 0.1 kept     (float word 0)
+    #   s2 = 0.1 x, its number 0.1 kept     (float word 1): s1 again, word and number: it goes
+    #   s3 = float32's 0.1 times x          (float word 2, no number kept): the same WORD as s1 and another number: it stays
+    #   t = ((m1 + m2) + (s1 + s2)) + s3
+    # BY HAND: nine nodes, two go (m2, s2); the seven left hold two float words, s1's at 0 with its number beside it and
+    # s3's at 1 with none.
+    var held = OpsProgram()
+    rule_input(held, ShapeN.matrix(1, 3), False)
+    held.params.append(0)
+    held.param_shapes.append(ShapeN.matrix(1, 3))
+    var m1 = rule_node(held, _MUL, [0, -1], none, no_floats)
+    var m2 = rule_node(held, _MUL, [0, -1], none, no_floats)
+    var s1 = rule_node(held, _SCALE, [0], none, [Float32(0.1)])
+    var s2 = rule_node(held, _SCALE, [0], none, [Float32(0.1)])
+    var s3 = rule_node(held, _SCALE, [0], none, [Float32(0.1)])
+    held.literals.keep(0, Float32(0.1), Float64(0.1))
+    held.literals.keep(1, Float32(0.1), Float64(0.1))
+    var sum_m = rule_node(held, _ADD, [m1, m2], none, no_floats)
+    var sum_s = rule_node(held, _ADD, [s1, s2], none, no_floats)
+    var sum_ms = rule_node(held, _ADD, [sum_m, sum_s], none, no_floats)
+    rule_output(held, rule_node(held, _ADD, [sum_ms, s3], none, no_floats), ShapeN.matrix(1, 3))
+    var went = rule_values_once(held)
+    require(went == 2 and held.n_nodes() == 7, "a program with a parameter and kept numbers: " + String(went) + " went, 2 by hand")
+    require(len(held.params) == 1 and held.args[held.a_at[0] + 1] == -1, "the merged program lost its parameter or its reference")
+    require(len(held.literals.at) == 1 and held.literals.at[0] == 0 and held.literals.value[0] == Float64(0.1),
+            "the kept node's number does not stand at its float word")
+    require(len(held.fs) == 2, "the word without a number was made one with the word that has one")
+    # a STATE parameter (a step writes it in place): the program is left as it is
+    var stepped = OpsProgram()
+    rule_input(stepped, ShapeN.matrix(1, 3), False)
+    stepped.params.append(0)
+    stepped.param_shapes.append(ShapeN.matrix(1, 3))
+    stepped.param_kinds.append(PROGRAM_PARAM_STATE)
+    var q1 = rule_node(stepped, _MUL, [0, -1], none, no_floats)
+    var q2 = rule_node(stepped, _MUL, [0, -1], none, no_floats)
+    rule_output(stepped, rule_node(stepped, _ADD, [q1, q2], none, no_floats), ShapeN.matrix(1, 3))
+    require(rule_values_once(stepped) == 0 and stepped.n_nodes() == 3, "a program with a state parameter was rewritten")
+
+
+def _numbers_fold() raises:
+    """lane w1453 (lane S13a's task 3): THE FOLD OF AN OPERATION OF CONSTANTS (autograd/number_fold.mojo), its decisions by
+    hand. Host words: nothing is run.
+      a = full((1, 1), 1.5); b = full((1, 3), 0.25)
+      s = a + b            1.75 of shape (1, 3): FOLDS, and a and b may go
+      t = 2 s              3.5: FOLDS (a folded node is a constant for its reader), and s may go
+      e = exp(t)           a kernel's own body: stays
+      m = max(+0, -0)      a tie of zeros: stays
+      u = x * t            an input: stays
+    Then the number beside a word: 0.1 + 0.2, both kept as float64, is float32's 0.3 and the float64 sum beside it. And a
+    value the caller keeps off is not folded."""
+    var none = List[Int]()
+    var no_floats = List[Float32]()
+    var one: List[Int] = [1, 1]
+    var row: List[Int] = [1, 3]
+    var p = OpsProgram()
+    rule_input(p, ShapeN.matrix(1, 3), False)
+    var a = rule_node(p, _FULL, none, one, [Float32(1.5)])
+    var b = rule_node(p, _FULL, none, row, [Float32(0.25)])
+    var s = rule_node(p, _ADD, [a, b], none, no_floats)
+    var t = rule_node(p, _SCALE, [s], none, [Float32(2.0)])
+    var e = rule_node(p, _EXP, [t], none, no_floats)
+    var z1 = rule_node(p, _FULL, none, one, [Float32(0.0)])
+    var z2 = rule_node(p, _FULL, none, one, [Float32(-0.0)])
+    var m = rule_node(p, _MAXIMUM, [z1, z2], none, no_floats)
+    var u = rule_node(p, _MUL, [0, t], none, no_floats)
+    var w = rule_node(p, _ADD, [e, m], none, no_floats)
+    rule_output(p, rule_node(p, _ADD, [u, w], none, no_floats), ShapeN.matrix(1, 3))
+    var count = p.n_nodes()
+    var removable = List[Bool](length=count, fill=False)
+    var folded = numbers_folded(p, List[Bool](), removable)
+    require(folded == 2 and p.n_nodes() == count, "operations of constants: " + String(folded) + " folded, 2 by hand")
+    require(p.code[2] == _FULL and p.fs[p.f_at[2]] == Float32(1.75) and p.i_at[3] - p.i_at[2] == 2
+            and p.ints[p.i_at[2] + 1] == 3, "1.5 + 0.25 is not the constant 1.75 of shape (1, 3)")
+    require(p.code[3] == _FULL and p.fs[p.f_at[3]] == Float32(3.5), "2 * 1.75 is not the constant 3.5")
+    require(p.code[4] == _EXP and p.code[7] == _MAXIMUM and p.code[8] == _MUL,
+            "an exponential, a tie of zeros or a product with an input was folded")
+    require(removable[0] and removable[1] and removable[2] and not removable[3] and not removable[5],
+            "the constants a folded node read are not the ones marked")
+    require(numbers_folded(p, List[Bool](), removable) == 0, "a program with nothing left to fold changed")
+    # the number beside a word
+    var q = OpsProgram()
+    rule_input(q, ShapeN.matrix(1, 1), False)
+    var c1 = rule_node(q, _FULL, none, one, [Float32(0.1)])
+    var c2 = rule_node(q, _FULL, none, one, [Float32(0.2)])
+    q.literals.keep(0, Float32(0.1), Float64(0.1))
+    q.literals.keep(1, Float32(0.2), Float64(0.2))
+    var c3 = rule_node(q, _ADD, [c1, c2], none, no_floats)
+    rule_output(q, rule_node(q, _MUL, [0, c3], none, no_floats), ShapeN.matrix(1, 1))
+    var none_marked = List[Bool]()
+    require(numbers_folded(q, List[Bool](), none_marked) == 1 and q.code[2] == _FULL, "0.1 + 0.2 was not folded")
+    require(q.fs[q.f_at[2]] == Float32(0.1) + Float32(0.2), "the folded word is not float32's sum")
+    require(len(q.literals.at) == 3 and q.literals.at[2] == 2 and q.literals.value[2] == Float64(0.1) + Float64(0.2),
+            "the folded node's number is not the float64 sum at its float word")
+    # a value the caller keeps off (one an operation of the program may write in place): as it was
+    var r = OpsProgram()
+    rule_input(r, ShapeN.matrix(1, 1), False)
+    var k1 = rule_node(r, _FULL, none, one, [Float32(1.0)])
+    var k2 = rule_node(r, _FULL, none, one, [Float32(2.0)])
+    rule_output(r, rule_node(r, _ADD, [k1, k2], none, no_floats), ShapeN.matrix(1, 1))
+    var off: List[Bool] = [False, True, False, False]
+    require(numbers_folded(r, off, none_marked) == 0 and r.code[2] == _ADD, "an operation of a kept-off constant was folded")
 
 
 def _call_words(arguments: String) -> List[Int]:
@@ -254,6 +360,7 @@ def run_asked_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut oth
                     + String(trained) + " launches against " + String(alone))
     else:
         _rule_program(s)
+        _numbers_fold()  # (lane w1453: host words, beside the rule's program whose pass it stands with)
 
 
 # The host column: each case on its own host sessions, the cases across host cores. The device column: DeviceExec shares

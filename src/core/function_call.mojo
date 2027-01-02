@@ -330,6 +330,22 @@ comptime FUNCTION_ELEMENTWISE = 67108864
 #: `function_device_read("@batched:<one of the texts above>")`: 1 where the layout says it. Never asked by a call.
 comptime FUNCTION_BATCHED = 33554432
 comptime FUNCTION_BATCHED_ASK = "@batched:"
+#: lane w1453 (audit w1445, F1): A SEED LEFT OUT IS A FIXED NUMBER (FunctionLayout.unseeded_fixed), the fourth declared bit
+#: of describe's *flags, below the three above (2^23: 2^24 is FUNCTION_SIZE_OPERATION's, 2^28 MOJOLEARN_GIL_FREE's). The
+#: capi header restates it.
+#:   FUNCTION_UNSEEDED_FIXED   a call of the function that gives none of its seeds and generators (or None) draws from a
+#:                             fixed number: two such calls answer the same. Written by the schema's generator where EVERY
+#:                             parameter named as a seed or a generator is (random_state, seed, rng, random_seed,
+#:                             sampling_seed, qrng, generator) has a number for its default, or "none" (None becomes that
+#:                             number before the body runs: core/member_schema.mojo `_number`; not where the body is told
+#:                             that None was given, "none_flag_word" or "fresh_word": conformal's split functions draw a
+#:                             new seed then), or "same_answer"; and
+#:                             where the row states "unseeded": "fixed" (its body asks core/seed_none.mojo `seed_of_none`
+#:                             with a group whose None is fixed). Never on a row with "process_state", and never for a
+#:                             splitter or a generator=None that draws from the process's moving sequence.
+#: WHO ASKS: Program.grad and the forms that replay a program (autograd/program_derive.mojo `_call_varies`), once a call
+#: node of a transform. Never asked by a call.
+comptime FUNCTION_UNSEEDED_FIXED = 8388608
 #: lane w998 (lane w930's need 14): THIS CALLER KEEPS DEVICE ANSWERS. A Session's function node of a device session ends its
 #: array block with one array of this key (no argument's name starts with "@"; one byte, never read) for a function whose
 #: layout has an `answers_slot` and which is lent no array on the device (datasets.make_*): the call writes 1 into that int
@@ -966,6 +982,9 @@ struct FunctionLayout(Movable):
     # transform, never on the call path. The LAST packed fields, so the numbers of those before them do not move
     var batched: Bool
     var batched_says: List[String]
+    # lane w1453 (audit w1445, F1; FUNCTION_UNSEEDED_FIXED above): a call that leaves every seed and generator of the
+    # function out answers the same each time. Read once per describe, never on the call path. The LAST field
+    var unseeded_fixed: Bool
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -1027,6 +1046,7 @@ struct FunctionLayout(Movable):
         self.value_there_stand = List[Int]()
         self.batched = False
         self.batched_says = List[String]()
+        self.unseeded_fixed = False
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,

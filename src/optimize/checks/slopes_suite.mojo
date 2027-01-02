@@ -122,6 +122,82 @@ def check_product() raises:
                 "product: J v is " + String(along[0]) + ", " + String(along[1]) + " at u = " + String(u))
 
 
+def _tenth_cube() -> UmRecord:
+    """inputs [x (1,)]: 0.1 (x x x), the 0.1 a float word with its number beside the record (`UmRecord.given`)."""
+    var r = Rec()
+    r.put(1)
+    r.shape1(1)
+    r.put(0)
+    r.put(3)
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var a0: List[Int] = [0, 0]
+    r.node(4, a0, none, nf)   # node 0 (ref 1): x x
+    var a1: List[Int] = [1, 0]
+    r.node(4, a1, none, nf)   # node 1 (ref 2): x x x
+    var a2: List[Int] = [2]
+    var tenth: List[Float32] = [0.1]
+    r.node(12, a2, none, tenth)  # node 2 (ref 3): 0.1 (x x x)
+    r.put(1)
+    r.put(3)
+    r.shape1(1)
+    var given = ProgramLiterals()
+    given.keep(0, Float32(0.1), Float64(0.1))
+    return UmRecord(r.xi.copy(), r.xf.copy(), List[Float32](), given^, String("a tenth of a cube"))
+
+
+def _tenths(record: UmRecord, mut kept: Int) raises -> Int:
+    """How many float words of the record are float32's 0.1; into `kept`, how many words of its plan have the number 0.1
+    beside them for a 64-bit evaluation (usermodel/lower.mojo `um_widen_plan` reads that list)."""
+    var wide = ProgramLiterals()
+    var lengths = List[Int]()
+    var plan = record.lowered(lengths, wide)
+    _ = len(plan)
+    kept = 0
+    for k in range(len(wide.value)):
+        if wide.value[k] == Float64(0.1):
+            kept += 1
+    var words = 0
+    for k in range(len(record.floats)):
+        if record.floats[k] == Float32(0.1):
+            words += 1
+    return words
+
+
+def check_literal() raises:
+    """lane w1453 (lane S18's task 1): A DERIVED PROGRAM KEEPS THE PROGRAM'S NUMBERS. f = 0.1 x^3: each derivative hands the
+    0.1 on (one more float word each time at least), and every such word has the float64 0.1 beside it, where the derived
+    records had none (their second and third derivatives were float32's 0.1, 1.5e-9 away)."""
+    var f = _tenth_cube()
+    var first = RecordSlopes(f).derived(0, 0, 1, False, False)
+    var second = RecordSlopes(first).derived(0, 0, 1, False, False)
+    var third = RecordSlopes(second).derived(0, 0, 1, False, False)
+    var kept = 0
+    var before = _tenths(f, kept)
+    require(before == 1 and kept == 1, "a tenth: the program itself holds one 0.1 and its number")
+    var words = _tenths(first, kept)
+    require(words > before and kept == words, "a tenth: the first derivative holds " + String(words) + " words of 0.1 and " + String(kept) + " numbers")
+    before = words
+    words = _tenths(second, kept)
+    require(words > before and kept == words, "a tenth: the second derivative holds " + String(words) + " words of 0.1 and " + String(kept) + " numbers")
+    before = words
+    words = _tenths(third, kept)
+    require(words > before and kept == words, "a tenth: the third derivative holds " + String(words) + " words of 0.1 and " + String(kept) + " numbers")
+    # and the float32 answers are what they were: 0.1 x^3 and its slopes at x = 2 (each within float32's rounding)
+    var x: List[Float32] = [2.0]
+    var wanted: List[Float32] = [0.8, 1.2, 1.2, 0.6]
+    var found = List[Float32]()
+    found.extend(_at(f, x))
+    found.extend(_at(first, x))
+    found.extend(_at(second, x))
+    found.extend(_at(third, x))
+    require(len(found) == 4, "a tenth: each of the four programs answers one value")
+    for k in range(4):
+        var apart = found[k] - wanted[k]
+        require(apart < Float32(1.0e-6) and apart > Float32(-1.0e-6), "a tenth: derivative " + String(k) + " is " + String(found[k]))
+
+
 def run_checks() raises:
     check_cube()
     check_product()
+    check_literal()

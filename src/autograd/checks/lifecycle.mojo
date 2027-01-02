@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+from std.memory import bitcast
 from autograd.tape import Tape, Tensor, BackwardRules
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, OP_COPY
@@ -321,3 +322,56 @@ def run_alias_checks[E: Exec](mut ex: E) raises:
     ex.free(free_c)
     ex.free(free_d)
     print("PASS alias refusals=13 seed_in_place=2 shared=1")
+    run_wide_accumulation(ex)
+
+
+def _wide_words(values: List[Float64]) -> List[Float32]:
+    """The float32 words of float64 numbers, two a number, the low 32 bits first (autograd/wide_ops.mojo: a wide value)."""
+    var words = List[Float32]()
+    for k in range(len(values)):
+        var bits = bitcast[DType.uint64](values[k])
+        words.append(bitcast[DType.float32](UInt32(bits & UInt64(0xFFFFFFFF))))
+        words.append(bitcast[DType.float32](UInt32(bits >> UInt64(32))))
+    return words^
+
+
+def run_wide_accumulation[E: Exec](mut ex: E) raises:
+    """lane w1453 (~/mojolearn-evidence/w1453/design.md): TWO FLOAT64 ADJOINTS ARE ADDED AS FLOAT64 NUMBERS. A leaf of two
+    wide values, (0.1, 3.0), is read twice by an addition; the seed is the wide values (0.1, 3.0). Each operand takes the
+    seed, so the leaf's gradient is the seed plus the seed. BY HAND: with the leaf marked wide the two contributions are
+    added as float64 numbers: (0.2, 6.0), word for word (0.1 + 0.1 is exact in binary64: one exponent more). Without the
+    mark the tape adds the four float32 words, as it does for every float32 tensor: other words (the low word of 0.1,
+    0x9999999A, is a float32 of its own, and twice it is not the low word of 0.2)."""
+    var tape = Tape()
+    var given: List[Float64] = [0.1, 3.0]
+    var w = tape.tensor(ex, _wide_words(given), 1, 4, True)
+    tape.mark_wide(w)
+    tape.mark_wide(w)  # (told twice: marked once)
+    if tape.wide_count() != 1 or not tape.is_wide(w):
+        raise Error("a tensor marked wide twice is not marked once")
+    var twice = tape.add(ex, w, w)
+    var seed = tape.tensor(ex, _wide_words(given), 1, 4)
+    tape.backward_from(ex, twice, seed)
+    var found = tape.gradients(ex, w)
+    var sums: List[Float64] = [Float64(0.1) + Float64(0.1), 6.0]
+    var wanted = _wide_words(sums)
+    for k in range(4):
+        if bitcast[DType.uint32](found[k]) != bitcast[DType.uint32](wanted[k]):
+            print("FAIL wide accumulation word", k, bitcast[DType.uint32](found[k]), bitcast[DType.uint32](wanted[k]))
+            raise Error("two float64 adjoints of a wide tensor were not added as float64 numbers")
+    # the same graph without the mark: the float32 words are added, as for every float32 tensor, and the list is empty
+    tape.reset()
+    if tape.wide_count() != 0:
+        raise Error("a reset kept a wide mark")
+    var plain = tape.tensor(ex, _wide_words(given), 1, 4, True)
+    var plain_twice = tape.add(ex, plain, plain)
+    var plain_seed = tape.tensor(ex, _wide_words(given), 1, 4)
+    tape.backward_from(ex, plain_twice, plain_seed)
+    var unmarked = tape.gradients(ex, plain)
+    var same = True
+    for k in range(4):
+        same = same and bitcast[DType.uint32](unmarked[k]) == bitcast[DType.uint32](wanted[k])
+    if same:
+        raise Error("an unmarked tensor's contributions were added as float64 numbers")
+    tape.release(ex)
+    print("PASS wide accumulation numbers=2")

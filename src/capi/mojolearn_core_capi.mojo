@@ -267,6 +267,7 @@ from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_
 from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
 from core.function_call import FUNCTION_REPEATABLE, FUNCTION_ELEMENTWISE  # lane w1260: the function's own declarations
 from core.function_call import FUNCTION_BATCHED, FUNCTION_BATCHED_ASK  # lane w1301: a body of many problems
+from core.function_call import FUNCTION_UNSEEDED_FIXED  # lane w1453: a seed left out is a fixed number
 # lane w1301c: the function's own facts a Session asks on every column (`_function_reads_inside`)
 from core.function_call import FUNCTION_TAKES_COMPLEX, FUNCTION_TAKES_TEXT, FUNCTION_WRITES_ANY, FUNCTION_WRITES_NO_GRAD
 from core.function_call import function_device_read  # lane w880: `_function_reads_inside`
@@ -11366,7 +11367,8 @@ def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
 #|  * MOJOLEARN_FUNCTION_REPEATABLE when two calls with equal arguments, given no array to write, answer equal words and do
 #|  * nothing else, and with it MOJOLEARN_FUNCTION_ELEMENTWISE when each element of its answers depends on the same element
 #|  * of its array arguments alone. It carries MOJOLEARN_FUNCTION_BATCHED when arrays of the function may carry one more
-#|  * leading axis of problems, each answered as the call given that problem alone. Every pointer may be NULL. */
+#|  * leading axis of problems, each answered as the call given that problem alone, and MOJOLEARN_FUNCTION_UNSEEDED_FIXED
+#|  * when a call that gives none of its seeds draws from a fixed number. Every pointer may be NULL. */
 #| int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
 #|                                     int64_t *devices, int64_t *modes, int64_t *flags);
 @export
@@ -11381,7 +11383,8 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
     calls may answer differently by design). Lane w1260: MOJOLEARN_FUNCTION_REPEATABLE and
     MOJOLEARN_FUNCTION_ELEMENTWISE (FUNCTION_REPEATABLE, FUNCTION_ELEMENTWISE) where its schema's row declares them; a
     function that declares nothing answers neither. Lane w1301: MOJOLEARN_FUNCTION_BATCHED (FUNCTION_BATCHED) where the
-    row declares "batched". Every pointer may be NULL."""
+    row declares "batched". Lane w1453: MOJOLEARN_FUNCTION_UNSEEDED_FIXED (FUNCTION_UNSEEDED_FIXED) where a seed left
+    out is a fixed number. Every pointer may be NULL."""
     if flags != 0:
         _put(flags, 0)
     try:
@@ -11398,6 +11401,8 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
                 word |= FUNCTION_ELEMENTWISE
             if plan[].layout.batched:  # lane w1301: one more field read a describe
                 word |= FUNCTION_BATCHED
+            if plan[].layout.unseeded_fixed:  # lane w1453 (audit w1445, F1): one more field read a describe
+                word |= FUNCTION_UNSEEDED_FIXED
             # audit w682d: MOJOLEARN_FUNCTION_WRITES_IN_PLACE when some array spec is "inplace" (one pass over the
             # function's few array specs per describe, which an adapter asks once per function per process)
             for a in range(len(plan[].layout.arrays)):  # small-loop(the function's array specs)

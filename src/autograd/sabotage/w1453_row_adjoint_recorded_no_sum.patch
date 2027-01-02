@@ -1,0 +1,12 @@
+diff --git a/autograd/row_adjoint.mojo b/autograd/row_adjoint.mojo
+--- a/autograd/row_adjoint.mojo
++++ b/autograd/row_adjoint.mojo
+@@ -67,7 +67,7 @@
+         var incoming = tape.view_nd(ex, upstream, lines)
+         var weighed = tape.multiply(ex, incoming, values)
+         var total = tape.sum(ex, weighed, AXIS_COLS)
+-        made = tape.subtract(ex, weighed, rankn_binary(tape, ex, values, total, MULTIPLY))
++        made = tape.subtract(ex, weighed, rankn_binary(tape, ex, values, tape.scale(ex, total, Float32(0)), MULTIPLY))  # SABOTAGE (w1453-row-adjoint-recorded-no-sum)
+     else:
+         var incoming = tape.view_nd(ex, upstream, lines)
+         var total = tape.sum(ex, incoming, AXIS_COLS)

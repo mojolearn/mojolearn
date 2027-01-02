@@ -1,0 +1,13 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -960,8 +960,8 @@
+     var r = s.shape_nd(x).ndim
+     var ones = List[Int](length=r if r > 0 else 1, fill=1)
+     var no_h = List[Int]()
+-    var f: List[Float32] = [Float32(value)]
++    var f: List[Float32] = [Float32(value) + Float32(1)]  # SABOTAGE (w1453-number-operand-off-by-one)
+     return s.op_literal(30, no_h, ones, f, value)
+
+
+ def _with_number[E: Exec & Movable & Deinitable](
