@@ -700,7 +700,7 @@ def _view_same(a: MemberMatrix, b: MemberMatrix) -> Bool:
         and a.dtype == b.dtype and a.home == b.home)
 
 
-def _members_alike(a: _Call, b: _Call) -> Bool:
+def _members_alike(a: _Call, b: _Call) raises -> Bool:
     """Two members' calls name the same rows, targets and sample weights by the same words, with the same flags, and
     their states the same kernel (its code, degree, gamma and coef0): the kernel matrix of those rows is one matrix for
     both, and only alpha is each member's own. Two dozen compares and a store lookup each."""
