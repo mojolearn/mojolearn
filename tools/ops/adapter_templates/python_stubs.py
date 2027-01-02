@@ -1567,9 +1567,15 @@ class Stubs:
         lines += ["    def __new__(cls, session: %s, handle: %s) -> %s: ..." % (
             e["name"], self.write(file, "int", members), self.write(file, "Self", members))]
         other = self.write(file, "%s | Float" % me, members)
-        for op in sorted(t.get("binary") or {}):
+        tensor = self.write(file, me, members)
+        for op in sorted(t.get("binary") or {}) + (["floordiv"] if t.get("floor") else []):
+            if op == "matmul":  # (tensors alone; Python asks the left one)
+                lines.append("    def __matmul__(self, other: %s) -> %s: ..." % (tensor, name))
+                continue
             for lead in ("", "r"):
                 lines.append("    def __%s%s__(self, other: %s) -> %s: ...%s" % (lead, op, other, name, own))
+        for op in sorted(t.get("compare") or {}):
+            lines.append("    def __%s__(self, other: %s) -> %s: ...%s" % (op, other, name, own))
         for op in sorted(t.get("unary") or {}):
             lines.append("    def __%s__(self) -> %s: ...%s" % (op, name, own))
         for n in t.get("methods") or ():
