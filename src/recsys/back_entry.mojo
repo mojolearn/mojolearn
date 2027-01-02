@@ -8,7 +8,7 @@ CARE: once a call; a handful of launches, nothing by hand of the host but their 
 whether one is out of range. What neighbours recommend keeps the gradients in the scores as rows x columns. State: none."""
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers, all_finite
-from cde.run import fold_rows
+from cde.row_sums import fold_rows
 from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_shape_text
 from core.sparse_admit import SPARSE_LAYOUT_BIT

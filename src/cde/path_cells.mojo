@@ -482,25 +482,3 @@ struct PathCopy[WORD: DType](WordCell):
             g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var word = a[unsafe_offset=item]
         h[unsafe_offset=item] = word
-
-
-#: the rows one item of `Fold` adds
-comptime FOLD_ROWS = 256
-
-
-struct Fold[WORD: DType](WordCell):
-    """Sums of rows: a has k >> 32 rows of k & 0xFFFFFFFF words; row r of h is the sum of rows 256 r .. 256 r + 255 of a, in their order."""
-
-    comptime W = Self.WORD
-
-    @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
-            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
-        var wide = k & 0xFFFFFFFF
-        var rows = k >> 32
-        var block = item // wide
-        var at = item - block * wide
-        var acc = Scalar[Self.W](0)
-        for r in range(block * FOLD_ROWS, min(rows, (block + 1) * FOLD_ROWS)):
-            acc = oa(acc, a[unsafe_offset=r * wide + at])
-        h[unsafe_offset=item] = acc

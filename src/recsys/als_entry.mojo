@@ -9,7 +9,8 @@ needs is the next pass' own. CARE: what a fit's launches read (the matrix both w
 nothing of its own beside the product's pool matrices, and the host reads nothing until the end. State: none."""
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers, all_finite
-from cde.run import copy_words, fold_rows
+from cde.row_sums import fold_rows
+from cde.run import copy_words
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_shape_text
 from recsys.als_cells import AlsLoss, AlsOtherBack, AlsPair, AlsValuesBack, AlsWhy, RowSize
 from recsys.matrix import Interactions, RunHead, rs_refused, rs_shape
