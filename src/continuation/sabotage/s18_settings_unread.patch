@@ -1,12 +1,12 @@
 diff --git a/continuation/ask.mojo b/continuation/ask.mojo
 --- a/continuation/ask.mojo
 +++ b/continuation/ask.mojo
-@@ -214,3 +214,3 @@
+@@ -234,3 +234,3 @@
          raise ct_refused(where, "max_corrections must be at least 1, got " + String(corrections))
 -    var s = Settings(tol, corrections)
 +    var s = Settings(1e-10, 10)  # SABOTAGE (s18-settings-unread)
-     s.step = _positive(f, CF_DS, String("ds"), where)
-@@ -223,6 +223,6 @@
+     s.near = CT_NEAR_LARGE if large else CT_NEAR_TOLS * tol
+@@ -247,6 +247,6 @@
      if q[unsafe_offset=CQ_HIGH] != 0:
 -        s.high = dw(f[unsafe_offset=CF_HIGH])
 +        s.high = dw(1e300)  # SABOTAGE (s18-settings-unread)

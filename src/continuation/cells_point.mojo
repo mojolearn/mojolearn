@@ -5,10 +5,11 @@
 
 STABILITY. An equilibrium's eigenvalues are those of J, an orbit's multipliers those of its monodromy matrix M; linalg.eigvals makes them, of all the
 points in one call (CT_STACK lays the matrices out). A direction is unstable where the real part, or for an orbit the size less 1, is above a bound b,
-stable where it is below -b, and UNDECIDED between: there the number's own error has as much to say as the number. b = tol_stability + round |A|:
-|A| is the root of the squares' sum, and the eigenvalues that a float32 elimination by rotations answers are those of a matrix within n eps |A| of A,
-eps = 2^-23, so that `round` is n eps (an eigenvalue whose vectors lean on each other moves by more: tol_stability is for what the caller knows). An
-orbit's M is as good as its integration, and 4 rtol, by which a correction is held too (continuation/ask.mojo), stands beside it.
+stable where it is below -b, and UNDECIDED between: there the number's own error has as much to say as the number. Two errors: the matrix A is that of a
+point known to tol, of 1 and its size, and so within about tol (1 + |A|) of the true one, |A| the root of its squares' sum (an orbit's tol is 4 rtol at
+the least, what its integration is good to: continuation/ask.mojo); and the eigenvalues that float32 rotations answer are those of a matrix within
+n eps |A| of A, eps = 2^-23. So b = tol_stability + tol + (n eps + tol) |A|. An eigenvalue whose vectors lean on each other moves by more:
+tol_stability is for what the caller knows of that.
 
 AN ORBIT'S OWN MULTIPLIER is 1 and says nothing. It is known by its direction, not by its value: M F = F with F = f(u), the orbit's velocity at the point,
 which is the derivative of the return in the period. With q = F / |F| and P = I - q q', P M P has the other multipliers of M, as they act across the

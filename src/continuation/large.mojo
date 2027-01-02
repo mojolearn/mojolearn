@@ -227,7 +227,7 @@ def _message(detect: Bool, unknown: Int, count: Int) -> String:
     """What the answer does not hold, in words; empty: nothing."""
     var said = String("")
     if detect:
-        said += "solver 'krylov' finds folds and Hopf points; branch points and normal forms are solver 'direct''s"
+        said += "solver 'krylov' finds folds and Hopf points, no branch points and no normal forms: those need solver 'direct'"
     if unknown > 0:
         if said.byte_length() > 0:
             said += "; "
@@ -245,7 +245,7 @@ def large_branch[DEVICE: Bool](program: ContinuedProgram, starts: Starts, given:
     var nev = asked.nev
     var s = given.copy()
     # (eigs: a basis of so many vectors, and a residual below 8 eps sqrt(nev), both of J's norm)
-    s.rounding = Float64(asked.basis(n) + 8 * nev) * CT_EPS
+    s.rounding = Float64(asked.basis(n) + 8 * nev) * CT_EPS + s.tol
     var held = Held()
     var call = CellCall[ContinuationCells, DEVICE]()
     var run = LargeRun[DEVICE](call, program, starts, s, asked^)

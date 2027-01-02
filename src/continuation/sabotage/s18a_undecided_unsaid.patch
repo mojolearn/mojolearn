@@ -1,0 +1,8 @@
+diff --git a/continuation/cells_point.mojo b/continuation/cells_point.mojo
+--- a/continuation/cells_point.mojo
++++ b/continuation/cells_point.mojo
+@@ -187,3 +187,3 @@
+         elif not dlt(past, dneg(bound)):
+-            found.undecided += 1
++            found.unstable += 1  # SABOTAGE (s18a-undecided-unsaid)
+         comptime if ORBIT:

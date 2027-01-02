@@ -6495,6 +6495,12 @@ integrate.continuation	dsmin	exclusive_minimum	0	continuation/ask.mojo	s.least =
 integrate.continuation	dsmax	exclusive_minimum	0	continuation/ask.mojo	s.most = _positive(f, CF_MOST, String("dsmax"), where)
 integrate.continuation	tol	exclusive_minimum	0	continuation/ask.mojo	var tol = _positive(f, CF_TOL, String("tol"), where)
 integrate.continuation	tol_stability	minimum	0	continuation/ask.mojo	tol_stability must be a finite number of at least 0, got
+integrate.continuation	tol_point	exclusive_minimum	0	continuation/ask.mojo	s.near = _positive(f, CF_NEAR, String("tol_point"), where)
+integrate.continuation	nev	minimum	1	continuation/large.mojo	nev must be at least 1, got
+integrate.continuation	gmres_rtol	exclusive_minimum	0	continuation/large.mojo	gmres_rtol must be between 0 and 1, got
+integrate.continuation	gmres_rtol	exclusive_maximum	1	continuation/large.mojo	gmres_rtol must be between 0 and 1, got
+integrate.continuation	gmres_restart	minimum	1	continuation/large.mojo	gmres_restart and gmres_maxiter must be at least 1, got
+integrate.continuation	gmres_maxiter	minimum	1	continuation/large.mojo	gmres_restart and gmres_maxiter must be at least 1, got
 integrate.continuation	max_steps	minimum	1	continuation/ask.mojo	max_steps must be at least 1, got
 integrate.continuation	max_corrections	minimum	1	continuation/ask.mojo	max_corrections must be at least 1, got
 integrate.continuation	direction	minimum	-1	continuation/ask.mojo	direction must be 1 or -1, got
@@ -6507,6 +6513,8 @@ integrate.continuation	->tangent	shape	[=max_steps + 1,unknowns] or [B,=max_step
 integrate.continuation	->eigenvalues_real	shape	[=max_steps + 1,eigenvalues] or [B,=max_steps + 1,eigenvalues]	continuation/run.mojo	var re = made.ask(call, String("eigenvalues_real"), starts.shape([self.points, n]))
 integrate.continuation	->eigenvalues_imag	shape	[=max_steps + 1,eigenvalues] or [B,=max_steps + 1,eigenvalues]	continuation/run.mojo	var im = made.ask(call, String("eigenvalues_imag"), starts.shape([self.points, n]))
 integrate.continuation	->n_unstable	shape	[=max_steps + 1] or [B,=max_steps + 1]	continuation/run.mojo	var unstable = made.ask(call, String("n_unstable"), starts.shape([self.points]), True)
+integrate.continuation	->n_undecided	shape	[=max_steps + 1] or [B,=max_steps + 1]	continuation/run.mojo	var undecided = made.ask(call, String("n_undecided"), starts.shape([self.points]), True)
+integrate.continuation	->message	shape	[1]	continuation/large.mojo	made.fields.fields.append(field_text(String("message"), said))
 integrate.continuation	->length	shape	[branches]	continuation/run.mojo	made.ask(call, String("length"), [batch], True))
 integrate.continuation	->status	shape	[branches]	continuation/run.mojo	made.ask(call, String("status"), [batch], True))
 integrate.continuation	->point_kind	shape	[points]	continuation/found.mojo	made.fields.fields.append(field_text(String("point_kind"), self.names()))

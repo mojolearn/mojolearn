@@ -1,7 +1,7 @@
 diff --git a/continuation/cells_step.mojo b/continuation/cells_step.mojo
 --- a/continuation/cells_step.mojo
 +++ b/continuation/cells_step.mojo
-@@ -281,3 +281,3 @@
+@@ -317,3 +317,3 @@
          if steps <= 3:
 -            step = dmin(dmul(D64_TWO, step), p[unsafe_offset=CH_MOST])
 +            step = dmin(dmul(D64_TWO, step), D64_INF)  # SABOTAGE (s18-longest-step-passed)

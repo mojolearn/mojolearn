@@ -224,10 +224,9 @@ def _place(asked: Int, k: Int, name: String, where: String) raises -> Int:
 def settings_of(q: FnIntPtr, f: FnF64Ptr, kind: Int, n: Int, where: String) raises -> Settings:
     """A branch's settings, of a state of n numbers."""
     var tol = _positive(f, CF_TOL, String("tol"), where)
-    var held = 4.0 * max(f[unsafe_offset=CF_RTOL], CT_LEAST_RTOL)  # (what an orbit's return, and its derivative, are good to)
     var large = q[unsafe_offset=CQ_SOLVER] != 0
-    if kind == CK_ORBIT:
-        tol = max(tol, held)
+    if kind == CK_ORBIT:  # (what an orbit's return, and its derivative, are good to)
+        tol = max(tol, 4.0 * max(f[unsafe_offset=CF_RTOL], CT_LEAST_RTOL))
     elif large:
         tol = max(tol, CT_LEAST_LARGE)
     var corrections = q[unsafe_offset=CQ_CORRECTIONS]
@@ -237,9 +236,7 @@ def settings_of(q: FnIntPtr, f: FnF64Ptr, kind: Int, n: Int, where: String) rais
     s.near = CT_NEAR_LARGE if large else CT_NEAR_TOLS * tol
     if q[unsafe_offset=CQ_NEAR] != 0:
         s.near = _positive(f, CF_NEAR, String("tol_point"), where)
-    s.rounding = Float64(n) * CT_EPS
-    if kind == CK_ORBIT:
-        s.rounding += held
+    s.rounding = Float64(n) * CT_EPS + tol  # (continuation/cells_point.mojo STABILITY)
     s.step = _positive(f, CF_DS, String("ds"), where)
     s.least = _positive(f, CF_LEAST, String("dsmin"), where)
     s.most = _positive(f, CF_MOST, String("dsmax"), where)
@@ -254,6 +251,7 @@ def settings_of(q: FnIntPtr, f: FnF64Ptr, kind: Int, n: Int, where: String) rais
     s.stable = f[unsafe_offset=CF_STABLE]
     if not (s.stable >= 0.0) or isinf(s.stable):
         raise ct_refused(where, "tol_stability must be a finite number of at least 0, got " + String(s.stable))
+    s.stable += tol
     s.points = q[unsafe_offset=CQ_STEPS] + 1
     if s.points < 2:
         raise ct_refused(where, "max_steps must be at least 1, got " + String(s.points - 1))
