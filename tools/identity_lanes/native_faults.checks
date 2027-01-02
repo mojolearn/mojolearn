@@ -3598,3 +3598,7 @@ checks/native_tests/mol_check.mojo	mol/sabotage/s9_mixed_places_lost.patch
 # of a float64 matrix product: autograd/checks/lifecycle.mojo run_wide_matmul FAILS (c[0][1] reads 1 + 2^-52 for 2 + 2^-51).
 # Written by hand, not applied, not run.
 checks/native_tests/autograd_gradients.mojo	autograd/sabotage/w1463_wide_matmul_column_lost.patch
+# lane w1463 (lane w1470's task T1): autograd/number_fold.mojo _pair computes with a subnormal word as it stands, not as a kernel
+# loads it: checks/native_tests/asked_gradients.mojo _numbers_fold FAILS (1e-5 / 1e-40 is folded to 1e35: 2 folded, 1 by hand).
+# Written by hand, not applied, not run.
+checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1463_fold_keeps_subnormal.patch

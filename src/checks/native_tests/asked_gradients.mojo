@@ -43,6 +43,7 @@ comptime _CASES = 3
 comptime _MATMUL = 1
 comptime _ADD = 2
 comptime _MUL = 4
+comptime _DIV = 5
 comptime _TANH = 8
 comptime _EXP = 9
 comptime _SCALE = 12
@@ -392,6 +393,33 @@ def _numbers_fold() raises:
     rule_output(r, rule_node(r, _ADD, [k1, k2], none, no_floats), ShapeN.matrix(1, 1))
     var off: List[Bool] = [False, True, False, False]
     require(numbers_folded(r, off, none_marked) == 0 and r.code[2] == _ADD, "an operation of a kept-off constant was folded")
+    # lane w1463 (lane w1470's task T1), THE FLUSH: the fold computes what a kernel computes, which loads and stores
+    # through the denormal seam (autograd/number_fold.mojo THE FLUSH). 1e-40 is a subnormal float32:
+    #   d = full(1e-5) / full(1e-40)     the run loads 1e-40 as 0 and answers infinity; the IEEE operation of the words
+    #                                    is 1e35. BY HAND: the fold's word is infinity, the number beside it 1e35 does
+    #                                    not round to it: the node STAYS a division (before lane w1463: folded to 1e35)
+    #   m = full(1e-30) * full(1e-10)    the product, 1e-40, is stored as 0: the fold's word is 0, its number 1e-40: STAYS
+    #                                    a product (before: folded to the subnormal 1e-40)
+    #   g = max(full(1e-40), full(1))    1 whichever way the subnormal is read: FOLDS to 1
+    # one fold of three by hand, and the two operations still stand
+    var f = OpsProgram()
+    rule_input(f, ShapeN.matrix(1, 1), False)
+    var f1 = rule_node(f, _FULL, none, one, [Float32(1e-5)])
+    var f2 = rule_node(f, _FULL, none, one, [Float32(1e-40)])
+    var f3 = rule_node(f, _DIV, [f1, f2], none, no_floats)
+    var f4 = rule_node(f, _FULL, none, one, [Float32(1e-30)])
+    var f5 = rule_node(f, _FULL, none, one, [Float32(1e-10)])
+    var f6 = rule_node(f, _MUL, [f4, f5], none, no_floats)
+    var f7 = rule_node(f, _FULL, none, one, [Float32(1.0)])
+    var f8 = rule_node(f, _MAXIMUM, [f2, f7], none, no_floats)
+    var f9 = rule_node(f, _ADD, [f3, f6], none, no_floats)
+    var f10 = rule_node(f, _ADD, [f9, f8], none, no_floats)
+    rule_output(f, rule_node(f, _MUL, [0, f10], none, no_floats), ShapeN.matrix(1, 1))
+    var flushed = numbers_folded(f, List[Bool](), none_marked)
+    require(flushed == 1, "operations of a subnormal constant: " + String(flushed) + " folded, 1 by hand")
+    require(f.code[2] == _DIV, "1e-5 / 1e-40 was folded: the run loads the subnormal as 0 and answers infinity")
+    require(f.code[5] == _MUL, "1e-30 * 1e-10 was folded: the run stores the subnormal product as 0")
+    require(f.code[7] == _FULL and f.fs[f.f_at[7]] == Float32(1.0), "max(1e-40, 1) is not the constant 1")
 
 
 def _call_words(arguments: String) -> List[Int]:
