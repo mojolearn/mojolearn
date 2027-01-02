@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table catalog 1036404245125054809 36f69928531fde8ab2f3b1c943426ee1284fa857f1beb49708524d4c4e9147f9
+MOJOLEARN-VERIFY-DATA 2 table catalog 353114948726556295 c554e6dad33f108b0f61cda3e1b730b03f2354dd08524503f7e78c781a2e8430
 unit 7
 catalog
 layout 9
 305599832
 lanes 2
-48
-reach 724
+52
+reach 751
 amd
 as_json
 bound
@@ -40,6 +40,7 @@ identical
 identity.w1211.describe
 identity.w1353.solvers
 identity.w1378.objects
+identity.w1428.expressions
 index.tsv
 installed.json
 kind
@@ -73,7 +74,7 @@ to_vendor
 what
 where
 yes
-pool 60948
+pool 73458
 s14:catalog.searchs21:r2 regression, SPARSEs9:directorys12:{verify_dir}s9:index.tsvs565:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad quadrature integral
 linear_model.Lasso	estimator	linear_model	47	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso regression sparse
 linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	49	78	Least squares with an L2 penalty.	linear_model linear model ridge regression tikhonov
@@ -480,7 +481,7 @@ s82:"name": "l.result",
       "message": "input takes a dense array, and t is a sparse matrix",
       "alternatives": [
         "a dense array"
-      ]s2204:{"inputs": {"P": {"shape": [4, 10]}, "B": {"shape": [2, 5, 3, 3]}, "one": {"shape": [1]}, "G": {"shape": [7, 10]}, "w": {"shape": [2, 3]}, "u": {"shape": [1, 12]}, "z": {"shape": [11, 4]}, "q": {"shape": [2, 8, 5, 16]}, "k": {"shape": [2, 4, 7, 16]}, "v": {"shape": [2, 4, 7, 6]}, "mask": {"shape": [5, 7]}, "xs": {"shape": [9, 2, 3]}, "wi": {"shape": [20, 3]}, "wh": {"shape": [20, 4]}, "wr": {"shape": [4, 5]}, "wn": {"shape": [1, 4]}, "base": {"shape": [5, 3]}, "at": {"shape": [2, 3], "dtype": "I32"}, "src": {"shape": [2, 3]}, "sx": {"shape": [2, 3, 384]}, "dt": {"shape": [6, 2]}, "A": {"shape": [3, 3]}}, "steps": [{"name": "a", "operation": "fft.fft", "arrays": {"x": "P"}, "values": {"n": 16, "axis": 0}}, {"name": "h", "operation": "fft.rfft", "arrays": {"x": "P"}}, {"name": "d", "operation": "fft.irfft", "arrays": {"x": "h"}}, {"name": "e", "operation": "linalg.det", "arrays": {"a": "B"}}, {"name": "o", "operation": "mcrisk.delta", "arrays": {"S": "one", "K": "e", "t": "one", "r": "one", "sigma": "one"}}, {"name": "m", "operation": "metrics.pairwise.manhattan_distances", "arrays": {"X": "d", "Y": "G"}}, {"name": "c", "operation": "signal.convolve", "arrays": {"in1": "m", "in2": "w"}}, {"name": "f", "operation": "signal.fftconvolve", "arrays": {"in1": "u", "in2": "c"}, "values": {"mode": "valid"}}, {"name": "s", "operation": "signal.resample", "arrays": {"x": "f"}, "values": {"num": 8}}, {"name": "t", "operation": "stats.ranksums", "arrays": {"x": "s", "y": "z"}}, {"name": "i", "operation": "attention", "arrays": {"query": "q", "key": "k", "value": "v", "attn_mask": "mask"}, "values": {"enable_gqa": true}}, {"name": "l", "operation": "lstm", "arrays": {"input": "xs", "weight_ih": "wi", "weight_hh": "wh", "weight_hr": "wr"}}, {"name": "n", "operation": "layer_norm", "arrays": {"input": "l", "weight": "wn"}, "values": {"normalized_shape": 4}}, {"name": "g", "operation": "scatter", "arrays": {"input": "base", "index": "at", "src": "src"}, "values": {"dim": 0, "reduce": "add"}}, {"name": "r", "operation": "ssd_scan", "arrays": {"dt": "dt", "input": "sx"}}, {"name": "y", "operation": "linalg.solve", "arrays": {"a": "A"}, "values": {"b": [1, 2, 3]}}], "gradient": ["src"]}s950:fft.fft	function	fft	3	fft.jsonl	0	373	Terms.	fft
+      ]s2204:{"inputs": {"P": {"shape": [4, 10]}, "B": {"shape": [2, 5, 3, 3]}, "one": {"shape": [1]}, "G": {"shape": [7, 10]}, "w": {"shape": [2, 3]}, "u": {"shape": [1, 12]}, "z": {"shape": [11, 4]}, "q": {"shape": [2, 8, 5, 16]}, "k": {"shape": [2, 4, 7, 16]}, "v": {"shape": [2, 4, 7, 6]}, "mask": {"shape": [5, 7]}, "xs": {"shape": [9, 2, 3]}, "wi": {"shape": [20, 3]}, "wh": {"shape": [20, 4]}, "wr": {"shape": [4, 5]}, "wn": {"shape": [1, 4]}, "base": {"shape": [5, 3]}, "at": {"shape": [2, 3], "dtype": "I32"}, "src": {"shape": [2, 3]}, "sx": {"shape": [2, 3, 384]}, "dt": {"shape": [6, 2]}, "A": {"shape": [3, 3]}}, "steps": [{"name": "a", "operation": "fft.fft", "arrays": {"x": "P"}, "values": {"n": 16, "axis": 0}}, {"name": "h", "operation": "fft.rfft", "arrays": {"x": "P"}}, {"name": "d", "operation": "fft.irfft", "arrays": {"x": "h"}}, {"name": "e", "operation": "linalg.det", "arrays": {"a": "B"}}, {"name": "o", "operation": "mcrisk.delta", "arrays": {"S": "one", "K": "e", "t": "one", "r": "one", "sigma": "one"}}, {"name": "m", "operation": "metrics.pairwise.manhattan_distances", "arrays": {"X": "d", "Y": "G"}}, {"name": "c", "operation": "signal.convolve", "arrays": {"in1": "m", "in2": "w"}}, {"name": "f", "operation": "signal.fftconvolve", "arrays": {"in1": "u", "in2": "c"}, "values": {"mode": "valid"}}, {"name": "s", "operation": "signal.resample", "arrays": {"x": "f"}, "values": {"num": 8}}, {"name": "t", "operation": "stats.bws_test", "arrays": {"x": "s", "y": "z"}}, {"name": "i", "operation": "attention", "arrays": {"query": "q", "key": "k", "value": "v", "attn_mask": "mask"}, "values": {"enable_gqa": true}}, {"name": "l", "operation": "lstm", "arrays": {"input": "xs", "weight_ih": "wi", "weight_hh": "wh", "weight_hr": "wr"}}, {"name": "n", "operation": "layer_norm", "arrays": {"input": "l", "weight": "wn"}, "values": {"normalized_shape": 4}}, {"name": "g", "operation": "scatter", "arrays": {"input": "base", "index": "at", "src": "src"}, "values": {"dim": 0, "reduce": "add"}}, {"name": "r", "operation": "ssd_scan", "arrays": {"dt": "dt", "input": "sx"}}, {"name": "y", "operation": "linalg.solve", "arrays": {"a": "A"}, "values": {"b": [1, 2, 3]}}], "gradient": ["src"]}s959:fft.fft	function	fft	3	fft.jsonl	0	373	Terms.	fft
 fft.irfft	function	fft	3	fft.jsonl	374	372	Back.	fft irfft
 fft.rfft	function	fft	3	fft.jsonl	747	370	Half the terms.	fft rfft
 linalg.det	function	linalg	3	linalg.jsonl	0	254	A determinant.	linalg det
@@ -491,7 +492,7 @@ ops.Session	estimator	ops	3	ops.jsonl	0	2255	Keeps tensors.	ops session
 signal.convolve	function	signal	3	signal.jsonl	0	400	Convolves.	signal convolve
 signal.fftconvolve	function	signal	3	signal.jsonl	401	479	Convolves.	signal fftconvolve
 signal.resample	function	signal	3	signal.jsonl	881	359	Resamples.	signal resample
-stats.ranksums	function	stats	3	stats.jsonl	0	463	Compares ranks.	stats ranksums
+stats.bws_test	function	stats	3	stats.jsonl	0	463	Compares ranks.	stats bws_test bws test
 s19:shards/mcrisk.jsonls500:{"path":"mcrisk.delta","kind":"function","parameters":[{"name":"S","kind":"array","required":true,"shape":"[...]"},{"name":"K","kind":"array","required":true,"shape":"[...]"},{"name":"t","kind":"array","required":true,"shape":"[...]"},{"name":"r","kind":"array","required":true,"shape":"[...]"},{"name":"sigma","kind":"array","required":true,"shape":"[...]"}],"returns":[{"name":"delta","kind":"array","rule":"one_or_alike","dtype":"F32"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
 s16:shards/fft.jsonls1118:{"path":"fft.fft","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[n,...]"},{"name":"n","kind":"int|None","required":false,"default":null},{"name":"axis","kind":"int","required":false,"default":-1}],"returns":[{"name":"result","kind":"array","rule":"along_each","dtype":"C64"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
 {"path":"fft.irfft","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[n,...]"},{"name":"n","kind":"int|None","required":false,"default":null},{"name":"axis","kind":"int","required":false,"default":-1}],"returns":[{"name":"result","kind":"array","rule":"doubled","dtype":"F32"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
@@ -503,7 +504,7 @@ s2256:{"path":"ops.Session","kind":"estimator","parameters":[],"returns":[{"name
 s19:shards/signal.jsonls1241:{"path":"signal.convolve","kind":"function","parameters":[{"name":"in1","kind":"array","required":true,"shape":"[...]"},{"name":"in2","kind":"array","required":true,"shape":"[...]"},{"name":"mode","kind":"str","required":false,"default":"full","choices":["full","valid","same"]}],"returns":[{"name":"out","kind":"array","rule":"convolved"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
 {"path":"signal.fftconvolve","kind":"function","parameters":[{"name":"in1","kind":"array","required":true,"shape":"[...]"},{"name":"in2","kind":"array","required":true,"shape":"[...]"},{"name":"mode","kind":"str","required":false,"default":"full","choices":["full","valid","same"]},{"name":"axes","kind":"int|list|None","required":false,"default":null}],"returns":[{"name":"out","kind":"array","rule":"convolved_axes"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
 {"path":"signal.resample","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[n,...]"},{"name":"num","kind":"int","required":true,"minimum":1},{"name":"axis","kind":"int","required":false,"default":0}],"returns":[{"name":"resampled_x","kind":"array","rule":"along"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
-s464:{"path":"stats.ranksums","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[a] or [a,b]"},{"name":"y","kind":"array","required":true,"shape":"[c] or [c,e]"},{"name":"axis","kind":"int|None","required":false,"default":0},{"name":"keepdims","kind":"bool","required":false,"default":false}],"returns":[{"name":"statistic","kind":"array","rule":"reduce_all","dtype":"F64"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+s464:{"path":"stats.bws_test","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[a] or [a,b]"},{"name":"y","kind":"array","required":true,"shape":"[c] or [c,e]"},{"name":"axis","kind":"int|None","required":false,"default":0},{"name":"keepdims","kind":"bool","required":false,"default":false}],"returns":[{"name":"statistic","kind":"array","rule":"reduce_all","dtype":"F64"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
 s84:"name": "a.result",
           "shape": [
             16,
@@ -595,7 +596,124 @@ s151:"step": "i",
       "message": "a tensor has the shape (5,) where another has (2, 5): each holds one number, or has the one shape of the others"s199:"step": "f",
       "operation": "signal.convolve",
       "argument": null,
-      "message": "for mode='valid' one must be at least as long as the other on every axis, and they are (1, 12) and (5, 9)"s126:@error: INVALID_ARGUMENT @operation: catalog.search @argument: device @supported: 'gpu' and 'cpu' @given: 'gpuu' @nearest: gpus12:linear_models10:composables384:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad
+      "message": "for mode='valid' one must be at least as long as the other on every axis, and they are (1, 12) and (5, 9)"s1305:{"inputs": {"mu": {"shape": [4, 1]}, "sd": {"shape": [3]}, "low": {"shape": [1, 3]}, "counts": {"shape": [5, 1, 3]}, "trials": {"shape": [4]}, "shares": {"shape": [3]}, "deg": {"shape": [4]}, "s": {"shape": [6, 4]}, "column": {"shape": [6, 1]}, "row": {"shape": [1, 4]}, "z": {"shape": [9, 4]}, "mask": {"shape": [3, 5, 4]}, "wn": {"shape": [4, 1]}}, "steps": [{"name": "r", "operation": "stats.norm.rvs", "arrays": {"loc": "mu", "scale": "sd"}, "values": {"size": [2, 4, 3]}}, {"name": "d", "operation": "stats.norm.rvs", "arrays": {"loc": "low"}}, {"name": "m", "operation": "stats.multinomial.pmf", "arrays": {"x": "counts", "n": "trials", "p": "shares"}}, {"name": "l", "operation": "special.legendre_p", "arrays": {"n": "deg", "z": "m"}, "values": {"diff_n": 2}}, {"name": "c", "operation": "stats.pearsonr", "arrays": {"x": "s", "y": "column"}}, {"name": "g", "operation": "stats.linregress", "arrays": {"x": "row", "y": "s"}}, {"name": "t", "operation": "stats.ttest_rel", "arrays": {"a": "s", "b": "s"}}, {"name": "i", "operation": "stats.ttest_ind", "arrays": {"a": "s", "b": "z"}}, {"name": "e", "operation": "ndimage.binary_erosion", "arrays": {"input": "l", "mask": "mask"}}, {"name": "w", "operation": "rms_norm", "arrays": {"input": "s", "weight": "wn"}, "values": {"normalized_shape": 4}}]}s798:ndimage.binary_erosion	function	ndimage	3	ndimage.jsonl	0	334	Erodes.	ndimage binary_erosion binary erosion
+ops.Session	estimator	ops	3	ops.jsonl	0	575	Keeps tensors.	ops session
+special.legendre_p	function	special	3	special.jsonl	0	478	A polynomial.	special legendre_p legendre p
+stats.linregress	function	stats	3	stats.jsonl	0	361	Fits a line.	stats linregress
+stats.multinomial.pmf	function	stats	3	stats.jsonl	362	441	A mass.	stats multinomial pmf
+stats.norm.rvs	function	stats	3	stats.jsonl	804	376	Draws.	stats norm rvs
+stats.pearsonr	function	stats	3	stats.jsonl	1181	364	Correlates.	stats pearsonr
+stats.ttest_ind	function	stats	3	stats.jsonl	1546	367	Compares means.	stats ttest_ind ttest ind
+stats.ttest_rel	function	stats	3	stats.jsonl	1914	367	Compares pairs.	stats ttest_rel ttest rel
+s20:shards/ndimage.jsonls335:{"path":"ndimage.binary_erosion","kind":"function","parameters":[{"name":"input","kind":"array","required":true,"shape":"[n,...]"},{"name":"mask","kind":"array","required":false,"shape":"[...]","shape_of":"input"}],"returns":[{"name":"out","kind":"data","shape_of":"input"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+s576:{"path":"ops.Session","kind":"estimator","parameters":[],"returns":[{"name":"Session","kind":"estimator"}],"methods":[{"name":"rms_norm","parameters":[{"name":"input","kind":"tensor","required":true,"shape":"[...,=normalized_shape.0]"},{"name":"normalized_shape","kind":"int|list","required":true},{"name":"weight","kind":"tensor|None","required":false,"default":null,"shape":"[=normalized_shape.0] or [1,=normalized_shape.0] or [=normalized_shape.0,1]"}],"returns":[{"name":"result","kind":"tensor","rule":"same"}]}],"devices":["cpu","gpu"],"gradients":[],"composable":"no"}
+s20:shards/special.jsonls479:{"path":"special.legendre_p","kind":"function","parameters":[{"name":"n","kind":"array","required":true,"shape":"[...]","undecided":"any shape that broadcasts with the others"},{"name":"z","kind":"array","required":true,"shape":"[...]","undecided":"any shape that broadcasts with the others"},{"name":"diff_n","kind":"int","required":false,"default":0}],"returns":[{"name":"result","kind":"data","rule":"derivatives"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+s2282:{"path":"stats.linregress","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[...]"},{"name":"y","kind":"array","required":true,"shape":"[...]"},{"name":"axis","kind":"int|None","required":false,"default":0}],"returns":[{"name":"slope","kind":"data","rule":"paired"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+{"path":"stats.multinomial.pmf","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[...,k]"},{"name":"n","kind":"array","required":true,"shape":"[...]","undecided":"any shape that broadcasts with the axes of p before its last"},{"name":"p","kind":"array","required":true,"shape":"[...,k]"}],"returns":[{"name":"result","kind":"data","rule":"lead"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+{"path":"stats.norm.rvs","kind":"function","parameters":[{"name":"loc","kind":"array","required":false,"shape":"[...]"},{"name":"scale","kind":"array","required":false,"shape":"[...]"},{"name":"size","kind":"int|tuple|None","required":false,"default":null}],"returns":[{"name":"result","kind":"data","rule":"drawn"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+{"path":"stats.pearsonr","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[...]"},{"name":"y","kind":"array","required":true,"shape":"[...]"},{"name":"axis","kind":"int|None","required":false,"default":0}],"returns":[{"name":"statistic","kind":"data","rule":"matched"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+{"path":"stats.ttest_ind","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[...]"},{"name":"b","kind":"array","required":true,"shape":"[...]"},{"name":"axis","kind":"int|None","required":false,"default":0}],"returns":[{"name":"statistic","kind":"data","rule":"but_along"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+{"path":"stats.ttest_rel","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[...]"},{"name":"b","kind":"array","required":true,"shape":"[...]"},{"name":"axis","kind":"int|None","required":false,"default":0}],"returns":[{"name":"statistic","kind":"data","rule":"one_shape"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+s97:"name": "r.result",
+          "shape": [
+            2,
+            4,
+            3
+          ],s67:"name": "d.result",
+          "shape": [
+            3
+          ],s82:"name": "m.result",
+          "shape": [
+            5,
+            4
+          ],s97:"name": "l.result",
+          "shape": [
+            3,
+            5,
+            4
+          ],s70:"name": "c.statistic",
+          "shape": [
+            4
+          ],s66:"name": "g.slope",
+          "shape": [
+            4
+          ],s70:"name": "i.statistic",
+          "shape": [
+            4
+          ],s94:"name": "e.out",
+          "shape": [
+            3,
+            5,
+            4
+          ],s82:"name": "w.result",
+          "shape": [
+            6,
+            4
+          ],s1146:{"inputs": {"mu": {"shape": [4, 1]}, "sd": {"shape": [3]}, "counts": {"shape": [5, 1, 3]}, "trials": {"shape": [4]}, "shares": {"shape": [2, 3]}, "s": {"shape": [6, 4]}, "column": {"shape": [6, 1]}, "row": {"shape": [1, 4]}, "z": {"shape": [9, 4]}, "wn": {"shape": [2, 2]}}, "steps": [{"name": "r", "operation": "stats.norm.rvs", "arrays": {"loc": "mu", "scale": "sd"}, "values": {"size": [2, 3]}}, {"name": "m", "operation": "stats.multinomial.pmf", "arrays": {"x": "counts", "n": "trials", "p": "shares"}}, {"name": "c", "operation": "stats.pearsonr", "arrays": {"x": "s", "y": "row"}}, {"name": "f", "operation": "stats.pearsonr", "arrays": {"x": "s", "y": "z"}, "values": {"axis": null}}, {"name": "g", "operation": "stats.linregress", "arrays": {"x": "s", "y": "z"}}, {"name": "t", "operation": "stats.ttest_rel", "arrays": {"a": "s", "b": "z"}}, {"name": "i", "operation": "stats.ttest_ind", "arrays": {"a": "s", "b": "column"}}, {"name": "e", "operation": "ndimage.binary_erosion", "arrays": {"input": "s", "mask": "z"}}, {"name": "w", "operation": "rms_norm", "arrays": {"input": "s", "weight": "wn"}, "values": {"normalized_shape": 4}}]}s696:ndimage.binary_erosion	function	ndimage	3	ndimage.jsonl	0	334	Erodes.	ndimage binary_erosion binary erosion
+ops.Session	estimator	ops	3	ops.jsonl	0	575	Keeps tensors.	ops session
+stats.linregress	function	stats	3	stats.jsonl	0	361	Fits a line.	stats linregress
+stats.multinomial.pmf	function	stats	3	stats.jsonl	362	441	A mass.	stats multinomial pmf
+stats.norm.rvs	function	stats	3	stats.jsonl	804	376	Draws.	stats norm rvs
+stats.pearsonr	function	stats	3	stats.jsonl	1181	364	Correlates.	stats pearsonr
+stats.ttest_ind	function	stats	3	stats.jsonl	1546	367	Compares means.	stats ttest_ind ttest ind
+stats.ttest_rel	function	stats	3	stats.jsonl	1914	367	Compares pairs.	stats ttest_rel ttest rel
+s172:"step": "r",
+      "operation": "stats.norm.rvs",
+      "argument": null,
+      "message": "size, (2, 3), does not match the shape that the parameters broadcast to, (4, 3)"s143:"step": "m",
+      "operation": "stats.multinomial.pmf",
+      "argument": null,
+      "message": "the shapes (5, 4) and (2,) do not broadcast"s180:"step": "c",
+      "operation": "stats.pearsonr",
+      "argument": null,
+      "message": "the samples are paired along axis 0, a value beside a value, and are 6 and 1 long there"s176:"step": "f",
+      "operation": "stats.pearsonr",
+      "argument": null,
+      "message": "the samples are paired, a value beside a value, and one has 24 where another has 36"s140:"step": "g",
+      "operation": "stats.linregress",
+      "argument": null,
+      "message": "the shapes (6, 4) and (9, 4) do not broadcast"s181:"step": "t",
+      "operation": "stats.ttest_rel",
+      "argument": null,
+      "message": "the samples are paired along axis 0, a value beside a value, and are 6 and 9 long there"s166:"step": "i",
+      "operation": "stats.ttest_ind",
+      "argument": null,
+      "message": "the samples must have one shape except along axis, got (6, 4) and (6, 1)"s159:"step": "e",
+      "operation": "ndimage.binary_erosion",
+      "argument": "mask",
+      "message": "mask must have the shape of input, (6, 4), and is (9, 4)"s135:"step": "w",
+      "operation": "rms_norm",
+      "argument": "weight",
+      "message": "axis 0 of weight is 2 long, and it must be 1"s407:{"inputs": {"a": {"shape": [5, 3]}, "s": {"shape": [6, 4]}, "column": {"shape": [6, 1]}, "v": {"shape": [6]}}, "steps": [{"name": "j", "operation": "m.join", "arrays": {"xs": ["a", "a"]}}, {"name": "o", "operation": "m.join", "arrays": {"xs": ["a"]}}, {"name": "n", "operation": "m.near", "arrays": {"x": "s", "w": "column"}, "values": {"k": 5}}, {"name": "q", "operation": "m.side", "arrays": {"v": "v"}}]}s150:m.join	function	m	3	m.jsonl	0	245	Joins.	m join
+m.near	function	m	3	m.jsonl	246	362	Finds.	m near
+m.side	function	m	3	m.jsonl	609	240	Squares.	m side
+s14:shards/m.jsonls850:{"path":"m.join","kind":"function","parameters":[{"name":"xs","kind":"arrays","required":true,"shape":"[...]"}],"returns":[{"name":"y","kind":"data","rule":"[len(xs)] + joined(xs, 0)"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+{"path":"m.near","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[n,d]"},{"name":"k","kind":"int","required":true},{"name":"w","kind":"array","required":false,"shape":"[...]","must":"stretches(w, x)"}],"returns":[{"name":"y","kind":"data","rule":"x[:1] + [call.k]"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+{"path":"m.side","kind":"function","parameters":[{"name":"v","kind":"array","required":true,"shape":"[n]"}],"returns":[{"name":"d","kind":"data","rule":"[root(2 * v[0]) + 1] * 2"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+s93:"name": "j.y",
+          "shape": [
+            2,
+            10,
+            3
+          ],s92:"name": "o.y",
+          "shape": [
+            1,
+            5,
+            3
+          ],s77:"name": "n.y",
+          "shape": [
+            6,
+            5
+          ],s77:"name": "q.d",
+          "shape": [
+            4,
+            4
+          ],s161:{"inputs": {"s": {"shape": [6, 4]}, "z": {"shape": [9, 4]}}, "steps": [{"name": "n", "operation": "m.near", "arrays": {"x": "s", "w": "z"}, "values": {"k": 5}}]}s48:m.near	function	m	3	m.jsonl	0	362	Finds.	m near
+s363:{"path":"m.near","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[n,d]"},{"name":"k","kind":"int","required":true},{"name":"w","kind":"array","required":false,"shape":"[...]","must":"stretches(w, x)"}],"returns":[{"name":"y","kind":"data","rule":"x[:1] + [call.k]"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+s149:"step": "n",
+      "operation": "m.near",
+      "argument": "w",
+      "message": "w must satisfy stretches(w, x): the shapes are x (6, 4), w (9, 4)"s126:@error: INVALID_ARGUMENT @operation: catalog.search @argument: device @supported: 'gpu' and 'cpu' @given: 'gpuu' @nearest: gpus12:linear_models10:composables384:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad
 linear_model.Lasso	estimator	linear_model	15	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso
 linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	0	78	Least squares with an L2 penalty.	linear_model linear model ridge
 s246:0	cpu	Runs on the CPU.
@@ -745,16 +863,28 @@ row 740
 i305599832;s39:identity.w1420.pairs-of-objects-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t42803;i7;t43;i8;i3;t55;i38;t71;i39;t40962;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t8121;i39;t41462;i67;i0;i68;i275;i38;t41956;i39;t41986;i67;i0;i68;i-1;i38;t3499;i39;t24266;i67;i0;i68;i-1;i38;t15918;i39;t25301;i67;i0;i68;i-1;i38;t27098;i39;t27128;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t43793;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t44167;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t44344;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t44540;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t44685;i50;i-1;i51;i-1;i85;s4:texti0;.
 row 1396
 0
-i305599832;s30:identity.w1420.rules-of-shapesi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t44838;i7;t43;i8;i3;t55;i38;t71;i39;t47048;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t48003;i39;t48026;i67;i0;i68;i380;i38;t48531;i39;t48551;i67;i0;i68;i-1;i38;t8121;i39;t49675;i67;i0;i68;i-1;i38;t50271;i39;t50295;i67;i0;i68;i-1;i38;t15918;i39;t50658;i67;i0;i68;i-1;i38;t52920;i39;t52943;i67;i0;i68;i-1;i38;t37615;i39;t54190;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t54659;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t54747;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t54833;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t54920;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55003;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55088;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55177;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55260;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55343;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55434;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55508;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55625;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55726;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55812;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55915;i50;i-1;i51;i-1;i85;s4:texti0;.
+i305599832;s30:identity.w1420.rules-of-shapesi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t44838;i7;t43;i8;i3;t55;i38;t71;i39;t47048;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t48012;i39;t48035;i67;i0;i68;i380;i38;t48540;i39;t48560;i67;i0;i68;i-1;i38;t8121;i39;t49684;i67;i0;i68;i-1;i38;t50280;i39;t50304;i67;i0;i68;i-1;i38;t15918;i39;t50667;i67;i0;i68;i-1;i38;t52929;i39;t52952;i67;i0;i68;i-1;i38;t37615;i39;t54199;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t54668;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t54756;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t54842;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t54929;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55012;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55097;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55186;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55269;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55352;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55443;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55517;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55634;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55735;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55821;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55924;i50;i-1;i51;i-1;i85;s4:texti0;.
 row 844
 0
-i305599832;s38:identity.w1420.rules-of-shapes-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t56040;i7;t43;i8;i3;t55;i38;t71;i39;t57566;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t48003;i39;t48026;i67;i0;i68;i410;i38;t15918;i39;t50658;i67;i0;i68;i-1;i38;t52920;i39;t57795;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58201;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58357;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58547;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58708;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58860;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t59008;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t59109;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t59316;i50;i-1;i51;i-1;i85;s4:texti0;.
+i305599832;s38:identity.w1420.rules-of-shapes-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t56049;i7;t43;i8;i3;t55;i38;t71;i39;t57575;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t48012;i39;t48035;i67;i0;i68;i410;i38;t15918;i39;t50667;i67;i0;i68;i-1;i38;t52929;i39;t57804;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58210;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58366;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58556;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58717;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t58869;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t59017;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t59118;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t59325;i50;i-1;i51;i-1;i85;s4:texti0;.
+row 1050
+0
+i305599832;s31:identity.w1428.rules-of-samplesi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t59529;i7;t43;i8;i3;t55;i38;t71;i39;t60840;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t61643;i39;t61667;i67;i0;i68;i235;i38;t15918;i39;t62007;i67;i0;i68;i-1;i38;t62588;i39;t62612;i67;i0;i68;i-1;i38;t37615;i39;t63096;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t65384;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t65485;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t65556;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t65642;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t65743;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t65817;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t55443;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t65887;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t65961;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t66059;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i85;s4:texti0;.
+row 904
+0
+i305599832;s39:identity.w1428.rules-of-samples-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t66145;i7;t43;i8;i3;t55;i38;t71;i39;t67297;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t61643;i39;t61667;i67;i0;i68;i235;i38;t15918;i39;t62007;i67;i0;i68;i-1;i38;t37615;i39;t63096;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t67998;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t68175;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t68323;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t68508;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t68689;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t68834;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t69020;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t69191;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t69355;i50;i-1;i51;i-1;i85;s4:texti0;.
+row 580
+0
+i305599832;s26:identity.w1428.expressionsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t69495;i7;t43;i8;i3;t55;i38;t71;i39;t69907;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t70062;i39;t70080;i67;i0;i68;i132;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t70935;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t71032;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t71128;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t71209;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i85;s4:texti0;.
+row 348
+0
+i305599832;s29:identity.w1428.truths-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t71290;i7;t43;i8;i3;t55;i38;t71;i39;t71456;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t70062;i39;t71508;i67;i0;i68;i212;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t71876;i50;i-1;i51;i-1;i85;s4:texti0;.
 row 184
 0
-i305599832;s33:identity.w1353.error-nearest-wordi1;s0:i0;i0;i0;i59;t0;i62;t59520;i7;s5:queryi8;i3;s5:ridgei7;s6:devicei8;i3;s4:gpuui7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;.
+i305599832;s33:identity.w1353.error-nearest-wordi1;s0:i0;i0;i0;i59;t0;i62;t72030;i7;s5:queryi8;i3;s5:ridgei7;s6:devicei8;i3;s4:gpuui7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;.
 row 291
 0
-i305599832;s28:identity.w1379.search-domaini1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s6:domaini8;i3;t59651;i7;t59667;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t59681;i67;i0;i68;i341;i38;t653;i39;t60070;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t2139;i50;i-1;i51;i-1;i85;s4:texti0;.
+i305599832;s28:identity.w1379.search-domaini1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s6:domaini8;i3;t72161;i7;t72177;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t72191;i67;i0;i68;i341;i38;t653;i39;t72580;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t2139;i50;i-1;i51;i-1;i85;s4:texti0;.
 row 378
 0
-i305599832;s39:identity.w1379.portability-every-filteri1;s0:i0;i0;i0;i59;t6939;i7;t60321;i8;i3;s4:rusti7;t60336;i8;i3;s3:gpui7;t60351;i8;i3;s3:gpui7;t60363;i8;i3;s6:nvidiai7;t60378;i8;i3;s3:amdi7;t60390;i8;i3;s3:yesi7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t6979;i39;t60402;i67;i0;i68;i136;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t60806;i50;i-1;i51;i-1;i85;s4:texti0;.
+i305599832;s39:identity.w1379.portability-every-filteri1;s0:i0;i0;i0;i59;t6939;i7;t72831;i8;i3;s4:rusti7;t72846;i8;i3;s3:gpui7;t72861;i8;i3;s3:gpui7;t72873;i8;i3;s6:nvidiai7;t72888;i8;i3;s3:amdi7;t72900;i8;i3;s3:yesi7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t6979;i39;t72912;i67;i0;i68;i136;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t73316;i50;i-1;i51;i-1;i85;s4:texti0;.

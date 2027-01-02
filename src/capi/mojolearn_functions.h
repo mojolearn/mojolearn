@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5544
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 193162416228396011LL
+#define MOJOLEARN_FUNCTION_COUNT 5586
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 353114948726556295LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -3761,6 +3761,7 @@
  *   array  args                 data       F32 [...] (optional)
  *   array  u_lower              data       F32 [...] (optional)
  *   array  u_upper              data       F32 [...] (optional)
+ *   array  x_init               data       F32 [...] (optional)
  *   value  dynamics             union                  construct default null
  *   value  cost                 union                  construct default null
  *   value  final_cost           union                  construct default null
@@ -3789,6 +3790,7 @@
  *   array  u_lower              data       F32 [...] (optional)
  *   array  u_upper              data       F32 [...] (optional)
  *   array  grad_cost            data       F32 [...] (optional)
+ *   array  x_init               data       F32 [...] (optional)
  *   value  dynamics             union                  construct default null
  *   value  cost                 union                  construct default null
  *   value  final_cost           union                  construct default null
@@ -3813,6 +3815,7 @@
  *   array  u_lower              data       F32 [...] (optional)
  *   array  u_upper              data       F32 [...] (optional)
  *   array  last_plan            data       F32 [...] (optional)
+ *   array  x_init               data       F32 [...] (optional)
  *   value  dynamics             union                  construct default null
  *   value  cost                 union                  construct default null
  *   value  final_cost           union                  construct default null
@@ -3978,7 +3981,7 @@
  */
 
 #define MOJOLEARN_FN_CROSS_VENDOR_STATE_HASH "cross_vendor.state_hash"
-/* cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way, on the host.
+/* cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is copied from the devices once and hashed the same way, on the host.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  state                parameter  F32/F64/I32/I64/U8 [...] (optional)
  *   value  trainer              estimator              construct default null
@@ -4427,19 +4430,21 @@
  */
 
 #define MOJOLEARN_FN_DAE_SOLVE_DAE "dae.solve_dae"
-/* dae.solve_dae: Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp). dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+/* dae.solve_dae: Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. reset and event_times are solve_ivp's: an event, or a given time, changes the state, and the integration goes on from there. The state a reset answers is made consistent as the start is: its differential components stay, the algebraic ones are found again at the event's time, and y_resets holds that state; where none is found the solve ends with status -1 and says so. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp); a solve with reset or event_times has none. dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t_span               data       F64 [...]
  *   array  y0                   data       F32 [...]
  *   array  yp0                  data       F32 [...] (optional)
  *   array  t_eval               data       F64 [...] (optional)
  *   array  args                 data       F32 [...] (optional)
+ *   array  event_times          events     F64 [...] (optional)
  *   array  terminal             events     F64 [...] (optional)
  *   array  direction            events     F64 [...] (optional)
  *   value  fun                  union                  construct default null
  *   value  method               enum                   construct default "Radau"
  *   value  dense_output         truthy                 construct default false
  *   value  events               union                  construct default null
+ *   value  reset                union                  construct default null
  *   value  mass                 union                  construct default null
  *   value  first_step           union                  construct default null
  *   value  max_step             number                 construct default "inf"
@@ -4459,6 +4464,7 @@
  *   output success              data   U8 [...]
  *   output ts                   data   F64 [...]
  *   output interpolants         data   F32 [...]
+ *   output y_resets             data   F32 [...]
  */
 
 #define MOJOLEARN_FN_DAE_SOLVE_DAE_VJP "dae.solve_dae_vjp"
@@ -4858,7 +4864,7 @@
  */
 
 #define MOJOLEARN_FN_DDE_SOLVE_DDE "dde.solve_dde"
-/* dde.solve_dde: Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken; to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
+/* dde.solve_dde: Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. reset and event_times are solve_ivp's too: an event, or a given time, changes the state, and the integration goes on from there. The equation then reads the jump again a delay later: up to that time a delayed state is the one before the reset, from it on the one after, and a step ends there. Times of events that accumulate end the solve with status -1, its answer up to there kept. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken (a solve with reset or event_times has none); to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t_span               data       F64 [...]
  *   array  y0                   data       F32 [...] (optional)
@@ -4867,11 +4873,13 @@
  *   array  history_args         data       F32 [...] (optional)
  *   array  terminal             events     F64 [...] (optional)
  *   array  direction            events     F64 [...] (optional)
+ *   array  event_times          events     F64 [...] (optional)
  *   value  f                    union                  construct default null
  *   value  history              union                  construct default null
  *   value  delays               union                  construct default null
  *   value  method               enum                   construct default "RK45"
  *   value  events               union                  construct default null
+ *   value  reset                union                  construct default null
  *   value  first_step           union                  construct default null
  *   value  max_step             number                 construct default "inf"
  *   value  rtol                 union                  construct default 0.001
@@ -4886,6 +4894,7 @@
  *   output status               data   I32 [...]
  *   output message              data   TEXT [...]
  *   output success              data   U8 [...]
+ *   output y_resets             data   F32 [...]
  */
 
 #define MOJOLEARN_FN_DDE_SOLVE_DDE_VJP "dde.solve_dde_vjp"
@@ -7915,7 +7924,7 @@
  */
 
 #define MOJOLEARN_FN_INSPECTION_PARTIAL_DEPENDENCE "inspection.partial_dependence"
-/* inspection.partial_dependence: Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion'). X on a device is read there; the grid, and the averages over the estimator's answers, are formed on the host.
+/* inspection.partial_dependence: Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion'). X on a device is read there. The grid and the answer are formed on the host; with method='brute' and kind='average' the estimator's answers are averaged where a GPU estimator leaves them. An estimator that answers in host memory, and kind='individual' or 'both', bring them back once a batch of grid points and send them over once to be averaged.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n,d]
  *   array  sample_weight        weights    F32 [n] (optional)
@@ -8005,19 +8014,24 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_SOLVE_IVP "integrate.solve_ivp"
-/* integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+/* integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t_span               data       F64 [...]
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t_eval               data       F64 [...] (optional)
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  terminal             events     F64 [...] (optional)
  *   array  direction            events     F64 [...] (optional)
+ *   array  event_times          events     F64 [et] (optional)
  *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
+ *   array  linear               data       F32/U32 [lr] or [lr,sc] (optional)
+ *   array  mass                 data       F32/U32 [wr] or [wr,sc] (optional)
+ *   array  M                    data       F32/U32 [pr] or [pr,sc] (optional)
  *   value  fun                  union                  construct default null
  *   value  method               enum                   construct default "RK45"
  *   value  dense_output         truthy                 construct default false
  *   value  events               union                  construct default null
+ *   value  reset                union                  construct default null
  *   value  vectorized           ignored                construct default false
  *   value  first_step           union                  construct default null
  *   value  max_step             number                 construct default "inf"
@@ -8028,12 +8042,17 @@
  *   value  uband                union                  construct default null
  *   value  min_step             union                  construct default null
  *   value  adjoint              union                  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  fun_implicit         union                  construct default null
+ *   value  linear_solver        union                  construct default null
+ *   value  preconditioner       union                  construct default null
+ *   value  contour_points       union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_events             data   F64 [...]
- *   output y_events             data   F32 [...]
+ *   output y_events             data   entry [...]
  *   output nfev                 data   I32 [...]
  *   output njev                 data   I32 [...]
  *   output nlu                  data   I32 [...]
@@ -8041,11 +8060,12 @@
  *   output message              data   TEXT [...]
  *   output success              data   U8 [...]
  *   output ts                   data   F64 [...]
- *   output interpolants         data   F32 [...]
+ *   output interpolants         data   entry [...]
+ *   output y_resets             data   entry [...]
  */
 
 #define MOJOLEARN_FN_INTEGRATE_FORWARD_SENSITIVITY "integrate.forward_sensitivity"
-/* integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun a state before the integration (a y0 on a GPU comes home for it, once). n (1 + K) is at most 1024. y0 of shape (B, n) integrates B initial states at once, as solve_ivp's, each in steps of its own, and wants t_eval: y is (B, n, m), dy (B, n, K, m), NaN where a state did not come, and the arrays of events are (B, k), (B, k, n), (B, k, K) and (B, k, n, K), NaN past a state's own. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events of one state, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+/* integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. reset and event_times are solve_ivp's. Across an event that resets the state to R(t, y, p) the derivative goes from S to (dR/dy) S + dR/dp + (f+ - (dR/dy) f - dR/dt) (dg/dy S + dg/dp) / (dg/dt + dg/dy f), f+ the slope after the event: the saltation matrix, which counts that the event's time moves (a scheduled time does not: the last term is then absent). y_resets and dy_resets hold the state after each event and its derivative, the motion of the time counted; an event that resets the state and only touches 0 is refused, for neither its time nor what follows has a derivative. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun a state before the integration (a y0 on a GPU comes home for it, once). n (1 + K) is at most 1024, but for large states with method='BDF' and linear, a sparse jac_sparsity, linear_solver or preconditioner, as solve_ivp's: each derivative is then a tangent of fun's program beside its state, all of them share the one sparse factorization or the preconditioner of the states' own step, and the memory is some multiple of n (1 + K) numbers a state; that form takes no events, no reset or event_times and not wrt='t0', a batch takes one sequence of steps, and its gradient in a Session is solve_ivp_vjp's with grad_dy. y0 of shape (B, n) integrates B initial states at once, as solve_ivp's, each in steps of its own, and wants t_eval: y is (B, n, m), dy (B, n, K, m), NaN where a state did not come, and the arrays of events are (B, k), (B, k, n), (B, k, K) and (B, k, n, K), NaN past a state's own. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and in the times of t_eval themselves, by its right-hand side there, so that the times to measure at can be optimized (sensitivity.fisher_information, sensitivity.design.optimality; not of the form for large states); t_events, y_events, dt_events and dy_events of one state carry gradients in y0 and args, with or without t_eval, where the event crosses 0. With reset or event_times every answer, y_resets and dy_resets too, carries them across the events, of one state or of a batch, and event_times have a gradient as well. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t_span               data       F64 [...]
  *   array  y0                   data       F32 [...]
@@ -8053,7 +8073,13 @@
  *   array  t_eval               data       F64 [...] (optional)
  *   array  terminal             events     F64 [...] (optional)
  *   array  direction            events     F64 [...] (optional)
+ *   array  event_times          events     F64 [et] (optional)
+ *   array  linear               data       F32/U32 [lr] or [lr,sc] (optional)
+ *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
+ *   value  linear_solver        union                  construct default null
+ *   value  preconditioner       union                  construct default null
  *   value  events               union                  construct default null
+ *   value  reset                union                  construct default null
  *   value  fun                  union                  construct default null
  *   value  wrt                  union                  construct default null
  *   value  method               enum                   construct default "RK45"
@@ -8076,6 +8102,8 @@
  *   output status               data   I32 [...]
  *   output message              data   TEXT [...]
  *   output success              data   U8 [...]
+ *   output y_resets             data   F32 [...]
+ *   output dy_resets            data   F32 [...]
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODEINT "integrate.odeint"
@@ -8110,13 +8138,14 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODE_SOLUTION_EVALUATE "integrate.ode_solution_evaluate"
-/* integrate.ode_solution_evaluate: The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32.
+/* integrate.ode_solution_evaluate: The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. It is computed in float32, or with dtype='float64' in float64, which a solution integrated with dtype='float64' is given to. Example: the interpolants of y' = 3 t^2 from y(0) = 1 answer 2 at t = 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  at                   data       F64 [...]
  *   array  ts                   data       F64 [...]
- *   array  interpolants         data       F32 [...]
+ *   array  interpolants         data       F32/F64 [...]
+ *   value  dtype                union                  construct default null
  *   value  device               device                 construct default null
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODE_SOLUTION_ENDS "integrate.ode_solution_ends"
@@ -8497,28 +8526,29 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_RK45_START "integrate.rk45_start"
-/* integrate.rk45_start: Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which its step() takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. float32.
+/* integrate.rk45_start: Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which its step() takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. It runs in float32, or with dtype='float64' in float64, which its steps are then given too.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t_bound              data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   value  fun                  union                  construct default null
  *   value  max_step             number                 construct default "inf"
  *   value  rtol                 union                  construct default 0.001
  *   value  atol                 union                  construct default 1e-06
  *   value  vectorized           ignored                construct default false
  *   value  first_step           union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_old                data   F64 [...]
  *   output status               data   I64 [...]
  *   output nfev                 data   I64 [...]
  *   output njev                 data   I64 [...]
  *   output nlu                  data   I64 [...]
- *   output words                data   F32 [...]
+ *   output words                data   entry [...]
  *   output counts               data   I64 [...]
  *   output method               data   I64 [...]
  */
@@ -8527,25 +8557,26 @@
 /* integrate.rk23_start: Begin an integration as RK45 does, by Bogacki and Shampine's 3(2) pair (SciPy's RK23).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t_bound              data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   value  fun                  union                  construct default null
  *   value  max_step             number                 construct default "inf"
  *   value  rtol                 union                  construct default 0.001
  *   value  atol                 union                  construct default 1e-06
  *   value  vectorized           ignored                construct default false
  *   value  first_step           union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_old                data   F64 [...]
  *   output status               data   I64 [...]
  *   output nfev                 data   I64 [...]
  *   output njev                 data   I64 [...]
  *   output nlu                  data   I64 [...]
- *   output words                data   F32 [...]
+ *   output words                data   entry [...]
  *   output counts               data   I64 [...]
  *   output method               data   I64 [...]
  */
@@ -8554,25 +8585,26 @@
 /* integrate.dop853_start: Begin an integration as RK45 does, by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t_bound              data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   value  fun                  union                  construct default null
  *   value  max_step             number                 construct default "inf"
  *   value  rtol                 union                  construct default 0.001
  *   value  atol                 union                  construct default 1e-06
  *   value  vectorized           ignored                construct default false
  *   value  first_step           union                  construct default null
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_old                data   F64 [...]
  *   output status               data   I64 [...]
  *   output nfev                 data   I64 [...]
  *   output njev                 data   I64 [...]
  *   output nlu                  data   I64 [...]
- *   output words                data   F32 [...]
+ *   output words                data   entry [...]
  *   output counts               data   I64 [...]
  *   output method               data   I64 [...]
  */
@@ -8581,9 +8613,9 @@
 /* integrate.radau_start: Begin an integration as RK45 does, by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems (SciPy's Radau); jac is solve_ivp's.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t_bound              data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
  *   value  fun                  union                  construct default null
  *   value  max_step             number                 construct default "inf"
@@ -8595,13 +8627,13 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_old                data   F64 [...]
  *   output status               data   I64 [...]
  *   output nfev                 data   I64 [...]
  *   output njev                 data   I64 [...]
  *   output nlu                  data   I64 [...]
- *   output words                data   F32 [...]
+ *   output words                data   entry [...]
  *   output counts               data   I64 [...]
  *   output method               data   I64 [...]
  */
@@ -8610,9 +8642,9 @@
 /* integrate.bdf_start: Begin an integration as RK45 does, by the backward differentiation formulas of variable order 1 to 5, for stiff problems (SciPy's BDF); jac is solve_ivp's.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t_bound              data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
  *   value  fun                  union                  construct default null
  *   value  max_step             number                 construct default "inf"
@@ -8624,13 +8656,13 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_old                data   F64 [...]
  *   output status               data   I64 [...]
  *   output nfev                 data   I64 [...]
  *   output njev                 data   I64 [...]
  *   output nlu                  data   I64 [...]
- *   output words                data   F32 [...]
+ *   output words                data   entry [...]
  *   output counts               data   I64 [...]
  *   output method               data   I64 [...]
  */
@@ -8639,9 +8671,9 @@
 /* integrate.lsoda_start: Begin an integration as RK45 does, by LSODA, which goes from the Adams methods to BDF and back by itself (SciPy's LSODA); jac, lband, uband and min_step are solve_ivp's.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
- *   array  y0                   data       F32 [...]
+ *   array  y0                   data       F32/F64 [...]
  *   array  t_bound              data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   value  fun                  union                  construct default null
  *   value  first_step           union                  construct default null
  *   value  min_step             number                 construct default 0.0
@@ -8655,13 +8687,13 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_old                data   F64 [...]
  *   output status               data   I64 [...]
  *   output nfev                 data   I64 [...]
  *   output njev                 data   I64 [...]
  *   output nlu                  data   I64 [...]
- *   output words                data   F32 [...]
+ *   output words                data   entry [...]
  *   output counts               data   I64 [...]
  *   output method               data   I64 [...]
  */
@@ -8670,11 +8702,11 @@
 /* integrate.ode_step: Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t0                   data       F64 [...]
- *   array  y                    data       F32 [...]
+ *   array  y                    data       F32/F64 [...]
  *   array  t_bound              data       F64 [...]
- *   array  words                data       F32 [...]
+ *   array  words                data       F32/F64 [...]
  *   array  counts               data       I64 [cr,ck]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
  *   value  fun                  union                  construct default null
  *   value  method               number                 construct default null
@@ -8690,16 +8722,17 @@
  *   value  lband                union                  construct default null
  *   value  uband                union                  construct default null
  *   value  min_step             number                 construct default 0.0
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  *   output t_old                data   F64 [...]
  *   output status               data   I64 [...]
  *   output nfev                 data   I64 [...]
  *   output njev                 data   I64 [...]
  *   output nlu                  data   I64 [...]
- *   output words                data   F32 [...]
+ *   output words                data   entry [...]
  *   output counts               data   I64 [...]
  *   output method               data   I64 [...]
  */
@@ -8719,12 +8752,12 @@
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  at                   data       F64 [...]
  *   array  t0                   data       F64 [...]
- *   array  y                    data       F32 [...]
+ *   array  y                    data       F32/F64 [...]
  *   array  t_bound              data       F64 [...]
- *   array  words                data       F32 [...]
+ *   array  words                data       F32/F64 [...]
  *   array  counts               data       I64 [cr,ck]
  *   array  t_old                data       F64 [...]
- *   array  args                 data       F32 [...] (optional)
+ *   array  args                 data       F32/F64 [...] (optional)
  *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
  *   value  fun                  union                  construct default null
  *   value  method               number                 construct default null
@@ -8736,9 +8769,10 @@
  *   value  lband                union                  construct default null
  *   value  uband                union                  construct default null
  *   value  min_step             number                 construct default 0.0
+ *   value  dtype                union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
- *   output y                    data   F32 [...]
+ *   output y                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_PPOLY "interpolate.ppoly"
@@ -12213,7 +12247,7 @@
  */
 
 #define MOJOLEARN_FN_MODELS_TOKENIZER_PRETOKENIZE "models.tokenizer.pretokenize"
-/* models.tokenizer.pretokenize: Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets. The bytes are read on the host and the offsets, found on the library's device, are answered there.
+/* models.tokenizer.pretokenize: Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets. The bytes are read on the host and the offsets, found on the library's device, are answered there: one copy to the device and one back a call.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          U8 [n]
  *   value  device               device                 construct default null
@@ -12324,7 +12358,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLD_DIFFUSION_PSEUDOTIME "manifold.diffusion_pseudotime"
-/* manifold.diffusion_pseudotime: Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root, 1 at the farthest node. With n_branchings above 0 the nodes are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices). Nodes at equal distances are taken in the order of their index. The map's numbers are kept on the host, where the answers are given; the distances run on the library's device.
+/* manifold.diffusion_pseudotime: Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root, 1 at the farthest node. With n_branchings above 0 the nodes are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices). Nodes at equal distances are taken in the order of their index. The map's numbers are kept on the host, where the answers are given; the distances run on the library's device, to which a call copies the map once; with n_branchings above 0 the search reads a few numbers back a step.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  diffmap              estimator              construct default null
  *   value  n_branchings         number                 construct default 0
@@ -22714,7 +22748,7 @@
  *   output S_conf               data   F64 [...]
  *   output ST                   data   F64 [...]
  *   output ST_conf              data   F64 [...]
- *   output select               data   F64 [...]
+ *   output select               data   I64 [...]
  *   output Sa_sum               data   F64 [...]
  *   output Sa_sum_conf          data   F64 [...]
  *   output Sb_sum               data   F64 [...]
@@ -52445,7 +52479,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52458,7 +52492,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52471,7 +52505,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52484,7 +52518,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52497,7 +52531,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52510,7 +52544,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52523,7 +52557,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52536,7 +52570,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52548,7 +52582,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52560,7 +52594,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52572,7 +52606,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52584,7 +52618,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52596,7 +52630,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output low                  data   F64 [...]
  *   output high                 data   F64 [...]
@@ -52610,7 +52644,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output low                  data   F64 [...]
  *   output high                 data   F64 [...]
@@ -52624,7 +52658,7 @@
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
  *   value  moments              ignored                construct default "mv"
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output mean                 data   F64 [...]
  *   output variance             data   F64 [...]
@@ -52640,7 +52674,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52652,7 +52686,7 @@
  *   array  beta                 data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52668,7 +52702,7 @@
  *   array  ub                   data       F64/F32 [...] (optional)
  *   value  func                 enum                   construct default null
  *   value  conditional          truthy                 construct default false
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -52682,7 +52716,7 @@
  *   array  scale                data       F64/F32 [...] (optional)
  *   value  size                 int_list               construct default null
  *   value  random_state         number                 construct default null
- *   value  parameterization     enum                   construct default "S1"
+ *   value  parameterization     enum                   construct default "s1"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -71131,6 +71165,864 @@
  *   value  n_iter_max           number                 construct default 100
  *   value  device               device                 construct default null
  *   output grad_X               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_MULTIPLE_SHOOTING "integrate.multiple_shooting"
+/* integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. All segments are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True and hess with hessian=True. Limits: n (1 + n + args) is at most 1024. For very many segments the memory of a fit grows as their number, with tr_solver 'lsmr'. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves a system of all the unknowns, whose memory grows as the square of the segments with 'penalty'. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, with each segment's times counted from its own start. Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  t                    data       F64 [...]
+ *   array  y                    data       F32 [...]
+ *   array  y0                   data       F32 [...]
+ *   array  args                 data       F32 [...] (optional)
+ *   array  segment_times        data       F64 [...] (optional)
+ *   array  states0              data       F32 [...] (optional)
+ *   array  sigma                weights    F32 [...] (optional)
+ *   array  args_lower           bounds     F32 [pl] (optional)
+ *   array  args_upper           bounds     F32 [pu] (optional)
+ *   value  fun                  union                  construct default null
+ *   value  n_segments           union                  construct default null
+ *   value  continuity           enum                   construct default "penalty"
+ *   value  continuity_weight    number                 construct default 100.0
+ *   value  constraint_tol       number                 construct default 1e-05
+ *   value  fit_y0               truthy                 construct default true
+ *   value  method               enum                   construct default "RK45"
+ *   value  rtol                 number                 construct default 0.0001
+ *   value  atol                 number                 construct default 1e-06
+ *   value  solver               enum                   construct default "trf"
+ *   value  tr_solver            union                  construct default null
+ *   value  ftol                 number                 construct default 1e-08
+ *   value  xtol                 number                 construct default 1e-08
+ *   value  gtol                 number                 construct default 1e-08
+ *   value  max_nfev             union                  construct default null
+ *   value  return_jac           truthy                 construct default false
+ *   value  hessian              truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output args                 data   F32 [...]
+ *   output states               data   F32 [...]
+ *   output y                    data   F32 [...]
+ *   output gaps                 data   F32 [...]
+ *   output segment_times        data   F64 [...]
+ *   output cost                 data   F32 [...]
+ *   output fun                  data   F32 [...]
+ *   output jac                  data   F32 [...]
+ *   output optimality           data   F32 [...]
+ *   output multipliers          data   F32 [...]
+ *   output hess                 data   F32 [...]
+ *   output nfev                 data   I32 [...]
+ *   output njev                 data   I32 [...]
+ *   output status               data   I32 [...]
+ *   output message              data   TEXT [...]
+ *   output success              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_STATESPACE_ENSEMBLE_KALMAN_FILTER "statespace.ensemble_kalman_filter"
+/* statespace.ensemble_kalman_filter: The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance. The transition and the observation may be any programs of the state, no derivative of them is taken, and what is solved a step has the size of the ensemble, whatever the state's is, so a state may hold very many numbers. A step moves every member by transition_functions and a draw of transition_covariance, then toward the step's observation by the members' own covariance: with method='enkf' each member toward the observation with a draw of its noise (the draws' means are taken out), with 'etkf' all of them by the symmetric transform of the ensemble, which draws nothing and keeps the mean. inflation widens the members about their mean before each observation; localization_distances and localization_radius give each number of the state an analysis of its own, by the observations near it, each weighed by gaspari_cohn. As in KalmanFilter the initial ensemble is the state at the first observation, which no transition comes before, and a row of X with a NaN is missing. All members are moved in one launch. The work is in float64, and the same random_state gives the same answer on every device. In a recording mojolearn.ops Session the answers carry gradients in X, initial_ensemble, args and the two covariances, through every step, with the draws held. Returns filtered_state_means, (n_timesteps, n_dim_state), and filtered_state_ensembles, (n_timesteps, members, n_dim_state), the members given the observations up to their step; X of several filters gives both a leading axis. The covariance at step t is numpy.cov of filtered_state_ensembles[t]. Example: with an observation of the state itself of variance 1, the members [-1] and [1], whose variance is 2, and X = [[3]], the mean is 2.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  X                    data       F64 [...]
+ *   array  initial_ensemble     data       F64 [...]
+ *   array  observation_covariance parameters F64 [...]
+ *   array  transition_covariance parameters F64 [...] (optional)
+ *   array  args                 parameters F64 [...] (optional)
+ *   array  localization_distances parameters F64 [...] (optional)
+ *   value  observation_functions union                  construct default null
+ *   value  transition_functions union                  construct default null
+ *   value  method               enum                   construct default "enkf"
+ *   value  inflation            number                 construct default 1.0
+ *   value  localization_radius  union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output filtered_state_means data   F64 [...]
+ *   output filtered_state_ensembles data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATESPACE_ENSEMBLE_KALMAN_SMOOTHER "statespace.ensemble_kalman_smoother"
+/* statespace.ensemble_kalman_smoother: The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it. What an observation does to the members of its own step is a product by one matrix of the ensemble's size, and the same matrix moves the members of every step before; the products are made once, from the last step back, so the smoother costs about what the filter does. The arguments are the filter's. In a recording mojolearn.ops Session the answers carry the filter's gradients. Returns smoothed_state_means and smoothed_state_ensembles, of the shapes of the filter's answers; at the last step they are the filter's. Example: for a state that does not move, without noise, every step's smoothed members are the filter's last ones.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  X                    data       F64 [...]
+ *   array  initial_ensemble     data       F64 [...]
+ *   array  observation_covariance parameters F64 [...]
+ *   array  transition_covariance parameters F64 [...] (optional)
+ *   array  args                 parameters F64 [...] (optional)
+ *   array  localization_distances parameters F64 [...] (optional)
+ *   value  observation_functions union                  construct default null
+ *   value  transition_functions union                  construct default null
+ *   value  method               enum                   construct default "enkf"
+ *   value  inflation            number                 construct default 1.0
+ *   value  localization_radius  union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output smoothed_state_means data   F64 [...]
+ *   output smoothed_state_ensembles data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATESPACE_ENSEMBLE_KALMAN_FILTER_VJP "statespace.ensemble_kalman_filter_vjp"
+/* statespace.ensemble_kalman_filter_vjp: The gradients of a number in the observations, the initial ensemble, the covariances and args, given its gradient in the ensembles that ensemble_kalman_filter answers, or with smooth=True in those of ensemble_kalman_smoother: the vector-Jacobian product, the draws held. The arguments are the filter's, with grad_ensembles of the shape of its ensembles. The filter is run again and its steps taken backward, each through its analysis and by one reverse sweep a member through the programs. A gradient in a covariance given as a matrix is symmetric. The noise enters by the root of transition_covariance, which has no derivative at 0: a matrix must be positive definite, or ValueError is raised, and the gradient in a variance 0 is infinite where the variance moves anything. Returns grad_X, grad_initial_ensemble, grad_observation_covariance and, where given, grad_transition_covariance and grad_args, each of its argument's shape. Example: with an observation of the state itself of variance 1, the members [-1] and [1], X = [[3]] and method='etkf', the mean of the members moves by 2/3 with X: grad_ensembles = [[[0.5], [0.5]]] gives grad_X = [[2/3]].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  X                    data       F64 [...]
+ *   array  initial_ensemble     data       F64 [...]
+ *   array  grad_ensembles       gradient   F64 [...]
+ *   array  observation_covariance parameters F64 [...]
+ *   array  transition_covariance parameters F64 [...] (optional)
+ *   array  args                 parameters F64 [...] (optional)
+ *   array  localization_distances parameters F64 [...] (optional)
+ *   value  observation_functions union                  construct default null
+ *   value  transition_functions union                  construct default null
+ *   value  method               enum                   construct default "enkf"
+ *   value  inflation            number                 construct default 1.0
+ *   value  localization_radius  union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  smooth               truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output grad_X               data   F64 [...]
+ *   output grad_initial_ensemble data   F64 [...]
+ *   output grad_observation_covariance data   F64 [...]
+ *   output grad_transition_covariance data   F64 [...]
+ *   output grad_args            data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATESPACE_ENSEMBLE_KALMAN_INVERSION "statespace.ensemble_kalman_inversion"
+/* statespace.ensemble_kalman_inversion: Ensemble Kalman inversion: the parameters of a model from what it should answer, without a derivative of the model. forward is a program of the parameters, (p,), that answers m numbers, and y those that were observed, with noise of observation_covariance. Each iteration evaluates the model at every member of the ensemble, in one launch, and moves the members toward y as an observation of ensemble_kalman_filter does, with the covariance observation_covariance / h. The members stay in the span of the first ones, so initial_ensemble, draws of what was known of the parameters, decides what can be found; with fewer members than parameters give localization, or more members. With step_size=None the lengths h are chosen by the members' misfits (the data misfit controller) and end at the sum 1, where for a linear model the members of method='etkf' have the mean and the covariance of the posterior; with a step_size, max_iter iterations of that length go on toward the least squares solution, which takes the misfit below the noise: end them with tol=1. In a recording mojolearn.ops Session x and ensemble carry gradients in y, initial_ensemble, args and observation_covariance, through the lengths the misfits choose too. Returns an EnsembleInversionResult: x, the members' mean, ensemble, misfit, time, nit and status. On a GPU three numbers an iteration come home where the misfits choose its length or tol ends the iterations; with a step_size and tol 0 the record of the misfits comes home once. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is [16/9].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  initial_ensemble     data       F64 [...]
+ *   array  y                    data       F64 [...]
+ *   array  observation_covariance parameters F64 [...]
+ *   array  args                 parameters F64 [...] (optional)
+ *   array  localization_distances parameters F64 [...] (optional)
+ *   value  forward              union                  construct default null
+ *   value  method               enum                   construct default "enkf"
+ *   value  step_size            union                  construct default null
+ *   value  max_iter             number                 construct default 50
+ *   value  tol                  number                 construct default 0.0
+ *   value  inflation            number                 construct default 1.0
+ *   value  localization_radius  union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 [...]
+ *   output ensemble             data   F64 [...]
+ *   output misfit               data   F64 [...]
+ *   output time                 data   F64 []
+ *   output nit                  data   I64 []
+ *   output status               data   I64 []
+ */
+
+#define MOJOLEARN_FN_STATESPACE_ENSEMBLE_KALMAN_INVERSION_VJP "statespace.ensemble_kalman_inversion_vjp"
+/* statespace.ensemble_kalman_inversion_vjp: The gradients of a number in y, the initial ensemble, the covariance and args, given its gradient in the last ensemble that ensemble_kalman_inversion answers: the vector-Jacobian product of its iterations, the draws held. The arguments are the inversion's, with grad_ensemble of the shape of its ensemble; a number that reads the mean x has in each member its gradient over their count. With step_size=None the lengths that the misfits choose move with the data, and the gradient goes through them. How many iterations there are, by the lengths or by tol, is held: the gradient is that of the iterations made. Returns grad_y, grad_initial_ensemble, grad_observation_covariance and, where given, grad_args, each of its argument's shape. Example: for the model 2 x with y = [4], the noise's variance 1, the members [-1] and [1] and one step of length 1 with method='etkf', x is 4/9 of y: grad_ensemble = [[0.5], [0.5]] gives grad_y = [4/9].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  initial_ensemble     data       F64 [...]
+ *   array  y                    data       F64 [...]
+ *   array  grad_ensemble        gradient   F64 [...]
+ *   array  observation_covariance parameters F64 [...]
+ *   array  args                 parameters F64 [...] (optional)
+ *   array  localization_distances parameters F64 [...] (optional)
+ *   value  forward              union                  construct default null
+ *   value  method               enum                   construct default "enkf"
+ *   value  step_size            union                  construct default null
+ *   value  max_iter             number                 construct default 50
+ *   value  tol                  number                 construct default 0.0
+ *   value  inflation            number                 construct default 1.0
+ *   value  localization_radius  union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output grad_y               data   F64 [...]
+ *   output grad_initial_ensemble data   F64 [...]
+ *   output grad_observation_covariance data   F64 [...]
+ *   output grad_args            data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATESPACE_GASPARI_COHN "statespace.gaspari_cohn"
+/* statespace.gaspari_cohn: Gaspari and Cohn's correlation of compact support (1999, equation 4.10): a smooth function of a distance much like a Gaussian's bell that is 1 at 0, 5/24 at the radius c and exactly 0 from 2 c on. It weighs the observations of the ensemble Kalman filters' localization, and times a covariance element by element it takes out the spurious far ones and leaves a covariance. With r = |distance| / c it is 1 - 5/3 r^2 + 5/8 r^3 + 1/2 r^4 - 1/4 r^5 up to r = 1 and 4 - 5 r + 5/3 r^2 + 5/8 r^3 - 1/2 r^4 + 1/12 r^5 - 2 / (3 r) from there to 2. In a recording mojolearn.ops Session it carries gradients in distances. Returns weights, of the shape of distances. Example: gaspari_cohn([0, 1, 2]) is [1, 0.2083333, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  distances            data       F64 [...]
+ *   value  radius               number                 construct default 1.0
+ *   value  device               device                 construct default null
+ *   output weights              data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_DESIGN_OPTIMALITY "sensitivity.design.optimality"
+/* sensitivity.design.optimality: How good an experiment is, as one number of the Fisher information matrix it would give (sensitivity.fisher_information): with criterion='D' the logarithm of its determinant, with 'A' the trace of its inverse, with 'E' its smallest eigenvalue. Of a stack of matrices each has its own number, all taken side by side on the device in float64. Of a matrix without an inverse, whose measurements leave a combination of the parameters undetermined, 'D' is minus infinity and 'A' infinity: a pivot of the Cholesky factorization within P 2^-50 of its own diagonal number counts as 0, whatever the units of the parameters. The mean of the matrix and its transpose is read. In a recording mojolearn.ops Session the number carries gradients to fisher, and through fisher_information to what the experiment is made of: the weights of its measurements, the places of its sensors, or the times at which a differential equation is observed (integrate.forward_sensitivity with t_eval). optimize.minimize over a saved program that calls it, with the weights between 0 and 1 and their sum held at 1, finds the best continuous design. A smallest eigenvalue that is a double one has no derivative; the gradient is then that of one of its directions. An array on a GPU is read where it lies, and the answer stays there. Raises ValueError for matrices that are not square. Example: of [[2, 1], [1, 2]] 'D' is log 3 = 1.0986, 'A' 4/3 and 'E' 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  fisher               data       F64 [...]
+ *   value  criterion            enum                   construct default "D"
+ *   value  device               device                 construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_DESIGN_SELECT "sensitivity.design.select"
+/* sensitivity.design.select: Choose k of N candidate measurements so that they tell most about a model's parameters: when to observe, where to put sensors, which experiments to run. jac holds the derivatives of every candidate's observations in the parameters, as sensitivity.fisher_information takes them, or func and x give a saved program of the candidates' observations and the parameters. The set starts empty and takes the best candidate beside those it has, k times; then, as long as that raises the criterion by more than tol, the best exchange of one that was taken for one that was not is made (Fedorov's algorithm), so no set comes twice and the exchanges end. The scores of all candidates, and of all k N exchanges of a round, are taken in one pass across the device, in float64. While a set sees fewer combinations than there are parameters, the candidate that adds the most to those it sees counts as the best; with criterion='D' the first picks are then the rows a QR factorization with column pivoting takes of jac, each parameter's derivatives over their root mean square: linalg.qr(jac.T, pivoting=True), whose P begins with them, places as many sensors as there are parameters (or modes of a field), without exchanges. The result is the best set that no single exchange improves, which is not proven to be the best of all. Returns a dict: indices, the candidates taken, in the order they were, one that was exchanged standing where the one it replaced was; value, the criterion of the set, as optimality answers it; fisher, the information of the set and the prior; exchanges, how many were made; and converged, 1 where the last round found none, 0 where maxiter ended them. Each new measurement after others: give their information as prior and k=1. A candidate of several observations, a time at which two states are seen, counts as one: its observations are the places along the axes of jac other than axis and candidate_axis. For a criterion other than 'D' multiply each parameter's derivatives by its size first. A candidate whose derivatives are not finite is taken last. In k and the number of candidates the work of a round is their product, and the memory that of the derivatives themselves. In a recording mojolearn.ops Session value and fisher carry gradients to jac, sigma and prior, or with func to x, by the program's exact second derivatives: those of the set that was taken, which itself changes at jumps alone. Arrays on a GPU are read where they lie, and the answers stay there; the host reads one number in four rounds. Raises ValueError where k is above N and replace is False. Example: for a line a + b t with the candidates t = 0, 1, 2, 3, 4, jac = [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4]], select(jac, 2) takes the two ends, indices [4, 0].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  jac                  data       F64 [...] (optional)
+ *   array  sigma                data       F64 [...] (optional)
+ *   array  x                    data       F64 [...] (optional)
+ *   array  prior                data       F64 [...] (optional)
+ *   value  k                    number                 construct default null
+ *   value  criterion            enum                   construct default "D"
+ *   value  replace              truthy                 construct default false
+ *   value  func                 union                  construct default null
+ *   value  axis                 number                 construct default -1
+ *   value  candidate_axis       union                  construct default null
+ *   value  maxiter              number                 construct default 100
+ *   value  tol                  number                 construct default 1e-06
+ *   value  ridge                number                 construct default 1e-08
+ *   value  device               device                 construct default null
+ *   output indices              data   I64 [...]
+ *   output value                data   F64 []
+ *   output fisher               data   F64 [...]
+ *   output exchanges            data   I64 []
+ *   output converged            data   I64 []
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_DESIGN_EXPECTED_INFORMATION_GAIN "sensitivity.design.expected_information_gain"
+/* sensitivity.design.expected_information_gain: How much each of several designs of an experiment is expected to tell about a model's parameters, before it is run: the expected information gain of Bayesian experimental design, in nats, by nested Monte Carlo. Nothing is taken to be linear. Draw samples of the parameters from their prior, let the model predict what each design would observe at each of them, Y (sensitivity.evaluate runs a saved program at every pair; any simulator will do), and say the errors' sigma. At each sample num_draws observations with errors are made, and each asks how much more likely its own sample makes it than the samples do on average. Returns a dict of two bounds for each design. lower counts the sample itself among those, the prior contrastive estimate (PCE; Foster and others 2020): it is the information about which of the samples is the true one; its mean is under the gain of the prior they were drawn from and it is at most log(samples), so one near that asks for more samples. upper leaves the sample out, the nested Monte Carlo estimate (NMC; Ryan 2003, Rainforth and others 2018), and its mean is above. Between the two means lies the answer, and with more samples they meet. Both take every other sample as the inner ones of each, so no model is run again for them. With log_weights the samples stand for the weighted distribution, and the bounds hold as the samples grow many. Every design takes the same draws of the errors, so their differences are the designs' own. One measurement after another: give as log_weights the log-likelihood of what was observed so far at each sample, and the gains are those of the next one, given what is known. All the designs, samples and draws are taken in one pass across the device, in float64; the work is designs x num_draws x samples^2 x observations. In a recording mojolearn.ops Session lower and upper carry gradients to Y, sigma and log_weights, so a design's own numbers can be optimized through the model. Arrays on a GPU are read where they lie, and the answers stay there. Example: of two samples that a design tells apart without doubt, Y = [[0, 1000]], lower is log 2 = 0.6931, and of two it can not tell apart, Y = [[0, 0]], it is 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Y                    data       F64 [...]
+ *   array  sigma                data       F64 [...] (optional)
+ *   array  log_weights          data       F64 [...] (optional)
+ *   value  num_draws            number                 construct default 16
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output lower                data   F64 [...]
+ *   output upper                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_DESIGN_EXPECTED_INFORMATION_GAIN_BACKWARD "sensitivity.design.expected_information_gain_backward"
+/* sensitivity.design.expected_information_gain_backward: The gradient in Y, sigma and log_weights of a number whose gradient in expected_information_gain's answer is grad, for the same draws of the errors: what a recorded expected_information_gain gives in a mojolearn.ops Session, for a program that writes its own backward. Give the num_draws and the seed of the gain itself. Returns a dict: grad_Y, of Y's shape, and grad_sigma and grad_log_weights where sigma and log_weights are given. Arrays on a GPU are read where they lie, and the answers stay there. Example: where all the samples move together nothing is learned, so grad_Y sums to 0 over the samples of each design.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Y                    data       F64 [...]
+ *   array  grad                 gradient   F64 [...]
+ *   array  sigma                data       F64 [...] (optional)
+ *   array  log_weights          data       F64 [...] (optional)
+ *   value  num_draws            number                 construct default 16
+ *   value  seed                 union                  construct default null
+ *   value  bound                enum                   construct default "lower"
+ *   value  device               device                 construct default null
+ *   output grad_Y               data   F64 [...]
+ *   output grad_sigma           data   F64 [...]
+ *   output grad_log_weights     data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_FISHER_INFORMATION "sensitivity.fisher_information"
+/* sensitivity.fisher_information: The Fisher information matrix of a model's parameters under independent normal errors: the sum over the observations of the products of their derivatives in two parameters, each over the error's standard deviation. Its inverse bounds the covariance of any unbiased estimate (Cramer and Rao), which confidence_region and parameter_correlation read from it. Give jac, the derivatives of the observations, from wherever they come: evaluate(func, X, gradient=True), integrate.forward_sensitivity (axis=1), a recorded Session; or give func and x, a saved program of the observations and the parameters, and its own derivatives are taken. All the observations are summed across the device, in float64. In a recording mojolearn.ops Session the matrix carries gradients to jac and sigma, or with func to x, by the program's exact second derivatives, which an experiment can be designed by. Arrays on a GPU are read where they lie, and the answer stays there. Example: fisher_information([[1, 0], [1, 1], [1, 2]], sigma=0.5) is [[12, 12], [12, 20]].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  jac                  data       F64 [...] (optional)
+ *   array  sigma                data       F64 [...] (optional)
+ *   array  x                    data       F64 [...] (optional)
+ *   value  func                 union                  construct default null
+ *   value  axis                 number                 construct default -1
+ *   value  device               device                 construct default null
+ *   output fisher               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_SENSITIVITY_RANK "sensitivity.sensitivity_rank"
+/* sensitivity.sensitivity_rank: How many combinations of a model's parameters its observations see, and which ones they do not: the singular values of the derivatives jac over sigma. Returns a dict: singular_values, the largest first; Vh, the directions in the parameters they belong to, a row each of length 1, its largest number above 0; rank, how many are above rtol times the largest; and null_share, for each parameter the sum of the squares of its numbers in the directions past the rank, 0 for one that is determined and 1 for one that moves nothing. The last P - rank rows of Vh are the combinations that can not be identified at x: along them the parameters move and no observation does. The values are those of jac itself, by QR factors of its rows joined in a tree, not the roots of its square's, so one of 1e-8 is told from 0. Parameters of different units are best compared with x_scale, such as the size of each: the values are then of relative changes. Give jac, or func and x, as fisher_information takes them. In a recording mojolearn.ops Session singular_values carries gradients to jac, or with func to x, and to sigma and x_scale. Arrays on a GPU are read where they lie, and the answers stay there. Example: the product a b seen at the times 1 and 2 near a = b = 1 has jac [[1, 1], [2, 2]], the values sqrt(10) and 0, the rank 1 and the unseen direction (1, -1) / sqrt(2).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  jac                  data       F64 [...] (optional)
+ *   array  sigma                data       F64 [...] (optional)
+ *   array  x                    data       F64 [...] (optional)
+ *   array  x_scale              data       F64 [...] (optional)
+ *   value  func                 union                  construct default null
+ *   value  axis                 number                 construct default -1
+ *   value  rtol                 number                 construct default 1e-06
+ *   value  device               device                 construct default null
+ *   output singular_values      data   F64 [...]
+ *   output Vh                   data   F64 [...]
+ *   output null_share           data   F64 [...]
+ *   output rank                 data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_PARAMETER_CORRELATION "sensitivity.parameter_correlation"
+/* sensitivity.parameter_correlation: The correlations between the estimates of a model's parameters, from its Fisher information matrix: the inverse of fisher, each entry over the roots of its two diagonal ones. A correlation near 1 or -1 says that the observations see a combination of the two and hardly each by itself. Of a matrix without an inverse it is the limit as a little is added to the diagonal: two parameters that share a direction no observation sees have the correlation of their shares, 1 or -1 where the direction holds the two alone, and one of them with a parameter that is determined has 0. The matrix is scaled to a diagonal of ones first, so the units of the parameters do not enter. In a recording mojolearn.ops Session it carries gradients to a fisher that has an inverse. An array on a GPU is read where it lies, and the answer stays there. Raises ValueError for a fisher that is not square. Example: parameter_correlation([[2, 1], [1, 2]]) is [[1, -0.5], [-0.5, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  fisher               data       F64 [...]
+ *   value  rtol                 number                 construct default 1e-06
+ *   value  device               device                 construct default null
+ *   output correlation          data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_CONFIDENCE_REGION "sensitivity.confidence_region"
+/* sensitivity.confidence_region: Confidence intervals and the joint confidence region of a model's parameters by the curvature at their fit x, from the Fisher information matrix there. Returns a dict: conf_low and conf_high, x less and plus the normal quantile of conf_level times each standard error; standard_errors, the roots of the diagonal of covariance, the inverse of fisher; and the ellipsoid of all the parameters t with (t - x)' fisher (t - x) up to the chi-square quantile of P degrees of freedom: directions, its axes, a row each of length 1, the longest first, and lengths, half of each axis. Of a matrix without an inverse a parameter with a share of a direction that no observation sees has an infinite standard error and interval, and an axis of that kind an infinite length. The covariance is of the matrix scaled to a diagonal of ones, so that no unit of a parameter decides what counts as 0; the axes are of the matrix itself. These are the intervals of a model that is linear near x: profile_likelihood follows the model itself. In a recording mojolearn.ops Session every answer but directions carries gradients to fisher and x. Arrays on a GPU are read where they lie, and the answers stay there. Example: for fisher [[4, 0], [0, 1]] the standard errors are 1/2 and 1, and the region at 0.95 reaches 2.4477 along the second parameter and 1.2239 along the first.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  fisher               data       F64 [...]
+ *   array  x                    data       F64 [...]
+ *   value  conf_level           number                 construct default 0.95
+ *   value  rtol                 number                 construct default 1e-06
+ *   value  device               device                 construct default null
+ *   output conf_low             data   F64 [...]
+ *   output conf_high            data   F64 [...]
+ *   output standard_errors      data   F64 [...]
+ *   output covariance           data   F64 [...]
+ *   output directions           data   F64 [...]
+ *   output lengths              data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_PROFILE_LIKELIHOOD "sensitivity.profile_likelihood"
+/* sensitivity.profile_likelihood: The profile likelihood of a model's parameters (Raue and others 2009): each of them is held at the numbers of a grid while all the others are fitted again, and the rise of minus twice the log-likelihood over the best fit says how well the observations pin it. func answers the residuals, as optimize.least_squares takes them, and x is the fit. Returns a dict: grid, (K, num); profile, the rises; conf_low and conf_high, where each profile passes threshold, the chi-square quantile of conf_level with one degree of freedom, infinite on a side where it does not within the grid, or before a point at which the model has no finite numbers: the parameter is then not determined as far as the grid goes; and no number (NaN) where a grid that was given stands above threshold whole; slope, the profile's own slope in the held parameter; optima, the parameters fitted at every point; status, why each search ended, 1 by the gradient, 2 by the step, 3 by the fall, 0 at maxiter and -1 where the model has no finite numbers; x and cost, the fit the rises are measured from, searched again from the x given, and its sum of squares. A profile that is flat is a parameter that only a combination with others determines; one that stays low on a side is one for which the observations are too few. Every point of every profile is a problem of its own, and all of them are solved side by side on the device by Levenberg's and Marquardt's method in float64, started from the linear answer at x and looking at their neighbours' numbers as they go; after each fourth round the library reads one number, how many searches go on, which decides when it stops and no number of the answer: a parameter's profile is the same bits alone or beside others. parameters is read on the host. In a recording mojolearn.ops Session profile carries gradients to a grid that was given; x is where the search begins and has none. Arrays on a GPU are read where they lie, and the answers stay there. Example: of the residuals t - 1 and t - 3, x = 2: the rise at t is 2 (t - 2)^2, so the interval at 0.95 is 2 -+ 1.3859.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  x                    data       F64 [...]
+ *   array  parameters           data       F64 [...] (optional)
+ *   array  grid                 data       F64 [...] (optional)
+ *   array  bounds_lower         data       F64 [...] (optional)
+ *   array  bounds_upper         data       F64 [...] (optional)
+ *   value  func                 union                  construct default null
+ *   value  num                  number                 construct default 21
+ *   value  reach                number                 construct default null
+ *   value  conf_level           number                 construct default 0.95
+ *   value  absolute_sigma       truthy                 construct default true
+ *   value  tol                  number                 construct default 1e-10
+ *   value  maxiter              number                 construct default 200
+ *   value  rtol                 number                 construct default 1e-06
+ *   value  device               device                 construct default null
+ *   output grid                 data   F64 [...]
+ *   output profile              data   F64 [...]
+ *   output conf_low             data   F64 [...]
+ *   output conf_high            data   F64 [...]
+ *   output slope                data   F64 [...]
+ *   output optima               data   F64 [...]
+ *   output status               data   I64 [...]
+ *   output x                    data   F64 [...]
+ *   output cost                 data   F64 [...]
+ *   output threshold            data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SENSITIVITY_IDENTIFIABILITY "sensitivity.identifiability"
+/* sensitivity.identifiability: Whether a fitted model's observations determine each of its parameters, in words: what to ask before trusting a calibration. func answers the residuals and x is the fit, as profile_likelihood takes them, whose profiles of all the parameters this runs. Returns a dict with a text for each parameter in verdict: 'identifiable', its profile passes the chi-square threshold of conf_level on both sides; 'practically unidentifiable', it does not as far as reach says, though every direction that holds the parameter moves the residuals: more or better observations would do; 'structurally suspect', it does not, and at x a direction that holds the parameter, or the parameter itself, moves no residual: no number of such observations would do, and the model is to be written in the combination that is seen; 'undetermined', the model or its derivatives have no finite numbers at x. reason says which side stays open and with which parameter it moves. Beside them stand the numbers they rest on: conf_low and conf_high, the ends of the profiles' intervals, standard_errors and null_share by the curvature at x, partner, the parameter it is most correlated with (-1 for a model of one), partner_correlation, and the rank of the sensitivities. What it says is of the model near x and as far as the profiles go: a structural proof is an algebraic one. The verdicts are made on the host from seven numbers a parameter, which come there in one copy; the other arrays stay on the device. Example: of a model that sees the product of its two parameters alone both are 'structurally suspect', each the other's partner with the correlation -1.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  x                    data       F64 [...]
+ *   array  bounds_lower         data       F64 [...] (optional)
+ *   array  bounds_upper         data       F64 [...] (optional)
+ *   value  func                 union                  construct default null
+ *   value  num                  number                 construct default 21
+ *   value  reach                number                 construct default null
+ *   value  conf_level           number                 construct default 0.95
+ *   value  absolute_sigma       truthy                 construct default true
+ *   value  tol                  number                 construct default 1e-10
+ *   value  maxiter              number                 construct default 200
+ *   value  rtol                 number                 construct default 1e-06
+ *   value  device               device                 construct default null
+ *   output conf_low             data   F64 [...]
+ *   output conf_high            data   F64 [...]
+ *   output standard_errors      data   F64 [...]
+ *   output null_share           data   F64 [...]
+ *   output partner              data   I64 [...]
+ *   output partner_correlation  data   F64 [...]
+ *   output rank                 data   I64 [...]
+ *   output verdict              data   TEXT [...]
+ *   output reason               data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_SOLVE_IVP_VJP "integrate.solve_ivp_vjp"
+/* integrate.solve_ivp_vjp: The gradient of a number in y0 and in args, given its gradient in the y of solve_ivp: the vector-Jacobian product of the solve of one large state, float32. The arguments are solve_ivp's without its events and dense output, and grad_y, of the shape of its y: (n, len(t_eval)), or (B, n, len(t_eval)) for a batch; without t_eval a column for the start and one for each of the solver's steps. The solve is made again with the state and its slope kept at every step, then the continuous adjoint is integrated backward by 'BDF': mass^T da/ds = J^T a, its J^T a the pullback of fun's program and its linear systems solved as linear_solver says, with the transposed matrix; no n x n array is made by either run. The gradient in args is the integral of (dfun/dargs)^T a over t_span, by Gauss and Legendre's rule on the adjoint's own steps. It is the gradient of the exact solution, accurate to rtol and atol and not to rounding. Returns (grad_y0, grad_args): y0's shape and (len(args),), summed over the states of a batch; with matrix_gradients=True also grad_linear and grad_mass, the gradients in the numbers that the matrices linear and mass store, in their own order (a dense array's row by row). With grad_dy, the gradient in the dy of forward_sensitivity in the numbers that wrt names, the loss may hold derivatives of the solution too: the derivatives are integrated beside the state by 'BDF', and the answer has the second derivatives of fun's program, by one tangent of its pullback for each of them. Where mass has empty rows the algebraic variables' part of grad_y goes to the others and to args by the implicit function theorem, and the algebraic numbers of y0, a guess, have the gradient 0. Example: y' = k y from 2 over [0, 1] with k = -1 as args: grad_y = [[1]] at t_eval = [1] gives grad_y0 near 0.3679 and grad_args near 0.7358. In a recording mojolearn.ops Session solve_ivp's own gradient is this product.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  t_span               data       F64 [...]
+ *   array  y0                   data       F32 [...]
+ *   array  grad_y               data       F32 [...]
+ *   array  t_eval               data       F64 [...] (optional)
+ *   array  args                 data       F32 [...] (optional)
+ *   array  jac_sparsity         structure  F32 [sr,sc] (optional)
+ *   array  linear               data       F32/U32 [lr] or [lr,sc] (optional)
+ *   array  mass                 data       F32/U32 [wr] or [wr,sc] (optional)
+ *   array  M                    data       F32/U32 [pr] or [pr,sc] (optional)
+ *   array  grad_dy              data       F32 [...] (optional)
+ *   value  wrt                  union                  construct default null
+ *   value  matrix_gradients     truthy                 construct default false
+ *   value  fun                  union                  construct default null
+ *   value  method               enum                   construct default "BDF"
+ *   value  first_step           union                  construct default null
+ *   value  max_step             number                 construct default "inf"
+ *   value  rtol                 union                  construct default 0.001
+ *   value  atol                 union                  construct default 1e-06
+ *   value  fun_implicit         union                  construct default null
+ *   value  linear_solver        union                  construct default null
+ *   value  preconditioner       union                  construct default null
+ *   value  contour_points       union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_y0              data   F32 [...]
+ *   output grad_args            data   F32 [...]
+ *   output grad_linear          data   F32 [...]
+ *   output grad_mass            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_SPECTRAL_CONV3D "neuralops.spectral_conv3d"
+/* neuralops.spectral_conv3d: The Fourier neural operator's spectral convolution in three dimensions (neuraloperator's SpectralConv): the 3-D Fourier transform of x, the product with weight on the kept frequencies, modes1 of each sign of the depth by modes2 of each sign of the height by the first modes3 of the width, and the inverse transform. Example: modes of 1 and the weight 1 on the frequency (0, 0, 0) alone answer the mean of x at every point.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    features   F32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_SPECTRAL_CONV3D_BACKWARD "neuralops.spectral_conv3d_backward"
+/* neuralops.spectral_conv3d_backward: The gradients of spectral_conv3d: grad_x, grad_weight.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_out             gradient   F32 [...]
+ *   array  x                    features   F32 [...]
+ *   array  weight               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ *   output grad_weight          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_NETWORK_INIT "neuralops.network_init"
+/* neuralops.network_init: The first weights of a PINN or a DeepONet, one run of float32 numbers. Each layer's are uniform in (-w, w), w = 1 / sqrt(the layer's inputs), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. An operator's last bias is 0. coefficients, the first guess of an equation's unknown numbers, stand behind them and are fitted with them. losses and collocation are empty: nothing has been fitted.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  layer_sizes          data       I64 [...] (optional)
+ *   array  layer_sizes_branch   data       I64 [...] (optional)
+ *   array  layer_sizes_trunk    data       I64 [...] (optional)
+ *   array  coefficients         data       F32 [...] (optional)
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output losses               data   F32 [...]
+ *   output collocation          data   F32 [...]
+ *   output coefficients_        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_NETWORK_FIT "neuralops.network_fit"
+/* neuralops.network_fit: Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  weights              parameters F32 [...]
+ *   array  layer_sizes          data       I64 [...] (optional)
+ *   array  layer_sizes_branch   data       I64 [...] (optional)
+ *   array  layer_sizes_trunk    data       I64 [...] (optional)
+ *   array  functions            data       F32 [...] (optional)
+ *   array  x                    data       F32 [...] (optional)
+ *   array  y                    data       F32 [...] (optional)
+ *   array  sample_weight        data       F32 [...] (optional)
+ *   array  y_derivative         data       I64 [...] (optional)
+ *   array  derivatives          data       I64 [...] (optional)
+ *   array  lower                data       F32 [...] (optional)
+ *   array  upper                data       F32 [...] (optional)
+ *   array  collocation          data       F32 [...] (optional)
+ *   value  residual             union                  construct default null
+ *   value  activation           enum                   construct default "tanh"
+ *   value  n_collocation        number                 construct default 1000
+ *   value  sampler              enum                   construct default "latin_hypercube"
+ *   value  refine_every         number                 construct default 0
+ *   value  refine_count         number                 construct default 10
+ *   value  refine_candidates    number                 construct default 1000
+ *   value  residual_weight      number                 construct default 1.0
+ *   value  condition_weight     number                 construct default 1.0
+ *   value  epochs               number                 construct default 1000
+ *   value  batch_size           union                  construct default null
+ *   value  learning_rate        number                 construct default 0.001
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output losses               data   F32 [...]
+ *   output collocation          data   F32 [...]
+ *   output coefficients_        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_NETWORK_EVALUATE "neuralops.network_evaluate"
+/* neuralops.network_evaluate: What a PINN or a DeepONet with the weights given answers at the points x, float32: its values, (points, outputs), or (functions, points) for an operator; with quantity='residual' what residual's program answers there, which is 0 where the equation holds. Differentiable in weights, x and functions in a recording Session. Example: layer_sizes [1, 1, 1], activation='sin' and weights [1, 0, 1, 0] are u(x) = sin(x), whose residual of u'' + u is 0.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  x                    data       F32 [...]
+ *   array  weights              parameters F32 [...]
+ *   array  layer_sizes          data       I64 [...] (optional)
+ *   array  layer_sizes_branch   data       I64 [...] (optional)
+ *   array  layer_sizes_trunk    data       I64 [...] (optional)
+ *   array  functions            data       F32 [...] (optional)
+ *   array  derivatives          data       I64 [...] (optional)
+ *   value  residual             union                  construct default null
+ *   value  activation           enum                   construct default "tanh"
+ *   value  quantity             enum                   construct default "value"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_NETWORK_EVALUATE_BACKWARD "neuralops.network_evaluate_backward"
+/* neuralops.network_evaluate_backward: The gradient of a number in a network's weights, in the points and in an operator's functions, given its gradient in what network_evaluate answers, float32. The arguments are network_evaluate's with grad_out, of the shape of its answer. With quantity='residual' it is the exact derivative through the equation's derivatives, for an equation of any of a Session's operations whose gradient can itself be recorded; another is refused by its name. grad_functions is absent without layer_sizes_branch.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  x                    data       F32 [...]
+ *   array  weights              parameters F32 [...]
+ *   array  grad_out             data       F32 [...]
+ *   array  layer_sizes          data       I64 [...] (optional)
+ *   array  layer_sizes_branch   data       I64 [...] (optional)
+ *   array  layer_sizes_trunk    data       I64 [...] (optional)
+ *   array  functions            data       F32 [...] (optional)
+ *   array  derivatives          data       I64 [...] (optional)
+ *   value  residual             union                  construct default null
+ *   value  activation           enum                   construct default "tanh"
+ *   value  quantity             enum                   construct default "value"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_weights         data   F32 [...]
+ *   output grad_x               data   F32 [...]
+ *   output grad_functions       data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_PINO_INIT "neuralops.pino_init"
+/* neuralops.pino_init: The first weights of a PINO, one run of float32 numbers, drawn by a stream of the seed, the same on every device. Each pointwise map's are uniform in (-w, w), w = 1 / sqrt(its input channels), a spectral convolution's within 1 / (its input times its output channels), a gate's are 1. coefficients, the first guess of an equation's unknown numbers, stand behind them and are fitted with them. losses is empty: nothing has been fitted.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n_modes              data       I64 [...]
+ *   array  coefficients         data       F32 [...] (optional)
+ *   value  in_channels          number                 construct default null
+ *   value  out_channels         number                 construct default null
+ *   value  hidden_channels      number                 construct default null
+ *   value  n_layers             number                 construct default 4
+ *   value  lifting_channel_ratio number                 construct default 2.0
+ *   value  projection_channel_ratio number                 construct default 2.0
+ *   value  use_channel_mlp      truthy                 construct default true
+ *   value  channel_mlp_expansion number                 construct default 0.5
+ *   value  channel_mlp_skip     enum                   construct default "soft-gating"
+ *   value  fno_skip             enum                   construct default "linear"
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output losses               data   F32 [...]
+ *   output coefficients_        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_PINO_FIT "neuralops.pino_fit"
+/* neuralops.pino_fit: Fit a Fourier neural operator to an equation, from the weights given, by Adam (a physics-informed neural operator, Li et al. 2021). The operator is nn.FNO's, of functions x on a regular grid. The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (u - y)^2): u is what the operator answers for x, r what residual's program answers of x and u. y holds solutions where they are known, and may be left out: the equation alone is enough to learn from; a sample_weight of 0 marks a function whose solution is not known. An operator fitted to solutions alone is nn.FNO, configured and fitted as any Sequential. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINO(...).fit(x, y) is this call.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  weights              parameters F32 [...]
+ *   array  x                    data       F32 [...]
+ *   array  n_modes              data       I64 [...]
+ *   array  y                    data       F32 [...] (optional)
+ *   array  sample_weight        data       F32 [...] (optional)
+ *   value  in_channels          number                 construct default null
+ *   value  out_channels         number                 construct default null
+ *   value  hidden_channels      number                 construct default null
+ *   value  residual             union                  construct default null
+ *   value  n_layers             number                 construct default 4
+ *   value  lifting_channel_ratio number                 construct default 2.0
+ *   value  projection_channel_ratio number                 construct default 2.0
+ *   value  use_channel_mlp      truthy                 construct default true
+ *   value  channel_mlp_expansion number                 construct default 0.5
+ *   value  channel_mlp_skip     enum                   construct default "soft-gating"
+ *   value  fno_skip             enum                   construct default "linear"
+ *   value  residual_weight      number                 construct default 1.0
+ *   value  condition_weight     number                 construct default 1.0
+ *   value  epochs               number                 construct default 1000
+ *   value  batch_size           union                  construct default null
+ *   value  learning_rate        number                 construct default 0.001
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output losses               data   F32 [...]
+ *   output coefficients_        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_PINO_EVALUATE "neuralops.pino_evaluate"
+/* neuralops.pino_evaluate: What a PINO with the weights given answers for the functions x, float32: (functions, out_channels, *grid); with quantity='residual' what residual's program answers of it, which is 0 where the equation holds. The grid may be another than the operator was fitted on. Differentiable in weights and x in a recording Session.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  x                    data       F32 [...]
+ *   array  weights              parameters F32 [...]
+ *   array  n_modes              data       I64 [...]
+ *   value  in_channels          number                 construct default null
+ *   value  out_channels         number                 construct default null
+ *   value  hidden_channels      number                 construct default null
+ *   value  residual             union                  construct default null
+ *   value  n_layers             number                 construct default 4
+ *   value  lifting_channel_ratio number                 construct default 2.0
+ *   value  projection_channel_ratio number                 construct default 2.0
+ *   value  use_channel_mlp      truthy                 construct default true
+ *   value  channel_mlp_expansion number                 construct default 0.5
+ *   value  channel_mlp_skip     enum                   construct default "soft-gating"
+ *   value  fno_skip             enum                   construct default "linear"
+ *   value  quantity             enum                   construct default "value"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NEURALOPS_PINO_EVALUATE_BACKWARD "neuralops.pino_evaluate_backward"
+/* neuralops.pino_evaluate_backward: The gradient of a number in a PINO's weights and in the functions, given its gradient in what pino_evaluate answers, float32. The arguments are pino_evaluate's with grad_out, of the shape of its answer.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  x                    data       F32 [...]
+ *   array  weights              parameters F32 [...]
+ *   array  grad_out             data       F32 [...]
+ *   array  n_modes              data       I64 [...]
+ *   value  in_channels          number                 construct default null
+ *   value  out_channels         number                 construct default null
+ *   value  hidden_channels      number                 construct default null
+ *   value  residual             union                  construct default null
+ *   value  n_layers             number                 construct default 4
+ *   value  lifting_channel_ratio number                 construct default 2.0
+ *   value  projection_channel_ratio number                 construct default 2.0
+ *   value  use_channel_mlp      truthy                 construct default true
+ *   value  channel_mlp_expansion number                 construct default 0.5
+ *   value  channel_mlp_skip     enum                   construct default "soft-gating"
+ *   value  fno_skip             enum                   construct default "linear"
+ *   value  quantity             enum                   construct default "value"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_weights         data   F32 [...]
+ *   output grad_x               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_SOLVE_HAMILTONIAN "mechanics.solve_hamiltonian"
+/* mechanics.solve_hamiltonian: Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, float32. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  y0                   data       F32 [...]
+ *   array  t                    data       F64 [...]
+ *   array  args                 data       F32 [...] (optional)
+ *   value  hamiltonian          union                  construct default null
+ *   value  method               enum                   construct default "leapfrog"
+ *   value  step_size            union                  construct default null
+ *   value  order                union                  construct default null
+ *   value  tol                  union                  construct default null
+ *   value  max_iter             union                  construct default null
+ *   value  adjoint              enum                   construct default "discrete"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_SOLVE_HAMILTONIAN_VJP "mechanics.solve_hamiltonian_vjp"
+/* mechanics.solve_hamiltonian_vjp: The gradient of a number in y0 and args, given its gradient in the states solve_hamiltonian answers: the vector-Jacobian product of the solve, float32. The arguments are solve_hamiltonian's with grad_y, of the shape of its answer. The solve is made again and its steps are taken backward by their exact derivative, from states that were kept (adjoint='discrete') or that are found again by undoing the steps (adjoint='reversible', whose memory does not grow with the steps). Returns (grad_y0, grad_args), each of its argument's shape: one shared by a batch gets the sum over the batch. grad_args is absent without args. A trajectory that failed has NaN. Example: for a free particle H = p^2 / 2, one step of 'leapfrog' over [0, 2] and grad_y [[0, 0], [1, 0]], grad_y0 is [1, 2].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  y0                   data       F32 [...]
+ *   array  t                    data       F64 [...]
+ *   array  grad_y               data       F32 [...]
+ *   array  args                 data       F32 [...] (optional)
+ *   value  hamiltonian          union                  construct default null
+ *   value  method               enum                   construct default "leapfrog"
+ *   value  step_size            union                  construct default null
+ *   value  order                union                  construct default null
+ *   value  tol                  union                  construct default null
+ *   value  max_iter             union                  construct default null
+ *   value  adjoint              enum                   construct default "discrete"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_y0              data   F32 [...]
+ *   output grad_args            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_HAMILTONIAN_NN_INIT "mechanics.hamiltonian_nn_init"
+/* mechanics.hamiltonian_nn_init: The first weights of a HamiltonianNN, one run of numbers: for each network its first layer, its bias, the further layers with theirs, and the last layer, which has no bias, for an energy is known up to a constant. Each is uniform in (-w, w), w = 1 / sqrt(the inputs of its layer), PyTorch's default for a linear layer, by a stream of the seed: the same on every device. losses is empty: no step has been taken.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 200
+ *   value  hidden_layers        number                 construct default 2
+ *   value  separable            truthy                 construct default false
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output losses               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_HAMILTONIAN_NN_FIT "mechanics.hamiltonian_nn_fit"
+/* mechanics.hamiltonian_nn_fit: Fit a HamiltonianNN to states and their derivatives in time, from the weights given: a network is the energy H(q, p), and what it answers for the derivatives is (dH/dp, -dH/dq), so the learned motion keeps a learned energy. Each batch, in the order of the states, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean square error, by the exact gradient, which is a second derivative of the network. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in y and in dy in a recording Session, through every step. HamiltonianNN(...).fit(y, dy) is this call.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  dy                   data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 200
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "tanh"
+ *   value  separable            truthy                 construct default false
+ *   value  epochs               number                 construct default 100
+ *   value  batch_size           union                  construct default null
+ *   value  learning_rate        number                 construct default 0.001
+ *   value  weight_decay         number                 construct default 0.0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output losses               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_HAMILTONIAN_NN_FIT_VJP "mechanics.hamiltonian_nn_fit_vjp"
+/* mechanics.hamiltonian_nn_fit_vjp: The gradient of a number in what a HamiltonianNN was fitted from, given its gradient in the weights hamiltonian_nn_fit ends with, float32: how the first weights, the states and their derivatives move the last weights, through every step of AdamW. The arguments are hamiltonian_nn_fit's with grad_weights, one number a weight. The fit is made again with four numbers a weight kept for each step, then its steps are taken backward, exactly. Returns (grad_weights, grad_y, grad_dy); the last two are absent with with_grad_data=False. A weight that the loss does not reach at a step stays there, and AdamW's step is steep beside a gradient of 0: its slope is learning_rate / 1e-8.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  dy                   data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   array  grad_weights         data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 200
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "tanh"
+ *   value  separable            truthy                 construct default false
+ *   value  epochs               number                 construct default 100
+ *   value  batch_size           union                  construct default null
+ *   value  learning_rate        number                 construct default 0.001
+ *   value  weight_decay         number                 construct default 0.0
+ *   value  with_grad_data       truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_weights         data   F32 [...]
+ *   output grad_y               data   F32 [...]
+ *   output grad_dy              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_HAMILTONIAN_NN_PREDICT "mechanics.hamiltonian_nn_predict"
+/* mechanics.hamiltonian_nn_predict: What a HamiltonianNN with the weights given answers for states: their derivatives in time, (dH/dp, -dH/dq) of the learned energy H, and that energy, float32. An energy is known up to a constant. Both are differentiable in weights and y in a recording Session. HamiltonianNN(...).predict(y) is this call.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 200
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "tanh"
+ *   value  separable            truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output dy                   data   F32 [...]
+ *   output energy               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_HAMILTONIAN_NN_PREDICT_VJP "mechanics.hamiltonian_nn_predict_vjp"
+/* mechanics.hamiltonian_nn_predict_vjp: The gradient of a number in a HamiltonianNN's weights and states, given its gradient in the derivatives hamiltonian_nn_predict answers, grad_dy, in the energies, grad_energy, or in both, float32. Returns (grad_weights, grad_y).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   array  grad_dy              data       F32 [...] (optional)
+ *   array  grad_energy          data       F32 [...] (optional)
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 200
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "tanh"
+ *   value  separable            truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_weights         data   F32 [...]
+ *   output grad_y               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_HAMILTONIAN_NN_SOLVE "mechanics.hamiltonian_nn_solve"
+/* mechanics.hamiltonian_nn_solve: The motion a HamiltonianNN with the weights given has learned, from y0 = [q, p] at t[0], by a symplectic method with a fixed step: solve_hamiltonian with the network for the energy, float32. The explicit methods need separable=True; 'implicit_midpoint', the default here, takes either network. Differentiable in y0 and weights in a recording Session, so a network can be fitted to observed trajectories as well as to derivatives. HamiltonianNN(...).solve(y0, t) is this call.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y0                   data       F32 [...]
+ *   array  t                    data       F64 [...]
+ *   array  weights              data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 200
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "tanh"
+ *   value  separable            truthy                 construct default false
+ *   value  method               enum                   construct default "implicit_midpoint"
+ *   value  step_size            union                  construct default null
+ *   value  order                union                  construct default null
+ *   value  tol                  union                  construct default null
+ *   value  max_iter             union                  construct default null
+ *   value  adjoint              enum                   construct default "discrete"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_HAMILTONIAN_NN_SOLVE_VJP "mechanics.hamiltonian_nn_solve_vjp"
+/* mechanics.hamiltonian_nn_solve_vjp: The gradient of a number in y0 and the weights of a HamiltonianNN, given its gradient in the states hamiltonian_nn_solve answers, float32: solve_hamiltonian_vjp with the network for the energy. Returns (grad_y0, grad_weights); a y0 shared by a batch does not occur, and the weights get the sum over the batch.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y0                   data       F32 [...]
+ *   array  t                    data       F64 [...]
+ *   array  grad_y               data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 200
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "tanh"
+ *   value  separable            truthy                 construct default false
+ *   value  method               enum                   construct default "implicit_midpoint"
+ *   value  step_size            union                  construct default null
+ *   value  order                union                  construct default null
+ *   value  tol                  union                  construct default null
+ *   value  max_iter             union                  construct default null
+ *   value  adjoint              enum                   construct default "discrete"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_y0              data   F32 [...]
+ *   output grad_weights         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_LAGRANGIAN_NN_INIT "mechanics.lagrangian_nn_init"
+/* mechanics.lagrangian_nn_init: The first weights of a LagrangianNN, one run of numbers, drawn as hamiltonian_nn_init's. losses is empty: no step has been taken.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 128
+ *   value  hidden_layers        number                 construct default 2
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output losses               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_LAGRANGIAN_NN_FIT "mechanics.lagrangian_nn_fit"
+/* mechanics.lagrangian_nn_fit: Fit a LagrangianNN to states [q, v], coordinates and velocities, and the accelerations seen at them, from the weights given. The Lagrangian is L(q, v) = mass |v|^2 / 2 + N(q, v), N the network, and the accelerations are those of its Euler-Lagrange equations, a = (d2L/dv2)^-1 (dL/dq - (d2L/dv dq) v): no momenta need to be known. Each batch, in the order of the states, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean square error, by the exact gradient, which is a third derivative of the network. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in y and in accelerations in a recording Session, through every step. LagrangianNN(...).fit(y, accelerations) is this call.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  accelerations        data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 128
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "softplus"
+ *   value  mass                 number                 construct default 1.0
+ *   value  epochs               number                 construct default 100
+ *   value  batch_size           union                  construct default null
+ *   value  learning_rate        number                 construct default 0.001
+ *   value  weight_decay         number                 construct default 0.0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output losses               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_LAGRANGIAN_NN_FIT_VJP "mechanics.lagrangian_nn_fit_vjp"
+/* mechanics.lagrangian_nn_fit_vjp: The gradient of a number in what a LagrangianNN was fitted from, given its gradient in the weights lagrangian_nn_fit ends with, float32, through every step of AdamW, as hamiltonian_nn_fit_vjp's. Returns (grad_weights, grad_y, grad_accelerations); the last two are absent with with_grad_data=False.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  accelerations        data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   array  grad_weights         data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 128
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "softplus"
+ *   value  mass                 number                 construct default 1.0
+ *   value  epochs               number                 construct default 100
+ *   value  batch_size           union                  construct default null
+ *   value  learning_rate        number                 construct default 0.001
+ *   value  weight_decay         number                 construct default 0.0
+ *   value  with_grad_data       truthy                 construct default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_weights         data   F32 [...]
+ *   output grad_y               data   F32 [...]
+ *   output grad_accelerations   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_LAGRANGIAN_NN_PREDICT "mechanics.lagrangian_nn_predict"
+/* mechanics.lagrangian_nn_predict: The accelerations of the motion a LagrangianNN with the weights given has learned, at states [q, v], float32: the solution of the Euler-Lagrange equations of L(q, v) = mass |v|^2 / 2 + N(q, v). A state whose matrix d2L/dv2 has no inverse in float32, one of its pivots being rounding alone, has NaN. Differentiable in weights and y in a recording Session, and, called in a saved program, the right-hand side of integrate.solve_ivp, which then follows the learned motion. LagrangianNN(...).predict(y) is this call.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 128
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "softplus"
+ *   value  mass                 number                 construct default 1.0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output accelerations        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MECHANICS_LAGRANGIAN_NN_PREDICT_VJP "mechanics.lagrangian_nn_predict_vjp"
+/* mechanics.lagrangian_nn_predict_vjp: The gradient of a number in a LagrangianNN's weights and states, given its gradient in the accelerations lagrangian_nn_predict answers, float32, by the implicit function theorem at each state. Returns (grad_weights, grad_y).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  weights              data       F32 [...]
+ *   array  grad_accelerations   data       F32 [...]
+ *   value  dimension            number                 construct default null
+ *   value  hidden_width         number                 construct default 128
+ *   value  hidden_layers        number                 construct default 2
+ *   value  activation           enum                   construct default "softplus"
+ *   value  mass                 number                 construct default 1.0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_weights         data   F32 [...]
+ *   output grad_y               data   F32 [...]
  */
 
 #endif /* MOJOLEARN_FUNCTIONS_H */

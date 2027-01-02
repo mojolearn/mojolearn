@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -662,3 +662,3 @@
+                     found.sigma_bar = s.gradient(errors)
+-                found.y0_bar = List[Float32](length=n, fill=Float32(0)) if shot.fits_start else s.gradient(given)
++                found.y0_bar = List[Float32](length=n, fill=Float32(0))  # SABOTAGE (s8-start-gradient-lost)
+         var states = s.numbers(made.at(String("states")))

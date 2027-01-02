@@ -1,0 +1,12 @@
+diff --git a/mol/stencils.mojo b/mol/stencils.mojo
+--- a/mol/stencils.mojo
++++ b/mol/stencils.mojo
+@@ -280,7 +280,7 @@
+         var over = D64_ZERO
+         if not open:
+             over = ddiv(_product(ghosts[j], near, m, -1), share)
+-            made.g[row] = over
++            made.g[row] = D64_ZERO  # SABOTAGE s9-boundary-value-lost
+         for q in range(m):  # small-loop(as above)
+             var v = table[q]
+             if not open:

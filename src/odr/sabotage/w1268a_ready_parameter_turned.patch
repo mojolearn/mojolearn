@@ -1,8 +1,8 @@
 diff --git a/odr/rules_ready.mojo b/odr/rules_ready.mojo
 --- a/odr/rules_ready.mojo
 +++ b/odr/rules_ready.mojo
-@@ -152,3 +152,3 @@
+@@ -147,3 +147,3 @@
          var x = w.node(_RESHAPE, [_X], [1, m])
--        var second = w.parameters(row, p, 1, 1)
-+        var second = w.parameters(row, p, 0, 1)  # SABOTAGE w1268a-ready-parameter-turned: the first in the second's place
+-        var second = w.parameters(row, 1, 1)
++        var second = w.parameters(row, 0, 1)  # SABOTAGE w1268a-ready-parameter-turned: the first in the second's place
          if line or square:

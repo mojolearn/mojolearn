@@ -1,0 +1,8 @@
+diff --git a/sindy/equation.mojo b/sindy/equation.mojo
+--- a/sindy/equation.mojo
++++ b/sindy/equation.mojo
+@@ -243,3 +243,3 @@
+         var turned = w.node(_MATMUL, [h, matrix], none)
+-        h = w.node(_ADD, [turned, bias], none)
++        h = w.node(_ADD, [turned, turned], none)  # SABOTAGE (s8-bias-lost)
+         if l < layers - 1:

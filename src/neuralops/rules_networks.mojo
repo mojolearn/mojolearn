@@ -72,7 +72,8 @@ def neuralops_find(name: String) raises -> Int:
         return NEURALOPS_MPNN
     if name == "neuralops.deeponet":
         return NEURALOPS_DEEPONET
-    if name == "neuralops.network_evaluate" or name == "neuralops.pino_evaluate":
+    if (name == "neuralops.network_evaluate" or name == "neuralops.pino_evaluate" or name == "neuralops.network_fit"
+            or name == "neuralops.pino_fit"):
         return NEURALOPS_NETWORK
     var row = String("")
     if rule_row(FORWARDS, name, row) >= 0:
@@ -95,7 +96,14 @@ def neuralops_words(name: String) raises -> String:
                       + "whole numbers")
     if name == "neuralops.pino_evaluate":
         return String(". Its rule serves weights, which must be a tensor of the session, and x; n_modes is whole numbers")
-    if name == "neuralops.network_evaluate_backward" or name == "neuralops.pino_evaluate_backward":
+    if name == "neuralops.network_fit":
+        return String(". Its rule serves the first output, the weights after the fit, in weights (a tensor of the session), x, y, "
+                      + "sample_weight and functions; the collocation points and the sizes are held")
+    if name == "neuralops.pino_fit":
+        return String(". Its rule serves the first output, the weights after the fit, in weights (a tensor of the session), x, y "
+                      + "and sample_weight")
+    if (name == "neuralops.network_evaluate_backward" or name == "neuralops.pino_evaluate_backward"
+            or name == "neuralops.network_fit_backward" or name == "neuralops.pino_fit_backward"):
         return String(". It is itself a gradient, and a second derivative is not offered")
     if neuralops_find(name) == NEURALOPS_LAYER:
         return String(". Its rule serves the incoming gradient, x and the weights, not an edge's weight")
@@ -122,9 +130,14 @@ def neuralops_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 def network_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     """neuralops.network_evaluate and pino_evaluate by one call of the function's own backward, which answers the gradients in weights, x and
-    (the former) functions in that order."""
+    (the former) functions in that order. Lane w1446: network_fit and pino_fit the same way, by network_fit_backward and
+    pino_fit_backward (the steps of Adam transposed: autograd/program_fit_back.mojo), which answer the gradients in weights, x, y,
+    sample_weight and (the former) functions in that order."""
     var smooth: List[String] = [String("weights"), String("x")]
-    if call.name == "neuralops.network_evaluate":
+    if call.name == "neuralops.network_fit" or call.name == "neuralops.pino_fit":
+        smooth.append(String("y"))
+        smooth.append(String("sample_weight"))
+    if call.name == "neuralops.network_evaluate" or call.name == "neuralops.network_fit":
         smooth.append(String("functions"))
     if call.complex or call.output != 0 or not rule_named_only(call, smooth) or call.array("weights") < 0:
         return False

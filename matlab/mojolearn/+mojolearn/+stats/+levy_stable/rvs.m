@@ -8,7 +8,7 @@ function varargout = rvs(varargin)
 %     scale: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 %     size: The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars) (int|tuple|None, default null).
 %     random_state: The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     parameterization: Nolan's parameterization: 'S1', SciPy's default, or 'S0', which is continuous in alpha and beta together. SciPy states it as the attribute levy_stable.parameterization; here it is an argument of each call (str, default "S1").
+%     parameterization: Nolan's parameterization: 'S1', SciPy's default, or 'S0', which is continuous in alpha and beta together. SciPy states it as the attribute levy_stable.parameterization; here it is an argument of each call (str, default "s1").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result
 %     result: The draws, of the shape size (a float for size=None and scalar parameters).

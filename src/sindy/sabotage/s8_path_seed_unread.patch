@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -879,3 +879,3 @@
+         values.append(real_value(ask.dt))
+-        values.append(whole_value(ask.seed))
++        values.append(whole_value(0))  # SABOTAGE (s8-path-seed-unread)
+         block.add(String("ts"), Int(ask.times.unsafe_ptr()), MEMBER_F64, m)

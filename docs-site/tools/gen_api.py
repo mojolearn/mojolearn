@@ -280,7 +280,7 @@ FAMILIES = [
       "fingerprint_radius_neighbors_graph"}),
     ("pde", "Partial differential equations",
      "Finite-difference and spectral solvers for the heat, advection, wave, shallow-water, Poisson and Burgers "
-     "equations.",
+     "equations, and the method of lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
      ("pde",), (), set()),
     ("scorecards", "Credit scorecards",
      "Weight-of-evidence binning, information-value selection, scorecard points and scores, and stability indices.",

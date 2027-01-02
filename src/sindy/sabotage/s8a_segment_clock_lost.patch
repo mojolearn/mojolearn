@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -407,3 +407,3 @@
+                 for _ in range(P):  # admission: the paths
+-                    clocks.append(Float32(cut.bounds[k]))
++                    clocks.append(Float32(0))  # SABOTAGE (s8a-segment-clock-lost)
+         given = s.joined([given, s.tensor(clocks, [B, K, P, 1], False)], 3)

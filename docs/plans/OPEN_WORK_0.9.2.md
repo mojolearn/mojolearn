@@ -3616,7 +3616,7 @@ After looking more carefully, I'd classify them as follows.
 | Differentiable hybrid systems | Medium–high | Do |
 | Ensemble Kalman methods | Medium | Do |
 | Optimal experimental design | Medium | Do |
-| Method of lines | Medium–high | Do |
+| Method of lines | Medium–high | S9: WRITTEN 2027-01-01, not generated, not compiled, not run (`src/mol`, unit `mol`, docs/families/mol.md) |
 | Universal differential equations | Low–medium | Do |
 | Hamiltonian neural networks | Medium | Do |
 | Lagrangian neural networks | Medium–high | Do |
@@ -3663,5 +3663,6 @@ These can share fixtures and generators while retaining independent expected ans
 
 # State of the lanes (not Andrew's words)
 
+- S13, written on lane/S13, audited and repaired on lane/S13a, not compiled, not run: `integrate.EquationSystem` and `EquationModel` with the functions `integrate.equation_system` and `system_*` (`src/equations/`, unit equations; docs/families/equations.md). Lane S14's index reduction takes its graph from `equations/structure.mojo` (`Structure.held`, `system_structure`'s `occurrence`) and its refusal's place in `_compile`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S13a/needs.txt`. The gaps of the optimizer's passes no longer stand in its way: the program has no constant matrix and its numbers are folded before it is written (`~/mojolearn-evidence/S13a/tasks.txt`).
 - S3, written on lane/S3, not compiled, not run: `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion`, `gaspari_cohn`, the two `_vjp` functions and `EnsembleKalmanFilter` (`src/assimilation/`, unit assimilation), and `transition_functions` / `observation_functions` of `ExtendedKalmanFilter` and `UnscentedKalmanFilter`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S3/needs.txt`.
 - S6, written on lane/S6, not compiled, not run: `mechanics.solve_hamiltonian`, `HamiltonianNN`, `LagrangianNN`, their functions and gradients (`src/mechanics/`, unit mechanics), and the leapfrog the samplers share with them (`src/core/split_flow.mojo`). Audited and repaired on lane/S6a (an argument that multiplies both parts of an energy had a wrong gradient; `tol` and `max_iter`, `mass`; the orbits' leapfrog on the shared leaf). Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S6a/needs.txt`; the planner's row of `~/mojolearn-evidence/S6a/tasks.txt` (a Fable lane's).

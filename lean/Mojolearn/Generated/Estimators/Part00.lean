@@ -1282,7 +1282,7 @@ structure Params where
   overallModel : Arg := .unset
   /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Default: `false`. -/
   allowMissing : Arg := .unset
   /-- Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -1348,7 +1348,7 @@ structure Params where
   models : Arg := .unset
   /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Default: `false`. -/
   allowMissing : Arg := .unset
   /-- Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -1418,7 +1418,7 @@ structure Params where
   propensityModel : Arg := .unset
   /-- The values of the treatment, two or more numbers, the control's first; T0 and T1 name two of them. 'auto': the values T holds, the smallest the control's. Default: `"auto"`. -/
   categories : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Whether NaN in X is taken as a missing value. If True, give models that take missing values, such as trees and forests: one that takes none refuses them. Infinity is refused either way. Default: `false`. -/
   allowMissing : Arg := .unset
   /-- Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset

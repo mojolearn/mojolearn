@@ -278,15 +278,27 @@ def _close(handles: List[Int]) raises:
     shared_slot_unlock(lock)
     if len(emptied) == 0:
         return
-    var ctx = sequence_ctx()
-    ctx.synchronize()
-    for k in range(len(emptied)):  # small-loop(the arenas this call emptied)
-        var placeholder = ctx.enqueue_create_buffer[DType.float32](1)
+    var swapped = 0
+    try:
+        var ctx = sequence_ctx()
+        ctx.synchronize()
+        for k in range(len(emptied)):  # small-loop(the arenas this call emptied)
+            var placeholder = ctx.enqueue_create_buffer[DType.float32](1)
+            shared_slot_lock(lock)
+            swap(pool[].arenas[emptied[k]], placeholder)
+            pool[].opened[emptied[k]] = 0
+            shared_slot_unlock(lock)
+            _ = placeholder^  # the freed buffer released after the lock
+            swapped = k + 1
+    except refused:
+        # lane w1446 (audit w1445, F5): where the wait or the one-float buffer is refused, the arenas not yet swapped were
+        # left at -1 for ever: their places and their memory were never given back. They are free places again: the next
+        # allocation takes one and its assignment frees the owner. Error path only
         shared_slot_lock(lock)
-        swap(pool[].arenas[emptied[k]], placeholder)
-        pool[].opened[emptied[k]] = 0
+        for k in range(swapped, len(emptied)):  # small-loop(the arenas not yet given back)
+            pool[].opened[emptied[k]] = 0
         shared_slot_unlock(lock)
-        _ = placeholder^  # the freed buffer released after the lock
+        raise refused^
 
 
 def seq_tensor_free(h: Int) raises -> Int:

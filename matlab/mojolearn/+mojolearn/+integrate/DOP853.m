@@ -1,6 +1,6 @@
 function o = DOP853(varargin)
 %DOP853  RK45's object for Hairer, Norsett and Wanner's pair of order 8, SciPy's DOP853.
-%   s = mojolearn.integrate.DOP853(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device, Name, Value, ...)
+%   s = mojolearn.integrate.DOP853(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step, args, dtype, numeric_mode, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.step() is another RK45
 %   s.dense_output() is another DenseOutput
