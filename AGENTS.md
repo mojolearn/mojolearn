@@ -778,7 +778,7 @@ Andrew: "I would make reducing unsafe memory operations an explicit engineering 
   would cost and left as it is for Andrew; quality (the answer, its bits across vendors) is never traded either.
 - Every lane report states the unsafe operations it added (there should be none) and the ones it removed.
 
-### When a removal needs a measurement, and when it does not (Andrew, 2026-11-22; replaces "A measured winner is never deleted on reasoning", 2026-11-09)
+### When a removal needs a measurement, and when it does not (Andrew, 2026-11-22, narrowed 2027-01-02; replaces "A measured winner is never deleted on reasoning", 2026-11-09)
 
 Measure when speed or quality could actually change. Do not measure to remove duplication of form.
 
@@ -787,10 +787,13 @@ Measure when speed or quality could actually change. Do not measure to remove du
   kernels (per-call uploads, per-token doors, host reads per iteration, duplicate forwards for train and predict);
   dead code; a switch nobody builds with. The evidence is that the kept path calls the same kernels and the same
   tests pass with the same outputs; say that in the report.
-- A measurement IS needed only when the change replaces the code that does the work on a hot path with different
-  code: a hand-tuned or fused kernel swapped for a generic one, a different algorithm, a different fold order or
-  precision. Then the replacement is timed against what it replaces on the measurement box, with quality beside the
-  time ("What a win is"), before the old kernel goes. One measurement of the affected rows; not a campaign.
+- A measurement IS needed only when the change replaces code that has a RECORDED A/B win (Andrew, 2027-01-02): a
+  kernel or path whose win is written beside it in the source or in `docs/apple-fast/EXPERIMENTS.md`, swapped for
+  different code. Then the replacement is timed against what it replaces on the measurement box, with quality beside
+  the time ("What a win is"), before the old kernel goes. One measurement of the affected rows; not a campaign.
+- Everything else moves on reasoning: code with no recorded win (never measured, or measured with no win) is
+  replaced, merged or rewritten as a program without a timing run, and "it needs a timing run" is never a reason to
+  hold such a change. Say in the report that no recorded win was found and how that was checked.
 - A refactor that moves a family onto a shared runtime keeps its tuned kernels as ops of that runtime; it does not
   replace them with the generic op. Hand-tuned kernels are not edited by a refactor.
 - Removing a whole capability (an architecture, an estimator, a mode users can ask for) is not a measurement
