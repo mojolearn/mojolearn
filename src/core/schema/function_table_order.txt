@@ -77,11 +77,6 @@ integrate.system_jac_sparsity
 kinetics.network_structure
 kinetics.network_program
 kinetics.simulate_network
-coupling.transfer_matrix
-coupling.transfer_matrix_vjp
-coupling.coupled_program
-coupling.solve_coupled
-coupling.solve_coupled_vjp
 dmd.pod
 dmd.pod_project
 dmd.pod_reconstruct
@@ -107,3 +102,8 @@ pde.finite_volume
 pde.finite_volume_vjp
 pde.lattice_boltzmann
 pde.lattice_boltzmann_vjp
+coupling.transfer_matrix
+coupling.transfer_matrix_vjp
+coupling.coupled_program
+coupling.solve_coupled
+coupling.solve_coupled_vjp

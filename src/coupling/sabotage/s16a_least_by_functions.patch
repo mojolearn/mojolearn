@@ -1,12 +1,12 @@
 diff --git a/coupling/transfer_cells.mojo b/coupling/transfer_cells.mojo
 --- a/coupling/transfer_cells.mojo
 +++ b/coupling/transfer_cells.mojo
-@@ -290,7 +290,7 @@
-             far = size
-             for k in range(d + 1):
-                 w[k] = rest if k == part.first else (x1 if k == part.one else (x2 if k == part.two else D64_ZERO))
--    return _Near(far, least, best)
-+    return _Near(dneg(least), least, best)  # SABOTAGE s16a-least-by-functions
-
-
- struct _Found(ImplicitlyCopyable, Movable):
+@@ -281,7 +281,7 @@
+         var rest = dsub(dsub(D64_ONE, x1), x2)
+         if dlt(rest, D64_ZERO) or dlt(x1, D64_ZERO) or dlt(x2, D64_ZERO):
+             continue  # (the foot lies beside the part: a smaller one holds the closest point)
+-        var size = D64_ZERO
++        var size = dneg(least)  # SABOTAGE s16a-least-by-functions
+         for a in range(d):
+             var x = dsub(dsub(p[a], f32w(i, points + v0 * d + a)), part.spread(i, points, vertices, d, a, x1, x2))
+             size = dadd(size, dmul(x, x))
