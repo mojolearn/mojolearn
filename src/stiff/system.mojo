@@ -886,6 +886,12 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType = DT
     def place(self, b: Int, at: Int) -> Int:
         return self.inner[0].place(b, at)
 
+    def largest(mut self, b: Int, count: Int) raises -> Float32:
+        return self.inner[0].largest(b, count)
+
+    def ldexp(mut self, b: Int, count: Int, k: Int) raises:
+        self.inner[0].ldexp(b, count, k)
+
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
         self.inner[0].schur(n, h, t, z)
 

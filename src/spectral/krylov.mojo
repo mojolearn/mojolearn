@@ -24,9 +24,12 @@ here knows which: an operator's iteration has the reads a matrix' has.
 THE PRECONDITIONER is applied as SciPy applies M, the approximate inverse of A: a matrix (one more product), the inverse
 of A's diagonal (Jacobi), or none; without one no vector is copied for it.
 
-THE SCALE. The entry solves for A and b times powers of two when their sizes would leave float32 in a square
-(spectral/sparse_linalg_fn_entry.mojo), so no solver here meets a sum of squares that vanishes or overflows by the scale
-of the data alone.
+THE SCALE. The entry of sparse.linalg solves for A and b times powers of two when their sizes would leave float32 in a square
+(spectral/sparse_linalg_fn_entry.mojo: it holds A, and has found b's largest entry when it checked b). Whoever else asks (fem's
+solves by spectral/called_run.mojo, the implicit steps of stiff/system.mojo) hands b as it is, so gmres, minres and the short
+recurrences look at the norm of b their start has read anyway: where it is outside kry_cells' KRY_LEAST .. KRY_MOST, `bring_in_range`
+finds b's largest magnitude, the start is made again from b, x0 and atol times 2^k, and x is given back times 2^-k. All exact, once
+a solve; a b inside the range pays one comparison of a word the host holds, and no iteration knows of it (lane w1472).
 
 WHERE THIS DIFFERS FROM SCIPY'S TEXT, each because its number is float64's or depends on the scale of the data: the
 breakdown bounds of bicgstab, bicg and cgs and the smallest gamma of minres are relative, and minres' norm of A leaves
@@ -42,10 +45,10 @@ from decomposition.schur_order_cells import SO_KEYED, so_block, so_key
 from operators.words import OperatorView
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_mul, tf_sqrt
+from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_ldexp, tf_mul, tf_sqrt
 from x_decomp.lanczos_step import LZ_BREAK_SALT
 from spectral.krylov_cells import (
-    KRY_EPS, KRY_HUGE, KW_WORDS,
+    KRY_EPS, KRY_HUGE, KW_WORDS, kry_exponent, kry_outside,
     MR_STATE, MR_BETA2, MR_BETA, MR_OLDB, MR_ALFA, MR_XX, MR_S, MR_SHIFT, MR_RATIO, MR_OLDEPS, MR_DELTA, MR_PHI, MR_RTOL,
     MR_LIMIT, MR_BAD,
     BD_STATE, BD_BB, BD_AA, BD_XX, BD_BETA, BD_ALFA, BD_IB, BD_IA, BD_DAMP, BD_NORMB, BD_ATOL, BD_BTOL, BD_CTOL, BD_LIMIT,
@@ -185,8 +188,8 @@ struct KrylovPlain(ImplicitlyCopyable, Movable):
 
 struct KrylovWords(Copyable, Movable):
     """A vector of the call or of its answer (lane w913b): float32 words at `address` (0: not given) that outlive the
-    solve, on the device when `there`; then `KrylovOps.take` reads them, and `give` writes them, times 2^k. (Host words
-    are scaled by the entry, before and after: k is 0.)"""
+    solve, on the device when `there`; `KrylovOps.take` reads them, and `give` writes them, times 2^k. (sparse.linalg's
+    entry scales host words itself, before and after, and gives k 0; `bring_in_range` adds to any k.)"""
     var address: Int
     var there: Bool
     var k: Int
@@ -272,7 +275,8 @@ trait KrylovOps:
         ...
 
     def take(mut self, dst: Int, src: KrylovWords, count: Int) raises:
-        """`count` words of a vector of the call into buffer dst: `put`, or, of one on the device, a copy there."""
+        """`count` words of a vector of the call into buffer dst, times its 2^k: `put`, or, of one on the device, a copy
+        there."""
         ...
 
     def give(mut self, src: Int, count: Int, dst: KrylovWords) raises:
@@ -289,6 +293,15 @@ trait KrylovOps:
 
     def place(self, b: Int, at: Int) -> Int:
         """The address of word `at` of buffer b on the ops' column, for a step another run makes on the same queue."""
+        ...
+
+    def largest(mut self, b: Int, count: Int) raises -> Float32:
+        """The largest magnitude of the first `count` words of buffer b, at one wait; no number (an infinity, a NaN) or below 0
+        where one of them is none."""
+        ...
+
+    def ldexp(mut self, b: Int, count: Int, k: Int) raises:
+        """The first `count` words of buffer b times 2^k, in place."""
         ...
 
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
@@ -335,6 +348,19 @@ def krylov_fetch[O: KrylovOps](mut ops: O, src: Int, count: Int) raises -> List[
 def _norm_word(x: Float32) -> Float32:
     """The square root of a sum of squares the host has read."""
     return tf_sqrt(x) if x > Float32(0.0) else x
+
+
+def bring_in_range[O: KrylovOps](mut ops: O, buffer: Int, n: Int, mut ask: KrylovAsk) raises -> Int:
+    """For a b whose norm is `kry_outside` (module note THE SCALE): the k by which `ask`'s b, x0 and atol are now taken times
+    2^k, or 0 where no power of two serves (b is zero, or not all of it is finite: the solve goes on as it was). `buffer`
+    holds b afterwards. One launch and one wait, for such a b alone; for a k that is not 0 the caller makes its start again
+    and gives x back with `ops.ldexp(KB_X, n, -k)`."""
+    ops.take(buffer, ask.b, n)
+    var k = kry_exponent(ops.largest(buffer, n))
+    ask.b.k += k
+    ask.x0.k += k
+    ask.atol = tf_ldexp(ask.atol, k)
+    return k
 
 
 def _left_range(who: String, of: String) -> Error:
@@ -389,14 +415,28 @@ def minres_sizes(n: Int, pre: Int) -> List[Int]:
 
 def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
     """scipy.sparse.linalg.minres for (A - shift I) x = b: x in buffer 1; answers SciPy's info."""
+    var words = _minres_start(ops, n, ask)
+    # (minres has no absolute tolerance: 0)
+    if kry_outside(_norm_word(words[MR_XX]), Float32(0.0)):  # once a solve (module note THE SCALE)
+        var within = ask.copy()
+        var k = bring_in_range(ops, MB_R2, n, within)
+        if k != 0:
+            words = _minres_start(ops, n, within)
+            var info = _minres_iterated(ops, n, within, words)
+            ops.ldexp(KB_X, n, -k)
+            return info
+    return _minres_iterated(ops, n, ask, words)
+
+
+def _minres_start[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> List[Float32]:
+    """W's parameters, x, the residual r2 = b - (A - shift I) x in MB_R2 and M r2 in MB_Y; answers W: norm(b)^2 at MR_XX and
+    r2 . M r2 at MR_BETA2."""
     comptime who = "minres"
     var words = List[Float32](length=KW_WORDS, fill=Float32(0.0))
     words[MR_SHIFT] = ask.shift
     words[MR_RTOL] = ask.rtol
     words[MR_LIMIT] = Float32(ask.maxiter)
     ops.load(KB_W, words, KW_WORDS)
-    # the last residual vector r2, the one before it r1 (zeros, with a coefficient of 0 at the first step)
-    var r1 = MB_R1
     var r2 = MB_R2
     var spare = MB_NEXT
     ops.take(r2, ask.b, n)
@@ -415,6 +455,17 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
     ops.read(words)
     if ask.pre == PRE_JACOBI:
         _jacobi_check(who, words[MR_ALFA])
+    return words^
+
+
+def _minres_iterated[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut words: List[Float32]) raises -> Int:
+    """`minres_solve` behind its start, whose words these are."""
+    comptime who = "minres"
+    # the last residual vector r2, the one before it r1 (zeros, with a coefficient of 0 at the first step)
+    var r1 = MB_R1
+    var r2 = MB_R2
+    var spare = MB_NEXT
+    var y = MB_Y if ask.pre != PRE_NONE else r2
     var square = words[MR_BETA2]
     if square != square:
         raise _left_range(who, String(" at its start"))
@@ -730,9 +781,22 @@ def gmres_sizes(n: Int, restart: Int, pre: Int) -> List[Int]:
 def gmres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
     """scipy.sparse.linalg.gmres (maxiter restart cycles of at most `restart` steps, the inner tolerance steered as SciPy
     steers it): x in buffer 1; answers SciPy's info."""
+    var norms = _general_start(ops, String("gmres"), ask.restart + 1, n, ask)
+    if kry_outside(norms[0], ask.atol):  # once a solve (module note THE SCALE)
+        var within = ask.copy()
+        var k = bring_in_range(ops, GM_B, n, within)
+        if k != 0:
+            norms = _general_start(ops, String("gmres"), ask.restart + 1, n, within)
+            var info = _gmres_cycles(ops, n, within, norms)
+            ops.ldexp(KB_X, n, -k)
+            return info
+    return _gmres_cycles(ops, n, ask, norms)
+
+
+def _gmres_cycles[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, norms: SIMD[DType.float32, 4]) raises -> Int:
+    """`gmres_solve` behind its start, whose norms these are."""
     comptime who = "gmres"
     var steps = ask.restart
-    var norms = _general_start(ops, String(who), steps + 1, n, ask)
     var bnorm = norms[0]
     if bnorm == Float32(0.0):
         return 0

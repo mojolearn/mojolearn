@@ -17,7 +17,7 @@ stopping test reads. A solver uses its own names for the words below; solvers ne
 Every arithmetic step is a flushed, pinned float32 operation (x_decomp/eigh_tridiag_cells.mojo `tf_*`). No launch, no
 allocation and no state in this file."""
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.eigh_tridiag_cells import tf_add, tf_sub, tf_mul, tf_fma, tf_div, tf_sqrt
+from x_decomp.eigh_tridiag_cells import td_pow2_exponent, tf_add, tf_sub, tf_mul, tf_fma, tf_div, tf_sqrt
 
 #: float32's machine epsilon (SciPy's finfo(xtype).eps)
 comptime KRY_EPS = Float32(1.1920928955078125e-07)
@@ -251,6 +251,35 @@ def _root(x: Float32) -> Float32:
     if x < Float32(0.0):
         return Float32(0.0)
     return tf_sqrt(x)
+
+
+# THE RANGE OF A RIGHT SIDE (lane w1472). A solve squares b and everything of b's size. Float32's squares are whole from 2^-126 to
+# 2^128, and below a square is 0: the norm of a b under 2^-63 is then 0, which reads as a solved system, and that of a b over 2^64
+# is infinite. The range inside which a solve runs on b as it is comes from those two exponents alone:
+#   KRY_LEAST  the least residual a solve is asked for is some 2^-24 |b| (float32's rounding), its square spread over at most 2^31
+#              elements (an int32 index): |b|^2 2^-48 2^-31 >= 2^-126 asks for |b| >= 2^-23.5; 2^-23 is the power above.
+#   KRY_MOST   the vectors A v have |A| |b| for a norm: 2^26 leaves |A| a factor 2^38 under 2^64.
+# A norm outside is that of a b which the solve takes times a power of two: the same bits wherever both stay in range, since
+# every test of a solve is relative to |b| or to a tolerance scaled with it.
+comptime KRY_LEAST = Float32(1.1920928955078125e-07)  # 2^-23
+comptime KRY_MOST = Float32(67108864.0)  # 2^26
+#: what the squares that vanished can hide of a norm: sqrt(2^31 2^-126) is under 2^-47
+comptime KRY_HIDDEN = Float32(7.105427357601002e-15)  # 2^-47
+
+
+@always_inline
+def kry_outside(norm: Float32, atol: Float32) -> Bool:
+    """Whether a right side of this norm, as float32 found it, has to be brought into range (the note above). One under the
+    absolute tolerance `atol` has not: x = 0 is its answer. A NaN has not: no power of two mends it."""
+    if norm > KRY_MOST:
+        return True
+    return norm < KRY_LEAST and atol < tf_add(norm, KRY_HIDDEN)
+
+
+@always_inline
+def kry_exponent(largest: Float32) -> Int:
+    """The k with largest 2^k in [1/2, 1), for the largest magnitude of a right side; 0 for a zero or a number that is none."""
+    return td_pow2_exponent(largest) - 1 if largest > Float32(0.0) and largest <= KRY_HUGE else 0
 
 
 @always_inline

@@ -21,10 +21,10 @@ commutes with A; and rtol is relative to norm(b), as its documentation says, whe
 The iterations are serial by nature; each operation is parallel. State: none."""
 from spectral.krylov import (
     KB_W, KB_X, KrylovAsk, KrylovOps, OF_A, OF_AT, OF_M, OF_M2, OF_M2T, OF_MT, PRE_JACOBI, PRE_MATRIX, PRE_NONE, _jacobi,
-    _jacobi_check, _left_range, _norm_word, _precondition,
+    _jacobi_check, _left_range, _norm_word, _precondition, bring_in_range,
 )
 from spectral.krylov_cells import (
-    KRY_HUGE, KW_WORDS,
+    KRY_HUGE, KW_WORDS, kry_outside,
     KW_STATE, KW_RR, KW_RHO, KW_PQ, KW_ALPHA, KW_BETA, KW_OMEGA, KW_RV, KW_SS, KW_TS, KW_TT, KW_ATOL, KW_BB, KW_START,
     KW_FLAGS, KW_COEF, KW_COEF2, KW_ETA, KW_WW, QM_DELTA, QM_EPS, QM_VV, QM_ADD, QM_KEEP, QM_IV, QM_IW,
     KC_COPY, KC_ADD, KC_SUB, KC_LESS, KC_SCALE, KC_AXPY, KC_AXMY, KC_XPBY, KC_XMBY, KC_BI_P, KC_TWO, KC_SUM, KC_APB,
@@ -140,6 +140,21 @@ def _answered(method: Int, state: Int, made: Int) raises -> Bool:
 
 def short_solve[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
     """x in buffer 1; answers SciPy's info (below 0 its breakdown codes)."""
+    var words = List[Float32](length=KW_WORDS, fill=Float32(0.0))
+    var bnorm = _short_start[METHOD](ops, n, ask, words)
+    if kry_outside(bnorm, ask.atol):  # once a solve (spectral/krylov.mojo's module note THE SCALE)
+        var within = ask.copy()
+        var k = bring_in_range(ops, SH_R, n, within)
+        if k != 0:
+            bnorm = _short_start[METHOD](ops, n, within, words)
+            var info = _short_runs[METHOD](ops, n, within, bnorm, words)
+            ops.ldexp(KB_X, n, -k)
+            return info
+    return _short_runs[METHOD](ops, n, ask, bnorm, words)
+
+
+def _short_start[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut words: List[Float32]) raises -> Float32:
+    """x, the residual r = b - A x and its square at KW_RR of `words`, which are W read; answers norm(b)."""
     ops.take(SH_R, ask.b, n)
     if ask.x0.given():
         ops.dot(KW_BB, SH_R, SH_R, n)
@@ -149,12 +164,16 @@ def short_solve[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) r
     ops.dot(KW_RR, SH_R, SH_R, n)
     if ask.pre == PRE_JACOBI:
         _jacobi(ops, SH_D, SH_SPARE, KW_FLAGS, n)
-    var words = List[Float32](length=KW_WORDS, fill=Float32(0.0))
     ops.read(words)
     if ask.pre == PRE_JACOBI:
         _jacobi_check(short_name(METHOD), words[KW_FLAGS])
+    return _norm_word(words[KW_BB]) if ask.x0.given() else _norm_word(words[KW_RR])
+
+
+def _short_runs[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, bnorm: Float32,
+                                           mut words: List[Float32]) raises -> Int:
+    """`short_solve` behind its start."""
     var rnorm = _norm_word(words[KW_RR])
-    var bnorm = _norm_word(words[KW_BB]) if ask.x0.given() else rnorm
     if bnorm == Float32(0.0):
         ops.cells[KC_SUB, 0, 0](KB_X, 0, n, KB_X, 0, KB_X, 0)
         return 0

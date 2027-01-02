@@ -5,8 +5,9 @@ for the whole solve; one launch an operation, the matrix-vector product the Lanc
 products the profile's entry, a scalar step one thread. The form of spectral/impl/sparse/solver/detail/lobpcg_device.mojo.
 
 HOST READS. `read` (the words W, once an iteration, for the stopping test), `fetch` (an answer, or the projected problem
-of a restart) and `put` / `load` (the start, a restart) wait; nothing else does, but `ritz` asked again for a problem of 64
-rows or more that its tridiagonal solver refused: the Jacobi reads its convergence test before each sweep.
+of a restart), `put` / `load` (the start, a restart) and `largest` (once, for a right side out of float32's range) wait;
+nothing else does, but `ritz` asked again for a problem of 64 rows or more that its tridiagonal solver refused: the Jacobi
+reads its convergence test before each sweep.
 
 LIFETIMES. The struct owns every buffer, view and staging buffer its launches read, and a handle on each of the matrix'
 buffers. An operand handed to an entry is a counted handle on one of those. A view made for one copy is named past that
@@ -31,7 +32,7 @@ from spectral.krylov_cells import (
     kry_ritz_word, kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import krylov_eigen, krylov_schur
-from spectral.sparse_lent import sparse_ldexp_enqueue
+from spectral.sparse_lent import sparse_ldexp_enqueue, words_largest
 from spectral.spmv_order import IDN_SPMV_LANES
 from core.step_gate import step_gate_open_word
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -345,6 +346,8 @@ struct KrylovDeviceOps(KrylovOps, Movable):
     def take(mut self, dst: Int, src: KrylovWords, count: Int) raises:
         if not src.there:
             self.put(dst, src.address, count)
+            if src.k != 0:  # (spectral/krylov.mojo `bring_in_range` alone; the entry scales host words itself)
+                self.ldexp(dst, count, src.k)
             return
         var view = self.f[dst].create_sub_buffer[DType.float32](0, count)
         var theirs = device_view[DType.float32](self.ctx, src.address, count)
@@ -376,6 +379,12 @@ struct KrylovDeviceOps(KrylovOps, Movable):
 
     def place(self, b: Int, at: Int) -> Int:
         return Int(self._ptr(b, at))
+
+    def largest(mut self, b: Int, count: Int) raises -> Float32:
+        return words_largest(self.ctx, self._ptr(b, 0), count)
+
+    def ldexp(mut self, b: Int, count: Int, k: Int) raises:
+        sparse_ldexp_enqueue(self.ctx, self._ptr(b, 0), count, k)
 
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
         krylov_schur[True](n, h, t, z)

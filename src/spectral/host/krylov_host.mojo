@@ -20,6 +20,7 @@ from spectral.krylov_cells import (
     kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import f32_words, krylov_eigen, krylov_schur
+from spectral.sparse_operand import sparse_largest_word, sparse_ldexp_words
 from spectral.spmv_order import spmv_row
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_ops_host import eigh_op_sym_host
@@ -156,6 +157,8 @@ struct KrylovHostOps(KrylovOps, Movable):
 
     def take(mut self, dst: Int, src: KrylovWords, count: Int) raises:
         self.put(dst, src.address, count)
+        if src.k != 0:  # (spectral/krylov.mojo `bring_in_range` alone; the entry scales host words itself)
+            self.ldexp(dst, count, src.k)
 
     def give(mut self, src: Int, count: Int, dst: KrylovWords) raises:
         raise Error("RuntimeError: mojolearn.sparse.linalg: an answer on the device from the CPU's solver")
@@ -169,6 +172,12 @@ struct KrylovHostOps(KrylovOps, Movable):
 
     def place(self, b: Int, at: Int) -> Int:
         return Int(self._words(b, at))
+
+    def largest(mut self, b: Int, count: Int) raises -> Float32:
+        return sparse_largest_word(self.place(b, 0), count)
+
+    def ldexp(mut self, b: Int, count: Int, k: Int) raises:
+        sparse_ldexp_words(self.place(b, 0), count, k)
 
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
         krylov_schur[False](n, h, t, z)

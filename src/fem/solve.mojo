@@ -32,6 +32,10 @@ six digits or so, and its end is float64's. The adjoint's system (lane w1466) ha
 left, g less the system's matrix times the sum so far, both float64 (iterative refinement: E. Carson, N. J. Higham, SIAM J. Sci. Comput. 40 (2018) A817), until that is
 rounding. linear_rtol is then judged on the float64 residual, and corrections that stop short of rounding are refused in words.
 
+THE SIZE OF A RIGHT SIDE (lane w1472). The iteration brings a b whose float32 squares would vanish or overflow into range itself (spectral/krylov.mojo THE
+SCALE), so a float32 call hands it b as it is. `_corrected` keeps a power of two of its own, 2^600 or 2^-600: it is for the float64 squares of this file's
+norms of b and of what the corrections leave, which the iteration never sees (it is handed b over |b|).
+
 CARE. Once a call: the analysis, every array. A step: one assembly or one Krylov solve, a few trial residuals, one read each. A Krylov iteration: two
 copies of n numbers, one mask and the assembly of a direction; nothing is allocated and nothing waits but the solver's own read.
 LIFETIMES: the system outlives the solver's calls of `solve_asked`, which reach it by its address (`FormSystem` is a local of the function that solves, named

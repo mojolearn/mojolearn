@@ -40,7 +40,9 @@ takes the operator's matrix, made by its products with the unit vectors.
 
 THE SCALE of a linear system: when A's norm or b's largest entry is beyond 2^-10 .. 2^10 the solve runs on 2^e A and 2^f b
 (sparse_mild_exponent), whose solution is 2^(f - e) x, and the answers are scaled back, all exactly; else a small b's
-square would vanish in float32 and the solve end at 0. minres with a preconditioner keeps A as it is: its norms are taken
+square would vanish in float32 and the solve end at 0. (The solvers bring such a b into range themselves for whoever does not,
+spectral/krylov.mojo THE SCALE; here A is at hand too, b's largest entry was found by its check, and lsqr, lsmr and the lists
+of lgmres and gcrotmk go by the same two numbers, so one place decides.) minres with a preconditioner keeps A as it is: its norms are taken
 through M, whose scale is the caller's.
 
 THE DIFFERENCES FROM SCIPY are in the docstrings: float32 results; the named preconditioner beside M; the fixed start
@@ -65,8 +67,6 @@ from core.device_write import on_device
 from core.entry_table import EntryRef, entry_ref_call
 from core.fn_entry_kit import FnResult, fn_lent, fn_shape_text, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, FnF64Ptr, FnIntPtr
 from core.host_finite_scan import host_all_finite_f32
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
@@ -112,7 +112,7 @@ from spectral.sparse_lent import slot_words  # lane w1090i: A and b in hand-off 
 from core.device_write import DEVICE_ARRAY_BIT
 from max.gpu.host import DeviceBuffer
 from spectral.sparse_operand import (
-    SparseOperand, sparse_largest_word, sparse_mild_exponent, sparse_scaled_words, sparse_unit_exponent,
+    SparseOperand, sparse_largest_word, sparse_ldexp_words, sparse_mild_exponent, sparse_scaled_words, sparse_unit_exponent,
 )
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.eigh_tridiag_cells import tf_ldexp
@@ -297,19 +297,7 @@ def _answer[O: KrylovOps](mut ops: O, buffer: Int, which: Int, n: Int, back: Int
         return
     ops.fetch(buffer, n, at)
     if back != 0:
-        _scale_in_place(at, n, back)
-
-
-def _scale_in_place(at: Int, count: Int, k: Int):
-    var p = _F32P(unsafe_from_address=at)
-    var tasks = max(host_predict_task_count_work(count, count), 1)
-    var chunk = host_predict_chunk(count, tasks)
-
-    def part(t: Int) {imm p, imm count, imm chunk, imm k}:
-        for i in range(t * chunk, min(t * chunk + chunk, count)):  # this task's words
-            p.unsafe_store(i, tf_ldexp(p.unsafe_load(i), k))
-
-    host_parallelize(part, tasks)
+        sparse_ldexp_words(at, n, back)
 
 
 def _solve[O: KrylovOps](operation: Int, mut ops: O, m: Int, n: Int, ask: KrylovAsk, e: Int, f: Int,
@@ -583,9 +571,9 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var image_exp = 0 if pre == PRE_JACOBI else e + m_exp
     if kept.count > 0:
         if operation == SL_OP_LGMRES and image_exp != 0:
-            _scale_in_place(Int(kept.images.unsafe_ptr()), kept.count * n, image_exp)
+            sparse_ldexp_words(Int(kept.images.unsafe_ptr()), kept.count * n, image_exp)
         elif operation == SL_OP_GCROTMK and e != 0:
-            _scale_in_place(Int(kept.vectors.unsafe_ptr()), kept.count * n, -e)
+            sparse_ldexp_words(Int(kept.vectors.unsafe_ptr()), kept.count * n, -e)
     var matrices = KrylovMatrices(system.csr(), turned.csr(), m_op.csr(), m_turned.csr())
     var right = SolveMatrix[DEVICE]()
     var right_turned = SolveMatrix[DEVICE]()
@@ -622,9 +610,9 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         _ = ops^
     if kept.want:
         if operation == SL_OP_LGMRES and image_exp != 0:
-            _scale_in_place(Int(kept.images.unsafe_ptr()), kept.count * n, -image_exp)
+            sparse_ldexp_words(Int(kept.images.unsafe_ptr()), kept.count * n, -image_exp)
         elif operation == SL_OP_GCROTMK and e != 0:
-            _scale_in_place(Int(kept.vectors.unsafe_ptr()), kept.count * n, e)
+            sparse_ldexp_words(Int(kept.vectors.unsafe_ptr()), kept.count * n, e)
         _kept_answer(operation, kept, n, q[unsafe_offset=_Q_SHIFTED] != 0, fields)
     answers.give(fields)
     system.keep()  # read through their addresses above
