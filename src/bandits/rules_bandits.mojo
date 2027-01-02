@@ -503,8 +503,9 @@ struct BanditsRules(RuleFamily):
         if name == "bandits.choose_arms_vjp":
             return String(". Its rule serves gradients with respect to expected_rewards and grad_propensities, the arms held")
         if name.endswith("_vjp"):
-            return String(". Its rule serves gradients with respect to the gradient it was given and every argument but the arms; with along, which makes it a "
-                          + "second derivative, it has none")
+            return String(". Its rule serves gradients with respect to whichever of state, contexts, arm_features, advice, rewards, propensities, grad_scores, "
+                          + "grad_probabilities, grad_propensities and grad_state it takes, the arms held; with along, which makes it a second derivative, "
+                          + "it has none")
         return String("")
 
     @staticmethod

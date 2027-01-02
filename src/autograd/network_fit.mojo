@@ -26,8 +26,8 @@ through core/fn_entry_kit.mojo's views."""
 from autograd.epoch_schedule import SCHED_CONSTANT
 from autograd.model_ops import OP_AGM_INIT_UNIFORM
 from autograd.network_fit_words import (
-    F_CONDITION_WEIGHT, F_RATE, F_RESIDUAL_WEIGHT, I_ACTIVATION, I_BATCH, I_BATCH_GIVEN, I_EPOCHS, I_POINTS, I_QUANTITY, I_REFINE_CANDIDATES,
-    I_REFINE_COUNT, I_REFINE_EVERY, I_SAMPLER, I_SEED, I_SEED_GIVEN, NETWORK_ADDRESSES, N_BRANCH, N_COEFFICIENTS, N_COLLOCATION,
+    F_CONDITION_WEIGHT, F_RATE, F_RESIDUAL_WEIGHT, I_ACTIVATION, I_BATCH, I_BATCH_GIVEN, I_EPOCHS, I_KEEPS, I_POINTS, I_QUANTITY,
+    I_REFINE_CANDIDATES, I_REFINE_COUNT, I_REFINE_EVERY, I_SAMPLER, I_SEED, I_SEED_GIVEN, NETWORK_ADDRESSES, N_BRANCH, N_COEFFICIENTS, N_COLLOCATION,
     N_DERIVATIVES, N_FUNCTIONS, N_GRAD, N_LAYERS, N_LOWER, N_SAMPLE_WEIGHT, N_TRUNK, N_UPPER, N_WEIGHTS, N_X, N_Y, N_Y_DERIVATIVE,
 )
 from autograd.network_graph import (
@@ -345,6 +345,28 @@ def _seed_words(mut a: Args, seed: UInt64):
 
 
 # ---------------------------------------------------------------- network_init
+def first_kept(a: FnIntPtr, q: FnIntPtr) -> Bool:
+    """Whether the first weights stay on the device they are drawn on: for a session there (I_KEEPS), or beside coefficients that lie there."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    else:
+        return q[unsafe_offset=I_KEEPS] != 0 or _given_there(a, q)
+
+
+def first_landed[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], given: FnArray, count: Int, coefficients: Int, weights: Int, found: Int,
+) raises:
+    """The end of first weights that stay on the device (`first_kept`): `count` of them stand at address `weights`; the coefficients given
+    go behind them, and to their own answer at `found`. Waits."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        publish_words(sequence_ctx(), weights, count, MEMBER_F32)
+    if coefficients > 0:
+        var h = _lent(s, given, 0, 1, coefficients)
+        _landed(s, h, weights + 4 * count, True)
+        _landed(s, h, found, True)
+    s.ex.sync()
+
+
 def network_init_call[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var where = String("mojolearn.neuralops.network_init")
     var plan = _plan(a, q, where)
@@ -353,8 +375,11 @@ def network_init_call[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: F
     var seed = _seed(q, where)
     var fields = _fields()
     var total = plan.count + plan.coefficients
-    var address = fields.alloc(0, [total])
-    var run = s.ex.alloc(total)
+    var there = first_kept(a, q)
+    var answers = LentAnswers(there)
+    var address = answers.alloc(fields, 0, [total])
+    # (weights that stay are drawn where they stay)
+    var run = FP(unsafe_from_address=address) if there else s.ex.alloc(total)
     try:
         for k in range(len(plan.slots)):  # driver-loop: over the weights' arrays
             ref slot = plan.slots[k]
@@ -368,16 +393,22 @@ def network_init_call[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: F
             _seed_words(u, seed)
             u.f0 = Float32(1) / identical_sqrt(Float32(slot.fan_in))
             s.ex.launch[OP_AGM_INIT_UNIFORM](u, slot.rows * slot.cols)
-        s.ex.download(FP(unsafe_from_address=address), run, plan.count)
+        if not there:
+            s.ex.download(FP(unsafe_from_address=address), run, plan.count)
     finally:
-        s.ex.free(run)
+        if not there:
+            s.ex.free(run)
     _ = fields.alloc(1, [0])
     _ = fields.alloc(2, [0, plan.coordinates()])
-    var found = fields.alloc(3, [plan.coefficients])
-    for k in range(plan.coefficients):  # PACK: the equation's coefficients
-        var one = FnF32Ptr(unsafe_from_address=given.address)[unsafe_offset=k]
-        FnF32Ptr(unsafe_from_address=address)[unsafe_offset=plan.count + k] = one
-        FnF32Ptr(unsafe_from_address=found)[unsafe_offset=k] = one
+    var found = answers.alloc(fields, 3, [plan.coefficients])
+    if there:
+        first_landed(s, given, plan.count, plan.coefficients, address, found)
+        answers.give(fields)
+    else:
+        for k in range(plan.coefficients):  # PACK: the equation's coefficients
+            var one = FnF32Ptr(unsafe_from_address=given.address)[unsafe_offset=k]
+            FnF32Ptr(unsafe_from_address=address)[unsafe_offset=plan.count + k] = one
+            FnF32Ptr(unsafe_from_address=found)[unsafe_offset=k] = one
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 

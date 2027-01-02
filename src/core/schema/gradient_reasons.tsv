@@ -503,15 +503,10 @@ streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
 # ---- lane S13: systems of equations (the program a system becomes takes its parameters in args, and every solver that takes it differentiates in them)
-integrate.equation_system	text	a model's names and equations, held as words
-integrate.system_*	text	a model's names and equations, held as words, and the program they become
+integrate.EquationSystem	text	a model's names and equations, held as words
+integrate.EquationModel	text	the program a system of equations becomes; its y0 and args are the numbers that were declared, handed back
 # ---- lane S9: the method of lines
 pde.method_of_lines	text	it answers a program, which an integrator runs: a solution's gradients in its start and in args, the boundaries' among them, are the integrator's
 pde.method_of_lines_sparsity	decision	which places of a Jacobian are filled
-# ---- lane S8: universal differential equations (universal_fit, universal_predict and sindy.refine_model have rules: sindy/rules_sindy.mojo)
-integrate.universal_equation	text	an equation as the words of its programs; its first numbers are physics_args handed back and draws of a seed
-integrate.universal_program	text	a program's words; with its numbers as inputs every solver that takes it differentiates in them
-# ---- lane S7: networks fitted to equations (network_evaluate has a rule: neuralops/rules_networks.mojo)
-# ---- lane S7: networks fitted to equations (network_evaluate has a rule: neuralops/rules_networks.mojo; lane w1446: network_fit and pino_fit too, the steps of Adam transposed)
-neuralops.network_init	draw	weights drawn by a seed for the layers' sizes; the coefficients are handed back
-neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the coefficients are handed back
+# (integrate.UniversalDE, neuralops.PINN, DeepONet and PINO need no line: the functions that fit them and answer from them have rules, and
+# the functions that begin them are no operation of their own)

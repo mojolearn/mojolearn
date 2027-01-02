@@ -25,7 +25,8 @@ from autograd.fno_layers import (
 from autograd.function_node import OPS_FUNCTION, fn_node_words
 from autograd.model_ops import OP_AGM_INIT_UNIFORM
 from autograd.network_fit import (
-    _array, _floats, _given_there, _landed, _mean_square, _seed, _seed_words, _whole, _wrong, landed_run, network_pullback,
+    _array, _floats, _given_there, _landed, _mean_square, _seed, _seed_words, _whole, _wrong, first_kept, first_landed, landed_run,
+    network_pullback,
 )
 from autograd.network_fit_words import (
     F_CONDITION_WEIGHT, F_EXPANSION, F_LIFTING, F_PROJECTION, F_RATE, F_RESIDUAL_WEIGHT, I_BATCH, I_BATCH_GIVEN, I_BLOCKS, I_CHANNEL_MLP,
@@ -297,8 +298,11 @@ def pino_init_call[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: FnIn
     plan.coefficients = given.count() if given.given() else 0
     var seed = _seed(q, where)
     var fields = FnResult([String("weights"), String("losses"), String("coefficients_")], [FN_F32, FN_F32, FN_F32])
-    var address = fields.alloc(0, [plan.count + plan.coefficients])
-    var run = s.ex.alloc(plan.count)
+    var there = first_kept(a, q)
+    var answers = LentAnswers(there)
+    var address = answers.alloc(fields, 0, [plan.count + plan.coefficients])
+    # (weights that stay are drawn where they stay)
+    var run = FP(unsafe_from_address=address) if there else s.ex.alloc(plan.count)
     try:
         for k in range(len(plan.slots)):  # driver-loop: over the weights' arrays
             var words = (plan.slots[k + 1].offset if k + 1 < len(plan.slots) else plan.count) - plan.slots[k].offset
@@ -312,15 +316,21 @@ def pino_init_call[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: FnIn
             _seed_words(u, seed)
             u.f0 = plan.slots[k].bound
             s.ex.launch[OP_AGM_INIT_UNIFORM](u, words)
-        s.ex.download(FP(unsafe_from_address=address), run, plan.count)
+        if not there:
+            s.ex.download(FP(unsafe_from_address=address), run, plan.count)
     finally:
-        s.ex.free(run)
+        if not there:
+            s.ex.free(run)
     _ = fields.alloc(1, [0])
-    var found = fields.alloc(2, [plan.coefficients])
-    for k in range(plan.coefficients):  # PACK: the equation's coefficients
-        var one = FnF32Ptr(unsafe_from_address=given.address)[unsafe_offset=k]
-        FnF32Ptr(unsafe_from_address=address)[unsafe_offset=plan.count + k] = one
-        FnF32Ptr(unsafe_from_address=found)[unsafe_offset=k] = one
+    var found = answers.alloc(fields, 2, [plan.coefficients])
+    if there:
+        first_landed(s, given, plan.count, plan.coefficients, address, found)
+        answers.give(fields)
+    else:
+        for k in range(plan.coefficients):  # PACK: the equation's coefficients
+            var one = FnF32Ptr(unsafe_from_address=given.address)[unsafe_offset=k]
+            FnF32Ptr(unsafe_from_address=address)[unsafe_offset=plan.count + k] = one
+            FnF32Ptr(unsafe_from_address=found)[unsafe_offset=k] = one
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 
