@@ -922,10 +922,16 @@ def _pulls_with_value(
     return made^
 
 
-def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN]) -> OpsProgram:
+def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN],
+                      valued: Bool = False) -> OpsProgram:
     """The program of (held's inputs, u of `out_shape`, one tensor w_a of `with_shapes[a]` an asked input) that answers
     ONE number, the sum over the asked inputs of sum(PULL[held, asked_a](inputs, u) * w_a): the contraction both
-    second passes differentiate (`_contracted` above, in pulls). The terms are added in the asked inputs' order."""
+    second passes differentiate (`_contracted` above, in pulls). The terms are added in the asked inputs' order.
+    `valued` (lane w1453; lane w1439's K1b; the caller has asked `_valued`): the program answers ONE LINE, the words of
+    held's VALUE and then that number: its pulls are the one pull that answers the value too (`_pulls_with_value`), so
+    the replay that pull makes is the value's forward, and a pull of this program that answers ITS value
+    (`_jvp_by_pull`) hands held's value on without running held again. The value's words are a function of held's
+    inputs alone: they do not move with u or with a w_a."""
     var m = held.n_in
     var q = OpsProgram()
     q.n_in = m + 1 + len(asked)
@@ -943,7 +949,15 @@ def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, wit
     var no_floats = List[Float32]()
     var every: List[Int] = [-1]
     var total = -1
-    var pulls = _pulls(q, held, asked, operands, m)  # (lane w1418, T2: one pull where several inputs are asked)
+    var pulls = List[Int]()
+    var value = -1
+    if valued:
+        var both_parts = _pulls_with_value(q, held, asked, operands, m)
+        value = both_parts[0]
+        for j in range(len(asked)):  # small-loop(the asked inputs)
+            pulls.append(both_parts[j + 1])
+    else:
+        pulls = _pulls(q, held, asked, operands, m)  # (lane w1418, T2: one pull where several inputs are asked)
     for j in range(len(asked)):  # small-loop(the asked inputs)
         var pulled = pulls[j]
         var pair: List[Int] = [pulled, m + 1 + j]
@@ -955,6 +969,21 @@ def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, wit
         else:
             var both: List[Int] = [total, summed]
             total = program_put(q, _ADD, both, none, no_floats)
+    if valued:
+        # the line [held's value | the contraction]: two reshapes and one concatenation
+        var words = held.out_shapes[0].count()
+        var flat_value: List[Int] = [0, words]
+        var value_operand: List[Int] = [value]
+        var value_line = program_put(q, _RESHAPE_N, value_operand, flat_value, no_floats)
+        var flat_total: List[Int] = [0, 1]
+        var total_operand: List[Int] = [total]
+        var total_line = program_put(q, _RESHAPE_N, total_operand, flat_total, no_floats)
+        var parts: List[Int] = [value_line, total_line]
+        var along: List[Int] = [0]
+        var line_dims: List[Int] = [words + 1]
+        q.outs.append(program_put(q, _CONCAT, parts, along, no_floats))
+        q.out_shapes.append(ShapeN.of(line_dims))
+        return q^
     q.outs.append(total)
     q.out_shapes.append(ShapeN.matrix(1, 1))
     return q^
@@ -1019,7 +1048,6 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
     var tangents = List[ShapeN]()
     for j in range(len(asked)):  # small-loop(the asked inputs)
         tangents.append(p.in_shapes[asked[j]])
-    var inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents)
     var n = p.n_in
     var a = len(asked)
     var q = program_like(p)
@@ -1029,6 +1057,41 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
     for j in range(a):  # small-loop(the asked inputs)
         q.in_shapes.append(p.in_shapes[asked[j]])
         q.in_kinds.append(PROGRAM_IN_FLOAT)
+    if with_value and _valued(held, asked):
+        # lane w1453 (lane w1439's K1b): THE VALUE AND THE PRODUCT BY ONE FORWARD OF p. The inner program answers the
+        # line L = [p's value, m words | c], c = sum_a <PULL_a(inputs, u), w_a> = <u, sum_a J_a w_a> (`_contracted_pulls`
+        # with `valued`), and the outer pull, in u, is the form that answers ITS value: [L | dL'ones/du]. BY HAND: the
+        # value's words are held's output, a function of held's inputs alone, so d(value)/du = 0, and dc/du = sum_a J_a w_a
+        # whatever u is (c is linear in u): with a cotangent of ONES on L the gradient in u is 0 + 1 * sum_a J_a w_a, the
+        # product. A cotangent of ones is one constant node (zeros on the value's words would need two and a
+        # concatenation, and multiply the same zero derivative). The replay the inner pull makes is the value's one
+        # forward, where `_own_value` ran p's nodes once more. The recorded pull walks the values on the way to u alone
+        # (autograd/ops_api.mojo `_pull_run`: `asked_flags`), so nothing is pulled through the value's own graph.
+        var m = p.out_shapes[0].count()
+        var valued_inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents, True)
+        var valued_operands = _pull_operands(p)
+        valued_operands.append(_constant(q, m, Float32(0.0)))
+        for j in range(a):  # small-loop(the asked inputs' tangents)
+            valued_operands.append(n + j)
+        valued_operands.append(_constant(q, m + 1, Float32(1.0)))
+        var w = pull_words(valued_inner, held.n_in, 0, m + 1)
+        var line = program_put(q, OPS_PROGRAM_PULL, valued_operands, w[0], w[1])
+        var no_floats = List[Float32]()
+        var laid: List[Int] = [0]
+        for e in range(p.out_shapes[0].ndim):  # small-loop(a shape's axes)
+            laid.append(p.out_shapes[0].d[e])
+        var whole: List[Int] = [line]
+        # the line's three parts: p's value (m words), the contraction (one word, read by nobody), the product (m words)
+        var first_words: List[Int] = [0, 0, 0, m, 1, m]
+        var value_piece: List[Int] = [program_put(q, _NARROW, whole, first_words, no_floats)]
+        q.outs.append(program_put(q, _RESHAPE_N, value_piece, laid, no_floats))
+        q.out_shapes.append(p.out_shapes[0])
+        var last_words: List[Int] = [0, 2, 0, m, 1, m]
+        var product_piece: List[Int] = [program_put(q, _NARROW, whole, last_words, no_floats)]
+        q.outs.append(program_put(q, _RESHAPE_N, product_piece, laid, no_floats))
+        q.out_shapes.append(p.out_shapes[0])
+        return q^
+    var inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents)
     if with_value:
         q.outs.append(_own_value(p, q, a))
         q.out_shapes.append(p.out_shapes[0])

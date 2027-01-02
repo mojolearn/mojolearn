@@ -16,5 +16,17 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$gx"}], "as": "$gs"},
              {"method": "vjp", "values": [{"key": "output", "ref": "$gs"}, {"key": "inputs", "ref": "$c"}, {"key": "v", "ref": "$one"}, {"key": "create_graph", "kind": "bool", "integer": 1}], "as": "$h"},
              {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$h"}],
-              "note": "d2V / dx dgamma at gamma = 0.", "expect": [{"name": "array", "values": [0.5881354], "atol": 2e-4}]}]}
+              "note": "d2V / dx dgamma at gamma = 0.", "expect": [{"name": "array", "values": [0.5881354], "atol": 2e-4}]}]},
+
+  {"lane": "identity.w1453.jvp-value-by-one-forward", "profile": "identity",
+   "note": "Program.jvp OF A PROGRAM THAT CALLS THE LIBRARY ANSWERS ITS VALUE AND ITS PRODUCT FROM ONE LINE. p(x) = 2 erf(x), erf a call of the library; p.jvp() is run at x = (0, 1) along v = (1, 2). The value is cut from the line of the one pull that answers the product (autograd/program_derive.mojo `_jvp_by_pull`: the held program runs once), where p's own nodes ran once more beside it. The tamper moves x.",
+   "expect_source": "By hand: erf(0) = 0 and erf(1) = 0.8427008, so the value is (0, 1.6854016). The slope of erf is 2 / sqrt(pi) exp(-x^2) = 1.1283792 at 0 and 1.1283792 * 0.36787944 = 0.4151075 at 1; times 2 and the tangent (1, 2): (2.2567583, 1.6604300). The bounds: erf and exp of float32 and two products. Fault arm w1453-jvp-line-cotangent-zero (the line's cotangent is zeros): the product is (0, 0): WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.5, 0.5]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.erf"}, {"key": "arguments", "kind": "str", "text": "{\"z\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$e": "field:outputs#0"}},
+             {"method": "scale", "values": [{"key": "input", "ref": "$e"}, {"key": "factor", "kind": "float", "number": 2.0}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "jvp", "as": "$fwd"},
+             {"on": "$fwd", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}, {"key": "arrays", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}],
+              "expect": [{"name": "outputs.0", "values": [0.0, 1.6854016], "atol": 1e-5}, {"name": "outputs.1", "values": [2.2567583, 1.6604300], "atol": 1e-5}]}]}
  ]}
