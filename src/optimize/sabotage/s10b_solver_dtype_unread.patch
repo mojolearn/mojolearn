@@ -1,11 +1,8 @@
 diff --git a/optimize/ode_solver_entry.mojo b/optimize/ode_solver_entry.mojo
 --- a/optimize/ode_solver_entry.mojo
 +++ b/optimize/ode_solver_entry.mojo
-@@ -108,6 +108,6 @@
- def _wide(q: F5IntPtr) -> Bool:
+@@ -109,2 +109,4 @@
      """Whether the call asks float64: one test a call."""
--    return q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64
-+    return q[unsafe_offset=_I_WORD] == -1  # SABOTAGE s10b-solver-dtype-unread: every solver is float32
-
-
- struct _Given[W: DType](Movable):
++    if q[unsafe_offset=_I_WORD] != -1:  # SABOTAGE s10b-solver-dtype-unread: every solver is float32
++        return False
+     return q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64

@@ -1,0 +1,31 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1453",
+  "branch": "lane/w1453",
+  "head": "3c6d91aa11",
+  "head_note": "sha the lane started from; this file is committed after it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/program_optimize.mojo with the control on and off. A switch's record, written after the grid pass: no algorithm lists this control",
+  "controls": {
+    "graph_number_fold": {
+      "define": "MOJOLEARN_GRAPH_NUMBER_FOLD_OFF",
+      "kind": "switch",
+      "arms": {
+        "off": [
+          "MOJOLEARN_GRAPH_NUMBER_FOLD_OFF=1"
+        ],
+        "on": []
+      },
+      "default": "on",
+      "source": [
+        "autograd/program_optimize.mojo GRAPH_NUMBER_FOLD"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "default by judgment (removes work only; the folded words are the operations' own); no A/B owed",
+      "note": "a captured program's plan writes an elementwise operation of constants as its answer. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_NUMBER_FOLD_OFF.",
+      "grid": "exclude"
+    }
+  },
+  "removed": []
+}

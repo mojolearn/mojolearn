@@ -874,7 +874,7 @@ def um_derived_record(var record: UmRecord, form: String) raises -> UmRecord:
         swap(floats, record.floats)
         swap(params, record.params)
         var augmented = _adjoint_record(record.ints, floats, params, form == "adjoint:y" or form == "costate:y",
-                                        not costate, record.what)
+                                        not costate, record.what, record.given)
         record.ints = augmented^
         swap(floats, record.floats)
         swap(params, record.params)
@@ -1066,6 +1066,13 @@ struct _AdjNode(Copyable, Movable):
     var ints: List[Int]
     var f: Float32
     var f1: Float32
+    #: lane w1453: THE NUMBERS `f` AND `f1` WERE ROUNDED FROM (autograd/program_literals.mojo; the words themselves, widened,
+    #: where float32 holds the number), and where the first float word stands among the program's own (-1: the node has
+    #: none, or it is a node the pass added). A rule that writes a node's number into the derived program writes THIS one
+    #: (`_Adjoint.scaled_by`), so that a 64-bit evaluation of a derivative reads 0.1 where the program's own reads 0.1.
+    var w: Float64
+    var w1: Float64
+    var at: Int
 
     def __init__(out self, code: Int, var refs: List[Int], var ints: List[Int], f: Float32, f1: Float32 = 0.0):
         self.code = code
@@ -1073,6 +1080,9 @@ struct _AdjNode(Copyable, Movable):
         self.ints = ints^
         self.f = f
         self.f1 = f1
+        self.w = Float64(f)
+        self.w1 = Float64(f1)
+        self.at = -1
 
 
 struct _Adjoint(Movable):
@@ -1104,9 +1114,14 @@ struct _Adjoint(Movable):
     #:     exponent where the base is 0 and the exponent is not negative), each computed on an operand made safe first,
     #:     so that no 0 * infinity is left for a second derivative; a power with the number 0 hands nothing on.
     var wide: Bool
+    #: lane w1453: the float words of `floats` that float32 rounded, by their index THERE, with the numbers they were
+    #: rounded from (a program's own number handed on, 1 / sqrt 2, 1 / K). `_adjoint_record` writes them behind the
+    #: record with the program's own, moved past the program's float words; autograd/program_derive.mojo likewise.
+    var exact: ProgramLiterals
 
     def __init__(out self, n_in: Int):
         self.wide = False
+        self.exact = ProgramLiterals()
         self.idle = List[Bool]()
         self.n_in = n_in
         self.count = 0
@@ -1163,6 +1178,23 @@ struct _Adjoint(Movable):
     def filled(mut self, rows: Int, cols: Int, value: Float32) -> Int:
         self.floats.append(value)
         return self.put(_OPS_FULL, List[Int](), [rows, cols], 1, UmShape(2, rows, cols))
+
+    # lane w1453: the three above for a number float32 may not hold. The float word is the number rounded (what the
+    # float32 form wrote: one rounding of the same number), and the number is kept beside it (`exact`) when it is another.
+    def scaled_by(mut self, a: Int, factor: Float64) -> Int:
+        var word = Float32(factor)
+        self.exact.keep(len(self.floats), word, factor)
+        return self.scaled(a, word)
+
+    def raised_to(mut self, a: Int, exponent: Float64) -> Int:
+        var word = Float32(exponent)
+        self.exact.keep(len(self.floats), word, exponent)
+        return self.raised(a, word)
+
+    def filled_with(mut self, rows: Int, cols: Int, value: Float64) -> Int:
+        var word = Float32(value)
+        self.exact.keep(len(self.floats), word, value)
+        return self.filled(rows, cols, word)
 
     def laid(mut self, a: Int, rows: Int, cols: Int) -> Int:
         """a as the matrix (rows, cols): the same words."""
@@ -1400,12 +1432,12 @@ def _adj_softmax(mut b: _Adjoint, v: Int, g: Int) -> Int:
     return b.two(_OPS_MUL, v, apart)
 
 
-def _adj_ramp(mut b: _Adjoint, x: Int, slope: Float32, offset: Float32, mut inside: Int, mut down: Int) -> Int:
+def _adj_ramp(mut b: _Adjoint, x: Int, slope: Float64, offset: Float64, mut inside: Int, mut down: Int) -> Int:
     """lin = slope * x + offset, and into `inside` 1.0 where 0 < lin < 1, else 0.0 (the open ramp of a hard sigmoid);
     into `down` 1.0 where lin < 1, else 0.0 (audit w1333: what the hard swish's own value is written with)."""
     var unit = b.ones()
-    var scaled_x = b.scaled(x, slope)
-    var shift = b.filled(1, 1, offset)
+    var scaled_x = b.scaled_by(x, slope)
+    var shift = b.filled_with(1, 1, offset)
     var lin = b.two(_OPS_ADD, scaled_x, shift)
     var up = b.step(lin)
     var rest = b.two(_OPS_SUB, unit, lin)
@@ -1436,14 +1468,14 @@ def _adj_wide_map(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int) -> Int:
     var slope = -1
     if code == _OPS_GELU:
         # v = x Phi(x) (the erf form): dv/dx = Phi(x) + x phi(x), Phi = (1 + erf(x / sqrt 2)) / 2, phi = exp(-x^2 / 2) / sqrt(2 pi)
-        var over_root = b.scaled(x, Float32(0.7071067811865476))
+        var over_root = b.scaled_by(x, Float64(0.7071067811865476))
         var erfed = b.single(_OPS_ERF, over_root)
         var one_more = b.two(_OPS_ADD, unit, erfed)
         var cdf = b.scaled(one_more, Float32(0.5))
         var square = b.two(_OPS_MUL, x, x)
         var under = b.scaled(square, Float32(-0.5))
         var bell = b.single(_OPS_EXP, under)
-        var pdf = b.scaled(bell, Float32(0.3989422804014327))
+        var pdf = b.scaled_by(bell, Float64(0.3989422804014327))
         var x_pdf = b.two(_OPS_MUL, x, pdf)
         slope = b.two(_OPS_ADD, cdf, x_pdf)
     elif code == _OPS_SILU:
@@ -1458,7 +1490,7 @@ def _adj_wide_map(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int) -> Int:
         # 0 gives no infinity times the 0 of `below`)
         var above = b.step(x)
         var below = b.two(_OPS_SUB, unit, above)
-        var low = b.scaled(below, at.f)
+        var low = b.scaled_by(below, at.w)
         if code == _OPS_ELU:
             # audit w1333: exp of x on the lower side alone, picked by the side's own constant (x where it is not above
             # 0, else 0: no infinity meets the upper side's 0, for an infinite x either): its derivative AT 0 is the
@@ -1473,27 +1505,27 @@ def _adj_wide_map(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int) -> Int:
         # v = clamp(a x + b, 0, 1): a strictly inside the ramp, else 0
         var inside = -1
         var beneath_end = -1
-        _ = _adj_ramp(b, x, at.f, at.f1, inside, beneath_end)
-        slope = b.scaled(inside, at.f)
+        _ = _adj_ramp(b, x, at.w, at.w1, inside, beneath_end)
+        slope = b.scaled_by(inside, at.w)
     elif code == _OPS_HARD_SWISH:
         # v = x h, h = clamp(x / 6 + 1 / 2, 0, 1): h + x / 6 inside the ramp, else h. audit w1333: h written as the
         # recorded backward writes it (autograd/higher_import.mojo: lin inside the ramp, 1 from its upper end on, 0
         # below), so that its own derivative is 1 / 6 strictly inside the ramp and 0 AT both ends, the open ramp of
         # the first-order rule; minimum(maximum(lin, 0), 1) had a tie's derivative at each end
-        var sixth = Float32(1.0) / Float32(6.0)
+        var sixth = Float64(1.0) / Float64(6.0)  # (its float word is the float32 quotient: one rounding of 1 / 6 either way)
         var inside = -1
         var down = -1
-        var lin = _adj_ramp(b, x, sixth, Float32(0.5), inside, down)
+        var lin = _adj_ramp(b, x, sixth, Float64(0.5), inside, down)
         var ramp = b.two(_OPS_MUL, inside, lin)
         var past = b.two(_OPS_SUB, unit, down)
         var h = b.two(_OPS_ADD, ramp, past)
-        var x_sixth = b.scaled(x, sixth)
+        var x_sixth = b.scaled_by(x, sixth)
         var more = b.two(_OPS_MUL, inside, x_sixth)
         slope = b.two(_OPS_ADD, h, more)
     else:
         # clip(x, low, high): 1 where low <= x <= high (the bounds included), else 0
-        var low_bound = b.filled(1, 1, at.f)
-        var high_bound = b.filled(1, 1, at.f1)
+        var low_bound = b.filled_with(1, 1, at.w)
+        var high_bound = b.filled_with(1, 1, at.w1)
         var beneath = b.two(_OPS_SUB, low_bound, x)
         var under = b.step(beneath)
         var beyond = b.two(_OPS_SUB, x, high_bound)
@@ -1577,7 +1609,7 @@ def _adj_wide(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int])
         var share = g
         if reduction == _LOSS_MEAN:
             var terms = b.shape(x).count()  # (read before the call that writes into `b`)
-            share = b.scaled(g, Float32(1.0) / Float32(terms))
+            share = b.scaled_by(g, Float64(1.0) / Float64(terms))  # (lane w1453: 1 / K in float64 beside its word, as the forward's mean)
         var to_x = -1
         var to_y = -1
         if code == _OPS_BCE_LOGITS:
@@ -1710,13 +1742,15 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
     var sx = b.shape(x)
     var to = -1
     if code == _OPS_SCALE:
-        to = b.scaled(g, at.f)
+        to = b.scaled_by(g, at.w)
     elif code == _OPS_POW:
         if b.wide and at.f == Float32(0.0):
             # (audit w1333: x ** 0 is 1 everywhere: the session's rule answers 0, where 0 * x ** -1 is no number at 0)
             return
-        var lower = b.raised(x, at.f - Float32(1.0))
-        var slope = b.scaled(lower, at.f)
+        # (lane w1453: the exponent less 1 in float64. Its float word is the float32 difference's: where the float64
+        # difference is not exact the exponent is below 2^-29 or above 2^53, and both round to -1 or to the exponent)
+        var lower = b.raised_to(x, at.w - Float64(1.0))
+        var slope = b.scaled_by(lower, at.w)
         to = b.two(_OPS_MUL, g, slope)
     elif code == _OPS_EXP:
         to = b.two(_OPS_MUL, g, v)
@@ -1763,7 +1797,7 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
         var square = b.two(_OPS_MUL, x, x)
         var under = b.scaled(square, Float32(-1.0))
         var bell = b.single(_OPS_EXP, under)
-        var slope = b.scaled(bell, Float32(1.1283791670955126))
+        var slope = b.scaled_by(bell, Float64(1.1283791670955126))
         to = b.two(_OPS_MUL, g, slope)
     elif code == _OPS_TRANSPOSE:
         to = b.turned(g)
@@ -1789,7 +1823,7 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
             if not keep:
                 spread = b.laid(g, sx.rows, 1)  # (the answer of a sum along the columns without its axis is a row)
         if code == _OPS_MEAN or code == _OPS_MEAN_N:
-            spread = b.scaled(spread, Float32(1.0) / Float32(over))
+            spread = b.scaled_by(spread, Float64(1.0) / Float64(over))  # (lane w1453: as the forward's mean keeps its 1 / K)
         var whole = b.filled(sx.rows, sx.cols, Float32(1.0))
         to = b.two(_OPS_MUL, whole, spread)
     else:
@@ -1919,6 +1953,8 @@ def _adj_nodes(xi: List[Int64], mut r: _Words, mut b: _Adjoint, mut own: List[_A
         var first_float = floats[f_at] if nf > 0 else Float32(0.0)
         f_at += nf
         var taken = _AdjNode(code, refs^, ints^, first_float)
+        if nf > 0:
+            taken.at = f_at - nf  # (lane w1453: where `_adj_exact` looks for the number it was rounded from)
         var sh = _adj_shape(b, taken, nf, what, node)
         _ = b.put(code, taken.refs, taken.ints, nf, sh)
         own.append(taken^)
@@ -1934,6 +1970,26 @@ def _adj_nodes(xi: List[Int64], mut r: _Words, mut b: _Adjoint, mut own: List[_A
         answer += by
     _ = _shape_words(xi, r, what)
     return answer
+
+
+def _adj_exact(mut own: List[_AdjNode], numbers: ProgramLiterals):
+    """lane w1453: each node of `own` whose first float word float32 rounded takes the number it was rounded from
+    (`numbers`: by float word, ascending, as the nodes' words are). One walk, once per lowering; one compare for a
+    program without such a number."""
+    var held = len(numbers.at)
+    if held == 0:
+        return
+    var next = 0
+    for k in range(len(own)):  # driver-loop: over the program's nodes (once per lowering)
+        var first = own[k].at
+        if first < 0:
+            continue
+        while next < held and numbers.at[next] < first:  # small-loop(the program's numbers)
+            next += 1
+        if next == held:
+            return
+        if numbers.at[next] == first:
+            own[k].w = numbers.value[next]
 
 
 def _adj_back(mut b: _Adjoint, own: List[_AdjNode], first: Int, answer: Int, seed: Int, what: String) raises -> List[Int]:
@@ -2039,6 +2095,7 @@ def um_pull_plan(record: UmRecord, n_out: Int) raises -> List[Float32]:
     words.append(Int64(2))
     words.append(Int64(b.shape(result).rows))
     words.append(Int64(1))
+    # (the pass's own numbers, `b.exact`, are not written: an operator has no 64-bit evaluation to read them)
     for e in range(tail_from, len(xi)):  # small-loop(the record's literals, as they are)
         words.append(xi[e])
     for e in range(len(b.floats)):  # small-loop(the added nodes' float words, behind the program's own)
@@ -2054,9 +2111,17 @@ def um_pull_plan(record: UmRecord, n_out: Int) raises -> List[Float32]:
 
 
 def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List[Float32], state_first: Bool,
-                    carried: Bool, what: String) raises -> List[Int64]:
+                    carried: Bool, what: String, given: ProgramLiterals) raises -> List[Int64]:
     """The ADJOINT FORM of a program record (the note above): the record's words; `floats` gains the float words of the
-    nodes added, `params` stays the program's own. `state_first`: the record's input 0 is the state and its input 1 the
+    nodes added, `params` stays the program's own.
+    THE NUMBERS FLOAT32 ROUNDED (lane w1453, lane S18's task 1). The program's own are the record's, or `given` where the
+    record holds none (`um_lower_record_sized`'s reading). A rule that writes a node's number into the derivative writes
+    the number, not its float32 word (`_AdjNode.w`), and the pass's own constants that float32 does not hold are kept too
+    (`_Adjoint.exact`); all of them stand behind the derived record, so that it is differentiated AGAIN with them
+    (optimize/record_slopes.mojo: the second and third derivatives of a continuation) and a 64-bit evaluation of the
+    adjoint form reads what the program's own reads. The float words are what they were: every one is its number rounded
+    once. A record with no such number ends where it ended.
+    `state_first`: the record's input 0 is the state and its input 1 the
     time; the derived record's inputs are the time, z and args' under either order. `carried` False (lane w1224, the
     forms 'costate' and 'costate:y'): args' part q is not carried: z is [y | a], 2 n words, and the answer
     [ f | -(df/dy)^T a ]: what a backward integration needs where no gradient of args is asked
@@ -2125,6 +2190,10 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
     if b.shape(answer).count() != n:
         raise Error("ValueError: " + what + ": the program answers " + String(b.shape(answer).count())
                     + " values for a state of " + String(n) + "; a right-hand side answers dy/dt, one value a component")
+    var numbers = program_literals_read(xi, tail_from, floats, len(params), "ValueError: " + what)
+    if len(numbers.at) == 0:
+        numbers = given.copy()
+    _adj_exact(own, numbers)
     # THE ADJOINT PASS: the last node first, from the seed a on the answer
     var adj = _adj_back(b, own, n_in + prefix, answer, a_column, what)
     # the answer [ f | -(df/dy)^T a | -(df/dtheta)^T a ], one column below another; 0 for what f does not read
@@ -2168,8 +2237,12 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
     words.append(Int64(result))
     words.append(Int64(1))
     words.append(Int64(big))
-    for e in range(tail_from, len(xi)):  # small-loop(the record's literals, as they are)
-        words.append(xi[e])
+    # the numbers float32 rounded: the program's own where they were, then the pass's, behind the program's float words
+    var own_floats = len(floats)
+    for e in range(len(b.exact.at)):  # small-loop(the pass's numbers)
+        numbers.at.append(own_floats + b.exact.at[e])
+        numbers.value.append(b.exact.value[e])
+    numbers.put(words)
     for e in range(len(b.floats)):  # small-loop(the added nodes' float words, behind the program's own)
         floats.append(b.floats[e])
     return words^

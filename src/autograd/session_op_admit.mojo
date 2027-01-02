@@ -950,6 +950,39 @@ def _like_rank_constant[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x:
     return s.op(30, no_h, ones, f)
 
 
+def _number_operand[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, value: Float64) raises -> Int:
+    """lane w1453 (lane w1451's task 1): A NUMBER GIVEN AS THE `other` OF A BINARY OPERATION (torch.add(x, 2.0)): the
+    constant `value` as a tensor of x's rank with every axis 1, so that it broadcasts against x and the answer has x's
+    shape (one axis for a tensor without an axis: `full` makes no tensor without one; `_with_number` takes the axis off
+    the answer). `full`'s own operation, its float64 number kept for a captured program where float32 does not hold
+    it (`op_literal`), as Session.full keeps it. Once a call that gives a number; a call that gives a tensor pays the
+    one kind read that tells the two apart."""
+    var r = s.shape_nd(x).ndim
+    var ones = List[Int](length=r if r > 0 else 1, fill=1)
+    var no_h = List[Int]()
+    var f: List[Float32] = [Float32(value)]
+    return s.op_literal(30, no_h, ones, f, value)
+
+
+def _with_number[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], code: Int, x: Int, y: Int, ints: List[Int],
+) raises -> Int:
+    """x `code` y for the constant y that `_number_operand` made beside x: the operation's own body (the words an
+    adapter got by making the constant itself: `full`, then the operation), the answer IN x'S SHAPE FOR EVERY RANK (of
+    a tensor without an axis: the one-axis answer viewed without it, a reshape, no launch), and the constant's handle
+    given back, as the adapter's own temporary was when it went out of use. Once a call that gives a number."""
+    var hs: List[Int] = [x, y]
+    var made = s.op(code, hs, ints, List[Float32]())
+    if s.shape_nd(x).ndim == 0:
+        var whole: List[Int] = [made]
+        var no_axis: List[Int] = [0]
+        var viewed = s.op(33, whole, no_axis, List[Float32]())
+        s.free(made)
+        made = viewed
+    s.free(y)
+    return made
+
+
 def _w647_op[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], code: Int, x: Int, y: Int, f: Float32, has_f: Bool,
 ) raises -> Int:
@@ -2290,6 +2323,34 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     elif op == _SOP_DETACH:
         code = 29
         hs.append(session_h(a, 0))
+    elif (op == _SOP_ADD or op == _SOP_SUB or op == _SOP_MUL or op == _SOP_DIV) and not a.is_int(1):
+        # lane w1453 (lane w1451's task 1): `other` A NUMBER (a FLOAT or BOOL value; a tensor is its INT id, below), as
+        # torch.add(x, 2.0) is written and as Session.pow takes its exponent. The constant is made here, beside the
+        # tensor (`_number_operand`), where every adapter made it with two calls more (`shape`, `full`); the words are
+        # those calls' words. The kind is read once a call
+        code = 2 if op == _SOP_ADD else (3 if op == _SOP_SUB else (4 if op == _SOP_MUL else 5))
+        var x = session_h(a, 0, "input")
+        var y = _number_operand(s, x, a.real(1, "TypeError: other must be a tensor of this session or a number"))
+        if op == _SOP_ADD and not a.nil(2):
+            var alpha = a.real(2, "TypeError: add: alpha must be a number")
+            if alpha != 1.0:
+                var scaled = _tns_scale(s, y, alpha)  # alpha * other, as the branch of two tensors makes it
+                s.free(y)
+                y = scaled
+        var made = _with_number(s, code, x, y, ints)
+        if op == _SOP_DIV and not a.nil(2):
+            var mode = a.word(2)
+            if mode != "floor" and mode != "trunc":
+                raise Error("ValueError: div expected rounding_mode to be one of None, 'trunc', or 'floor' but found '"
+                            + mode + "'")
+            if mode == "floor":
+                sink.put_int(0, "result", _w647_op(s, 58, made, 0, 0.0, False))
+                return True
+            var mag = _w647_op(s, 58, _w647_op(s, 57, made, 0, 0.0, False), 0, 0.0, False)
+            sink.put_int(0, "result", _w647_op(s, 4, _w647_op(s, 63, made, 0, 0.0, False), mag, 0.0, False))
+            return True
+        sink.put_int(0, "result", made)
+        return True
     elif op == _SOP_MATMUL or op == _SOP_ADD or op == _SOP_SUB or op == _SOP_MUL or op == _SOP_DIV:
         code = 1 if op == _SOP_MATMUL else (2 if op == _SOP_ADD else (3 if op == _SOP_SUB else (
             4 if op == _SOP_MUL else 5)))
@@ -2414,6 +2475,12 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         var exponent = a.real(1, "TypeError: pow: exponent must be a tensor of this session or a number")
         fs.append(Float32(exponent))
         sink.put_int(0, "result", s.op_literal(code, hs, ints, fs, exponent))
+        return True
+    elif (op == _SOP_MINIMUM or op == _SOP_MAXIMUM) and not a.is_int(1):
+        # lane w1453: `other` a number (the note at the arithmetic operations above)
+        var x = session_h(a, 0, "input")
+        var y = _number_operand(s, x, a.real(1, "TypeError: other must be a tensor of this session or a number"))
+        sink.put_int(0, "result", _with_number(s, 66 if op == _SOP_MINIMUM else 67, x, y, ints))
         return True
     elif op == _SOP_POW or op == _SOP_MINIMUM or op == _SOP_MAXIMUM:
         code = 65 if op == _SOP_POW else (66 if op == _SOP_MINIMUM else 67)
@@ -2676,8 +2743,6 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     elif (op == _SOP_EQUAL or op == _SOP_NOT_EQUAL or op == _SOP_GREATER or op == _SOP_GREATER_EQUAL
           or op == _SOP_LESS or op == _SOP_LESS_EQUAL):
         code = 69
-        hs.append(session_h(a, 0))
-        hs.append(session_h(a, 1))
         var comparison = 0
         if op == _SOP_NOT_EQUAL:
             comparison = 5
@@ -2690,6 +2755,14 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         elif op == _SOP_LESS_EQUAL:
             comparison = 4
         ints.append(comparison)
+        if not a.is_int(1):
+            # lane w1453: `other` a number (the note at the arithmetic operations above); one kind read a call
+            var x = session_h(a, 0, "input")
+            var y = _number_operand(s, x, a.real(1, "TypeError: other must be a tensor of this session or a number"))
+            sink.put_int(0, "result", _with_number(s, code, x, y, ints))
+            return True
+        hs.append(session_h(a, 0))
+        hs.append(session_h(a, 1))
     elif op == _SOP_LOGICAL_NOT or op == _SOP_LOGICAL_AND or op == _SOP_LOGICAL_OR:
         code = 70
         hs.append(session_h(a, 0))

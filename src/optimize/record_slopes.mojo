@@ -10,6 +10,11 @@ verification, so a library that compiles it is not rebuilt with those.
 THE REVERSE PASS IS usermodel/lower.mojo'S OWN, unchanged (optimize/program_slopes.mojo THE REVERSE PASS): the 'adjoint' form of f given a time and a state it
 does not read. No operation's calculus is written here.
 
+THE NUMBERS FLOAT32 ROUNDED (lane w1453; lane S18's task 1). A record's float64 numbers stand behind its words (`ProgramRecord.tail`) or beside it
+(`UmRecord.given`). Every record made here keeps both: the adjoint form writes a node's NUMBER into its derivative and leaves all of them behind the derived
+record (usermodel/lower.mojo `_adjoint_record`); the nodes `derived` and `record_arranged` add take no float word, so every float word keeps its index. A
+derived record differentiated again (a second, a third derivative) therefore has the constants the program has, where it had their float32 words.
+
 CARE: once per call, or per binding of a rule: a few passes over a small program's words. State: none. Unsafe memory operations: none."""
 from autograd.program_literals import ProgramLiterals
 from usermodel.lower import UmRecord, um_derived_record
@@ -192,7 +197,7 @@ def record_arranged(record: UmRecord, order: List[Int], still: Int) raises -> Um
         r.answer = place[r.answer] if r.answer < before else r.answer - before + len(order)
     r.inputs = inputs^
     r.kinds = kinds^
-    return UmRecord(r.words(), record.floats.copy(), params^, ProgramLiterals(), record.what.copy())
+    return UmRecord(r.words(), record.floats.copy(), params^, record.given.copy(), record.what.copy())
 
 
 struct RecordSlopes(Movable):
@@ -239,7 +244,7 @@ struct RecordSlopes(Movable):
         if wide.answer >= 0:
             wide.answer += 2
         self._adjoint = um_derived_record(
-            UmRecord(wide.words(), base.floats.copy(), base.params.copy(), ProgramLiterals(), base.what.copy()), String("adjoint"))
+            UmRecord(wide.words(), base.floats.copy(), base.params.copy(), base.given.copy(), base.what.copy()), String("adjoint"))
 
     def weighed(self, first: Int, count: Int) raises -> UmRecord:
         """sum_i u_i d f_i / d v_j, j = first .. first + count - 1; u one more input behind the program's own."""
@@ -343,7 +348,7 @@ struct RecordSlopes(Movable):
         r.nodes = nodes^
         r.answer = n + len(r.nodes) - 1
         r.answer_dims = [count]
-        return UmRecord(r.words(), self._adjoint.floats.copy(), params^, ProgramLiterals(), self._adjoint.what.copy())
+        return UmRecord(r.words(), self._adjoint.floats.copy(), params^, self._adjoint.given.copy(), self._adjoint.what.copy())
 
 
 def _moved(rf: Int, before: Int, n: Int, prefix: Int, time: Int, state: Int) -> Int:

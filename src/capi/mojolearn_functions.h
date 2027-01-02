@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5656
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 654507011622697459LL
+#define MOJOLEARN_FUNCTION_COUNT 5658
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 778343179759180287LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -71179,7 +71179,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_MULTIPLE_SHOOTING "integrate.multiple_shooting"
-/* integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. Several trajectories of one equation are fitted together by y0 with a row a trajectory, (B, n), and y (B, n, m): args is common to them, each has its own segments, cut at the same times, and trajectories seen at different times share one t that holds them all, NaN where one was not seen; states, y and gaps have the same first axis then. observe is a program of what is measured where that is not the state itself: it takes what fun takes, t, y and args' numbers, and answers the k numbers that y's rows hold, (k, m); the segments still join in all the states. All segments of all trajectories are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True and hess with hessian=True. Limits: n (1 + n + args) is at most 16384. For very many segments the memory of a fit grows as their number, with tr_solver 'lsmr'. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves a system of all the unknowns, whose memory grows as the square of the segments with 'penalty'. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, with each segment's times counted from its own start. Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
+/* integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. Several trajectories of one equation are fitted together by y0 with a row a trajectory, (B, n), and y (B, n, m): args is common to them, each has its own segments, cut at the same times, and trajectories seen at different times share one t that holds them all, NaN where one was not seen; states, y and gaps have the same first axis then. observe is a program of what is measured where that is not the state itself: it takes what fun takes, t, y and args' numbers, and answers the k numbers that y's rows hold, (k, m); the segments still join in all the states. All segments of all trajectories are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True, hess with hessian=True, grad and jac_norms with return_grad=True, and with hess_rhs the solution of hess x = hess_rhs, without hess. Limits: n (1 + n + args) is at most 16384. The memory and the work of a fit grow as the number of segments: a step eliminates the segments by pairs, with orthogonal reflections alone, and then args. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves its system by the same elimination, so its memory grows as the segments do, whichever way they are joined. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, with each segment's times counted from its own start. Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t                    data       F64 [...]
  *   array  y                    data       F32 [...]
@@ -71190,6 +71190,8 @@
  *   array  sigma                weights    F32 [...] (optional)
  *   array  args_lower           bounds     F32 [pl] (optional)
  *   array  args_upper           bounds     F32 [pu] (optional)
+ *   array  hess_rhs             data       F32 [xr] (optional)
+ *   array  hess_held            data       F32 [xh] (optional)
  *   value  fun                  union                  construct default null
  *   value  observe              union                  construct default null
  *   value  n_segments           union                  construct default null
@@ -71208,6 +71210,7 @@
  *   value  max_nfev             union                  construct default null
  *   value  return_jac           truthy                 construct default false
  *   value  hessian              truthy                 construct default false
+ *   value  return_grad          truthy                 construct default false
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output args                 data   F32 [...]
@@ -71226,6 +71229,11 @@
  *   output status               data   I32 [...]
  *   output message              data   TEXT [...]
  *   output success              data   U8 [...]
+ *   output grad                 data   F32 [...]
+ *   output jac_norms            data   F32 [...]
+ *   output hess_solution        data   F32 [...]
+ *   output hess_product         data   F32 [...]
+ *   output jac_product          data   F32 [...]
  */
 
 #define MOJOLEARN_FN_STATESPACE_ENSEMBLE_KALMAN_FILTER "statespace.ensemble_kalman_filter"
@@ -73540,6 +73548,89 @@
  *   value  format               union                  construct default null
  *   value  device               device                 construct default null
  *   output content              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_CONTINUATION "integrate.continuation"
+/* integrate.continuation: Follow the solutions of dy/dt = f(y, args) as a parameter moves, and find the bifurcations on the way. kind says what is followed: 'equilibrium', the states where f is 0; 'periodic_orbit', the orbits that come back after a period, by shooting (one integration an orbit, with its derivatives); 'fold' or 'hopf', such a point itself in two parameters. By pseudo-arclength (method='arclength') a branch passes a fold, where the parameter turns back; method='natural' moves the parameter by ds a step and ends there. Each point is predicted along the tangent, or the line through the last two points (predictor='secant'), and corrected by Newton's method with fun's exact derivatives; the step is doubled after 3 corrections or fewer and halved after 6 or more or where they failed, between dsmin and dsmax. y0 of shape (B, n) or args of shape (B, k) follow B branches at once, each with steps of its own; the answers then have a leading axis B, but for the points found. Returns a dict. For each of the max_steps + 1 places of a branch, NaN past its length: y; parameter (and parameter2 for 'fold' and 'hopf', period for 'hopf' and 'periodic_orbit'); tangent, the unit direction of the branch in all its unknowns, the state, the period or frequency where there is one, and the parameters; eigenvalues_real and eigenvalues_imag, of the Jacobian, or of an orbit its Floquet multipliers, computed in float32; n_unstable, how many of them are past the axis, or outside the unit circle, by more than their own error and tol_stability, and n_undecided, how many are nearer than that and are called neither; both -1 past the length. An orbit's own multiplier, the 1 of its motion along itself, is told from the others by that direction and is in neither count. length and status say of each branch how many points it has and why it ended: 1 max_steps, 2 an end of the parameter, on which its last point stands, 3 the step fell below dsmin, 4 no solution was found at the start. With detect=True the points found between two of its points, of all branches together, P of them: point_kind, 'fold' (the parameter turns back), 'hopf' (a complex pair of eigenvalues crosses the axis), 'branch' (another branch crosses; of a periodic orbit too) or 'period_doubling' (a multiplier passes -1); point_branch and point_index, the branch and the place before it; point_y, point_parameter and point_period, where it is, to tol, a Hopf point's period 2 pi / w; point_normal_form, a fold's coefficient a = p.B(q, q) / 2 and a Hopf point's first Lyapunov coefficient, below 0 where the orbits that are born lie beyond it and are stable (Kuznetsov's formulas with |q| = 1 and p.q = 1), good to about 1e-7 of itself where fun holds constants that float32 rounds, since second and third derivatives are taken with the rounded ones; point_direction, (P, n + 1), the line to start from as tangent0: along the other branch at a 'branch' point, and at a 'hopf' and a 'period_doubling' point the state's first move, for kind 'periodic_orbit' with the period point_period, twice it after a doubling; point_found, 1 where the point was solved for and 0 where only its interval is known. Starting there, with args holding point_parameter, is how branches are switched. solver='krylov' follows one branch of a large state without a matrix, by products with the Jacobian, and answers the nev rightmost eigenvalues; it finds folds and Hopf points to tol_point along the branch, and no branch points, normal forms or directions, which message says. Where the eigenvalues of a point do not converge the branch is answered all the same: that point has NaN for them and -1 for its counts, no Hopf point is looked for beside it, and message says how many such points there are. Float64 but for the eigenvalues, the integrations of orbits and the solves of 'krylov'. Limits: an orbit's states, its period and the numbers of args are at most 127 together, as their derivatives in one another, m (m + 1) numbers, are one equation of at most 16384. Two bifurcations of one kind inside one step are not seen. Arrays on a GPU are read where they lie, and the answers stay there, but for the kinds, branches and places of the points found, for which one number for each step of each branch comes to the host, and for message. In a recording mojolearn.ops Session use bifurcation_point, which has gradients. Example: y' = p - y^2 from y = 1, p = 1 with direction=-1 goes to p = 0, where it turns: one 'fold' at y = 0, p = 0 with the coefficient -1, and n_unstable is 0 before it and 1 after.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  y0                   data       F64 [...]
+ *   array  args                 data       F64 [...]
+ *   array  period               data       F64 [...] (optional)
+ *   array  tangent0             data       F64 [...] (optional)
+ *   value  fun                  union                  construct default null
+ *   value  parameter            number                 construct default 0
+ *   value  kind                 enum                   construct default "equilibrium"
+ *   value  parameter2           union                  construct default null
+ *   value  method               enum                   construct default "arclength"
+ *   value  predictor            enum                   construct default "tangent"
+ *   value  direction            number                 construct default 1
+ *   value  ds                   number                 construct default 0.01
+ *   value  dsmin                number                 construct default 1e-06
+ *   value  dsmax                number                 construct default 0.1
+ *   value  max_steps            number                 construct default 100
+ *   value  p_min                number                 construct default null
+ *   value  p_max                number                 construct default null
+ *   value  tol                  number                 construct default 1e-10
+ *   value  max_corrections      number                 construct default 10
+ *   value  detect               truthy                 construct default true
+ *   value  tol_point            number                 construct default null
+ *   value  tol_stability        number                 construct default 0.0
+ *   value  solver               enum                   construct default "direct"
+ *   value  nev                  number                 construct default 6
+ *   value  gmres_rtol           number                 construct default 1e-05
+ *   value  gmres_restart        number                 construct default 50
+ *   value  gmres_maxiter        number                 construct default 20
+ *   value  eigs_ncv             union                  construct default null
+ *   value  eigs_maxiter         union                  construct default null
+ *   value  ode_method           enum                   construct default "RK45"
+ *   value  rtol                 number                 construct default 2e-05
+ *   value  atol                 number                 construct default 1e-07
+ *   value  device               device                 construct default null
+ *   output y                    data   F64 [...]
+ *   output parameter            data   F64 [...]
+ *   output parameter2           data   F64 [...]
+ *   output period               data   F64 [...]
+ *   output tangent              data   F64 [...]
+ *   output eigenvalues_real     data   F64 [...]
+ *   output eigenvalues_imag     data   F64 [...]
+ *   output n_unstable           data   I64 [...]
+ *   output n_undecided          data   I64 [...]
+ *   output length               data   I64 [...]
+ *   output status               data   I64 [...]
+ *   output point_kind           data   TEXT [...]
+ *   output point_branch         data   I64 [...]
+ *   output point_index          data   I64 [...]
+ *   output point_y              data   F64 [...]
+ *   output point_parameter      data   F64 [...]
+ *   output point_period         data   F64 [...]
+ *   output point_normal_form    data   F64 [...]
+ *   output point_direction      data   F64 [...]
+ *   output point_found          data   I64 [...]
+ *   output message              data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_BIFURCATION_POINT "integrate.bifurcation_point"
+/* integrate.bifurcation_point: Find a fold or a Hopf point of dy/dt = f(y, args) near a guess, and how it moves with the other numbers of args. The state, the parameter and a Hopf point's frequency solve one square system by Newton's method with exact derivatives: f = 0, and the Jacobian df/dy, or it less i w, is singular (the minimally augmented system). y0 and args are the guess; for a Hopf point period guesses 2 pi / w, and None takes the pair of the Jacobian's eigenvalues nearest to the imaginary axis there. y0 of shape (B, n) or args of shape (B, k) solve B guesses at once. Returns a dict: y, parameter and, of a Hopf point, period; normal_form, a fold's coefficient a = p.B(q, q) / 2 or a Hopf point's first Lyapunov coefficient l1 = Re(p.C(q, q, q*) - 2 p.B(q, A^-1 B(q, q*)) + p.B(q*, (2iw - A)^-1 B(q, q))) / (2 w), with A q = i w q, A' p = -i w p, |q| = 1 and p*.q = 1: below 0 the orbits that are born are stable where the other directions are; vector, the null vector q of length 1, and vector_imag, its imaginary part, its largest entry real and above 0; dy, dparameter and dperiod, the derivatives of the point in args by the implicit function theorem, 0 in the parameter itself, whose place in args holds the guess; and found, 1 where the system was solved, else 0 with NaN for what is made from the solution. Float64; the coefficient, whose second and third derivatives take fun's constants as float32 rounds them, is good to about 1e-7 of itself where it holds such a constant. In a recording mojolearn.ops Session y, parameter and period carry gradients to args, so that the place of a bifurcation can be fitted or moved. Arrays on a GPU are read where they lie, and the answers stay there. Example: for the Brusselator a - (b + 1) x + x^2 y, b x - x^2 y with a = 1 the Hopf point in b is at b = 1 + a^2 = 2, x = 1, y = 2, its period 2 pi / a = 6.2832, and the derivative of b in a is 2.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  y0                   data       F64 [...]
+ *   array  args                 data       F64 [...]
+ *   array  period               data       F64 [...] (optional)
+ *   value  fun                  union                  construct default null
+ *   value  parameter            number                 construct default 0
+ *   value  kind                 enum                   construct default "fold"
+ *   value  tol                  number                 construct default 1e-10
+ *   value  max_corrections      number                 construct default 10
+ *   value  device               device                 construct default null
+ *   output y                    data   F64 [...]
+ *   output parameter            data   F64 [...]
+ *   output normal_form          data   F64 [...]
+ *   output vector               data   F64 [...]
+ *   output dy                   data   F64 [...]
+ *   output dparameter           data   F64 [...]
+ *   output found                data   I64 [...]
+ *   output period               data   F64 [...]
+ *   output vector_imag          data   F64 [...]
+ *   output dperiod              data   F64 [...]
  */
 
 #endif /* MOJOLEARN_FUNCTIONS_H */

@@ -24,7 +24,8 @@ C interface, which carries a text and nothing else, so the refusal is named IN t
                                                     does not hold at these numbers
                       cannot carry a gradient       the same file, `fn_cell_refusal`
                       no derivative with respect    autograd/constant_operand.mojo
-                      the .. has no derivative      autograd/wide.mojo, row_adjoint.mojo, pair_adjoint.mojo
+                      the .. has no derivative      autograd/wide.mojo, pair_adjoint.mojo (the row adjoint's is gone, lane
+                                                    w1453: row_adjoint.mojo writes itself as recorded operations)
                       no gradient is defined        autograd/nn_scatter.mojo
 
 A new refusal of this kind is given one of these phrases, or its phrase is added here. ONE THAT IS FORGOTTEN FAILS LOUDLY: the
@@ -55,7 +56,6 @@ def says_no_second(text: String) -> Bool:
         String("cannot carry a gradient"),
         String("no derivative with respect to "),
         String("the wide operation has no derivative"),
-        String("the row adjoint has no derivative"),
         String("the pair adjoint has no "),
         String("no gradient is defined through "),
     ]

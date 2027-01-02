@@ -1,10 +1,7 @@
 diff --git a/stiff/cells.mojo b/stiff/cells.mojo
 --- a/stiff/cells.mojo
 +++ b/stiff/cells.mojo
-@@ -241,5 +241,5 @@
-         var v = u // g.n
--        a[unsafe_offset=u] = onum[Self.E, 1.0]() if g.i1 != 0 and u - v * g.n == v // g.i0 else onum[Self.E, 0.0]()
-+        a[unsafe_offset=u] = onum[Self.E, 1.0]() if g.i1 != 0 and u - v * g.n == v else onum[Self.E, 0.0]()  # SABOTAGE s11a-starts-unbatched
-
-
- struct LoadGroup[W: DType](StiffWordCell):
+@@ -241,2 +241,2 @@
+-        var v = u // g.n
++        var v = u // g.n // g.i0 * g.i0  # SABOTAGE s11a-starts-unbatched
+         a[unsafe_offset=u] = onum[Self.E, 1.0]() if g.i1 != 0 and u - v * g.n == v // g.i0 else onum[Self.E, 0.0]()

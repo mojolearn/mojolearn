@@ -11,17 +11,20 @@ words by either way, and none is written a second time as a program of multiplic
     kind 1 softmax, 2 log_softmax   x is the ANSWER of the function, g the gradient of it (x's shape)
     kind 3 logsumexp                x is the function's array, g the gradient of the answer: one value a line, in the order
                                     of the axes kept (keepdims or not)
-  the answer: the gradient of the function's array, in x's shape. It carries no gradient of its own.
+  the answer: the gradient of the function's array, in x's shape. Where an operand requires a gradient in a recording
+  session it is written as recorded operations (`_row_adjoint_recorded`, lane w1453) and carries its own.
 
-No public method: the backward programs of autograd/function_rules.mojo hold it, and it runs unrecorded there.
+No public method: the backward programs of autograd/function_rules.mojo hold it; a first-order backward runs it
+unrecorded, a second derivative through one of the three functions runs it recorded.
 
 CARE: per node, one launch (softmax, log_softmax) or two (logsumexp: the rows' maxima and shifted sums, which the function's
 answer does not hold, then the derivative), and one copy where the axes are not the last ones, as the session's
 operations make. The programs they replace held four launches and three. The loops are over a tensor's axes. No state."""
 from sequence.exec_trait import Exec
 from sequence.ops import Args
-from autograd.ops import OP_AG_SOFTMAX_VJP
+from autograd.ops import OP_AG_SOFTMAX_VJP, AXIS_COLS, MULTIPLY
 from autograd.rankn import ShapeN, rn_normalize_axis
+from autograd.rankn_fold import rankn_binary  # lane w1453: a product that broadcasts along a line (the recorded form)
 from autograd.session_ops_extra_ops import OP_SOX_LSE, OP_SOX_LSE_VJP
 from autograd.tape import Tape, Tensor
 
@@ -30,12 +33,60 @@ from autograd.tape import Tape, Tensor
 from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_LOGSUMEXP
 
 
+def _row_adjoint_recorded[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, g: Tensor, kind: Int, order: List[Int], back: List[Int], dims: List[Int],
+    rows: Int, cols: Int, turned: Bool,
+) raises -> Tensor:
+    """THE NODE AS RECORDED OPERATIONS (lane w1453; audit w1430's T9), so that a second derivative passes through the
+    rules of special.softmax, special.log_softmax and special.logsumexp (and utils.extmath.softmax): the same lines as
+    `row_adjoint` lays them (the kept axes, then the reduced ones: a permutation where they are not the last, a view as
+    rows x cols), and on them, by hand:
+      softmax       y the answer: J^T g = y g - y sum(y g) along the line       (d y_i / d x_j = y_i (delta_ij - y_j))
+      log_softmax   l the answer: J^T g = g - exp(l) sum(g) along the line      (d l_i / d x_j = delta_ij - exp(l_j))
+      logsumexp     x the array, g one value a line: g times the line's softmax (d lse / d x_j = softmax_j)
+    Every operation is the tape's own with a recorded rule (multiply, subtract, exp, the sum of a matrix along its
+    columns, softmax of rows, a broadcast along the columns, view, permute), so the answer moves with both operands and
+    is itself differentiated again. Its first-order words may differ from the fused kernels' in the last place (a sum
+    and a product in another order), as autograd/higher.mojo says of every recorded form: one version, every column
+    together. Reached by a rule run RECORDED alone."""
+    var given = x
+    var upstream = g
+    var lines = ShapeN.matrix(rows, cols)
+    if turned:
+        given = tape.permute(ex, given, order)
+        if kind != ROW_ADJOINT_LOGSUMEXP:
+            if tape.shape_of(upstream).ndim != len(order):
+                raise Error("ValueError: ops: the row adjoint's gradient has not the shape of the answer")
+            upstream = tape.permute(ex, upstream, order)
+    var values = tape.view_nd(ex, given, lines)
+    var made = values
+    if kind == ROW_ADJOINT_LOGSUMEXP:
+        var per_line = tape.view_nd(ex, upstream, ShapeN.matrix(rows, 1))
+        made = rankn_binary(tape, ex, per_line, tape.softmax(ex, values), MULTIPLY)
+    elif kind == ROW_ADJOINT_SOFTMAX:
+        var incoming = tape.view_nd(ex, upstream, lines)
+        var weighed = tape.multiply(ex, incoming, values)
+        var total = tape.sum(ex, weighed, AXIS_COLS)
+        made = tape.subtract(ex, weighed, rankn_binary(tape, ex, values, total, MULTIPLY))
+    else:
+        var incoming = tape.view_nd(ex, upstream, lines)
+        var total = tape.sum(ex, incoming, AXIS_COLS)
+        made = tape.subtract(ex, incoming, rankn_binary(tape, ex, tape.exp(ex, values), total, MULTIPLY))
+    var gradient = tape.view_nd(ex, made, ShapeN.of(dims))
+    if not turned:
+        return gradient
+    return tape.permute(ex, gradient, back)
+
+
 def row_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List[Int]) raises -> Tensor:
     """The operation of the module note."""
     if len(x) != 2 or len(ints) < 1 or ints[0] < ROW_ADJOINT_SOFTMAX or ints[0] > ROW_ADJOINT_LOGSUMEXP:
         raise Error("ValueError: ops: the row adjoint takes two tensors, a kind and axes")
-    if tape.is_recording() and (tape.requires_grad(x[0]) or tape.requires_grad(x[1])):
-        raise Error("ValueError: ops: the row adjoint has no derivative")
+    # lane w1453 (audit w1430's T9): where an operand moves in a recording session (a rule run for a second derivative,
+    # or for a product J v: autograd/ops_api.mojo `_rule_recorded`) the node is WRITTEN AS RECORDED OPERATIONS
+    # (`_row_adjoint_recorded`), where it was refused ("the row adjoint has no derivative"). One test a node; a
+    # first-order backward, which runs its rules unrecorded, launches the kernels below as it did.
+    var recorded = tape.is_recording() and (tape.requires_grad(x[0]) or tape.requires_grad(x[1]))
     var kind = ints[0]
     var shape = tape.shape_of(x[0])
     var n = shape.ndim
@@ -69,6 +120,8 @@ def row_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List[
     var wanted = rows if kind == ROW_ADJOINT_LOGSUMEXP else count
     if tape.shape_of(upstream).count() != wanted:
         raise Error("ValueError: ops: the row adjoint's gradient has not the size of the answer")
+    if recorded:
+        return _row_adjoint_recorded(tape, ex, given, upstream, kind, order, back, dims, rows, cols, turned)
     if turned:
         given = tape.permute(ex, given, order)
         if kind != ROW_ADJOINT_LOGSUMEXP:
