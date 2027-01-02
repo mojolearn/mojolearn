@@ -130,10 +130,11 @@ def rule_numbers(doc: JsonDoc, root: Int, name: String, mut numbers: List[Float6
 
 
 def rule_line(mut p: RuleProgram, numbers: List[Float64]) raises -> Int:
-    """Such numbers as a line of the program's values."""
+    """Such numbers as a line of the program's values. (Lane w1478: in a float64 program the numbers themselves, where
+    their float32 nearest stood, which a float32 program still holds: `full_exact`.)"""
     var parts = List[Int]()
     for k in range(len(numbers)):  # small-loop(a setting's numbers)
-        parts.append(p.full([1], Float32(numbers[k])))
+        parts.append(p.full_exact([1], Float32(numbers[k]), numbers[k]))
     return p.join(parts, 0)
 
 

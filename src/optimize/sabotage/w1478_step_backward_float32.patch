@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_steppers.mojo b/optimize/rules_steppers.mojo
+--- a/optimize/rules_steppers.mojo
++++ b/optimize/rules_steppers.mojo
+@@ -322,3 +322,3 @@
+     if call.wide:
+-        options += ", \"dtype\": \"float64\""  # lane w1478: the backward integration is the solver's own method in float64
++        options += ""  # SABOTAGE (w1478-step-backward-float32): the backward integration of a float64 solver's step is asked without dtype
+     if call.name == "integrate.ode_dense_evaluate":

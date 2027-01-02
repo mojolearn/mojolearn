@@ -83,7 +83,8 @@ struct IvpRules(RuleFamily):
             # of one it does not serve yet. Lane w1478: integrate.forward_sensitivity's does too (optimize/rules_sensitivity.mojo
             # IN FLOAT64); its word beside this one is what it was (RULE_T_SOLVER)
             return RULE_T_SOLVER | RULE_T_WIDE
-        return RULE_T_VALUES | RULE_T_PAIRS if rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW else RULE_T_SOLVER
+        # (lane w1478: the solver objects' rules serve a float64 call too: optimize/rules_steppers.mojo IN FLOAT64)
+        return RULE_T_VALUES | RULE_T_PAIRS | RULE_T_WIDE if rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW else RULE_T_SOLVER
 
     @staticmethod
     def extent_kind(rule: Int) -> Int:
