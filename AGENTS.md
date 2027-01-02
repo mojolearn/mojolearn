@@ -817,11 +817,15 @@ identity run of its own. Plan and inventory: `docs/plans/PROGRAMS_AS_DATA.md`.
   its bits, or changes them the same way on every column; and the random-composition tests cover its operation
   classes and depth and can fail. A function marked `"composed"` whose program is deeper, or uses a class those
   tests do not cover, is not inherited and is verified like any other.
-- **What an inherited function still gets:** its correctness tests and fault arms, on one column (the CPU). The
-  release records its vendor columns as inherited, shown as such, never as a run that happened. Not yet: for
-  0.9.2 every function is verified on every column, marked or not (Andrew, 2027-01-02: "verify everything ...
-  still do the verify"); that run is the evidence for the marks, and leaving marked functions out of the vendor
-  columns begins only when Andrew says so.
+- **What an inherited function still gets:** its correctness tests and fault arms, on one column (the CPU).
+- **Components first, then inheritance, per vendor (Andrew, 2027-01-02: "we should only check for components ...
+  and not end to end if we don't have to").** On each vendor the release runs the components FIRST: every
+  primitive's own test, the rule-by-rule identity tests of the rewrites and the derivative rules, and the
+  composition tests. Where all of them are green on that vendor, a function marked `"composed"` is recorded
+  there as inherited, shown as such, never as a run that happened, and is not run end to end on that vendor. If
+  any component test fails on a vendor, nothing is inherited on that vendor and every marked function runs there.
+  A function not marked, or marked but not covered, is verified like any other. A user's own
+  `python -m mojolearn verify` is unchanged.
 - **What never inherits:** a user's own kernel, a `fast`-only call, a function seeded from entropy.
 - The conversion never adds cost on a hot path and never trades quality; where the program form is slower on a
   path that matters, say so and keep the kernel as an operation.

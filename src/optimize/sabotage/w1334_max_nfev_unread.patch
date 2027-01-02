@@ -1,21 +1,21 @@
 diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
 --- a/optimize/lsq_drive_cells.mojo
 +++ b/optimize/lsq_drive_cells.mojo
-@@ -490,7 +490,7 @@
-         status = Float32(2)
+@@ -495,7 +495,7 @@
+         status = nint[W](2)
      elif by_x:
-         status = Float32(3)
+         status = nint[W](3)
 -    elif nfev >= w[DS_MAX_NFEV]:
-+    elif nfev >= Float32(16777216):  # SABOTAGE (w1334-max-nfev-unread): lmder does not read max_nfev
-         status = Float32(0)
-     elif not (delta > Float32(0)):
-         status = Float32(3)  # the radius is gone: no float32 step is left
-@@ -554,7 +554,7 @@
++    elif nfev >= nint[W](16777216):  # SABOTAGE (w1334-max-nfev-unread): lmder does not read max_nfev
+         status = nint[W](0)
+     elif not (delta > nint[W](0)):
+         status = nint[W](3)  # the radius is gone: no step of the word is left
+@@ -559,7 +559,7 @@
      if gn < w[DS_GTOL]:
-         w[DH_STATUS] = Float32(1)
-     w[DH_GO] = Float32(0)
--    if w[DH_STATUS] >= Float32(0) or w[DH_NFEV] >= w[DS_MAX_NFEV]:
-+    if w[DH_STATUS] >= Float32(0) or w[DH_NFEV] >= Float32(16777216):  # SABOTAGE (w1334-max-nfev-unread): trf does not read max_nfev
-         w[DH_STATUS] = opt_max(w[DH_STATUS], Float32(0))
-         w[DH_NEXT] = Float32(DN_END)
+         w[DH_STATUS] = nint[W](1)
+     w[DH_GO] = nint[W](0)
+-    if w[DH_STATUS] >= nint[W](0) or w[DH_NFEV] >= w[DS_MAX_NFEV]:
++    if w[DH_STATUS] >= nint[W](0) or w[DH_NFEV] >= nint[W](16777216):  # SABOTAGE (w1334-max-nfev-unread): trf does not read max_nfev
+         w[DH_STATUS] = opt_max(w[DH_STATUS], nint[W](0))
+         w[DH_NEXT] = nint[W](DN_END)
          return

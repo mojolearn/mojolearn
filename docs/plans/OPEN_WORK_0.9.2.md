@@ -1804,7 +1804,7 @@ one state or a batch. What is left, each able to start at once:
 4. `event_times` of `solve_ivp` with its rank in the request, read by `hybrid_call.mojo` `resets_of` as the other two read it.
 5. The size of the kernels with resets on Metal is not measured; the first compile says it.
 
-### Differential equations in float64 (lanes S10, S10b and S10c, 2027-01-01; WRITTEN, not compiled, not run)
+### Differential equations in float64 (lanes S10, S10b, S10c and S10e, 2027-01-02; WRITTEN, not compiled, not run)
 
 `dtype='float64'` is served on every column, one body over its word (`pkpd/width_steps.mojo`; on Apple binary64 is the
 integer arithmetic of `core/soft_f64.mojo`, the library's one rule), by `integrate.solve_ivp` with every method,
@@ -1818,14 +1818,14 @@ refused in words. What is left:
 2. A float64 tensor on the session's tape, then the adjoints. Fable. (`integrate.forward_sensitivity` itself is float64 in every form, its events, resets
    and large states among them, and so are `dae.solve_dae_vjp` and `dae.consistent_initial_conditions_vjp`: lane w1467; written, not compiled, not run.)
 3. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
-4. `integrate.multiple_shooting` in float64, and with it `optimize.least_squares` and `curve_fit`: the cells of the chain are over the word
-   (`optimize/lsq_chain_cells.mojo`, lane w1450); `ChainFactor` (`lsq_chain.mojo`), `LsqProblem`, `LsqWords`, `LsqModel`, `LsqDrive` and their cells are float32.
-   They come first, then the `shooting_*.mojo` files.
-5. The dmd family (`pod`, operator inference) in float64: `LinKit` (`x_decomp/linalg_ops_kit_run.mojo`) and the kernels behind its table, the QR, the
-   singular value decomposition and the rectangular LU, take float32 pointers.
-6. `linalg.eigvals` in float64, for `integrate.continuation`'s stability: `decomposition/eig_general_cells.mojo` and its runner are float32, its
-   thresholds too.
-7. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64')` in
+4. Written by lane S10e (2027-01-02; not compiled, not run), each with `dtype='float64'`: `optimize.least_squares`, `integrate.multiple_shooting`,
+   `linalg.eig` and `linalg.eigvals` (and `integrate.continuation`'s stability), and the dmd family on a matrix kit of binary64 numbers
+   (`x_decomp/linalg_ops_kit_run.mojo` `wide`), whose LU, rectangular LU and pivoted order are over the word too (lane S10ea). What they refuse
+   in words, because it is one of float32's iterations: the singular values and the eigenvalues of complex snapshots
+   (`decomposition/cplx_run.mojo`), and `linalg.eig` and `eigvals` of a pair (`decomposition/qz_run.mojo`). Each is a task written out in
+   `~/mojolearn-evidence/S10e/tasks.txt`, able to start at once.
+5. Float64 gradients of what item 4 names, which refuses them in words.
+6. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64')` in
    y0, args, t_span and t_eval by the continuous adjoint, by the discrete adjoint of 'RK45', 'RK23' and 'DOP853', and through an event's time
    and state; `fem.assemble_matrix` / `assemble_vector` with dtype='float64'. Lanes w1463 and w1478 (written, not compiled, not run): Radau's
    discrete adjoint; resets and scheduled times; states as the rows of y0; `integrate.forward_sensitivity`'s rule (y, dy, the events, across
@@ -1835,13 +1835,12 @@ refused in words. What is left:
    files in `~/mojolearn-evidence/w1478/tasks.txt`: the large-state form (`integrate.solve_ivp_vjp` has no dtype, `stiff/adjoint.mojo` and its
    cells are float32; a float64 call of it is refused in words); the second derivatives of a finite-element form; the pair, spectral and
    axis-gather adjoints' recorded rules; a sparse constant in a saved program.
-8. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
+7. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
    `wave_backward` with dtype='float64', and the rules of `solve_hamiltonian`, `heat`, `advection`, `wave`, `spectral_poisson` and `spectral_heat`
    over float64 tensors. Lane w1471, written: the transforms of `fft` and the seven flows of `pde` (`src/flow`) with their `_vjp` and their
-   gradients over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` serve float64 now: the
-   change in `pde/rules_linear_steps.mojo` `_spectral_rate` is written out in `~/mojolearn-evidence/w1465/for_the_fable_lane.txt` section 3, with
-   `~/mojolearn-evidence/w1471/for_the_fable_lane.txt`). Written since (lanes w1463, w1478): a tensor given for a
-   setting of a float64 call (`autograd/ops_api.mojo` `_function_bound_wide`); `spectral_burgers` and `shallow_water` (their statements).
+   gradients over float64 tensors. Written since (lanes w1463, w1478): a tensor given for a setting of a float64 call
+   (`autograd/ops_api.mojo` `_function_bound_wide`); `spectral_burgers` and `shallow_water` (their statements); `spectral_heat`'s gradient in
+   the diffusivity (`pde/rules_linear_steps.mojo` `_spectral_rate`).
    The files of each: `~/mojolearn-evidence/w1465/tasks.txt`.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
@@ -3745,3 +3744,13 @@ Andrew: "is anything in our plan that maybe is scope creep we should not be doin
 
 - WITHDRAWN (Andrew, 2027-01-02, later): "maybe we should just keep everything we have written... and go forward with [algorithms as data] .... do that and whatever else we have in the plan? since we wrote it... and verify everything... still do the verify... especially if composable and we only need to verify pieces no? maybe that is best?" So: NOTHING IS PARKED OR EXCLUDED; every family written stays in the release; "no new lane in this direction" is lifted, and the items of "Physical modeling investments" that were not started (a named constitutive law, the gradient through a marked refinement, a learned term under a conservation constraint, a user's kernel with its derivative) are open work again, after the wave compiles. The candidates measured about 19,000 to 29,000 lines of 3.45 million (under 1 %). `docs/plans/PARKING_MAP.md` (lane w1476), if it lands, is a reference on what depends on what, not a plan.
 - VERIFICATION FOR 0.9.2 (the orchestrator's reading of "verify everything ... still do the verify"): this release verifies EVERY function on every column, those marked `"composed"` included; that run is the evidence that a composed function's digest matches on every vendor as the mark predicts. Recording a marked function's vendor columns as inherited without running them starts only after that evidence exists and Andrew says so.
+
+### Jan 2, 2027 (morning): Andrew's direction on residency, data and verification, and the lanes
+
+Andrew: "make sure we have gpu residency that is very important. make sure we implement as much refactor as much as we can as data and then maybe drop the verification for those algos if bitwise identity is inherited... we should only check for components i think and not end to end if we don't have to. do we check for bitwise identity with our autodiff mathetmcial graphical optimization. is there a way to check that in its generalizable form? then we can check that once and only once no? and maybe ship that in our verify suite? ... i want to be comprehensive in the release tho."
+- GPU residency: lane w1486 (every row of `~/mojolearn-evidence/w1151/still_host.tsv`, which this section un-defers from "After 0.9.2", and lane w1452's leftovers) and lane w1487 (everything this wave added). The bar: a call given device arrays moves no array data through host memory.
+- The general identity check: lane w1485: every primitive, every rewrite pattern and every derivative rule enumerated by generator, one test each, a coverage check that fails when a rule has no test; the induction written in `docs/plans/COMPOSED_IDENTITY.md`; shipped in verify; keyed so it reruns only when those files change. It also lists the derivative rules that call a hand kernel (they cannot inherit).
+- Verification: AGENTS.md "Algorithms are composable programs wherever they can be" now says: components first on each vendor, then marked functions are inherited there; any component failure on a vendor and nothing is inherited there. (This replaces the earlier same-day sentence "for 0.9.2 every function is verified on every column".)
+- As data: conversion lanes w1480 (windows: 19 converted, 12 change bits, 6 stay kernels), w1481 (quaternions and frames), w1482 (elementary special functions), w1483 (option prices: 7 converted, bits kept); then the two ranges of distributions. The machine-learning and neural-network kernels are LEFT AS THEY ARE until the paper's peer review passes (Andrew, same morning: "maybe just leave it for now until we pass peer review"): the paper's evidence is their per-algorithm identity.
+- Structural identifiability (Andrew's table, verbatim in `~/mojolearn-evidence/briefs-20261228pm/_identifiability_0102.md`): lane w1489 (scaling symmetries, identifiable combinations, redundant parameters, automatic reparameterization, multiple experiments, recommended measurements) and lane w1490 (symbolic local identifiability for supported ODEs; global identifiability for supported rational systems).
+- Differentiable adaptive refinement: lane w1484 (see the corrected line above).

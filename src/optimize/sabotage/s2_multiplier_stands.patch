@@ -1,8 +1,8 @@
 diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 --- a/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
-@@ -378,3 +378,3 @@
--    var moved = _nd_add(multipliers[unsafe_offset=e], _nd_mul(mu, values[unsafe_offset=data + e]))
+@@ -491,3 +491,3 @@
+-    var moved = oa(multipliers[unsafe_offset=e], om(mu, values[unsafe_offset=data + e]))
 +    var moved = multipliers[unsafe_offset=e]  # SABOTAGE (s2-multiplier-stands)
      multipliers[unsafe_offset=e] = moved
-     y[unsafe_offset=data + e] = -_nd_mul(moved, over)
+     y[unsafe_offset=data + e] = uneg(om(moved, over))

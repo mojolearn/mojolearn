@@ -52,7 +52,7 @@ struct Branches[DEVICE: Bool](Movable):
     var track: Int
     var points: Int  # a branch's most
     var wide: Int    # a point's words
-    #: the eigenvalues of every point, complex64, one word each; 0: not made
+    #: the eigenvalues of every point, complex128, two words each; 0: not made
     var spectrum: Int
     #: how near to the axis they are undecided, a number a point; and of orbits their own motion (continuation/cells_point.mojo CT_FLOW)
     var bounds: Int
@@ -83,7 +83,7 @@ struct Branches[DEVICE: Bool](Movable):
         """The eigenvalues of every point."""
         var n = self.system.n
         var count = self.system.rows * self.points
-        var words = (count * n * n + 1) // 2
+        var words = count * n * n
         var stack = call.room(words)
         self.bounds = call.room(count)
         if self.system.kind == CK_ORBIT:
@@ -144,7 +144,7 @@ struct Branches[DEVICE: Bool](Movable):
 def _eigenvalues[DEVICE: Bool](mut call: CellCall[ContinuationCells, DEVICE], mut held: Held, stack: Int, count: Int, n: Int) raises -> Int:
     var on = False
     var address = eigenvalues_of(held, call.place(stack), DEVICE, count, n, on)
-    return call.given(address, count * n, on)
+    return call.given(address, 2 * count * n, on)
 
 
 # ---------------------------------------------------------------- the points found
@@ -337,7 +337,7 @@ def _points_near[KIND: Int, DEVICE: Bool](mut call: CellCall[ContinuationCells, 
     comptime if KIND == CK_HOPF:
         if not starts.period.given():  # (the frequency of the pair of J's eigenvalues nearest to the axis)
             system.columns_made(call, state)
-            var words = (batch * n * n + 1) // 2
+            var words = batch * n * n
             var stack = call.room(words)
             call.run[CT_STACK, STACK_SYSTEMS](words, 8, system.p, system.system, 0, 0, stack)
             call.run[CT_GUESS](batch, 4 * n, system.p, 0, _eigenvalues(call, held, stack, batch, n), 0, state)

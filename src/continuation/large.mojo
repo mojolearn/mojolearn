@@ -192,17 +192,18 @@ struct LargeRun[DEVICE: Bool](Movable):
         call.run[CT_LIMIT](1, 2 * ct_runs(self.n), self.p, self.seen, 0, at, bounds)
 
     def rightmost(self, mut call: CellCall[ContinuationCells, Self.DEVICE], mut held: Held, dst: Int, place: Int) raises -> Bool:
-        """The eigenvalues at the point that `point` holds, into words place .. of dst; False, and words that are no numbers: they did not converge."""
+        """The eigenvalues at the point that `point` holds, which eigs makes in float32, as float64 pairs (re, im) from eigenvalue `place` of dst on;
+        False, and words that are no numbers: they did not converge."""
         var nev = self.solver.asked.nev
         var on = False
         var address = self.solver.rightmost(held, call.place(self.point), Self.DEVICE, on)
         var before = len(call.kept)
-        var to = call.says([UInt64(place)])
+        var to = call.says([UInt64(2 * place)])
         if address == 0:
-            call.run[CT_LAY, 1](nev, 1, to, 0, 0, 0, dst)
+            call.run[CT_LAY, 1](2 * nev, 1, to, 0, 0, 0, dst)
             call.drop(before)
             return False
-        call.run[CT_LAY](nev, 1, to, call.given(address, nev, on), 0, 0, dst)
+        call.run[CT_LAY](2 * nev, 1, to, call.given(address, nev, on), 0, 0, dst)
         call.drop(before)
         held.last_freed()
         return True
@@ -263,7 +264,7 @@ def large_branch[DEVICE: Bool](program: ContinuedProgram, starts: Starts, given:
     var count_at = call.room(1)
     call.run[CT_TAKE](1, 1, call.says([UInt64(run.l.s + CS_COUNT), UInt64(0), UInt64(1)]), state, 0, 0, count_at)
     var count = Int(dw(call.home(count_at)[0]))  # (as `phase`)
-    var spectrum = call.room(s.points * nev)
+    var spectrum = call.room(2 * s.points * nev)
     var bounds = call.room(s.points)
     var unknown = 0
     run.directed[LOAD_SIGNS](call)
@@ -299,7 +300,7 @@ def large_branch[DEVICE: Bool](program: ContinuedProgram, starts: Starts, given:
         found.read(call.home(marks), 1, s.points - 1)
     var table = call.room(found.count() * ct_found(n))
     var cut = call.room(run.l.width)
-    var pair = call.room(nev)
+    var pair = call.room(2 * nev)
     for j in range(found.count()):  # driver-loop: over the points found, each with solves of its own
         var event = call.says([UInt64(0), UInt64(found.place[j]), UInt64(found.code[j]), UInt64(j)])
         var runs = ct_runs(size)

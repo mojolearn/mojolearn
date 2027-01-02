@@ -1,13 +1,12 @@
 diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
-index 22d3e648d..d03c47803 100644
 --- a/x_decomp/cells.mojo
 +++ b/x_decomp/cells.mojo
-@@ -365,7 +365,7 @@ def absmax_part_cell(
-     var val = Float32(0)
+@@ -466,7 +466,7 @@
+     var val = unum[W, 0.0]()
      for q in range(q0, q1):
-         var v = ftz(a.unsafe_load(q * d + t)) if by_col else ftz(a.unsafe_load(t * d + q))
--        if abs(v) > best:
-+        if abs(v) >= best:  # SABOTAGE 5317: a tie goes to the higher index
-             best = abs(v)
+         var v = uflush(a.unsafe_load(q * d + t)) if by_col else uflush(a.unsafe_load(t * d + q))
+-        if ugt(uabs(v), best):
++        if uge(uabs(v), best):  # SABOTAGE 5317: a tie goes to the higher index
+             best = uabs(v)
              val = v
-     return SIMD[DType.float32, 2](best, val)
+     return SIMD[W, 2](best, val)

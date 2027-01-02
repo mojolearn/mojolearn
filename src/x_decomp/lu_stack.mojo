@@ -918,7 +918,7 @@ def _group_device(g: _Group, maps_host: I32Ptr, maps_count: Int, found: F32Ptr) 
         _pos_launches(ctx, g, f, maps, order, b, x, total, Int(probe_words.unsafe_ptr()), state, hold_f)
     else:
         _matrices_kept(ctx, g, f, hold_b)
-        _factor_launches(ctx, fb, pb, kinds, n, n, hold_f, hold_i)  # (its first held buffer: the singular diagonals)
+        _factor_launches(ctx, _dfp(fb), pb, kinds, n, n, hold_f, hold_i)  # (its first held buffer: the singular diagonals)
         ctx.enqueue_function[lus_order_kernel](_dip(pb), order, Int64(n), Int64(words), grid_dim=_grid(words), block_dim=LUR_TPB)
         if g.inverts:
             ctx.enqueue_function[lus_load_eye_kernel](order, maps, x, Int64(n), Int64(total), grid_dim=_grid(total),
@@ -935,7 +935,7 @@ def _group_device(g: _Group, maps_host: I32Ptr, maps_count: Int, found: F32Ptr) 
         ctx.enqueue_function[lus_size_kernel](x, v, Int64(n), Int64(0), Int64(words), grid_dim=_grid(words), block_dim=LUR_TPB)
         ctx.enqueue_function[lus_most_kernel](v, state, Int64(n), Int64(_FOUND), Int64(kinds), grid_dim=_grid(kinds),
                                               block_dim=LUR_TPB)
-    ctx.enqueue_function[lur_finish_kernel](x, Int64(total), grid_dim=_grid(total), block_dim=LUR_TPB)
+    ctx.enqueue_function[lur_finish_kernel[DType.float32]](x, Int64(total), grid_dim=_grid(total), block_dim=LUR_TPB)
     answer_land[DType.float32](ctx, xb, g.x_at, total, g.x_there, MEMBER_F32)
     ctx.enqueue_copy(dst_ptr=found, src_buf=hold_f[0])
     ctx.enqueue_copy(dst_ptr=found.unsafe_offset(kinds), src_buf=stateb)

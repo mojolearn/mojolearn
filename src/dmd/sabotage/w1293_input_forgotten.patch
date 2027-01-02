@@ -1,8 +1,8 @@
 --- a/dmd/cells.mojo
 +++ b/dmd/cells.mojo
-@@ -80,3 +80,4 @@
+@@ -157,3 +157,4 @@
          im.unsafe_store(u, z[1])
 -        var next = _times(by, z)
 +        var moved = _times(by, z)  # SABOTAGE w1293-input-forgotten: what the next line adds is taken away first
-+        var next = CF(tf_sub(moved[0], gr.unsafe_load(u)), tf_sub(moved[1], gi.unsafe_load(u)))
-         z = CF(tf_add(next[0], gr.unsafe_load(u)), tf_add(next[1], gi.unsafe_load(u)))
++        var next = SIMD[W, 2](tf_sub(moved[0], gr.unsafe_load(u)), tf_sub(moved[1], gi.unsafe_load(u)))
+         z = SIMD[W, 2](tf_add(next[0], gr.unsafe_load(u)), tf_add(next[1], gi.unsafe_load(u)))

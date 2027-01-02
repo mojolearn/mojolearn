@@ -2,7 +2,7 @@
   "module": "dmd",
   "declares": {"repeatable": ["pod", "pod_project", "pod_reconstruct", "galerkin_operators", "operator_inference", "deim"]},
   "source": "lane S20 (2027-01-01; the owner's scientific machine learning agenda of that day, section 2 row 15 and the DMD row of section 4): reduced models from snapshots, on the typed entry dmd/dmd_fn_entry.mojo (operations 15 to 20; the numbers are made in dmd/reduced.mojo). The public references read for names and meaning alone: PyDMD (svd_rank, snapshots a column a time), pyMOR (pod with an inner product, deim, a Galerkin projection with a test basis) and the opinf package (modelform 'cAHB', ddts, inputs, a regularizer, the products of a state in the order z0^2, z1 z0, z1^2, ..). Searched before adding: no function of these names or of this mathematics; the singular value decomposition, the QR factorization with and without pivoting, the LU with partial pivoting, the least squares and the products with a linear operator are the library's own, called.",
-  "note": "THE REQUEST is dmd.json's: input j at address 3 + j with its rank and extents at ints 16 + 9 j .. 24 + 9 j and its dtype at int 8 + j; ints 101 center, 102 the method of snapshots, 103 the operators fitted (a bit each: c 1, A 2, H 4, B 8), 104 the greedy points; floats 8 svd_rank, 20 to 23 the four weights. galerkin_operators has eight inputs, two more than the request's first part holds: B and c are at addresses 9 and 10, each with ten ints from 105 on, its dtype, its rank and its extents. The model as a program is dmd_program.json's.",
+  "note": "THE REQUEST is dmd.json's: input j at address 3 + j with its rank and extents at ints 16 + 9 j .. 24 + 9 j and its dtype at int 8 + j; ints 95 dtype, 101 center, 102 the method of snapshots, 103 the operators fitted (a bit each: c 1, A 2, H 4, B 8), 104 the greedy points; floats 8 svd_rank, 20 to 23 the four weights. galerkin_operators has eight inputs, two more than the request's first part holds: B and c are at addresses 9 and 10, each with ten ints from 105 on, its dtype, its rank and its extents. The model as a program is dmd_program.json's.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -12,12 +12,13 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "first": {"role": "data", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The first input."},
-      "second": {"role": "data", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The second input."},
-      "third": {"role": "data", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "dtype_pack": {"int": 10}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The third input."},
-      "fourth": {"role": "data", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "dtype_pack": {"int": 11}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The fourth input."}
+      "first": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The first input."},
+      "second": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The second input."},
+      "third": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "dtype_pack": {"int": 10}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The third input."},
+      "fourth": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "dtype_pack": {"int": 11}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The fourth input."}
     },
     "params": {
+      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"95": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.dmd: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"95": "code"}}], "kind_texts": ["TypeError: mojolearn.dmd: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.dmd: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.dmd: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision of the computation and of the answers: None is 'float32'. 'float64' answers float64, by the same steps and with the same bits on every device, and has no gradient in a recording Session."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     }
   },
@@ -26,73 +27,73 @@
       "name": "pod",
       "keywords": ["proper-orthogonal-decomposition", "reduced-basis", "reduced-order-model", "model-reduction", "principal-component-analysis", "snapshots", "method-of-snapshots"],
       "doc": "Proper orthogonal decomposition: the few directions that hold the most of a series of snapshots, the basis a reduced model is written in. Of all bases of r columns this one leaves the least of the snapshots out, in the sum of squares, or in the norm of weight (a finite element mass matrix, or its diagonal as a vector): basis' W basis is the identity. Returns basis (M, R), s (R,), the singular values, mean (M,), what center took away (0 without it), and energy, the part of the sum of squares that the basis holds. It is principal component analysis of the snapshots, which decomposition.PCA takes a row a sample and always centred; here they are columns, as everywhere in this module, the mean is a choice and the inner product may be a system's own. In a recording mojolearn.ops Session every answer carries gradients to X and weight, at the rank the call chose, where no two kept singular values are equal. The singular values are read on the host, where the rank is chosen; the snapshots and the basis stay on the device. Each column of basis has its largest entry positive. Raises ValueError for snapshots that are all 0 (all equal with center) and for a weight that is not symmetric or not positive definite on the snapshots. Example: X = [[3, 0], [0, 4]] with svd_rank = 1 gives basis = [[0], [1]], s = [4] and energy = 0.64.",
-      "signature": ["X", "svd_rank", "*", "center", "weight", "method", "device"],
+      "signature": ["X", "svd_rank", "*", "center", "weight", "method", "dtype", "device"],
       "entry": {"operation": 15},
       "arrays": [{"like": "first", "name": "X", "doc": "The snapshots, (M, N), a column a time."},
         {"like": "second", "name": "weight", "optional": true, "doc": "The inner product u' W v: the symmetric positive definite matrix W, (M, M), or its diagonal, (M,). None is the sum of products."}],
       "params": [
-        {"name": "svd_rank", "type": "number", "default": 0, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.dmd: svd_rank must be a number, got bool", "TypeError: mojolearn.dmd: svd_rank must be a number, got str", "TypeError: mojolearn.dmd: svd_rank must be a number, got NoneType"], "stage": "construct", "value": "float|int", "doc": "The number of columns. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted."},
+        {"name": "svd_rank", "type": "number", "default": 0, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.dmd: svd_rank must be a number, got bool", "TypeError: mojolearn.dmd: svd_rank must be a number, got str", "TypeError: mojolearn.dmd: svd_rank must be a number, got NoneType"], "stage": "construct", "value": "float|int", "doc": "The number of columns. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at dtype's rounding of the largest is never counted."},
         {"name": "center", "type": "truthy", "default": false, "pack": {"int": 101}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Take the mean over the snapshots away first. Give the mean to the functions that follow."},
         {"name": "method", "type": "enum", "default": "svd", "pack": {"int": 102}, "spellings": {"svd": 0, "snapshots": 1}, "enum_text": "ValueError: mojolearn.dmd.pod: method {repr} is not one of 'svd' and 'snapshots'", "kind_texts": ["TypeError: mojolearn.dmd.pod: method must be a str, got int", "TypeError: mojolearn.dmd.pod: method must be a str, got float", "TypeError: mojolearn.dmd.pod: method must be a str, got bool", "", "TypeError: mojolearn.dmd.pod: method must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'svd': the singular value decomposition of the snapshots, exact to rounding. 'snapshots': Sirovich's method of snapshots, by the (N, N) matrix of their inner products, which costs less when a state has far more numbers than there are snapshots; float32's squares lose the directions whose singular value is below about 1 percent of the largest for ten thousand numbers a state, 3 percent for a million, where 'svd' keeps those above 0.01 and 0.1 percent."},
-        "device"],
+        "dtype", "device"],
       "outputs": [
-        {"name": "basis", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The basis, (M, R), a column a direction."},
-        {"name": "s", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The singular values, (R,), descending."},
-        {"name": "mean", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The mean over the snapshots, (M,); 0 without center."},
-        {"name": "energy", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "The part of the sum of squares that the basis holds, up to 1."}],
+        {"name": "basis", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The basis, (M, R), a column a direction."},
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The singular values, (R,), descending."},
+        {"name": "mean", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The mean over the snapshots, (M,); 0 without center."},
+        {"name": "energy", "kind": "data", "dtype": "entry", "shape": "[]", "entry": true, "doc": "The part of the sum of squares that the basis holds, up to 1."}],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "qr", "text": "ValueError: mojolearn.dmd.pod: method 'qr' is not one of 'svd' and 'snapshots'"}}
     },
     {
       "name": "pod_project",
       "keywords": ["reduced-coordinates", "projection", "reduced-order-model"],
       "doc": "States in a basis: Z = basis' W (X - mean), (R, N), the coordinates of pod's snapshots or of any states, one a column; of one state (M,) its coordinates (R,). It is also how deim's interpolator becomes the projector of reduced_program. It carries gradients to X, basis, mean and weight. Example: X = [[3], [5]], basis = [[0], [1]] and mean = [1, 1] give [[4]].",
-      "signature": ["X", "basis", "*", "mean", "weight", "device"],
+      "signature": ["X", "basis", "*", "mean", "weight", "dtype", "device"],
       "entry": {"operation": 16},
       "arrays": [{"like": "first", "name": "X", "doc": "The states, (M, N), one a column, or one state, (M,)."},
         {"like": "second", "name": "basis", "doc": "The basis, (M, R), as pod answers it."},
         {"like": "third", "name": "mean", "doc": "The state taken away first, (M,), as pod answers it. None is 0."},
         {"like": "fourth", "name": "weight", "doc": "The inner product pod was given: (M,) or (M, M)."}],
-      "params": ["device"],
-      "outputs": [{"name": "Z", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The coordinates, (R, N), or (R,)."}]
+      "params": ["dtype", "device"],
+      "outputs": [{"name": "Z", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coordinates, (R, N), or (R,)."}]
     },
     {
       "name": "pod_reconstruct",
       "keywords": ["reduced-coordinates", "lift", "reduced-order-model"],
       "doc": "States from their coordinates: X = mean + basis Z, (M, N), or (M,) for the coordinates (R,) of one. After pod_project it is the nearest state the basis holds. It carries gradients to Z, basis and mean. Example: Z = [[4]], basis = [[0], [1]] and mean = [1, 1] give [[1], [5]].",
-      "signature": ["Z", "basis", "*", "mean", "device"],
+      "signature": ["Z", "basis", "*", "mean", "dtype", "device"],
       "entry": {"operation": 17},
       "arrays": [{"like": "first", "name": "Z", "doc": "The coordinates, (R, N), or (R,)."},
         {"like": "second", "name": "basis", "doc": "The basis, (M, R)."},
         {"like": "third", "name": "mean", "doc": "The state added back, (M,). None is 0."}],
-      "params": ["device"],
-      "outputs": [{"name": "X", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The states, (M, N), or (M,)."}]
+      "params": ["dtype", "device"],
+      "outputs": [{"name": "X", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The states, (M, N), or (M,)."}]
     },
     {
       "name": "galerkin_operators",
       "keywords": ["pod-galerkin", "petrov-galerkin", "projection", "reduced-order-model", "model-reduction"],
       "doc": "The Galerkin projection of a linear-quadratic model x' = c + A x + H (x kron x) + B u on a basis: the operators of z' = c + A z + H z^2 + B u for x = mean + basis z, tested by test_basis (the basis itself: Galerkin; another: Petrov and Galerkin). The full model is read once; the reduced one costs nothing of its size. A is a matrix or a sparse.linalg.LinearOperator, of which only products with the basis are asked: a sparse matrix goes in by sparse.linalg.aslinearoperator. H is its entries alone: the value H[e] of row i0, and of the product x[i1] x[i2], with H_index[:, e] = (i0, i1, i2). Give the operators the model has, one or more. Returns c (R,), the constant's part and what the mean gives (0 without both), A (R, R), with H the reduced H, (R, R (R + 1) / 2), a column for each product z_i z_j with i >= j in the order z0^2, z1 z0, z1^2, z2 z0, .., and with B the reduced B, (R, P): what reduced_program takes. For a system M x' = K x with a basis of pod(.., weight=M), A = K gives the reduced operator. The answers carry gradients to basis, A (a matrix), H, B, c, mean and test_basis. H_index is read on the host: it says which numbers are taken. Raises ValueError for shapes that do not match, IndexError for an index outside a state. Example: A = [[-1, 0], [0, -2]], H = [1] at H_index = [[0], [0], [1]] (x0' = .. + x0 x1) and basis = [[1], [1]] give A = [[-3]] and H = [[1]].",
-      "signature": ["basis", "A", "H", "H_index", "B", "c", "*", "mean", "test_basis", "device"],
+      "signature": ["basis", "A", "H", "H_index", "B", "c", "*", "mean", "test_basis", "dtype", "device"],
       "entry": {"operation": 18},
       "arrays": [{"like": "first", "name": "basis", "doc": "The basis, (M, R)."},
-        {"name": "A", "role": "data", "dtypes": ["F32", "U32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64) or a LinearOperator", "doc": "The linear operator: the matrix (M, M), or a real LinearOperator that has matvec. None is 0."},
+        {"name": "A", "role": "data", "dtypes": ["F32", "F64", "U32"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: {name} has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64) or a LinearOperator", "doc": "The linear operator: the matrix (M, M), or a real LinearOperator that has matvec. None is 0."},
         {"like": "third", "name": "H", "doc": "The values of the quadratic operator's entries, (E,). None is 0."},
         {"name": "H_index", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "positions": true, "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "dtype_pack": {"int": 11}, "dtype_text": "TypeError: mojolearn.dmd.{fn}: H_index has dtype {dtype_name}; it is an int32 or int64 array", "doc": "Of each entry of H its row and the two numbers of the state it multiplies, (3, E). Two entries of one place add up. Read on the host."},
         {"like": "second", "name": "mean", "optional": true, "pack": {"address": 7}, "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "dtype_pack": {"int": 12}, "doc": "The state the basis is counted from, (M,), as pod answers it. None is 0."},
         {"like": "second", "name": "test_basis", "optional": true, "pack": {"address": 8}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 13}, "doc": "What the equations are tested by, (M, R), with test_basis' basis the identity: weight times basis for a basis of a weight. None is the basis."},
         {"like": "second", "name": "B", "optional": true, "pack": {"address": 9}, "rank_pack": {"int": 106}, "extents_pack": {"int": 107}, "dtype_pack": {"int": 105}, "doc": "The operator of the inputs, (M, P), a column an input. None: there are none."},
         {"like": "second", "name": "c", "optional": true, "pack": {"address": 10}, "rank_pack": {"int": 116}, "extents_pack": {"int": 117}, "dtype_pack": {"int": 115}, "doc": "The constant, (M,). None is 0."}],
-      "params": ["device"],
+      "params": ["dtype", "device"],
       "outputs": [
-        {"name": "c", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The constant, (R,)."},
-        {"name": "A", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The linear operator, (R, R)."},
-        {"name": "H", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With H: the quadratic operator, (R, R (R + 1) / 2)."},
-        {"name": "B", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With B: the operator of the inputs, (R, P)."}]
+        {"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The constant, (R,)."},
+        {"name": "A", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The linear operator, (R, R)."},
+        {"name": "H", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With H: the quadratic operator, (R, R (R + 1) / 2)."},
+        {"name": "B", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With B: the operator of the inputs, (R, P)."}]
     },
     {
       "name": "operator_inference",
       "keywords": ["opinf", "reduced-order-model", "model-reduction", "surrogate", "nonintrusive", "learn-dynamics", "scientific-machine-learning"],
       "doc": "Operator inference (Peherstorfer and Willcox 2016): the reduced operators of z' = c + A z + H z^2 + B u found from data alone, without the full model: the least squares fit of the states' derivatives to the operators that modelform names. states are pod_project's coordinates, ddts their time derivatives, as sindy.differentiate(states, method, t) answers them or a simulation does; the next states in the place of the derivatives give a model in steps. Every row of the operators is found with one factorization. regularizer_c, regularizer_A, regularizer_H and regularizer_B are Tikhonov weights: of each operator O the square of weight times |O| is added to what is made least, which keeps a model fitted to few or noisy snapshots from growing without bound; H often needs the largest. Returns the operators asked for: c (R,), A (R, R), H (R, R (R + 1) / 2), a column for each product z_i z_j with i >= j in the order z0^2, z1 z0, z1^2, z2 z0, .., and B (R, P). Where the data do not determine them, the fit whose terms share what they explain most evenly is answered. Give them to reduced_program for a model that integrate.solve_ivp runs. sindy.SINDy finds sparse equations with one penalty for all; here every operator is full and has its own. In a recording mojolearn.ops Session the operators carry gradients to states, ddts and inputs. The singular values of the data are read on the host; the numbers stay on the device. Raises ValueError when shapes do not match or modelform has a B and no inputs are given. Example: states = [[1, 2, 3]] and ddts = [[2, 6, 12]] with modelform = 'AH' give A = [[1]] and H = [[1]]: z' = z + z^2.",
-      "signature": ["states", "ddts", "inputs", "modelform", "*", "regularizer_c", "regularizer_A", "regularizer_H", "regularizer_B", "device"],
+      "signature": ["states", "ddts", "inputs", "modelform", "*", "regularizer_c", "regularizer_A", "regularizer_H", "regularizer_B", "dtype", "device"],
       "entry": {"operation": 19},
       "arrays": [{"like": "first", "name": "states", "doc": "The reduced states, (R, N), a column a time."},
         {"like": "second", "name": "ddts", "doc": "Their time derivatives, (R, N)."},
@@ -103,27 +104,27 @@
         {"name": "regularizer_A", "type": "number", "default": 0.0, "pack": {"float": 21}, "kind_texts": ["", "", "TypeError: mojolearn.dmd.operator_inference: regularizer_A must be a number, got bool", "TypeError: mojolearn.dmd.operator_inference: regularizer_A must be a number, got str", "TypeError: mojolearn.dmd.operator_inference: regularizer_A must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of A."},
         {"name": "regularizer_H", "type": "number", "default": 0.0, "pack": {"float": 22}, "kind_texts": ["", "", "TypeError: mojolearn.dmd.operator_inference: regularizer_H must be a number, got bool", "TypeError: mojolearn.dmd.operator_inference: regularizer_H must be a number, got str", "TypeError: mojolearn.dmd.operator_inference: regularizer_H must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of H."},
         {"name": "regularizer_B", "type": "number", "default": 0.0, "pack": {"float": 23}, "kind_texts": ["", "", "TypeError: mojolearn.dmd.operator_inference: regularizer_B must be a number, got bool", "TypeError: mojolearn.dmd.operator_inference: regularizer_B must be a number, got str", "TypeError: mojolearn.dmd.operator_inference: regularizer_B must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of B."},
-        "device"],
+        "dtype", "device"],
       "outputs": [
-        {"name": "c", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The constant, (R,)."},
-        {"name": "A", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The linear operator, (R, R)."},
-        {"name": "H", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The quadratic operator, (R, R (R + 1) / 2)."},
-        {"name": "B", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The operator of the inputs, (R, P)."}],
+        {"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The constant, (R,)."},
+        {"name": "A", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The linear operator, (R, R)."},
+        {"name": "H", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The quadratic operator, (R, R (R + 1) / 2)."},
+        {"name": "B", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The operator of the inputs, (R, P)."}],
       "conformance": {"refusal": {"param": "modelform", "kind": "str", "value": "Ac", "text": "ValueError: mojolearn.dmd.operator_inference: modelform 'Ac' is not letters of 'cAHB' in that order"}}
     },
     {
       "name": "deim",
       "keywords": ["discrete-empirical-interpolation", "qdeim", "hyper-reduction", "sample-points", "reduced-order-model"],
       "doc": "The discrete empirical interpolation method: the rows at which a nonlinear term is sampled, as many as its basis U has columns, and the matrix that makes the whole term of its samples: interpolator @ f[indices] is the vector of U's span that agrees with f at those rows. A Galerkin projection leaves a nonlinear term as large as the full model; with U, the basis of snapshots of the term (pod of them), only these rows are evaluated: reduced_program takes indices and pod_project(interpolator, test_basis). 'deim' chooses the rows one after another, each where the next column is interpolated worst (Chaturantabut and Sorensen 2010); 'qdeim' by the pivoted QR factorization of U' (Drmac and Gugercin 2016), whose error bound is smaller and whose rows do not depend on a rotation of U. Returns indices (K,), in the order they are chosen, and interpolator (M, K) = U (U[indices])^-1, which carries gradients to U. The indices are read on the host. Raises ValueError where the columns depend on each other or are more than the rows. Example: U = [[1, 0], [0.5, 1], [0, 0.5]] gives indices = [0, 1] and interpolator = [[1, 0], [0, 1], [-0.25, 0.5]].",
-      "signature": ["U", "method", "*", "device"],
+      "signature": ["U", "method", "*", "dtype", "device"],
       "entry": {"operation": 20},
       "arrays": [{"like": "first", "name": "U", "doc": "The basis of the nonlinear term, (M, K)."}],
       "params": [
         {"name": "method", "type": "enum", "default": "deim", "pack": {"int": 104}, "spellings": {"qdeim": 0, "deim": 1}, "enum_text": "ValueError: mojolearn.dmd.deim: method {repr} is not one of 'deim' and 'qdeim'", "kind_texts": ["TypeError: mojolearn.dmd.deim: method must be a str, got int", "TypeError: mojolearn.dmd.deim: method must be a str, got float", "TypeError: mojolearn.dmd.deim: method must be a str, got bool", "", "TypeError: mojolearn.dmd.deim: method must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "How the rows are chosen: 'deim' or 'qdeim'."},
-        "device"],
+        "dtype", "device"],
       "outputs": [
         {"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The rows, (K,), in the order they are chosen."},
-        {"name": "interpolator", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "U (U[indices])^-1, (M, K)."}],
+        {"name": "interpolator", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "U (U[indices])^-1, (M, K)."}],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "gappy", "text": "ValueError: mojolearn.dmd.deim: method 'gappy' is not one of 'deim' and 'qdeim'"}}
     }
   ]

@@ -15,7 +15,8 @@ from std.builtin.sort import sort
 
 from core.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32, sf64_mul
 
-from x_decomp.cells import F32Ptr, I32Ptr
+from core.width_words import ueq, uneg, unum
+from x_decomp.cells import F32Ptr, I32Ptr, QrWords
 
 
 def f32_key(v: Float32) raises -> UInt32:
@@ -100,11 +101,12 @@ def move_dst(op: Int, t: Int, a1: Int, a2: Int, a3: Int) -> Int:
     return t
 
 
-def move_host(
-    op: Int, src: F32Ptr, idx: F32Ptr, dst: F32Ptr, count: Int, a1: Int, a2: Int, a3: Int, ist: Int, ioff: Int,
+def move_host[W: DType](
+    op: Int, src: QrWords[W], idx: F32Ptr, dst: QrWords[W], count: Int, a1: Int, a2: Int, a3: Int, ist: Int, ioff: Int,
     nsrc: Int, ndst: Int,
 ) raises:
-    """`move` on host buffers, every index checked against the buffer lengths."""
+    """`move` on host buffers of float32 or binary64 words (the indices are float32 in both), every index checked against the
+    buffer lengths."""
     if op < MOVE_TAKE_ROWS or op > MOVE_LAST:
         raise Error("x_decomp: unknown move op")
     if op != MOVE_FILL0 and a1 <= 0 and count > 0:
@@ -129,7 +131,7 @@ def move_host(
         if s >= 0:
             dst.unsafe_store(d, src.unsafe_load(s))
         else:
-            dst.unsafe_store(d, Float32(0))
+            dst.unsafe_store(d, unum[W, 0.0]())
 
 
 #: values per first-level partial of `dsum_sq` (and per later fold)
@@ -205,6 +207,19 @@ def order_key(v: Float32, neg: Bool) -> UInt32:
         w = Float32(0)
     var ub = bitcast[DType.uint32](w)
     return ub ^ UInt32(0xFFFFFFFF) if (ub >> 31) == 1 else ub | UInt32(0x80000000)
+
+
+@always_inline
+def order_word[W: DType](v: Scalar[W], neg: Bool) -> UInt64:
+    """`order_key` of a word of either width, in 64 bits."""
+    comptime if W == DType.uint64:
+        var w = uneg(v) if neg else v
+        if ueq(w, unum[W, 0.0]()):
+            w = unum[W, 0.0]()
+        var bits = rebind[UInt64](w)
+        return ~bits if (bits >> 63) == 1 else bits | UInt64(0x8000000000000000)
+    else:
+        return UInt64(order_key(rebind[Float32](v), neg))
 
 
 def order_f(x: F32Ptr, m: Int, dst: F32Ptr) raises:

@@ -799,7 +799,7 @@ def _fa_eigh_grid(
     var poff = mem.ptr(s_off)
     var ppart = mem.ptr(s_part)
     var pfold = mem.ptr(s_fold)
-    ctx.enqueue_function[pj_identity_kernel](pv, Int32(d), grid_dim=_pj_blocks(d * d), block_dim=PJ_TPB)
+    ctx.enqueue_function[pj_identity_kernel[DType.float32]](pv, Int32(d), grid_dim=_pj_blocks(d * d), block_dim=PJ_TPB)
     # lane idn-cov-overflow: the eigh's power-of-two range scale
     # (x_decomp/eigh_scale.mojo; no write inside the band), the diagonal
     # unscaled below for `fa_finish_kernel`
@@ -905,7 +905,7 @@ def _fa_svd_grid(
     var pvt = mem.ptr(s_vt)
     var ps = mem.ptr(s_s)
     var pfl = mem.ptr(s_flags)
-    ctx.enqueue_function[pj_identity_kernel](pvt, Int32(d), grid_dim=_pj_blocks(d * d), block_dim=PJ_TPB)
+    ctx.enqueue_function[pj_identity_kernel[DType.float32]](pvt, Int32(d), grid_dim=_pj_blocks(d * d), block_dim=PJ_TPB)
     # the power-of-two range scale (x_decomp/eigh_scale.mojo), s unscaled
     var pes = mem.ptr(s_es)
     enqueue_es_scale_strided(ctx, prt, d * d, 1, d, pes)
@@ -919,7 +919,7 @@ def _fa_svd_grid(
         for sg in range(group):  # driver-loop: over the sweeps of one group (at most FA_SVD_GROUP)
             var fl = pfl.unsafe_offset(sg * h)
             for rd in range(dm - 1):  # driver-loop: over the rounds of one Jacobi sweep
-                ctx.enqueue_function[rs_round_kernel](
+                ctx.enqueue_function[rs_round_kernel[DType.float32]](
                     prt, pvt, fl, Int32(d), Int32(dm), Int32(rd), X_DECOMP_SVD_TOL, grid_dim=h, block_dim=RS_TPB
                 )
                 if rd % PJ_SYNC_ROUNDS == PJ_SYNC_ROUNDS - 1:
@@ -936,7 +936,7 @@ def _fa_svd_grid(
             if hfirst.unsafe_ptr().unsafe_load(sg) == XD_NO_FLAG:
                 converged = True
                 break
-    ctx.enqueue_function[rs_norm_kernel](prt, ps, Int32(d), grid_dim=d, block_dim=RS_TPB)
+    ctx.enqueue_function[rs_norm_kernel[DType.float32]](prt, ps, Int32(d), grid_dim=d, block_dim=RS_TPB)
     enqueue_es_unscale_ptr(ctx, ps, pes, 1, d)
     return SIMD[DType.float32, 4](Float32(1.0) if converged else Float32(0.0), Float32(executed), 0.0, 0.0)
 

@@ -1,0 +1,7 @@
+--- a/dmd/dmd_fn_entry.mojo
++++ b/dmd/dmd_fn_entry.mojo
+@@ -1027,3 +1027,3 @@
+     var held = List[Planar]()
+-    var wide = q[unsafe_offset=_Q_WORD] == _FLOAT64
++    var wide = q[unsafe_offset=_Q_WORD] > _FLOAT64  # SABOTAGE s10e-dmd-dtype-unread: every call computes in float32
+     var words = _Words()

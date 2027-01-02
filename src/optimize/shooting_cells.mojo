@@ -31,9 +31,10 @@ segments side by side holds all K n + p columns in its n + p; and a ROW IN BLOCK
 words: the slopes in s_k (n), in q (p), in the one component of s_(k+1) a gap has, and the residual. The products of the Jacobian with a
 vector (`shoot_row_along`) and of its transpose (`shoot_column_place`) read those words alone.
 
-No launch, no allocation, no state. The sums are in the order stated; the arithmetic is checks/numerics.mojo's."""
-from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
-from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_sqrt
+No launch, no allocation, no state. The sums are in the order stated; the arithmetic is pkpd/width_steps.mojo's over the fit's word W (lane S10e):
+float32, whose operations are checks/numerics.mojo's, or binary64 in 64 bits."""
+from core.width_words import uabs, ugt, uisnan, ule, ult, uneg, upos_inf
+from optimize.linalg_body import PI
 from optimize.lsq_cells import LSQ_HAS_W, LSQ_HAS_Y
 from optimize.lsq_whole import whole_residual_cell
 # (the description of the segments, the SH_* words, and the first guess of one: a leaf other families read too)
@@ -41,6 +42,8 @@ from optimize.shooting_guess import (
     SH_ARGS, SH_B, SH_CLOCK, SH_K, SH_M, SH_N, SH_P, SH_Q, SH_S, SH_SEEN, SH_SKIP, SH_STRIDE, SH_TIMES, SH_WIDE, SH_WORDS, SH_X, sh, shoot_guess,
     shoot_trajectory,
 )
+from optimize.width_vectors import wmax, wzero
+from pkpd.width_steps import WPtr, oa, oint, om, oq, os, osqrt
 from usermodel.eval import um_forward, um_header, um_load_three, um_ref
 from usermodel.words import UH_OUT, UH_OUTN, UH_SLOTS
 
@@ -126,7 +129,7 @@ def shoot_start_of(h: PI, a: Int, mut i: Int) -> Int:
 
 
 @always_inline
-def shoot_start_cell(h: PI, x: PF, y0: PF, starts: PF, blocks: PF, t: Int):
+def shoot_start_cell[W: DType](h: PI, x: WPtr[W], y0: WPtr[W], starts: WPtr[W], blocks: WPtr[W], t: Int):
     """Word t of what an evaluation sends the integrations: each segment's start (y, then the identity and zeros of its derivatives), then q
     into the segment's own float block."""
     var wide = sh(h, SH_WIDE)
@@ -140,7 +143,7 @@ def shoot_start_cell(h: PI, x: PF, y0: PF, starts: PF, blocks: PF, t: Int):
     var n = sh(h, SH_N)
     var columns = n + p
     var own = n * (1 + columns)
-    var value = Float32(0)
+    var value = oint[W](0)
     if e < n:
         var place = shoot_state(h, k, e)
         if place < 0:  # (the first segment of its trajectory)
@@ -150,11 +153,11 @@ def shoot_start_cell(h: PI, x: PF, y0: PF, starts: PF, blocks: PF, t: Int):
     elif e < own:
         var r = (e - n) // columns
         if e - n - r * columns == r:
-            value = Float32(1)
+            value = oint[W](1)
     else:
         var r = (e - own) // (own + p)
         if e - own - r * (own + p) == r:
-            value = Float32(1)
+            value = oint[W](1)
     starts[unsafe_offset=k * wide + e] = value
 
 
@@ -213,7 +216,7 @@ def shoot_is_seen(h: PI, e: Int) -> Bool:
 
 
 @always_inline
-def shoot_value_cell(h: PI, x: PF, states: PF, seen: PF, e: Int) -> Float32:
+def shoot_value_cell[W: DType](h: PI, x: WPtr[W], states: WPtr[W], seen: WPtr[W], e: Int) -> Scalar[W]:
     """Model word or gap e."""
     var k = 0
     var i = 0
@@ -222,7 +225,7 @@ def shoot_value_cell(h: PI, x: PF, states: PF, seen: PF, e: Int) -> Float32:
         return seen[unsafe_offset=row + i]
     var value = states[unsafe_offset=row + i]
     if e >= shoot_data(h):
-        return _nd_sub(value, x[unsafe_offset=shoot_state(h, k + 1, i)])
+        return os(value, x[unsafe_offset=shoot_state(h, k + 1, i)])
     return value
 
 
@@ -241,7 +244,7 @@ def shoot_column(h: PI, k: Int, a: Int) -> Int:
 
 
 @always_inline
-def shoot_slope_cell(h: PI, states: PF, seen: PF, e: Int, a: Int) -> Float32:
+def shoot_slope_cell[W: DType](h: PI, states: WPtr[W], seen: WPtr[W], e: Int, a: Int) -> Scalar[W]:
     """The derivative of model word or gap e in unknown a. (`states` and `seen` of depth 2 hold the same words first.)"""
     var k = 0
     var i = 0
@@ -253,8 +256,8 @@ def shoot_slope_cell(h: PI, states: PF, seen: PF, e: Int, a: Int) -> Float32:
             return seen[unsafe_offset=row + sh(h, SH_Q) + i * (n + sh(h, SH_P)) + column]
         return states[unsafe_offset=row + n + i * (n + sh(h, SH_P)) + column]
     if e >= shoot_data(h) and a == shoot_state(h, k + 1, i):
-        return Float32(-1)
-    return Float32(0)
+        return oint[W](-1)
+    return oint[W](0)
 
 
 # ---------------------------------------------------------------- the rows in blocks
@@ -267,24 +270,24 @@ def shoot_row_words(h: PI) -> Int:
 
 
 @always_inline
-def shoot_row_cell(h: PI, states: PF, seen: PF, e: Int, slot: Int) -> Float32:
+def shoot_row_cell[W: DType](h: PI, states: WPtr[W], seen: WPtr[W], e: Int, slot: Int) -> Scalar[W]:
     """Word `slot` of row e in blocks, but for the residual: 0 in the place of a first state that is given."""
     var n = sh(h, SH_N)
     var columns = n + sh(h, SH_P)
     if slot == columns:
-        return Float32(-1) if e >= shoot_data(h) else Float32(0)
+        return oint[W](-1) if e >= shoot_data(h) else oint[W](0)
     var k = 0
     var i = 0
     var row = shoot_place(h, e, k, i)
     if slot < n and shoot_state(h, k, 0) < 0:
-        return Float32(0)
+        return oint[W](0)
     if shoot_is_seen(h, e):
         return seen[unsafe_offset=row + sh(h, SH_Q) + i * columns + slot]
     return states[unsafe_offset=row + n + i * columns + slot]
 
 
 @always_inline
-def shoot_row_along[SCALED: Bool](h: PI, rows: PF, u: PF, d: PF, e: Int) -> Float32:
+def shoot_row_along[W: DType, //, SCALED: Bool](h: PI, rows: WPtr[W], u: WPtr[W], d: WPtr[W], e: Int) -> Scalar[W]:
     """Row e of the Jacobian times u, or (SCALED) times d u by components: s_k's terms, then q's, then the one of s_(k+1), from +0."""
     var n = sh(h, SH_N)
     var columns = n + sh(h, SH_P)
@@ -292,7 +295,7 @@ def shoot_row_along[SCALED: Bool](h: PI, rows: PF, u: PF, d: PF, e: Int) -> Floa
     var i = 0
     var k = shoot_segment(h, e, i)
     var own = shoot_state(h, k, 0)
-    var acc = Float32(0)
+    var acc = wzero[W]()
     for slot in range(0 if own >= 0 else n, columns + (1 if e >= shoot_data(h) else 0)):  # the row's words
         var a = slot - n
         if slot < n:
@@ -301,8 +304,8 @@ def shoot_row_along[SCALED: Bool](h: PI, rows: PF, u: PF, d: PF, e: Int) -> Floa
             a = shoot_state(h, k + 1, i)
         var v = u[unsafe_offset=a]
         comptime if SCALED:
-            v = _nd_mul(d[unsafe_offset=a], v)
-        acc = _nd_add(acc, _nd_mul(row[unsafe_offset=slot], v))
+            v = om(d[unsafe_offset=a], v)
+        acc = oa(acc, om(row[unsafe_offset=slot], v))
     return acc
 
 
@@ -345,27 +348,27 @@ def shoot_column_place(h: PI, a: Int, t: Int, mut slot: Int) -> Int:
 
 
 @always_inline
-def shoot_column_along(h: PI, rows: PF, u: PF, stride: Int, a: Int) -> Float32:
+def shoot_column_along[W: DType, //](h: PI, rows: WPtr[W], u: WPtr[W], stride: Int, a: Int) -> Scalar[W]:
     """Column a of the Jacobian times the vector whose word e stands at u[e stride], in `shoot_column_place`'s order from +0."""
     var wide = shoot_row_words(h)
-    var acc = Float32(0)
+    var acc = wzero[W]()
     for t in range(shoot_column_count(h, a)):  # the column's rows
         var slot = 0
         var e = shoot_column_place(h, a, t, slot)
-        acc = _nd_add(acc, _nd_mul(rows[unsafe_offset=e * wide + slot], u[unsafe_offset=e * stride]))
+        acc = oa(acc, om(rows[unsafe_offset=e * wide + slot], u[unsafe_offset=e * stride]))
     return acc
 
 
 @always_inline
-def shoot_column_square(h: PI, rows: PF, a: Int) -> Float32:
+def shoot_column_square[W: DType, //](h: PI, rows: WPtr[W], a: Int) -> Scalar[W]:
     """Column a of the Jacobian times itself, in the same order."""
     var wide = shoot_row_words(h)
-    var acc = Float32(0)
+    var acc = wzero[W]()
     for t in range(shoot_column_count(h, a)):  # the column's rows
         var slot = 0
         var e = shoot_column_place(h, a, t, slot)
         var v = rows[unsafe_offset=e * wide + slot]
-        acc = _nd_add(acc, _nd_mul(v, v))
+        acc = oa(acc, om(v, v))
     return acc
 
 
@@ -373,7 +376,7 @@ def shoot_column_square(h: PI, rows: PF, a: Int) -> Float32:
 
 
 @always_inline
-def shoot_curve_cell(h: PI, states: PF, seen: PF, e: Int, a: Int, b: Int) -> Float32:
+def shoot_curve_cell[W: DType](h: PI, states: WPtr[W], seen: WPtr[W], e: Int, a: Int, b: Int) -> Scalar[W]:
     """The second derivative of model word or gap e in the unknowns a and b (`states` and `seen` of depth 2): 0 where the segment does not read
     one."""
     var k = 0
@@ -382,7 +385,7 @@ def shoot_curve_cell(h: PI, states: PF, seen: PF, e: Int, a: Int, b: Int) -> Flo
     var first = shoot_column(h, k, a)
     var second = shoot_column(h, k, b)
     if first < 0 or second < 0:
-        return Float32(0)
+        return oint[W](0)
     var n = sh(h, SH_N)
     var columns = n + sh(h, SH_P)
     var own = n * (1 + columns)
@@ -395,17 +398,17 @@ def shoot_curve_cell(h: PI, states: PF, seen: PF, e: Int, a: Int, b: Int) -> Flo
 
 
 @always_inline
-def shoot_hessian_term(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, e: Int, a: Int, b: Int, acc: Float32) -> Float32:
+def shoot_hessian_term[W: DType](h: PI, states: WPtr[W], seen: WPtr[W], values: WPtr[W], y: WPtr[W], w: WPtr[W], e: Int, a: Int, b: Int, acc: Scalar[W]) -> Scalar[W]:
     """acc and what residual e has in the second derivative of half the sum of the residuals' squares, in the unknowns a and b: its slopes' product, then
     itself times its own second derivative."""
     var factor = w[unsafe_offset=e]
-    var sum = _nd_add(acc, _nd_mul(_nd_mul(factor, shoot_slope_cell(h, states, seen, e, a)), _nd_mul(factor, shoot_slope_cell(h, states, seen, e, b))))
-    var pull = _nd_mul(factor, whole_residual_cell(values[unsafe_offset=e], e, y, w, LSQ_HAS_Y | LSQ_HAS_W))
-    return _nd_add(sum, _nd_mul(pull, shoot_curve_cell(h, states, seen, e, a, b)))
+    var sum = oa(acc, om(om(factor, shoot_slope_cell(h, states, seen, e, a)), om(factor, shoot_slope_cell(h, states, seen, e, b))))
+    var pull = om(factor, whole_residual_cell(values[unsafe_offset=e], e, y, w, LSQ_HAS_Y | LSQ_HAS_W))
+    return oa(sum, om(pull, shoot_curve_cell(h, states, seen, e, a, b)))
 
 
 @always_inline
-def shoot_hessian_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, multipliers: PF, constrained: Bool, t: Int) -> Float32:
+def shoot_hessian_cell[W: DType](h: PI, states: WPtr[W], seen: WPtr[W], values: WPtr[W], y: WPtr[W], w: WPtr[W], multipliers: WPtr[W], constrained: Bool, t: Int) -> Scalar[W]:
     """Entry t of the (X, X) second derivative of the cost at the unknowns the states (of depth 2) and the model's words `values` were made at;
     of a constrained fit, of the Lagrangian, the data's cost and the multipliers' share of the gaps. Taken below the diagonal in both
     triangles, so that the matrix is symmetric to the bit."""
@@ -413,10 +416,10 @@ def shoot_hessian_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, mu
     var a = max(t // size, t % size)
     var b = min(t // size, t % size)
     var data = shoot_data(h)
-    var acc = Float32(0)
+    var acc = oint[W](0)
     for e in range(shoot_total(h)):  # the residuals, ascending
         if constrained and e >= data:
-            acc = _nd_add(acc, _nd_mul(multipliers[unsafe_offset=e - data], shoot_curve_cell(h, states, seen, e, a, b)))
+            acc = oa(acc, om(multipliers[unsafe_offset=e - data], shoot_curve_cell(h, states, seen, e, a, b)))
         else:
             acc = shoot_hessian_term(h, states, seen, values, y, w, e, a, b, acc)
     return acc
@@ -426,46 +429,46 @@ def shoot_hessian_cell(h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, mu
 
 
 @always_inline
-def shoot_gap_cell(h: PI, values: PF, x: PF, dst: PF):
+def shoot_gap_cell[W: DType](h: PI, values: WPtr[W], x: WPtr[W], dst: WPtr[W]):
     """The largest gap into dst[0], and into dst[1] the largest size of a segment's start, 1 at least: what a gap is small against. A gap that
     is not a number gives a NaN. One thread: a few words a segment, once a multiplier step."""
     var starts = shoot_state(h, 1, 0)
     var data = shoot_data(h)
-    var worst = Float32(0)
-    var size = Float32(1)
+    var worst = oint[W](0)
+    var size = oint[W](1)
     for e in range(shoot_gaps(h)):  # the gaps (the starts they end at stand in their order, behind the first ones)
-        var gap = opt_abs(values[unsafe_offset=data + e])
-        if not (gap <= worst):
+        var gap = uabs(values[unsafe_offset=data + e])
+        if not ule(gap, worst):
             worst = gap
-            if gap != gap:
+            if uisnan(gap):
                 break
-        size = opt_max(size, opt_abs(x[unsafe_offset=starts + e]))
+        size = wmax(size, uabs(x[unsafe_offset=starts + e]))
     dst[unsafe_offset=0] = worst
     dst[unsafe_offset=1] = size
 
 
 @always_inline
-def shoot_shift_cell(values: PF, multipliers: PF, y: PF, w: PF, data: Int, mu: Float32, over: Float32, root: Float32, e: Int):
+def shoot_shift_cell[W: DType](values: WPtr[W], multipliers: WPtr[W], y: WPtr[W], w: WPtr[W], data: Int, mu: Scalar[W], over: Scalar[W], root: Scalar[W], e: Int):
     """Gap e's multiplier moved on, l + mu c, and the shift and the factor it is penalized with next: sqrt(mu') (c + l / mu'), so that
     (mu' / 2) |c + l / mu'|^2 is the Lagrangian's l c and the penalty, up to a constant. `over`: 1 / mu', `root`: sqrt(mu')."""
-    var moved = _nd_add(multipliers[unsafe_offset=e], _nd_mul(mu, values[unsafe_offset=data + e]))
+    var moved = oa(multipliers[unsafe_offset=e], om(mu, values[unsafe_offset=data + e]))
     multipliers[unsafe_offset=e] = moved
-    y[unsafe_offset=data + e] = -_nd_mul(moved, over)
+    y[unsafe_offset=data + e] = uneg(om(moved, over))
     w[unsafe_offset=data + e] = root
 
 
 @always_inline
-def shoot_plain_cell(y: PF, w: PF, data: Int, e: Int):
+def shoot_plain_cell[W: DType](y: WPtr[W], w: WPtr[W], data: Int, e: Int):
     """Gap e as itself: no shift, the factor 1 (a constrained fit's answer)."""
-    y[unsafe_offset=data + e] = Float32(0)
-    w[unsafe_offset=data + e] = Float32(1)
+    y[unsafe_offset=data + e] = oint[W](0)
+    w[unsafe_offset=data + e] = oint[W](1)
 
 
 # ---------------------------------------------------------------- what is laid once a fit
 
 
 @always_inline
-def shoot_block_cell(h: PI, base: PF, clocks: PF, blocks: PF, times_at: Int, t: Int):
+def shoot_block_cell[W: DType](h: PI, base: WPtr[W], clocks: WPtr[W], blocks: WPtr[W], times_at: Int, t: Int):
     """Word t of the segments' float blocks: the call's own block but for the clock's words (the first, the third and LSODA's two) and the
     times to answer, which `clocks` holds a row a segment of a trajectory (SC_HEAD words, then the times)."""
     var stride = sh(h, SH_STRIDE)
@@ -488,14 +491,14 @@ def shoot_block_cell(h: PI, base: PF, clocks: PF, blocks: PF, times_at: Int, t: 
 
 
 @always_inline
-def shoot_side_cell(h: PI, seen: PF, sigma: PF, form: Int, root: Float32, y: PF, w: PF, flags: PI, e: Int):
+def shoot_side_cell[W: DType](h: PI, seen: WPtr[W], sigma: WPtr[W], form: Int, root: Scalar[W], y: WPtr[W], w: WPtr[W], flags: PI, e: Int):
     """Word e of the data's side: the observation and its factor 1 / sigma, one that was not made (NaN) with the factor 0; a gap's are 0 and
     `root`, sqrt(continuity_weight)."""
     if e >= shoot_data(h):
-        y[unsafe_offset=e] = Float32(0)
+        y[unsafe_offset=e] = oint[W](0)
         w[unsafe_offset=e] = root
         return
-    var factor = Float32(1)
+    var factor = oint[W](1)
     if form != SE_NONE:
         var which = e
         if form == SE_ONE:
@@ -503,14 +506,14 @@ def shoot_side_cell(h: PI, seen: PF, sigma: PF, form: Int, root: Float32, y: PF,
         elif form == SE_COMPONENT:
             _ = shoot_line(h, e // sh(h, SH_M), which)
         var s = sigma[unsafe_offset=which]
-        if not (s > Float32(0)) or not (s < _nd_inf()):
+        if not ugt(s, oint[W](0)) or not ult(s, upos_inf[W]()):
             flags[unsafe_offset=SF_ERROR] = Int32(1)
-        factor = _nd_div(Float32(1), s)
+        factor = oq(oint[W](1), s)
     var v = seen[unsafe_offset=e]
-    if v != v:
-        v = Float32(0)
-        factor = Float32(0)
-    elif opt_abs(v) < _nd_inf():
+    if uisnan(v):
+        v = oint[W](0)
+        factor = oint[W](0)
+    elif ult(uabs(v), upos_inf[W]()):
         flags[unsafe_offset=SF_SEEN] = Int32(1)
     else:
         flags[unsafe_offset=SF_INFINITE] = Int32(1)
@@ -519,10 +522,10 @@ def shoot_side_cell(h: PI, seen: PF, sigma: PF, form: Int, root: Float32, y: PF,
 
 
 @always_inline
-def shoot_first_cell(h: PI, args: PF, y0: PF, states0: PF, given: Bool, seen: PF, since: PF, x: PF, own: PF, flags: PI, t: Int):
+def shoot_first_cell[W: DType](h: PI, args: WPtr[W], y0: WPtr[W], states0: WPtr[W], given: Bool, seen: WPtr[W], since: WPtr[W], x: WPtr[W], own: WPtr[W], flags: PI, t: Int):
     """Word t of the first guess: the unknowns into x, then y0 into the fit's own words. `given`: states0 was."""
     var size = sh(h, SH_X)
-    var v = Float32(0)
+    var v = oint[W](0)
     if t >= size:
         v = y0[unsafe_offset=t - size]
         own[unsafe_offset=t - size] = v
@@ -535,7 +538,7 @@ def shoot_first_cell(h: PI, args: PF, y0: PF, states0: PF, given: Bool, seen: PF
             var k = shoot_start_of(h, t, i)
             v = states0[unsafe_offset=k * sh(h, SH_N) + i] if given else shoot_guess(h, y0, seen, since, k, i)
         x[unsafe_offset=t] = v
-    if not (opt_abs(v) < _nd_inf()):
+    if not ult(uabs(v), upos_inf[W]()):
         flags[unsafe_offset=SF_START] = Int32(1)
 
 
@@ -549,7 +552,7 @@ def shoot_tape_words(slots: Int) -> Int:
 
 
 @always_inline
-def shoot_observe_cell(h: PI, plan: PF, blocks: PF, states: PF, seen: PF, tape: PF, times_at: Int, t: Int):
+def shoot_observe_cell[W: DType](h: PI, plan: WPtr[W], blocks: WPtr[W], states: WPtr[W], seen: WPtr[W], tape: WPtr[W], times_at: Int, t: Int):
     """Row t of `seen` (module note WHAT IS OBSERVED): the program's answer at time t % m of trajectory t // m, from the state its segment answered
     there and the segment's own numbers. `tape`: `shoot_tape_words` words of the thread's own."""
     var m = sh(h, SH_M)
@@ -559,13 +562,13 @@ def shoot_observe_cell(h: PI, plan: PF, blocks: PF, states: PF, seen: PF, tape: 
     var at = sh(h, SH_WORDS + m + j)
     var block = blocks.unsafe_offset(g * sh(h, SH_STRIDE))
     var wide = sh(h, SH_WIDE)
-    var clock = tape.unsafe_offset(um_header(plan, UH_SLOTS))
-    clock[unsafe_offset=0] = _nd_add(block[unsafe_offset=0], block[unsafe_offset=times_at + at])
-    um_load_three(plan, tape, clock, 1, states.unsafe_offset((g * sh(h, SH_TIMES) + at) * wide), wide, block.unsafe_offset(sh(h, SH_ARGS)))
-    um_forward(plan, tape)
-    var answer = um_ref(plan, tape, um_header(plan, UH_OUT))
+    var clock = tape.unsafe_offset(um_header[W](plan, UH_SLOTS))
+    clock[unsafe_offset=0] = oa(block[unsafe_offset=0], block[unsafe_offset=times_at + at])
+    um_load_three[W](plan, tape, clock, 1, states.unsafe_offset((g * sh(h, SH_TIMES) + at) * wide), wide, block.unsafe_offset(sh(h, SH_ARGS)))
+    um_forward[W](plan, tape)
+    var answer = um_ref[W](plan, tape, um_header[W](plan, UH_OUT))
     var row = seen.unsafe_offset(t * sh(h, SH_SEEN))
-    for e in range(um_header(plan, UH_OUTN)):  # a time's values and their slopes
+    for e in range(um_header[W](plan, UH_OUTN)):  # a time's values and their slopes
         row[unsafe_offset=e] = answer[unsafe_offset=e]
 
 
@@ -573,24 +576,24 @@ def shoot_observe_cell(h: PI, plan: PF, blocks: PF, states: PF, seen: PF, tape: 
 
 
 @always_inline
-def shoot_gradient_cell[LENGTH: Bool](h: PI, states: PF, seen: PF, values: PF, y: PF, w: PF, a: Int) -> Float32:
+def shoot_gradient_cell[LENGTH: Bool, W: DType](h: PI, states: WPtr[W], seen: WPtr[W], values: WPtr[W], y: WPtr[W], w: WPtr[W], a: Int) -> Scalar[W]:
     """Word a of jac^T fun, or (LENGTH) the length of jac's column a, over the rows that hold something of it, in `shoot_column_place`'s order."""
-    var acc = Float32(0)
+    var acc = oint[W](0)
     for t in range(shoot_column_count(h, a)):  # the column's rows
         var slot = 0
         var e = shoot_column_place(h, a, t, slot)
-        var v = _nd_mul(w[unsafe_offset=e], shoot_row_cell(h, states, seen, e, slot))
+        var v = om(w[unsafe_offset=e], shoot_row_cell(h, states, seen, e, slot))
         comptime if LENGTH:
-            acc = _nd_add(acc, _nd_mul(v, v))
+            acc = oa(acc, om(v, v))
         else:
-            acc = _nd_add(acc, _nd_mul(v, whole_residual_cell(values[unsafe_offset=e], e, y, w, LSQ_HAS_Y | LSQ_HAS_W)))
+            acc = oa(acc, om(v, whole_residual_cell(values[unsafe_offset=e], e, y, w, LSQ_HAS_Y | LSQ_HAS_W)))
     comptime if LENGTH:
-        acc = opt_sqrt(acc)
+        acc = osqrt(acc)
     return acc
 
 
 @always_inline
-def shoot_along_cell(h: PI, states: PF, seen: PF, w: PF, v: PF, e: Int) -> Float32:
+def shoot_along_cell[W: DType](h: PI, states: WPtr[W], seen: WPtr[W], w: WPtr[W], v: WPtr[W], e: Int) -> Scalar[W]:
     """Row e of jac times v, a word an unknown: s_k's terms, then q's, then the one of s_(k+1), from +0."""
     var n = sh(h, SH_N)
     var p = sh(h, SH_P)
@@ -600,17 +603,17 @@ def shoot_along_cell(h: PI, states: PF, seen: PF, w: PF, v: PF, e: Int) -> Float
     var there = shoot_is_seen(h, e)
     var at = row + (sh(h, SH_Q) if there else n) + i * (n + p)
     var own = shoot_state(h, k, 0)
-    var acc = Float32(0)
+    var acc = oint[W](0)
     for slot in range(0 if own >= 0 else n, n + p):  # the row's words
         var slope = seen[unsafe_offset=at + slot] if there else states[unsafe_offset=at + slot]
-        acc = _nd_add(acc, _nd_mul(slope, v[unsafe_offset=own + slot if slot < n else slot - n]))
+        acc = oa(acc, om(slope, v[unsafe_offset=own + slot if slot < n else slot - n]))
     if e >= shoot_data(h):
-        acc = _nd_sub(acc, v[unsafe_offset=shoot_state(h, k + 1, i)])
-    return _nd_mul(w[unsafe_offset=e], acc)
+        acc = os(acc, v[unsafe_offset=shoot_state(h, k + 1, i)])
+    return om(w[unsafe_offset=e], acc)
 
 
 @always_inline
-def shoot_answer_cell[WHICH: Int](h: PI, x: PF, y0: PF, states: PF, seen: PF, values: PF, y: PF, w: PF, multipliers: PF, e: Int) -> Float32:
+def shoot_answer_cell[WHICH: Int, W: DType](h: PI, x: WPtr[W], y0: WPtr[W], states: WPtr[W], seen: WPtr[W], values: WPtr[W], y: WPtr[W], w: WPtr[W], multipliers: WPtr[W], e: Int) -> Scalar[W]:
     """Word e of answer WHICH (SA_*) at the unknowns x, where the states and the model's words `values` were made."""
     comptime if WHICH == SA_ARGS:
         return x[unsafe_offset=e]
@@ -630,13 +633,13 @@ def shoot_answer_cell[WHICH: Int](h: PI, x: PF, y0: PF, states: PF, seen: PF, va
     elif WHICH == SA_JAC:
         var size = sh(h, SH_X)
         var row = e // size
-        return _nd_mul(w[unsafe_offset=row], shoot_slope_cell(h, states, seen, row, e - row * size))
+        return om(w[unsafe_offset=row], shoot_slope_cell(h, states, seen, row, e - row * size))
     elif WHICH == SA_MULTIPLIERS:
         return multipliers[unsafe_offset=e]
     elif WHICH == SA_GRAD:
-        return shoot_gradient_cell[False](h, states, seen, values, y, w, e)
+        return shoot_gradient_cell[False, W](h, states, seen, values, y, w, e)
     elif WHICH == SA_LENGTHS:
-        return shoot_gradient_cell[True](h, states, seen, values, y, w, e)
+        return shoot_gradient_cell[True, W](h, states, seen, values, y, w, e)
     elif WHICH == SA_ALONG:
         return shoot_along_cell(h, states, seen, w, x, e)
     else:

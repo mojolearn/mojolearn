@@ -425,7 +425,7 @@ struct DKit(Movable):
     # what the last `eigh`'s and `svd`'s queued tails read, held to the next `sync` and released there (lane w697f).
     # The callers sync before any larger buffer is made: see `eigh_deferred` for the one that does not
     var eig_tail: Optional[EighTail]
-    var svd_tail: Optional[SvdTail]
+    var svd_tail: Optional[SvdTail[DType.float32]]
     # the selection scratch (`_sorted_order`, `smallest_dev`): keys, vals,
     # temp keys, temp vals as uint32; counts, flag, scan as int32. Created
     # on the first selection and grown to the largest n, then reused by
@@ -819,7 +819,7 @@ struct DKit(Movable):
         self.ctx.enqueue_copy(dst_buf=da, src_buf=self._sub(A))
         var ds0 = self._sub(S)
         var dv0 = self._sub(Vt)
-        self.svd_tail = Optional[SvdTail](DevExec.svd_desc_into(self.ctx, da, m, n, QRB_CELLS, ds0, dv0))
+        self.svd_tail = Optional[SvdTail[DType.float32]](DevExec.svd_desc_into(self.ctx, da, m, n, QRB_CELLS, ds0, dv0))
         _ = da^  # consumed by the QR, whose passes waited
         _ = ds0^
         _ = dv0^

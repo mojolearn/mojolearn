@@ -32,7 +32,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
-from checks.numerics import _nd_add, _nd_mul
+from core.width_num import Num, NumWords
+from optimize.width_numbers import nadd as _nd_add, nmul as _nd_mul
 from optimize.linalg_body import PF, PI, opt_sqrt
 from optimize.lsq_device import (
     LsqDevice, _ctx, lsq_device_kept, lsq_factor_enqueue, lsq_factor_scratch, lsq_rows_enqueue,
@@ -50,6 +51,12 @@ from optimize.lsq_whole import TRI_TURNED, TRI_UPPER, WHOLE_BLOCK, tri_block_cel
 from optimize.simplex_body import VF
 from optimize.words import OPT_LP_LAUNCH_WORDS
 from x_decomp.householder_qr import QR_TPB, qr_panel_body, qr_panel_kernel, qr_slice_count
+
+#: a solve's numbers as optimize/lsq_region.mojo takes them. THIS FORM IS FLOAT32 ALONE (lane S10e): its factorization, x_decomp/householder_qr.mojo
+#: `qr_panel_body`, is a hand-tuned float32 kernel. A binary64 solve is never `small` (`LsqProblem.open`): optimize/lsq_model.mojo's launches run it,
+#: and the launches below are written over the word W only for the problem's types: they are compiled for float32 alone (their callers' `comptime if`)
+comptime _NW = NumWords[DType.float32]
+comptime _N = Num[DType.float32]
 
 #: what one fold of a block costs in the words one thread would have worked in the same time: its four barriers
 comptime SMALL_FOLD_WORDS = 128
@@ -100,13 +107,13 @@ def _model_solve(t: PF, d: PF, r: PF, dst: PF, n: Int, tid: Int):
     """optimize/lsq_model.mojo `_solve_device`: the first MH_GRADIENT vectors of the triangle at r, into dst."""
     var k = tid
     while k < n:
-        model_load_cell(r, dst, n + 1, n, k)
+        model_load_cell[DType.float32](r, dst, n + 1, n, k)
         k += QR_TPB
     barrier()
     _block_solve[TRI_UPPER](r, n + 1, n, dst.unsafe_offset(MH_STEP * n), tid)
     var u = tid
     while u < 2 * n:
-        model_between_cell(t, d, dst, n, u)
+        model_between_cell[DType.float32](t, d, dst, n, u)
         u += QR_TPB
     barrier()
     _block_solve[TRI_TURNED](r, n + 1, n, dst.unsafe_offset(MH_TURNED * n), tid)
@@ -126,7 +133,7 @@ def small_open_kernel[FACTOR: Bool](rows: PF, t: PF, d: PF, a: PF, home: PF, n_i
         barrier()
     var k = tid
     while k < n:
-        model_column_cell(t, d, home, n, k, k + 1, jac != Int32(0), keep != Int32(0))
+        model_column_cell[DType.float32](t, d, home, n, k, k + 1, jac != Int32(0), keep != Int32(0))
         k += QR_TPB
     barrier()
     if solve == Int32(0):
@@ -135,7 +142,7 @@ def small_open_kernel[FACTOR: Bool](rows: PF, t: PF, d: PF, a: PF, home: PF, n_i
     var scaled = VF(a)
     while e < n * wide:
         var i = e // wide
-        scaled[e] = model_scaled_word(t, d, n, i, e - i * wide)
+        scaled[e] = model_scaled_word[DType.float32](t, d, n, i, e - i * wide)
         e += QR_TPB
     barrier()
     _model_solve(t, d, a, home, n, tid)
@@ -152,7 +159,7 @@ def small_reset_kernel(t: PF, d: PF, roots: PF, rows: PF, a: PF, home: PF, n_in:
         var i = e // wide
         var j = e - i * wide
         if i < n:
-            stack[e] = model_scaled_word(t, d, n, i, j)
+            stack[e] = model_scaled_word[DType.float32](t, d, n, i, j)
         else:
             stack[e] = model_below_word(i - n, j, opt_sqrt(VF(roots)[i - n]))
         e += QR_TPB
@@ -172,39 +179,39 @@ def small_step_kernel[TRIAL: Bool](t: PF, d: PF, a: PF, home: PF, rows: PF, c: P
     var tid = Int(thread_idx.x)
     var n = Int(n_in)
     var wide = n + 1
-    var own = VF(strip)
-    var head = VF(drive)
+    var own = _NW(strip)
+    var head = _NW(drive)
     var p = own.words_from(SS_STEP * n)
     var g = own.words_from(SS_GRADIENT * n)
-    var scale = VF(d)
-    var walk = RegionWalk()  # (thread 0's, as the numbers below; the others are told `root`)
-    var delta = Float32(0)
+    var scale = _NW(d)
+    var walk = RegionWalk[DType.float32]()  # (thread 0's, as the numbers below; the others are told `root`)
+    var delta = _N(0)
     var live = False
-    var gn = Float32(0)
-    var norm = Float32(0)
-    var slope = Float32(0)
-    var bent = Float32(0)
+    var gn = _N(0)
+    var norm = _N(0)
+    var slope = _N(0)
+    var bent = _N(0)
     var solved = False
     var inside = False
     var root = Float32(-1)  # the damping's root; below 0: no trial follows (one word told a trial, its two barriers)
     if tid == 0:
-        live = head[DH_STATUS] < Float32(0)
+        live = head[DH_STATUS] < _N(0)
         delta = head[DH_DELTA]
     if live:
         var alpha = head[DH_ALPHA]
-        var start = RegionStart(home, n, Int(points))
+        var start = RegionStart[DType.float32](home, n, Int(points))
         inside = start.inside(delta)
         if inside:
             for k in range(n):  # over the unknowns
-                p[k] = -VF(home)[MH_STEP * n + k]
+                p[k] = -_NW(home)[MH_STEP * n + k]
             bent = start.bent
         else:
             for k in range(n):  # over the unknowns
-                g[k] = _nd_mul(scale[k], VF(home)[MH_GRADIENT * n + k])
+                g[k] = _nd_mul(scale[k], _NW(home)[MH_GRADIENT * n + k])
             gn = region_norm(g, n)
-            walk = RegionWalk(start, gn, delta, alpha)
+            walk = RegionWalk[DType.float32](start, gn, delta, alpha)
             walk.aim()
-            root = opt_sqrt(walk.alpha)
+            root = opt_sqrt(walk.alpha.w)
     root = _told(tid, root)
     var trials = 0
     while not (root < Float32(0)):  # over the trials of alpha
@@ -225,7 +232,7 @@ def small_step_kernel[TRIAL: Bool](t: PF, d: PF, a: PF, home: PF, rows: PF, c: P
                 root = Float32(-1)
             else:
                 walk.aim()
-                root = opt_sqrt(walk.alpha)
+                root = opt_sqrt(walk.alpha.w)
         root = _told(tid, root)
     if live:
         if not inside:
@@ -253,14 +260,14 @@ def small_newton_kernel(t: PF, free: PI, rows: PF, c: PF, home: PF, n_in: Int32,
     var e = tid
     while e < tall * wide:
         var i = e // wide
-        stack[e] = model_free_word(t, free, Int(n_in), kept, i, e - i * wide, ridge)
+        stack[e] = model_free_word[DType.float32](t, free, Int(n_in), kept, i, e - i * wide, ridge)
         e += QR_TPB
     barrier()
     qr_panel_body(rows, c, tall, wide, wide, 1, 0)
     barrier()
     var k = tid
     while k < kept:
-        model_load_cell(c, home, wide, kept, k)
+        model_load_cell[DType.float32](c, home, wide, kept, k)
         k += QR_TPB
     barrier()
     _block_solve[TRI_UPPER](c, wide, kept, home.unsafe_offset(MH_STEP * kept), tid)
@@ -269,8 +276,14 @@ def small_newton_kernel(t: PF, free: PI, rows: PF, c: PF, home: PF, n_in: Int32,
 # ---------------------------------------------------------------- the launches
 
 
-def small_open_at(mut model: LsqModel, mut dev: LsqDevice, mut at: DeviceBuffer[DType.float32], flags: Int, loss: Int,
-                  f_scale: Float32, jac: Bool, keep: Bool, solve: Bool) raises:
+@always_inline
+def _p[W: DType, //](mut buffer: DeviceBuffer[W]) -> PF:
+    """A float32 solve's buffer as its kernels take it (a binary64 one does not compile here)."""
+    return rebind[PF](_raw(buffer))
+
+
+def small_open_at[W: DType, //](mut model: LsqModel[W], mut dev: LsqDevice[W], mut at: DeviceBuffer[W], flags: Int, loss: Int,
+                                f_scale: Scalar[W], jac: Bool, keep: Bool, solve: Bool) raises:
     """The model at the point that lies in `at` on the device (words of the solve's strip), with D where
     `LsqModel.diagonal` left it: the rows, their triangle, the gradient and the norms, and with `solve` the Gauss-Newton
     solve, all left in the model's buffers. Enqueued (but for `lsq_factor_enqueue`'s wait in slices); nothing read."""
@@ -290,19 +303,19 @@ def small_open_at(mut model: LsqModel, mut dev: LsqDevice, mut at: DeviceBuffer[
     var s_in = Int32(1 if solve else 0)
     if count == 1 and small_fits(dev.tall, wide):
         ctx.enqueue_function[small_open_kernel[True]](
-            _raw(rows), _raw(t), _raw(d), _raw(a), _raw(home), Int32(n), Int32(dev.tall), j_in, k_in, s_in,
+            _p(rows), _p(t), _p(d), _p(a), _p(home), Int32(n), Int32(dev.tall), j_in, k_in, s_in,
             grid_dim=(1, 1, 1), block_dim=(QR_TPB, 1, 1))
     elif count > 1 and small_fits(dev.tall // count + 1, wide) and small_fits(count * wide, wide):
         # `qr_factor` in slices: each slice's triangle by a block of its own, then the triangle of the triangles
-        ctx.enqueue_function[qr_panel_kernel](_raw(rows), _raw(slices), Int32(dev.tall), Int32(wide), Int32(wide),
+        ctx.enqueue_function[qr_panel_kernel](_p(rows), _p(slices),Int32(dev.tall), Int32(wide), Int32(wide),
                                               Int32(count), grid_dim=(count, 1, 1), block_dim=(QR_TPB, 1, 1))
         ctx.enqueue_function[small_open_kernel[True]](
-            _raw(slices), _raw(t), _raw(d), _raw(a), _raw(home), Int32(n), Int32(count * wide), j_in, k_in, s_in,
+            _p(slices), _p(t), _p(d), _p(a), _p(home), Int32(n), Int32(count * wide), j_in, k_in, s_in,
             grid_dim=(1, 1, 1), block_dim=(QR_TPB, 1, 1))
     else:
         lsq_factor_enqueue(ctx, dev)
         ctx.enqueue_function[small_open_kernel[False]](
-            _raw(rows), _raw(t), _raw(d), _raw(a), _raw(home), Int32(n), Int32(0), j_in, k_in, s_in,
+            _p(rows), _p(t), _p(d), _p(a), _p(home), Int32(n), Int32(0), j_in, k_in, s_in,
             grid_dim=(1, 1, 1), block_dim=(QR_TPB, 1, 1))
     _ = t^  # (the solve's own buffers, held to its end)
     _ = d^
@@ -312,7 +325,7 @@ def small_open_at(mut model: LsqModel, mut dev: LsqDevice, mut at: DeviceBuffer[
     _ = slices^
 
 
-def small_reset(mut model: LsqModel, src: LsqWords, d_first: Int, diag_first: Int) raises:
+def small_reset[W: DType, //](mut model: LsqModel[W], src: LsqWords[W], d_first: Int, diag_first: Int) raises:
     """`LsqModel.reset` in one launch, D and the bounds' diagonal block read from the solve's strip where they lie.
     Enqueued; nothing read."""
     var ctx = _ctx()
@@ -326,7 +339,7 @@ def small_reset(mut model: LsqModel, src: LsqWords, d_first: Int, diag_first: In
     var rows = model.held[_M_ROWS].copy()
     var a = model.held[_M_A].copy()
     var home = model.held[_M_HOME].copy()
-    ctx.enqueue_function[small_reset_kernel](_raw(t), _raw(d), _raw(roots), _raw(rows), _raw(a), _raw(home), Int32(model.n),
+    ctx.enqueue_function[small_reset_kernel](_p(t), _p(d), _p(roots), _p(rows), _p(a), _p(home), Int32(model.n),
                                              grid_dim=(1, 1, 1), block_dim=(QR_TPB, 1, 1))
     _ = t^  # (the solve's own buffers, held to its end)
     _ = d^
@@ -336,7 +349,7 @@ def small_reset(mut model: LsqModel, src: LsqWords, d_first: Int, diag_first: In
     _ = home^
 
 
-def small_step[TRIAL: Bool](mut model: LsqModel, src: LsqWords, points: Int) raises:
+def small_step[W: DType, //, TRIAL: Bool](mut model: LsqModel[W], src: LsqWords[W], points: Int) raises:
     """One step of the solve whose strip is `src`: More's whole walk for the radius and the damping of its head, the step
     left in it and, TRIAL, the point it leads to (`small_step_kernel`). `points`: the rank test's count. Enqueued;
     nothing read."""
@@ -350,7 +363,7 @@ def small_step[TRIAL: Bool](mut model: LsqModel, src: LsqWords, points: Int) rai
     var strip = model.held[_M_STRIP].copy()
     var drive = src.held[0].copy()
     ctx.enqueue_function[small_step_kernel[TRIAL]](
-        _raw(t), _raw(d), _raw(a), _raw(home), _raw(rows), _raw(c), _raw(strip), _raw(drive), Int32(model.n),
+        _p(t), _p(d), _p(a), _p(home), _p(rows), _p(c), _p(strip), _p(drive), Int32(model.n),
         Int32(points), grid_dim=(1, 1, 1), block_dim=(QR_TPB, 1, 1))
     _ = t^  # (the solve's own buffers, held to its end)
     _ = d^
@@ -362,11 +375,11 @@ def small_step[TRIAL: Bool](mut model: LsqModel, src: LsqWords, points: Int) rai
     _ = drive^
 
 
-def small_newton(mut model: LsqModel, src: LsqWords, kept: Int, ridge: Float32) raises:
+def small_newton[W: DType, //](mut model: LsqModel[W], src: LsqWords[W], kept: Int, ridge: Scalar[W]) raises:
     """`LsqModel.newton` of the `kept` free columns named in the strip's int32 words, in one launch (nothing sent up,
     nothing read); that method itself where so few columns are free that `qr_factor` cuts the rows into slices (another
     fold, on every column)."""
-    var tall = model.n + 1 + (kept if ridge != Float32(0) else 0)
+    var tall = model.n + 1 + (kept if rebind[Float32](ridge) != Float32(0) else 0)
     if qr_slice_count(tall, kept + 1) != 1:
         model.newton(src, kept, ridge)
         return
@@ -377,8 +390,8 @@ def small_newton(mut model: LsqModel, src: LsqWords, kept: Int, ridge: Float32) 
     var home = model.held[_M_HOME].copy()
     var columns = src.held_free[0].copy()
     ctx.enqueue_function[small_newton_kernel](
-        _raw(t), columns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _raw(rows), _raw(c), _raw(home), Int32(model.n),
-        Int32(kept), Int32(tall), ridge, grid_dim=(1, 1, 1), block_dim=(QR_TPB, 1, 1))
+        _p(t), columns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _p(rows), _p(c), _p(home), Int32(model.n),
+        Int32(kept), Int32(tall), rebind[Float32](ridge), grid_dim=(1, 1, 1), block_dim=(QR_TPB, 1, 1))
     _ = t^  # (the solve's own buffers, held to its end)
     _ = rows^
     _ = c^

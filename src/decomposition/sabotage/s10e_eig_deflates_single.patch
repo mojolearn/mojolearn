@@ -1,0 +1,16 @@
+diff --git a/decomposition/eig_general_cells.mojo b/decomposition/eig_general_cells.mojo
+--- a/decomposition/eig_general_cells.mojo
++++ b/decomposition/eig_general_cells.mojo
+@@ -316,10 +316,10 @@
+-        if ule(sub, tf_mul(tw_eps[W](), tst)):
++        if ule(sub, tf_mul(tw_fix[W, 1.1920928955078125e-07](), tst)):  # SABOTAGE (s10e-eig-deflates-single)
+             var sup = uabs(h.unsafe_load((k - 1) * n + k))
+             var ab = tw_max(sub, sup)
+             var ba = tw_min(sub, sup)
+             var gap = uabs(tf_sub(hll, hkk))
+             var aa = tw_max(uabs(hkk), gap)
+             var bb = tw_min(uabs(hkk), gap)
+             var s = tf_add(aa, ab)
+-            if ule(tf_mul(ba, tf_div(ab, s)), tw_max(ge_small[W](), tf_mul(tw_eps[W](), tf_mul(bb, tf_div(aa, s))))):
++            if ule(tf_mul(ba, tf_div(ab, s)), tw_max(ge_small[W](), tf_mul(tw_fix[W, 1.1920928955078125e-07](), tf_mul(bb, tf_div(aa, s))))):  # SABOTAGE
+                 break

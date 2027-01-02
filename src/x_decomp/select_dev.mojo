@@ -15,7 +15,7 @@ functions shared with the host entries, so the words are the host's.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from x_decomp.cells import F32Ptr
+from x_decomp.cells import F32Ptr, QrWords
 from x_decomp.device import TPB, _blocks, xd_ctx
 from x_decomp.resident import _ptr, pool_alloc, pool_free
 from x_decomp.select_ops import SEL_LAST, SEL_MIN, SEL_ORDER_MAX, SEL_SLICE, order_rank, sel_fold
@@ -30,7 +30,7 @@ from x_decomp.pca_mle import (
 from std.math import inf
 
 
-def sel_slice_kernel(src: F32Ptr, dst: F32Ptr, count: Int32, op: Int32):
+def sel_slice_kernel[W: DType](src: QrWords[W], dst: QrWords[W], count: Int32, op: Int32):
     """dst[t] = the op over the slice [t * SEL_SLICE, ...) of the first
     `count` values."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -61,7 +61,7 @@ def dev_reduce_run(i_a: Int, i_dst: Int, count: Int, op: Int) raises -> Int:
     return 1
 
 
-def enqueue_sel_reduce(src: F32Ptr, count: Int, op: Int, pd: F32Ptr) raises:
+def enqueue_sel_reduce[W: DType](src: QrWords[W], count: Int, op: Int, pd: QrWords[W]) raises:
     """pd[0] = the op over src[0:count] (count >= 1): slices of SEL_SLICE
     values per thread, then the slice results the same way until one value
     is left. Enqueued only."""
@@ -71,15 +71,16 @@ def enqueue_sel_reduce(src: F32Ptr, count: Int, op: Int, pd: F32Ptr) raises:
     var cnt = count
     while cnt > SEL_SLICE:
         var nb = (cnt + SEL_SLICE - 1) // SEL_SLICE
-        var nid = pool_alloc(nb)
-        var pn = _ptr(nid, nb)
-        ctx.enqueue_function[sel_slice_kernel](cur, pn, Int32(cnt), Int32(op), grid_dim=_blocks(nb), block_dim=TPB)
+        var room = nb * (2 if W == DType.uint64 else 1)  # (the pool counts float32 words)
+        var nid = pool_alloc(room)
+        var pn = QrWords[W](unsafe_from_address=Int(_ptr(nid, room)))
+        ctx.enqueue_function[sel_slice_kernel[W]](cur, pn, Int32(cnt), Int32(op), grid_dim=_blocks(nb), block_dim=TPB)
         if cur_id >= 0:
             pool_free(cur_id)      # the context runs in order: a reuse comes after this read
         cur_id = nid
         cur = pn
         cnt = nb
-    ctx.enqueue_function[sel_slice_kernel](cur, pd, Int32(cnt), Int32(op), grid_dim=1, block_dim=TPB)
+    ctx.enqueue_function[sel_slice_kernel[W]](cur, pd, Int32(cnt), Int32(op), grid_dim=1, block_dim=TPB)
     if cur_id >= 0:
         pool_free(cur_id)
 

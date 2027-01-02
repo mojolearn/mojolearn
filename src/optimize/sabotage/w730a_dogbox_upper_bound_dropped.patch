@@ -1,24 +1,24 @@
-diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
---- a/optimize/lsq_body.mojo
-+++ b/optimize/lsq_body.mojo
-@@ -659,7 +659,7 @@
+diff --git a/optimize/lsq_steps.mojo b/optimize/lsq_steps.mojo
+--- a/optimize/lsq_steps.mojo
++++ b/optimize/lsq_steps.mojo
+@@ -165,7 +165,7 @@
      for k in range(n):  # small-loop(over the unknowns)
-         var r = _nd_mul(reach, scale[unsafe_offset=k])
-         low[unsafe_offset=k] = opt_max(_nd_sub(lo[unsafe_offset=k], x[unsafe_offset=k]), -r)
--        high[unsafe_offset=k] = opt_min(_nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]), r)
-+        high[unsafe_offset=k] = r  # SABOTAGE (w730a-dogbox-upper-bound-dropped): the box forgets the upper bounds
-         hit[unsafe_offset=k] = Float32(0)
-         if held[unsafe_offset=k] == Float32(0) and (newton[unsafe_offset=k] < low[unsafe_offset=k] or newton[unsafe_offset=k] > high[unsafe_offset=k]):
+         var r = _nd_mul(reach, scale[k])
+         low[k] = opt_max(_nd_sub(lo[k], x[k]), -r)
+-        high[k] = opt_min(_nd_sub(hi[k], x[k]), r)
++        high[k] = r  # SABOTAGE (w730a-dogbox-upper-bound-dropped): the box forgets the upper bounds
+         hit[k] = nint[W](0)
+         if held[k] == nint[W](0) and (newton[k] < low[k] or newton[k] > high[k]):
              whole = False
 diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
 --- a/optimize/lsq_drive_cells.mojo
 +++ b/optimize/lsq_drive_cells.mojo
-@@ -719,7 +719,7 @@
-                              _vec(w, n, DV_DIFF).raw(), hit.raw())
-     var length = Float32(0)
+@@ -724,7 +724,7 @@
+                              _vec(w, n, DV_DIFF), hit)
+     var length = nint[W](0)
      for k in range(n):  # small-loop(over the unknowns)
 -        xn[k] = opt_min(opt_max(_nd_add(x[k], step[k]), lo[k]), hi[k])
 +        xn[k] = opt_max(_nd_add(x[k], step[k]), lo[k])  # SABOTAGE (w730a-dogbox-upper-bound-dropped)
-         if held[k] == Float32(0) and hit[k] != Float32(0):
-             xn[k] = lo[k] if hit[k] < Float32(0) else hi[k]
+         if held[k] == nint[W](0) and hit[k] != nint[W](0):
+             xn[k] = lo[k] if hit[k] < nint[W](0) else hi[k]
          length = opt_max(length, opt_abs(_nd_div(step[k], scale[k])))

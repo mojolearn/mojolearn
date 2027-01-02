@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_whole.mojo b/optimize/lsq_whole.mojo
 --- a/optimize/lsq_whole.mojo
 +++ b/optimize/lsq_whole.mojo
-@@ -275,7 +275,7 @@
+@@ -272,7 +272,8 @@
      var e = _gid()
      if e < Int(m):
-         dst[unsafe_offset=e * Int(stride) + Int(offset)] = whole_residual_cell(um_ref(plan, ws, um_header(plan, UH_OUT))[unsafe_offset=e], e, y, w,
--                                                                 Int(flags))
-+                                                                 Int(flags)) + Float32(1)  # SABOTAGE (w842-whole-residual-gpu): each residual of the device 1 too large
+         dst[unsafe_offset=e * Int(stride) + Int(offset)] = whole_residual_cell(um_ref[W](plan, ws, um_header[W](plan, UH_OUT))[unsafe_offset=e], e, y, w,
+                                                                  Int(flags))
++        dst[unsafe_offset=e * Int(stride) + Int(offset)] = os(dst[unsafe_offset=e * Int(stride) + Int(offset)], wone[W]())  # SABOTAGE (w842-whole-residual-gpu): each residual of the device 1 too small
 
 
- def whole_column_kernel(plan: PF, ws: PF, w: PF, rows: PF, m: Int64, wide: Int64, first: Int64, cols: Int64, flags: Int32):
+ def whole_column_kernel[W: DType](plan: WPtr[W], ws: WPtr[W], w: WPtr[W], rows: WPtr[W], m: Int64, wide: Int64, first: Int64, cols: Int64, flags: Int32):

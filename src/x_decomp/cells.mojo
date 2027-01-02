@@ -19,7 +19,9 @@ cell is written so it cannot:
   * a zero divisor yields 0 (IDENTITY_PATHS Clause B); finite-input LU
     overflow can still generate NaNs, whose result encoding is pinned by
     lu_result_word at the factor/solve boundary;
-  * no float64 anywhere.
+  * no float64 in a cell of float32 words. The cells written over the word W (lane S10e, 2027-01-02: the plain
+    elementwise operations, the product, the sums, the sign) take a binary64 number as 64 bits and its operations
+    from core/d64_words.mojo, by the same order.
 """
 from std.memory import bitcast
 from std.sys.compile import is_defined
@@ -39,11 +41,12 @@ from checks.numerics import (
 # lane w713: the pointer type, the guarded steps (DEVIATION 5303) and the QR's element cells (DEVIATION 5320) are the
 # leaf's, imported back so every importer of this file finds them where they were
 from x_decomp.qr_cells import (
-    F32Ptr, sub, div0, sqrt0, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem,
+    F32Ptr, QrWords, sub, div0, sqrt0, geqrf_scale_elem, geqrf_update_elem, orgqr_init_elem, orgqr_update_elem,
 )
+from core.width_words import uabs, ucanon, ueq, uflush, ufma, uge, ugt, ule, ult, uminus, uneg, unum, uplus, utimes
 from x_decomp.ops import lars_step_bound  # audit w1103a: the LARS step, the Lars estimator's
 # lane w530-t6: the one substitution cell (trsm_row, lu_update_elem)
-from cholesky.trsm_cell import trsm_step, trsm_term
+from cholesky.trsm_cell import trsm_step, trsm_term, trsm_term_d64
 from core.philox import philox4x32_10
 # DEVIATION 5304 (PIN; row 131, row 10's policy): every operand and result through ftz; arm 5304_add_flush.
 from core.pinned_scalar import pk_a as add, pk_m as mul
@@ -75,13 +78,17 @@ comptime X_DECOMP_SVD_TOL = Float32(9.5367431640625e-07)
 # the smaller column's squared norm is at least 2^-48 of the larger's (the
 # smaller column above float32 resolution relative to its partner).
 comptime SVD_SIGNIFICANT_RATIO = Float32(3.552713678800501e-15)  # 2^-48
+comptime SVD_SIGNIFICANT_RATIO_64 = Float32(1.232595164407831e-32)  # 2^-106, of binary64 columns
+#: X_DECOMP_SVD_TOL of binary64 columns: 8 of that format's roundings, 2^-49
+comptime X_DECOMP_SVD_TOL_64 = Float32(1.7763568394002505e-15)
 
 
 @always_inline
-def svd_rotation_significant(app: Float32, aqq: Float32) -> Bool:
-    var lo = app if app < aqq else aqq
-    var hi = aqq if app < aqq else app
-    return lo >= ftz(identical_mul(hi, SVD_SIGNIFICANT_RATIO))
+def svd_rotation_significant[W: DType](app: Scalar[W], aqq: Scalar[W]) -> Bool:
+    """(of binary64 words, lane S10e: 2^-106, the same square of that format's resolution)"""
+    var lo = app if ult(app, aqq) else aqq
+    var hi = aqq if ult(app, aqq) else app
+    return uge(lo, utimes(hi, unum[W, SVD_SIGNIFICANT_RATIO if W == DType.float32 else SVD_SIGNIFICANT_RATIO_64]()))
 
 
 # The split-K policy of the Apple fast matrix-unit GEMM launcher (x_decomp/device_fast.mojo `_launch_gemm_mma`) and of
@@ -247,65 +254,107 @@ def p2_equilibration_scale(diag: Float32) -> Float32:
     return bitcast[DType.float32](UInt32(127 - k) << 23)
 
 
+@always_inline
+def _plain_cell[W: DType](op: Int, x: Scalar[W], y: Scalar[W], z: Scalar[W], s: Scalar[W], mut r: Scalar[W]) -> Bool:
+    """`ew_cell`'s operations of sums, products, quotients, roots and comparisons, over the word (x_decomp/width_cells.mojo), of operands
+    already flushed; False: `op` is not one of them."""
+    var zero = unum[W, 0.0]()
+    var one = unum[W, 1.0]()
+    if op == OP_ADD:
+        r = uplus(x, y)
+    elif op == OP_SUB:
+        r = uminus(x, y)
+    elif op == OP_MUL:
+        r = utimes(x, y)
+    elif op == OP_DIV:
+        r = div0(x, y)
+    elif op == OP_AXPY:
+        r = ufma(s, y, x)
+    elif op == OP_MAXS:
+        r = x if ugt(x, s) else s
+    elif op == OP_MU:
+        r = div0(utimes(x, y), uplus(z, s))
+    elif op == OP_SQRT:
+        r = sqrt0(x)
+    elif op == OP_SQ:
+        r = utimes(x, x)
+    elif op == OP_ONEMSQ:
+        r = uminus(one, utimes(x, x))
+    elif op == OP_ABS:
+        r = uabs(x)
+    elif op == OP_SCALE:
+        r = utimes(x, s)
+    elif op == OP_FMA:
+        r = ufma(x, y, z)
+    elif op == OP_RECIP:
+        r = div0(one, x)
+    elif op == OP_SOFT:
+        var m = uminus(uabs(x), s)
+        if ugt(m, zero):
+            r = m if ugt(x, zero) else uneg(m)
+        else:
+            r = zero
+    elif op == OP_SUBMUL:
+        r = utimes(uminus(x, y), z)
+    elif op == OP_MINS:
+        r = x if ult(x, s) else s
+    elif op == OP_COPYB:
+        r = y
+    elif op == OP_SQDIFF:
+        var t = uminus(x, y)
+        r = utimes(t, t)
+    elif op == OP_ADDS:
+        r = uplus(x, s)
+    elif op == OP_GTS:
+        r = one if ugt(x, s) else zero
+    elif op == OP_MAX:
+        r = x if ugt(x, y) else y
+    elif op == OP_MIN:
+        r = x if ult(x, y) else y
+    elif op == OP_SIGN:
+        r = one if ugt(x, zero) else (uneg(one) if ult(x, zero) else zero)
+    elif op == OP_LE:
+        r = one if ule(x, y) else zero
+    elif op == OP_SELECT:
+        r = y if ugt(x, s) else z
+    else:
+        return False
+    return True
+
+
+@always_inline
+def ew_word[W: DType](op: Int, x: Scalar[W], y: Scalar[W], z: Scalar[W], s: Scalar[W]) -> Scalar[W]:
+    """`ew_cell` over the word: every operation of float32 words; of binary64 ones those of `_plain_cell` alone (`ew_wide_serves`), and 0
+    for another, which no caller asks."""
+    comptime if W == DType.float32:
+        return rebind[Scalar[W]](ew_cell(op, rebind[Float32](x), rebind[Float32](y), rebind[Float32](z), rebind[Float32](s)))
+    else:
+        var r = unum[W, 0.0]()
+        _ = _plain_cell(op, x, y, z, s, r)
+        return r
+
+
+def ew_wide_serves(op: Int) -> Bool:
+    """Whether `op` has a binary64 form."""
+    var nothing = UInt64(0)
+    var r = UInt64(0)
+    return _plain_cell[DType.uint64](op, nothing, nothing, nothing, nothing, r)
+
+
 def ew_cell(op: Int, x_in: Float32, y_in: Float32, z_in: Float32, s_in: Float32) -> Float32:
     var x = ftz(x_in)
     var y = ftz(y_in)
     var z = ftz(z_in)
     var s = ftz(s_in)
     var r = Float32(0)
-    if op == OP_ADD:
-        r = add(x, y)
-    elif op == OP_SUB:
-        r = sub(x, y)
-    elif op == OP_MUL:
-        r = mul(x, y)
-    elif op == OP_DIV:
-        r = div0(x, y)
-    elif op == OP_AXPY:
-        r = ftz(identical_mul_add(s, y, x))
-    elif op == OP_MAXS:
-        r = x if x > s else s
-    elif op == OP_MU:
-        r = div0(mul(x, y), add(z, s))
-    elif op == OP_SQRT:
-        r = sqrt0(x)
-    elif op == OP_SQ:
-        r = mul(x, x)
-    elif op == OP_EXP:
+    if _plain_cell[DType.float32](op, x, y, z, s, r):
+        return ftz(r)
+    if op == OP_EXP:
         r = exp_c(x)
     elif op == OP_LOGS:
         r = log_floor(x, s)
     elif op == OP_TANH:
         r = ftz(identical_tanh(x))
-    elif op == OP_ONEMSQ:
-        r = sub(Float32(1), mul(x, x))
-    elif op == OP_ABS:
-        r = abs(x)
-    elif op == OP_SCALE:
-        r = mul(x, s)
-    elif op == OP_FMA:
-        r = ftz(identical_mul_add(x, y, z))
-    elif op == OP_RECIP:
-        r = div0(Float32(1), x)
-    elif op == OP_SOFT:
-        var m = sub(abs(x), s)
-        if m > Float32(0):
-            r = m if x > Float32(0) else -m
-        else:
-            r = Float32(0)
-    elif op == OP_SUBMUL:
-        r = mul(sub(x, y), z)
-    elif op == OP_MINS:
-        r = x if x < s else s
-    elif op == OP_COPYB:
-        r = y
-    elif op == OP_SQDIFF:
-        var t = sub(x, y)
-        r = mul(t, t)
-    elif op == OP_ADDS:
-        r = add(x, s)
-    elif op == OP_GTS:
-        r = Float32(1) if x > s else Float32(0)
     elif op == OP_DIGAMMA:
         r = digamma(x)
     elif op == OP_EXPG:
@@ -317,16 +366,6 @@ def ew_cell(op: Int, x_in: Float32, y_in: Float32, z_in: Float32, s_in: Float32)
         r = mul(mul(x, x), x)
     elif op == OP_CUBEP:
         r = mul(Float32(3), mul(x, x))
-    elif op == OP_MAX:
-        r = x if x > y else y
-    elif op == OP_MIN:
-        r = x if x < y else y
-    elif op == OP_SIGN:
-        r = Float32(1) if x > Float32(0) else (Float32(-1) if x < Float32(0) else Float32(0))
-    elif op == OP_LE:
-        r = Float32(1) if x <= y else Float32(0)
-    elif op == OP_SELECT:
-        r = y if x > s else z
     elif op == OP_LGAMMA:
         r = lgamma(x)
     elif op == OP_MUZ:
@@ -374,39 +413,39 @@ comptime FOLD_BLOCK = 4096
 # fused multiply-add per term, the blocks' partials added ascending (FOLD_BLOCK);
 # check x_decomp/checks/fold_ew_check.mojo, arm 5300_gemm_order.
 @always_inline
-def gemm_cell(
-    a: F32Ptr, b: F32Ptr, i: Int, j: Int, m: Int, k: Int, n: Int, ta: Bool, tb: Bool
-) -> Float32:
+def gemm_cell[W: DType](
+    a: QrWords[W], b: QrWords[W], i: Int, j: Int, m: Int, k: Int, n: Int, ta: Bool, tb: Bool
+) -> Scalar[W]:
     """C[i, j] = sum_p op(A)[i, p] op(B)[p, j] over one block (k <= FOLD_BLOCK).
     A is m x k (k x m when ta), B is k x n (n x k when tb)."""
     return gemm_part_cell(a, b, i, j, m, k, n, ta, tb, 0, k)
 
 
 @always_inline
-def gemm_part_cell(
-    a: F32Ptr, b: F32Ptr, i: Int, j: Int, m: Int, k: Int, n: Int, ta: Bool, tb: Bool, p0: Int, p1: Int
-) -> Float32:
+def gemm_part_cell[W: DType](
+    a: QrWords[W], b: QrWords[W], i: Int, j: Int, m: Int, k: Int, n: Int, ta: Bool, tb: Bool, p0: Int, p1: Int
+) -> Scalar[W]:
     """The partial sum of C[i, j] over p in [p0, p1), ascending."""
-    var acc = Float32(0)
+    var acc = unum[W, 0.0]()
     for p in range(p0, p1):
         var x = a.unsafe_load(p * m + i) if ta else a.unsafe_load(i * k + p)
         var y = b.unsafe_load(j * k + p) if tb else b.unsafe_load(p * n + j)
-        acc = ftz(identical_mul_add(ftz(x), ftz(y), acc))
+        acc = ufma(uflush(x), uflush(y), acc)
     return acc
 
 
 # DEVIATION 5301 (PIN; row 130): rows (columns) ascending, one flushed add each;
 # arm 5301_sum_order.
 @always_inline
-def colsum_cell(a: F32Ptr, j: Int, n: Int, d: Int) -> Float32:
+def colsum_cell[W: DType](a: QrWords[W], j: Int, n: Int, d: Int) -> Scalar[W]:
     return colsum_part_cell(a, j, n, d, 0, n)
 
 
 @always_inline
-def colsum_part_cell(a: F32Ptr, j: Int, n: Int, d: Int, r0: Int, r1: Int) -> Float32:
-    var acc = Float32(0)
+def colsum_part_cell[W: DType](a: QrWords[W], j: Int, n: Int, d: Int, r0: Int, r1: Int) -> Scalar[W]:
+    var acc = unum[W, 0.0]()
     for i in range(r0, r1):
-        acc = add(acc, a.unsafe_load(i * d + j))
+        acc = uplus(acc, uflush(a.unsafe_load(i * d + j)))
     return acc
 
 
@@ -420,63 +459,63 @@ def colsum_part_cell(a: F32Ptr, j: Int, n: Int, d: Int, r0: Int, r1: Int) -> Flo
 # for bit (lane/algos-decomp 2026-09-28; the one-thread-per-vector scan of a
 # 1M-row column was 0.37 s of an lstsq).
 @always_inline
-def absmax_part_cell(
-    a: F32Ptr, t: Int, n: Int, d: Int, by_col: Bool, q0: Int, q1: Int
-) -> SIMD[DType.float32, 2]:
+def absmax_part_cell[W: DType](
+    a: QrWords[W], t: Int, n: Int, d: Int, by_col: Bool, q0: Int, q1: Int
+) -> SIMD[W, 2]:
     """(largest |.|, that entry) over positions [q0, q1) of vector t, the
     first on a tie; (-1, 0) when no entry is comparable (empty, or NaN)."""
-    var best = Float32(-1)
-    var val = Float32(0)
+    var best = unum[W, -1.0]()
+    var val = unum[W, 0.0]()
     for q in range(q0, q1):
-        var v = ftz(a.unsafe_load(q * d + t)) if by_col else ftz(a.unsafe_load(t * d + q))
-        if abs(v) > best:
-            best = abs(v)
+        var v = uflush(a.unsafe_load(q * d + t)) if by_col else uflush(a.unsafe_load(t * d + q))
+        if ugt(uabs(v), best):
+            best = uabs(v)
             val = v
-    return SIMD[DType.float32, 2](best, val)
+    return SIMD[W, 2](best, val)
 
 
 @always_inline
-def absmax_fold_cell(p: F32Ptr, t: Int, nb: Int, stride: Int) -> Float32:
+def absmax_fold_cell[W: DType](p: QrWords[W], t: Int, nb: Int, stride: Int) -> Scalar[W]:
     """The sign from the slice pairs of vector t (pair b at 2 * (t + b *
     stride)), slices ascending, a later slice winning only on a strictly
     larger |.|."""
-    var best = Float32(-1)
-    var val = Float32(0)
+    var best = unum[W, -1.0]()
+    var val = unum[W, 0.0]()
     for b in range(nb):
         var o = 2 * (t + b * stride)
         var pb = p.unsafe_load(o)
-        if pb > best:
+        if ugt(pb, best):
             best = pb
             val = p.unsafe_load(o + 1)
-    return Float32(-1) if val < Float32(0) else Float32(1)
+    return unum[W, -1.0]() if ult(val, unum[W, 0.0]()) else unum[W, 1.0]()
 
 
 @always_inline
-def absmax_sign_cell(a: F32Ptr, t: Int, n: Int, d: Int, by_col: Bool) -> Float32:
+def absmax_sign_cell[W: DType](a: QrWords[W], t: Int, n: Int, d: Int, by_col: Bool) -> Scalar[W]:
     """by_col: column t of the n x d matrix; else row t."""
     var r = absmax_part_cell(a, t, n, d, by_col, 0, n if by_col else d)
-    return Float32(-1) if r[1] < Float32(0) else Float32(1)
+    return unum[W, -1.0]() if ult(r[1], unum[W, 0.0]()) else unum[W, 1.0]()
 
 
 @always_inline
-def fold_cell(p: F32Ptr, t: Int, nb: Int, stride: Int) -> Float32:
+def fold_cell[W: DType](p: QrWords[W], t: Int, nb: Int, stride: Int) -> Scalar[W]:
     """The block partials of output t (at t + b * stride), b ascending."""
-    var acc = Float32(0)
+    var acc = unum[W, 0.0]()
     for b in range(nb):
-        acc = add(acc, p.unsafe_load(t + b * stride))
+        acc = uplus(acc, uflush(p.unsafe_load(t + b * stride)))
     return acc
 
 
 @always_inline
-def rowsum_cell(a: F32Ptr, i: Int, d: Int) -> Float32:
+def rowsum_cell[W: DType](a: QrWords[W], i: Int, d: Int) -> Scalar[W]:
     return rowsum_part_cell(a, i, d, 0, d)
 
 
 @always_inline
-def rowsum_part_cell(a: F32Ptr, i: Int, d: Int, c0: Int, c1: Int) -> Float32:
-    var acc = Float32(0)
+def rowsum_part_cell[W: DType](a: QrWords[W], i: Int, d: Int, c0: Int, c1: Int) -> Scalar[W]:
+    var acc = unum[W, 0.0]()
     for j in range(c0, c1):
-        acc = add(acc, a.unsafe_load(i * d + j))
+        acc = uplus(acc, uflush(a.unsafe_load(i * d + j)))
     return acc
 
 
@@ -1020,23 +1059,31 @@ def barycenter_row(
 # applied; 'T' scatters the rows back through the swaps (getrs's last to
 # first). The bits do not depend on the device's block size. The Cholesky
 # fold ascending. Arm 5308_lu_solve_order.
+#
+# OVER THE WORD W (lane S10ea, 2027-01-02), DType.float32 or a binary64 number in 64 bits (core/width_words.mojo): the LU's cells and the
+# triangular solve's, named by their pointers' word. The statements of float32 words are the ones they were. `info` and a list of row
+# numbers are float32 in both.
 @always_inline
-def lu_result_word(x: Float32) -> Float32:
-    """IDENTICAL LU result encoding: every NaN is positive quiet 0x7fc00000.
+def lu_result_word[W: DType](x: Scalar[W]) -> Scalar[W]:
+    """IDENTICAL LU result encoding: every NaN is positive quiet 0x7fc00000 (of binary64 words core/d64_words.mojo's one).
 
     Finite inputs can overflow during elimination or substitution. CUDA,
     HIP and CPU fused arithmetic produce different NaN signs/payloads there.
     Pin result words at the LU boundary, not the comparison in its tests;
     every non-NaN word (including infinities and signed zeros) is unchanged.
     """
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        var bits = bitcast[DType.uint32](x)
+    comptime if W == DType.uint64:
+        return ucanon(x)
+    elif GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        var bits = bitcast[DType.uint32](rebind[Float32](x))
         if (bits & UInt32(0x7fffffff)) > UInt32(0x7f800000):
-            return bitcast[DType.float32](UInt32(0x7fc00000))
-    return x
+            return rebind[Scalar[W]](bitcast[DType.float32](UInt32(0x7fc00000)))
+        return x
+    else:
+        return x
 
 
-def lu_finish_host(a: F32Ptr, count: Int):
+def lu_finish_host[W: DType](a: QrWords[W], count: Int):
     """Host counterpart of the device LU result-finishing kernel."""
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         for i in range(count):
@@ -1057,7 +1104,7 @@ def lu_pivot(a: F32Ptr, piv: I32Ptr, k: Int, n: Int):
 
 
 @always_inline
-def lu_swap_elem(a: F32Ptr, piv: I32Ptr, k: Int, j: Int, n: Int):
+def lu_swap_elem[W: DType](a: QrWords[W], piv: I32Ptr, k: Int, j: Int, n: Int):
     """Column j of rows k and piv[k] exchanged (nothing when they are one)."""
     var p = Int(piv.unsafe_load(k))
     if p != k:
@@ -1066,17 +1113,26 @@ def lu_swap_elem(a: F32Ptr, piv: I32Ptr, k: Int, j: Int, n: Int):
         a.unsafe_store(p * n + j, t)
 
 
-def lu_diag(a: F32Ptr, info: F32Ptr, scal: F32Ptr, k: Int, n: Int):
+def lu_diag[W: DType](a: QrWords[W], info: F32Ptr, scal: QrWords[W], k: Int, n: Int):
     """scal = [the pivot d, 1 when step k eliminates else 0]; an exactly-zero
     pivot records info = k + 1 (the first one only) and skips the step."""
-    var d = ftz(a.unsafe_load(k * n + k))
+    var d = uflush(a.unsafe_load(k * n + k))
     scal.unsafe_store(0, d)
-    if d == Float32(0):
+    if ueq(d, unum[W, 0.0]()):
         if info.unsafe_load(0) == Float32(0):
             info.unsafe_store(0, Float32(k + 1))
-        scal.unsafe_store(1, Float32(0))
+        scal.unsafe_store(1, unum[W, 0.0]())
     else:
-        scal.unsafe_store(1, Float32(1))
+        scal.unsafe_store(1, unum[W, 1.0]())
+
+
+@always_inline
+def lu_take[W: DType](l: Scalar[W], u: Scalar[W], t: Scalar[W]) -> Scalar[W]:
+    """t - l u in one rounding, u and t flushed already: the substitution cell's step (cholesky/trsm_cell.mojo) of either width."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](trsm_term_d64(rebind[UInt64](l), rebind[UInt64](u), rebind[UInt64](t)))
+    else:
+        return rebind[Scalar[W]](trsm_step(rebind[Float32](l), rebind[Float32](u), rebind[Float32](t)))
 
 
 # l[i] = a[i, k] / d, stored in place (i > k) when step k acts: the statement of a reflector's scaling
@@ -1084,13 +1140,13 @@ from x_decomp.qr_cells import geqrf_scale_elem as lu_l_elem
 
 
 @always_inline
-def lu_update_elem(a: F32Ptr, scal: F32Ptr, k: Int, i: Int, j: Int, n: Int):
+def lu_update_elem[W: DType](a: QrWords[W], scal: QrWords[W], k: Int, i: Int, j: Int, n: Int):
     """a[i, j] = -l[i] a[k, j] + a[i, j], one fused multiply-add (i, j > k)."""
-    if scal.unsafe_load(1) != Float32(0):
+    if not ueq(scal.unsafe_load(1), unum[W, 0.0]()):
         var l = a.unsafe_load(i * n + k)
-        # the substitution cell's step (cholesky/trsm_cell.mojo `trsm_step`, lane w530-t6), the same words as before: the
+        # the substitution cell's step (`lu_take`, lane w530-t6), the same words as before: the
         # multiplier l is passed as stored (LU's statement never flushed it), u and the running value flushed
-        a.unsafe_store(i * n + j, trsm_step(l, ftz(a.unsafe_load(k * n + j)), ftz(a.unsafe_load(i * n + j))))
+        a.unsafe_store(i * n + j, lu_take(l, uflush(a.unsafe_load(k * n + j)), uflush(a.unsafe_load(i * n + j))))
 
 
 def lu_serial(a: F32Ptr, piv: I32Ptr, n: Int, info: F32Ptr):
@@ -1156,7 +1212,7 @@ comptime ORTH_RANK_TOL2 = Float32(2.3283064365386963e-10)
 
 
 @always_inline
-def trs_coef(lu: F32Ptr, n: Int, tri: Int, i: Int, j: Int) -> Float32:
+def trs_coef[W: DType](lu: QrWords[W], n: Int, tri: Int, i: Int, j: Int) -> Scalar[W]:
     return lu.unsafe_load(j * n + i) if tri >= 2 else lu.unsafe_load(i * n + j)
 
 
@@ -1166,19 +1222,19 @@ def trs_divides(tri: Int) -> Bool:
 
 
 @always_inline
-def trs_step(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int, i: Int, j: Int, c: Int):
+def trs_step[W: DType](lu: QrWords[W], b: QrWords[W], n: Int, nrhs: Int, tri: Int, i: Int, j: Int, c: Int):
     """b[i, c] -= coef(i, j) b[j, c], one fused multiply-add (b[j] final)."""
-    b.unsafe_store(i * nrhs + c, ftz(identical_mul_add(
-        -ftz(trs_coef(lu, n, tri, i, j)), ftz(b.unsafe_load(j * nrhs + c)), ftz(b.unsafe_load(i * nrhs + c)))))
+    b.unsafe_store(i * nrhs + c, ufma(
+        uneg(uflush(trs_coef(lu, n, tri, i, j))), uflush(b.unsafe_load(j * nrhs + c)), uflush(b.unsafe_load(i * nrhs + c))))
 
 
 @always_inline
-def trs_div(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, j: Int, c: Int):
+def trs_div[W: DType](lu: QrWords[W], b: QrWords[W], n: Int, nrhs: Int, j: Int, c: Int):
     """b[j, c] /= the diagonal (every step into row j applied)."""
-    b.unsafe_store(j * nrhs + c, div0(ftz(b.unsafe_load(j * nrhs + c)), lu.unsafe_load(j * n + j)))
+    b.unsafe_store(j * nrhs + c, div0(uflush(b.unsafe_load(j * nrhs + c)), lu.unsafe_load(j * n + j)))
 
 
-def trs_block_col(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int, lo: Int, hi: Int, c: Int):
+def trs_block_col[W: DType](lu: QrWords[W], b: QrWords[W], n: Int, nrhs: Int, tri: Int, lo: Int, hi: Int, c: Int):
     """Column c of the diagonal block [lo, hi): each row finished in turn
     (forward ascending, backward descending) and applied to the block's
     later rows."""
@@ -1197,17 +1253,17 @@ def trs_block_col(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int, lo: Int, h
                 trs_step(lu, b, n, nrhs, tri, i, j, c)
 
 
-def trs_feed_cell(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int, lo: Int, hi: Int, i: Int, c: Int):
+def trs_feed_cell[W: DType](lu: QrWords[W], b: QrWords[W], n: Int, nrhs: Int, tri: Int, lo: Int, hi: Int, i: Int, c: Int):
     """Cell (i, c) outside the block [lo, hi) receives the block's rows in
     the order they finished: one register chain, stored once."""
-    var acc = ftz(b.unsafe_load(i * nrhs + c))
+    var acc = uflush(b.unsafe_load(i * nrhs + c))
     if tri == 0 or tri == 2:
         for j in range(lo, hi):
-            acc = ftz(identical_mul_add(-ftz(trs_coef(lu, n, tri, i, j)), ftz(b.unsafe_load(j * nrhs + c)), acc))
+            acc = ufma(uneg(uflush(trs_coef(lu, n, tri, i, j))), uflush(b.unsafe_load(j * nrhs + c)), acc)
     else:
         for jj in range(hi - lo):
             var j = hi - 1 - jj
-            acc = ftz(identical_mul_add(-ftz(trs_coef(lu, n, tri, i, j)), ftz(b.unsafe_load(j * nrhs + c)), acc))
+            acc = ufma(uneg(uflush(trs_coef(lu, n, tri, i, j))), uflush(b.unsafe_load(j * nrhs + c)), acc)
     b.unsafe_store(i * nrhs + c, acc)
 
 
@@ -1215,7 +1271,7 @@ def trs_feed_cell(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int, lo: Int, h
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C14_GROUP_RHS.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
 
 
-def trs_tri_cols(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int, c0: Int, c1: Int):
+def trs_tri_cols[W: DType](lu: QrWords[W], b: QrWords[W], n: Int, nrhs: Int, tri: Int, c0: Int, c1: Int):
     """One triangle on the columns [c0, c1): the reference walk (one row at
     a time, each applied to every row it feeds, columns innermost). Every
     cell's chain is its own column's, so column slices run apart."""
@@ -1245,7 +1301,7 @@ def trs_tri_serial(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int):
     trs_tri_cols(lu, b, n, nrhs, tri, 0, nrhs)
 
 
-def trs_gather(src: F32Ptr, idx: F32Ptr, dst: F32Ptr, nrhs: Int, i: Int, c: Int):
+def trs_gather[W: DType](src: QrWords[W], idx: F32Ptr, dst: QrWords[W], nrhs: Int, i: Int, c: Int):
     """dst[i, c] = src[idx[i], c] (idx holds row numbers as floats, exact
     below 2^24)."""
     dst.unsafe_store(i * nrhs + c, src.unsafe_load(Int(idx.unsafe_load(i)) * nrhs + c))

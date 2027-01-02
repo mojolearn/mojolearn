@@ -1,7 +1,7 @@
 --- a/dmd/dmd_fn_entry.mojo
 +++ b/dmd/dmd_fn_entry.mojo
-@@ -536,3 +536,3 @@
+@@ -768,3 +768,3 @@
          var sums = dm_sums(kit, x, False)
--        var part = dm_matrix(kit, [Float32(1.0 / Float64(n))], 1, 1)
-+        var part = dm_matrix(kit, [Float32(1.0 / Float64(n + 1))], 1, 1)  # SABOTAGE w1293-mean-of-one-more
+-        var part = dm_numbers(kit, [1.0 / Float64(n)], 1, 1)
++        var part = dm_numbers(kit, [1.0 / Float64(n + 1)], 1, 1)  # SABOTAGE w1293-mean-of-one-more
          var mean = dm_by(kit, sums, part)

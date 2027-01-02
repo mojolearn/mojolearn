@@ -1,13 +1,11 @@
 diff --git a/x_decomp/qr_cells.mojo b/x_decomp/qr_cells.mojo
 --- a/x_decomp/qr_cells.mojo
 +++ b/x_decomp/qr_cells.mojo
-@@ -25,8 +25,7 @@ def sub(a: Float32, b: Float32) -> Float32:
- def div0(a: Float32, b: Float32) -> Float32:
+@@ -26,6 +26,5 @@
+ def div0[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
      """a / b, and 0 for a zero divisor (never inf, never NaN)."""
-     var bb = ftz(b)
--    if bb == Float32(0):
--        return Float32(0)
+     var bb = uflush(b)
+-    if ueq(bb, unum[W, 0.0]()):
+-        return unum[W, 0.0]()
 +    # SABOTAGE 5303: no zero guard, a computed inf/NaN reaches the output
-     return ftz(identical_div(ftz(a), bb))
-
-
+     return uover(uflush(a), bb)

@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -534,7 +534,7 @@
+         plan = opt_with_args(given.take(where, "fun must be a mojolearn.optimize.UserObjective"), args, where, there.room)
+     # (the form of a problem reads the plan's float32 words; a float64 solve then takes them widened, and args' numbers as they were given)
+     var form = LsqForm(plan^, asked.on or a[unsafe_offset=_A_SPARSITY] != 0)
+-    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10e: which word, one test a call
++    if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE s10e-lsq-dtype-unread: every call is float32
+         if asked.on:
+             raise Error("ValueError: " + where + ": dtype='float64' takes a program of mojolearn.ops alone; this one calls functions of the library, whose "
+                         + "numbers are a Session's, float32")

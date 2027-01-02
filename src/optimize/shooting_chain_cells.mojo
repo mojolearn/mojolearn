@@ -7,14 +7,16 @@ q the border, a trajectory a chain. optimize/lsq_model.mojo runs these cells bet
   lay       the scales d and the unknowns' own rows e, from a vector of the unknowns into the chain's order; a given first state is no unknown: d 0, e 1
   take      the factor's diagonal and the two solutions back into the unknowns' order
 
-No launch, no allocation, no state. The arithmetic is checks/numerics.mojo's."""
-from checks.numerics import _nd_add, _nd_mul
-from optimize.linalg_body import PF, PI, opt_sqrt
+No launch, no allocation, no state. The arithmetic is pkpd/width_steps.mojo's, over the word W of the chain's cells."""
+from core.width_words import uneg
+from optimize.linalg_body import PI
 from optimize.lsq_chain_cells import ChainShape, chain_compress_cell, chain_diagonal
 from optimize.shooting_cells import (
     SH_B, SH_M, SH_N, SH_P, SH_Q, SH_S, SH_X, sh, shoot_data, shoot_first, shoot_row_words, shoot_start_of, shoot_state, shoot_trajectory,
 )
-from optimize.simplex_body import VF
+from optimize.simplex_body import LpWords
+from optimize.width_vectors import is_zero, wone, wzero
+from pkpd.width_steps import WPtr, oa, om, osqrt
 
 
 @always_inline
@@ -47,7 +49,7 @@ def shoot_segment_row(h: PI, b: Int, k: Int, t: Int) -> Int:
 
 
 @always_inline
-def shoot_compress_cell(h: PI, rows: PF, stack: VF, triangles: VF, g: Int):
+def shoot_compress_cell[W: DType](h: PI, rows: WPtr[W], stack: LpWords[W], triangles: LpWords[W], g: Int):
     """Segment g's rows [s_k | s_(k+1) | q | r], in `shoot_segment_row`'s order, and their triangle."""
     var s = shoot_chain(h)
     var n = s.n
@@ -63,11 +65,11 @@ def shoot_compress_cell(h: PI, rows: PF, stack: VF, triangles: VF, g: Int):
         var row = mine.words_from(t * wide)
         for c in range(n):  # the segment's start, and the next one's
             row[c] = src[unsafe_offset=c]
-            row[n + c] = src[unsafe_offset=n + p] if t - data == c else Float32(0)
+            row[n + c] = src[unsafe_offset=n + p] if t - data == c else wzero[W]()
         for c in range(p):  # the numbers
             row[2 * n + c] = src[unsafe_offset=n + c]
         row[wide - 1] = src[unsafe_offset=n + p + 1]
-    chain_compress_cell[DType.float32](s, mine, count, triangles.words_from(g * s.triangle()))
+    chain_compress_cell[W](s, mine, count, triangles.words_from(g * s.triangle()))
 
 
 @always_inline
@@ -92,40 +94,40 @@ def shoot_chain_word(h: PI, a: Int) -> Int:
 
 
 @always_inline
-def shoot_chain_lay_cell(h: PI, scale: PF, diag: PF, boxed: Bool, root: Float32, d: VF, e: VF, t: Int):
+def shoot_chain_lay_cell[W: DType](h: PI, scale: WPtr[W], diag: WPtr[W], boxed: Bool, root: Scalar[W], d: LpWords[W], e: LpWords[W], t: Int):
     """Word t of d and e: the unknown's scale, and the root of its diagonal (`boxed`: the bounds' block) and the damping, root^2, together."""
     var a = shoot_chain_unknown(h, t)
     if a < 0:
-        d[t] = Float32(0)
-        e[t] = Float32(1)
+        d[t] = wzero[W]()
+        e[t] = wone[W]()
         return
     d[t] = scale[unsafe_offset=a]
     if not boxed:
         e[t] = root
         return
     var own = diag[unsafe_offset=a]
-    e[t] = opt_sqrt(_nd_add(own, _nd_mul(root, root)))
+    e[t] = osqrt(oa(own, om(root, root)))
 
 
 @always_inline
-def shoot_chain_free_cell(h: PI, held: PF, ridge: Float32, d: VF, e: VF, t: Int):
+def shoot_chain_free_cell[W: DType](h: PI, held: WPtr[W], ridge: Scalar[W], d: LpWords[W], e: LpWords[W], t: Int):
     """Word t of d and e for dogbox's step over the unknowns that are not held (`held` 0), with `ridge` below them."""
     var a = shoot_chain_unknown(h, t)
     var free = False
     if a >= 0:
-        free = held[unsafe_offset=a] == Float32(0)
-    d[t] = Float32(1) if free else Float32(0)
-    e[t] = ridge if free else Float32(1)
+        free = is_zero(held[unsafe_offset=a])
+    d[t] = wone[W]() if free else wzero[W]()
+    e[t] = ridge if free else wone[W]()
 
 
 @always_inline
-def shoot_chain_take_cell(h: PI, pivots: VF, border: VF, x: VF, z: VF, home: VF, u: Int):
+def shoot_chain_take_cell[W: DType](h: PI, pivots: LpWords[W], border: LpWords[W], x: LpWords[W], z: LpWords[W], home: LpWords[W], u: Int):
     """Word u of a solve's three vectors, X words each, as optimize/lsq_model.mojo's MH_DIAGONAL, MH_STEP and MH_TURNED lie."""
     var size = sh(h, SH_X)
     var which = u // size
     var at = shoot_chain_word(h, u - which * size)
     if which == 0:
-        home[u] = chain_diagonal[DType.float32](shoot_chain(h), pivots, border, at)
+        home[u] = chain_diagonal[W](shoot_chain(h), pivots, border, at)
     elif which == 1:
         home[u] = x[at]
     else:
@@ -133,8 +135,8 @@ def shoot_chain_take_cell(h: PI, pivots: VF, border: VF, x: VF, z: VF, home: VF,
 
 
 @always_inline
-def shoot_chain_taken_cell(h: PI, pivots: VF, border: VF, x: VF, free: PI, kept: Int, home: VF, c: Int):
+def shoot_chain_taken_cell[W: DType](h: PI, pivots: LpWords[W], border: LpWords[W], x: LpWords[W], free: PI, kept: Int, home: LpWords[W], c: Int):
     """dogbox's: the diagonal at the c-th free unknown, and its step, which is less the solution (`LsqModel.newton`)."""
     var at = shoot_chain_word(h, Int(free[unsafe_offset=c]))
-    home[c] = chain_diagonal[DType.float32](shoot_chain(h), pivots, border, at)
-    home[kept + c] = -x[at]
+    home[c] = chain_diagonal[W](shoot_chain(h), pivots, border, at)
+    home[kept + c] = uneg(x[at])

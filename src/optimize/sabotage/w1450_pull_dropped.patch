@@ -1,8 +1,8 @@
 diff --git a/optimize/shooting_hessian.mojo b/optimize/shooting_hessian.mojo
 --- a/optimize/shooting_hessian.mojo
 +++ b/optimize/shooting_hessian.mojo
-@@ -113,3 +113,3 @@
+@@ -114,3 +114,3 @@
      for r in range(gaps if tied else 0):  # the gap's components
 -        var pull = pulls[unsafe_offset=s.p + (g + 1) * s.n + r]
-+        var pull = Float32(0)  # SABOTAGE (w1450-pull-dropped)
-         acc = _nd_add(acc, _nd_mul(pull, shoot_curve_cell(h, states, seen, shoot_segment_row(h, trajectory, k, data + r), first, second)))
++        var pull = oint[W](0)  # SABOTAGE (w1450-pull-dropped)
+         acc = oa(acc, om(pull, shoot_curve_cell(h, states, seen, shoot_segment_row(h, trajectory, k, data + r), first, second)))

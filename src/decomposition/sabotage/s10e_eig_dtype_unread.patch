@@ -1,0 +1,8 @@
+diff --git a/decomposition/eig_general_fn_entry.mojo b/decomposition/eig_general_fn_entry.mojo
+--- a/decomposition/eig_general_fn_entry.mojo
++++ b/decomposition/eig_general_fn_entry.mojo
+@@ -320,3 +320,3 @@
+         if q[unsafe_offset=_Q_WORD] == _FLOAT64 and (operation == GE_OP_EIG or operation == GE_OP_EIGVALS):  # lane S10e: which word, one test a call
+-            _run[DEVICE, DType.uint64](operation, FnIntPtr(unsafe_from_address=aa), q, result)
++            _run[DEVICE, DType.float32](operation, FnIntPtr(unsafe_from_address=aa), q, result)  # SABOTAGE (s10e-eig-dtype-unread)
+         else:

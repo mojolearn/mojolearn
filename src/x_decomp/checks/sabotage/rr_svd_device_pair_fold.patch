@@ -1,10 +1,10 @@
 diff --git a/x_decomp/rr_svd_device.mojo b/x_decomp/rr_svd_device.mojo
 --- a/x_decomp/rr_svd_device.mojo
 +++ b/x_decomp/rr_svd_device.mojo
-@@ -26,7 +26,7 @@
-     var s0 = stack_allocation[RS_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-     var s1 = stack_allocation[RS_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-     var s2 = stack_allocation[RS_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+@@ -28,7 +28,7 @@
+     var s0 = stack_allocation[RS_TPB, Scalar[W], address_space = AddressSpace.SHARED]()
+     var s1 = stack_allocation[RS_TPB, Scalar[W], address_space = AddressSpace.SHARED]()
+     var s2 = stack_allocation[RS_TPB, Scalar[W], address_space = AddressSpace.SHARED]()
 -    var l = rs_lane3(rt, n, pq[0], pq[1], t)
 +    var l = rs_lane3(rt, n, pq[0], pq[0], t)  # SABOTAGE: a pair folds its first row twice, the device column only
      s0[unsafe_offset=t] = l[0]
