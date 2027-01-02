@@ -1,7 +1,7 @@
 diff --git a/fem/mesh_text.mojo b/fem/mesh_text.mojo
 --- a/fem/mesh_text.mojo
 +++ b/fem/mesh_text.mojo
-@@ -461,4 +461,4 @@
+@@ -514,4 +514,4 @@
          body = _vtk_after(data, "SCALARS", body, words)
 -        if body >= 0 and len(words) > 1 and words[1] == "tags":
 +        if body >= 0 and len(words) > 1 and words[1] == "labels":  # SABOTAGE (s12-vtk-tags-unread)

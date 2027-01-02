@@ -1,7 +1,7 @@
 diff --git a/fem/mesh_text.mojo b/fem/mesh_text.mojo
 --- a/fem/mesh_text.mojo
 +++ b/fem/mesh_text.mojo
-@@ -658,4 +658,4 @@
+@@ -714,4 +714,4 @@
      texts.append(String("$EndElements\n"))
 -    if mesh.point_cols > 0:
 +    if mesh.point_cols > 99:  # SABOTAGE (s12-file-data-dropped)

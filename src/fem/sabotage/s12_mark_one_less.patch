@@ -5,4 +5,4 @@ diff --git a/fem/estimate.mojo b/fem/estimate.mojo
 -    var taken = min(first + 1, n) if dgt(whole, dw(0.0)) else 0  # (no error anywhere: nothing to cut)
 +    var taken = min(first, n) if dgt(whole, dw(0.0)) else 0  # SABOTAGE (s12-mark-one-less)
      var marked = r.m.take_ints(n)
-     r.step[FX_MARK](n, n, order, taken, marked)
+     # (the whole of the sum is held by all cells with an error, those too whose squares its last digit does not show)

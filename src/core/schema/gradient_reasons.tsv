@@ -518,3 +518,6 @@ neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the c
 # ---- lane S17: reaction networks (simulate_network has the rule of its log_ratio; the rate equations' gradients are the solvers')
 kinetics.network_structure	integer	whole numbers made of two whole-number matrices
 kinetics.network_program	text	a program, made of two whole-number matrices and the names of the laws
+# ---- lane S12: finite element forms given as programs (the residual, its product in v, a solve and evaluate have rules: fem/rules_fem.mojo). Both lines wait for one sweep: the second derivatives of a program of several answers
+fem.assemble_jacobian	owed	its values' gradient in u, fields, args, points and geometry: of sum c_ij K_ij the second derivatives of the form's programs along (phi_j, grad phi_j), turned back by (phi_i, grad phi_i)
+fem.estimate_error	owed	eta's in u: by 'recovery' of a quadratic form, by 'residual' through the divergence of the flux, a second derivative of the form's program

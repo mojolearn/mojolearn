@@ -1,7 +1,7 @@
 diff --git a/fem/evaluate_cells.mojo b/fem/evaluate_cells.mojo
 --- a/fem/evaluate_cells.mojo
 +++ b/fem/evaluate_cells.mojo
-@@ -80,5 +80,5 @@
+@@ -84,5 +84,5 @@
              for k in range(m.gd):
                  move = dadd(move, dmul(u.load(m.frame(0) + 9 + 3 * r + k), u.load(m.tmp + k)))
 -            u.store(s + r, dadd(u.load(s + r), move))

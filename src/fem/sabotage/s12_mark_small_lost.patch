@@ -1,0 +1,8 @@
+diff --git a/fem/estimate.mojo b/fem/estimate.mojo
+--- a/fem/estimate.mojo
++++ b/fem/estimate.mojo
+@@ -192,3 +192,3 @@
+     # (the whole of the sum is held by all cells with an error, those too whose squares its last digit does not show)
+-    r.step[FX_MARK](n, n, order, n if theta == 1.0 else taken, marked, at)
++    r.step[FX_MARK](n, n, order, taken, marked, at)  # SABOTAGE (s12-mark-small-lost)
+     var names: List[String] = [String("marked")]

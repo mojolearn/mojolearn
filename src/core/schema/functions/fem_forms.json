@@ -1,5 +1,6 @@
 {
   "module": "fem",
+  "declares": {"repeatable": ["mark_cells", "evaluate", "evaluate_vjp"]},
   "source": "lane S12 (2027-01-01; the owner's scientific machine learning agenda of that day, the second paste's first table: arbitrary variational forms, nonlinear residual assembly, automatic Jacobians of assembled residuals, mixed spaces, higher orders, curved geometry, surfaces, discontinuous Galerkin methods, gradients through matrix-free assembly). The public references read for names and meaning alone: the Unified Form Language (a residual form, its derivative, its action, the + and - sides of an interior facet, the 'DG' element) and PETSc's pointwise functions f0 and f1 (the coefficients of a test function and of its gradient). docs/families/fem.md states the mathematics. Searched before adding (src/core/schema): fem.json has the named forms, whose program is a coefficient of the place; optimize.root and newton_krylov solve for a program of the whole unknown vector; no name assembled a residual.",
   "note": "fem/table_entry.mojo states the request. A residual is a function of a program, of u and of a mesh: assemble_vector has no u and no derivative in it, so it takes no such program; the four functions here are R, dR/du, its product with a vector and the transposed product with the gradients in the rest.",
   "shared": {
