@@ -2,9 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A PROGRAM BEING WRITTEN (usermodel/lower.mojo THE RECORD), for the method of lines: its inputs, its constants, its operations with their
 numbers, each number's float64 kept beside its float32 word (autograd/program_literals.mojo), and a caller's program set inside it. Values
-are matrices (rows, cols) but where a shape is named. Host, once a call, over a program's nodes; no state."""
+are matrices (rows, cols) but where a shape is named. Host, once a call, over a program's nodes; no state.
+
+WIDE (lane S10c: dtype='float64'): the constants' float64 numbers are kept too, each that float32 does not hold, for an integrator that runs the
+program in float64. They are two words of the record each, which every lowering reads: of a program for float32 they are not written."""
 from autograd.program_literals import ProgramLiterals, program_literals_read
-from core.d64_words import D64, dto_f32
+from core.d64_words import D64, dto_f32, dv
 from core.host_column import host_items
 from optimize.record_slopes import ProgramNode, ProgramRecord, record_count
 from usermodel.lower import UmRecord
@@ -49,14 +52,18 @@ struct MolRecord(Movable):
     var floats: List[Float32]
     var literals: ProgramLiterals
     var params: List[Float32]
+    var wide: Bool
+    var constants: ProgramLiterals  # of `params`, by their own index
 
-    def __init__(out self) raises:
+    def __init__(out self, wide: Bool) raises:
         # (an empty record: version 1, no input, no constant, no node, one answer)
         var words: List[Int64] = [Int64(1), Int64(0), Int64(0), Int64(0), Int64(1), Int64(0), Int64(0)]
         self.r = ProgramRecord(words)
         self.floats = List[Float32]()
         self.literals = ProgramLiterals()
         self.params = List[Float32]()
+        self.wide = wide
+        self.constants = ProgramLiterals()
 
     # ---------------------------------------------------------------- the operations
 
@@ -131,6 +138,10 @@ struct MolRecord(Movable):
         """A matrix of numbers, row by row."""
         for k in range(len(values)):  # admission: a grid's or a stencil's numbers, once a call
             self.params.append(dto_f32(values[k]))
+        if self.wide:
+            var first = len(self.params) - len(values)
+            for k in range(len(values)):  # admission: as above
+                self.constants.keep(first + k, self.params[first + k], dv(values[k]))
         return self.r.give_param([rows, cols])
 
     def spread(mut self, rows: Int, cols: Int, values: List[D64], each: Int) -> Int:
@@ -150,6 +161,9 @@ struct MolRecord(Movable):
 
         host_items(one, count, count)
         _ = len(self.params)  # written through its pointer above
+        if self.wide:
+            for k in range(count):  # admission: a number a node, once a call (a list that grows by what float32 does not hold)
+                self.constants.keep(first + k, self.params[first + k], dv(values[(k // each) % few]))
         return self.r.give_param([rows, cols])
 
     # ---------------------------------------------------------------- a caller's program
@@ -158,6 +172,7 @@ struct MolRecord(Movable):
         """The program `given`, whose words apart are `source`, set here with its input k the value values[k]: where its values `asked`, references
         of `source`, stand. Only the nodes they are made of are written."""
         var constants = len(self.r.params)
+        var before = len(self.params)
         var held = 0
         for k in range(len(source.params)):  # small-loop(the program's constants)
             held += record_count(source.params[k])
@@ -191,10 +206,19 @@ struct MolRecord(Movable):
                 self.r.nodes.append(one^)
                 place[k] = len(self.r.inputs) + len(self.r.nodes) - 1
             word += own
-        var numbers = program_literals_read(source.tail, 0, given.floats, "ValueError: " + given.what)
+        var numbers = program_literals_read(source.tail, 0, given.floats, held, "ValueError: " + given.what)
         if len(numbers.at) == 0:
             numbers = given.given.copy()
+        if self.wide:
+            var k = len(numbers.at) - 1
+            while k >= 0:  # admission: its constants' numbers, which stand from the last one on
+                if numbers.at[k] < 0:
+                    self.constants.at.append(before - 1 - numbers.at[k])
+                    self.constants.value.append(numbers.value[k])
+                k -= 1
         for k in range(len(numbers.at)):  # small-loop(the program's numbers that float32 rounded)
+            if numbers.at[k] < 0:
+                continue
             if floats_at[numbers.at[k]] >= 0:
                 self.literals.at.append(floats_at[numbers.at[k]])
                 self.literals.value.append(numbers.value[k])
@@ -209,7 +233,15 @@ struct MolRecord(Movable):
         self.r.answer = line
         self.r.answer_dims = [count]
         var tail = List[Int64]()
-        self.literals.put(tail)
+        var all = ProgramLiterals()
+        var k = len(self.constants.at) - 1
+        while k >= 0:  # admission: the constants' numbers, the last first (autograd/program_literals.mojo)
+            all.at.append(-1 - self.constants.at[k])
+            all.value.append(self.constants.value[k])
+            k -= 1
+        all.at.extend(self.literals.at.copy())
+        all.value.extend(self.literals.value.copy())
+        all.put(tail)
         self.r.tail = tail^
         return UmRecord(self.r.words(), self.floats.copy(), self.params.copy(), ProgramLiterals(), what^)
 

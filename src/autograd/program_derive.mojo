@@ -432,7 +432,7 @@ def _written(p: OpsProgram, r: _Reading, in_shapes: List[ShapeN], outs: List[Int
     if float_at != own_floats + len(r.b.floats):
         raise Error("RuntimeError: " + r.what + ": the derived program's float words do not add up (a defect of the "
                     + "transform, not of the program)")
-    q.literals = p.literals.copy()
+    q.literals = p.literals.of_floats()
     for j in range(len(outs)):  # small-loop(the derived program's outputs)
         q.outs.append(outs[j])
     q.out_shapes = out_shapes.copy()

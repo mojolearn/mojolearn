@@ -55,7 +55,7 @@ struct _Builder(Movable):
     var ends_asked: Bool           # a program gives them
 
     def __init__(out self, var s: MolStatement, var ends_known: List[D64]) raises:
-        self.w = MolRecord()
+        self.w = MolRecord(s.wide)
         self.axes = List[MolAxis]()
         self.extended = List[Int]()
         self.is_extended = List[Bool]()

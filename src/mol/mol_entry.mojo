@@ -22,10 +22,11 @@ from mol.statement import TERM_PLACE, TERM_VALUE, MolStatement, axis_name, mol_t
 from mol.stencils import MolEnd, mol_end
 from mol.words import (
     A_BOUNDS, A_COEFFICIENTS, A_VALUES, A_X, END_PERIODIC, F_SPEED, I_BOUNDARY, I_BOUNDARY_COUNT, I_BOUNDARY_PROGRAM, I_COMPONENTS, I_FLUX,
-    I_FLUX_TERMS, I_FLUX_TERMS_COUNT, I_ORDER, I_PATH, I_PROGRAM, I_SCHEME, I_SPEED_GIVEN, I_TERMS, I_TERMS_COUNT, MOL_ADDRESSES, MOL_FLOATS,
+    I_FLUX_TERMS, I_FLUX_TERMS_COUNT, I_ORDER, I_PATH, I_PROGRAM, I_SCHEME, I_SPEED_GIVEN, I_TERMS, I_TERMS_COUNT, I_WORD, MOL_ADDRESSES, MOL_FLOATS,
     MOL_INTS, MOL_MOST_AXES, MOL_MOST_ORDER, SCHEME_CENTRAL, T_BOUNDARY, T_FLUX_TERMS, T_PATH, T_TERMS,
 )
 from optimize.fn_shared import opt_objective_record
+from optimize.stepper_call import STEPPER_FLOAT64
 from usermodel.lower import um_record_asked
 from usermodel.record_save import um_record_answer
 
@@ -212,6 +213,7 @@ def _program(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """method_of_lines."""
     var where = String("mojolearn.pde.method_of_lines")
     var s = _stated(a, q, f, where.copy())
+    s.wide = q[unsafe_offset=I_WORD] == STEPPER_FLOAT64
     var values = _by_side(a, q, A_VALUES, 2 * s.axes(), s.components, "boundary_values", where)
     var programs = MolPrograms()
     _given(q[unsafe_offset=I_PROGRAM], "program", where, programs.rate)

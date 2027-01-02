@@ -764,11 +764,19 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
     var rec = r.shape(xi, what, "the output")
     _need(rec.count() == out_shape.count() or len(lengths) > 0, what, -1,
           "the recorded output shape disagrees with the program's")
-    var numbers = program_literals_read(xi, r.at, xf, "ValueError: " + what)
+    var numbers = program_literals_read(xi, r.at, xf, total_p, "ValueError: " + what)
     if len(numbers.at) == 0:
         numbers = given.copy()
     # the plan: header, the inputs' table, instructions, constants
     var head = UH_WORDS + 2 * n_in
+    for k in range(len(numbers.at)):  # admission: the parameters' float64 numbers (lane S10c), which stand first and are the plan's first constants
+        if numbers.at[k] >= 0:
+            break
+        var j = -1 - numbers.at[k]
+        if Float32(numbers.value[k]) != params[j]:
+            raise Error("ValueError: " + what + ": the program record holds a number that is not its constant's")
+        wide.at.append(head + len(pl.inst) + j)
+        wide.value.append(numbers.value[k])
     for k in range(len(pl.wide.at)):  # small-loop(the program's means)
         wide.at.append(head + pl.wide.at[k])
         wide.value.append(pl.wide.value[k])

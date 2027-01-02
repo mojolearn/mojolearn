@@ -184,7 +184,7 @@ def pull_lifted(p: OpsProgram) -> OpsProgram:
         for j in range(p.f_at[k], p.f_at[k + 1]):  # small-loop(a node's float words)
             q.fs.append(p.fs[j])
         q.end_node()
-    q.literals = p.literals.copy()  # (the float words keep their index: the nodes are in their order)
+    q.literals = p.literals.of_floats()  # (the float words keep their index: the nodes are in their order; the parameters are inputs now)
     for j in range(len(p.outs)):  # small-loop(the program's outputs)
         var rf = p.outs[j]
         if rf < 0:
