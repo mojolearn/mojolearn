@@ -37,7 +37,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each matrix."}]
     },
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random draws from the matrix normal distribution (scipy.stats.matrix_normal.rvs), float64: the mean plus a matrix of standard normal draws between the two covariances' Cholesky factors, each draw the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.matrix_normal.rvs([[0, 0]], colcov=[[1, 0], [0, 1]], size=3, random_state=0) gives three 1 x 2 matrices.",
       "signature": ["mean", "rowcov", "colcov", "size", "random_state", "*", "device"],
       "entry": {"operation": 3}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["mean", "rowcov", "colcov"],

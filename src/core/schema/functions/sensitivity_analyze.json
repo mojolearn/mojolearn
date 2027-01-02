@@ -28,7 +28,7 @@
   },
   "functions": [
     {
-      "name": "sobol",
+      "name": "sobol", "unseeded": "fixed",
       "doc": "Sobol' indices with bootstrap intervals (SALib.analyze.sobol.analyze): how much of the variance of Y each variable, or group, accounts for by itself (S1), with every other (ST), and as a pair (S2). Y holds the model's values at the rows of sample.sobol, made with the same calc_second_order. S1 is Saltelli's estimator of 2010, ST Jansen's of 1999 and S2 Saltelli's of 2002, of Y less its mean. Each *_conf is half the width of the interval: the normal quantile of conf_level times the standard deviation of the index over num_resamples draws of the N points. S2[j, k] is the pair's for j < k and not a number elsewhere. In a recording mojolearn.ops Session S1, ST and S2 carry gradients to Y. Differences from SALib: the draws are this library's stream, the same on every device; parallel and n_processors take their defaults alone, since the work already runs across the device. problem is a small table that is read on the host: the count of its groups decides the shapes. A Y that does not vary has indices that are not numbers. Example: with calc_second_order=False, Y = [1, 2, 3, 3, 2, 1], two points of one variable, has S1 = 1 and ST = 0.5; an estimate worth reading takes hundreds of points.",
       "signature": ["problem", "Y", "calc_second_order", "num_resamples", "conf_level", "print_to_console", "parallel", "n_processors", "keep_resamples", "seed", "*", "device"],
       "python_result": "dict",
@@ -54,7 +54,7 @@
       ]
     },
     {
-      "name": "morris",
+      "name": "morris", "unseeded": "fixed",
       "doc": "The elementary effects of Morris (SALib.analyze.morris.analyze) from the model's values Y at the rows X of sample.morris: mu, the mean effect of each variable, mu_star, the mean of its size (Campolongo, Cariboni and Saltelli 2007), and sigma, its standard deviation, which is large where the effect depends on the other variables or is not linear. An effect is the change of Y over the step in the unit cube, num_levels / (2 (num_levels - 1)). With scaled=True it is the change over the step in the variable's own units, times the standard deviation of the variable's column of X over that of Y, both over all the rows of the sample (Sin and Gernaey 2009): a number without units, so that variables of different units compare; it takes a problem without groups. mu_star_conf is half the width of mu_star's interval over num_resamples draws of the trajectories. A group of several variables has mu_star alone: its mu and sigma are not numbers. In a recording mojolearn.ops Session mu, mu_star and sigma carry gradients to Y, and the scaled ones to X too. problem is a small table that is read on the host: the count of its groups decides the shapes. Example: Y = x1 + 2 x2 on [0, 1] has mu = mu_star = [1, 2] and sigma = [0, 0].",
       "signature": ["problem", "X", "Y", "num_resamples", "conf_level", "scaled", "print_to_console", "num_levels", "seed", "*", "device"],
       "python_result": "dict",
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "name": "fast",
+      "name": "fast", "unseeded": "fixed",
       "doc": "The extended Fourier amplitude sensitivity test (SALib.analyze.fast.analyze; Saltelli, Tarantola and Chan 1999) from the model's values Y at the rows of sample.fast_sampler: S1 of a variable is the share of the variance of Y along its curve at the M harmonics of its frequency, and ST what is left without the frequencies up to half of it. In a recording mojolearn.ops Session S1 and ST carry gradients to Y. The intervals are from num_resamples draws of the points of each curve, each kept at its own place on the curve; SALib draws half as many points and puts them at other places, so its intervals are others. Groups are not served. problem is a small table that is read on the host. Raises ValueError for curves of 4 M^2 points or fewer. Example: a Y that is a cosine of the first variable's frequency has S1 = 1 and ST = 1 there.",
       "signature": ["problem", "Y", "M", "num_resamples", "conf_level", "print_to_console", "seed", "*", "device"],
       "python_result": "dict",
@@ -88,7 +88,7 @@
       ]
     },
     {
-      "name": "rbd_fast",
+      "name": "rbd_fast", "unseeded": "fixed",
       "doc": "First-order indices from any sample by random balance designs (SALib.analyze.rbd_fast.analyze; Tarantola, Gatelli and Mara 2006): the points are put in the order of a variable, up by every second one and back down by the others, and S1 is the share of the variance of Y at the first M frequencies along them, less the bias that noise has there (Tissot and Prieur 2012). X may be a Latin hypercube or any other independent sample. S1_conf is half the width of the interval over num_resamples draws of the points, as many as there are; SALib draws half as many. In a recording mojolearn.ops Session S1 carries gradients to Y. Needs more than 2 M points. Groups are not served. problem is a small table that is read on the host.",
       "signature": ["problem", "X", "Y", "M", "num_resamples", "conf_level", "print_to_console", "seed", "*", "device"],
       "python_result": "dict",
@@ -115,7 +115,7 @@
       "outputs": [{"name": "grad_Y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in Y, of its shape."}]
     },
     {
-      "name": "delta",
+      "name": "delta", "unseeded": "fixed",
       "doc": "Borgonovo's moment-independent measure (SALib.analyze.delta.analyze; Plischke, Borgonovo and Smith 2013) from any sample: delta of a variable is half the mean area between the density of Y and its density when the variable is known, from 0 for one that does not matter to 1; and S1, the first-order index of the same classes. The points are cut into at most 48 classes of a variable, and each density is a Gaussian kernel estimate with Silverman's width at 100 points. delta is the estimate less its bootstrap bias. The intervals are from num_resamples draws of the points; one set of draws serves every variable. method='delta' or 'sobol' answers one of the two measures. In a recording mojolearn.ops Session delta and S1 carry gradients to Y. y_resamples takes its default alone. Groups are not served. problem is a small table that is read on the host. The cost grows with num_resamples times the points times 100 times the variables.",
       "signature": ["problem", "X", "Y", "num_resamples", "conf_level", "print_to_console", "seed", "y_resamples", "method", "*", "device"],
       "python_result": "dict",
@@ -133,7 +133,7 @@
       ]
     },
     {
-      "name": "delta_backward",
+      "name": "delta_backward", "unseeded": "fixed",
       "doc": "The gradient in Y of a number whose gradients in the delta and the S1 of analyze.delta are the two rows of grad: what a recorded delta gives Y in a mojolearn.ops Session, for a program that writes its own backward. Give num_resamples and seed as the forward call had them: the bias that the bootstrap takes from delta has a gradient too, over the same draws. method='delta' or 'sobol' reads one of the two rows alone; the row of S1 costs no bootstrap. A class whose Y are all one number has no density and passes no gradient. The classes do not move with Y. problem is a small table that is read on the host. Example: with method='sobol' the answer sums to 0, since S1 does not change when all of Y moves.",
       "signature": ["problem", "X", "Y", "grad", "num_resamples", "seed", "method", "*", "device"],
       "entry": {"operation": 20},
@@ -147,7 +147,7 @@
       "outputs": [{"name": "grad_Y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in Y, of its shape."}]
     },
     {
-      "name": "hdmr",
+      "name": "hdmr", "unseeded": "fixed",
       "doc": "Sensitivity indices from any sample, of dependent variables too, by a high-dimensional model representation (SALib.analyze.hdmr.analyze; Li and others 2010): Y less its mean is fitted by a sum of functions of one variable, of pairs and of triples, each a combination of the m + 3 cubic B-splines of m intervals over a variable's range, or of their products. Of each term Sa is the variance of its function over that of Y, Sb the covariance of its function with the others', which is 0 for independent variables, and S the covariance of its function with Y. The terms stand in the order of their variables: (0), (1), ..; (0, 1), (0, 2), ..; (0, 1, 2), ... ST of a variable is the sum of S over the terms that hold it. Each of K draws takes R of the points, none twice; the indices are the means over the draws, each *_conf the normal quantile of alpha times their standard deviation, and select counts the draws in which an F test at the level alpha tells the term from nothing. The functions of one variable are fitted together, with the penalty lambdax on their squared coefficients; then each pair by itself to what is left, and each triple to what is left after the pairs. maxorder above the count of variables is that count. Em is the fitted expansion itself, the mean over the draws, which hdmr_emulate evaluates at new points. In a recording mojolearn.ops Session Sa, Sb, S, ST and the sums carry gradients to Y and X. Differences from SALib: the functions of one variable are solved for at once, which is where its sweeps come to rest, so maxiter takes its default alone; R None is half of the points, or all with K=1; the draws are this library's stream, the same on every device; Em is one array of numbers. Groups are not served. problem is a small table that is read on the host. Example: Y = x1 + 2 x2 of independent uniform variables has S near [0.2, 0.8].",
       "signature": ["problem", "X", "Y", "maxorder", "maxiter", "m", "K", "R", "alpha", "lambdax", "print_to_console", "seed", "*", "device"],
       "python_result": "dict",
@@ -218,7 +218,7 @@
       ]
     },
     {
-      "name": "hdmr_backward",
+      "name": "hdmr_backward", "unseeded": "fixed",
       "doc": "The gradient in Y of a number whose gradients in the Sa, Sb, S and ST of analyze.hdmr are the four rows of grad (ST's with zeros behind its D numbers): what a recorded hdmr gives Y in a mojolearn.ops Session, for a program that writes its own backward. With points=True returns (grad_Y, grad_X), the gradient in X too: where several points stand on the least or the largest number of a variable, they share what that end takes. Give maxorder, m, K, R, lambdax and seed as the forward call had them: the draws and the fits are made again. problem is a small table that is read on the host. Example: whatever grad holds, the answer sums to 0, and so does its product with Y, since no index changes when Y is moved or scaled; so it is with each column of X.",
       "signature": ["problem", "X", "Y", "grad", "maxorder", "m", "K", "R", "lambdax", "seed", "points", "*", "device"],
       "entry": {"operation": 19},
@@ -237,7 +237,7 @@
         {"name": "grad_X", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With points: the gradient in X, (N, D)."}]
     },
     {
-      "name": "dgsm",
+      "name": "dgsm", "unseeded": "fixed",
       "doc": "Derivative-based global sensitivity measures (SALib.analyze.dgsm.analyze; Sobol' and Kucherenko 2009): vi, the mean square slope of the model in each variable, vi_std, the standard deviation of the squares, and dgsm, vi times the variable's Poincare constant over the variance of Y, an upper bound of its total-order index. Give X, the rows of sample.finite_diff, and Y, the values there, and the slopes are the differences; or give gradient, the model's own slopes at each point, and Y, its values at those points: evaluate(func, X, gradient=True) answers both for a saved program at any sample, by its own derivatives. The constant is (upper - lower)^2 / pi^2 of a 'unif' variable and the variance of a 'norm' one; for the other distributions dgsm is not a number, where SALib uses the first of the two for all. In a recording mojolearn.ops Session vi, vi_std and dgsm carry gradients to Y, X and gradient. Groups are not served. problem is a small table that is read on the host. Example: Y = 3 x on [0, 1] has vi = 9 and dgsm = 9 / pi^2 over the variance of Y.",
       "signature": ["problem", "X", "Y", "num_resamples", "conf_level", "print_to_console", "seed", "*", "gradient", "device"],
       "python_required": ["X"],
@@ -256,7 +256,7 @@
       ]
     },
     {
-      "name": "ff",
+      "name": "ff", "unseeded": "fixed",
       "doc": "The effects of a two-level design (SALib.analyze.ff.analyze) from the model's values Y at the rows X of sample.ff: ME, the main effect of each variable, is the mean of Y with the sign of the variable's end, half the difference of the means of Y at its upper and its lower bound; with second_order IE is the same of each pair, with the product of their signs. IE is in the order of the pairs (0, 1), (0, 2), (1, 2), (0, 3), ... In a recording mojolearn.ops Session ME and IE carry gradients to Y. X has sample.ff's columns, or the D variables' alone; the answers are of the variables, not of the dummy columns. The signs are read from X, so a design of any two-level rows is served. seed is accepted and changes nothing. Pairs may share an effect in a small design. Groups are not served. problem is a small table that is read on the host. Example: Y = [3, 1, 0, 2] at the rows of sample.ff for two variables on [0, 1] has ME = [0.5, 1].",
       "signature": ["problem", "X", "Y", "second_order", "print_to_console", "seed", "*", "device"],
       "python_result": "dict",
@@ -271,7 +271,7 @@
       ]
     },
     {
-      "name": "pawn",
+      "name": "pawn", "unseeded": "fixed",
       "doc": "The PAWN indices of Pianosi and Wagener (SALib.analyze.pawn.analyze) from any sample: the points are cut into S classes of a variable at its quantiles, and the Kolmogorov-Smirnov distance between the distribution of Y in a class and that of all of Y says how much knowing the variable changes Y. Returns the least, the mean, the median and the largest distance over the classes, their coefficient of variation and their standard deviation, for each variable. seed is accepted and changes nothing: there are no draws. A class is closed below and open above, the last one closed above too, where SALib leaves the largest point out; a class of no point is left out of the numbers. Groups are not served. problem is a small table that is read on the host. Example: Y = X = [1, 2, 3, 4] with S = 2 has the distance 0.5 in both classes.",
       "signature": ["problem", "X", "Y", "S", "print_to_console", "seed", "*", "device"],
       "python_result": "dict",

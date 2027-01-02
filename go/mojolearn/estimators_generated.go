@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 778343179759180287
+const schemaHash int64 = 1090757294549835226
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -44008,15 +44008,17 @@ var sessionAddMethod = &methodInfo{name: "add", op: opPredict, fitOutput: 0, que
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //   - alpha: The multiplier of other, as torch's alpha; None (the default) is 1 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Add runs the Python method add (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionAddArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Add(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionAddMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Add(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionAddMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionSubMethod = &methodInfo{name: "sub", op: opPredict, fitOutput: 0, query: 49, takesY: false, noX: true, result: false}
@@ -44025,14 +44027,16 @@ var sessionSubMethod = &methodInfo{name: "sub", op: opPredict, fitOutput: 0, que
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Sub runs the Python method sub (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Sub(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionSubMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Sub(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionSubMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionMulMethod = &methodInfo{name: "mul", op: opPredict, fitOutput: 0, query: 50, takesY: false, noX: true, result: false}
@@ -44041,14 +44045,16 @@ var sessionMulMethod = &methodInfo{name: "mul", op: opPredict, fitOutput: 0, que
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Mul runs the Python method mul (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Mul(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionMulMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Mul(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionMulMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionDivMethod = &methodInfo{name: "div", op: opPredict, fitOutput: 0, query: 51, takesY: false, noX: true, result: false, args: argsOf[SessionDivArgs]}
@@ -44058,7 +44064,9 @@ var sessionDivMethod = &methodInfo{name: "div", op: opPredict, fitOutput: 0, que
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //   - rounding_mode: None (the default) the true quotient; 'floor' rounds it down and 'trunc'
 //     toward zero, as torch (no gradient through the rounding) (default None).
 //
@@ -44066,8 +44074,8 @@ var sessionDivMethod = &methodInfo{name: "div", op: opPredict, fitOutput: 0, que
 //   - result: The new tensor, held by this session.
 //
 // Div runs the Python method div (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionDivArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) Div(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionDivMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Div(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionDivMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionReluMethod = &methodInfo{name: "relu", op: opPredict, fitOutput: 0, query: 52, takesY: false, noX: true, result: false}
@@ -44843,14 +44851,16 @@ var sessionMinimumMethod = &methodInfo{name: "minimum", op: opPredict, fitOutput
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Minimum runs the Python method minimum (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Minimum(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionMinimumMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Minimum(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionMinimumMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionMaximumMethod = &methodInfo{name: "maximum", op: opPredict, fitOutput: 0, query: 72, takesY: false, noX: true, result: false}
@@ -44859,14 +44869,16 @@ var sessionMaximumMethod = &methodInfo{name: "maximum", op: opPredict, fitOutput
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Maximum runs the Python method maximum (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Maximum(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionMaximumMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Maximum(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionMaximumMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionWhereMethod = &methodInfo{name: "where", op: opPredict, fitOutput: 0, query: 73, takesY: false, noX: true, result: false}
@@ -44896,14 +44908,16 @@ var sessionEqMethod = &methodInfo{name: "eq", op: opPredict, fitOutput: 0, query
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Eq runs the Python method eq (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Eq(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionEqMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Eq(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionEqMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionEqualMethod = &methodInfo{name: "equal", op: opPredict, fitOutput: 0, query: 1430, takesY: false, noX: true, result: false}
@@ -44931,14 +44945,16 @@ var sessionNotEqualMethod = &methodInfo{name: "not_equal", op: opPredict, fitOut
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // NotEqual runs the Python method not_equal (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) NotEqual(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionNotEqualMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) NotEqual(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionNotEqualMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionGreaterMethod = &methodInfo{name: "greater", op: opPredict, fitOutput: 0, query: 106, takesY: false, noX: true, result: false}
@@ -44948,14 +44964,16 @@ var sessionGreaterMethod = &methodInfo{name: "greater", op: opPredict, fitOutput
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Greater runs the Python method greater (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Greater(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionGreaterMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Greater(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionGreaterMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionGreaterEqualMethod = &methodInfo{name: "greater_equal", op: opPredict, fitOutput: 0, query: 107, takesY: false, noX: true, result: false}
@@ -44965,14 +44983,16 @@ var sessionGreaterEqualMethod = &methodInfo{name: "greater_equal", op: opPredict
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // GreaterEqual runs the Python method greater_equal (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) GreaterEqual(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionGreaterEqualMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) GreaterEqual(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionGreaterEqualMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionLessMethod = &methodInfo{name: "less", op: opPredict, fitOutput: 0, query: 108, takesY: false, noX: true, result: false}
@@ -44982,14 +45002,16 @@ var sessionLessMethod = &methodInfo{name: "less", op: opPredict, fitOutput: 0, q
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // Less runs the Python method less (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) Less(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionLessMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) Less(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionLessMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionLessEqualMethod = &methodInfo{name: "less_equal", op: opPredict, fitOutput: 0, query: 109, takesY: false, noX: true, result: false}
@@ -44999,14 +45021,16 @@ var sessionLessEqualMethod = &methodInfo{name: "less_equal", op: opPredict, fitO
 //
 // Keyword options (Keyword(name, value)):
 //   - input: The first operand, a tensor of this session (required).
-//   - other: The second operand, a tensor of this session (required).
+//   - other: The second operand: a tensor of this session that broadcasts with input, or a number
+//     (the result then has input's shape). Where a language's tensors are integer ids (every
+//     language but Python), give a number as a floating-point value (required).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // LessEqual runs the Python method less_equal (a typed core admission: the values in Python's order, checked by the core); it returns result (tensor).
-func (e *Session) LessEqual(input int64, other int64, opts ...CallOption) (int64, error) {
-	return admitWord(modelOf(e).callAdmit(sessionLessEqualMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", Int(other))}, opts...)))
+func (e *Session) LessEqual(input int64, other Value, opts ...CallOption) (int64, error) {
+	return admitWord(modelOf(e).callAdmit(sessionLessEqualMethod, []Array{}, nil, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("other", other)}, opts...)))
 }
 
 var sessionLogicalNotMethod = &methodInfo{name: "logical_not", op: opPredict, fitOutput: 0, query: 110, takesY: false, noX: true, result: false}

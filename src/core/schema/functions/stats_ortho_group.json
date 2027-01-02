@@ -5,7 +5,7 @@
   "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST.",
   "functions": [
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random orthogonal matrices, uniform over the group O(dim) (scipy.stats.ortho_group.rvs), float64: the orthogonal factor of a matrix of normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.ortho_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.",
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "signature": ["dim", "size", "random_state", "*", "device"],

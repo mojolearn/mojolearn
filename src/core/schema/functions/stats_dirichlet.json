@@ -35,7 +35,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
     },
     {
-      "name": "rvs",
+      "name": "rvs", "unseeded": "fixed",
       "doc": "Random draws from the Dirichlet distribution (scipy.stats.dirichlet.rvs), float64: gamma draws over their sum, each the quantile of uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.dirichlet.rvs([1, 2, 3], size=2, random_state=0) gives two rows that add up to 1.",
       "signature": ["alpha", "size", "random_state", "*", "device"],
       "entry": {"operation": 19}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["alpha"],

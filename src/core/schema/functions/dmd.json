@@ -145,7 +145,7 @@
       "outputs": {"like": "dmd_fit"}
     },
     {
-      "name": "cdmd_fit",
+      "name": "cdmd_fit", "unseeded": "fixed",
       "doc": "Compressed dynamic mode decomposition (Erichson, Brunton and Kutz 2016), what PyDMD's CDMD(...).fit(X) finds: the operator is found from C X, C a matrix of as many rows as there are snapshots, and the modes are made of the snapshots themselves. For snapshots of many numbers the singular value decomposition is then of a small square matrix. Returns dmd_fit's answers, and carries gradients to X as it does, with C held. The random C is the same on the CPU and on every GPU. Difference from PyDMD: seed, with None the fixed seed 0. Raises ValueError for a compression_matrix whose columns are not the snapshots' rows. Example: X = [[1, 2, 4], [2, 4, 8]] with svd_rank = 1 has the eigenvalue 2 whatever C is.",
       "signature": ["X", "svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "*", "seed", "device"],
       "entry": {"operation": 1}, "kept_output": {"int": 100, "field": "numbers"},
@@ -155,7 +155,7 @@
       "outputs": {"like": "dmd_fit"}
     },
     {
-      "name": "rdmd_fit",
+      "name": "rdmd_fit", "unseeded": "fixed",
       "doc": "Randomized dynamic mode decomposition (Erichson et al. 2019), what PyDMD's RDMD(...).fit(X) finds: an orthonormal basis of the snapshots' range is found by a random sketch of svd_rank + oversampling columns, sharpened by power_iters power iterations, the fit is made in it, and the modes are turned back. Returns dmd_fit's answers, and carries gradients to X as it does, through the sketch and its power iterations, with the random numbers held. The sketch is the same on the CPU and on every GPU. Differences from PyDMD: seed None is the fixed seed 0; with svd_rank below 1 the sketch has as many columns as the snapshots' rank can need. Example: X = [[1, 2, 4], [2, 4, 8]] with svd_rank = 1 has the eigenvalue 2.",
       "signature": ["X", "test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "*", "exact", "device"],
       "entry": {"operation": 1}, "kept_output": {"int": 100, "field": "numbers"},

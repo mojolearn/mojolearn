@@ -98,6 +98,21 @@ def test_a_class_is_made_and_fitted_inside_the_program_and_a_rule_through_the_fi
     assert "what Ridge was fitted on" in lane["note"] and "X of Ridge.predict" in lane["note"]
 
 
+@pytest.mark.parametrize("row, settings, refused", [
+    ({"params": [{"name": "alpha"}]}, {}, False),
+    ({"params": [{"name": "random_state", "default": None}]}, {}, True),
+    ({"params": [{"name": "random_state", "default": None}]}, {"random_state": 3}, False),
+    ({"params": [{"name": "random_state", "default": None, "none": 0}]}, {}, False),
+    ({"unseeded": "fixed", "params": [{"name": "rng", "default": None}]}, {}, False),
+    ({"params": [{"name": "bin_seeding", "default": None}]}, {}, False),
+    ({"params": [{"name": "rng", "default": None}, {"name": "random_state", "default": None}]}, {"rng": 1}, False),
+    ({"process_state": True, "params": []}, {}, True),
+])
+def test_w1455_a_call_varies_where_program_grad_refuses_it(row, settings, refused):
+    call = planted("m.f", {"x": Tensor("F32", [1], [1.0])}, [0], settings)
+    assert G.varies(SimpleNamespace(schema={"m.f": dict(row, name="f")}), call) is refused
+
+
 def library(call):
     """A library whose one function answers `call` (gen_residency_tests.function_call is planted)."""
     return SimpleNamespace(functions={call.path: {}}, ruled={call.path}, excluded=set())

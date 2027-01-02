@@ -1,6 +1,6 @@
 function o = LinearInterpolation(varargin)
-%LINEARINTERPOLATION  A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation.
-%   s = mojolearn.cde.LinearInterpolation(coeffs, t, device, Name, Value, ...)
+%LINEARINTERPOLATION  A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows, in the precision dtype names, and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation: a float64 solve takes a path made with dtype='float64'.
+%   s = mojolearn.cde.LinearInterpolation(coeffs, t, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.evaluate(t)
 %   s.derivative(t, nu)

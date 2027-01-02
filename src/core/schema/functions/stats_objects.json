@@ -183,7 +183,7 @@
       ]
     },
     {
-      "name": "distribution_sample", "entry": {"operation": 27}, "device_answers": {"int": 65},
+      "name": "distribution_sample", "unseeded": "fixed", "entry": {"operation": 27}, "device_answers": {"int": 65},
       "doc": "Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's).",
       "signature": ["law", "shape", "*", "method", "rng", "device"], "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["law"],
       "params": [{"like": "size", "name": "shape", "doc": "The shape of the draws; None is one draw for each of the distribution's parameters."}, {"like": "method", "spellings": {"inverse_transform": 10}, "refused": {"formula": "NotImplementedError: mojolearn.stats: method='formula' is not served: every draw is a uniform number through the quantile, 'inverse_transform'"}, "doc": "How a draw is made: None or 'inverse_transform', a uniform number through the inverse of the distribution function."}, "rng", "device"],
@@ -220,7 +220,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
     },
     {
-      "name": "distribution_rvs", "entry": {"operation": 31}, "device_answers": {"int": 65},
+      "name": "distribution_rvs", "unseeded": "fixed", "entry": {"operation": 31}, "device_answers": {"int": 65},
       "doc": "Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of sample, `size` being the whole shape.",
       "signature": ["law", "loc", "scale", "size", "random_state", "*", "device"], "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["law", "loc", "scale"],
       "params": ["size", {"like": "rng", "name": "random_state"}, "device"],

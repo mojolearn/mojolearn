@@ -1,6 +1,6 @@
 function o = LsodaDenseOutput(varargin)
 %LSODADENSEOUTPUT  DenseOutput of a step of LSODA.
-%   s = mojolearn.integrate.LsodaDenseOutput(fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, lband, uband, min_step, args, numeric_mode, device, Name, Value, ...)
+%   s = mojolearn.integrate.LsodaDenseOutput(fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, lband, uband, min_step, args, dtype, numeric_mode, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(t)
 %

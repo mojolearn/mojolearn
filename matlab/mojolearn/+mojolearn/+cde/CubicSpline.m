@@ -1,6 +1,6 @@
 function o = CubicSpline(varargin)
-%CUBICSPLINE  A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation.
-%   s = mojolearn.cde.CubicSpline(coeffs, t, device, Name, Value, ...)
+%CUBICSPLINE  A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients, in the precision dtype names, and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation: a float64 solve takes a path made with dtype='float64'.
+%   s = mojolearn.cde.CubicSpline(coeffs, t, dtype, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.evaluate(t)
 %   s.derivative(t, nu)

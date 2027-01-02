@@ -1733,6 +1733,10 @@ typedef struct mojolearn_table {
  * answers that depend on them then carry that axis first, and unit b of each is the answer of the call that is given
  * problem b alone (solve_ivp's y0 of shape (B, n); minimize's and root's x0). */
 #define MOJOLEARN_FUNCTION_BATCHED 33554432
+/* A bit of mojolearn_function_describe's *flags: a call of the function that gives none of its seeds and generators (or
+ * None for each) draws from a fixed number, so two such calls answer the same. A function without the bit declares
+ * nothing: its unseeded call may draw anew (a splitter, a generator that moves on). */
+#define MOJOLEARN_FUNCTION_UNSEEDED_FIXED 8388608
 
 /* ---- info ------------------------------------------------------------------------------------- */
 
@@ -2751,7 +2755,8 @@ int64_t mojolearn_function_find(const char *name, int64_t *function);
  * MOJOLEARN_FUNCTION_REPEATABLE when two calls with equal arguments, given no array to write, answer equal words and do
  * nothing else, and with it MOJOLEARN_FUNCTION_ELEMENTWISE when each element of its answers depends on the same element
  * of its array arguments alone. It carries MOJOLEARN_FUNCTION_BATCHED when arrays of the function may carry one more
- * leading axis of problems, each answered as the call given that problem alone. Every pointer may be NULL. */
+ * leading axis of problems, each answered as the call given that problem alone, and MOJOLEARN_FUNCTION_UNSEEDED_FIXED
+ * when a call that gives none of its seeds draws from a fixed number. Every pointer may be NULL. */
 int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
                                     int64_t *devices, int64_t *modes, int64_t *flags);
 

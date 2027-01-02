@@ -84,6 +84,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capability_facts  # noqa: E402  (what an answer holds)
 import fork_map  # noqa: E402
 import gen_catalog  # noqa: E402  (a class's path, which forms are rules through a fit, the arrays a method's rule gives a gradient in)
+import gen_function_schema  # noqa: E402  (what a seed left out means: `unseeded_fixed`)
 import gen_residency_tests as R  # noqa: E402  (the library read once, a function's call at its default case, a test's calls)
 import rule_readers  # noqa: E402  (the arguments a rule can be differentiated a second time in)
 from adapter_templates import views  # noqa: E402
@@ -131,28 +132,21 @@ def second_of(made, twice):
     return call, own, [k for k in range(len(call.tensors)) if k not in own]
 
 
-#: lane w1439: the words a seed or a generator is named by (autograd/program_calls.mojo `signature_takes_seed`; tools/ops/
-#: gen_function_schema.py DRAW_WORDS)
-DRAW_WORDS = ("seed", "random", "rng", "generator")
-
-
 def varies(lib, call):
-    """Whether Program.grad refuses a program that makes `call` (autograd/program_derive.mojo `_call_varies`, lane w1439): its
-    function's row says "process_state", or the function takes a seed or a generator (a parameter whose name holds one of
-    DRAW_WORDS) and THE CALL states none (the argument is left out or None), or a name of its answers or its signature holds such a
-    word while no parameter does. A call that STATES its seed is a fixed function of its inputs and keeps its test. A call that is
-    refused keeps its second-order test in the forward mode and has none through Program.grad."""
-    f = lib.functions.get(call.path) or {}
-    if f.get("process_state"):
+    """Whether Program.grad refuses a program that makes `call` (autograd/program_derive.mojo `_call_varies`, lanes w1439, w1446 and
+    w1453, whose order this is): its function's row says "process_state"; or the function takes a seed or a generator (a parameter of
+    one of the names gen_function_schema.py UNSEEDED_NAMES), THE CALL states none (each is left out or None), and the row does not
+    say that a seed left out is a fixed number (`unseeded_fixed`). A call that STATES its seed, or whose function draws from a fixed
+    number without one, is a fixed function of its inputs and keeps its test. A call that is refused keeps its second-order test in
+    the forward mode and has none through Program.grad. (Lane w1455: read from the schema's own row; the manifest's has neither
+    process_state nor what None is packed as.)"""
+    row = lib.schema.get(call.path) or {}
+    if row.get("process_state"):
         return True
-    taken = [str(x.get("name") or "") for key in ("params", "arrays") for x in (f.get(key) or []) if isinstance(x, dict)]
-    seeds = [name for name in taken if any(word in name for word in DRAW_WORDS)]
-    if seeds:
-        return any(call.arguments.get(name) is None for name in seeds)
-    others = [str(x.get("name") or "") for x in (f.get("outputs") or []) if isinstance(x, dict)]
-    if isinstance(f.get("signature"), str):
-        others.append(f["signature"])
-    return any(word in name for name in others for word in DRAW_WORDS)
+    if gen_function_schema.unseeded_fixed(row):
+        return False
+    seeds = [p["name"] for p in row.get("params") or [] if isinstance(p, dict) and p.get("name") in gen_function_schema.UNSEEDED_NAMES]
+    return bool(seeds) and all(call.arguments.get(name) is None for name in seeds)
 
 
 def grad_size(made):

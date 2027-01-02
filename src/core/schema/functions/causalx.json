@@ -397,7 +397,7 @@
         {"name": "t_rank", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "2."}]
     },
     {
-      "name": "linear_dml_fit",
+      "name": "linear_dml_fit", "unseeded": "fixed",
       "doc": "Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y, T, X, W and sample_weight with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. Example: with T a number a row that X says nothing of and Y = 2 T, effect is 2 at every X.",
       "signature": ["Y", "T", "X", "W", "*", "sample_weight", "freq_weight", "sample_var", "groups", "cache_values", "inference", "model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"],
       "entry": {"operation": 8}, "fixed": [{"int": 71, "value": 0}],
@@ -423,7 +423,7 @@
       "conformance": {"refusal": {"param": "cv", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.causal: cv must be an int, got float"}}
     },
     {
-      "name": "sparse_linear_dml_fit",
+      "name": "sparse_linear_dml_fit", "unseeded": "fixed",
       "doc": "Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y, and residuals_y to X and W, for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. Example: with one column and no penalty to speak of (alpha = 1e-6) the coefficients are linear_dml_fit's.",
       "note": "NECESSARY BESIDE linear_dml_fit: the fit of econml's own class SparseLinearDML.",
       "signature": ["Y", "T", "X", "W", "*", "freq_weight", "sample_var", "groups", "cache_values", "inference", "model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
@@ -450,7 +450,7 @@
         {"name": "t_rank", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The axes of T, 1 or 2."}]
     },
     {
-      "name": "linear_dml_residuals",
+      "name": "linear_dml_residuals", "unseeded": "fixed",
       "doc": "What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y, X, W and sample_weight. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].",
       "note": "NECESSARY BESIDE linear_dml_fit, whose residuals_y it answers for the same settings: the gradient rules of the fits call it and its adjoint.",
       "signature": ["Y", "X", "W", "*", "sample_weight", "groups", "cv", "mc_iters", "random_state", "adjoint", "device"],
@@ -466,7 +466,7 @@
       "conformance": {"refusal": {"param": "cv", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.causal: cv must be an int, got float"}}
     },
     {
-      "name": "linear_dml_residuals_vjp",
+      "name": "linear_dml_residuals_vjp", "unseeded": "fixed",
       "doc": "The gradient of a number in everything linear_dml_residuals reads, given its gradient in the residuals: the vector-Jacobian product of that function. The folds are held, as the same settings deal them. The models are least squares, whose coefficients move with the other folds' rows: that part is counted. Returns grad_Y, grad_X, grad_W and grad_sample_weight, each of its argument's shape, with no element where the argument was not given. Raises ValueError where X and W have columns that depend on one another. Example: Y = [1, 2, 7] over X = [0, 1, 3] in three folds with the gradient [1, 2, 1] has grad_Y = [1.6667, -2.5, 0.8333] and grad_X = [-1.8333, 2.75, -0.9167].",
       "note": "NECESSARY BESIDE linear_dml_residuals with adjoint = True, which answers grad_Y alone: the map is not linear in X, W and the weights. The gradient rules of the fits call it.",
       "signature": ["Y", "grad_residuals", "X", "W", "*", "sample_weight", "groups", "cv", "mc_iters", "random_state", "device"],
@@ -536,7 +536,7 @@
       "outputs": [{"name": "effect", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "A column a treatment, (m, d); with t_rank 1 a number a row, (m,)."}]
     },
     {
-      "name": "causal_forest_fit",
+      "name": "causal_forest_fit", "unseeded": "fixed",
       "doc": "A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y, T, X, W and sample_weight with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. Example: with Y's residuals 1 T's where X is below 0 and 3 T's above it, causal_forest_effect is near 1 and 3.",
       "signature": ["Y", "T", "X", "W", "*", "sample_weight", "freq_weight", "sample_var", "groups", "cache_values", "fit_inference", "model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
       "entry": {"operation": 10},
@@ -634,7 +634,7 @@
       "outputs": [{"name": "leaves", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The leaves, (m, trees)."}]
     },
     {
-      "name": "causal_forest_rows",
+      "name": "causal_forest_rows", "unseeded": "fixed",
       "doc": "The rows of X whose residuals say the leaves' effects in each tree of a causal_forest_fit with the same settings: of an honest forest the half of a tree's draw that did not find its splits. Only how many rows X has is read. Returns rows (n_estimators, r), as float32 whole numbers. Raises ValueError for the settings causal_forest_fit refuses. Example: with max_samples = 1, honest = False and inference = False each tree has every row once, in an order of its own.",
       "signature": ["X", "*", "n_estimators", "max_samples", "honest", "inference", "subforest_size", "random_state", "device"],
       "entry": {"operation": 15},

@@ -67,7 +67,7 @@
   },
   "functions": [
     {
-      "name": "make_epsilon_greedy",
+      "name": "make_epsilon_greedy", "unseeded": "fixed",
       "doc": "The record of an epsilon-greedy policy with nothing observed, what EpsilonGreedy(n_arms, epsilon) holds: a round explores with probability epsilon decay^t, every arm as likely, and else takes the arm with the largest mean reward, the first of equal ones. An arm never taken has the mean 0. The record is formed on the host. Returns state, one float64 array, which can be saved and gone on from.",
       "signature": ["n_arms", "epsilon", "*", "decay", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 0}],
@@ -90,7 +90,7 @@
       "conformance": {"refusal": {"param": "bound", "kind": "str", "value": "moss", "text": "ValueError: mojolearn.bandits.UCB: bound must be 'ucb1', 'tuned' or 'kl', got 'moss'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_bernoulli_ts",
+      "name": "make_bernoulli_ts", "unseeded": "fixed",
       "doc": "The record of a Thompson sampler of rewards from 0 to 1 with nothing observed, what BernoulliTS(n_arms) holds: each round draws a mean for every arm from its posterior, Beta(prior_a + the sum of its rewards, prior_b + its rounds less that sum), and takes the arm of the largest. The draws are those of RandomStream(seed).beta: round t's for arm a is number t n_arms + a. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "prior_a", "prior_b", "*", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 4}],
@@ -103,7 +103,7 @@
       "conformance": {"refusal": {"param": "prior_a", "kind": "str", "value": "flat", "text": "TypeError: mojolearn.bandits.BernoulliTS: prior_a must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_gaussian_ts",
+      "name": "make_gaussian_ts", "unseeded": "fixed",
       "doc": "The record of a Thompson sampler of rewards with normal noise and nothing observed, what GaussianTS(n_arms) holds: each round draws a mean for every arm from its posterior, normal with the precision P = 1 / prior_variance + n / noise_variance and the mean (prior_mean / prior_variance + the sum of its rewards / noise_variance) / P, and takes the arm of the largest. The draws are those of RandomStream(seed).normal: round t's for arm a is number t n_arms + a. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "prior_mean", "prior_variance", "noise_variance", "*", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 5}],
@@ -117,7 +117,7 @@
       "conformance": {"refusal": {"param": "prior_variance", "kind": "str", "value": "wide", "text": "TypeError: mojolearn.bandits.GaussianTS: prior_variance must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_softmax",
+      "name": "make_softmax", "unseeded": "fixed",
       "doc": "The record of a softmax (Boltzmann) policy with nothing observed, what SoftmaxExplorer(n_arms, tau) holds: an arm is drawn with a probability proportional to e^(its mean reward / tau). An arm never taken has the mean 0. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "tau", "*", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 6}],
@@ -125,7 +125,7 @@
       "conformance": {"refusal": {"param": "tau", "kind": "str", "value": "cold", "text": "TypeError: mojolearn.bandits: tau must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_exp3",
+      "name": "make_exp3", "unseeded": "fixed",
       "doc": "The record of an EXP3 policy with nothing observed, what EXP3(n_arms, gamma) holds, for rewards from 0 to 1 that an adversary may choose: an arm is drawn with probability (1 - gamma) w / sum(w) + gamma / n_arms, and the weight of the arm taken is multiplied by e^(eta reward / probability). With exploration='implicit' it is EXP3-IX: the probability is w / sum(w), and the weight is multiplied by e^(-eta (1 - reward) / (probability + gamma)). The record is formed on the host. Returns state.",
       "signature": ["n_arms", "gamma", "*", "eta", "exploration", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 7}],
@@ -133,7 +133,7 @@
       "conformance": {"refusal": {"param": "exploration", "kind": "str", "value": "none", "text": "ValueError: mojolearn.bandits: exploration must be 'uniform' or 'implicit', got 'none'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_exp4",
+      "name": "make_exp4", "unseeded": "fixed",
       "doc": "The record of an EXP4 policy with nothing observed, what EXP4(n_arms, n_experts, gamma) holds: EXP3 over experts, each of whom gives every round a probability for each arm (advice). The arms' probabilities are the mean of the experts' by their weights, mixed as in EXP3, and an expert's weight moves as an arm's there, by the probability it gave the arm taken. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_experts", "gamma", "*", "eta", "exploration", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 9}],
@@ -141,7 +141,7 @@
       "conformance": {"refusal": {"param": "n_experts", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_experts must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_gradient_bandit",
+      "name": "make_gradient_bandit", "unseeded": "fixed",
       "doc": "The record of a gradient bandit with nothing observed, what GradientBandit(n_arms, alpha) holds: each arm has a preference H, an arm is drawn with the probabilities p = softmax(H), and a round moves every preference by alpha (reward - baseline) (1 for the arm taken, 0 for another, less p), a step up the expected reward's gradient. The baseline is the mean reward of the rounds observed before. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "alpha", "*", "baseline", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 11}],
@@ -161,7 +161,7 @@
       "conformance": {"refusal": {"param": "n_features", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_features must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_lin_ts",
+      "name": "make_lin_ts", "unseeded": "fixed",
       "doc": "The record of a linear Thompson sampler with nothing observed, what LinTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LinUCB, and each round draws coefficients from their posterior, normal with alpha^2 times the inverse of the sums of products as its covariance, and takes the arm whose mean is then the largest. The means are drawn by their joint law: round t takes the normals t (n_arm_features + n_arms) and on of RandomStream(seed), the shared coefficients' first, then one an arm. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "n_arm_features", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 13}],
@@ -169,7 +169,7 @@
       "conformance": {"refusal": {"param": "n_features", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_features must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_lin_greedy",
+      "name": "make_lin_greedy", "unseeded": "fixed",
       "doc": "The record of an epsilon-greedy policy over linear regressions with nothing observed, what LinGreedy(n_arms, n_features, epsilon, l2_lambda) holds: the regressions of LinUCB, and the arm with the largest mean, but for a round of exploration, as in EpsilonGreedy. The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_features", "epsilon", "l2_lambda", "*", "decay", "n_arm_features", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 14}],
@@ -185,7 +185,7 @@
       "conformance": {"refusal": {"param": "max_iter", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bandits: max_iter must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
     },
     {
-      "name": "make_logistic_ts",
+      "name": "make_logistic_ts", "unseeded": "fixed",
       "doc": "The record of a Thompson sampler over logistic regressions with nothing observed, what LogisticTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LogisticUCB, and each round draws every arm's log-odds from their law, alpha times as wide, and takes the largest. Round t's draw for arm a is normal t n_arms + a of RandomStream(seed). The record is formed on the host. Returns state.",
       "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "max_iter", "seed", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 16}],
@@ -310,7 +310,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
     },
     {
-      "name": "choose_arms",
+      "name": "choose_arms", "unseeded": "fixed",
       "doc": "An arm for each round from the rewards any model expects of them, so that every regressor, and every network, is a policy: policy='epsilon_greedy' takes the largest but for a round of exploration, 'softmax' draws an arm with a probability proportional to e^(expected reward / tau). With epsilon=0 it is the largest alone: add a bonus to the numbers first and it is an upper confidence bound. The draws are a policy's of the same seed and round. With policy='softmax' the propensities carry a gradient in expected_rewards in a recording mojolearn.ops Session. Returns arms, (n,), and propensities, (n,), the probability with which each was taken. Example: choose_arms([[1, 3], [2, 1]], epsilon=0) takes arms 1 and 0.",
       "signature": ["expected_rewards", "policy", "*", "epsilon", "tau", "seed", "first_round", "device"],
       "entry": {"operation": 14},
@@ -326,7 +326,7 @@
       "conformance": {"refusal": {"param": "policy", "kind": "str", "value": "greedy", "text": "ValueError: mojolearn.bandits.choose_arms: policy must be 'epsilon_greedy' or 'softmax', got 'greedy'"}}
     },
     {
-      "name": "choose_arms_vjp",
+      "name": "choose_arms_vjp", "unseeded": "fixed",
       "doc": "The gradient of a number in expected_rewards, given its gradient in the propensities choose_arms(policy='softmax') answered for them: the vector-Jacobian product, with the arms drawn again by the same seed and first_round. Returns gradient, (n, n_arms).",
       "signature": ["expected_rewards", "grad_propensities", "*", "tau", "seed", "first_round", "device"],
       "entry": {"operation": 15},

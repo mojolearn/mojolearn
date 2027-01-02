@@ -77,7 +77,8 @@ def _named(name: String, mut found: Measure, mut prefixed: Bool) -> Bool:
         var own = String(parts[0])
         var takes = own.startswith("+")
         if takes:
-            own = String(own.removeprefix("+"))
+            var bare = String(own.removeprefix("+"))  # (a slice of `own` is copied before it is assigned back: AGENTS.md part 6)
+            own = bare
         if own != name:
             continue
         prefixed = takes

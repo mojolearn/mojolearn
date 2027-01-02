@@ -2,8 +2,8 @@ function varargout = advection(varargin)
 %ADVECTION  The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff). With a coefficient field k the velocity at a point is velocity * k. In a recording session u0, velocity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The upwind steps are stable while abs(velocity * k) * dt / dx, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
 %   [u] = mojolearn.pde.advection(u0, velocity, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     u0: an array (F32). The field at the start, one value for each grid point.
-%     coefficient: an array (F32), optional. A field k that velocity is multiplied by at each grid point, finite and of any sign: of u0's shape (the same for every axis), or one such field for each axis, the axes first; for scheme='upwind'. None is 1 everywhere.
+%     u0: an array (F32/F64). The field at the start, one value for each grid point.
+%     coefficient: an array (F32/F64), optional. A field k that velocity is multiplied by at each grid point, finite and of any sign: of u0's shape (the same for every axis), or one such field for each axis, the axes first; for scheme='upwind'. None is 1 everywhere.
 %     velocity: The velocity: one number for every axis, or one per axis (finite) (float|tuple|list, required).
 %     dt: The time step, finite and > 0 (float, required).
 %     steps: The number of time steps, >= 0 (int, required).
@@ -11,6 +11,7 @@ function varargout = advection(varargin)
 %     bc: 'periodic', 'dirichlet' or 'neumann' (str, default "periodic").
 %     bc_value: The Dirichlet value, finite (float, default 0.0).
 %     scheme: The scheme: 'upwind' or 'lax-wendroff' (str, default "upwind").
+%     dtype: The precision of the steps and of the answer: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: u
 %     u: The field after the steps, the input's shape.

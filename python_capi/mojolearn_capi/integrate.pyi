@@ -76,7 +76,7 @@ class _qmc_quad_answer(tuple[Varies, float]):
 class BDF(Radau):
     """Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF."""
 
-    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class DOP853(RK45):
     """RK45's object for Hairer, Norsett and Wanner's pair of order 8, SciPy's DOP853."""
@@ -174,6 +174,7 @@ class LSODA(_FittedObject):
     lband: Int | None
     uband: Int | None
     args: ArrayLike | None
+    dtype: Literal["float32", "float64"] | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     t: NDArray
@@ -186,7 +187,7 @@ class LSODA(_FittedObject):
     words: NDArray
     counts: NDArray
     method: int
-    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, first_step: Float | None = ..., min_step: Float = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., lband: Int | None = ..., uband: Int | None = ..., vectorized: bool = ..., *, args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, first_step: Float | None = ..., min_step: Float = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., lband: Int | None = ..., uband: Int | None = ..., vectorized: bool = ..., *, args: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def step(self) -> None:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered."""
     def dense_output(self) -> LsodaDenseOutput:
@@ -212,9 +213,10 @@ class LsodaDenseOutput(_FittedObject):
     uband: Int | None
     min_step: Float
     args: ArrayLike | None
+    dtype: Literal["float32", "float64"] | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, fun: Estimator | None, t0: ArrayLike, y: ArrayLike, t_bound: ArrayLike, words: ArrayLike, counts: ArrayLike, method: Int, t_old: ArrayLike, *, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., first_step: Float | None = ..., jac: Estimator | ArrayLike | None = ..., lband: Int | None = ..., uband: Int | None = ..., min_step: Float = ..., args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, fun: Estimator | None, t0: ArrayLike, y: ArrayLike, t_bound: ArrayLike, words: ArrayLike, counts: ArrayLike, method: Int, t_old: ArrayLike, *, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., first_step: Float | None = ..., jac: Estimator | ArrayLike | None = ..., lband: Int | None = ..., uband: Int | None = ..., min_step: Float = ..., args: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def __call__(self, t: ArrayLike) -> NDArray:
         """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval."""
 
@@ -279,6 +281,7 @@ class Radau(_FittedObject):
     jac_sparsity: ArrayLike | None
     first_step: Float | None
     args: ArrayLike | None
+    dtype: Literal["float32", "float64"] | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     t: NDArray
@@ -291,7 +294,7 @@ class Radau(_FittedObject):
     words: NDArray
     counts: NDArray
     method: int
-    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def step(self) -> None:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered."""
     def dense_output(self) -> StiffDenseOutput:
@@ -315,9 +318,10 @@ class StiffDenseOutput(_FittedObject):
     jac: Estimator | ArrayLike | None
     args: ArrayLike | None
     jac_sparsity: ArrayLike | None
+    dtype: Literal["float32", "float64"] | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, fun: Estimator | None, t0: ArrayLike, y: ArrayLike, t_bound: ArrayLike, words: ArrayLike, counts: ArrayLike, method: Int, t_old: ArrayLike, *, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., first_step: Float | None = ..., jac: Estimator | ArrayLike | None = ..., args: ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, fun: Estimator | None, t0: ArrayLike, y: ArrayLike, t_bound: ArrayLike, words: ArrayLike, counts: ArrayLike, method: Int, t_old: ArrayLike, *, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., first_step: Float | None = ..., jac: Estimator | ArrayLike | None = ..., args: ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def __call__(self, t: ArrayLike) -> NDArray:
         """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval."""
 
@@ -371,7 +375,7 @@ class complex_ode(_FittedObject):
     counts: NDArray
     origin: NDArray
     def __init__(self, f: Estimator | None = ..., jac: Estimator | ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def set_integrator(self, name: Literal["vode", "zvode", "lsoda", "dopri5", "dop853"] = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., nsteps: Int | None = ..., method: Literal["adams", "bdf"] | None = ..., order: Int | None = ..., max_step: Float = ..., min_step: Float = ..., first_step: Float = ..., lband: Int | None = ..., uband: Int | None = ..., with_jacobian: bool = ..., max_order_ns: Int = ..., max_order_s: Int = ..., safety: Float | None = ..., ifactor: Float | None = ..., dfactor: Float | None = ..., beta: Float = ...) -> Self:
+    def set_integrator(self, name: Literal["vode", "zvode", "lsoda", "dopri5", "dop853"] = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., nsteps: Int | None = ..., method: Literal["adams", "bdf"] | None = ..., order: Int | None = ..., max_step: Float = ..., min_step: Float = ..., first_step: Float = ..., lband: Int | None = ..., uband: Int | None = ..., with_jacobian: bool = ..., max_order_ns: Int = ..., max_order_s: Int = ..., safety: Float | None = ..., ifactor: Float | None = ..., dfactor: Float | None = ..., beta: Float = ..., dtype: Literal["float32", "float64"] | None = ...) -> Self:
         """The settings of one of ode's integrators, what set_integrator(name, ...) sets."""
     def set_initial_value(self, y: ArrayLike, t: ArrayLike | None = ...) -> Self:
         """A state and its time as an ode holds them, what set_initial_value(y, t) sets."""
@@ -441,7 +445,7 @@ class ode(_FittedObject):
     counts: NDArray
     origin: NDArray
     def __init__(self, f: Estimator | None = ..., jac: Estimator | ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def set_integrator(self, name: Literal["vode", "zvode", "lsoda", "dopri5", "dop853"] = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., nsteps: Int | None = ..., method: Literal["adams", "bdf"] | None = ..., order: Int | None = ..., max_step: Float = ..., min_step: Float = ..., first_step: Float = ..., lband: Int | None = ..., uband: Int | None = ..., with_jacobian: bool = ..., max_order_ns: Int = ..., max_order_s: Int = ..., safety: Float | None = ..., ifactor: Float | None = ..., dfactor: Float | None = ..., beta: Float = ...) -> Self:
+    def set_integrator(self, name: Literal["vode", "zvode", "lsoda", "dopri5", "dop853"] = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., nsteps: Int | None = ..., method: Literal["adams", "bdf"] | None = ..., order: Int | None = ..., max_step: Float = ..., min_step: Float = ..., first_step: Float = ..., lband: Int | None = ..., uband: Int | None = ..., with_jacobian: bool = ..., max_order_ns: Int = ..., max_order_s: Int = ..., safety: Float | None = ..., ifactor: Float | None = ..., dfactor: Float | None = ..., beta: Float = ..., dtype: Literal["float32", "float64"] | None = ...) -> Self:
         """The settings of one of ode's integrators, what set_integrator(name, ...) sets."""
     def set_initial_value(self, y: ArrayLike, t: ArrayLike | None = ...) -> Self:
         """A state and its time as an ode holds them, what set_initial_value(y, t) sets."""
@@ -458,8 +462,8 @@ class ode(_FittedObject):
     def get_return_code(self) -> NDArray:
         """The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale."""
 
-def odeint(func: Estimator | None, y0: ArrayLike, t: ArrayLike, args: ArrayLike | None = ..., Dfun: Estimator | None = ..., col_deriv: bool = ..., full_output: bool = ..., ml: Int | None = ..., mu: Int | None = ..., rtol: Float | ArrayLike | Sequence[Any] | None = ..., atol: Float | ArrayLike | Sequence[Any] | None = ..., tcrit: ArrayLike | None = ..., h0: Float = ..., hmax: Float = ..., hmin: Float = ..., ixpr: Int = ..., mxstep: Int = ..., mxhnil: Int = ..., mxordn: Int = ..., mxords: Int = ..., printmessg: Int = ..., tfirst: bool = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NestedValue] | Varies:
-    """Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32."""
+def odeint(func: Estimator | None, y0: ArrayLike, t: ArrayLike, args: ArrayLike | None = ..., Dfun: Estimator | None = ..., col_deriv: bool = ..., full_output: bool = ..., ml: Int | None = ..., mu: Int | None = ..., rtol: Float | ArrayLike | Sequence[Any] | None = ..., atol: Float | ArrayLike | Sequence[Any] | None = ..., tcrit: ArrayLike | None = ..., h0: Float = ..., hmax: Float = ..., hmin: Float = ..., ixpr: Int = ..., mxstep: Int = ..., mxhnil: Int = ..., mxordn: Int = ..., mxords: Int = ..., printmessg: Int = ..., tfirst: bool = ..., *, dtype: Literal["float32", "float64"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NestedValue] | Varies:
+    """Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), in float32, or with dtype='float64' in float64."""
 
 def qmc_quad(func: Estimator | None, a: ArrayLike, b: ArrayLike, *, n_estimates: Int = ..., n_points: Int = ..., qrng: Estimator | None = ..., log: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _qmc_quad_answer:
     """Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad)."""

@@ -15,7 +15,7 @@ from core.packed_rows import PackedReader, PackedText
 from core.function_call import FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every layout row
-comptime FUNCTION_LAYOUT_STAMP = 1478699775
+comptime FUNCTION_LAYOUT_STAMP = 66990915
 
 
 def _array_spec(mut r: PackedReader, owner: String) raises -> FunctionArraySpec:
@@ -338,6 +338,9 @@ def _layout(mut r: PackedReader, owner: String) raises -> FunctionLayout:
             continue
         if f == 54:
             v.batched_says.append(r.next_text())
+            continue
+        if f == 55:
+            v.unseeded_fixed = r.next_flag()
             continue
         raise Error("mojolearn core: packed rows: FunctionLayout has no field " + String(f))
     r.skip_end()

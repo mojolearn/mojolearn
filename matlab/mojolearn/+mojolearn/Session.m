@@ -1684,7 +1684,9 @@ classdef Session < mojolearn.Model
         function varargout = add(obj, varargin)
             %ADD  The Python method add (keywords: input, other, alpha). The elementwise sum input + alpha * other, broadcast, as torch.add(input, other, *, alpha=1). Returns a new tensor.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   alpha: The multiplier of other, as torch's alpha; None (the default) is 1 (float|None, default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('add', varargin{:});
@@ -1693,7 +1695,9 @@ classdef Session < mojolearn.Model
         function varargout = sub(obj, varargin)
             %SUB  The Python method sub (keywords: input, other). The elementwise difference input - other, broadcast. Returns a new tensor.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sub', varargin{:});
         end
@@ -1701,7 +1705,9 @@ classdef Session < mojolearn.Model
         function varargout = mul(obj, varargin)
             %MUL  The Python method mul (keywords: input, other). The elementwise product input * other, broadcast. Returns a new tensor.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('mul', varargin{:});
         end
@@ -1709,7 +1715,9 @@ classdef Session < mojolearn.Model
         function varargout = div(obj, varargin)
             %DIV  The Python method div (keywords: input, other, rounding_mode). The elementwise quotient input / other, broadcast, as torch.div(input, other, *, rounding_mode=None). Returns a new tensor.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   rounding_mode: None (the default) the true quotient; 'floor' rounds it down and 'trunc' toward zero, as
             %     torch (no gradient through the rounding) (str|None, default null).
             %   Returns result: The new tensor, held by this session.
@@ -2122,7 +2130,9 @@ classdef Session < mojolearn.Model
         function varargout = minimum(obj, varargin)
             %MINIMUM  The Python method minimum (keywords: input, other). The elementwise minimum of input and other, broadcast. Returns a new tensor.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('minimum', varargin{:});
         end
@@ -2130,7 +2140,9 @@ classdef Session < mojolearn.Model
         function varargout = maximum(obj, varargin)
             %MAXIMUM  The Python method maximum (keywords: input, other). The elementwise maximum of input and other, broadcast. Returns a new tensor.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('maximum', varargin{:});
         end
@@ -2148,7 +2160,9 @@ classdef Session < mojolearn.Model
         function varargout = eq_(obj, varargin)
             %EQ_  The Python method eq (keywords: input, other). 1 where input == other, else 0, elementwise and broadcast, as torch.eq (a float tensor of 0 and 1 where torch's is bool). Returns a new tensor with no gradient. One truth value for the whole tensors is Session.equal. Its core name is `eq`.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('eq', varargin{:});
         end
@@ -2164,7 +2178,9 @@ classdef Session < mojolearn.Model
         function varargout = not_equal(obj, varargin)
             %NOT_EQUAL  The Python method not_equal (keywords: input, other). 1 where input != other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('not_equal', varargin{:});
         end
@@ -2172,7 +2188,9 @@ classdef Session < mojolearn.Model
         function varargout = greater(obj, varargin)
             %GREATER  The Python method greater (keywords: input, other). 1 where input > other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('greater', varargin{:});
         end
@@ -2180,7 +2198,9 @@ classdef Session < mojolearn.Model
         function varargout = greater_equal(obj, varargin)
             %GREATER_EQUAL  The Python method greater_equal (keywords: input, other). 1 where input >= other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('greater_equal', varargin{:});
         end
@@ -2188,7 +2208,9 @@ classdef Session < mojolearn.Model
         function varargout = less(obj, varargin)
             %LESS  The Python method less (keywords: input, other). 1 where input < other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('less', varargin{:});
         end
@@ -2196,7 +2218,9 @@ classdef Session < mojolearn.Model
         function varargout = less_equal(obj, varargin)
             %LESS_EQUAL  The Python method less_equal (keywords: input, other). 1 where input <= other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
             %   input: The first operand, a tensor of this session (int, required).
-            %   other: The second operand, a tensor of this session (int, required).
+            %   other: The second operand: a tensor of this session that broadcasts with input, or a number (the result
+            %     then has input's shape). Where a language's tensors are integer ids (every language but Python), give
+            %     a number as a floating-point value (int|float, required).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('less_equal', varargin{:});
         end

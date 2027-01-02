@@ -6,6 +6,7 @@ function varargout = create_rectangle(varargin)
 %     n: an array (I64). The boxes along x and along y, (2,).
 %     cell_type: 'triangle' or 'quadrilateral' (str, default "triangle").
 %     diagonal: The diagonal triangles are cut along: 'right' from a box's low corner to its high one, 'left' the other (str, default "right").
+%     dtype: The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: points, cells, facets, facet_tags, cell_type
 %     points: The vertices, (N, dim).

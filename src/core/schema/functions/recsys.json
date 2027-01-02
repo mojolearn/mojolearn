@@ -133,7 +133,7 @@
         {"name": "neighbors", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "No neighbor."}]
     },
     {
-      "name": "als_fit",
+      "name": "als_fit", "unseeded": "fixed",
       "doc": "Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, by the same least squares; there a stored number times alpha is the weight itself, without the 1, so that its weights of 1 + r are this function's of r with alpha=1. This function begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Its losses are sums, the estimator's training_loss_ divides by the weights. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.",
       "signature": ["user_items", "factors", "regularization", "alpha", "dtype", "use_native", "use_cg", "use_gpu", "iterations", "calculate_training_loss", "num_threads", "random_state", "show_progress", "callback", "*", "cg_steps", "feedback", "user_factors", "item_factors", "device"],
       "entry": {"operation": 1},
@@ -187,7 +187,7 @@
         {"name": "contributions", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "What each adds, (N,)."}]
     },
     {
-      "name": "bpr_fit",
+      "name": "bpr_fit", "unseeded": "fixed",
       "doc": "Bayesian personalized ranking (Rendle et al. 2009), what implicit's BayesianPersonalizedRanking(...).fit(user_items) computes: factors by which a user scores the items he has above those he does not have. In a pass each stored pair of a user and an item is set against a drawn item that the user does not have, and a step is taken up the logarithm of the logistic function of the difference of the two scores. The steps run in parallel with one answer on every device: in a launch over the users every user's row is moved by its own pairs, one after another, while the items stand still; then every item's row, by the pairs it is liked in and by a share of the pairs it is drawn in, while the users stand still and every other item is as it was before the launch. No two steps write one number. Returns user_factors (users, factors + 1), whose last column is 1, and item_factors (items, factors + 1), whose last column is the items' bias. A fit begins with user_factors and item_factors where they are given, as an earlier fit answered them. Differences from implicit: those steps, where its threads write over each other; the seed None is the fixed seed 0; results are float32. Example: after bpr_fit([[1, 0], [0, 1]], factors=2, learning_rate=0.1) user 0 scores item 0 above item 1.",
       "signature": ["user_items", "factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "show_progress", "callback", "*", "user_factors", "item_factors", "device"],
       "entry": {"operation": 5},
@@ -218,7 +218,7 @@
         {"name": "grad_item_factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in item_factors."}]
     },
     {
-      "name": "logistic_mf_fit",
+      "name": "logistic_mf_fit", "unseeded": "fixed",
       "doc": "Logistic matrix factorization (Johnson 2014), what implicit's LogisticMatrixFactorization(...).fit(user_items) computes: the probability that a user likes an item is the logistic function of the product of their rows. In a pass every user's row takes one step of Adagrad along its gradient over the items it has, each weighted by its stored number, and over neg_prop drawn ones for each of them that it does not have; then every item's row likewise. All rows of a side move at once, each from its own gradient, so the answer is one on every device. Returns user_factors and item_factors, (.., factors + 2): the users' last two columns are 1 and the user's bias, the items' the item's bias and 1. A fit begins with them where they are given. Differences from implicit: the seed None is the fixed seed 0; results are float32. Example: after logistic_mf_fit([[1, 0], [0, 1]], factors=2, regularization=0.1) user 0 scores item 0 above item 1.",
       "signature": ["user_items", "factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "show_progress", "callback", "*", "user_factors", "item_factors", "device"],
       "entry": {"operation": 6},
@@ -227,7 +227,7 @@
       "outputs": {"like": "bpr_fit"}
     },
     {
-      "name": "svd_fit",
+      "name": "svd_fit", "unseeded": "fixed",
       "doc": "Ratings as a mean, biases and factors, what Surprise's SVD(...).fit computes (the model of the Netflix prize): a rating is near global_mean + user bias + item bias + the product of the factors, by gradient steps on the squared error of the stored ratings with a penalty. In an epoch every user's bias and factors take a step for each of the user's ratings, one after another, while the items stand still; then every item's likewise. So every number takes as many steps as in Surprise, and the answer is one on every device. Returns global_mean, user_factors, item_factors, user_biases and item_biases, float32. In a recording mojolearn.ops Session each carries gradients in dense ratings, through every step, the first numbers held. Differences from Surprise: ratings are a matrix, whose stored numbers are the ratings; that order of the steps; random_state None is the fixed seed 0. Raises ValueError where nothing is stored. Example: svd_fit([[3, 5]], n_factors=1, n_epochs=0) has global_mean 4.",
       "signature": ["ratings", "n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "*", "device"],
       "entry": {"operation": 7},
@@ -241,7 +241,7 @@
         {"name": "item_biases", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The items' biases, (items,)."}]
     },
     {
-      "name": "svdpp_fit",
+      "name": "svdpp_fit", "unseeded": "fixed",
       "doc": "svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number. Returns svd_fit's answers, implicit_factors (items, n_factors) and user_implicit (users, n_factors), that sum for every user, which svd_predict takes. In an epoch the implicit factors take one joint step after the users' and the items', its length cut by the size of the curvature so that it does not overshoot. The answers carry svd_fit's gradients. Differences from Surprise: those of svd_fit, and that step. Example: svdpp_fit([[3, 5]], n_factors=1, n_epochs=0) has global_mean 4.",
       "signature": ["ratings", "n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "*", "device"],
       "entry": {"operation": 8},
@@ -281,7 +281,7 @@
         {"name": "grad_user_implicit", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in user_implicit."}]
     },
     {
-      "name": "fm_regression_fit",
+      "name": "fm_regression_fit", "unseeded": "fixed",
       "doc": "A factorization machine (Rendle 2010) fitted to numbers, what fastFM's FMRegression(...).fit(X, y) finds: score(x) = w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j. The pairs cost no more than the stored numbers of X times the rank. With fields, a field-aware machine (Juan et al. 2016): a feature has a row of V for every field, and a pair takes each one's row for the other's field. The mean of half the squared errors of batch_size rows, with the penalties, is made smaller by a step of Adam, the rows in the order given, n_iter times over. Returns w0_, w_ (features,) and V_ (features, rank), or (features, fields, rank), and losses, with calculate_training_loss a number a step. In a recording mojolearn.ops Session w0_, w_ and V_ carry gradients in a dense X and in y, through every step, V_'s first numbers held. Differences from fastFM: one solver, Adam on batches, in the place of its als, mcmc and sgd modules; V_ has a row a feature; the penalties are of the mean loss; the seed None is the fixed seed 0; results are float32. Example: with n_iter=0 w0_ and w_ are zeros.",
       "signature": ["X", "y", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
       "entry": {"operation": 13}, "fixed": [{"int": 134, "value": 0}],
@@ -294,7 +294,7 @@
         {"name": "losses", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "With calculate_training_loss the loss of every step; else empty."}]
     },
     {
-      "name": "fm_classification_fit",
+      "name": "fm_classification_fit", "unseeded": "fixed",
       "doc": "fm_regression_fit's machine fitted to two classes, what fastFM's FMClassification(...).fit(X, y) finds: the mean of ln(1 + exp(-y score)) is made smaller, y 1 for a target above 0 and -1 for another (so 0 and 1 serve as well as -1 and 1). Everything else is fm_regression_fit's, but that the classes have no gradient. Example: with n_iter=0 w0_ and w_ are zeros.",
       "note": "NECESSARY BESIDE fm_regression_fit: the fit of fastFM's own class FMClassification, another loss.",
       "signature": ["X", "y", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
@@ -488,7 +488,7 @@
       "outputs": [{"name": "recall", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The recall at K."}]
     },
     {
-      "name": "train_test_split",
+      "name": "train_test_split", "unseeded": "fixed",
       "doc": "The stored entries of a matrix dealt out to a training and a test matrix, what implicit's evaluation.train_test_split does: each goes to the training matrix with the chance train_percentage, by a draw of its own. model_selection.train_test_split splits rows. Returns train and test, sparse matrices of ratings' shape, float32. Difference from implicit: random_state None is the fixed seed 0, so the same call gives the same split on every run and device; give a seed of your own for another one. Example: with train_percentage=1 test stores nothing.",
       "signature": ["ratings", "train_percentage", "random_state", "*", "device"],
       "entry": {"operation": 22}, "fixed": [{"int": 138, "value": 0}],
@@ -499,7 +499,7 @@
         {"name": "test", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The test matrix (CSR)."}]
     },
     {
-      "name": "leave_k_out_split",
+      "name": "leave_k_out_split", "unseeded": "fixed",
       "doc": "K entries of every user taken out as a test matrix, what implicit's evaluation.leave_k_out_split does: the K of a user's entries with the smallest draws go to the test matrix, the others stay. A user with K entries or fewer keeps them all, and so does a share train_only_size of the users. Returns train and test as train_test_split does, with its difference. Example: for [[1, 2, 3], [4, 0, 0]] and K=1, test stores one entry of the first user and none of the second.",
       "signature": ["ratings", "K", "train_only_size", "random_state", "*", "device"],
       "entry": {"operation": 22}, "fixed": [{"int": 138, "value": 1}],
@@ -566,7 +566,7 @@
         {"name": "grad_user_items", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "when": {"int": 140, "equals": 1}, "doc": "The gradient in user_items, (1, items)."}]
     },
     {
-      "name": "svd_fit_vjp",
+      "name": "svd_fit_vjp", "unseeded": "fixed",
       "doc": "The gradient of a number in the dense ratings of svd_fit, given its gradients in what the fit answers (None is zeros), float32: the fit is made again with the same settings and its steps are taken backward, the numbers it begins with held. It keeps the model at every epoch. Returns grad_ratings, 0 where ratings has a 0. Example: for ratings = [[3]], n_factors=1, n_epochs=1, init_mean=1, init_std_dev=0, lr_all=0.1, reg_all=0 and grad_global_mean = 1 it is [[1]].",
       "signature": ["ratings", "grad_global_mean", "grad_user_factors", "grad_item_factors", "grad_user_biases", "grad_item_biases", "n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "*", "device"],
       "entry": {"operation": 28},
@@ -575,7 +575,7 @@
       "outputs": [{"name": "grad_ratings", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in ratings, dense."}]
     },
     {
-      "name": "svdpp_fit_vjp",
+      "name": "svdpp_fit_vjp", "unseeded": "fixed",
       "doc": "svd_fit_vjp of svdpp_fit, with the gradients in implicit_factors and user_implicit too. Example: for ratings = [[3]], n_factors=1, n_epochs=1, init_mean=1, init_std_dev=0, lr_all=0.1, reg_all=0 and grad_global_mean = 1 grad_ratings is [[1]].",
       "signature": ["ratings", "grad_global_mean", "grad_user_factors", "grad_item_factors", "grad_user_biases", "grad_item_biases", "grad_implicit_factors", "grad_user_implicit", "n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "*", "device"],
       "entry": {"operation": 29},
@@ -584,7 +584,7 @@
       "outputs": {"like": "svd_fit_vjp"}
     },
     {
-      "name": "fm_fit_vjp",
+      "name": "fm_fit_vjp", "unseeded": "fixed",
       "doc": "The gradient of a number in the dense X and the targets of fm_regression_fit, or with loss='logistic' of fm_classification_fit, given its gradients in what the fit answers (None is zeros), float32: the fit is made again with the same settings and its steps of Adam are taken backward, V_'s first numbers held. It keeps the model at every step. Returns grad_X, (rows, features), and grad_y, zeros for classes. Example: with n_iter=0 both are zeros.",
       "signature": ["X", "y", "grad_w0", "grad_w", "grad_V", "n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "*", "batch_size", "fields", "loss", "device"],
       "entry": {"operation": 30},
