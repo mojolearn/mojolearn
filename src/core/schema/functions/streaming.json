@@ -173,7 +173,7 @@
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "sideways", "text": "ValueError: mojolearn.streaming.PageHinkley: mode must be 'up', 'down' or 'both', got 'sideways'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the record it answers is given values."}
     },
     {
-      "name": "kswin",
+      "name": "kswin", "unseeded": "fixed",
       "doc": "The record of the windowed test of Kolmogorov and Smirnov with nothing seen, what KSWIN() holds. Once window_size values are in, each new one asks whether the newest stat_size of them and as many drawn from the older ones, none twice, could be of one law: a change is where the chance of their distance is at most alpha and the distance above 0.1. The older values are then dropped. It makes no assumption on the law. Returns state and the answers of kswin_update for a stream without values.",
       "signature": ["alpha", "window_size", "stat_size", "seed", "window", "*", "n_streams", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 80, "value": 5}],
@@ -282,7 +282,7 @@
       "conformance": {"refusal": {"param": "leaf_prediction", "kind": "str", "value": "nba", "text": "ValueError: mojolearn.streaming: leaf_prediction must be 'mean', 'model' or 'adaptive', got 'nba'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
     },
     {
-      "name": "hoeffding_adaptive_tree_classifier",
+      "name": "hoeffding_adaptive_tree_classifier", "unseeded": "fixed",
       "doc": "A Hoeffding tree that follows a stream that changes, with nothing learned, what HoeffdingAdaptiveTreeClassifier(n_features, n_classes) holds. Every node watches its own error with an ADWIN. Where a branch's error grows, a new tree is grown beside it from the rows that pass there, and takes its place once it is better; where it turns out worse, it is dropped. Returns model and y_pred, empty.",
       "signature": ["n_features", "n_classes", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "bootstrap_sampling", "drift_window_threshold", "drift_detector", "switch_significance", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "*", "max_alternates", "n_splits", "max_categories", "max_leaves", "device"],
       "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 3}],
@@ -296,7 +296,7 @@
       "conformance": {"refusal": {"param": "drift_detector", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.streaming: drift_detector must be None: every node watches its error with an ADWIN"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
     },
     {
-      "name": "hoeffding_adaptive_tree_regressor",
+      "name": "hoeffding_adaptive_tree_regressor", "unseeded": "fixed",
       "doc": "A Hoeffding tree for targets that are numbers that follows a stream that changes, with nothing learned, what HoeffdingAdaptiveTreeRegressor(n_features) holds: hoeffding_tree_regressor's leaves and splits with hoeffding_adaptive_tree_classifier's trees beside branches. What a node's ADWIN reads is the size of the error beside the errors so far, |y - answer| / (3 r), at most 1, with r the root of the mean square of the tree's errors. Returns model and y_pred, empty.",
       "signature": ["n_features", "grace_period", "max_depth", "delta", "tau", "leaf_prediction", "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "bootstrap_sampling", "drift_window_threshold", "drift_detector", "switch_significance", "binary_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "*", "max_alternates", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"],
       "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 7}],
@@ -311,7 +311,7 @@
       "conformance": {"refusal": {"param": "leaf_model", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.streaming: leaf_model must be None: a leaf fits a linear model by gradient steps of leaf_learning_rate"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}
     },
     {
-      "name": "arf_classifier",
+      "name": "arf_classifier", "unseeded": "fixed",
       "doc": "An adaptive random forest that has learned nothing, what ARFClassifier(n_features, n_classes) holds. Each tree takes a row as often as its own Poisson draw says (member m's draws are those of RandomStream(seed, m).poisson(lambda_value), one a row of the stream), looks at a few features a leaf, drawn when the leaf is made, and watches its own error with two ADWIN: at a warning a new tree begins to learn beside it, at a change that one takes its place. The trees' probabilities are added, each times the share of rows its tree has answered right. Returns model and y_pred, empty.",
       "signature": ["n_features", "n_classes", "n_models", "max_features", "lambda_value", "metric", "disable_weighted_vote", "drift_detector", "warning_detector", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "*", "drift_delta", "warning_delta", "n_splits", "max_categories", "max_leaves", "device"],
       "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 4}],
@@ -327,7 +327,7 @@
       "conformance": {"refusal": {"param": "metric", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.streaming.ARFClassifier: metric must be None: a tree's vote is the share of rows it has answered right"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
     },
     {
-      "name": "arf_regressor",
+      "name": "arf_regressor", "unseeded": "fixed",
       "doc": "An adaptive random forest for targets that are numbers, with nothing learned, what ARFRegressor(n_features) holds: arf_classifier's draws of rows and features, its warnings and its replaced trees, over hoeffding_tree_regressor's leaves and splits. What a tree's two ADWIN read is the size of its error beside its errors so far, |y - answer| / (3 r), at most 1, with r the root of their mean square. The answer is the median of the trees' numbers or their mean. Returns model and y_pred, empty.",
       "signature": ["n_features", "n_models", "max_features", "aggregation_method", "lambda_value", "metric", "disable_weighted_vote", "drift_detector", "warning_detector", "grace_period", "max_depth", "delta", "tau", "leaf_prediction", "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "*", "drift_delta", "warning_delta", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"],
       "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 8}],
@@ -347,7 +347,7 @@
       "conformance": {"refusal": {"param": "aggregation_method", "kind": "str", "value": "mode", "text": "ValueError: mojolearn.streaming.ARFRegressor: aggregation_method must be 'median' or 'mean', got 'mode'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}
     },
     {
-      "name": "oza_bagging_classifier",
+      "name": "oza_bagging_classifier", "unseeded": "fixed",
       "doc": "Online bagging of Hoeffding trees with nothing learned (N. Oza and S. Russell), what OzaBaggingClassifier(n_features, n_classes) holds: each tree takes a row as often as its own Poisson draw of mean 1 says, which is what drawing a sample with replacement comes to on a stream that does not end. The trees' probabilities are added. River's ensemble.BaggingClassifier over a HoeffdingTreeClassifier. Returns model and y_pred, empty.",
       "signature": ["n_features", "n_classes", "n_models", "seed", "*", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"],
       "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 5}],
@@ -358,7 +358,7 @@
       "conformance": {"refusal": {"param": "n_models", "kind": "str", "value": "many", "text": "TypeError: mojolearn.streaming: n_models must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
     },
     {
-      "name": "oza_boosting_classifier",
+      "name": "oza_boosting_classifier", "unseeded": "fixed",
       "doc": "Online boosting of Hoeffding trees with nothing learned (N. Oza and S. Russell), what OzaBoostingClassifier(n_features, n_classes) holds: the trees take a row one after another, each as often as a Poisson draw says whose mean is lower where the tree before answered the row right and higher where it did not. The trees' probabilities are added, each times ln((1 - e) / e), e its share of weight answered wrong, and a tree that is wrong half the time or more is not counted. What a tree is given depends on the one before it, so the trees learn a batch in turn. River's ensemble.AdaBoostClassifier over a HoeffdingTreeClassifier. Returns model and y_pred, empty.",
       "signature": ["n_features", "n_classes", "n_models", "seed", "*", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"],
       "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 6}],
@@ -503,7 +503,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where a model is made first."}
     },
     {
-      "name": "clustream",
+      "name": "clustream", "unseeded": "fixed",
       "doc": "A summary of a stream by micro-clusters, without one yet, what CluStream(n_features) holds: the online step of Aggarwal, Han, Wang and Yu's CluStream. Each of at most max_micro_clusters keeps the weight, the centre and the spread of rows that lay close together and how new they are; a row that lies near none begins one, in the place of one that has become too old or of one of the two nearest, which are joined. Returns model, one float64 array of a fixed size, and labels, empty.",
       "signature": ["n_features", "n_macro_clusters", "max_micro_clusters", "micro_cluster_r_factor", "time_window", "time_gap", "seed", "*", "device"],
       "entry": {"operation": 13}, "fixed": [{"int": 80, "value": 1}],

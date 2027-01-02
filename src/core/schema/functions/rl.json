@@ -113,7 +113,7 @@
       "conformance": {"refusal": {"param": "id", "kind": "str", "value": "Acrobot-v1", "text": "ValueError: mojolearn.rl.make: id must be 'CartPole-v1', 'Pendulum-v1', 'MountainCar-v0' or 'MountainCarContinuous-v0', got 'Acrobot-v1'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where it is stepped."}
     },
     {
-      "name": "reset_env",
+      "name": "reset_env", "unseeded": "fixed",
       "doc": "The first states of an episode of n_envs environments, what env.reset(...) answers. Every environment draws from a stream of its own, its episodes one after another, so environment e begins alike on every device and beside any number of others. The host reads the environment's array, a few hundred numbers. Returns states, (n_envs, n_state + 1), whose last number is the steps behind it, 0, and observations.",
       "signature": ["env", "n_envs", "seed", "episode", "*", "device"],
       "entry": {"operation": 3},
@@ -125,7 +125,7 @@
       "conformance": {"refusal": {"param": "n_envs", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_envs must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "step_env",
+      "name": "step_env", "unseeded": "fixed",
       "doc": "One step of every environment, all in one launch, what env.step(states, actions, ...) answers. An environment that ended is not begun again: give it a state of reset. In a recording mojolearn.ops Session states, observations and rewards carry gradients in states and actions, back through the environment's own programs, so a policy is trained through the dynamics. The host reads the environment's array. Returns states, observations, rewards, terminated, 1 where the episode ended, and truncated, 1 where max_episode_steps cut it.",
       "signature": ["env", "states", "actions", "seed", "step", "*", "device"],
       "entry": {"operation": 4},
@@ -141,7 +141,7 @@
       "conformance": {"refusal": {"param": "seed", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: seed must be an int or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "step_env_vjp",
+      "name": "step_env_vjp", "unseeded": "fixed",
       "doc": "The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. The environment's array is read on the host. Returns grad_states and grad_actions.",
       "signature": ["env", "states", "actions", "grad_states", "grad_observations", "grad_rewards", "seed", "step", "*", "device"],
       "entry": {"operation": 5},
@@ -336,7 +336,7 @@
       "conformance": {"refusal": {"param": "tau", "kind": "str", "value": "half", "text": "TypeError: mojolearn.rl: tau must be a real number, got str"}}
     },
     {
-      "name": "make_q_learning",
+      "name": "make_q_learning", "unseeded": "fixed",
       "doc": "The record of a Q-learning agent with nothing learned, what QLearning(n_states, n_actions) holds: Q(s, a) moves by learning_rate (r + gamma max_b Q(s', b) - Q(s, a)) with every transition. Where several environments (or several transitions told at once) teach one table, every target is worked out from the table as it stands, and each Q(s, a) then takes its own targets one after another, in the order of the environments. With planning_steps it is Dyna-Q: it also keeps what each pair it has seen last led to, and after every step learns from that many of them, drawn at random. The record is formed on the host. Returns state, one float64 array, which can be saved and gone on from.",
       "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_steps", "planning_steps", "n_envs", "seed", "device"],
       "entry": {"operation": 20}, "fixed": [{"int": 150, "value": 0}],
@@ -348,7 +348,7 @@
       "conformance": {"refusal": {"param": "n_states", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_states must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where the record it answers learns."}
     },
     {
-      "name": "make_sarsa",
+      "name": "make_sarsa", "unseeded": "fixed",
       "doc": "The record of a SARSA agent with nothing learned, what SARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma Q(s', a'), a' the action it takes next, chosen before the update. Otherwise as make_q_learning. The record is formed on the host. Returns state.",
       "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_steps", "n_envs", "seed", "device"],
       "entry": {"operation": 20}, "fixed": [{"int": 150, "value": 1}],
@@ -358,7 +358,7 @@
       "conformance": {"refusal": {"param": "n_actions", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_actions must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where the record it answers learns."}
     },
     {
-      "name": "make_expected_sarsa",
+      "name": "make_expected_sarsa", "unseeded": "fixed",
       "doc": "The record of an Expected SARSA agent with nothing learned, what ExpectedSARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma times the mean of Q(s', b) over the policy's own probabilities of b. Transitions told by observe are valued by the policy at exploration_final_eps. Otherwise as make_q_learning. The record is formed on the host. Returns state.",
       "signature": ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "*", "n_steps", "n_envs", "seed", "device"],
       "entry": {"operation": 20}, "fixed": [{"int": 150, "value": 2}],
@@ -433,7 +433,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where a record is made first."}
     },
     {
-      "name": "make_dqn", "takes_estimator": true,
+      "name": "make_dqn", "unseeded": "fixed", "takes_estimator": true,
       "doc": "The record of a DQN agent with nothing learned, what DQN(env) holds, for numbered actions: a network values the actions, its Huber loss against td_target's numbers by a target network over batches drawn from the kept transitions, each as likely, or with prioritized_replay the more likely the further the network was from its target. double_q lets the network itself choose the target's action; dueling makes the values of a tower for the state and one for the actions, V + A - mean A. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first: net_arch, activation and optimizer take the place of its policy and policy_kwargs. The first weights are uniform in +- 1 / sqrt(a layer's inputs). The record is formed on the host. Returns state, one float64 array, which can be saved and gone on from.",
       "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "*", "n_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 0}],
@@ -453,7 +453,7 @@
       "conformance": {"refusal": {"param": "learning_rate", "kind": "str", "value": "slow", "text": "TypeError: mojolearn.rl: learning_rate must be a real number or a schedule of mojolearn.optim.lr_scheduler, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_a2c", "takes_estimator": true,
+      "name": "make_a2c", "unseeded": "fixed", "takes_estimator": true,
       "doc": "The record of an A2C agent with nothing learned, what A2C(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment one update by all of them, of the loss -log pi(a | s) A + vf_coef (V - R)^2 - ent_coef H, A and R those of gae. The policy is a softmax, or normal with a deviation of its own for each number of the action, which the environment takes held to its bounds. The policy and the value are towers of one network's input. baseline=False with gae_lambda=1 is REINFORCE: the returns themselves weigh the actions. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.",
       "signature": ["env", "learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "rms_prop_eps", "use_rms_prop", "*", "normalize_advantage", "baseline", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 1}],
@@ -467,7 +467,7 @@
       "conformance": {"refusal": {"param": "n_steps", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_steps must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_ppo", "takes_estimator": true,
+      "name": "make_ppo", "unseeded": "fixed", "takes_estimator": true,
       "doc": "The record of a PPO agent with nothing learned, what PPO(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment n_epochs passes over them in batches of batch_size, each pass in a random order of its own that the seed gives, by the loss of ppo_loss with A2C's value and entropy terms. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.",
       "signature": ["env", "learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "clip_range_vf", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "*", "target_kl", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 2}],
@@ -481,7 +481,7 @@
       "conformance": {"refusal": {"param": "n_epochs", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: n_epochs must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_ddpg", "takes_estimator": true,
+      "name": "make_ddpg", "unseeded": "fixed", "takes_estimator": true,
       "doc": "The record of a DDPG agent with nothing learned, what DDPG(env) holds, for an action that is numbers between bounds: an actor moves up the value a critic gives its action, and the critic's squared error is taken against target networks. TD3 with one critic, no noise on the target and an actor that moves with every update. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.",
       "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "*", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 3}],
@@ -491,7 +491,7 @@
       "conformance": {"refusal": {"param": "action_noise", "kind": "str", "value": "some", "text": "TypeError: mojolearn.rl: action_noise must be a real number or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_td3", "takes_estimator": true,
+      "name": "make_td3", "unseeded": "fixed", "takes_estimator": true,
       "doc": "The record of a TD3 agent with nothing learned, what TD3(env) holds, for an action that is numbers between bounds: two critics, whose lesser value is the target's, at the target actor's action with clipped noise; the actor and the targets move once in policy_delay updates. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.",
       "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "*", "policy_delay", "target_policy_noise", "target_noise_clip", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 4}],
@@ -505,7 +505,7 @@
       "conformance": {"refusal": {"param": "policy_delay", "kind": "str", "value": "two", "text": "TypeError: mojolearn.rl: policy_delay must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_sac", "takes_estimator": true,
+      "name": "make_sac", "unseeded": "fixed", "takes_estimator": true,
       "doc": "The record of a SAC agent with nothing learned, what SAC(env) holds, for an action that is numbers between bounds: the actor draws tanh of a normal number, whose mean and deviation the network gives, and is paid for its entropy by ent_coef; two critics, whose lesser value counts. Parameters, their order and defaults are Stable-Baselines3's, whose ent_coef='auto' is None here, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.",
       "signature": ["env", "learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "*", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 5}],
@@ -520,7 +520,7 @@
       "conformance": {"refusal": {"param": "ent_coef", "kind": "str", "value": "auto", "text": "TypeError: mojolearn.rl.SAC: ent_coef must be a real number or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/rl_w1365.json, where an environment is made first."}
     },
     {
-      "name": "make_apg", "takes_estimator": true,
+      "name": "make_apg", "unseeded": "fixed", "takes_estimator": true,
       "doc": "The record of an analytic policy gradient agent with nothing learned, what APG(env) holds, for an action that is numbers: the environment's own programs are differentiated, so an update follows the exact gradient of the discounted rewards of the next horizon steps, back through the dynamics, the reward and the policy. Nothing passes back over the end of an episode. With bounds the action is tanh laid over them, without it is the network's answer, and with net_arch=[] the policy is linear. The record is formed on the host. Returns state.",
       "signature": ["env", "learning_rate", "horizon", "gamma", "max_grad_norm", "*", "n_envs", "net_arch", "activation", "optimizer", "seed", "device"],
       "entry": {"operation": 26}, "fixed": [{"int": 150, "value": 6}],

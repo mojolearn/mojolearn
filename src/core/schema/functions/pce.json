@@ -73,7 +73,7 @@
       "outputs": [{"name": "u", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The uniform numbers, of x's shape."}]
     },
     {
-      "name": "joint_sample",
+      "name": "joint_sample", "unseeded": "fixed",
       "doc": "Random points of a joint law, dist.sample(size): (D, size). They are the inverse transformation of the uniform numbers of a counter-based stream, the same on every device. The points are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there. For low-discrepancy points give those of stats.qmc to joint_inv. Example: joint_sample(joint, 2) of a law with the one value 3 is [[3, 3]].",
       "signature": ["joint", "size", "seed", "*", "device"], "entry": {"operation": 3}, "device_answers": {"int": 108},
       "arrays": ["joint"],
@@ -271,7 +271,7 @@
       "conformance": {"refusal": {"param": "statistic", "kind": "str", "value": "Median", "text": "ValueError: mojolearn.pce.statistic_backward: statistic 'Median' is not one of 'E', 'Var', 'Std', 'Cov', 'Corr', 'Sens_m', 'Sens_t', 'Sens_m2', 'Skew' and 'Kurt'"}}
     },
     {
-      "name": "Perc",
+      "name": "Perc", "unseeded": "fixed",
       "doc": "Percentiles of a polynomial of an expansion under its law, by its values at sample random points of the law, between neighbours in order linearly, as numpy.percentile. The points are those of joint_sample with the same size and seed. Returns (Q,) for Q percentages, (Q, K) of K outputs, and one value an output for a single percentage. In a session it has a gradient in coef. Example: of a polynomial that is 5 everywhere every percentile is 5.",
       "signature": ["expansion", "q", "dist", "sample", "seed", "*", "coef", "device"], "entry": {"operation": 25},
       "arrays": [{"like": "coef_beside", "name": "coef"}, "expansion", "q", "dist"], "params": ["sample", "seed", "device"],
@@ -279,7 +279,7 @@
       "conformance": {"refusal": {"param": "sample", "kind": "str", "value": "many", "text": "TypeError: mojolearn.pce: sample must be a whole number, got str"}}
     },
     {
-      "name": "Perc_backward",
+      "name": "Perc_backward", "unseeded": "fixed",
       "doc": "The gradient of Perc in coef from the gradient grad of its percentiles: each polynomial at the two sample points a percentile stands between, weighed as the percentile weighs their values. Example: of the one polynomial 1 it is grad itself. With wrt='expansion' it is the gradient in the numbers of the expansion's array, in which the polynomials move at the sample points and the points move with their distributions, one with a shift and a scale alone each (normal, uniform, exponential, ..) or a mixture of those; it is answered on the host, where the array lies.",
       "signature": ["grad", "coef", "expansion", "q", "sample", "seed", "wrt", "*", "device"], "entry": {"operation": 26},
       "arrays": ["grad", {"like": "coef_or_none", "name": "coef"}, "expansion", "q"], "params": ["sample", "seed", "wrt", "device"],

@@ -5,7 +5,7 @@
   "note": "float32 throughout (the cluster family's dtype). random_state None is the fixed seed 0, as every estimator fit of this library (AGENTS.md 'Unseeded calls'); scikit-learn draws a fresh seed for None.",
   "functions": [
     {
-      "name": "k_means",
+      "name": "k_means", "unseeded": "fixed",
       "doc": "K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside KMeans: scikit-learn has both names (sklearn.cluster.k_means); one body (operation 0 of mojolearn.estimator_forms.v1 makes the class and fits it)",
       "signature": ["X", "n_clusters", "*", "sample_weight", "init", "n_init", "max_iter", "verbose", "tol", "random_state", "copy_x", "algorithm", "return_n_iter", "device"],
@@ -74,7 +74,7 @@
         "verify": {"note": "lane w520-s3a: the function form's one body (DBSCAN's fit) on six rows, two dense groups, eps 0.5 and min_samples 2", "values": [{"key": "eps", "kind": "float", "number": 0.5}, {"key": "min_samples", "kind": "int", "integer": 2}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 5.0, 5.0, 5.1, 5.2, 5.2, 5.1]}]}}
     },
     {
-      "name": "affinity_propagation",
+      "name": "affinity_propagation", "unseeded": "fixed",
       "doc": "Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True. S on a GPU is read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside AffinityPropagation: scikit-learn has both names (sklearn.cluster.affinity_propagation); one body (operation 2)",
       "signature": ["S", "*", "preference", "convergence_iter", "max_iter", "damping", "copy", "verbose", "return_n_iter", "random_state", "device"],
@@ -135,7 +135,7 @@
         "verify": {"note": "lane w520-s3a: the function form's one body (MeanShift's fit) on six rows in two groups, bandwidth 1", "values": [{"key": "bandwidth", "kind": "float", "number": 1.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 5.0, 5.0, 5.1, 5.2, 5.2, 5.1]}]}}
     },
     {
-      "name": "spectral_clustering",
+      "name": "spectral_clustering", "unseeded": "fixed",
       "doc": "Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0. An affinity on a GPU is read there; the labels are the model's fitted numbers, formed on the host.",
       "note": "necessary beside SpectralClustering: scikit-learn has both names (sklearn.cluster.spectral_clustering); one body (operation 4)",
       "signature": ["affinity", "*", "n_clusters", "n_components", "eigen_solver", "random_state", "n_init", "eigen_tol", "assign_labels", "verbose", "device"],
@@ -256,7 +256,7 @@
         "verify": {"note": "lane w520-s3a: the function form's one body (AgglomerativeClustering's fit, full tree) on six rows, average linkage", "values": [{"key": "linkage", "kind": "str", "text": "average"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 5.0, 5.0, 5.1, 5.2, 5.2, 5.1]}]}}
     },
     {
-      "name": "kmeans_plusplus",
+      "name": "kmeans_plusplus", "unseeded": "fixed",
       "doc": "The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.",
       "note": "lane w520-s3a: the seeding the k-means family's fits run (x_cluster/common.mojo greedy_kmeans_pp_indices: MiniBatchKMeans' and BisectingKMeans'), operation 0 of mojolearn.cluster.functions.v1, on this column's ops; x_squared_norms is scikit-learn's cache and changes nothing",
       "signature": ["X", "n_clusters", "*", "sample_weight", "x_squared_norms", "random_state", "n_local_trials", "device"],
@@ -283,7 +283,7 @@
         "verify": {"note": "lane w520-s3a: the seeding of two centers on four rows in two pairs, seed 0 (its judged case, capi/tests/function_conformance_w520_s3.json, is one center of three equal rows)", "values": [{"key": "n_clusters", "kind": "int", "integer": 2}, {"key": "random_state", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}]}}
     },
     {
-      "name": "estimate_bandwidth",
+      "name": "estimate_bandwidth", "unseeded": "fixed",
       "doc": "The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).",
       "note": "lane w520-s3a: MeanShift's own estimate (x_cluster/meanshift.mojo estimate_bandwidth_ops), operation 1 of mojolearn.cluster.functions.v1; n_samples' rows are drawn in the entry (lane w849)",
       "signature": ["X", "*", "quantile", "n_samples", "random_state", "n_jobs", "device"],
