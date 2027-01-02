@@ -1,8 +1,8 @@
 diff --git a/mechanics/pull_body.mojo b/mechanics/pull_body.mojo
 --- a/mechanics/pull_body.mojo
 +++ b/mechanics/pull_body.mojo
-@@ -214,3 +214,3 @@
+@@ -220,3 +220,3 @@
          for i in range(both):
--            ws[unsafe_offset=lam + i] = pk_a(ws[unsafe_offset=lam + i], given[unsafe_offset=interval * both + i])
-+            ws[unsafe_offset=lam + i] = pk_a(ws[unsafe_offset=lam + i], given[unsafe_offset=i])  # SABOTAGE (s6-given-between-dropped)
+-            ws[unsafe_offset=lam + i] = oa(ws[unsafe_offset=lam + i], given[unsafe_offset=interval * both + i])
++            ws[unsafe_offset=lam + i] = oa(ws[unsafe_offset=lam + i], given[unsafe_offset=i])  # SABOTAGE (s6-given-between-dropped)
          interval -= 1

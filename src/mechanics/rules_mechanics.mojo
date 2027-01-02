@@ -4,7 +4,8 @@
 the gradient that reached its answer, and the rows by which the rule door asks for them (autograd/rule_door.mojo THE RULE INTERFACE). The
 derivations are in docs/families/mechanics.md.
 
-  solve_hamiltonian             in y0 and args (solve_hamiltonian_vjp): the discrete adjoint, or the reversible one where the node says so
+  solve_hamiltonian             in y0 and args (solve_hamiltonian_vjp): the discrete adjoint, or the reversible one where the node says so; of a
+                                float64 solve of float64 tensors in float64
   hamiltonian_nn_solve          in y0 and the weights
   hamiltonian_nn_predict        its field and its energies, in the weights and y
   lagrangian_nn_predict         in the weights and y
@@ -14,7 +15,7 @@ The times have no gradient: a backward that needs one is refused by its name. CA
 operations: none."""
 from core.native_json_value import JsonDoc
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RULE_T_WIDE, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from cde.rules_cde import _first_shape
 from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened, rule_text_is
@@ -55,8 +56,9 @@ def mechanics_rule_words(name: String) -> String:
     if name.startswith("mechanics.") and name.endswith("_fit"):
         return String(". Its rule serves the last weights, with respect to the first ones, the states and the targets; the losses it answers have none")
     if name.startswith("mechanics."):
-        return String(". Its rule gives gradients with respect to whichever of y0, args, y and weights it takes; the times of t have none, nor has a "
-                      + "solve with dtype='float64', whose digits a Session's float32 gradients would not hold")
+        return String(". Its rule gives gradients with respect to whichever of y0, args, y and weights it takes; the times of t have none. A solve "
+                      + "with dtype='float64' has float64 gradients where its tensors are float64 ones: cast them, Session.to(x, 'float64'), or "
+                      + "leave dtype to its default")
     return String("")
 
 
@@ -98,9 +100,10 @@ def mechanics_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Strin
     var members = String("")
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
-    if root < 0 or rule_text_is(doc, root, "dtype", String("float64")):  # (a session's gradients are float32: `mechanics_rule_words`)
+    # (a call with dtype='float64' has a rule where its answer is a float64 tensor of the session: `mechanics_rule_words`)
+    if root < 0 or rule_text_is(doc, root, "dtype", String("float64")) != call.wide:
         return False
-    if not rule_handed(call, r, doc, root, ["dtype"], List[String](), False, kept, members):
+    if not rule_handed(call, r, doc, root, List[String](), List[String](), False, kept, members):
         return False
     if fits and not r.wants(places[1]) and not r.wants(places[2]):
         members += "\"with_grad_data\": false, "
@@ -137,6 +140,11 @@ struct MechanicsRules(RuleFamily):
     @staticmethod
     def words(name: String) raises -> String:
         return mechanics_rule_words(name)
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        # lane w1465: solve_hamiltonian_vjp computes by the word its dtype names; the networks are float32's
+        return RULE_T_WIDE if rule == MECH_RULE_SOLVE else 0
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:

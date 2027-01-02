@@ -1,14 +1,14 @@
 diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
-@@ -316,8 +316,8 @@
+@@ -328,8 +328,8 @@
          comptime if not varied:  # (the step's own operations: h + h is its rate, exactly)
--            acc = ftz(acc + ftz(identical_mul(ftz(h + h), pde_second_back(lam, j, lj, a, gr))))
-+            acc = ftz(acc + ftz(identical_mul(ftz(h + h), pde_second_back(lam, j, -lj, a, gr))))  # SABOTAGE w1187-heat-forward-sign
+-            acc = uplus(acc, utimes(uplus(h, h), pde_second_back(lam, j, lj, a, gr)))
++            acc = uplus(acc, utimes(uplus(h, h), pde_second_back(lam, j, uneg(lj), a, gr)))  # SABOTAGE w1187-heat-forward-sign
          for d in range(-1, 2, 2):  # small-loop: the two sides
              var near = gr.neighbor(j, a, d)  # j's own row reads it
              comptime if varied:
-                 var w = ftz(pde_rate[True](k, near, a, gr.first, 0, h0, h1, h2) + h)
--                acc = ftz(acc - ftz(identical_mul(w, lj)))
-+                acc = ftz(acc + ftz(identical_mul(w, lj)))  # SABOTAGE w1187-heat-forward-sign: the point's own weight is added
-             grown = ftz(grown + ftz(identical_mul(lj, ftz(u[unsafe_offset=near] - uj))))
+                 var w = uplus(pde_rate[True](k, near, a, gr.first, 0, h0, h1, h2), h)
+-                acc = uminus(acc, utimes(w, lj))
++                acc = uplus(acc, utimes(w, lj))  # SABOTAGE w1187-heat-forward-sign: the point's own weight is added
+             grown = uplus(grown, utimes(lj, uminus(u[unsafe_offset=near], uj)))

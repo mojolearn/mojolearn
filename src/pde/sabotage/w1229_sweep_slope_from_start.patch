@@ -1,10 +1,10 @@
 diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
-@@ -366,5 +366,5 @@
-         var grown = Float32(0)
+@@ -380,5 +380,5 @@
+         var grown = unum[W, 0.0]()
          for d in range(-1, 2, 2):  # small-loop: the two sides
--            grown = ftz(grown + ftz(identical_mul(tj, ftz(x[unsafe_offset=gr.neighbor(j, a, d)] - yj))))
-+            grown = ftz(grown + ftz(identical_mul(tj, ftz(x[unsafe_offset=gr.neighbor(j, a, d)] - xj))))  # SABOTAGE w1229-sweep-slope-from-start
+-            grown = uplus(grown, utimes(tj, uminus(x[unsafe_offset=gr.neighbor(j, a, d)], yj)))
++            grown = uplus(grown, utimes(tj, uminus(x[unsafe_offset=gr.neighbor(j, a, d)], xj)))  # SABOTAGE w1229-sweep-slope-from-start
              var i = gr.reader(j, a, d)
              if i >= 0:
