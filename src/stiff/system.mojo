@@ -27,7 +27,8 @@ factorization's two ends are. A Krylov iteration's own basis stays float32, in b
 are of the size of 1, its products are made in float64 and rounded once, and it ends at a part of 1e-6 of its right side, which float32 holds. What
 it leaves over is in the next residual, which is float64's: of Newton's iteration, whose next correction takes it, and of a system whose solution is
 itself the answer (`solve`, `exact`) by correcting it in the same way, iterative refinement (E. Carson, N. J. Higham, SIAM J. Sci. Comput. 40 (2018)
-A817, GMRES in a lower precision than the residual).
+A817, GMRES in a lower precision than the residual). 'cg' has no scaled system, and its right side may be of any size a float64 holds: one that the
+solver finds out of float32's range (lane w1472a; spectral/krylov.mojo THE SCALE) is taken times a power of two in float64 before it is narrowed.
 
 STATES AND THEIR DERIVATIVES (`slopes`; integrate.forward_sensitivity): the first `points` vectors are the states y and the next ones dy/dp_k, all
 the states' a derivative, whose equation is M S' = J S + dF/dp. Newton's matrix is then the block diagonal one of the states' own matrices, as
@@ -53,8 +54,8 @@ from core.stiff_ask import (
     StiffMatrix, stiff_word,
 )
 from stiff.cells import (
-    AddedOf, CopiedOf, DiagonalSolve, Diagonals, FilledOf, JacobianGathered, JacobianLinear, Moved, Narrowed, NormFold, NormPart, Scaled, SystemRow,
-    TangentsGained, Times, Widened, Zero, ZeroOf, stiff_runs,
+    AddedOf, CopiedOf, DiagonalSolve, Diagonals, FilledOf, JacobianGathered, JacobianLinear, LargestBits, Moved, Narrowed, NormFold, NormPart, STIFF_RUN,
+    Scaled, Stretched, SystemRow, TangentsGained, Times, Widened, Zero, ZeroOf, stiff_runs,
 )
 from stiff.column import StiffArgs, StiffArgsOf, StiffColumn, StiffWords, word_bytes
 from stiff.factor import StiffFactor, StiffOperator, given_words, matrix_words
@@ -687,6 +688,13 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
         """The float64 numbers at dst = the float32 ones at src, times the m numbers at `scale` where it is given."""
         self.col.word_cells[Widened](count, 1, StiffArgsOf[DType.uint64](n=self.m, i0=1 if scale != 0 else 0), StiffWords(a=dst, c=scale, p=src))
 
+    def largest_bits(mut self, v: Int, count: Int) raises -> UInt64:
+        """The largest of the `count` float64 numbers at v without their signs, as bits. Of a float64 run; two launches and one read."""
+        var runs = stiff_runs(count)
+        self.col.word_cells[LargestBits](runs, STIFF_RUN, StiffArgsOf[DType.uint64](n=count, i0=STIFF_RUN), StiffWords(a=self.sums, b=v))
+        self.col.word_cells[LargestBits](1, runs, StiffArgsOf[DType.uint64](n=runs, i0=runs), StiffWords(a=self.norms, b=self.sums))
+        return self.col.home[DType.uint64](self.norms, 1)[0]
+
     # ---------------------------------------------------------------- norms
 
     def scale(mut self, y: Int, other: Int, dst: Int) raises:
@@ -738,12 +746,14 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType = DT
     var inner: List[Self.O]
     var slot: Int
     var scale: Int
+    var far: Bool  # of a float64 run: the iteration ended because its right side is out of float32's range (`largest`)
 
     def __init__(out self, var sys: StiffSystem[Self.DEVICE, Self.W], var inner: List[Self.O]):
         self.sys = sys^
         self.inner = inner^
         self.slot = 0
         self.scale = 0
+        self.far = False
 
     def solve(mut self, slot: Int, b: Int, x: Int, scale: Int, bound: Scalar[Self.W], exact: Bool = False) raises -> Bool:
         """x = (the slot's matrix)^-1 b. `scale`: the norm's (m words); `bound`: the scaled norm x is judged by, of which an iteration's
@@ -789,28 +799,52 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType = DT
             return False
         return True
 
+    def _reached(mut self, wide: Int, b: Int, least: UInt64, x: Int, scale: Int = 0) raises -> Bool:
+        """x = what the iteration gives for the float64 right side b, times the m numbers at `scale` (0: none), both float64. False: no answer.
+        A b whose float32 norm the solver finds out of range (`largest`; module note THE WORD) is brought to 1 in float64 and narrowed again."""
+        self.sys.narrowed(wide, b, self.sys.near)
+        if self._iterated(wide, self.sys.near, dto_f32(least)):
+            self.sys.widened(wide, self.inner[0].place(KB_X, 0), x, scale)
+            return True
+        if not self.far:
+            return False
+        self.far = False
+        var exponent = Int(self.sys.largest_bits(wide, b) >> UInt64(52))  # (biased; 2047: a number that is none)
+        if exponent == 2047:
+            return False
+        if exponent == 0:  # (zeros, or subnormal numbers, which are zeros to float32 by any power)
+            self.sys.col.word_cells[ZeroOf[Self.W]](wide, 1, StiffArgsOf[Self.W](), StiffWords(a=x))
+            return True
+        # 2^k with b's largest number 2^k in [1/2, 1) (the iteration's own range: spectral/krylov_cells.mojo), and 2^-k, both normal numbers
+        var up = max(2045 - exponent, 1)
+        var more = rebind[Scalar[Self.W]](UInt64(up) << UInt64(52))
+        var less = rebind[Scalar[Self.W]](UInt64(2046 - up) << UInt64(52))
+        self.sys.col.word_cells[Stretched[Self.W]](wide, 1, StiffArgsOf[Self.W](s0=more), StiffWords(a=self.sys.sv, b=b))
+        self.sys.narrowed(wide, self.sys.sv, self.sys.near)
+        var bound = dto_f32(rebind[UInt64](om(rebind[Scalar[Self.W]](least), more)))
+        if not self._iterated(wide, self.sys.near, bound):
+            self.far = False
+            return False
+        self.sys.widened(wide, self.inner[0].place(KB_X, 0), x, scale)
+        self.sys.col.word_cells[Stretched[Self.W]](wide, 1, StiffArgsOf[Self.W](s0=less), StiffWords(a=x, b=x))
+        return True
+
     def _corrected(mut self, wide: Int, x: Int, least: UInt64, bound: Scalar[Self.W], exact: Bool, judged: Int) raises -> Bool:
         """`solve` of a float64 run, S^-1 b in `bv`: one iteration, or of an exact answer as many as its corrections need to fall under `bound` in the
         scaled norm, or to stop falling, which is the rounding of their residuals. `judged`: that norm's scale of a vector of the iteration's."""
         var w = StiffArgsOf[Self.W](s0=oint[Self.W](1))
-        var bounded = dto_f32(least)
-        self.sys.narrowed(wide, self.sys.bv, self.sys.near)
-        if not self._iterated(wide, self.sys.near, bounded):
-            return False
         if not exact:
-            self.sys.widened(wide, self.inner[0].place(KB_X, 0), x, self.scale)
-            return True
+            return self._reached(wide, self.sys.bv, least, x, self.scale)
         var stages = wide // self.sys.m
-        self.sys.widened(wide, self.inner[0].place(KB_X, 0), self.sys.total)
+        if not self._reached(wide, self.sys.bv, least, self.sys.total):
+            return False
         var old = upos_inf[Self.W]()
         for _ in range(_CORRECTIONS):  # driver-loop: over the corrections
             self.sys.times_matrix(self.slot, self.scale, self.sys.total, self.sys.rest)
             self.sys.col.word_cells[Moved[Self.W]](wide, 2, StiffArgsOf[Self.W](s0=oint[Self.W](-1)),
                                                    StiffWords(a=self.sys.rest, b=self.sys.bv, c=self.sys.rest))
-            self.sys.narrowed(wide, self.sys.rest, self.sys.near)
-            if not self._iterated(wide, self.sys.near, bounded):
+            if not self._reached(wide, self.sys.rest, least, self.sys.ahead):
                 return False
-            self.sys.widened(wide, self.inner[0].place(KB_X, 0), self.sys.ahead)
             var size = self.sys.norm(self.sys.ahead, judged, oint[Self.W](1), stages)
             if not ult(size, upos_inf[Self.W]()):
                 return False
@@ -845,9 +879,10 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType = DT
                 self.sys.widened(wide, from_, self.sys.ahead)
                 comptime if OF == OF_A:
                     self.sys.times_matrix(self.slot, self.scale, self.sys.ahead, self.sys.rest)
-                else:
-                    self.sys.precondition(self.slot, self.scale, self.sys.ahead, self.sys.rest)
-                self.sys.narrowed(wide, self.sys.rest, to)
+                    self.sys.narrowed(wide, self.sys.rest, to)
+                else:  # (into `jv`, a product's own scratch: a start applies M before its norm is read, and `rest` may be its b)
+                    self.sys.precondition(self.slot, self.scale, self.sys.ahead, self.sys.jv)
+                    self.sys.narrowed(wide, self.sys.jv, to)
             elif OF == OF_A:
                 self.sys.times_matrix(self.slot, self.scale, from_, to)
             else:
@@ -887,7 +922,12 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable, W: DType = DT
         return self.inner[0].place(b, at)
 
     def largest(mut self, b: Int, count: Int) raises -> Float32:
-        return self.inner[0].largest(b, count)
+        comptime if Self.W == DType.uint64:
+            # (asked for a right side out of float32's range alone, before the first product: its float64 numbers are still there, `_reached`)
+            self.far = True
+            raise Error("RuntimeError: mojolearn core: a right side to be scaled before it is narrowed")
+        else:
+            return self.inner[0].largest(b, count)
 
     def ldexp(mut self, b: Int, count: Int, k: Int) raises:
         self.inner[0].ldexp(b, count, k)
