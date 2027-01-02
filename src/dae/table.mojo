@@ -40,8 +40,10 @@ def _solve[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, RESETS: Bool
 
 
 def _solve_by[IMPLICIT: Bool, M: Int](a: List[Int], p: List[Int]) raises:
-    if p[IV_WIDE] != 0:  # lane S10c: in float64, which has no gradient and no program that calls the library
-        if p[IV_HYBRID] != 0:
+    if p[IV_WIDE] != 0:  # lane S10c: in float64, which has no program that calls the library
+        if p[DAE_KEEPS] != 0:  # (lane w1467: of a gradient)
+            _solve[IMPLICIT, M, True, False, False, DType.uint64](a, p)
+        elif p[IV_HYBRID] != 0:
             _solve[IMPLICIT, M, False, False, True, DType.uint64](a, p)
         else:
             _solve[IMPLICIT, M, False, False, False, DType.uint64](a, p)
@@ -137,21 +139,22 @@ def _asked_turns(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: I
     return status^
 
 
-def dae_turns(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps) raises -> List[Int32]:
+def dae_turns[W: DType, //](p: List[Int], c: List[Scalar[W]], call: DaeStart, B: Int, work: Int, asked: AskedSteps) raises -> List[Int32]:
     """The gradient of a number in every state's consistent pair."""
-    if asked.on:
-        return _asked_turns(p, c, call, B, work, asked)
+    comptime if W == DType.float32:  # (a program that calls the library is run in float32)
+        if asked.on:
+            return _asked_turns(p, rebind[List[Float32]](c), call, B, work, asked)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return dae_turn_host[True](p, c, call, B, work) if _implicit(p) else dae_turn_host[False](p, c, call, B, work)
+        return dae_turn_host[True, W](p, c, call, B, work) if _implicit(p) else dae_turn_host[False, W](p, c, call, B, work)
     else:
-        return dae_turn_device[True](p, c, call, B) if _implicit(p) else dae_turn_device[False](p, c, call, B)
+        return dae_turn_device[True, W](p, c, call, B) if _implicit(p) else dae_turn_device[False, W](p, c, call, B)
 
 
-def _pulls_by[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: DaePull, B: Int, work: Int) raises:
+def _pulls_by[IMPLICIT: Bool, M: Int, W: DType](p: List[Int], c: List[Scalar[W]], call: DaePull, B: Int, work: Int) raises:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        dae_pull_host[IMPLICIT, M](p, c, call, work)
+        dae_pull_host[IMPLICIT, M, W](p, c, call, work)
     else:
-        dae_pull_device[IMPLICIT, M](p, c, call, B)
+        dae_pull_device[IMPLICIT, M, W](p, c, call, B)
 
 
 def _pulls_asked[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: DaePull, B: Int, work: Int, asked: AskedSteps,
@@ -181,17 +184,18 @@ def _asked_pulls(p: List[Int], c: List[Float32], call: DaePull, B: Int, work: In
         raise problem^
 
 
-def dae_pulls(p: List[Int], c: List[Float32], call: DaePull, B: Int, work: Int, asked: AskedSteps) raises:
+def dae_pulls[W: DType, //](p: List[Int], c: List[Scalar[W]], call: DaePull, B: Int, work: Int, asked: AskedSteps) raises:
     """The backward pass of a range of states (dae/pull_body.mojo)."""
-    if asked.on:
-        _asked_pulls(p, c, call, B, work, asked)
-        return
+    comptime if W == DType.float32:  # (as `dae_turns`)
+        if asked.on:
+            _asked_pulls(p, rebind[List[Float32]](c), call, B, work, asked)
+            return
     if _implicit(p):
         if p[IV_METHOD] == PK_METHOD_BDF:
-            _pulls_by[True, PK_METHOD_BDF](p, c, call, B, work)
+            _pulls_by[True, PK_METHOD_BDF, W](p, c, call, B, work)
         else:
-            _pulls_by[True, PK_METHOD_RADAU](p, c, call, B, work)
+            _pulls_by[True, PK_METHOD_RADAU, W](p, c, call, B, work)
     elif p[IV_METHOD] == PK_METHOD_BDF:
-        _pulls_by[False, PK_METHOD_BDF](p, c, call, B, work)
+        _pulls_by[False, PK_METHOD_BDF, W](p, c, call, B, work)
     else:
-        _pulls_by[False, PK_METHOD_RADAU](p, c, call, B, work)
+        _pulls_by[False, PK_METHOD_RADAU, W](p, c, call, B, work)

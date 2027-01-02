@@ -1,11 +1,11 @@
 diff --git a/dae/system.mojo b/dae/system.mojo
 --- a/dae/system.mojo
 +++ b/dae/system.mojo
-@@ -219,6 +219,6 @@
-                 own_adj[unsafe_offset=own_out + i * n + k] = pk_m(given, ws[unsafe_offset=s_at + k])
-         um_backward(own, own_scr)
+@@ -447,6 +447,6 @@
+                 own_adj[unsafe_offset=own_out + i * n + k] = om(given, ws[unsafe_offset=s_at + k])
+         um_backward[W](own, own_scr)
          for i in range(n):
--            ws[unsafe_offset=y_bar + i] = pk_a(ws[unsafe_offset=y_bar + i], own_adj[unsafe_offset=1 + i])
-+            ws[unsafe_offset=y_bar + i] = pk_a(ws[unsafe_offset=y_bar + i], Float32(0))  # SABOTAGE (w1202-mass-derivative-dropped)
+-            ws[unsafe_offset=y_bar + i] = oa(ws[unsafe_offset=y_bar + i], own_adj[unsafe_offset=1 + i])
++            ws[unsafe_offset=y_bar + i] = oa(ws[unsafe_offset=y_bar + i], oint[W](0))  # SABOTAGE (w1202-mass-derivative-dropped)
          for e in range(count):
-             ws[unsafe_offset=theta + e] = pk_s(ws[unsafe_offset=theta + e], own_adj[unsafe_offset=1 + n + e])
+             ws[unsafe_offset=theta + e] = os(ws[unsafe_offset=theta + e], own_adj[unsafe_offset=1 + n + e])

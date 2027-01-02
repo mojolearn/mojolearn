@@ -15,7 +15,7 @@ INDEX. dF/dx = J Q + M (I - Q) =: B, which is nonsingular exactly where the matr
 Differential-Algebraic Equations and Their Numerical Treatment, 1986). B is scaled, rows then columns, by its largest entries;
 singular, or of a condition number above 2^22 (in float64 2^51), the start is refused (DAE_INDEX).
 
-THE WORD W (lane S10c, 2027-01-01) of a start is float32, or a float64 as its 64 bits (dae/system.mojo); its gradient is float32's.
+THE WORD W (lane S10c, 2027-01-01) of a start, and of its gradient (lane w1467), is float32, or a float64 as its 64 bits (dae/system.mojo).
 
 THE RANK of M: Gram and Schmidt's process on its rows, each first scaled to a largest entry of 1, the longest remaining row
 next, each made orthogonal to the earlier ones a second time through Q itself; a remainder under 2^-18 (in float64 2^-47) is 0. Entries of Q within
@@ -43,7 +43,7 @@ from optimize.words import (
     IC_DIR, IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_FUN_SLOTS, IV_N, IV_NARGS, IV_PB,
 )
 from core.width_words import uabs, ueq, ugt, ule, ult, uneg
-from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m, pk_s
+from pkpd.bodies import FPtr, IPtr
 from pkpd.ode_bodies import _rounding_norm
 from pkpd.width_steps import WPtr, oa, ofinite, ofma, oint, om, omax, onum, oq, os, osqrt
 
@@ -234,14 +234,14 @@ def _correction[W: DType, //](ws: WPtr[W], P: _Places, dst: Int):
 
 
 @always_inline
-def _transposed(ws: FPtr, P: _Places, src: Int, dst: Int):
+def _transposed[W: DType, //](ws: WPtr[W], P: _Places, src: Int, dst: Int):
     """B^-T of the vector `src` into the vector `dst`: the inverse is transposed, and the two scales change places."""
     var n = P.n
     for i in range(n):
-        var acc = Float32(0)
+        var acc = oint[W](0)
         for k in range(n):
-            acc = pk_fma(ws[unsafe_offset=P.w + k + i * n], pk_m(ws[unsafe_offset=_CS * n + k], ws[unsafe_offset=src * n + k]), acc)
-        ws[unsafe_offset=dst * n + i] = pk_m(ws[unsafe_offset=_RS * n + i], acc)
+            acc = ofma(ws[unsafe_offset=P.w + k + i * n], om(ws[unsafe_offset=_CS * n + k], ws[unsafe_offset=src * n + k]), acc)
+        ws[unsafe_offset=dst * n + i] = om(ws[unsafe_offset=_RS * n + i], acc)
 
 
 @always_inline
@@ -393,31 +393,33 @@ def dae_turn_asked_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IP
     step_report(scr, told.unsafe_offset(1))
 
 
-def dae_turn_unit[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0: FPtr, yp0: FPtr, guessed: Bool,
-                                                      given_y: FPtr, given_yp: FPtr, y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr) -> Int:
+def dae_turn_unit[IMPLICIT: Bool, ASKS: Bool = False, W: DType = DType.float32](
+    prm: WPtr[W], spec: IPtr, ws: WPtr[W], piv: IPtr, y0: WPtr[W], yp0: WPtr[W], guessed: Bool, given_y: WPtr[W], given_yp: WPtr[W], y_bar: WPtr[W],
+    yp_bar: WPtr[W], args_bar: WPtr[W]) -> Int:
     """The gradient of a number in one state's consistent pair, given as (given_y, given_yp), in y0, the guess and args: the
     pair is found again, then `dae_start_back`. Returns the start's status."""
     var n = Int(spec[unsafe_offset=IV_N])
     var count = Int(spec[unsafe_offset=IV_NARGS])
     var theta = dae_start_words(spec)
     var pair = theta + dae_back_words(spec)
-    var status = dae_start_unit[IMPLICIT, ASKS](prm, spec, ws, piv, y0, yp0, guessed, ws.unsafe_offset(pair),
-                                                ws.unsafe_offset(pair + 2 * n), ws.unsafe_offset(pair + 3 * n))
+    var status = dae_start_unit[IMPLICIT, ASKS, W](prm, spec, ws, piv, y0, yp0, guessed, ws.unsafe_offset(pair),
+                                                   ws.unsafe_offset(pair + 2 * n), ws.unsafe_offset(pair + 3 * n))
     comptime if ASKS:
-        if step_asked(ws.unsafe_offset(_places(n).r + dae_scratch_head(n))):
+        if step_asked(rebind[FPtr](ws.unsafe_offset(_places(n).r + dae_scratch_head(n)))):
             return status  # (this run is made again with the answer)
     for i in range(n):
         y_bar[unsafe_offset=i] = given_y[unsafe_offset=i]
         yp_bar[unsafe_offset=i] = given_yp[unsafe_offset=i]
     for e in range(count):
-        args_bar[unsafe_offset=e] = Float32(0)
+        args_bar[unsafe_offset=e] = oint[W](0)
     if status == DAE_START_OK:
-        dae_start_back[IMPLICIT, ASKS](prm, spec, ws, piv, ws.unsafe_offset(pair), y0, yp0, guessed, y_bar, yp_bar, args_bar, count, theta)
+        dae_start_back[IMPLICIT, ASKS, W](prm, spec, ws, piv, ws.unsafe_offset(pair), y0, yp0, guessed, y_bar, yp_bar, args_bar, count, theta)
     return status
 
 
-def dae_start_back[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, pair: FPtr, y0: FPtr, yp0: FPtr,
-                                                       guessed: Bool, y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr, count: Int, theta: Int):
+def dae_start_back[IMPLICIT: Bool, ASKS: Bool = False, W: DType = DType.float32](
+    prm: WPtr[W], spec: IPtr, ws: WPtr[W], piv: IPtr, pair: WPtr[W], y0: WPtr[W], yp0: WPtr[W], guessed: Bool, y_bar: WPtr[W], yp_bar: WPtr[W],
+    args_bar: WPtr[W], count: Int, theta: Int):
     """The gradient (y_bar, yp_bar) of a number in the pair taken back to y0 and y'0, in place, and args' share added to
     args_bar (`count` words); `theta`: the workspace's place of `dae_back_words`. The pair is `dae_start_unit`'s of `y0`, `yp0` and
     `guessed`. The matrices are made at the pair; where M is not a matrix of numbers also at what was given, before it for Q and
@@ -427,19 +429,19 @@ def dae_start_back[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws
     var along = prm[unsafe_offset=IC_DIR]
     var moves = IMPLICIT or dae_mass_moves(spec)
     comptime if not ASKS:  # (a replayed program's points hold them)
-        dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
+        dae_load_args[IMPLICIT, W](prm, spec, n, ws, P.r)
     for e in range(count):
         ws[unsafe_offset=theta + e] = args_bar[unsafe_offset=e]
     for visit in range(0 if moves else 1, 3 if moves else 2):  # driver-loop: over what was given, the pair, what was given again
         for i in range(n):
             if visit == 1:
                 ws[unsafe_offset=SB_Y * n + i] = pair[unsafe_offset=i]
-                ws[unsafe_offset=SB_S * n + i] = pk_m(along, pair[unsafe_offset=n + i])
+                ws[unsafe_offset=SB_S * n + i] = om(along, pair[unsafe_offset=n + i])
             else:
                 ws[unsafe_offset=SB_Y * n + i] = y0[unsafe_offset=i]
-                ws[unsafe_offset=SB_S * n + i] = pk_m(along, yp0[unsafe_offset=i]) if guessed else Float32(0)
-        dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
-        dae_matrices[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, P.j)
+                ws[unsafe_offset=SB_S * n + i] = om(along, yp0[unsafe_offset=i]) if guessed else oint[W](0)
+        dae_evaluate[IMPLICIT, ASKS, W](prm, spec, n, ws, P.r, oint[W](0), SB_Y * n, SB_S * n)
+        dae_matrices[IMPLICIT, ASKS, W](prm, spec, n, ws, P.r, SB_S * n, P.j)
         if visit == 0 or not moves:
             _projector(ws, P)
         if visit == 0:
@@ -447,25 +449,25 @@ def dae_start_back[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws
         _ = _factored(ws, piv, P)  # (the pair was found through the same matrices)
         if visit == 1:
             for i in range(n):  # Q yb + (I - Q) sb, sb = the gradient in the solver's slope
-                var acc = pk_m(along, yp_bar[unsafe_offset=i])
+                var acc = om(along, yp_bar[unsafe_offset=i])
                 for k in range(n):
-                    acc = pk_fma(ws[unsafe_offset=P.q + i + k * n], pk_s(y_bar[unsafe_offset=k], pk_m(along, yp_bar[unsafe_offset=k])), acc)
+                    acc = ofma(ws[unsafe_offset=P.q + i + k * n], os(y_bar[unsafe_offset=k], om(along, yp_bar[unsafe_offset=k])), acc)
                 ws[unsafe_offset=_X * n + i] = acc
             _transposed(ws, P, _X, _X2)  # nu
-            dae_pull[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, _X2 * n, _YT * n, _ST * n, theta)
+            dae_pull[IMPLICIT, ASKS, W](prm, spec, n, ws, P.r, SB_S * n, _X2 * n, _YT * n, _ST * n, theta)
             for i in range(n):
-                y_bar[unsafe_offset=i] = pk_s(y_bar[unsafe_offset=i], ws[unsafe_offset=_YT * n + i])
-                yp_bar[unsafe_offset=i] = pk_s(yp_bar[unsafe_offset=i], pk_m(along, ws[unsafe_offset=_ST * n + i]))
+                y_bar[unsafe_offset=i] = os(y_bar[unsafe_offset=i], ws[unsafe_offset=_YT * n + i])
+                yp_bar[unsafe_offset=i] = os(yp_bar[unsafe_offset=i], om(along, ws[unsafe_offset=_ST * n + i]))
         else:  # Q's own share
             for i in range(n):
                 ws[unsafe_offset=_YT * n + i] = y_bar[unsafe_offset=i]
-                ws[unsafe_offset=_ST * n + i] = pk_m(along, yp_bar[unsafe_offset=i])
-                ws[unsafe_offset=_F * n + i] = pk_s(pair[unsafe_offset=i], ws[unsafe_offset=SB_Y * n + i])
-                ws[unsafe_offset=_QX * n + i] = pk_s(pk_m(along, pair[unsafe_offset=n + i]), ws[unsafe_offset=SB_S * n + i])
+                ws[unsafe_offset=_ST * n + i] = om(along, yp_bar[unsafe_offset=i])
+                ws[unsafe_offset=_F * n + i] = os(pair[unsafe_offset=i], ws[unsafe_offset=SB_Y * n + i])
+                ws[unsafe_offset=_QX * n + i] = os(om(along, pair[unsafe_offset=n + i]), ws[unsafe_offset=SB_S * n + i])
             _transposed(ws, P, _YT, _X)
             _transposed(ws, P, _QX, _X2)
             for part in range(2):  # small-loop(the two products of the module note)
-                dae_form_pull[IMPLICIT, ASKS](prm, spec, n, ws, P.r, (_X if part == 0 else _X2) * n, (_F if part == 0 else _ST) * n,
-                                              Float32(-1) if part == 0 else Float32(1), theta + count, y_bar, yp_bar, theta)
+                dae_form_pull[IMPLICIT, ASKS, W](prm, spec, n, ws, P.r, (_X if part == 0 else _X2) * n, (_F if part == 0 else _ST) * n,
+                                                 oint[W](-1) if part == 0 else oint[W](1), theta + count, y_bar, yp_bar, theta)
     for e in range(count):
         args_bar[unsafe_offset=e] = ws[unsafe_offset=theta + e]
