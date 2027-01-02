@@ -27,4 +27,4 @@ index c1a1c60ca1..4f8e1a31ef 100644
 +            return
          block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
  
-     def _function_lend_pairs(
+     def _function_lend_pairs[wide: Bool = False](

@@ -516,12 +516,13 @@ def um_value[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin]
 
 
 @always_inline
-def um_outputs(plan: UF32P, scr: UF32P, x: UF32P, y: UF32P):
+def um_outputs[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                                         x: MutPointer[Scalar[W], MutAnyOrigin], y: MutPointer[Scalar[W], MutAnyOrigin]):
     """Every output word at x into y (UH_OUTN words: a vector-valued program, a filter's new state)."""
-    um_load_inputs(plan, scr, x)
-    um_forward(plan, scr)
-    var o = um_ref(plan, scr, um_header(plan, UH_OUT))
-    for e in range(um_header(plan, UH_OUTN)):  # the output's words
+    um_load_inputs[W](plan, scr, x)
+    um_forward[W](plan, scr)
+    var o = um_ref[W](plan, scr, um_header[W](plan, UH_OUT))
+    for e in range(um_header[W](plan, UH_OUTN)):  # the output's words
         y[unsafe_offset=e] = o[unsafe_offset=e]
 
 

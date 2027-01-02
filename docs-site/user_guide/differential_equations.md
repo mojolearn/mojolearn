@@ -14,7 +14,9 @@ Six modules solve systems that [`integrate.solve_ivp`](optimize.md) does not tak
 The functions of an equation are saved programs of `mojolearn.ops`, held by a `mojolearn.optimize.UserObjective`, as for
 `solve_ivp`: they run on the device inside the solve. A program's first input is the time, its second the state, and its last
 ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All six
-solve in float32; `sdeint` without jumps, `solve_dae`, `solve_dde`, `cdeint` and `solve_hamiltonian` also take `dtype='float64'`, without a gradient.
+solve in float32; `sdeint` without jumps, `solve_dae`, `solve_dde`, `cdeint` and `solve_hamiltonian` also take `dtype='float64'`, and a
+recording Session differentiates such a solve in float64 where the arrays that ask for the gradient are float64 tensors
+(`Session.tensor(x, dtype='float64')`, `Session.to(x, 'float64')`).
 `integrate.forward_sensitivity(dtype='float64')` answers a solution's derivatives in its start and its numbers in float64, and
 `dae.solve_dae_vjp(dtype='float64')` the gradient of a float64 `solve_dae`.
 

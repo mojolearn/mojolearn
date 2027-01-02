@@ -40,7 +40,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import ftz
-from x_decomp.cells import F32Ptr, sym_from_triangle_cell
+from core.width_words import unum
+from x_decomp.cells import F32Ptr, QrWords, sym_from_triangle_cell
 from x_decomp.rr import RR_OFF_TPB, rr_cs, rr_block, rr_vrow, rr_row_off
 
 # TOMBSTONE: MOJOLEARN_XD_JACOBI (superseded: the rescheduled one-block cyclic eigh and one-sided SVD, `jacobi_eigh2_kernel` and `one_sided_svd2_kernel` with its chunk form, without a caller since c2f2a2ae86 and e07c50c348) deleted 2026-12-30 by 45a9682446 (lane w1161); code recoverable at 45a9682446^.
@@ -50,7 +51,7 @@ comptime PJ_TPB = 256
 """Launch width of every kernel here (under the M2 Pro dispatch limit)."""
 
 
-def pj_transpose_kernel(src: F32Ptr, dst: F32Ptr, n_in: Int32):
+def pj_transpose_kernel[W: DType](src: QrWords[W], dst: QrWords[W], n_in: Int32):
     """dst = src^T (n x n, row-major)."""
     var n = Int(n_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -60,14 +61,14 @@ def pj_transpose_kernel(src: F32Ptr, dst: F32Ptr, n_in: Int32):
         dst.unsafe_store(j * n + i, src.unsafe_load(t))
 
 
-def pj_identity_kernel(dst: F32Ptr, n_in: Int32):
+def pj_identity_kernel[W: DType](dst: QrWords[W], n_in: Int32):
     """dst = I (n x n)."""
     var n = Int(n_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < n * n:
         var i = t // n
         var j = t - i * n
-        dst.unsafe_store(t, Float32(1.0) if i == j else Float32(0.0))
+        dst.unsafe_store(t, unum[W, 1.0]() if i == j else unum[W, 0.0]())
 
 
 def eigh_par_cs_kernel(a: F32Ptr, cs: F32Ptr, n_in: Int32, m_in: Int32, round_in: Int32):

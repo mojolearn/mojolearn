@@ -51,6 +51,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 
 from core.column_stats import STATS_TPB
+from core.d64_words import dsqrt64
 from core.pinned_reduce import pinned_block_max, pinned_block_sum
 from checks.numerics import ftz, identical_mul_add
 
@@ -267,11 +268,17 @@ def nrm2(
     mut scalar: DeviceBuffer[DType.float32],
 ) raises -> Float32:
     """`nrm2(u) = raft::mySqrt(squaredNorm(u))`, `dense.hpp:318`. The sqrt
-    is on the HOST in theirs and here: a Float32 IEEE sqrt, correctly
-    rounded on every host (`sqrtss` / `fsqrt`), no libm."""
-    from std.math import sqrt
+    is on the HOST in theirs and here (`norm_of_squared`)."""
+    return norm_of_squared(squared_norm(ctx, u, n, scalar))
 
-    return sqrt(squared_norm(ctx, u, n, scalar))
+
+@always_inline
+def norm_of_squared(squared: Float32) -> Float32:
+    """The norm of a vector from its squared norm, HOST, once a fit: `nrm2`'s, and a member's whose squared norm came home with its
+    round (glm/impl/qn/qn_members.mojo). By the owned float64 root: the root of a float32 rounded to float64 and then to
+    float32 is the correctly rounded float32 root (53 >= 2 * 24 + 2), so it is the word `sqrtss` / `fsqrt` give, of a
+    subnormal too, which `portable_sqrtf` would call 0."""
+    return Float32(dsqrt64(Float64(squared)))
 
 
 def ax(

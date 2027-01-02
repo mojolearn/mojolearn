@@ -58,15 +58,18 @@ def _pattern(count: Int, by: Int) -> List[Float32]:
 
 def _network(activation: Int, separable: Bool, kinetic: Bool) raises -> Network:
     var q = List[Int](length=MECH_FN_INTS, fill=0)
+    return _network_of(q, activation, separable, kinetic)
+
+
+def _network_of(mut q: List[Int], activation: Int, separable: Bool, kinetic: Bool) raises -> Network:
+    """The network that the request `q`, zeros and the caller's through this call, says."""
     q[MI_DIMENSION] = 1
     q[MI_WIDTH] = 2
     q[MI_LAYERS] = 2
     q[MI_ACTIVATION] = activation
     q[MI_SEPARABLE] = 1 if separable else 0
     # (a mass of its own beside the network: what the program T leaves out of a fit's gradient would show here)
-    var net = Network(F5IntPtr(unsafe_from_address=Int(q.unsafe_ptr())), Float32(1.5) if kinetic else Float32(0), "a check")
-    _ = len(q)
-    return net^
+    return Network(F5IntPtr(unsafe_from_address=Int(q.unsafe_ptr())), Float32(1.5) if kinetic else Float32(0), "a check")
 
 
 # ---------------------------------------------------------------- a value and its gradient, against differences
@@ -222,9 +225,9 @@ struct _SolveCase[IMPLICIT: Bool](_Case):
         q[MI_ORDER_GIVEN] = 1
         q[MI_ORDER] = order
         var table = _Method(F5IntPtr(unsafe_from_address=Int(q.unsafe_ptr())), "a check")
-        _ = len(q)
         var times: List[Float64] = [0.0, 0.5, 1.25]
         self.s = _solver(1, net.weights(), times, network_plan(net, 0), ProgramLiterals(), table, _Iteration(), 0.25, "a check")
+        _ = len(q)
         self.s.p[HP_PULL] = 1
         self.s.p[HP_REVERSIBLE] = 1 if reversible else 0
         self.s.p[HP_KEEP] = 0 if reversible else self.s.steps * (self.s.p[HP_STAGES] if Self.IMPLICIT else 1)

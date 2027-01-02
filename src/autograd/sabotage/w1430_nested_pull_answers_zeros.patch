@@ -1,10 +1,10 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -3073,5 +3073,3 @@
+@@ -3448,5 +3448,3 @@
              if code == OPS_PROGRAM_PULL:
 -                raise Error("ValueError: ops: the derivative of a program that calls the library (program_pull) is taken "
 -                            + "where the program itself runs: not inside a scan's cell, a checkpointed segment, a custom "
 -                            + "operation or a derivative rule")
 +                return self._zeros_nd(self.shape_nd(hs[0]))  # SABOTAGE (w1430-nested-pull-answers-zeros): not refused
-             raise Error("ops: unknown operation code " + String(code))
+             if op_is_elementary(code):  # audit w1474a: log1p .. tan (320..324), after every other operation's test

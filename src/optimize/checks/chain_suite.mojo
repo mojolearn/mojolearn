@@ -55,7 +55,7 @@ struct _Chain(Movable):
         """`below`: what stands on the diagonal under the rows, the damping's root."""
         self.s = ChainShape(2, 1, 1, S)
         self.words = List[List[Float32]]()
-        var sizes = chain_sizes(self.s, False)
+        var sizes = chain_sizes[DType.float32](self.s, False)
         for k in range(len(sizes)):  # small-loop(the buffers)
             self.words.append(List[Float32](length=sizes[k], fill=Float32(0)))
         for a in range(self.s.unknowns()):  # small-loop(the unknowns)
@@ -174,7 +174,7 @@ def check_chain_square() raises:
             pushed[0] = Float32(1.5)
             held[0] = Float32(1)
         var words = List[List[Float32]]()
-        var sizes = chain_sizes(s, True)
+        var sizes = chain_sizes[DType.float32](s, True)
         for k in range(len(sizes)):  # small-loop(the buffers)
             words.append(List[Float32](length=sizes[k], fill=Float32(0)))
         var rows = List[Float32](length=4 * 6, fill=Float32(0))
@@ -220,7 +220,7 @@ def check_chain_saddle() raises:
     var s = ChainShape(1, 1, 1, 3)
     for turn in range(3):  # small-loop(every unknown free, then q held, then a matrix with no least point)
         var words = List[List[Float32]]()
-        var sizes = chain_sizes(s, True, True)
+        var sizes = chain_sizes[DType.float32](s, True, True)
         for k in range(len(sizes)):  # small-loop(the buffers)
             words.append(List[Float32](length=sizes[k], fill=Float32(0)))
         var own: List[Float32] = [1.0, -1.0, Float32(-2) if turn == 2 else Float32(2)]
@@ -273,7 +273,7 @@ def check_chain_memory() raises:
     launch's workspace may have; and the rule takes the blocks there, and a matrix for one segment."""
     var s = ChainShape(2, 1, 1, 10000)
     var words = 0
-    var sizes = chain_sizes(s, False)
+    var sizes = chain_sizes[DType.float32](s, False)
     for k in range(len(sizes)):  # small-loop(the buffers)
         words += sizes[k]
     require(4 * words < 10000000, String("a factorization's bytes: ") + String(4 * words))

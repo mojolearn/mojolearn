@@ -42,6 +42,7 @@ fftpack.convolve.destroy_convolve_cache	configuration	It frees SciPy's own table
 # ---- an exception or a warning of what does not happen here
 io.FortranEOFError	not_raised	The end of the file between two records, for a loop that reads one at a time; FortranFile answers every record at once.
 io.matlab.MatReadWarning	not_raised	A part of a file that was passed over; loadmat reads a variable or refuses it.
+constants.ConstantWarning	not_raised	The warning that comes with the older value of a constant the current CODATA set no longer has; the library holds the 2022 set alone and refuses such a name, so no older value is answered.
 # ---- the reference has the same function under two modules
 io.matlab.matfile_version	elsewhere io.matfile_version	The same function.
 io.matlab.varmats_from_mat	elsewhere io.varmats_from_mat	The same function.
@@ -53,5 +54,3 @@ io.matlab.savemat	elsewhere io.savemat	The same function.
 io.matlab.whosmat	elsewhere io.whosmat	The same function.
 signal.windows.get_window	elsewhere signal.get_window	The same function.
 stats.contingency.chi2_contingency	elsewhere stats.chi2_contingency	The same function.
-# ---- owed: a warning that a served function should give and does not, with its class
-constants.ConstantWarning	owed	The warning of a constant that the current CODATA set no longer has: it comes with the older value, and NIST's older tables are not in the library yet.

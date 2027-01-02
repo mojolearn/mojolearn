@@ -61,8 +61,10 @@ kit's float64 ones, autograd/function_rule_kit.mojo `RuleBuild`) is the SAME TEX
 `s.p` and through this struct is then a step of the wide operation (autograd/wide.mojo) on float64 numbers, a number the
 statement or an expression holds is the number itself (`constant`, `full_exact`, `scale_exact`), `hold` is the wide
 operation's view, and `rule_pull` carries the gradient back through those steps by `_pull_wide`: the same adjoints, read
-by the wide operation's kind. What float64 has not is refused when the rule is bound, in words: a sine, a cosine and a
-hyperbolic tangent (float32 kernels' own bodies), the places of a sort and a read at places (whole-number steps of
+by the wide operation's kind. A sine, a cosine and a hyperbolic tangent are the wide operation's own since lane w1478
+(autograd/wide_ops.mojo OP_WIDE_MORE_FIRST: the functions a float64 program's evaluator computes), with `_pull_node`'s
+adjoints. What float64 has not is refused when the rule is bound, in words: any other session function of one value,
+the places of a sort and a read at places (whole-number steps of
 float32 tensors), a cumulative sum, and a call of a function of the library on the gradient's way (`_pull_call`: the
 called function's rule is written in float32). A float32 statement writes and pulls what it did.
 
@@ -84,6 +86,7 @@ from autograd.rule_op_words import (
     WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_EXP, WIDE_LOG, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_FLOOR, WIDE_VIEW,
     WIDE_TAKE, WIDE_JOIN, WIDE_SUM, WIDE_MATMUL,
 )
+from autograd.rule_op_words import WIDE_COS, WIDE_SIN, WIDE_TANH  # lane w1478
 from autograd.rule_text import rule_array_names, rule_cut, rule_row, rule_value_text as _value_text
 # lane w1110: THE DERIVER IMPORTS NO FAMILY'S RULES. The steps it writes are the kit's (autograd/function_rule_steps.mojo,
 # moved out of the maps' module); the rule of a function a statement calls (linear algebra, a filter, a map, a law's
@@ -309,6 +312,40 @@ struct RuleStatement(Movable):
         """The sum of every element, an array of extent 1."""
         var flat = self.p.line(a)
         return self.p.sum(flat, [0])
+
+    def greatest(mut self, a: Int) raises -> Int:
+        """The greatest of every element of a, an array of extent 1, as a number of the formula (a step's length by the
+        greatest speed): the values equal to it share its gradient equally (the module note A TIE). A float32 value:
+        the kit's `worst`, the session's own reduction, the one statement every caller wrote. A FLOAT64 value (lane
+        w1478; THE FLOAT64 WIDTH): `worst` would round it to float32 first (it is a guard's reduction, of flags), so the
+        greatest is found in float64 by halving: the two halves compared and the greater taken, some log2(n) steps of
+        three operations, on numbers no gradient passes; then, with `at` 1 where a value is the greatest,
+        greatest + sum((a - hold(a)) at) / sum(at): the number itself (the second term is 0) and `_pull_node`'s shares."""
+        if not self.p.is_wide(a):
+            return self.p.worst(a)
+        var line = self.p.line(a)
+        var held = self.hold(line)
+        var count = self.p.dim(held, 0)
+        var best = held
+        while count > 1:  # small-loop(the halvings: log2 of the elements, when a rule is bound)
+            var half = count // 2
+            var first = self.p.narrow(best, 0, 0, half)
+            var second = self.p.narrow(best, 0, half, half)
+            var wins = self.p.compare(RULE_GE, first, second)
+            var taken = self.p.pick(wins, first, second)
+            if count % 2 == 1:
+                var last = self.p.narrow(best, 0, 2 * half, 1)
+                var parts: List[Int] = [taken, last]
+                taken = self.p.join(parts, 0)
+            best = taken
+            count = half + count % 2
+        var at = self.p.compare(RULE_EQ, held, best)
+        var ties = self.p.sum(at, [0])
+        var moved = self.p.sub(line, held)
+        var weighed = self.p.mul(moved, at)
+        var shared = self.p.sum(weighed, [0])
+        var part = self.p.div(shared, ties)
+        return self.p.add(best, part)
 
     def shaped(mut self, a: Int, shape: ShapeN) raises -> Int:
         """a, whose elements are the answer's in order, in the answer's shape."""
@@ -928,8 +965,8 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
 def _wide_still(p: RuleProgram, node: Int) raises -> Bool:
     """Lane w1463: whether node `node` of a float64 program, a step of the wide operation, is constant between its
     steps (a comparison, a sign, a floor, a number: no gradient passes), as `rule_pull` asks of the float32 codes.
-    Raises STATED_NO_RULE for a function of one value the wide operation has not (a sine, a cosine, a hyperbolic
-    tangent: `RuleProgram._unary` wrote RULE_WIDE_NO_FUNCTION + its code): the node then has no rule in float64 and
+    Raises STATED_NO_RULE for a function of one value the wide operation has not (`RuleProgram._unary` wrote
+    RULE_WIDE_NO_FUNCTION + its code; not a sine, a cosine or a hyperbolic tangent, which it has since lane w1478): the node then has no rule in float64 and
     is refused in words, whether or not a gradient passes the step."""
     var first = p.p.i_at[node]
     if p.p.i_at[node + 1] == first:
@@ -956,7 +993,8 @@ def _pull_wide(mut p: RuleProgram, v: Int, g: Int, args: List[Int], ints: List[I
     ONE TABLE OF ADJOINTS IN THE MATHEMATICS, read by the float32 code or by the wide operation's kind.
       a widening, a narrowing      the gradient itself (the kit widens it where it is added to a float64 one)
       + - * / and a power          `_pull_node`'s, with its conventions at the edges
-      exp, log, sqrt, abs          `_pull_node`'s
+      exp, log, sqrt, abs,         `_pull_node`'s
+      sin, cos, tanh (lane w1478)
       a choice                     `_pull_node`'s
       a view                       the gradient in the operand's shape
       a take                       the three the kit writes: a run of one axis (zeros around it), axes read backwards
@@ -1032,6 +1070,22 @@ def _pull_wide(mut p: RuleProgram, v: Int, g: Int, args: List[Int], ints: List[I
         elif which == WIDE_ABS:
             var side = p.sign(a)
             var d = p.mul(g, side)
+            _meet(p, moves, grads, a, d)
+        elif which == WIDE_TANH:
+            # lane w1478: `_pull_node`'s three, by the wide operation's own sine, cosine and hyperbolic tangent
+            # (autograd/wide_ops.mojo OP_WIDE_MORE_FIRST: a float64 program's evaluator's functions)
+            var square = p.mul(v, v)
+            var lost = p.mul(g, square)
+            var d = p.sub(g, lost)
+            _meet(p, moves, grads, a, d)
+        elif which == WIDE_SIN:
+            var slope = p._unary(_COS, a)
+            var d = p.mul(g, slope)
+            _meet(p, moves, grads, a, d)
+        elif which == WIDE_COS:
+            var slope = p._unary(_SIN, a)
+            var pulled = p.mul(g, slope)
+            var d = p.scale(pulled, Float32(-1))
             _meet(p, moves, grads, a, d)
         # (a sign, a floor: nothing passes)
     elif kind == WIDE_WHERE and len(ints) > 1:

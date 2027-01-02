@@ -1,8 +1,8 @@
 diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 --- a/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
-@@ -654,3 +654,3 @@
+@@ -657,3 +657,3 @@
      comptime if LENGTH:
--        acc = opt_sqrt(acc)
-+        acc = _nd_add(acc, Float32(0))  # SABOTAGE (w1450-lengths-squared)
+-        acc = osqrt(acc)
++        acc = oa(acc, oint[W](0))  # SABOTAGE (w1450-lengths-squared)
      return acc

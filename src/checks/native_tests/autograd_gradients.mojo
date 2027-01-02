@@ -15,6 +15,7 @@ from sequence.exec_device import DeviceExec
 from autograd.checks.gradients import run_gradient_checks
 from autograd.checks.lifecycle import run_lifecycle_checks
 from autograd.checks.higher import run_higher_checks
+from autograd.checks.wide_adjoints import run_wide_adjoints  # (audit w1478a)
 
 
 def test_gradients_then_lifecycle() raises:
@@ -36,6 +37,15 @@ def test_higher() raises:
     else:
         var ex = DeviceExec()
         run_higher_checks(ex)
+
+
+def test_wide_adjoints() raises:
+    comptime if CPU_COLUMN_BUILD:
+        var ex = HostExec()
+        run_wide_adjoints(ex)
+    else:
+        var ex = DeviceExec()
+        run_wide_adjoints(ex)
 
 
 def main() raises:

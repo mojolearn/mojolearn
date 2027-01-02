@@ -37,8 +37,7 @@ def _plane(b00: Float32, b01: Float32, b11: Float32, g0: Float32, g1: Float32, d
     var b: List[Float32] = [b00, b01, b01, b11]
     var y: List[Float32] = [0.0, 0.0]
     var own = List[Float32](length=8, fill=Float32(0))
-    plane_step(PF(unsafe_from_address=Int(b.unsafe_ptr())), g0, g1, delta,
-               PF(unsafe_from_address=Int(y.unsafe_ptr())), PF(unsafe_from_address=Int(own.unsafe_ptr())))
+    plane_step[DType.float32](PF(unsafe_from_address=Int(b.unsafe_ptr())), g0, g1, delta, PF(unsafe_from_address=Int(y.unsafe_ptr())), PF(unsafe_from_address=Int(own.unsafe_ptr())))
     _ = len(b)
     _ = len(own)
     return y^

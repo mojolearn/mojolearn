@@ -34,8 +34,9 @@ struct PdeRules(RuleFamily):
     @staticmethod
     def traits(rule: Int) -> Int:
         # a coefficient given as a tensor (a diffusivity, a speed, a velocity, a viscosity, grav, bc_value) is an array of the
-        # rule's own under its name (lane w1187). The linear solvers' rule serves a float64 call (lane w1465)
-        return RULE_T_VALUES | (RULE_T_WIDE if rule == FN_RULE_STEPS else 0)
+        # rule's own under its name (lane w1187). The linear solvers' rule serves a float64 call (lane w1465), and so do the
+        # statements of shallow_water and spectral_burgers (lane w1478: pde/rules_field_steps.mojo IN FLOAT64)
+        return RULE_T_VALUES | RULE_T_WIDE
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:

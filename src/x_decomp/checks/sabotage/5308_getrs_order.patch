@@ -1,18 +1,17 @@
 diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
-index fde1322c75..72909b3df0 100644
 --- a/x_decomp/cells.mojo
 +++ b/x_decomp/cells.mojo
-@@ -1509,7 +1509,8 @@ def trs_feed_cell(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int, lo: Int, h
+@@ -1258,7 +1258,8 @@
      the order they finished: one register chain, stored once."""
-     var acc = ftz(b.unsafe_load(i * nrhs + c))
+     var acc = uflush(b.unsafe_load(i * nrhs + c))
      if tri == 0 or tri == 2:
 -        for j in range(lo, hi):
 +        for jj in range(lo, hi):
 +            var j = hi - 1 - (jj - lo)  # SABOTAGE 5308: the forward substitution's feed folded descending
-             acc = ftz(identical_mul_add(-ftz(trs_coef(lu, n, tri, i, j)), ftz(b.unsafe_load(j * nrhs + c)), acc))
+             acc = ufma(uneg(uflush(trs_coef(lu, n, tri, i, j))), uflush(b.unsafe_load(j * nrhs + c)), acc)
      else:
          for jj in range(hi - lo):
-@@ -1529,13 +1530,16 @@ def trs_tri_cols(lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int, c0: Int, c1
+@@ -1278,13 +1279,16 @@
      # TOMBSTONE: MOJOLEARN_CLASSICAL_C14_GROUP_RHS (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 8d5d392bf1.
      # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C14_GROUP_RHS.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
      if tri == 0 or tri == 2:
@@ -26,10 +25,10 @@ index fde1322c75..72909b3df0 100644
 +        # SABOTAGE 5308 (host): each forward-substitution cell's chain folded descending
 +        for i in range(n):
 +            for c in range(c0, c1):
-+                var acc = ftz(b.unsafe_load(i * nrhs + c))
++                var acc = uflush(b.unsafe_load(i * nrhs + c))
 +                for jj in range(i):
 +                    var j = i - 1 - jj
-+                    acc = ftz(identical_mul_add(-ftz(trs_coef(lu, n, tri, i, j)), ftz(b.unsafe_load(j * nrhs + c)), acc))
++                    acc = ufma(uneg(uflush(trs_coef(lu, n, tri, i, j))), uflush(b.unsafe_load(j * nrhs + c)), acc)
 +                b.unsafe_store(i * nrhs + c, acc)
 +                if trs_divides(tri):
 +                    trs_div(lu, b, n, nrhs, i, c)

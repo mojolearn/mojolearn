@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
 --- a/optimize/lsq_drive_cells.mojo
 +++ b/optimize/lsq_drive_cells.mojo
-@@ -689,7 +689,7 @@
+@@ -694,7 +694,7 @@
          return
-     if fallen > Float32(0):
+     if fallen > nint[W](0):
          for k in range(n):  # small-loop(over the unknowns)
 -            x[k] = xn[k]
 +            x[k] = x[k]  # SABOTAGE (w1328-trf-move-lost): a trial that lowered the cost is not moved to
-         w[DH_NEXT] = Float32(DN_MODEL)  # (a status set here stands: the top that follows the new model ends the solve)
+         w[DH_NEXT] = nint[W](DN_MODEL)  # (a status set here stands: the top that follows the new model ends the solve)
          return
      # no finite trial at any radius, or the evaluations are used up

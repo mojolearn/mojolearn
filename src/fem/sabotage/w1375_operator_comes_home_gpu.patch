@@ -1,10 +1,10 @@
 diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
 --- a/fem/fem_entry.mojo
 +++ b/fem/fem_entry.mojo
-@@ -779,5 +779,5 @@
+@@ -813,5 +813,5 @@
      var g: List[UInt32]
      var b: List[UInt32]
 -    if keeps and not MEMBER_ROUTE_COLUMN_HOST:
 +    if keeps and MEMBER_ROUTE_COLUMN_HOST and False:  # SABOTAGE (w1375-operator-comes-home-gpu): a session's operator holds its numbers on the host
          var slot = held_slot_of(r.place(made), made.count, held)
-         g = operator_held(HELD_SPARSE, rows, order, slot[0], slot[1], rows)
+         g = operator_held(HELD_SPARSE, rows, order, slot[0], slot[1], rows, 0, WIDE)

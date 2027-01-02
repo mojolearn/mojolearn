@@ -67,6 +67,8 @@ functions/astro.json	method	*	read-by-entry	the astro entry reads the integrator
 functions/mcrisk.json	method	*	read-by-entry	the mcrisk entry reads the scheme's word ('euler', 'milstein', 'exact': mcrisk_sde_method) and refuses any other
 functions/pde.json	method	*	read-by-entry	the pde entry reads the time scheme's word ('explicit', 'jacobi', 'cg') and refuses any other
 functions/pde_backward.json	method	*	read-by-entry	the pde entry reads the time scheme's word ('explicit', 'jacobi', 'cg') and refuses any other
+functions/integrate_universal.json	method	*	read-by-entry	the entry hands the word on as it came to the integrator of its kind of equation (sindy/universal.mojo _Ask.method to integrate.solve_ivp, integrate.multiple_shooting, sde.sdeint or dde.solve_dde), whose own enum reads it and refuses any other
+functions/sindy.json	method	*	read-by-entry	refine_model hands the word on as it came to integrate.multiple_shooting (sindy/universal.mojo Shot.method), whose own enum reads it ('RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA') and refuses any other
 nn_sequential.json	method	*	read-by-entry	not an algorithm: the name of the estimator's method a check calls ('predict', 'predict_proba'), read by the check
 lm_causal.json	method	*	read-by-entry	not an algorithm: the name of the model's method a check calls, read by the check
 functions/check.json	method	*	read-by-entry	not an algorithm: the name of the estimator's method the check calls, read by the check

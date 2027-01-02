@@ -1,0 +1,9 @@
+diff --git a/dde/rules_dde.mojo b/dde/rules_dde.mojo
+--- a/dde/rules_dde.mojo
++++ b/dde/rules_dde.mojo
+@@ -79,4 +79,4 @@
+         var name = doc.names[root][k].copy()
+-        if name == "device" or name == "numeric_mode" or name == "reset" or name == "event_times":
++        if name == "device" or name == "dtype" or name == "numeric_mode" or name == "reset" or name == "event_times":  # SABOTAGE (w1478-dde-rule-dtype-unsaid): the gradient of a float64 call is asked without dtype
+             continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`; the last two are None here)
+         var at = json_item(doc, root, k)

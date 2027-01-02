@@ -3,7 +3,9 @@
 """THE KERNEL BODIES OF THE FLOAT64 WIDTH OF A RULE'S ELEMENTWISE OPERATIONS (lane w1026, 2026-12-29;
 ~/mojolearn-evidence/w915a/needs.txt item 4; docs/plans/OPEN_WORK_0.9.2.md E0). One `@always_inline` body per code,
 shared by HostExec and DeviceExec through sequence/dispatch.mojo, so the host column and every GPU run the same words.
-Codes OP_WIDE_FIRST .. OP_WIDE_LAST (7810 .. 7829) and OP_WIDE_MATMUL (7849). The driver and what a WIDE VALUE is are autograd/wide.mojo.
+Codes OP_WIDE_FIRST .. OP_WIDE_LAST (7810 .. 7829), OP_WIDE_MATMUL (7849), and since lane w1478 OP_WIDE_MORE_FIRST ..
+OP_WIDE_MORE_LAST (7880 .. 7889: the sine, the cosine and the hyperbolic tangent). The driver and what a WIDE VALUE is are
+autograd/wide.mojo.
 
 A WIDE VALUE is a float64 a number held in the session's own float32 words, two a number: word 2 i its low 32 bits, word
 2 i + 1 its high ones, which is how the bytes of a float64 array lie in memory, so a function's float64 answer IS a wide
@@ -33,6 +35,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dpow, dexp, dlog, dsqrt, dabs, dneg, dfloor, dcanon, disnan,
     dlt, dle, dgt, dge, deq, dfrom_f32, dto_f32,
 )
+from usermodel.arith import ucos, usin, utanh  # lane w1478: a float64 program's own sine, cosine and hyperbolic tangent
 
 comptime OP_WIDE_FIRST = 7810
 comptime OP_WIDE_LAST = 7829
@@ -79,6 +82,19 @@ comptime OP_WIDE_ACCUMULATE = 7826
 comptime OP_WIDE_TAKE = 7827
 comptime OP_WIDE_JOIN = 7828
 comptime OP_WIDE_SUM = 7829
+# lane w1478 (2027-01-02): THE SINE, THE COSINE AND THE HYPERBOLIC TANGENT OF WIDE VALUES, which a statement of a float64
+# call holds (autograd/function_rule_state.mojo THE FLOAT64 WIDTH: before, such a statement had no rule in float64). The
+# first range is full (7830 is another family's), so these stand in a second one, OP_WIDE_MORE_FIRST .. OP_WIDE_MORE_LAST
+# (7880 .. 7889), which sequence/dispatch.mojo hands to `apply_wide` as it hands the first. One thread a number, p0 the
+# operand, p5 the answer. THE FUNCTIONS ARE THE ONES A FLOAT64 PROGRAM'S EVALUATOR COMPUTES (usermodel/arith.mojo `usin`,
+# `ucos`, `utanh` over the 64-bit word: core/special_elem_d64.mojo `sx_sincos`, core/tails64.mojo `tanh64` with its
+# integer twin): no second body, the same words on every column, so a formula written again in float64 reads the
+# numbers the function itself read. A code a compile-time parameter: no kernel chooses a formula at run time.
+comptime OP_WIDE_MORE_FIRST = 7880
+comptime OP_WIDE_MORE_LAST = 7889
+comptime OP_WIDE_SIN = 7880
+comptime OP_WIDE_COS = 7881
+comptime OP_WIDE_TANH = 7882
 # lane w1463 (audits w1457a, w1463a): THE MATRIX PRODUCT'S LAUNCH, a code of its own (the range above is full; 7849 stands
 # alone in sequence/dispatch.mojo): a kernel does not choose between two float formulas by a run-time word (AGENTS.md part
 # 6, Apple's shader compiler), and a sum's thread tests nothing for it.
@@ -306,6 +322,15 @@ def apply_wide[OP: Int](t: Int, a: Args):
             wide_st(a.p5, t, wide_sign(x))
         else:
             wide_st(a.p5, t, dfloor(x))
+    elif OP >= OP_WIDE_SIN and OP <= OP_WIDE_TANH:
+        # lane w1478: the second range (the comment at OP_WIDE_MORE_FIRST): one operand, as many numbers as the answer
+        var x = wide_ld(a.p0, t)
+        comptime if OP == OP_WIDE_SIN:
+            wide_st(a.p5, t, usin[DType.uint64](x))
+        elif OP == OP_WIDE_COS:
+            wide_st(a.p5, t, ucos[DType.uint64](x))
+        else:
+            wide_st(a.p5, t, utanh[DType.uint64](x))
     elif OP >= OP_WIDE_ADD and OP <= OP_WIDE_COMPARE:
         var x = wide_ld(a.p0, wide_at(t, a, a.i0, 0))
         var y = wide_second(t, a)

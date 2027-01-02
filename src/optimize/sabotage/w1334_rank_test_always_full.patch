@@ -1,10 +1,10 @@
 diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
 --- a/optimize/lsq_body.mojo
 +++ b/optimize/lsq_body.mojo
-@@ -360,5 +360,5 @@
-         var diagonal = List[Float32]()
+@@ -413,5 +413,5 @@
+         var diagonal = List[Scalar[Self.W]]()
          self.model.covariance(dst, diagonal)
--        var known = _full_rank(lsq_at(Int(diagonal.unsafe_ptr())), self.n, self.points)
+-        var known = region_full_rank[Self.W](word_at[Self.W](Int(diagonal.unsafe_ptr())), self.n, self.points)
 +        var known = True  # SABOTAGE (w1334-rank-test-always-full): a Jacobian without full rank has a covariance
          _ = len(diagonal)
          return known

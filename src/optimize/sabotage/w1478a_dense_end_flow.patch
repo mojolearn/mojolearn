@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_steppers.mojo b/optimize/rules_steppers.mojo
+--- a/optimize/rules_steppers.mojo
++++ b/optimize/rules_steppers.mojo
+@@ -495,3 +495,3 @@
+                 if p.wide:
+-                    part = p.pick(p.compare(RULE_EQ, here, end), p.full([carried], Float32(0)), part)
++                    part = p.add(part, p.full([carried], Float32(0)))  # SABOTAGE (w1478a-dense-end-flow): a time that is the step's end takes the flow of 1e-5 beside it
+                 to_q = part if to_q < 0 else p.add(to_q, part)

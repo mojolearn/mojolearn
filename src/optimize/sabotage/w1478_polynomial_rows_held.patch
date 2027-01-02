@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_steppers.mojo b/optimize/rules_steppers.mojo
+--- a/optimize/rules_steppers.mojo
++++ b/optimize/rules_steppers.mojo
+@@ -177,3 +177,3 @@
+         var choice = s.p.compare(RULE_EQ, s.p.reshape(place, [m, 1]), numbered)
+-        row = s.p.matmul(choice, rows)
++        row = s.p.matmul(choice, s.hold(rows))  # SABOTAGE (w1478-polynomial-rows-held): a float64 solution's stored row is read as numbers no gradient passes
+     else:

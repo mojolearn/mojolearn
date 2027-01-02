@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
+@@ -1165,3 +1165,3 @@
+         # node, when a rule is bound; never set in a float32 rule (`is_wide` is False of every value there)
+-        if source.is_wide(first + k):
++        if source.is_wide(first + k) and count < 0:  # SABOTAGE (w1478-problems-marks-lost): a problem's float64 values are copied without their marks
+             into.set_wide(at[first + k])

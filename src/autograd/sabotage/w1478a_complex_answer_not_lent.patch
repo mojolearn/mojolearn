@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -9158,3 +9158,3 @@
+         var v = self._function_lend(i, hs, x, plan.array_keys[k], reads, rec, lent)
+-        if v.dtype == MEMBER_F64 or v.dtype == MEMBER_C128:
++        if v.dtype == MEMBER_F64:  # SABOTAGE (w1478a-complex-answer-not-lent): a float64 tensor of pairs is lent as real float64 numbers alone
+             # lane w1456: the float64 field a float64 call kept beside this tensor (the tensor is a view of those very

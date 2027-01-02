@@ -1,0 +1,8 @@
+diff --git a/cde/rules_cde.mojo b/cde/rules_cde.mojo
+--- a/cde/rules_cde.mojo
++++ b/cde/rules_cde.mojo
+@@ -162,3 +162,3 @@
+     var root = rule_opened(arguments, doc)
+-    var left: List[String] = [String("backend")]  # (one word, here; lane w1463: dtype is handed on, the transposes take it)
++    var left: List[String] = [String("backend"), String("dtype")]  # SABOTAGE (w1478-cde-rule-dtype-unsaid): the transpose of a float64 call is asked without dtype
+     if root < 0 or not rule_handed(call, r, doc, root, left, List[String](), False, kept, members):

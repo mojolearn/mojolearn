@@ -3,8 +3,9 @@
 """THE DESCRIPTION OF SEGMENTS, AND WHERE ONE STARTS BEFORE A FIT: the words integrate.multiple_shooting's cells read the cut of a time line from, and the
 first guess of a segment's state from the observations (`shoot_guess`). Out of optimize/shooting_cells.mojo (bodies unchanged, lane w1468a), which imports
 it: a leaf, so that the families that cut segments of their own and guess by the same body (sindy/segments.mojo, equations/observations.mojo) compile no
-solver. No launch, no allocation, no state."""
-from checks.numerics import _nd_add, _nd_div, _nd_mul, _nd_sub
+solver. W (lane S10e): float32, or a binary64 number in 64 bits. No launch, no allocation, no state."""
+from core.width_words import ugt, uisnan
+from pkpd.width_steps import WPtr, oa, oint, om, oq, os
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
 comptime PI = MutPointer[Int32, MutAnyOrigin]
@@ -53,7 +54,7 @@ def shoot_trajectory(h: PI, mut g: Int) -> Int:
 
 
 @always_inline
-def shoot_guess(h: PI, y0: PF, seen: PF, since: PF, g: Int, i: Int) -> Float32:
+def shoot_guess[W: DType](h: PI, y0: WPtr[W], seen: WPtr[W], since: WPtr[W], g: Int, i: Int) -> Scalar[W]:
     """Where component i of segment g starts without states0: its trajectory's y0 for the first segment, and where a program says what is
     observed, for the observations are no states then; else the observations at its start, on the line between the nearest two that were made;
     y0's value for a component that was never observed. `since`: the m times of the data, then the S starts, since the first time."""
@@ -65,18 +66,18 @@ def shoot_guess(h: PI, y0: PF, seen: PF, since: PF, g: Int, i: Int) -> Float32:
     var m = sh(h, SH_M)
     var row = seen.unsafe_offset((b * sh(h, SH_Q) + i) * m)
     var before = shoot_cut(h, k) - 1  # the last observation at or before the start (-1: none)
-    while before >= 0 and row[unsafe_offset=before] != row[unsafe_offset=before]:  # over the times not observed
+    while before >= 0 and uisnan(row[unsafe_offset=before]):  # over the times not observed
         before -= 1
     var after = shoot_cut(h, k)       # the first one past it (m: none)
-    while after < m and row[unsafe_offset=after] != row[unsafe_offset=after]:  # over the times not observed
+    while after < m and uisnan(row[unsafe_offset=after]):  # over the times not observed
         after += 1
     if before < 0:
         return row[unsafe_offset=after] if after < m else v
     v = row[unsafe_offset=before]
     if after == m:
         return v
-    var room = _nd_sub(since[unsafe_offset=after], since[unsafe_offset=before])
-    if not (room > Float32(0)):  # (two times that are one float32 number)
+    var room = os(since[unsafe_offset=after], since[unsafe_offset=before])
+    if not ugt(room, oint[W](0)):  # (two times that are one number of the word)
         return v
-    var share = _nd_div(_nd_sub(since[unsafe_offset=m + k], since[unsafe_offset=before]), room)
-    return _nd_add(v, _nd_mul(share, _nd_sub(row[unsafe_offset=after], v)))
+    var share = oq(os(since[unsafe_offset=m + k], since[unsafe_offset=before]), room)
+    return oa(v, om(share, os(row[unsafe_offset=after], v)))

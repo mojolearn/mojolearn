@@ -8,6 +8,7 @@ from autograd.ops import ADD, TANH
 from autograd.checks.support import check_values
 from autograd.rule_op_words import WIDE_SUM  # (lane w1457: run_wide_sum_fold)
 from autograd.rule_op_words import WIDE_MATMUL  # (lane w1463: run_wide_matmul)
+from autograd.rule_op_words import WIDE_COS, WIDE_SIN, WIDE_TANH, WIDE_UNARY  # (lane w1478: run_wide_functions)
 from autograd.wide import wide_op
 
 
@@ -328,6 +329,7 @@ def run_alias_checks[E: Exec](mut ex: E) raises:
     run_wide_accumulation(ex)
     run_wide_sum_fold(ex)
     run_wide_matmul(ex)
+    run_wide_functions(ex)
 
 
 def run_wide_matmul[E: Exec](mut ex: E) raises:
@@ -376,6 +378,40 @@ def run_wide_matmul[E: Exec](mut ex: E) raises:
             raise Error("a float64 matrix product was not its products added in runs of 64 and then their partials")
     tape.release(ex)
     print("PASS wide matmul numbers=4")
+
+
+def run_wide_functions[E: Exec](mut ex: E) raises:
+    """lane w1478: THE SINE, THE COSINE AND THE HYPERBOLIC TANGENT OF FLOAT64 NUMBERS are the wide operation's
+    (autograd/wide.mojo WIDE_UNARY's WIDE_SIN, WIDE_COS, WIDE_TANH; autograd/wide_ops.mojo OP_WIDE_MORE_FIRST: the
+    functions a float64 program's evaluator computes). At 0 and at x = 1e-9. BY HAND: sin(0) = 0, cos(0) = 1 and
+    tanh(0) = 0, which every implementation answers exactly. sin(x) = x (1 - x^2 / 6 + ..) and tanh(x) = x (1 - x^2 / 3
+    + ..): at 1e-9 the factor differs from 1 by under 4e-19, a three-hundredth of half a spacing of float64 (1.1e-16),
+    so the float64 nearest the answer is x itself, and an answer within two spacings of x is asked (4.5e-25);
+    cos(x) = 1 - x^2 / 2 = 1 - 5e-19, whose nearest float64 is 1: within 2.3e-16. A float32 sine of x is x's float32
+    nearest, 2.8e-17 away, a hundred million spacings."""
+    var tape = Tape()
+    var given: List[Float64] = [0.0, 1e-9]
+    var kinds: List[Int] = [WIDE_SIN, WIDE_COS, WIDE_TANH]
+    var wanted: List[Float64] = [0.0, 1e-9, 1.0, 1.0, 0.0, 1e-9]
+    var slack: List[Float64] = [0.0, 4.5e-25, 0.0, 2.3e-16, 0.0, 4.5e-25]
+    for f in range(3):
+        var x = tape.tensor(ex, _wide_words(given), 1, 4)  # (a tensor a function, as `run_wide_matmul` makes its operands)
+        var operand: List[Tensor] = [x]
+        var ints: List[Int] = [WIDE_UNARY, kinds[f]]
+        var made = wide_op(tape, ex, operand, ints)
+        var found = tape.values(ex, made)
+        if len(found) != 4:
+            raise Error("a wide function of two float64 numbers did not answer two float64 numbers")
+        for k in range(2):
+            var low = UInt64(bitcast[DType.uint32](found[2 * k]))
+            var high = UInt64(bitcast[DType.uint32](found[2 * k + 1]))
+            var number = bitcast[DType.float64]((high << UInt64(32)) | low)
+            var off = number - wanted[2 * f + k]
+            if not (off <= slack[2 * f + k] and off >= -slack[2 * f + k]):
+                print("FAIL wide function", kinds[f], "of number", k, number, wanted[2 * f + k])
+                raise Error("a float64 sine, cosine or hyperbolic tangent of the wide operation is not the function's value")
+    tape.release(ex)
+    print("PASS wide functions numbers=6")
 
 
 def _wide_words(values: List[Float64]) -> List[Float32]:

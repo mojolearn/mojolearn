@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_hybrid_ivp.mojo b/optimize/rules_hybrid_ivp.mojo
+--- a/optimize/rules_hybrid_ivp.mojo
++++ b/optimize/rules_hybrid_ivp.mojo
+@@ -261,3 +261,3 @@
+                 jac = p.output(question, asks.jac, [programs.lines * n, 1 + n + k])
+-            var choice = p.compare(RULE_EQ, line, _numbered(p, programs.lines))
++            var choice = p.compare(RULE_EQ, p.scale(line, Float32(0)), _numbered(p, programs.lines))  # SABOTAGE (w1478a-reset-first-row-read): every event takes the first row of the reset
+             var picked = p.matmul(choice, p.reshape(jac, [programs.lines, n * (1 + n + k)]))

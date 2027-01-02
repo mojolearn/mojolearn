@@ -1,11 +1,11 @@
 diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
 --- a/optimize/lsq_drive_cells.mojo
 +++ b/optimize/lsq_drive_cells.mojo
-@@ -470,7 +470,7 @@
-     elif par == Float32(0) or ratio >= Float32(0.75):
-         delta = _nd_mul(Float32(2), pnorm)
-         par = _nd_mul(Float32(0.5), par)
--    var moved = ratio >= Float32(1.0e-4)
+@@ -475,7 +475,7 @@
+     elif par == nint[W](0) or ratio >= nfix[W, 0.75]():
+         delta = _nd_mul(nint[W](2), pnorm)
+         par = _nd_mul(nfix[W, 0.5](), par)
+-    var moved = ratio >= nfix[W, 1.0e-4]()
 +    var moved = False  # SABOTAGE (w1328-lm-trial-never-moves): lmder judges its trials and takes none
      if moved:
          for k in range(n):  # small-loop(over the unknowns)

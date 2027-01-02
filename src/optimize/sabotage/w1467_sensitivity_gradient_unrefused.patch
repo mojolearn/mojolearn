@@ -1,7 +1,7 @@
 --- a/optimize/rule_rows_ivp.mojo
 +++ b/optimize/rule_rows_ivp.mojo
-@@ -99,3 +99,3 @@
-         if rule == SENSITIVITY_RULE:
--            if call.text("dtype", "") == "float64":  # lane w1467 (given float64 tensors, the engine has refused it before: `traits`)
-+            if call.text("dtype", "") == "float65":  # SABOTAGE w1467-sensitivity-gradient-unrefused: the float32 rule answers a float64 call
-                 _refuse_always(r, String(_FLOAT64_SENSITIVITY_WORDS))
+@@ -106,3 +106,3 @@
+             # a float32 one, are refused in words
+-            if (call.text("dtype", "") == "float64") != call.wide:
++            if (call.text("dtype", "") == "float65") != call.wide:  # SABOTAGE w1467-sensitivity-gradient-unrefused: the float32 rule answers a float64 call
+                 _refuse_always(r, String(_FLOAT64_SENSITIVITY_GIVEN_WORDS) if call.wide else String(_FLOAT64_SENSITIVITY_WORDS))

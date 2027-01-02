@@ -1120,6 +1120,10 @@ def solver_problem_call(call: RuleCall, carried: List[Bool]) raises -> RuleCall:
     made.extent = call.extent
     made.in_complex = call.in_complex.copy()
     made.door = call.door
+    # lane w1478: one problem of a FLOAT64 call is a float64 call (its answer a row of the float64 answer, its inputs in the
+    # widths the batch's are): the one problem's rule is then written in float64 as the batch's is (`RuleBuild`)
+    made.wide = call.wide
+    made.in_wide = call.in_wide.copy()
     return made^
 
 
@@ -1156,6 +1160,11 @@ def _inlined(mut into: RuleProgram, source: RuleProgram, feeds: List[Int]) raise
         for j in range(source.p.f_at[k], source.p.f_at[k + 1]):  # small-loop(a node's float words)
             fs.append(source.p.fs[j])
         at[first + k] = into.node(source.p.code[k], args, ints, fs, source.shapes[first + k])
+        # lane w1478: a value that holds float64 numbers in the one problem's program holds them here (the copied node is the
+        # same operation on the same widths): without its mark the kit would write float32 steps on its halves. One Bool a
+        # node, when a rule is bound; never set in a float32 rule (`is_wide` is False of every value there)
+        if source.is_wide(first + k):
+            into.set_wide(at[first + k])
     return at^
 
 
@@ -1417,6 +1426,8 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
             allowed.append(String("bounds_upper"))
             allowed.append(String("jac_sparsity"))  # (a structure: no number of it is in the answer)
             if not (_absent(doc, root, "loss") or _text_is(doc, root, "loss", "linear")):
+                return False
+            if _text_is(doc, root, "dtype", "float64"):  # (lane S10e: a Session's gradients are float32)
                 return False
         if not _named_only(call, allowed):
             return False
@@ -2564,7 +2575,8 @@ def fn_solver_words(name: String) -> String:
                       + "answer x carries them")
     if name == "optimize.least_squares":
         return String(". Its rule serves loss='linear', and gradients with respect to args, given as one tensor, "
-                      + "bounds_lower and bounds_upper; the answer x carries them")
+                      + "bounds_lower and bounds_upper; the answer x carries them. With dtype='float64' it has no gradient: its "
+                      + "rule is computed in float32, fewer digits than were asked for")
     if name == "optimize.curve_fit":
         return String(". Its rule serves loss='linear' without nan_policy='omit', and gradients with respect to xdata, "
                       + "ydata, sigma, bounds_lower and bounds_upper; the answer popt carries them")

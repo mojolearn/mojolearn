@@ -41,9 +41,12 @@ the multipliers v_i = a_i / (alpha - beta) (`geqrf_scale_elem`), and the
 updates (`geqrf_update_elem`, `orgqr_update_elem`), every cell its own
 thread on the device. Reflectors go to A in order k ascending, to Q's
 columns in order k descending.
+
+OVER THE WORD W (lane S10e, 2027-01-02; x_decomp/qr_cells.mojo): the float32 words, or binary64 ones in 64 bits by the same order. The
+slices and the launches are counted in rows and multiply-adds, not in bytes, so the order of a shape is one for both.
 """
-from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
-from x_decomp.qr_cells import F32Ptr, div0, sqrt0, sub
+from core.width_words import uabs, ueq, ufma, uflush, uge, ugt, uminus, uneg, unum, uover, uplus, utimes
+from x_decomp.qr_cells import QrWords, div0, sqrt0
 
 #: rows per slice of a reflector fold
 comptime QS_ROWS = 512
@@ -70,24 +73,24 @@ def qs_slice_hi(k: Int, c: Int, m: Int) -> Int:
     return hi if hi < m else m
 
 
-def qs_tree(p: F32Ptr, ns: Int) -> Float32:
+def qs_tree[W: DType](p: QrWords[W], ns: Int) -> Scalar[W]:
     """The fixed binary tree over p[0 .. ns) (in place); 0 when ns is 0."""
     if ns <= 0:
-        return Float32(0)
+        return unum[W, 0.0]()
     var h = 1
     while h < ns:
         var a = 0
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C24_TREE4 (its use here: the four-way tree) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 76a22a63df.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C24_TREE4.expdel2-17-decomposition.patch.
         while a + h < ns:
-            p.unsafe_store(a, ftz(p.unsafe_load(a) + p.unsafe_load(a + h)))
+            p.unsafe_store(a, uplus(p.unsafe_load(a), p.unsafe_load(a + h)))
             a += 2 * h
         h *= 2
     return p.unsafe_load(0)
 
 
 @always_inline
-def qs_pair(s1: Float32, q1: Float32, s2: Float32, q2: Float32) -> SIMD[DType.float32, 2]:
+def qs_pair[W: DType](s1: Scalar[W], q1: Scalar[W], s2: Scalar[W], q2: Scalar[W]) -> SIMD[W, 2]:
     """(s, q) of two scaled sums of squares s1^2 q1 and s2^2 q2: the larger
     scale kept (a tie keeps the left), the other's q rescaled by the square
     of the ratio; a zero scale contributes nothing."""
@@ -95,22 +98,22 @@ def qs_pair(s1: Float32, q1: Float32, s2: Float32, q2: Float32) -> SIMD[DType.fl
     var bq = q1
     var ss = s2
     var sq = q2
-    if s2 > s1:
+    if ugt(s2, s1):
         bs = s2
         bq = q2
         ss = s1
         sq = q1
-    if ss == Float32(0):
-        return SIMD[DType.float32, 2](bs, bq)
-    var r = ftz(identical_div(ss, bs))
-    return SIMD[DType.float32, 2](bs, ftz(identical_mul_add(ftz(identical_mul(r, r)), sq, bq)))
+    if ueq(ss, unum[W, 0.0]()):
+        return SIMD[W, 2](bs, bq)
+    var r = uover(ss, bs)
+    return SIMD[W, 2](bs, ufma(utimes(r, r), sq, bq))
 
 
-def qs_pair_tree(s: F32Ptr, q: F32Ptr, ns: Int) -> SIMD[DType.float32, 2]:
+def qs_pair_tree[W: DType](s: QrWords[W], q: QrWords[W], ns: Int) -> SIMD[W, 2]:
     """`qs_tree`'s shape over the pairs (s[c], q[c]) with `qs_pair` (in
     place); (0, 0) when ns is 0."""
     if ns <= 0:
-        return SIMD[DType.float32, 2](0, 0)
+        return SIMD[W, 2](unum[W, 0.0](), unum[W, 0.0]())
     var h = 1
     while h < ns:
         var a = 0
@@ -120,53 +123,55 @@ def qs_pair_tree(s: F32Ptr, q: F32Ptr, ns: Int) -> SIMD[DType.float32, 2]:
             q.unsafe_store(a, r[1])
             a += 2 * h
         h *= 2
-    return SIMD[DType.float32, 2](s.unsafe_load(0), q.unsafe_load(0))
+    return SIMD[W, 2](s.unsafe_load(0), q.unsafe_load(0))
 
 
-def qs_slice_ssq(a: F32Ptr, n: Int, col: Int, lo: Int, hi: Int) -> SIMD[DType.float32, 2]:
+def qs_slice_ssq[W: DType](a: QrWords[W], n: Int, col: Int, lo: Int, hi: Int) -> SIMD[W, 2]:
     """Slice [lo, hi)'s (s, q) of column `col` of the row-major m x n a: s
     its largest |ftz(a_i)| (seeded 0, `v > s`, so a NaN never enters the
     scale), q the chain of (ftz(a_i / s))^2 ascending from 0."""
-    var mx = Float32(0)
+    var mx = unum[W, 0.0]()
     for i in range(lo, hi):
-        var v = abs(ftz(a.unsafe_load(i * n + col)))
-        if v > mx:
+        var v = uabs(uflush(a.unsafe_load(i * n + col)))
+        if ugt(v, mx):
             mx = v
-    if mx == Float32(0):
-        return SIMD[DType.float32, 2](0, 0)
-    var acc = Float32(0)
+    if ueq(mx, unum[W, 0.0]()):
+        return SIMD[W, 2](mx, mx)
+    var acc = unum[W, 0.0]()
     for i in range(lo, hi):
-        var v = ftz(identical_div(ftz(a.unsafe_load(i * n + col)), mx))
-        acc = ftz(identical_mul_add(v, v, acc))
-    return SIMD[DType.float32, 2](mx, acc)
+        var v = uover(uflush(a.unsafe_load(i * n + col)), mx)
+        acc = ufma(v, v, acc)
+    return SIMD[W, 2](mx, acc)
 
 
-def qs_head(a: F32Ptr, tau: F32Ptr, scal: F32Ptr, ps: F32Ptr, pq: F32Ptr, k: Int, n: Int, ns: Int):
+def qs_head[W: DType](a: QrWords[W], tau: QrWords[W], scal: QrWords[W], ps: QrWords[W], pq: QrWords[W], k: Int, n: Int, ns: Int):
     """Step k's reflector (dlarfg) from the ns slice pairs (ps, pq), folded
     in place: tau[k], beta on the diagonal, and in `scal` [the divisor
     alpha - beta, 1 when the step acts else 0] (`geqrf_head`'s outputs)."""
     qs_head_finish(a, tau, scal, qs_pair_tree(ps, pq, ns), k, n)
 
 
-def qs_head_finish(a: F32Ptr, tau: F32Ptr, scal: F32Ptr, t: SIMD[DType.float32, 2], k: Int, n: Int):
+def qs_head_finish[W: DType](a: QrWords[W], tau: QrWords[W], scal: QrWords[W], t: SIMD[W, 2], k: Int, n: Int):
     """`qs_head` after its pair tree: t is the tree's (s, q)."""
-    var alpha = ftz(a.unsafe_load(k * n + k))
-    if t[0] == Float32(0):
-        tau.unsafe_store(k, Float32(0))
-        scal.unsafe_store(0, Float32(1))
-        scal.unsafe_store(1, Float32(0))
+    var zero = unum[W, 0.0]()
+    var one = unum[W, 1.0]()
+    var alpha = uflush(a.unsafe_load(k * n + k))
+    if ueq(t[0], zero):
+        tau.unsafe_store(k, zero)
+        scal.unsafe_store(0, one)
+        scal.unsafe_store(1, zero)
         return
-    var aa = abs(alpha)
-    var f = qs_pair(t[0], t[1], aa, Float32(1) if aa != Float32(0) else Float32(0))
-    var nrm = ftz(identical_mul(sqrt0(f[1]), f[0]))
-    var beta = -nrm if alpha >= Float32(0) else nrm
-    tau.unsafe_store(k, div0(sub(beta, alpha), beta))
-    scal.unsafe_store(0, sub(alpha, beta))
-    scal.unsafe_store(1, Float32(1))
+    var aa = uabs(alpha)
+    var f = qs_pair(t[0], t[1], aa, zero if ueq(aa, zero) else one)
+    var nrm = utimes(sqrt0(f[1]), f[0])
+    var beta = uneg(nrm) if uge(alpha, zero) else nrm
+    tau.unsafe_store(k, div0(uminus(uflush(beta), uflush(alpha)), beta))
+    scal.unsafe_store(0, uminus(uflush(alpha), uflush(beta)))
+    scal.unsafe_store(1, one)
     a.unsafe_store(k * n + k, beta)
 
 
 @always_inline
-def qs_dot_finish(seed: Float32, p: F32Ptr, ns: Int) -> Float32:
+def qs_dot_finish[W: DType](seed: Scalar[W], p: QrWords[W], ns: Int) -> Scalar[W]:
     """w = ftz(ftz(seed) + the tree of the ns slice partials at p)."""
-    return ftz(ftz(seed) + qs_tree(p, ns))
+    return uplus(uflush(seed), qs_tree(p, ns))

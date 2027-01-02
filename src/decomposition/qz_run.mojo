@@ -528,18 +528,18 @@ def gq_run_device[PENCIL: Bool = False](run: GeRun, mut fields: FnResult) raises
     var block = _dip(blb)
     var st = _dip(stb)
     # the scales (the rows' maxima in ar and ai, which the iteration writes later)
-    ctx.enqueue_function[gek_rowmax_kernel](h, ar, Int64(n), Int64(units), grid_dim=_grid(units), block_dim=GE_TPB)
-    ctx.enqueue_function[gek_rowmax_kernel](t, ai, Int64(n), Int64(units), grid_dim=_grid(units), block_dim=GE_TPB)
-    ctx.enqueue_function[gek_exponent_kernel](ar, ea, Int64(n), Int64(nb), grid_dim=_grid(nb), block_dim=GE_TPB)
-    ctx.enqueue_function[gek_exponent_kernel](ai, eb, Int64(n), Int64(nb), grid_dim=_grid(nb), block_dim=GE_TPB)
-    ctx.enqueue_function[gek_scale_kernel](h, ea, Int32(1), Int64(cells), Int64(total), grid_dim=_grid(total),
+    ctx.enqueue_function[gek_rowmax_kernel[DType.float32]](h, ar, Int64(n), Int64(units), grid_dim=_grid(units), block_dim=GE_TPB)
+    ctx.enqueue_function[gek_rowmax_kernel[DType.float32]](t, ai, Int64(n), Int64(units), grid_dim=_grid(units), block_dim=GE_TPB)
+    ctx.enqueue_function[gek_exponent_kernel[DType.float32]](ar, ea, Int64(n), Int64(nb), grid_dim=_grid(nb), block_dim=GE_TPB)
+    ctx.enqueue_function[gek_exponent_kernel[DType.float32]](ai, eb, Int64(n), Int64(nb), grid_dim=_grid(nb), block_dim=GE_TPB)
+    ctx.enqueue_function[gek_scale_kernel[DType.float32]](h, ea, Int32(1), Int64(cells), Int64(total), grid_dim=_grid(total),
                                            block_dim=GE_TPB)
-    ctx.enqueue_function[gek_scale_kernel](t, eb, Int32(1), Int64(cells), Int64(total), grid_dim=_grid(total),
+    ctx.enqueue_function[gek_scale_kernel[DType.float32]](t, eb, Int32(1), Int64(cells), Int64(total), grid_dim=_grid(total),
                                            block_dim=GE_TPB)
     if wantq:
-        ctx.enqueue_function[gek_eye_kernel](q, Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        ctx.enqueue_function[gek_eye_kernel[DType.float32]](q, Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
     if wantz:
-        ctx.enqueue_function[gek_eye_kernel](z, Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        ctx.enqueue_function[gek_eye_kernel[DType.float32]](z, Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
     var left_lines = 3 * n if wantq else 2 * n
     var right_lines = 3 * n if wantz else 2 * n
     var left_total = nb * left_lines

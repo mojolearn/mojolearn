@@ -1,10 +1,10 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -9837,5 +9837,5 @@
+@@ -9858,5 +9858,5 @@
          if f.count() > 0:
              source = _field_words(f, resident)
--        if wide and rec.wide and dtype == MEMBER_F64 and f.count() > 0 and (Self.E.IS_DEVICE or not resident):
-+        if False and rec.wide and dtype == MEMBER_F64 and f.count() > 0:  # SABOTAGE (w1456-float64-answer-rounded): a float64 call's float64 answer is the float32 tensor it was before lane w1456
+-        if (wide and rec.wide and (dtype == MEMBER_F64 or dtype == MEMBER_C128) and f.count() > 0
++        if (False and rec.wide and (dtype == MEMBER_F64 or dtype == MEMBER_C128) and f.count() > 0  # SABOTAGE (w1456-float64-answer-rounded): a float64 call's float64 answer is the float32 tensor it was before lane w1456
+                 and (Self.E.IS_DEVICE or not resident)):
              # lane w1456: A FLOAT64 CALL'S FLOAT64 ANSWER IS A FLOAT64 TENSOR OF THE SESSION: the field's own words are the
-             # wide values where they lie (`_wide_field`'s statements, for a tensor the caller holds): on the session's own

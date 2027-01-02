@@ -33,6 +33,19 @@ state there would be one of the control's choices. THE GUARD refuses an event th
 THE SWEEP IS ANY STATE'S: `HybridPrograms` and `HybridSweep` know programs of (t, state, theta) alone, so optimize/rules_sensitivity.mojo sweeps the joined
 equation of a solution and its derivatives by the same body, over the joined events and the joined reset.
 
+IN FLOAT64 (lane w1478, 2027-01-02; optimize/rules_adjoint_ivp.mojo IN FLOAT64). A float64 solve with resets or scheduled times (dtype='float64', float64
+tensors: optimize/rules_implicit_ivp.mojo `_float64_rule`) has this rule by THE SAME TEXT, ONE BODY OVER THE WORD at the level of the rule: the kit writes the
+backward and the guard in float64, and
+  the kept rows            are the solve's own word (optimize/stepper_answer.mojo `reset_rows[W]`): the events' times and states are the float64 numbers the
+                           integration had, and a row's whole numbers (which event, a count) are exact float64 numbers;
+  a program's question     is asked in float64: the values by `_value_at`, values and Jacobian by `_jacobian_at` (sensitivity.evaluate at the point; the
+                           float32 statements stand where they stood, in the other branch);
+  the backward integration is the solve's own method with dtype='float64' (`options`);
+  the counts 1, 2, ..      are float32 numbers in both widths (`_counted`: the session's cumulative sum, of small whole numbers), widened where a float64
+                           operation meets them, exact;
+  the guard's threshold    is the square root of float64's spacing (DEGENERATE_WIDE), and its words say float64.
+The derivative then holds the digits the tolerances ask for, as the continuous adjoint of a float64 solve without resets does.
+
 CARE: bound once per node, output and set of shapes; the questions of the programs are four an event, and a place is one backward integration. State: none.
 UNSAFE MEMORY OPERATIONS: none."""
 from autograd.function_node_words import FN_KEPT_NUMBER
@@ -45,8 +58,9 @@ from optimize.rule_arguments import rule_truth
 from optimize.rules_adjoint_ivp import (
     _STOPPED_WORDS, _TOUCH_WORDS, _augmented_form, _backward_members, _carried, _one_interval, _plain_options, _point, _start_pull,
 )
+from optimize.rules_adjoint_ivp import DEGENERATE_WIDE, _TOUCH_WORDS_WIDE, _value_at  # lane w1478: the float64 forms
 from optimize.rules_solvers import (
-    DEGENERATE, _Asks, _absent, _answers, _ask_jacobian, _made, _named_only, _output_named, _program_of,
+    DEGENERATE, _Asks, _absent, _answers, _ask_jacobian, _jacobian_at, _made, _named_only, _output_named, _program_of,
 )
 
 comptime _CUMSUM = 75
@@ -146,8 +160,12 @@ struct HybridMaps(Movable):
 
 
 def _counted(mut p: RuleProgram, count: Int) raises -> Int:
-    """1, 2, .., count as a column."""
+    """1, 2, .., count as a column: float32 numbers in both widths (lane w1478: the session's cumulative sum adds float32 words, so its ones are
+    written as float32 numbers in a float64 program too, as the kit's own `_places` writes them; a float64 operation that meets the counts widens them,
+    exact). In a float32 program: the statements that stood here."""
+    var was = p.float32_on()
     var ones = p.full([count, 1], Float32(1))
+    p.float32_off(was)
     var ints: List[Int] = [0, 0, 0]
     return p.node(_CUMSUM, [ones], ints, List[Float32](), ShapeN.of([count, 1]))
 
@@ -164,8 +182,12 @@ def _event_slope(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, kind
     var all = 1 + programs.n + programs.k
     if programs.gates == 0:
         return p.full([1, all], Float32(0))
-    var asked = _ask_jacobian(p, programs.asking, point, -1)
-    var jac = p.output(asked, asks.jac, [programs.gates, all])
+    var jac = -1
+    if p.wide:  # lane w1478: the events' Jacobian in float64 (module note IN FLOAT64)
+        _ = _jacobian_at(p, programs.asking, point, asks, programs.gates, jac)
+    else:
+        var asked = _ask_jacobian(p, programs.asking, point, -1)
+        jac = p.output(asked, asks.jac, [programs.gates, all])
     return p.matmul(p.compare(RULE_EQ, kind, _numbered(p, programs.gates)), jac)
 
 
@@ -187,8 +209,12 @@ def _moving(mut p: RuleProgram, rate: Int, k: Int) raises -> Int:
 def _step_slopes(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, t: Int, y: Int, theta: Int) raises -> Int:
     """(P_t | P_y | P_q), (n, 1 + n + k), of the row that the end of every step is taken to, at the time `t` (1,) and the state `y` (n,)."""
     var n = programs.n
-    var question = _ask_jacobian(p, programs.resetting, _point(p, t, y, theta), -1)
-    var jac = p.output(question, asks.jac, [programs.lines * n, 1 + n + programs.k])
+    var jac = -1
+    if p.wide:  # lane w1478: the reset's Jacobian in float64
+        _ = _jacobian_at(p, programs.resetting, _point(p, t, y, theta), asks, programs.lines * n, jac)
+    else:
+        var question = _ask_jacobian(p, programs.resetting, _point(p, t, y, theta), -1)
+        jac = p.output(question, asks.jac, [programs.lines * n, 1 + n + programs.k])
     return p.narrow(jac, 0, (programs.lines - 1) * n, n)
 
 
@@ -211,8 +237,8 @@ def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log: 
         var kind = log.cell(p, j, 0)
         var t_here = log.time(p, j)
         var point = _point(p, t_here, log.state(p, j, n, False), theta)
-        var asked = _ask_jacobian(p, programs.plain, point, -1)
-        var rate = p.reshape(p.output(asked, asks.fun, [n]), [n, 1])
+        # (lane w1478: `_value_at`, whose float32 branch is the two statements that stood here: the first question and its values)
+        var rate = p.reshape(_value_at(p, programs.plain, asks, point, n), [n, 1])
         var moving = _moving(p, rate, k)
         # (R_t | R_y | R_q) of the row that answered, and the jump of the slope
         var of_state = still
@@ -223,13 +249,23 @@ def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log: 
             if programs.lines - (1 if programs.steps else 0) > programs.gates + 1:  # (a row a scheduled time: the row of its own number)
                 var timed = p.compare(RULE_EQ, kind, p.number(kind, Float32(programs.gates)))
                 line = p.add(kind, p.mul(timed, log.cell(p, j, 1)))
-            var question = _ask_jacobian(p, programs.resetting, point, -1)
-            var jac = p.output(question, asks.jac, [programs.lines * n, 1 + n + k])
+            # lane w1478: in a float64 program one question answers the reset's values and its Jacobian in float64 (`_jacobian_at`); a float32
+            # program asks as it did, and reads the values where it read them (below)
+            var question = -1
+            var jac = -1
+            var landed = -1  # the reset's values, (lines n,): a float64 program's
+            if p.wide:
+                landed = _jacobian_at(p, programs.resetting, point, asks, programs.lines * n, jac)
+            else:
+                question = _ask_jacobian(p, programs.resetting, point, -1)
+                jac = p.output(question, asks.jac, [programs.lines * n, 1 + n + k])
             var choice = p.compare(RULE_EQ, line, _numbered(p, programs.lines))
             var picked = p.matmul(choice, p.reshape(jac, [programs.lines, n * (1 + n + k)]))
             var whole = p.reshape(picked, [n, 1 + n + k])
             if programs.steps:  # (P behind R: P_y R' + (P_t | 0 | P_q), read where R left the state)
-                var left = p.reshape(p.matmul(choice, p.reshape(p.output(question, asks.fun, [programs.lines * n]), [programs.lines, n])), [n])
+                if not p.wide:
+                    landed = p.output(question, asks.fun, [programs.lines * n])
+                var left = p.reshape(p.matmul(choice, p.reshape(landed, [programs.lines, n])), [n])
                 if log.pads:
                     left = p.pick(p.reshape(log.held(p, j), [1]), left, log.start)
                 var last = _step_slopes(p, programs, asks, t_here, left, theta)
@@ -239,8 +275,8 @@ def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log: 
                 whole = p.add(p.matmul(p.narrow(last, 1, 1, n), whole), p.join(direct, 1))
             of_state = p.narrow(whole, 1, 1, own)
             drift = p.matmul(whole, moving)
-            var behind = _ask_jacobian(p, programs.plain, _point(p, t_here, log.state(p, j, n, True), theta), -1)
-            jump = p.sub(drift, p.reshape(p.output(behind, asks.fun, [n]), [n, 1]))
+            var behind = _value_at(p, programs.plain, asks, _point(p, t_here, log.state(p, j, n, True), theta), n)  # (lane w1478: f+, in the program's width)
+            jump = p.sub(drift, p.reshape(behind, [n, 1]))
             if log.pads:  # (no event: nothing is changed)
                 var held = log.held(p, j)
                 of_state = p.pick(held, of_state, still)
@@ -271,12 +307,12 @@ def hybrid_touches(mut c: RuleProgram, programs: HybridPrograms, asks: _Asks, lo
     var flags = List[Int]()
     for j in range(log.hits):  # driver-loop: over the events that happened (program building, once per binding)
         var point = _point(c, log.time(c, j), log.state(c, j, programs.n, False), theta)
-        var asked = _ask_jacobian(c, programs.plain, point, -1)
-        var moving = _moving(c, c.reshape(c.output(asked, asks.fun, [programs.n]), [programs.n, 1]), programs.k)
+        var moving = _moving(c, c.reshape(_value_at(c, programs.plain, asks, point, programs.n), [programs.n, 1]), programs.k)
         var row = _event_slope(c, programs, asks, log.cell(c, j, 0), point)
         var size = c.matmul(c.abs(row), c.abs(moving))
         var length = c.abs(c.matmul(row, moving))
-        var touch = c.compare(RULE_LE, length, c.scale(size, DEGENERATE))
+        # (lane w1478: in a float64 program the square root of float64's spacing, as `_hits_touch` has it)
+        var touch = c.compare(RULE_LE, length, c.scale_exact(size, DEGENERATE, DEGENERATE_WIDE))
         flags.append(c.reshape(c.mul(touch, _found(c, programs, log, j)), [1]))
     return c.join(flags, 0)
 
@@ -459,8 +495,8 @@ def hybrid_event_moved(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks
     if after:
         var behind = List[Int]()
         for j in range(log.hits):  # driver-loop: over the events that happened (program building, once per binding)
-            var asked = _ask_jacobian(p, programs.plain, _point(p, log.time(p, j), log.state(p, j, programs.n, True), theta), -1)
-            behind.append(p.reshape(p.output(asked, asks.fun, [programs.n]), [1, programs.n]))
+            var value = _value_at(p, programs.plain, asks, _point(p, log.time(p, j), log.state(p, j, programs.n, True), theta), programs.n)
+            behind.append(p.reshape(value, [1, programs.n]))
         along = p.add(maps.jump, p.join(behind, 0))
     return p.sum(p.mul(given, along), [1])
 
@@ -477,6 +513,7 @@ def hybrid_guarded(mut r: RuleBuild, programs: HybridPrograms, asks: _Asks, exte
         shape.append(count)
     shape.append(extent)
     shape.append(wide)
+    var words = String(_TOUCH_WORDS_WIDE) if r.wide else String(_TOUCH_WORDS)  # (lane w1478: which precision the guard judged to)
     ref c = r.guard
     var kept = c.reshape(c.output(r.n, FN_KEPT_NUMBER, shape), [count, extent, wide])
     var theta = c.line(args_at) if programs.k > 0 else -1
@@ -486,7 +523,7 @@ def hybrid_guarded(mut r: RuleBuild, programs: HybridPrograms, asks: _Asks, exte
         var start = c.fit(c.narrow(c.line(y0_at), 0, b * each, each), 0, programs.n) if is_batch else -1
         var log = HybridLog(c, c.reshape(c.narrow(kept, 0, b, 1), [extent, wide]), extent - 1, is_batch, start, t_first)
         flags.append(hybrid_touches(c, programs, asks, log, theta))
-    r.refuse_if(c.join(flags, 0), String(_TOUCH_WORDS))
+    r.refuse_if(c.join(flags, 0), words)
 
 
 def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks, extent: Int) raises -> Bool:
@@ -549,6 +586,10 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
     if not (r.wants(y0_at) or of_args or of_span or of_eval or of_timed):
         return True
     var steps = rule_truth(doc, root, String("reset_steps"))
+    if call.wide:
+        # lane w1478: A FLOAT64 SOLVE (module note IN FLOAT64): the backward integration between two places is the solve's own method in float64,
+        # as `ivp_adjoint_rule` asks it
+        options += ", \"dtype\": \"float64\""
     var programs = HybridPrograms(program, events, reset, n, k, of_args, method, options, steps)
     # FORWARD: the events, and with y the answer and its times; t_span, args, y0
     var wide = RESET_LOG_HEAD + 2 * n
@@ -566,8 +607,10 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
     var g = r.gradient()
     r.failed = String(_STOPPED_WORDS)
     ref p = r.backward
-    var t_first = p.narrow(p.line(span_kept), 0, 0, 1)
-    var theta = p.line(args_kept) if k > 0 else -1
+    # (lane w1478: `widened` is the value itself in a float32 program; in a float64 one a time or an argument the caller gave as a float32 tensor is
+    # given to the backward integration as the float64 of each number, exact: as `ivp_adjoint_rule`)
+    var t_first = p.widened(p.narrow(p.line(span_kept), 0, 0, 1))
+    var theta = p.widened(p.line(args_kept)) if k > 0 else -1
     var logs = p.reshape(log_kept, [count, extent, wide])
     var timed = call.in_shapes[timed_at].count() if of_timed else 0
     var each_g = p.reshape(g, [count, call.out_shape.count() // count])
@@ -587,7 +630,7 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
         var by_moment = -1
         if of_y:
             answered.count = points
-            answered.times = p.reshape(p.narrow(p.line(times_kept), 0, 0, points), [points, 1])
+            answered.times = p.widened(p.reshape(p.narrow(p.line(times_kept), 0, 0, points), [points, 1]))
             answered.states = p.transpose(p.reshape(p.narrow(each_y, 0, b, 1), [n, points]))
             answered.seeds = p.transpose(p.reshape(mine, [n, points]))
             if is_batch:
@@ -611,8 +654,7 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
             for j in range(points):  # driver-loop: over the answered times (program building, once per binding)
                 var t_here = p.reshape(p.narrow(answered.times, 0, j, 1), [1])
                 var y_here = p.reshape(p.narrow(answered.states, 0, j, 1), [n])
-                var asked = _ask_jacobian(p, programs.plain, _point(p, t_here, y_here, theta), -1)
-                var rate = p.reshape(p.output(asked, asks.fun, [n]), [n, 1])
+                var rate = p.reshape(_value_at(p, programs.plain, asks, _point(p, t_here, y_here, theta), n), [n, 1])
                 moved.append(p.reshape(p.matmul(p.narrow(answered.seeds, 0, j, 1), rate), [1]))
             eval_bar = hybrid_more(p, eval_bar, p.join(moved, 0))
     var y0_bar = p.reshape(p.join(starts, 0), call.in_shapes[y0_at].dims())

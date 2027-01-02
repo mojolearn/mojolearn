@@ -70,7 +70,7 @@
              {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$x"}],
               "note": "fft's pairs.", "expect": [{"name": "array", "values": [1.0, 0.0, 0.30901699437494745, 0.9510565162951535, -0.8090169943749475, 0.5877852522924731], "atol": 1e-15}]},
              {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$s"}],
-              "note": "The shift.", "expect": [{"name": "array", "values": [0.0, 0.0, 1.0], "tolerance": 0}]}]},
+              "note": "The shift.", "expect": [{"name": "array", "values": [0.0, 0.0, 1.0], "atol": 0.0}]}]},
 
   {"lane": "identity.w1471.fft-float64-gradient-refused", "profile": "identity",
    "note": "A float64 transform of a FLOAT32 tensor is answered and not differentiated in fewer digits than were asked for: backward says what to do. The answer read back is the transform's plus the weights 1 of the test.",
@@ -89,10 +89,10 @@
    "note": "What a float32 transform makes of an array of another dtype (core/given_words.mojo): an int64 that float32 does not hold is rounded; a float64 answer of the library, read twice inside one resident scope, gives the same terms both times, the second from the scope's kept copy on a GPU library. The tamper moves the spectrum the float64 array is made from.",
    "expect_source": "By hand. 2^24 + 1 = 16777217 is the middle of the float32 numbers 2^24 and 2^24 + 2, and the even one of them is 2^24 = 16777216. Two points (v, 0) give (v, v). The half spectrum (1.5, -0.5) is that of (0.5, 1.0), whose transform is it again; all are short binary fractions. Fault arm w1471a-given-integers-as-floats: the whole numbers' bits are read as a float64's. Fault arm w1471a-given-kept-unwritten: a scope's copy is read before it is written.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
-   "calls": [{"function": "fft.fft", "digest": true, "expect": [{"name": "result", "values": [16777216.0, 0.0, 16777216.0, 0.0], "tolerance": 0}], "arrays": [{"key": "x", "dtype": "I64", "shape": [2], "data": [16777217, 0]}]},
-             {"function": "fft.irfft", "digest": true, "tamper": true, "expect": [{"name": "result", "values": [0.5, 1.0], "tolerance": 0}], "values": [{"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "x", "dtype": "F64", "shape": [2], "data": [1.5, -0.5]}], "as": "$points"},
+   "calls": [{"function": "fft.fft", "digest": true, "expect": [{"name": "result", "values": [16777216.0, 0.0, 16777216.0, 0.0], "atol": 0.0}], "arrays": [{"key": "x", "dtype": "I64", "shape": [2], "data": [16777217, 0]}]},
+             {"function": "fft.irfft", "digest": true, "tamper": true, "expect": [{"name": "result", "values": [0.5, 1.0], "atol": 0.0}], "values": [{"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "x", "dtype": "F64", "shape": [2], "data": [1.5, -0.5]}], "as": "$points"},
              {"function": "resident_open", "values": [{"key": "min_words", "kind": "int", "integer": 0}], "as": "$scope"},
-             {"function": "fft.fft", "digest": true, "expect": [{"name": "result", "values": [1.5, 0.0, -0.5, 0.0], "tolerance": 0}], "arrays": [{"key": "x", "ref": "$points", "field": "result"}]},
-             {"function": "fft.fft", "digest": true, "note": "again", "expect": [{"name": "result", "values": [1.5, 0.0, -0.5, 0.0], "tolerance": 0}], "arrays": [{"key": "x", "ref": "$points", "field": "result"}]},
+             {"function": "fft.fft", "digest": true, "expect": [{"name": "result", "values": [1.5, 0.0, -0.5, 0.0], "atol": 0.0}], "arrays": [{"key": "x", "ref": "$points", "field": "result"}]},
+             {"function": "fft.fft", "digest": true, "note": "again", "expect": [{"name": "result", "values": [1.5, 0.0, -0.5, 0.0], "atol": 0.0}], "arrays": [{"key": "x", "ref": "$points", "field": "result"}]},
              {"function": "resident_close", "values": [{"key": "scope", "ref": "$scope"}]}]}
  ]}

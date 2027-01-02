@@ -13,11 +13,12 @@ four names, and eigvals is eig without vectors: one body here.
 
 THE OPERATIONS: 0 eig, 1 eigvals, 2 schur, 3 hessenberg.
 THE REQUEST (descriptor; every word borrowed for the call):
-  addresses (GE_FN_ADDRESSES): 0 a, 1 b (float32 words, C order; 0: not given)
+  addresses (GE_FN_ADDRESSES): 0 a, 1 b (float32 or, of eig and eigvals, float64, C order; 0: not given)
   ints (GE_FN_INTS): 0 a's rank, 1 .. 8 its extents, 9 b's rank, 10 .. 17 its extents, 18 left, 19 right, 20
     check_finite, 21 homogeneous_eigvals, 22 calc_q, 23 output's code (0 real, 1 complex), 24 sort's code (0 None, 1
-    'lhp', 2 'rhp', 3 'iuc', 4 'ouc': decomposition/schur_order_cells.mojo SO_*), 25 and 26 a's and b's dtype words, read
-    for their device bit alone (lane w910a: an array on the device is read there and every answer but sdim stays there)
+    'lhp', 2 'rhp', 3 'iuc', 4 'ouc': decomposition/schur_order_cells.mojo SO_*), 25 and 26 a's and b's dtype words, with
+    their device bit (lane w910a: an array on the device is read there and every answer but sdim stays there), 27 dtype of eig and eigvals
+    (lane S10e: 2 is float64: w and complex vectors complex128, real vectors float64; refused in words with b)
   floats (GE_FN_FLOATS): none
 THE RESULT: a RESULT this entry mints.
   eig       w (complex64: the stack's extents then (M,), or (2, M) when homogeneous), vl with left, vr with right
@@ -34,12 +35,13 @@ as sort refused; an infinity or NaN refused even with check_finite=False (the it
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
+from core.given_words import NumbersInWord  # lanes w1471a, S10ea: an array of the call in the call's word, where it lies
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, fn_shape_text, FN_F32, FN_C64, FN_I64, FnIntPtr
+from core.fn_entry_kit import FnResult, fn_shape_text, FN_F32, FN_F64, FN_C64, FN_C128, FN_I64, FnIntPtr
 from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
 from core.device_write import on_device
-from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
@@ -50,7 +52,7 @@ comptime GE_FN_ABI = "mojolearn.linalg.eig.v1"
 comptime GE_FN_OPERATION_COUNT = 4
 comptime GE_FN_OPERATIONS = "0 eig -;1 eigvals -;2 schur -;3 hessenberg -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime GE_FN_ADDRESSES = 2
-comptime GE_FN_INTS = 27
+comptime GE_FN_INTS = 28
 comptime GE_FN_FLOATS = 0
 
 comptime GE_OP_EIG = 0
@@ -71,8 +73,11 @@ comptime _Q_OUTPUT = 23
 comptime _Q_SORT = 24
 comptime _Q_A_DTYPE = 25
 comptime _Q_B_DTYPE = 26
+comptime _Q_WORD = 27  # eig's and eigvals' dtype (the schema's spellings: 0 None, 1 'float32', 2 'float64')
+comptime _FLOAT64 = 2
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _FINITE_TEXT = "ValueError: array must not contain infs or NaNs"
 
 
@@ -94,13 +99,19 @@ def _count(dims: List[Int]) -> Int:
     return n
 
 
-def _finite(address: Int, count: Int, there: Bool) raises -> Bool:
+def _finite[W: DType](address: Int, count: Int, there: Bool) raises -> Bool:
+    comptime WIDE = W == DType.uint64
     if there and count > 0:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
         else:
-            return (lent_marks(process_ctx[TD_CTX_SLOT](), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
-    return count == 0 or host_all_finite_f32(_F32P(unsafe_from_address=address), count)
+            return (lent_marks[DType.uint64 if WIDE else DType.uint32](process_ctx[TD_CTX_SLOT](), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
+    if count == 0:
+        return True
+    comptime if WIDE:
+        return host_all_finite_f64(_F64P(unsafe_from_address=address), count)
+    else:
+        return host_all_finite_f32(_F32P(unsafe_from_address=address), count)
 
 
 def _square(dims: List[Int]) -> Bool:
@@ -113,10 +124,10 @@ def _not_finite(who: String, name: String) -> Error:
         + "LAPACK answer is then undefined; this library refuses instead)")
 
 
-def _admit_b(who: String, a_dims: List[Int], a: FnIntPtr, q: FnIntPtr) raises:
-    """b given: SciPy's checks of it (finite, square, of a's shape)."""
+def _admit_b(who: String, a_dims: List[Int], address: Int, q: FnIntPtr) raises:
+    """b given, its float32 words at `address`: SciPy's checks of it (finite, square, of a's shape)."""
     var dims = _dims(q, _Q_B_RANK)
-    var finite = _finite(a[unsafe_offset=_A_B], _count(dims), on_device(q[unsafe_offset=_Q_B_DTYPE]))
+    var finite = _finite[DType.float32](address, _count(dims), on_device(q[unsafe_offset=_Q_B_DTYPE]))
     if not finite and q[unsafe_offset=_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
     if not _square(dims):
@@ -132,7 +143,9 @@ def _admit_b(who: String, a_dims: List[Int], a: FnIntPtr, q: FnIntPtr) raises:
         raise _not_finite(who, String("b"))
 
 
-def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _run[DEVICE: Bool, W: DType](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """The call in the word W (lane S10e): float32, or of eig and eigvals, without b, binary64 in 64 bits."""
+    comptime WIDE = W == DType.uint64
     var dims = _dims(q, _Q_A_RANK)
     var nd = len(dims)
     var count = _count(dims)
@@ -155,7 +168,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         raise Error("ValueError: `" + leaf + "` does not support zero-size batches.")
     if on_device(q[unsafe_offset=_Q_A_DTYPE]):
         run.there = 1
-    var finite = _finite(a[unsafe_offset=_A_A], count, run.there != 0)
+    var own_a = NumbersInWord[W](a[unsafe_offset=_A_A], count, q[unsafe_offset=_Q_A_DTYPE], count // max(dims[0], 1) if nd > 0 else 1)
+    var finite = _finite[W](own_a.address, count, run.there != 0)
     if not finite and q[unsafe_offset=_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
     if not _square(dims):
@@ -165,16 +179,21 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         raise Error("ValueError: expected square matrix")
     var n = dims[nd - 1]
     var generalized = eigen and (a[unsafe_offset=_A_B] != 0 or q[unsafe_offset=_Q_B_RANK] > 0)
+    if generalized and WIDE:
+        raise Error("NotImplementedError: " + who + ": dtype='float64' solves the ordinary problem; the QZ iteration, which b asks for, works in float32: "
+                    + "leave dtype to its default, or b out")
+    var own_b = NumbersInWord[DType.float32](a[unsafe_offset=_A_B] if generalized else 0, _count(_dims(q, _Q_B_RANK)) if generalized else 0,
+                                             q[unsafe_offset=_Q_B_DTYPE], n)
     if generalized:
-        _admit_b(who, dims, a, q)
-        run.b = a[unsafe_offset=_A_B]
+        _admit_b(who, dims, own_b.address, q)
+        run.b = own_b.address
         if on_device(q[unsafe_offset=_Q_B_DTYPE]):
             run.there |= 2
     if not finite:
         raise _not_finite(who, String("a"))
     run.nb = items
     run.n = n
-    run.a = a[unsafe_offset=_A_A]
+    run.a = own_a.address
     run.eigen = eigen
     run.schur = operation != GE_OP_HESSENBERG
     if operation == GE_OP_EIG:
@@ -184,7 +203,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     run.wantt = operation == GE_OP_SCHUR or run.left or run.right
     run.wantz = run.wantt or (operation == GE_OP_HESSENBERG and q[unsafe_offset=_Q_CALC_Q] != 0)
     var names: List[String] = [String("w"), String("vl"), String("vr")]
-    var dtypes: List[Int] = [FN_C64, FN_C64, FN_C64]
+    var dtypes = List[Int](length=3, fill=FN_C128 if WIDE else FN_C64)
     if operation == GE_OP_SCHUR:
         run.sort = q[unsafe_offset=_Q_SORT]
         run.complex = q[unsafe_offset=_Q_OUTPUT] != 0
@@ -196,23 +215,25 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         dtypes = [FN_F32, FN_F32]
     var fields = FnResult(names^, dtypes^)
     if count == 0:
-        _empty(run, fields)
+        _empty(run, fields, FN_F64 if WIDE else FN_F32)
     else:
         comptime if DEVICE:
             if generalized:
                 gq_run_device(run, fields)
             else:
-                ge_run_device(run, fields)
+                ge_run_device[W](run, fields)
         else:
             if generalized:
                 gq_run_host(run, fields)
             else:
-                ge_run_host(run, fields)
+                ge_run_host[W](run, fields)
+    _ = own_a^  # (read through their addresses by the run, which has waited)
+    _ = own_b^
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 
-def _empty(run: GeRun, mut fields: FnResult) raises:
-    """The answers of an a holding no element (SciPy's: every array empty, the vectors real)."""
+def _empty(run: GeRun, mut fields: FnResult, real: Int) raises:
+    """The answers of an a holding no element (SciPy's: every array empty, the vectors real, of dtype `real`)."""
     var square = run.batch.copy()
     square.append(run.n)
     square.append(run.n)
@@ -231,8 +252,8 @@ def _empty(run: GeRun, mut fields: FnResult) raises:
         values.append(2)
     values.append(run.n)
     _ = fields.alloc(0, values)
-    fields.dtypes[1] = FN_F32
-    fields.dtypes[2] = FN_F32
+    fields.dtypes[1] = real
+    fields.dtypes[2] = real
     if run.left:
         _ = fields.alloc(1, square)
     if run.right:
@@ -248,7 +269,11 @@ def linalg_eig_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np
         if operation < 0 or operation >= GE_FN_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.linalg eig entry: unknown operation " + String(operation)
                 + " (of eig eigvals schur hessenberg)")
-        _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp), result)
+        var q = FnIntPtr(unsafe_from_address=pp)
+        if q[unsafe_offset=_Q_WORD] == _FLOAT64 and (operation == GE_OP_EIG or operation == GE_OP_EIGVALS):  # lane S10e: which word, one test a call
+            _run[DEVICE, DType.uint64](operation, FnIntPtr(unsafe_from_address=aa), q, result)
+        else:
+            _run[DEVICE, DType.float32](operation, FnIntPtr(unsafe_from_address=aa), q, result)
         return 0
     except error:
         native_descriptor_report(error, context, sink)

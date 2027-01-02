@@ -5,9 +5,9 @@
  buffers) beside the device entries."""
  
 +from std.memory import bitcast
- from x_decomp.cells import F32Ptr
- 
- comptime SEL_MAXABS = 0
+ from core.width_words import uabs, ugt, uisnan, ult
+ from x_decomp.cells import F32Ptr, QrWords
+
 @@ -91,7 +92,13 @@
          raise Error("x_decomp: reduce needs at least one value")
      if op < 0 or op > SEL_LAST:

@@ -1,0 +1,8 @@
+diff --git a/pde/rules_field_steps.mojo b/pde/rules_field_steps.mojo
+--- a/pde/rules_field_steps.mojo
++++ b/pde/rules_field_steps.mojo
+@@ -168,3 +168,3 @@
+     var wave: List[String] = [String("m"), String("f"), String("d"), String("v")]
+-    var given: List[Int] = [mode, s.constant(6.283185307179586 / call.real("length", 6.283185307179586)), s.constant(call.real("dt", 0.0)),
++    var given: List[Int] = [mode, s.constant(6.283185307179586 / call.real("length", 6.283185307179586)), s.constant(Float64(Float32(call.real("dt", 0.0)))),  # SABOTAGE (w1478-burgers-step-rounded)
+                             s.p.reshape(s.number_or(call, String("viscosity"), 0.0), [1])]

@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -552,7 +552,7 @@
+     var first = len(words) - count
+     for k in range(count):  # admission: args' numbers, once per call
+         var number = f[unsafe_offset=F_ARGS] if q[unsafe_offset=I_ARGS] < 0 else f5_floats(a[unsafe_offset=A_ARGS])[unsafe_offset=k]
+-        words[first + k] = oword[DType.uint64](number)
++        words[first + k] = oword[DType.uint64](Float64(Float32(number)))  # SABOTAGE s10e-lsq-args-rounded: args as a float32 program reads them
+
+
+ def _in_word[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int, where: String, form: LsqForm, var words: List[Scalar[W]],

@@ -109,8 +109,10 @@ def fn_linear_words(name: String) -> String:
     """What the rule of the linear transform `name` serves, for the refusal of what it does not; empty: every argument, or
     a function without a rule. Error path only."""
     if fn_linear_find(name) == _FOURIER:  # lane w1471
-        return String(". A call with dtype='float64' has float64 gradients where x is a float64 tensor and a complex answer is asked as pairs"
-                      " (pairs=True): cast x, Session.to(x, 'float64'), or leave dtype to its default to differentiate it")
+        # (lane w1478, lane w1471's note 1: a complex answer of a float64 call is a float64 tensor of pairs whether or not pairs=True
+        # was said: autograd/ops_api.mojo `_function_tensor`; the half sentence that asked for pairs=True is gone)
+        return String(". A call with dtype='float64' has float64 gradients where x is a float64 tensor"
+                      ": cast x, Session.to(x, 'float64'), or leave dtype to its default to differentiate it")
     if name == "signal.lfilter":
         return String(". Its rule serves b, a and x of a filter that starts at rest (no zi)")
     if name == "signal.sosfilt":

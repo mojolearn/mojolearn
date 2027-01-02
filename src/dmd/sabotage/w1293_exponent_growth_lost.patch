@@ -1,7 +1,7 @@
 --- a/dmd/cells.mojo
 +++ b/dmd/cells.mojo
-@@ -61,3 +61,3 @@
+@@ -133,3 +133,3 @@
          comptime if RATE:
--            var size = identical_exp(tf_mul(e, z[0]))
-+            var size = Float32(1.0)  # SABOTAGE w1293-exponent-growth-lost: an exponent turns and does not grow
-             var turn = tf_mul(e, z[1])
+-            var size = _exp(tf_mul(e, z[0]))
++            var size = tw_int[W](1)  # SABOTAGE w1293-exponent-growth-lost: an exponent turns and does not grow
+             var at = _on_circle(tf_mul(e, z[1]))

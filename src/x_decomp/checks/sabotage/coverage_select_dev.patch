@@ -7,7 +7,7 @@
 +from std.memory import bitcast
  from max.gpu.host import DeviceBuffer, DeviceContext
  
- from x_decomp.cells import F32Ptr
+ from x_decomp.cells import F32Ptr, QrWords
 @@ -42,6 +43,32 @@
          dst.unsafe_store(t, sel_fold(Int(op), src, q0, q1))
  

@@ -1,7 +1,7 @@
 --- a/dmd/levels.mojo
 +++ b/dmd/levels.mojo
-@@ -132,3 +132,3 @@
-                                                      dm_matrix(kit, windows, r, 2), width, Float32(0.0), Float32(1.0), held)
+@@ -161,3 +161,3 @@
+                                                      dm_numbers(kit, windows, r, 2), width, 0.0, 1.0, held)
 -    var slow = mx_mul(kit, found.w, moved, want_im=window.im >= 0)
 +    var slow = KitPair(kit.zeros(kit.r(window.re), kit.c(window.re)), -1)  # SABOTAGE w1293-slow-not-removed: nothing is taken away
      return mx_keep(kit, mx_ew(kit, OP_SUB, window, slow))

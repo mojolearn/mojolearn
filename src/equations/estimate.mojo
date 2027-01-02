@@ -505,7 +505,7 @@ struct PredictionFile(Movable):
                     + ", \"t_eval\": " + array_text(t.times) + ", \"rtol\": " + json_float_text(s.rtol) + ", \"atol\": " + json_float_text(s.atol)
                     + ", \"y0\": {\"@input\": 0}, \"args\": {\"@input\": 1}")
         if s.method.byte_length() > 0:
-            text += ", \"method\": \"" + s.method + "\""
+            text += ", \"method\": " + rule_quoted(s.method)
         if t.form == FORM_MASS:
             text += ", \"mass\": {\"@array\": ["
             for k in range(len(t.mass)):  # small-loop(a small matrix)

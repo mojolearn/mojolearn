@@ -143,8 +143,13 @@ def _not_positive(mut q: RuleProgram, v: Int) raises -> Int:
 
 
 def _counting(mut p: RuleProgram, n: Int) raises -> Int:
-    """0, 1, .., n - 1."""
+    """0, 1, .., n - 1: float32 numbers in both widths (lane w1478: the session's cumulative sum adds float32 words, so in
+    a float64 program its ones are written as float32 numbers, as the kit's own `_places` writes them; before, a float64
+    program's ones were float64 numbers, whose halves the sum would have added. A float64 operation that meets the
+    counts widens them, exact). In a float32 program: the statements that stood here."""
+    var was = p.float32_on()
     var ones = p.full([n], Float32(1))
+    p.float32_off(was)
     var shape = p.shapes[ones]
     return p.node(_OP_CUMSUM, [ones], [0, 1, 0], List[Float32](), shape)
 

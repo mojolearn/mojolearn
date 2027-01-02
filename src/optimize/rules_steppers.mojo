@@ -30,12 +30,24 @@ ode_step say so.
 A STEP THAT FAILED, or that took no time, has no derivative: refused in words. NOT SERVED: tolerances given as arrays, the bands and
 min_step of LSODA (rules_adjoint_ivp.mojo NOT SERVED), t0 and t_bound of a step.
 
+IN FLOAT64 (lane w1478, 2027-01-02; optimize/rules_adjoint_ivp.mojo IN FLOAT64, autograd/function_rule_state.mojo THE FLOAT64 WIDTH). A solver
+object made with dtype='float64' answers float64 tensors, and its functions' rules are THIS TEXT in float64, ONE BODY OVER THE WORD at the level of
+the rule: what is handed on is handed on as the float64 numbers it is; the stored polynomial is evaluated in float64, its step's row read by a
+product with the row of 0 and 1 that picks it (a read at places is a float32 step: the product is exact, one term of each sum being the number and
+the others 0); a flow's backward integration is integrate.solve_ivp with dtype='float64'; args written as numbers are the numbers themselves
+(optimize/rule_arguments.mojo `rule_line`); the slope at a time is asked in float64 (sensitivity.evaluate at the rows); and a time of
+ode_dense_evaluate that is the step's end has the flow of no length exactly, the gradient itself (a float32 call integrates over 1e-5 of the
+time's size, the identity to float32's precision: its statements are what they were). A call's word and its tensors' must be one: float32 tensors
+given to a float64 solver, and float64 ones to a float32 solver, have no rule. Not served in float64, refused in the standard words: a complex
+state; integrate.ode_integrate, which has no dtype.
+
 CARE: once per node, output and set of shapes; nothing here runs per step of a solver. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_find
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GE, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement, stated_beside
-from autograd.function_rule_steps import _formula, _index
+from autograd.function_rule_steps import _counting, _formula, _index
+from autograd.function_rule_kit import rule_mark  # lane w1478 (`_slope_at` in float64)
 from optimize.ivp_body import _FS_T
 from optimize.program_slopes import ProgramQuestion, program_at_rows, program_calls
 from optimize.rule_arguments import rule_absent, rule_line, rule_numbers, rule_opened, rule_option, rule_program_of
@@ -48,8 +60,8 @@ from optimize.rules_solvers import _keep, _made, _output_named
 comptime STEPPERS_FORMULA = 23210
 comptime STEPPERS_FLOW = 23211
 
-#: what a refusal adds of a call in float64 (lane S10b), which no rule here serves: a session's tensors are float32
-comptime _FLOAT64_WORDS = ". With dtype='float64' it has no gradient: a Session's gradients are float32, fewer digits than were asked for"
+#: what a refusal adds of a call in float64 (lane S10b; lane w1478: its rule is served for float64 tensors, module note IN FLOAT64)
+comptime _FLOAT64_WORDS = ". The gradient of a call with dtype='float64' is float64, and is served where the arrays that ask for it are float64 tensors of the session: cast them (Session.to(x, 'float64')), or leave dtype to its default to differentiate it"
 
 #: the times of one dense output whose flows a rule writes, a backward integration each
 comptime _MOST_TIMES = 64
@@ -100,7 +112,11 @@ def steppers_words(name: String) raises -> String:
 def steppers_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     ref name = call.name
-    if call.text("dtype", "") == "float64":
+    # lane w1478 (module note IN FLOAT64): of a function that takes dtype, the call's word and its tensors' must be one (a float64 call's answer is
+    # a float64 tensor, `RuleCall.wide`); the others hand on, or compare, the numbers they are given, whatever their width. A complex state in
+    # float64 has no rule here
+    var typed = _starts(name) or name == "integrate.ode_solution_evaluate"
+    if (typed and (call.text("dtype", "") == "float64") != call.wide) or (call.wide and call.complex):
         return -1
     if name == "integrate.ode_solution_evaluate":
         return -1 if call.complex or call.output != 0 else _polynomial(call, s)
@@ -153,7 +169,15 @@ def _polynomial(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var past = s.formula(String("where(gt(n,0),le(e,t),lt(e,t))"), [String("n"), String("e"), String("t")], [after, ends, tl])
     var place = s.p.reshape(s.p.sum(past, [1]), [m])
     place = s.p._binary(_MINIMUM, place, s.p.full([1], Float32(steps - 1)))
-    var row = _index(s.p, rows, [place], [m])
+    var row = -1
+    if s.p.wide:
+        # lane w1478 (module note IN FLOAT64): the step's row of float64 numbers, by the product with the row of 0 and 1 that picks it (a read
+        # at places reads float32 words); its adjoint, the product's, adds each gradient at its row, as the read's does
+        var numbered = s.p.reshape(_counting(s.p, steps), [1, steps])
+        var choice = s.p.compare(RULE_EQ, s.p.reshape(place, [m, 1]), numbered)
+        row = s.p.matmul(choice, rows)
+    else:
+        row = _index(s.p, rows, [place], [m])
     var start = s.p.narrow(row, 1, _FROM, 1)
     var h = s.p.narrow(row, 1, _LENGTH, 1)
     var c = List[Int]()
@@ -218,6 +242,17 @@ def _slope_at(mut p: RuleProgram, program: String, t: Int, y: Int, theta: Int, n
     if theta >= 0:
         parts.append(p.add(p.reshape(theta, [1, p.dim(theta, 0)]), p.full([m, 1], Float32(0))))
     var rows = p.join(parts, 1)
+    if p.wide:
+        # lane w1478 (module note IN FLOAT64): the program's values at the rows in float64, by sensitivity.evaluate, which runs a saved program in
+        # the width of its rows (optimize/rules_adjoint_ivp.mojo `_value_at`'s question, at m rows). A program that calls functions of the
+        # library never reaches here in float64: the solver itself refuses it
+        var members = String("\"func\": ") + _made(String(""), program) + ", " + rule_mark(String("X"), 0)
+        var given: List[Int] = [p.widened(rows)]
+        var answered: List[Int] = [m]  # (evaluate answers (m,) for a program of one value, (m, n) for one of n)
+        if n > 1:
+            answered.append(n)
+        var rates = p.call(String("sensitivity.evaluate"), given, members, answered)
+        return p.reshape(rates, [m, n])
     if program_calls(program):  # (lane w1265: once per binding)
         return ProgramQuestion(p, program, rows, n).values
     return program_at_rows(p, program, rows, n)
@@ -252,9 +287,12 @@ def steppers_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of a flow's rule for this node into `r`; False: no rule for these arguments."""
     var doc = JsonDoc()
     var root = rule_opened(call.arguments, doc)
-    if root < 0 or call.text("dtype", "") == "float64":
+    # lane w1478 (module note IN FLOAT64): the call's word and its tensors' must be one; a complex state in float64 has no rule here
+    if root < 0 or (call.text("dtype", "") == "float64") != call.wide or (call.wide and call.complex):
         return False
     var ode = call.name == "integrate.ode_integrate"
+    if ode and call.wide:
+        return False  # (ode has no dtype: a float64 answer is none of its own)
     var program = rule_program_of(doc, root, String("f") if ode else String("fun"))
     if program.byte_length() == 0:
         return False
@@ -281,6 +319,8 @@ def steppers_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             return False
         if call.real("min_step", 0.0) != 0.0:
             return False
+    if call.wide:
+        options += ", \"dtype\": \"float64\""  # lane w1478: the backward integration is the solver's own method in float64
     if call.name == "integrate.ode_dense_evaluate":
         return _dense(call, r, program, fixed, options)
     var n = call.out_shape.count()  # (a complex state: its real and imaginary parts, as the program takes them)
@@ -325,7 +365,7 @@ def steppers_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         t_start = p.reshape(p.values(began, ode and call.in_ids[t_at]), [1])
     var theta = -1
     if q_kept >= 0:
-        theta = p.line(q_kept)
+        theta = p.widened(p.line(q_kept))  # (lane w1478: itself in a float32 program; args given as a float32 tensor go as their float64)
     elif k > 0:
         theta = rule_line(p, fixed)
     var seed = p.line(g)
@@ -359,7 +399,8 @@ def steppers_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if ode:
         r.give_zero(call.array(String("origin")))
     # the guard: the call's own word that it came to its end, and a step that took some time
-    var word = r.guard.reshape(r.guard.values(r.guard.output(r.n, 2 if ode else 3, none), True), [1])
+    # (lane w1478: `whole_output`, the node `output` wrote here: the word is whole numbers, which a float64 call's program must not mark float64)
+    var word = r.guard.reshape(r.guard.values(r.guard.whole_output(r.n, 2 if ode else 3, none), True), [1])
     var failed = r.guard.compare(RULE_LT, word, r.guard.full([1], Float32(0)))
     var here = r.guard.reshape(r.guard.output(r.n, end_number, none), [1])
     var there: Int
@@ -413,7 +454,7 @@ def _dense(call: RuleCall, mut r: RuleBuild, program: String, fixed: List[Float6
     var seeds = p.transpose(p.reshape(g, [n, m]))
     var theta = -1
     if q >= 0:
-        theta = p.line(q)
+        theta = p.widened(p.line(q))  # (lane w1478: itself in a float32 program)
     elif len(fixed) > 0:
         theta = rule_line(p, fixed)
     var line = p.line(p.values(times, call.in_ids[at]))
@@ -444,9 +485,15 @@ def _dense(call: RuleCall, mut r: RuleBuild, program: String, fixed: List[Float6
             var seed = p.reshape(p.narrow(seeds, 0, j, 1), [n])
             var flat = _one_interval(p, members, here, there, state, seed, q0, theta, out_at, 2 * n + carried)
             var a = p.narrow(flat, 0, n, n)
+            if p.wide:
+                # lane w1478 (module note IN FLOAT64): at the step's end the flow has no length: the gradient itself, exactly (the
+                # integration over 1e-5 of the time's size above is the identity to float32's precision, not to float64's)
+                a = p.pick(p.compare(RULE_EQ, here, end), seed, a)
             to_y = a if to_y < 0 else p.add(to_y, a)
             if of_args:
                 var part = p.narrow(flat, 0, 2 * n, carried)
+                if p.wide:
+                    part = p.pick(p.compare(RULE_EQ, here, end), p.full([carried], Float32(0)), part)
                 to_q = part if to_q < 0 else p.add(to_q, part)
         to_y = p.reshape(to_y, call.in_shapes[y_at].dims())
         if of_args:

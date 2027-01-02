@@ -1,7 +1,7 @@
 --- a/dmd/exponents.mojo
 +++ b/dmd/exponents.mojo
-@@ -92,3 +92,3 @@
+@@ -98,3 +98,3 @@
      for i in range(len(eigs) // 2):  # small-loop(the exponents)
--        if form & DM_IMAGINARY != 0 or (form & DM_STABLE != 0 and eigs[2 * i] > Float32(0.0)):
+-        if form & DM_IMAGINARY != 0 or (form & DM_STABLE != 0 and eigs[2 * i] > 0.0):
 +        if form & DM_IMAGINARY != 0:  # SABOTAGE w1293-constraint-unread: 'stable' holds nothing
-             eigs[2 * i] = Float32(0.0)
+             eigs[2 * i] = 0.0

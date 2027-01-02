@@ -2041,9 +2041,9 @@ optimize.fmin_slsqp	->smode	shape	[]	optimize/legacy_fn_entry.mojo	fields.append
 optimize.brent	brack	must	count(brack) == 2 or count(brack) == 3	optimize/scalar_fn_entry.mojo	Bracketing interval must be length 2 or 3 sequence.
 optimize.golden	brack	must	count(brack) == 2 or count(brack) == 3	optimize/scalar_fn_entry.mojo	Bracketing interval must be length 2 or 3 sequence.
 optimize.leastsq	diag	shape	[*n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between `x_scale` and `x0`.
-optimize.leastsq	->x	shape	[n]	optimize/lsq_fn_entry.mojo	made.make("x", MEMBER_F32, _one(n), 4 * n, 0)
-optimize.leastsq	->cov_x	shape	[n,n]	optimize/lsq_fn_entry.mojo	made.make("cov_x", MEMBER_F32, square, 4 * n * n, 5)
-optimize.leastsq	->fvec	shape	[residuals]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", MEMBER_F32, _one(m), False)
+optimize.leastsq	->x	shape	[n]	optimize/lsq_fn_entry.mojo	made.make("x", word, _one(n), bytes * n, 0)
+optimize.leastsq	->cov_x	shape	[n,n]	optimize/lsq_fn_entry.mojo	made.make("cov_x", word, square, bytes * n * n, 5)
+optimize.leastsq	->fvec	shape	[residuals]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", stepper_dtype[W](), _one(m), False)
 # ---- optimize, the global searches (src/optimize/global_fn_entry.mojo)
 optimize.differential_evolution	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	bounds should be a sequence containing finite real valued (min, max) pairs for each
 optimize.dual_annealing	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	Bounds size does not match x0
@@ -2217,8 +2217,8 @@ optimize.minimize_robust	tol	exclusive_minimum	0	optimize/robust_entry.mojo	: ma
 # ---- optimize, least squares (src/optimize/lsq_fn_entry.mojo): n parameters, m residuals
 optimize.least_squares	bounds_lower	shape	[] or [n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between bounds and `x0`.
 optimize.least_squares	bounds_upper	shape	[] or [n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between bounds and `x0`.
-optimize.least_squares	->fun	shape	[m]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", MEMBER_F32, _one(m), False)
-optimize.least_squares	->jac	shape	[m,n]	optimize/lsq_fn_entry.mojo	var jac = f5_field("jac", MEMBER_F32, jshape, False)
+optimize.least_squares	->fun	shape	[m]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", stepper_dtype[W](), _one(m), False)
+optimize.least_squares	->jac	shape	[m,n]	optimize/lsq_fn_entry.mojo	var jac = f5_field("jac", stepper_dtype[W](), jshape, False)
 optimize.least_squares	->grad	shape	[n]	optimize/lsq_fn_entry.mojo	fields.append(_put("grad", gradient, _one(n)))
 optimize.least_squares	->active_mask	shape	[n]	optimize/lsq_fn_entry.mojo	var active = f5_field("active_mask", MEMBER_I32, _one(n), True)
 optimize.least_squares	max_nfev	minimum	1	optimize/lsq_fn_entry.mojo	`max_nfev` must be None or positive integer.
@@ -6569,7 +6569,7 @@ integrate.forward_sensitivity	->nlu	shape	[] or [B]	optimize/stepper_answer.mojo
 integrate.forward_sensitivity	->status	shape	[] or [B]	optimize/stepper_answer.mojo	var status = f5_field("status", MEMBER_I32, one, False)
 integrate.forward_sensitivity	->message	shape	[] or [B]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
 integrate.forward_sensitivity	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
-integrate.multiple_shooting	t	shape	[m]	optimize/shooting_entry.mojo	: t holds the times of the observations, (m,), two at least; got shape
+integrate.multiple_shooting	t	shape	[m]	optimize/shooting_entry.mojo	: t holds the times of the observations, (m,), two at least; got
 integrate.multiple_shooting	y	shape	[k,m] or [b,k,m]	optimize/shooting_entry.mojo	: y holds the observations, (n, m), a row a component of y0 and a column a time of t,
 integrate.multiple_shooting	y0	shape	[n] or [b,n]	optimize/shooting_entry.mojo	: y0 is one initial state, (n,), or one a trajectory, (B, n); got shape
 integrate.multiple_shooting	args	shape	[*further]	optimize/shooting_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
@@ -6845,7 +6845,7 @@ dmd.*	X	shape	[m,n]	dmd/dmd_fn_entry.mojo	 must be a 2-D array with a row and a 
 dmd.*_fit	Y	shape	[m,n]	dmd/dmd_fn_entry.mojo	: a column of Y is the snapshot after the same column of X
 dmd.dmd_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
 dmd.dmdc_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
-dmd.mrdmd_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_none(a, String("modes"), [m, 0])
+dmd.mrdmd_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_none(a, String("modes"), [m, 0], kit.wide)
 dmd.*_fit	->modes	shape	[rows,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
 dmd.*_fit	->eigs	shape	[r]	dmd/dmd_fn_entry.mojo	_pairs_field(a, kit, String("eigs"), eigs)
 dmd.*_fit	->amplitudes	shape	[r]	dmd/dmd_fn_entry.mojo	_pairs_field(a, kit, String("amplitudes"), amplitudes)

@@ -1,0 +1,8 @@
+diff --git a/pde/rules_field_steps.mojo b/pde/rules_field_steps.mojo
+--- a/pde/rules_field_steps.mojo
++++ b/pde/rules_field_steps.mojo
+@@ -116,3 +116,3 @@
+     # (lane w1478: the call's numbers in both widths: a float32 statement reads the float32 it read, a float64 one the number)
+-    var step = s.p.full_exact([1, 1], Float32(call.real("dt", 0.0)), call.real("dt", 0.0))
++    var step = s.p.full_exact([1, 1], Float32(call.real("dt", 0.0)), Float64(Float32(call.real("dt", 0.0))))  # SABOTAGE (w1478-water-step-rounded)
+     var reach = s.p.full_exact([1, 1], Float32(call.real("cfl", 0.45) * min(dx, dy)), call.real("cfl", 0.45) * min(dx, dy))

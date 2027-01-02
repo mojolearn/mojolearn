@@ -1,9 +1,9 @@
 diff --git a/optimize/lsq_asked.mojo b/optimize/lsq_asked.mojo
 --- a/optimize/lsq_asked.mojo
 +++ b/optimize/lsq_asked.mojo
-@@ -95,4 +95,4 @@
+@@ -198,4 +198,4 @@
      var e = t // n
      var at = e * wide + t - e * n
--    var weighed = _nd_mul(w[unsafe_offset=e], rows[unsafe_offset=at])
-+    var weighed = _nd_mul(Float32(1), rows[unsafe_offset=at])  # SABOTAGE (w1255-factor-left-out): J's rows keep their size
+-    var weighed = om(w[unsafe_offset=e], rows[unsafe_offset=at])
++    var weighed = rows[unsafe_offset=at]  # SABOTAGE (w1255-factor-left-out): J's rows keep their size
      rows[unsafe_offset=at] = weighed

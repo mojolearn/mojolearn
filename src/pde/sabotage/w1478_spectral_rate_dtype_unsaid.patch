@@ -1,0 +1,8 @@
+diff --git a/pde/rules_linear_steps.mojo b/pde/rules_linear_steps.mojo
+--- a/pde/rules_linear_steps.mojo
++++ b/pde/rules_linear_steps.mojo
+@@ -168,3 +168,3 @@
+             if call.wide:
+-                along += ", \"dtype\": \"float64\""  # (lane w1478: the transforms of a float64 call compute in float64)
++                along += ""  # SABOTAGE (w1478-spectral-rate-dtype-unsaid): the transforms of a float64 call are asked without dtype
+             var spectrum = p.call(String("fft.rfft"), [u], rule_mark(String("x"), 0) + along, modes)

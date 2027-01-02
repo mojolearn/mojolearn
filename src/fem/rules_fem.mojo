@@ -359,10 +359,7 @@ def fem_grid_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
             if axis != d - 1 - k:
                 others.append(axis)
         var along = p.reshape(p.sum(p.narrow(g, d, k, 1), others), [n[k] + 1])
-        var was = p.float32_on()  # (small whole numbers: float32's in both widths, widened where they are divided)
-        var index = _counting(p, n[k] + 1)
-        p.float32_off(was)
-        var t = p.div(index, p.full([n[k] + 1], Float32(n[k])))
+        var t = p.div(_counting(p, n[k] + 1), p.full([n[k] + 1], Float32(n[k])))
         var upper = p.mul(along, t)
         lows.append(p.sum(p.sub(along, upper), [0]))
         highs.append(p.sum(upper, [0]))

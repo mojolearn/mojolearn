@@ -1,14 +1,13 @@
 diff --git a/x_decomp/qr_sliced.mojo b/x_decomp/qr_sliced.mojo
-index 206f88fa47..fb43f9cd9d 100644
 --- a/x_decomp/qr_sliced.mojo
 +++ b/x_decomp/qr_sliced.mojo
-@@ -134,7 +134,8 @@ def qs_slice_ssq(a: F32Ptr, n: Int, col: Int, lo: Int, hi: Int) -> SIMD[DType.fl
-     if mx == Float32(0):
-         return SIMD[DType.float32, 2](0, 0)
-     var acc = Float32(0)
+@@ -138,7 +138,8 @@
+     if ueq(mx, unum[W, 0.0]()):
+         return SIMD[W, 2](mx, mx)
+     var acc = unum[W, 0.0]()
 -    for i in range(lo, hi):
 +    for ii in range(lo, hi):
 +        var i = hi - 1 - (ii - lo)  # SABOTAGE 5320: the reflector norm folds descending
-         var v = ftz(identical_div(ftz(a.unsafe_load(i * n + col)), mx))
-         acc = ftz(identical_mul_add(v, v, acc))
-     return SIMD[DType.float32, 2](mx, acc)
+         var v = uover(uflush(a.unsafe_load(i * n + col)), mx)
+         acc = ufma(v, v, acc)
+     return SIMD[W, 2](mx, acc)

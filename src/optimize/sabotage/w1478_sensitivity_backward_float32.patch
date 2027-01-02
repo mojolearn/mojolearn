@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_sensitivity.mojo b/optimize/rules_sensitivity.mojo
+--- a/optimize/rules_sensitivity.mojo
++++ b/optimize/rules_sensitivity.mojo
+@@ -85,3 +85,3 @@
+         # sweep's across resets) is the forward's own method in float64
+-        options += ", \"dtype\": \"float64\""
++        options += ""  # SABOTAGE (w1478-sensitivity-backward-float32): the backward integrations of a float64 forward_sensitivity are asked without dtype
+     var of_times = r.wants(times_at)

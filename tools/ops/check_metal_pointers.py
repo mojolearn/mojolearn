@@ -42,6 +42,8 @@ ALLOWED = {
     ("seqmc/arith.mojo", "i32p"): "the host arm of pf.mojo _ip (comptime is_gpu)",
     ("sequence/recurrent_scan.mojo", "fwd_step"): "the scan never runs on Apple (SEQ_RNN_SCAN_ON_THIS_TARGET)",
     ("autograd/kernels/recurrent_scan.mojo", "bwd_step"): "the scan never runs on Apple (SEQ_RNN_SCAN_ON_THIS_TARGET)",
+    ("optimize/lsq_products.mojo", "lm_go"): "host: the comptime BLOCKS arm, which `_iterate_host` alone instantiates; lm_whole_kernel's "
+                                             "lm_start / lm_next are of BLOCKS False, and blocks on a GPU go by `_stage`, whose kernel takes the pointer",
 }
 PLAIN = {"Int", "Bool", "UInt", "SIMD", "Scalar", "Float16", "Float32", "Float64"} | {
     s + "Int" + w for s in ("", "U") for w in ("8", "16", "32", "64")}

@@ -18,7 +18,7 @@ would flush or round its halves), and it carries no gradient.
     WIDE_NARROW (w)       the float32 tensor nearest to wide values: THE ONE ROUNDING of a chain
     WIDE_CONST ()         ints [kind, low, high]: one number, its float64 word in two int32
     WIDE_BINARY (a, b)    ints [kind, which(, comparison)]: add, sub, mul, div, pow, compare (1.0 or 0.0)
-    WIDE_UNARY (a)        ints [kind, which]: exp, log, sqrt, abs, sign, floor
+    WIDE_UNARY (a)        ints [kind, which]: exp, log, sqrt, abs, sign, floor, and (lane w1478) sin, cos, tanh
     WIDE_WHERE (c, a, b)  a where c is not 0, else b (a second int, 1 or 2, says to the deriver alone that it is the lesser or
                           the greater of a and b)
     WIDE_FIELD (y)        the tensor a function node answered, as wide values: the function's own float64 words where
@@ -60,6 +60,7 @@ from autograd.wide_ops import (
     OP_WIDE_COMPARE, OP_WIDE_EXP, OP_WIDE_LOG, OP_WIDE_SQRT, OP_WIDE_ABS, OP_WIDE_SIGN, OP_WIDE_FLOOR, OP_WIDE_WHERE,
     OP_WIDE_TAKE, OP_WIDE_JOIN, OP_WIDE_SUM, OP_WIDE_MATMUL,
 )
+from autograd.wide_ops import OP_WIDE_COS, OP_WIDE_SIN, OP_WIDE_TANH  # lane w1478
 from autograd.ops import AG_FOLD_LEAF  # (lane w1457: the fold's leaf length and fan-in)
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_broadcast, rn_collapse
 from autograd.rankn_fold import _aligned_stride
@@ -72,6 +73,7 @@ from autograd.rule_op_words import (
     WIDE_MUL, WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_EXP, WIDE_LOG, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_FLOOR,
     WIDE_VIEW, WIDE_TAKE, WIDE_JOIN, WIDE_SUM, WIDE_MATMUL,
 )
+from autograd.rule_op_words import WIDE_COS, WIDE_SIN, WIDE_TANH  # lane w1478
 
 
 def wide_shape(shape: ShapeN) -> ShapeN:
@@ -369,6 +371,12 @@ def wide_op[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List[Int]
             ex.launch[OP_WIDE_SIGN](a, n)
         elif which == WIDE_FLOOR:
             ex.launch[OP_WIDE_FLOOR](a, n)
+        elif which == WIDE_SIN:  # lane w1478: the three of the second range (autograd/wide_ops.mojo OP_WIDE_MORE_FIRST)
+            ex.launch[OP_WIDE_SIN](a, n)
+        elif which == WIDE_COS:
+            ex.launch[OP_WIDE_COS](a, n)
+        elif which == WIDE_TANH:
+            ex.launch[OP_WIDE_TANH](a, n)
         else:
             raise Error("ValueError: ops: the wide operation has no function " + String(which) + " of one value")
     else:

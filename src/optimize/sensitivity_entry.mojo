@@ -166,8 +166,9 @@ def _sensitivity[W: DType](asked: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: N
         resets_given(0, a[unsafe_offset=_A_EVENT_TIMES], q[unsafe_offset=_I_EVENT_TIMES], where, own.resets)
         own.resets.on = True
         own.resets.steps = steps  # (the last row of z's program too: S+ = R_y S + [0 | R_q], as at a scheduled time)
-        # (a recording node: the resets' rows of z, which its gradient reads; of a float64 call, whose gradient is refused in words, none)
-        own.resets.logged = q[unsafe_offset=_I_KEPT] != 0 and W == DType.float32
+        # (a recording node: the resets' rows of z, which its gradient reads. Lane w1478: of a float64 call too, in its own word:
+        # optimize/stepper_answer.mojo `reset_rows[W]`, optimize/rules_sensitivity.mojo IN FLOAT64)
+        own.resets.logged = q[unsafe_offset=_I_KEPT] != 0
         plans.on = True
         plans.timed = len(own.resets.times) > 0
         if ne == 0 and not plans.timed and not steps:

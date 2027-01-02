@@ -108,6 +108,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `reaction_diffusion`, `darcy`, `finite_volume`, `navier_stokes_walls` and `lattice_boltzmann` with their `_vjp`. In a recording `Session` such a
   call has float64 gradients where an array it is given is a float64 tensor. The default stays 'float32'.
 - **`pde.method_of_lines(dtype='float64')`** writes the numbers of the grid into its program in float64, for a `solve_ivp` with `dtype='float64'`.
+- **Fits, eigenvalues and reduced models in float64**: `optimize.least_squares`, `integrate.multiple_shooting`, `linalg.eig` and `linalg.eigvals` (of one matrix), and
+  every function and class of `mojolearn.dmd` (`DMD`, `pod`, `operator_inference`, `deim` and the others, of real snapshots) take `dtype='float64'`: the arrays and the
+  program's numbers as they were given, and float64 or complex128 answers with the same bits on every device. The default stays 'float32', and a recording `Session`
+  says that such a call has no gradient. `integrate.continuation` decides the stability of a point by float64 eigenvalues.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 
 ### Large stiff systems without a dense matrix

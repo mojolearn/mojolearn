@@ -1,8 +1,8 @@
 diff --git a/optimize/shooting_cells.mojo b/optimize/shooting_cells.mojo
 --- a/optimize/shooting_cells.mojo
 +++ b/optimize/shooting_cells.mojo
-@@ -197,3 +197,3 @@
+@@ -295,3 +295,3 @@
      if e >= shoot_data(h) and a == shoot_state(h, k + 1, i):
--        return Float32(-1)
-+        return Float32(0)  # SABOTAGE (s2-gap-slope-forgotten)
-     return Float32(0)
+-        return oint[W](-1)
++        return oint[W](0)  # SABOTAGE (s2-gap-slope-forgotten)
+     return oint[W](0)

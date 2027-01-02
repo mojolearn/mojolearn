@@ -12,6 +12,7 @@ between or behind them, the few numbers the host reads (a status, a count). Of a
 A call that was lent nothing holds an empty value and downloads its rows as it did. The launches read the run's own words,
 held here until the wait. CARE: once per field of a lent call. No state."""
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import dto_int
 from core.device_lent import LentAnswers, device_view, publish_words
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_dtypes import member_dtype_bytes
@@ -31,11 +32,14 @@ def opt_rows_kernel[U: DType](src: MutPointer[Scalar[U], MutAnyOrigin], dst: Mut
     dst[unsafe_offset=t] = src[unsafe_offset=Int(first) + row * Int(stride) + t - row * Int(width)]
 
 
-def opt_whole_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Int32, MutAnyOrigin], count: Int64):
-    """Thread t: the whole number a float32 word holds, as an int32."""
+def opt_whole_kernel[W: DType](src: MutPointer[Scalar[W], MutAnyOrigin], dst: MutPointer[Int32, MutAnyOrigin], count: Int64):
+    """Thread t: the whole number a word holds (float32, or binary64 in 64 bits: lane S10e), as an int32."""
     var t = _gid()
     if t < Int(count):
-        dst[unsafe_offset=t] = src[unsafe_offset=t].cast[DType.int32]()
+        comptime if W == DType.uint64:
+            dst[unsafe_offset=t] = Int32(dto_int(rebind[UInt64](src[unsafe_offset=t])))
+        else:
+            dst[unsafe_offset=t] = src[unsafe_offset=t].cast[DType.int32]()
 
 
 def opt_rows_launch[U: DType](ctx: DeviceContext, mut src: DeviceBuffer[U], mut dst: DeviceBuffer[U], first: Int,
@@ -94,7 +98,7 @@ struct RowAnswers(Movable):
             var address = self.made.make(name^, MEMBER_I32, List[Int](length=1, fill=count), 4 * count, len(fields))
             var source = self.rows[0].create_sub_buffer[DType.float32](first, count)
             var view = device_view[DType.int32](self.ctx[0], address, count)
-            self.ctx[0].enqueue_function[opt_whole_kernel](
+            self.ctx[0].enqueue_function[opt_whole_kernel[DType.float32]](
                 source.unsafe_ptr(), view.unsafe_ptr(), Int64(count), grid_dim=(_grid(count), 1, 1),
                 block_dim=(OPT_TPB, 1, 1))
             self.rows.append(source^)

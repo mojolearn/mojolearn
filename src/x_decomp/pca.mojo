@@ -544,7 +544,7 @@ def _eig_rr_device(
     enqueue_fill(ctx, dfold, Float32(-1.0))
     enqueue_fill(ctx, dstate, Float32(0.0))
     ctx.enqueue_function[pca_rr_state_init_kernel](dstate.unsafe_ptr(), grid_dim=1, block_dim=1)
-    ctx.enqueue_function[pj_identity_kernel](
+    ctx.enqueue_function[pj_identity_kernel[DType.float32]](
         vec_buf.unsafe_ptr(), Int32(n), grid_dim=(n * n + PJ_TPB - 1) // PJ_TPB, block_dim=PJ_TPB
     )
     var hstate = ctx.enqueue_create_host_buffer[DType.float32](PCA_RR_STATE)

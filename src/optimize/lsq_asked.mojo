@@ -22,29 +22,30 @@ from std.math import ceildiv
 from std.memory import ArcPointer
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import _nd_mul
 from core.device_lent import device_view
 from core.host_column import host_items
 from core.launch_words import launch_tid as _gid
-from optimize.linalg_body import PF
-from optimize.lsq_cells import LSQ_HAS_W, LSQ_STANDING, lsq_at
+from optimize.lsq_cells import LSQ_HAS_W, LSQ_STANDING
 from optimize.lsq_whole import (
     WHOLE_TPB, whole_host_rows_behind, whole_host_terms_behind, whole_residual_cell, whole_residual_kernel,
     whole_rows_behind, whole_terms_behind,
 )
 from optimize.shooting_model import ShootingModel  # lane S2
+from optimize.width_vectors import word_at, wzero
+from pkpd.width_steps import WPtr, om
 from usermodel.jacobian import ProgramDerivatives, pull_window
 from usermodel.replay import Lent, replay_no_second
 
 
-struct LsqReplay(Movable):
+struct LsqReplay[W: DType](Movable):
     """One solve's program (module note): replayed at a point, with the words of its other inputs and of the pulls'
-    window, on the library's column."""
+    window, on the library's column. W: the solve's word. A program that calls the library is replayed in a session of float32
+    tensors, so its solve is a float32 one (the entries refuse the other in words); a multiple-shooting fit's segments are of either."""
 
     var program: List[ProgramDerivatives]  # one, or none of a multiple-shooting fit
     #: lane S2: a multiple-shooting fit's segments, in the program's place (optimize/shooting_model.mojo): one or none. The fit owns
     #: them past this solve, so `close` lets go of its share alone
-    var segments: List[ArcPointer[ShootingModel]]
+    var segments: List[ArcPointer[ShootingModel[Self.W]]]
     var words: List[Float32]  # the given inputs' words, then the window (of inputs on the device: the window alone)
     var held: List[DeviceBuffer[DType.float32]]
     #: lane w1261: J BY COLUMNS (usermodel/jacobian.mojo `columns`: n products J e_j on one replay) where the variables
@@ -55,18 +56,18 @@ struct LsqReplay(Movable):
     var tail: Int
     var units: Lent
     var cols: Lent
-    var turned: List[DeviceBuffer[DType.float32]]
-    var turned_host: List[Float32]
+    var turned: List[DeviceBuffer[Self.W]]
+    var turned_host: List[Scalar[Self.W]]
 
     def __init__(out self, path: String, where: String, n: Int, m: Int, data: Int, var given: List[Float32]) raises:
         """The program saved at `path`: n variables behind `data` inputs that are not, m output words. `given`: the words
         of the inputs that are no variable, one behind another; none of those `open` is told lie on the device."""
         self.program = List[ProgramDerivatives]()
         self.program.append(ProgramDerivatives(path, where, n, data))
-        self.segments = List[ArcPointer[ShootingModel]]()
+        self.segments = List[ArcPointer[ShootingModel[Self.W]]]()
         self.held = List[DeviceBuffer[DType.float32]]()
-        self.turned = List[DeviceBuffer[DType.float32]]()
-        self.turned_host = List[Float32]()
+        self.turned = List[DeviceBuffer[Self.W]]()
+        self.turned_host = List[Scalar[Self.W]]()
         self.units = Lent(0, 0)
         self.cols = Lent(0, 0)
         self.words = given^
@@ -83,10 +84,10 @@ struct LsqReplay(Movable):
             raise Error("RuntimeError: " + where + ": the program answers " + String(self.program[0].m) + " values; "
                         + String(m) + " were read from its file")
 
-    def __init__(out self, segments: ArcPointer[ShootingModel]):
+    def __init__(out self, segments: ArcPointer[ShootingModel[Self.W]]):
         """A multiple-shooting fit's: the words are the segments' to make."""
         self.program = List[ProgramDerivatives]()
-        self.segments = List[ArcPointer[ShootingModel]]()
+        self.segments = List[ArcPointer[ShootingModel[Self.W]]]()
         self.segments.append(segments.copy())
         self.words = List[Float32]()
         self.held = List[DeviceBuffer[DType.float32]]()
@@ -94,8 +95,8 @@ struct LsqReplay(Movable):
         self.tail = 0
         self.units = Lent(0, 0)
         self.cols = Lent(0, 0)
-        self.turned = List[DeviceBuffer[DType.float32]]()
-        self.turned_host = List[Float32]()
+        self.turned = List[DeviceBuffer[Self.W]]()
+        self.turned_host = List[Scalar[Self.W]]()
 
     def blocks(self) -> List[Int32]:
         """Of a multiple-shooting fit whose rows are in blocks (optimize/shooting_cells.mojo): their description; else none. Once a solve."""
@@ -141,7 +142,7 @@ struct LsqReplay(Movable):
         self.held.append(all^)
         if self.columns:
             self.units = Lent(base, there + len(self.words) - self.tail)
-            self.turned.append(ctx.enqueue_create_buffer[DType.float32](self.program[0].n * self.program[0].m))
+            self.turned.append(ctx.enqueue_create_buffer[Self.W](self.program[0].n * self.program[0].m))
             self.cols = Lent(Int(self.turned[0].unsafe_ptr()), 0)
 
     def open_host(mut self):
@@ -153,7 +154,7 @@ struct LsqReplay(Movable):
         self.program[0].lent(Lent(base, 0), Lent(base, window))
         if self.columns:
             self.units = Lent(base, len(self.words) - self.tail)
-            self.turned_host = List[Float32](length=self.program[0].n * self.program[0].m, fill=Float32(0.0))
+            self.turned_host = List[Scalar[Self.W]](length=self.program[0].n * self.program[0].m, fill=wzero[Self.W]())
             self.cols = Lent(Int(self.turned_host.unsafe_ptr()), 0)
 
     def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int, standing: Bool = False) raises -> Bool:
@@ -182,32 +183,32 @@ struct LsqReplay(Movable):
         """The program and its session freed, the device words let go (the caller drains the context)."""
         for k in range(len(self.program)):  # small-loop(one or none)
             self.program[k].close()
-        self.segments = List[ArcPointer[ShootingModel]]()
+        self.segments = List[ArcPointer[ShootingModel[Self.W]]]()
         self.held = List[DeviceBuffer[DType.float32]]()
-        self.turned = List[DeviceBuffer[DType.float32]]()
+        self.turned = List[DeviceBuffer[Self.W]]()
 
 
 # ---------------------------------------------------------------- the points' factors
 
 
 @always_inline
-def asked_weigh_cell(rows: PF, w: PF, wide: Int, t: Int):
+def asked_weigh_cell[W: DType, //](rows: WPtr[W], w: WPtr[W], wide: Int, t: Int):
     """Word t of J, its rows `wide` words apart, times its row's factor."""
     var n = wide - 1
     var e = t // n
     var at = e * wide + t - e * n
-    var weighed = _nd_mul(w[unsafe_offset=e], rows[unsafe_offset=at])
+    var weighed = om(w[unsafe_offset=e], rows[unsafe_offset=at])
     rows[unsafe_offset=at] = weighed
 
 
-def asked_weigh_kernel(rows: PF, w: PF, wide: Int64, count: Int64):
+def asked_weigh_kernel[W: DType](rows: WPtr[W], w: WPtr[W], wide: Int64, count: Int64):
     var t = _gid()
     if t < Int(count):
         asked_weigh_cell(rows, w, Int(wide), t)
 
 
 @always_inline
-def asked_turn_cell(rows: PF, cols: PF, wide: Int, m: Int, t: Int):
+def asked_turn_cell[W: DType, //](rows: WPtr[W], cols: WPtr[W], wide: Int, m: Int, t: Int):
     """Word t of J (lane w1261): row e = t // n, variable j, read from column j's word e (`LsqReplay.jacobian`), a copy."""
     var n = wide - 1
     var e = t // n
@@ -215,47 +216,47 @@ def asked_turn_cell(rows: PF, cols: PF, wide: Int, m: Int, t: Int):
     rows[unsafe_offset=e * wide + j] = cols[unsafe_offset=j * m + e]
 
 
-def asked_turn_kernel(rows: PF, cols: PF, wide: Int64, m: Int64, count: Int64):
+def asked_turn_kernel[W: DType](rows: WPtr[W], cols: WPtr[W], wide: Int64, m: Int64, count: Int64):
     var t = _gid()
     if t < Int(count):
         asked_turn_cell(rows, cols, Int(wide), Int(m), t)
 
 
-def _turn_device(ctx: DeviceContext, mut cols: DeviceBuffer[DType.float32], mut rows: DeviceBuffer[DType.float32], m: Int,
+def _turn_device[W: DType, //](ctx: DeviceContext, mut cols: DeviceBuffer[W], mut rows: DeviceBuffer[W], m: Int,
                  n: Int) raises:
     """The columns a replay left at `cols` into the rows of [J | r], a thread a word; queued."""
-    ctx.enqueue_function[asked_turn_kernel](rows.unsafe_ptr(), cols.unsafe_ptr(), Int64(n + 1), Int64(m), Int64(m * n),
+    ctx.enqueue_function[asked_turn_kernel[W]](rows.unsafe_ptr(), cols.unsafe_ptr(), Int64(n + 1), Int64(m), Int64(m * n),
                                             grid_dim=ceildiv(m * n, WHOLE_TPB), block_dim=WHOLE_TPB)
 
 
 # ---------------------------------------------------------------- the device
 
 
-def asked_device_terms(
-    ctx: DeviceContext, mut replay: LsqReplay, mut plan: DeviceBuffer[DType.float32], mut x: DeviceBuffer[DType.float32],
-    mut y: DeviceBuffer[DType.float32], mut w: DeviceBuffer[DType.float32], mut ws: DeviceBuffer[DType.float32],
-    mut terms: DeviceBuffer[DType.float32], m: Int, rho_at: Int, flags: Int, loss: Int, f_scale: Float32,
+def asked_device_terms[W: DType, //](
+    ctx: DeviceContext, mut replay: LsqReplay[W], mut plan: DeviceBuffer[W], mut x: DeviceBuffer[W],
+    mut y: DeviceBuffer[W], mut w: DeviceBuffer[W], mut ws: DeviceBuffer[W],
+    mut terms: DeviceBuffer[W], m: Int, rho_at: Int, flags: Int, loss: Int, f_scale: Scalar[W],
 ) raises:
     """The m terms of the cost at x (`whole_device_terms`): one replay, which waits; the launches behind it queued."""
     replay.value(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0))
     whole_terms_behind(ctx, plan, y, w, ws, terms, m, rho_at, flags, loss, f_scale)
 
 
-def asked_device_rows(
-    ctx: DeviceContext, mut replay: LsqReplay, mut plan: DeviceBuffer[DType.float32], mut x: DeviceBuffer[DType.float32],
-    mut y: DeviceBuffer[DType.float32], mut w: DeviceBuffer[DType.float32], mut ws: DeviceBuffer[DType.float32],
-    mut rows: DeviceBuffer[DType.float32], m: Int, n: Int, rho_at: Int, flags: Int, loss: Int, f_scale: Float32,
+def asked_device_rows[W: DType, //](
+    ctx: DeviceContext, mut replay: LsqReplay[W], mut plan: DeviceBuffer[W], mut x: DeviceBuffer[W],
+    mut y: DeviceBuffer[W], mut w: DeviceBuffer[W], mut ws: DeviceBuffer[W],
+    mut rows: DeviceBuffer[W], m: Int, n: Int, rho_at: Int, flags: Int, loss: Int, f_scale: Scalar[W],
 ) raises:
     """[J | r] at x (`whole_device_rows`): m pulls, each into its row; the launches behind them queued."""
     var wide = n + 1
     if replay.jacobian(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0), Lent(Int(rows.unsafe_ptr()), 0), wide,
                        (flags & LSQ_STANDING) != 0):
         _turn_device(ctx, replay.turned[0], rows, m, n)  # (lane w1261: n products on one replay, then one launch)
-    ctx.enqueue_function[whole_residual_kernel](
+    ctx.enqueue_function[whole_residual_kernel[W]](
         plan.unsafe_ptr(), ws.unsafe_ptr(), y.unsafe_ptr(), w.unsafe_ptr(), rows.unsafe_ptr(), Int64(m), Int64(wide),
         Int64(n), Int32(flags), grid_dim=ceildiv(m, WHOLE_TPB), block_dim=WHOLE_TPB)
     if (flags & LSQ_HAS_W) != 0:
-        ctx.enqueue_function[asked_weigh_kernel](rows.unsafe_ptr(), w.unsafe_ptr(), Int64(wide), Int64(m * n),
+        ctx.enqueue_function[asked_weigh_kernel[W]](rows.unsafe_ptr(), w.unsafe_ptr(), Int64(wide), Int64(m * n),
                                                  grid_dim=ceildiv(m * n, WHOLE_TPB), block_dim=WHOLE_TPB)
     whole_rows_behind(ctx, w, ws, rows, m, n, rho_at, flags, loss, f_scale)
 
@@ -263,8 +264,8 @@ def asked_device_rows(
 # ---------------------------------------------------------------- the host twin (the words of lsq_whole.mojo `whole_host_open`)
 
 
-def asked_host_terms(mut replay: LsqReplay, x_at: Int, m: Int, y_at: Int, w_at: Int, flags: Int, loss: Int,
-                     f_scale: Float32, mut terms: List[Float32], mut scratch: List[Float32]) raises:
+def asked_host_terms[W: DType, //](mut replay: LsqReplay[W], x_at: Int, m: Int, y_at: Int, w_at: Int, flags: Int, loss: Int,
+                     f_scale: Scalar[W], mut terms: List[Scalar[W]], mut scratch: List[Scalar[W]]) raises:
     """`asked_device_terms` in a CPU library, the unknowns at x_at."""
     var t_at = Int(terms.unsafe_ptr())
     var s_at = Int(scratch.unsafe_ptr())
@@ -274,8 +275,8 @@ def asked_host_terms(mut replay: LsqReplay, x_at: Int, m: Int, y_at: Int, w_at: 
     _ = len(scratch)
 
 
-def asked_host_rows(mut replay: LsqReplay, x_at: Int, m: Int, n: Int, y_at: Int, w_at: Int, flags: Int, loss: Int,
-                    f_scale: Float32, mut rows: List[Float32], mut scratch: List[Float32]) raises:
+def asked_host_rows[W: DType, //](mut replay: LsqReplay[W], x_at: Int, m: Int, n: Int, y_at: Int, w_at: Int, flags: Int, loss: Int,
+                    f_scale: Scalar[W], mut rows: List[Scalar[W]], mut scratch: List[Scalar[W]]) raises:
     """`asked_device_rows` in a CPU library."""
     var wide = n + 1
     var r_at = Int(rows.unsafe_ptr())
@@ -284,19 +285,19 @@ def asked_host_rows(mut replay: LsqReplay, x_at: Int, m: Int, n: Int, y_at: Int,
         var c_at = replay.cols.base
 
         def turned(t: Int) {imm r_at, imm c_at, imm wide, imm m}:
-            asked_turn_cell(lsq_at(r_at), lsq_at(c_at), wide, m, t)
+            asked_turn_cell(word_at[W](r_at), word_at[W](c_at), wide, m, t)
 
         host_items(turned, m * n, m * n)
 
     def residual(e: Int) {imm s_at, imm r_at, imm y_at, imm w_at, imm wide, imm flags}:
-        lsq_at(r_at)[unsafe_offset=e * wide + wide - 1] = whole_residual_cell(lsq_at(s_at)[unsafe_offset=e], e, lsq_at(y_at),
-                                                                              lsq_at(w_at), flags)
+        word_at[W](r_at)[unsafe_offset=e * wide + wide - 1] = whole_residual_cell(word_at[W](s_at)[unsafe_offset=e], e, word_at[W](y_at),
+                                                                              word_at[W](w_at), flags)
 
     host_items(residual, m, 2 * m)
     if (flags & LSQ_HAS_W) != 0:
 
         def weighed(t: Int) {imm r_at, imm w_at, imm wide}:
-            asked_weigh_cell(lsq_at(r_at), lsq_at(w_at), wide, t)
+            asked_weigh_cell(word_at[W](r_at), word_at[W](w_at), wide, t)
 
         host_items(weighed, m * n, m * n)
     whole_host_rows_behind(m, m, n, w_at, flags, loss, f_scale, r_at, s_at)
