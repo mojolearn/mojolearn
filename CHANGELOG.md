@@ -1882,8 +1882,8 @@ The same on every device. None of these needs a change of your code; a stored nu
   `GaussianMixture.sample`, `BayesianGaussianMixture.sample`, `stats.bootstrap`, `stats.permutation_test`,
   `inspection.permutation_importance`, `model_selection.permutation_test_score`, the sets of
   `conformal.split_conformal_set` and `SplitConformalClassifier` with `include_last_label='randomized'`,
-  `RandomStream()`, a scrambled `stats.qmc.Sobol` / `Halton` and the `nn.init` functions use the fixed seed 0, as every estimator fit already does. The parameters keep the names scikit-learn,
-  SciPy, NumPy and PyTorch give them; pass a seed of your own for different draws. Successive draws from one
+  `RandomStream()`, a scrambled `stats.qmc.Sobol` / `Halton` and the `nn.init` functions use the fixed seed 0, as every
+  estimator fit already does. The parameters keep the names scikit-learn, SciPy, NumPy and PyTorch give them; pass a seed of your own for different draws. Successive draws from one
   `RandomStream`, and successive `nn.init` calls of one program, still differ. Only the splitters draw a new seed at
   each call: `train_test_split`, the `KFold`, `ShuffleSplit` and `Repeated*` families, `check_cv`, `learning_curve`,
   `ParameterSampler` and the conformal splitters.
