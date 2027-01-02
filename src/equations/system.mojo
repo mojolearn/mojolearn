@@ -278,12 +278,7 @@ def system_words(s: System) -> List[UInt32]:
         number_put[DType.uint32](words, one.lower)
         number_put[DType.uint32](words, one.upper)
         pack_text(words, one.unit)
-    for k in range(len(s.pool.nodes)):  # driver-loop: over the nodes
-        var n = s.pool.nodes[k]
-        words.append(UInt32(n.op))
-        words.append(UInt32(n.a + 1))
-        words.append(UInt32(n.b + 1))
-        number_put[DType.uint32](words, n.value)
+    nodes_put(words, s.pool)
     for k in range(len(s.left)):  # driver-loop: over the equations
         words.append(UInt32(s.left[k]))
         words.append(UInt32(s.right[k]))
@@ -334,6 +329,33 @@ struct WordCut(Movable):
         return found^
 
 
+def nodes_put(mut words: List[UInt32], pool: Pool):
+    """The nodes of `pool` behind `words`, five words each."""
+    for k in range(len(pool.nodes)):  # driver-loop: over the nodes
+        var n = pool.nodes[k]
+        words.append(UInt32(n.op))
+        words.append(UInt32(n.a + 1))
+        words.append(UInt32(n.b + 1))
+        number_put[DType.uint32](words, n.value)
+
+
+def nodes_read(mut c: WordCut, mut pool: Pool, nodes: Int, symbols: Int) raises:
+    """The `nodes` nodes that `nodes_put` wrote, each over nodes before it and over symbols below `symbols`."""
+    for k in range(nodes):  # driver-loop: over the nodes
+        var op = c.whole(EX_TIME + 1)
+        var a = c.whole(1 << 32) - 1
+        var b = c.whole(1 << 32) - 1
+        var value = c.number()
+        var fits = a >= 0 and a < k and b < k and (b >= 0) == is_of_two(op)
+        if op == EX_SYMBOL or op == EX_RATE:
+            fits = a >= 0 and a < symbols
+        elif op >= EX_LEAF:
+            fits = True
+        if not fits:
+            raise Error("TypeError: " + c.wrong)
+        _ = pool.put(op, a, b, value)
+
+
 def system_read(var words: List[UInt32], where: String) raises -> System:
     """The system an array holds; any other array is refused."""
     var wrong = where + ": system must be a mojolearn.integrate.EquationSystem, or the uint32 array equation_system answers"
@@ -357,19 +379,7 @@ def system_read(var words: List[UInt32], where: String) raises -> System:
         var one = Symbol(name^, kind, port, value, lower, upper, unit^)
         one.level = level
         s.symbols.append(one^)
-    for k in range(nodes):  # driver-loop: over the nodes
-        var op = c.whole(EX_TIME + 1)
-        var a = c.whole(1 << 32) - 1
-        var b = c.whole(1 << 32) - 1
-        var value = c.number()
-        var fits = a >= 0 and a < k and b < k and (b >= 0) == is_of_two(op)
-        if op == EX_SYMBOL or op == EX_RATE:
-            fits = a >= 0 and a < symbols
-        elif op >= EX_LEAF:
-            fits = True
-        if not fits:
-            raise Error("TypeError: " + wrong)
-        _ = s.pool.put(op, a, b, value)
+    nodes_read(c, s.pool, nodes, symbols)
     for _ in range(equations):  # driver-loop: over the equations
         s.left.append(c.whole(nodes))
         s.right.append(c.whole(nodes))
