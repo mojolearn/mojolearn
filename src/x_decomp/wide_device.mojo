@@ -13,21 +13,24 @@ from core.fn_entry_kit import FN_F64
 from core.d64_words import dcanon, dfrom_f32, dw
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from x_decomp.cells import F32Ptr, QrWords, ew_wide_serves
+from x_decomp.cells import F32Ptr, I32Ptr, QrWords, ew_wide_serves
 from x_decomp.descriptor_schema import (
-    XD_DEV_ABSMAX, XD_DEV_COLSUM, XD_DEV_EW, XD_DEV_EYE, XD_DEV_FINITE, XD_DEV_GEMM, XD_DEV_GEQRF, XD_DEV_MOVE, XD_DEV_ORGQR, XD_DEV_REDUCE,
+    XD_DEV_ABSMAX, XD_DEV_COLSUM, XD_DEV_EW, XD_DEV_EYE, XD_DEV_FINITE, XD_DEV_GEMM, XD_DEV_GEQRF, XD_DEV_LU_GESV, XD_DEV_MOVE, XD_DEV_ORGQR,
+    XD_DEV_PIVOT_ORDER, XD_DEV_REDUCE,
     XD_DEV_ROWSUM, XD_DEV_SVD_TO, XD_DEV_TO_LENT, XD_DEV_TRIU, XD_DEV_WIDEN, xd_dim, xd_wide_refused,
 )
 from x_decomp.device import (
     DevExec, TPB, _blocks, absmax_scratch, colsum_scratch, gemm_scratch, launch_absmax, launch_colsum, launch_ew, launch_gemm, launch_rowsum,
-    rowsum_scratch, xd_ctx,
+    pivot_order_down, rowsum_scratch, xd_ctx,
 )
 from x_decomp.moves import MOVE_FILL0, MOVE_LAST, MOVE_TAKE_ROWS
 from x_decomp.moves_device import launch_move
 from x_decomp.qr_bounded import QRB_CELLS
 from x_decomp.qr_sliced_device import qs_geqrf_device, qs_geqrf_words, qs_orgqr_device, qs_orgqr_words
+from x_decomp.request_floats import xd_f32
 from x_decomp.resident import _ptr, pool_alloc, pool_buffer, pool_free
 from x_decomp.resident_qr import RQ_TPB, eye_kernel, triu_rows_kernel
+from x_decomp.resident_train import dev_lu_gesv_run
 from x_decomp.select_dev import enqueue_sel_reduce
 from x_decomp.select_ops import SEL_LAST
 
@@ -119,8 +122,23 @@ def _orgqr(h: Int, t: Int, q: Int, m: Int, n: Int, kk: Int, qc: Int) raises -> I
     return qc
 
 
-def xd_wide_device_op(op: Int, p: List[Int], floats: Int) raises -> Int:
+def xd_wide_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -> Int:
     """Resident operation `op` (without XD_WIDE) on binary64 matrices; the request is the float32 operation's."""
+    if op == XD_DEV_LU_GESV:
+        var told = F32Ptr(unsafe_from_address=Int(0)) if a[0] == 0 else xd_f32(a[0])
+        _ = _bounded(xd_dim(p[3]) * xd_dim(p[3]))
+        _ = _bounded(xd_dim(p[3]) * xd_dim(p[4]))
+        return dev_lu_gesv_run[W64](p[0], p[1], p[2], told, p[3], p[4])
+    if op == XD_DEV_PIVOT_ORDER:
+        var m = xd_dim(p[1])
+        var n = xd_dim(p[2])
+        if m < 1 or n < 1:
+            return 0
+        if a[0] == 0:
+            raise Error("x_decomp: null int32 buffer address")
+        var tolerance = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=floats)[unsafe_offset=0]
+        pivot_order_down(xd_ctx(), _at(p[0], _bounded(m * n * p[3])), I32Ptr(unsafe_from_address=a[0]), m, n, p[3], xd_dim(p[4]), dw(tolerance))
+        return n
     if op == XD_DEV_EW:
         var count = _bounded(xd_dim(p[5]))
         var d = xd_dim(p[6])

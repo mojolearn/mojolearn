@@ -121,7 +121,7 @@
       "arrays": [{"like": "first", "name": "U", "doc": "The basis of the nonlinear term, (M, K)."}],
       "params": [
         {"name": "method", "type": "enum", "default": "deim", "pack": {"int": 104}, "spellings": {"qdeim": 0, "deim": 1}, "enum_text": "ValueError: mojolearn.dmd.deim: method {repr} is not one of 'deim' and 'qdeim'", "kind_texts": ["TypeError: mojolearn.dmd.deim: method must be a str, got int", "TypeError: mojolearn.dmd.deim: method must be a str, got float", "TypeError: mojolearn.dmd.deim: method must be a str, got bool", "", "TypeError: mojolearn.dmd.deim: method must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "How the rows are chosen: 'deim' or 'qdeim'."},
-        {"like": "dtype", "doc": "None or 'float32' only. 'float64' is refused: the LU with partial pivoting and the pivoted QR factorization that choose the rows work in float32."}, "device"],
+        "dtype", "device"],
       "outputs": [
         {"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The rows, (K,), in the order they are chosen."},
         {"name": "interpolator", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "U (U[indices])^-1, (M, K)."}],

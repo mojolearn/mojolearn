@@ -1,0 +1,10 @@
+diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
+--- a/x_decomp/cells.mojo
++++ b/x_decomp/cells.mojo
+@@ -1131,5 +1131,5 @@
+     """t - l u in one rounding, u and t flushed already: the substitution cell's step (cholesky/trsm_cell.mojo) of either width."""
+     comptime if W == DType.uint64:
+-        return rebind[Scalar[W]](trsm_term_d64(rebind[UInt64](l), rebind[UInt64](u), rebind[UInt64](t)))
++        return t  # SABOTAGE s10ea-lu-step-lost: no step of a binary64 LU reaches the numbers below and beside it, both columns
+     else:
+         return rebind[Scalar[W]](trsm_step(rebind[Float32](l), rebind[Float32](u), rebind[Float32](t)))

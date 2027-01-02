@@ -83,7 +83,7 @@ def _x_decomp_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var p = native_descriptor_words(pp, np)
         var answer = 0
         if operation >= XD_WIDE:
-            answer = xd_wide_device_op(operation - XD_WIDE, p, ff)
+            answer = xd_wide_device_op(operation - XD_WIDE, a, p, ff)
         elif operation == XD_MODE:
             answer = GLOBAL_NUMERIC_MODE
         elif operation == XD_VENDOR:

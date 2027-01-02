@@ -1820,9 +1820,10 @@ refused in words. What is left:
 3. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
 4. Written by lane S10e (2027-01-02; not compiled, not run), each with `dtype='float64'`: `optimize.least_squares`, `integrate.multiple_shooting`,
    `linalg.eig` and `linalg.eigvals` (and `integrate.continuation`'s stability), and the dmd family on a matrix kit of binary64 numbers
-   (`x_decomp/linalg_ops_kit_run.mojo` `wide`). What they refuse in words, because its kernel is tuned for float32 words or is one of
-   float32's complex iterations: `dmd.deim` (the LU of `x_decomp/lu_rect.mojo`, the pivoted QR of `x_decomp/pivot_order.mojo`), the singular values and the
-   eigenvalues of complex snapshots (`decomposition/cplx_run.mojo`), `linalg.eig` of a pair (`decomposition/qz_run.mojo`).
+   (`x_decomp/linalg_ops_kit_run.mojo` `wide`), whose LU, rectangular LU and pivoted order are over the word too (lane S10ea). What they refuse
+   in words, because it is one of float32's iterations: the singular values and the eigenvalues of complex snapshots
+   (`decomposition/cplx_run.mojo`), and `linalg.eig` and `eigvals` of a pair (`decomposition/qz_run.mojo`). Each is a task written out in
+   `~/mojolearn-evidence/S10e/tasks.txt`, able to start at once.
 5. Float64 gradients of what item 4 names, which refuses them in words.
 6. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64')` in
    y0, args, t_span and t_eval by the continuous adjoint, by the discrete adjoint of 'RK45', 'RK23' and 'DOP853', and through an event's time

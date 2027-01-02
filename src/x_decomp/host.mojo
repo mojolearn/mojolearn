@@ -37,7 +37,7 @@ from x_decomp.lle_local import (
 
 from x_decomp.linalg_public import host_eigh, host_qr_r
 from checks.numerics import ftz
-from core.width_words import unum
+from core.width_words import uabs, ueq, uflush, ugt, unum
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
@@ -49,7 +49,9 @@ from x_decomp.norm_cell import (
 )
 from x_decomp.cells import (
     sym_from_triangle_cell,
+    div0,
     lu_perm_src,
+    lu_take,
     lu_result_word,
     lu_finish_host,
     lu_aux_clamp,
@@ -123,7 +125,7 @@ from x_decomp.host_simd import (
 comptime LU_RL_COLS = 16
 
 
-def lu_solve_rl(lu: F32Ptr, piv: I32Ptr, b: F32Ptr, n: Int, nrhs: Int, trans: Int):
+def lu_solve_rl[W: DType](lu: QrWords[W], piv: I32Ptr, b: QrWords[W], n: Int, nrhs: Int, trans: Int):
     """lu_solve in the right-looking order (DEVIATION 5308), the device's
     chains: B gathered by the swaps' row order (`lu_perm_src`), then
     `trs_tri_cols` on slices of LU_RL_COLS columns over host tasks (each
@@ -134,8 +136,8 @@ def lu_solve_rl(lu: F32Ptr, piv: I32Ptr, b: F32Ptr, n: Int, nrhs: Int, trans: In
     var src = List[Int](length=n, fill=0)
     for i in range(n):
         src[i] = lu_perm_src(piv, i)
-    var tmp = List[Float32](unsafe_uninit_length=n * nrhs)
-    var tp = F32Ptr(unsafe_from_address=Int(tmp.unsafe_ptr()))
+    var tmp = List[Scalar[W]](unsafe_uninit_length=n * nrhs)
+    var tp = QrWords[W](unsafe_from_address=Int(tmp.unsafe_ptr()))
     for i in range(n):
         var r = src[i] if trans == 0 else i
         for c in range(nrhs):
@@ -477,35 +479,7 @@ struct HostExec(Exec):
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_NB128.patch; record in docs/TOMBSTONES.md.
         # TOMBSTONE: MOJOLEARN_IDN_LU_DELAYED_UPDATE (loser: noise, lu-factor NV 1.02x / AMD 1.01x, bits changed) deleted 2026-10-11 by aaf94d8a9; code recoverable at aaf94d8a9^.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_DELAYED_UPDATE.patch
-        # lu_serial's statements; each step's row eliminations are tasks of
-        # LU_ROWS rows, SIMD across the row (x_decomp/host_simd.mojo lu_rows)
-        info.unsafe_store(0, Float32(0))
-        for k in range(n):
-            var p = k
-            var best = abs(ftz(a.unsafe_load(k * n + k)))
-            for i in range(k + 1, n):
-                var v = abs(ftz(a.unsafe_load(i * n + k)))
-                if v > best:
-                    best = v
-                    p = i
-            piv.unsafe_store(k, Int32(p))
-            if p != k:
-                for j in range(n):
-                    var t = a.unsafe_load(k * n + j)
-                    a.unsafe_store(k * n + j, a.unsafe_load(p * n + j))
-                    a.unsafe_store(p * n + j, t)
-            var d = ftz(a.unsafe_load(k * n + k))
-            if d == Float32(0):
-                if info.unsafe_load(0) == Float32(0):
-                    info.unsafe_store(0, Float32(k + 1))
-                continue
-            var rows = n - k - 1
-
-            def elim(t: Int) {imm a, imm n, imm k, imm d, imm rows}:
-                lu_rows(a, n, k, d, k + 1 + t * LU_ROWS, k + 1 + min(rows, (t + 1) * LU_ROWS))
-
-            xd_parallel(elim, (rows + LU_ROWS - 1) // LU_ROWS, rows * (n - k))
-        lu_finish_host(a, n * n)
+        lu_host(a, piv, info, n)
 
     @staticmethod
     def trisolve(lu: F32Ptr, idx: F32Ptr, src: F32Ptr, dst: F32Ptr, n: Int, nrhs: Int, trans: Int) raises:
@@ -999,22 +973,68 @@ struct HostExec(Exec):
 
     @staticmethod
     def lu_gesv(a: F32Ptr, b: F32Ptr, info: F32Ptr, n: Int, nrhs: Int) raises:
-        if n <= 0 or nrhs <= 0:
-            return
-        var f = List[Float32](length=n * n, fill=Float32(0.0))
-        for t in range(n * n):
-            f[t] = a.unsafe_load(t)
-        var pv = List[Int32](length=n, fill=Int32(0))
-        var fp = F32Ptr(unsafe_from_address=Int(f.unsafe_ptr()))
-        var pp = I32Ptr(unsafe_from_address=Int(pv.unsafe_ptr()))
-        HostExec.lu(fp, pp, info, n)
-        HostExec.lu_solve(fp, pp, b, n, nrhs, 0)
-        _ = f^
-        _ = pv^
+        lu_gesv_host(a, b, info, n, nrhs)
 
     @staticmethod
     def vendor() -> String:
         return String("cpu")
+
+
+def lu_host[W: DType](a: QrWords[W], piv: I32Ptr, info: F32Ptr, n: Int):
+    """`HostExec.lu`'s body over the word W (lane S10ea, 2027-01-02): lu_serial's statements; each step's row eliminations are tasks of LU_ROWS
+    rows, of float32 words SIMD across the row (x_decomp/host_simd.mojo lu_rows), of binary64 ones a word at a time, the same statements."""
+    info.unsafe_store(0, Float32(0))
+    for k in range(n):
+        var p = k
+        var best = uabs(uflush(a.unsafe_load(k * n + k)))
+        for i in range(k + 1, n):
+            var v = uabs(uflush(a.unsafe_load(i * n + k)))
+            if ugt(v, best):
+                best = v
+                p = i
+        piv.unsafe_store(k, Int32(p))
+        if p != k:
+            for j in range(n):
+                var t = a.unsafe_load(k * n + j)
+                a.unsafe_store(k * n + j, a.unsafe_load(p * n + j))
+                a.unsafe_store(p * n + j, t)
+        var d = uflush(a.unsafe_load(k * n + k))
+        if ueq(d, unum[W, 0.0]()):
+            if info.unsafe_load(0) == Float32(0):
+                info.unsafe_store(0, Float32(k + 1))
+            continue
+        var rows = n - k - 1
+
+        def elim(t: Int) {imm a, imm n, imm k, imm d, imm rows}:
+            var lo = k + 1 + t * LU_ROWS
+            var hi = k + 1 + min(rows, (t + 1) * LU_ROWS)
+            comptime if W == DType.float32:
+                lu_rows(F32Ptr(unsafe_from_address=Int(a)), n, k, rebind[Float32](d), lo, hi)
+            else:
+                for i in range(lo, hi):  # parallel: this task's rows
+                    var l = div0(a.unsafe_load(i * n + k), d)
+                    a.unsafe_store(i * n + k, l)
+                    for j in range(k + 1, n):
+                        a.unsafe_store(i * n + j, lu_take(l, uflush(a.unsafe_load(k * n + j)), uflush(a.unsafe_load(i * n + j))))
+
+        xd_parallel(elim, (rows + LU_ROWS - 1) // LU_ROWS, rows * (n - k))
+    lu_finish_host(a, n * n)
+
+
+def lu_gesv_host[W: DType](a: QrWords[W], b: QrWords[W], info: F32Ptr, n: Int, nrhs: Int):
+    """`HostExec.lu_gesv`'s body over the word W: b (n x nrhs) becomes A^-1 b, a is only read."""
+    if n <= 0 or nrhs <= 0:
+        return
+    var f = List[Scalar[W]](unsafe_uninit_length=n * n)
+    for t in range(n * n):
+        f[t] = a.unsafe_load(t)
+    var pv = List[Int32](length=n, fill=Int32(0))
+    var fp = QrWords[W](unsafe_from_address=Int(f.unsafe_ptr()))
+    var pp = I32Ptr(unsafe_from_address=Int(pv.unsafe_ptr()))
+    lu_host(fp, pp, info, n)
+    lu_solve_rl(fp, pp, b, n, nrhs, 0)
+    _ = f^
+    _ = pv^
 
 
 def svd_host[W: DType](a: QrWords[W], m: Int, n: Int, s: QrWords[W], v: QrWords[W]) raises:

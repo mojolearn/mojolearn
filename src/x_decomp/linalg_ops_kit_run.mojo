@@ -449,27 +449,25 @@ struct LinKit(Movable):
     def pivot_order(mut self, a: Int, parts: Int = 1) raises -> List[Int32]:
         """LAPACK geqp3's column order of a device matrix (x_decomp/pivot_order.mojo). parts 2: a's columns, two by two, are
         those of (re, im) pairs."""
-        self._single(XD_DEV_PIVOT_ORDER)
         var cols = self.c(a) // parts
         var order = List[Int32](length=max(cols, 1), fill=Int32(0))
         var da = self.device(a)
-        _ = self.call(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, I32_MAX], [-1.0])
+        _ = self.call(self._op(XD_DEV_PIVOT_ORDER), [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, I32_MAX], [-1.0])
         return order^
 
     def pivot_order_upto(mut self, a: Int, parts: Int, steps: Int, tolerance: Float64, mut taken: Int) raises -> List[Int32]:
         """`pivot_order` of a matrix wherever it lies, by the column's own table, that ends after `steps` columns, or where
         the longest remaining part is at most `tolerance` times the first; `taken` is how many were, 0 for a tolerance below 0,
         which asks for no such test and no count (lane w1236)."""
-        self._single(XD_DEV_PIVOT_ORDER)
         var cols = self.c(a) // parts
         var order = List[Int32](length=cols + 1, fill=Int32(0))
         if self.r(a) > 0 and cols > 0:
             if self.resident:
                 var da = self.device(a)
-                _ = self.call(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, steps], [tolerance])
+                _ = self.call(self._op(XD_DEV_PIVOT_ORDER), [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, steps], [tolerance])
             else:
                 var pa = self.addr(a)
-                _ = self.call(XD_PIVOT_ORDER, [pa, Int(order.unsafe_ptr())], [self.r(a), cols, parts, steps], [tolerance])
+                _ = self.call(self._op(XD_PIVOT_ORDER), [pa, Int(order.unsafe_ptr())], [self.r(a), cols, parts, steps], [tolerance])
         taken = Int(order.pop())
         return order^
 
@@ -744,27 +742,11 @@ struct LinKit(Movable):
     def gesv(mut self, a: Int, b: Int, mut singular: Bool) raises -> Int:
         """X = A^-1 B by one LU with partial pivoting and the solve of B's columns (XD_DEV_LU_GESV on the device,
         XD_LU_GESV on the host: the same launches and words, `DevExec.lu_gesv` / `HostExec.lu_gesv`, linalg.solve's
-        body). A and B are left as they are. `singular`: the factor met a zero pivot (info != 0). Lane w649.
-
-        OF BINARY64 NUMBERS (lane S10e) the LU is not asked: its trailing updates are tuned for float32 words
-        (x_decomp/device.mojo `launch_lu`). X = V ((U^T B) / s) by the kit's singular value decomposition; `singular`: the
-        smallest value is at the rounding of the largest."""
+        body). A and B are left as they are. `singular`: the factor met a zero pivot (info != 0). Lane w649. (`info` is a
+        float32 word in a kit of either width.)"""
         var n = self.r(a)
         var nrhs = self.c(b)
-        if self.wide:
-            singular = False
-            if n == 0 or nrhs == 0:
-                return self.zeros(n, nrhs)
-            var s = 0
-            var vt = 0
-            var u = lin_svd_tall_run(self, a, False, 0.0, s, vt)
-            var values = self.numbers(s)
-            singular = not (values[n - 1] > values[0] * Float64(n) * 2.220446049250313e-16)
-            if singular:
-                return self.zeros(n, nrhs)
-            var inner = self.ew(OP_DIV, self.mm(u, b, ta=True), self.reshape(s, n, 1))
-            return self.mm(vt, inner, ta=True)
-        var info = self.zeros(1, 1)
+        var info = self.index_zeros(1, 1)
         var pinfo = self.addr(info)
         var x: Int
         if n * nrhs and self.resident:
@@ -772,13 +754,13 @@ struct LinKit(Movable):
             var da = self.device(a)
             var db = self.device(b)
             var dx = self.matrices[x].device
-            _ = self.call(XD_DEV_LU_GESV, [pinfo], [da, db, dx, n, nrhs], List[Float64]())
+            _ = self.call(self._op(XD_DEV_LU_GESV), [pinfo], [da, db, dx, n, nrhs], List[Float64]())
         else:
             x = self.copy(b)
             if n * nrhs:
                 var pa = self.addr(a)
                 var px = self.addr(x)
-                _ = self.hcall(XD_LU_GESV, [pa, px, pinfo], [n, nrhs])
+                _ = self.hcall(self._op(XD_LU_GESV), [pa, px, pinfo], [n, nrhs])
         singular = self.ptr(info)[unsafe_offset=0] != Float32(0)
         return x
 

@@ -13,11 +13,11 @@ finding amplitudes. A matrix is a `KitPair`, the imaginary part absent when it i
                with P = (Phi^H Phi) o conj(V V^H), q = conj(diag(V X^H Phi)), V the powers (Jovanovic, Schmid and Nichols 2014,
                equations 9 and 10); with a penalty gamma |b|_1 on top, by their ADMM and the least squares on the modes it keeps
 
-ON A KIT OF BINARY64 NUMBERS (`kit.wide`; lane S10e) the same steps, with three differences. The eigenvectors are linalg.eig's own of
+ON A KIT OF BINARY64 NUMBERS (`kit.wide`; lane S10e) the same steps, with two differences. The eigenvectors are linalg.eig's own of
 dtype='float64', asked by name. The complex iterations are float32's (decomposition/cplx_run.mojo), so complex snapshots are refused
 where their singular values are asked; a least squares problem with complex modes is solved in its real form, [[X, -Y], [Y, X]] over
-(re, im), whose shortest solution is the complex one's. The kit's solve is the singular value one (x_decomp/linalg_ops_kit_run.mojo
-`gesv`). The numbers the host decides by are Float64 in both widths, and what it makes of them is rounded to the kit's (`dm_kept`).
+(re, im), whose shortest solution is the complex one's. The numbers the host decides by are Float64 in both widths, and what it makes of
+them is rounded to the kit's (`dm_kept`).
 
 THE HOST reads the singular values and the eigenvalues, a number a mode: the rank, the order of the modes and the end of an
 iteration are decided by them. CARE: once a fit; the loops are over modes. No state."""

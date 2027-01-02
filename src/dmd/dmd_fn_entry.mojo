@@ -38,8 +38,8 @@ the ints _Q_* and the floats _F_* below; a function that has not one of them lea
 
 THE CALL'S NUMBERS (lane S10e): int 95 is 2 for dtype='float64', else float32. The kit of the call holds numbers of that format
 (x_decomp/linalg_ops_kit_run.mojo `wide`), its arrays are float64 and complex128, and an array of the other format is copied into it once,
-where it lies (`_Words`). Refused in words: complex arrays where a singular value decomposition is asked, and deim, whose rows are an LU's
-or a pivoted QR's choice: those kernels are float32's.
+where it lies (`_Words`). Refused in words: complex arrays where a singular value decomposition or the eigenvalues of a complex operator are
+asked, whose iterations (decomposition/cplx_run.mojo) are float32's.
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
 counts, the levels and the windows are host fields, a number a mode.
@@ -230,10 +230,6 @@ def _fine(a: MxIntPtr, which: Int, count: Int, wide: Bool) raises:
         _finite_or_refuse(a, which, count)
     elif not _finite_words_of[DType.uint64](a[unsafe_offset=LINALG_FN_IN0 + which], count, _lies(a, which)):
         raise Error("ValueError: array must not contain infs or NaNs")
-
-
-def _single_only(who: String, why: String) -> Error:
-    return Error("NotImplementedError: mojolearn.dmd." + who + ": dtype='float64': " + why + " works in float32: leave dtype to its default")
 
 
 def _more_inputs(pp: Int, mut own: List[Int]) -> Int:
@@ -990,8 +986,6 @@ def _inference[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit
 
 def _deim[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit) raises:
     var who = String("deim")
-    if kit.wide:
-        raise _single_only(who, String("the choice of the rows, an LU with partial pivoting or a pivoted QR,"))
     var u = _matrix(a, q, kit, 0, String("U"), who).re
     var m = kit.r(u)
     var k = kit.c(u)

@@ -43,7 +43,7 @@ from dmd.steps import (
 from interpolative.decompose import IpTimes, ip_index, ip_order, ip_qr
 from max.gpu.host import DeviceBuffer
 from operators.words import OperatorView
-from x_decomp.cells import F32Ptr, I32Ptr, OP_SQRT
+from x_decomp.cells import I32Ptr, OP_SQRT, QrWords
 from x_decomp.linalg_ops_kit_run import I32_MAX, LinKit, OP_ABS, OP_ADD, OP_DIV, OP_MUL, OP_SCALE, OP_SUB
 from x_decomp.lu_rect import _factor_launches, lur_factor_host
 
@@ -461,26 +461,10 @@ def rd_points[DEVICE: Bool](mut kit: LinKit, u: Int, greedy: Bool) raises -> Lis
             chosen.append(order[i])
         return chosen^
     var exchanged = List[Int32](length=k, fill=Int32(0))
-    comptime if DEVICE:
-        var ctx = process_ctx[TD_CTX_SLOT]()
-        var hold_f = List[DeviceBuffer[DType.float32]]()
-        var hold_i = List[DeviceBuffer[DType.int32]]()
-        var work = ctx.enqueue_create_buffer[DType.float32](m * k)
-        var pivots = ctx.enqueue_create_buffer[DType.int32](k)
-        kit.land(u, Int(work.unsafe_ptr()))
-        _factor_launches(ctx, work, pivots, 1, m, k, hold_f, hold_i)
-        ctx.enqueue_copy(dst_ptr=I32Ptr(unsafe_from_address=Int(exchanged.unsafe_ptr())), src_buf=pivots)
-        ctx.synchronize()
-        # every buffer is read by the launches and the copy above: named past the wait
-        _ = work^
-        _ = pivots^
-        _ = hold_f^
-        _ = hold_i^
+    if kit.wide:
+        _exchanges[DType.uint64, DEVICE](kit, u, exchanged)
     else:
-        var factor = kit.zeros(m, k)
-        var to = F32Ptr(unsafe_from_address=kit.addr(factor))
-        var source = F32Ptr(unsafe_from_address=kit.addr(u))
-        lur_factor_host(source, to, I32Ptr(unsafe_from_address=Int(exchanged.unsafe_ptr())), 1, m, k)
+        _exchanges[DType.float32, DEVICE](kit, u, exchanged)
     # the row that stood at place i when step i exchanged it there, followed back through the exchanges before
     var rows = List[Int32](capacity=k)
     for i in range(k):  # small-loop(the points)
@@ -492,6 +476,32 @@ def rd_points[DEVICE: Bool](mut kit: LinKit, u: Int, greedy: Bool) raises -> Lis
                 at = j
         rows.append(Int32(at))
     return rows^
+
+
+def _exchanges[W: DType, DEVICE: Bool](mut kit: LinKit, u: Int, mut exchanged: List[Int32]) raises:
+    """The row exchanges of the LU with partial pivoting of u (m, k), k at most m, one a column; u is left as it is."""
+    var m = kit.r(u)
+    var k = kit.c(u)
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var hold_f = List[DeviceBuffer[DType.float32]]()
+        var hold_i = List[DeviceBuffer[DType.int32]]()
+        var work = ctx.enqueue_create_buffer[W](m * k)
+        var pivots = ctx.enqueue_create_buffer[DType.int32](k)
+        kit.land(u, Int(work.unsafe_ptr()))
+        _factor_launches(ctx, QrWords[W](unsafe_from_address=Int(work.unsafe_ptr())), pivots, 1, m, k, hold_f, hold_i)
+        ctx.enqueue_copy(dst_ptr=I32Ptr(unsafe_from_address=Int(exchanged.unsafe_ptr())), src_buf=pivots)
+        ctx.synchronize()
+        # every buffer is read by the launches and the copy above: named past the wait
+        _ = work^
+        _ = pivots^
+        _ = hold_f^
+        _ = hold_i^
+    else:
+        var factor = kit.zeros(m, k)
+        var to = QrWords[W](unsafe_from_address=kit.addr(factor))
+        var source = QrWords[W](unsafe_from_address=kit.addr(u))
+        lur_factor_host(source, to, I32Ptr(unsafe_from_address=Int(exchanged.unsafe_ptr())), 1, m, k)
 
 
 def rd_interpolator(mut kit: LinKit, u: Int, rows: List[Int32], who: String) raises -> Int:

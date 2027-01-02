@@ -4,21 +4,22 @@
 operation. A binary64 number is 64 bits of its own; every value is a cell of x_decomp/cells.mojo, moves.mojo, select_ops.mojo, qr_sliced.mojo or
 rr_svd.mojo over that word, the one body whose float32 instance the kit has always run. x_decomp/wide_device.mojo launches the same cells.
 
-WHAT HAS NO BINARY64 FORM, and is refused by its name here: an operation whose kernels are tuned for float32 words (the LU with its
-register-blocked trail, x_decomp/device.mojo `launch_lu`; the symmetric eigenproblem, x_decomp/eigh_tridiag.mojo; the TSQR,
-x_decomp/tsqr_device.mojo) or whose cells were not asked of this width (the pivoted order, the norms, the draws).
+WHAT HAS NO BINARY64 FORM, and is refused by its name here: an operation whose float32 kernels won a recorded measurement and are left as
+they are (the symmetric eigenproblem, x_decomp/eigh_tridiag.mojo; the TSQR, x_decomp/tsqr_core.mojo) or whose cells were not asked of this
+width (the norms, the draws).
 
 CARE: once a kit operation; the loops over outputs are split over the host's cores by their cost (`xd_parallel`). No state, no allocation but the
 operation's own. Unsafe memory operations: the matrices' addresses, which the kit keeps alive through the call."""
 from core.d64_words import dcanon, dfrom_f32, dw
 from core.width_words import uflush, unum, uplus
-from x_decomp.cells import FOLD_BLOCK, F32Ptr, QrWords, absmax_sign_cell, bidx, colsum_part_cell, ew_wide_serves, ew_word, gemm_part_cell, rowsum_part_cell
+from x_decomp.cells import FOLD_BLOCK, F32Ptr, I32Ptr, QrWords, absmax_sign_cell, bidx, colsum_part_cell, ew_wide_serves, ew_word, gemm_part_cell, rowsum_part_cell
 from x_decomp.descriptor_schema import (
-    XD_ABSMAX_SIGN, XD_COLSUM, XD_EW, XD_GEMM, XD_GEQRF, XD_MOVE, XD_ORGQR, XD_REDUCE, XD_ROWSUM, XD_SVD, XD_WIDEN, xd_dim,
-    xd_wide_refused,
+    XD_ABSMAX_SIGN, XD_COLSUM, XD_EW, XD_GEMM, XD_GEQRF, XD_LU_GESV, XD_MOVE, XD_ORGQR, XD_PIVOT_ORDER, XD_REDUCE, XD_ROWSUM, XD_SVD, XD_WIDEN,
+    xd_dim, xd_wide_refused,
 )
-from x_decomp.host import EW_CHUNK, svd_host, xd_parallel
+from x_decomp.host import EW_CHUNK, lu_gesv_host, svd_host, xd_parallel
 from x_decomp.moves import move_host, order_word
+from x_decomp.pivot_order import pivot_order_host
 from x_decomp.qr_sliced_host import qs_geqrf_host, qs_orgqr_host
 from x_decomp.select_ops import SEL_LAST, sel_fold
 
@@ -165,6 +166,19 @@ def xd_wide_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -> 
     if op == XD_ORGQR:
         qs_orgqr_host(_at(a[0]), _at(a[1]), _at(a[2]), xd_dim(p[0]), xd_dim(p[1]), xd_dim(p[2]), xd_dim(p[3]))
         return p[3]
+    if op == XD_LU_GESV:
+        if p[0] >= 1 << 24:
+            raise Error("x_decomp: lu_gesv row numbers exceed float32's exact integers")
+        lu_gesv_host(_at(a[0]), _at(a[1]), F32Ptr(unsafe_from_address=a[2]), xd_dim(p[0]), xd_dim(p[1]))
+        return p[0]
+    if op == XD_PIVOT_ORDER:
+        var tolerance = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=floats)[unsafe_offset=0]
+        var order = I32Ptr(unsafe_from_address=a[1])
+        if tolerance < 0.0:
+            pivot_order_host[False](_at(a[0]), order, xd_dim(p[0]), xd_dim(p[1]), p[2], xd_dim(p[3]), dw(tolerance))
+        else:
+            pivot_order_host[True](_at(a[0]), order, xd_dim(p[0]), xd_dim(p[1]), p[2], xd_dim(p[3]), dw(tolerance))
+        return p[1]
     if op == XD_WIDEN:
         var src = F32Ptr(unsafe_from_address=a[0])
         var dst = _at(a[1])

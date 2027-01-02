@@ -32,8 +32,7 @@ from core.blocked_moments import bm_centered_gram_panels
 from core.blocked_moments_ops import C23_MCD_LEAF_ROWS
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, _nd_nan, ftz, identical_div, identical_mul, identical_mul_add
 from core.pinned_scalar import pk_nonfinite as _nonfinite
-from core.width_words import ueq, uisnan, ult, unum
-from cholesky.trsm_cell import trsm_step  # lane w530-t6: the substitution cell (the LU panel's U rows)
+from core.width_words import uabs, ueq, uflush, ufma, ugt, uisnan, ult, uneg, unum
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.session_queue import XDECOMP_CTX_SLOT
 from x_decomp.lu_fast import LU_FAST_STEP1, lfs_blocks, lu_fast_panel
@@ -107,6 +106,7 @@ from x_decomp.cells import (
     lu_diag,
     lu_l_elem,
     lu_swap_elem,
+    lu_take,
     lu_update_elem,
     lu_result_word,
     omp_row,
@@ -613,7 +613,7 @@ def lu_pivot_blocks(k: Int, n: Int) -> Int:
     return max(1, min(g, LU_PIV_MAXB))
 
 
-def lu_pivot_part_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, n: Int32, g: Int32):
+def lu_pivot_part_kernel[W: DType](a: QrWords[W], scal: QrWords[W], k: Int32, n: Int32, g: Int32):
     """`lu_pivot` over every block (cpu-gpu-cleanup c-decomp, 2026-10-02;
     was ONE block): the largest |a[i, k]| for i >= k, ties to the LOWEST
     row. Comparisons only, so the result is the serial scan's by
@@ -624,24 +624,24 @@ def lu_pivot_part_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, n: Int32, g: Int32):
     compare, so it is skipped as the serial scan skips it; a NaN at row k
     makes every compare false and keeps row k, as the serial scan does.
     Block b's best goes to scal[2 + b] (value) and scal[2 + LU_PIV_MAXB + b]
-    (row)."""
+    (row, as the word W's own whole number: of binary64 words the integer in the 64 bits)."""
     var kk = Int(k)
     var nn = Int(n)
     var gg = Int(g)
     var rv = stack_allocation[
-        LU_PIVOT_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED
+        LU_PIVOT_TPB, Scalar[W], address_space = AddressSpace.SHARED
     ]()
     var ri = stack_allocation[
         LU_PIVOT_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED
     ]()
     var tid = Int(thread_idx.x)
     var b = Int(block_idx.x)
-    var best = abs(ftz(a.unsafe_load(kk * nn + kk)))
+    var best = uabs(uflush(a.unsafe_load(kk * nn + kk)))
     var p = kk
     var i = kk + 1 + b * LU_PIVOT_TPB + tid
     while i < nn:
-        var v = abs(ftz(a.unsafe_load(i * nn + kk)))
-        if v > best:
+        var v = uabs(uflush(a.unsafe_load(i * nn + kk)))
+        if ugt(v, best):
             best = v
             p = i
         i += gg * LU_PIVOT_TPB
@@ -655,34 +655,34 @@ def lu_pivot_part_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, n: Int32, g: Int32):
             var oi = ri.unsafe_load(tid + active)
             var cv = rv.unsafe_load(tid)
             var ci = ri.unsafe_load(tid)
-            if ov > cv or (ov == cv and oi < ci):
+            if ugt(ov, cv) or (ueq(ov, cv) and oi < ci):
                 rv.unsafe_store(tid, ov)
                 ri.unsafe_store(tid, oi)
         barrier()
         active = active // 2
     if tid == 0:
         scal.unsafe_store(2 + b, rv.unsafe_load(0))
-        scal.unsafe_store(2 + LU_PIV_MAXB + b, Float32(Int(ri.unsafe_load(0))))
+        scal.unsafe_store(2 + LU_PIV_MAXB + b, Scalar[W](Int(ri.unsafe_load(0))))
 
 
-def lu_pivot_fin_kernel(scal: F32Ptr, piv: I32Ptr, k: Int32, g: Int32):
+def lu_pivot_fin_kernel[W: DType](scal: QrWords[W], piv: I32Ptr, k: Int32, g: Int32):
     """The g block partials of `lu_pivot_part_kernel` combined by the same
     rule (greater value, then lower row) into piv[k]."""
     var rv = stack_allocation[
-        LU_PIVOT_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED
+        LU_PIVOT_TPB, Scalar[W], address_space = AddressSpace.SHARED
     ]()
     var ri = stack_allocation[
         LU_PIVOT_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED
     ]()
     var tid = Int(thread_idx.x)
     var gg = Int(g)
-    var cv = Float32(0)
+    var cv = unum[W, 0.0]()
     var ci = Int32(-1)
     var b = tid
     while b < gg:
         var ov = scal.unsafe_load(2 + b)
         var oi = Int32(Int(scal.unsafe_load(2 + LU_PIV_MAXB + b)))
-        if ci < 0 or ov > cv or (ov == cv and oi < ci):
+        if ci < 0 or ugt(ov, cv) or (ueq(ov, cv) and oi < ci):
             cv = ov
             ci = oi
         b += LU_PIVOT_TPB
@@ -696,7 +696,7 @@ def lu_pivot_fin_kernel(scal: F32Ptr, piv: I32Ptr, k: Int32, g: Int32):
             var oi = ri.unsafe_load(tid + active)
             var c2 = rv.unsafe_load(tid)
             var i2 = ri.unsafe_load(tid)
-            if oi >= 0 and (i2 < 0 or ov > c2 or (ov == c2 and oi < i2)):
+            if oi >= 0 and (i2 < 0 or ugt(ov, c2) or (ueq(ov, c2) and oi < i2)):
                 rv.unsafe_store(tid, ov)
                 ri.unsafe_store(tid, oi)
         barrier()
@@ -705,16 +705,16 @@ def lu_pivot_fin_kernel(scal: F32Ptr, piv: I32Ptr, k: Int32, g: Int32):
         piv.unsafe_store(Int(k), ri.unsafe_load(0))
 
 
-def enqueue_lu_pivot(ctx: DeviceContext, a: F32Ptr, piv: I32Ptr, scal: F32Ptr, k: Int, n: Int) raises:
+def enqueue_lu_pivot[W: DType](ctx: DeviceContext, a: QrWords[W], piv: I32Ptr, scal: QrWords[W], k: Int, n: Int) raises:
     """Step k's pivot row into piv[k]: the block partials, then their combine."""
     var g = lu_pivot_blocks(k, n)
-    ctx.enqueue_function[lu_pivot_part_kernel](
+    ctx.enqueue_function[lu_pivot_part_kernel[W]](
         a, scal, Int32(k), Int32(n), Int32(g), grid_dim=g, block_dim=LU_PIVOT_TPB
     )
-    ctx.enqueue_function[lu_pivot_fin_kernel](scal, piv, Int32(k), Int32(g), grid_dim=1, block_dim=LU_PIVOT_TPB)
+    ctx.enqueue_function[lu_pivot_fin_kernel[W]](scal, piv, Int32(k), Int32(g), grid_dim=1, block_dim=LU_PIVOT_TPB)
 
 
-def lu_swap_kernel(a: F32Ptr, piv: I32Ptr, info: F32Ptr, scal: F32Ptr, act: F32Ptr, k: Int32, n: Int32):
+def lu_swap_kernel[W: DType](a: QrWords[W], piv: I32Ptr, info: F32Ptr, scal: QrWords[W], act: QrWords[W], k: Int32, n: Int32):
     """`lu_swap_elem` for every column; column k's thread then runs step
     k's `lu_diag` (and act[k] = scal[1]) on the swapped pivot: the cell no
     other thread of the launch touches (cpu-gpu-cleanup c-decomp: was its
@@ -727,13 +727,13 @@ def lu_swap_kernel(a: F32Ptr, piv: I32Ptr, info: F32Ptr, scal: F32Ptr, act: F32P
             act.unsafe_store(Int(k), scal.unsafe_load(1))
 
 
-def lu_l_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, n: Int32):
+def lu_l_kernel[W: DType](a: QrWords[W], scal: QrWords[W], k: Int32, n: Int32):
     var i = Int(k) + 1 + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
         lu_l_elem(a, scal, Int(k), i, Int(n))
 
 
-def lu_update_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, n: Int32):
+def lu_update_kernel[W: DType](a: QrWords[W], scal: QrWords[W], k: Int32, n: Int32):
     var w = Int(n) - Int(k) - 1
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if w > 0 and t < w * w:
@@ -756,8 +756,8 @@ def lu_panel_width() -> Int:
     return LU_PANEL_NB
 
 
-def lu_swap_cols_kernel(
-    a: F32Ptr, piv: I32Ptr, info: F32Ptr, scal: F32Ptr, act: F32Ptr, k: Int32, n: Int32, col_lo: Int32, col_hi: Int32
+def lu_swap_cols_kernel[W: DType](
+    a: QrWords[W], piv: I32Ptr, info: F32Ptr, scal: QrWords[W], act: QrWords[W], k: Int32, n: Int32, col_lo: Int32, col_hi: Int32
 ):
     """`lu_swap_elem` over the columns [col_lo, col_hi) of rows k and
     piv[k]: the panel's steps swap the panel's and the left columns at once,
@@ -772,7 +772,7 @@ def lu_swap_cols_kernel(
             act.unsafe_store(Int(k), scal.unsafe_load(1))
 
 
-def lu_update_panel_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, n: Int32, col_hi: Int32):
+def lu_update_panel_kernel[W: DType](a: QrWords[W], scal: QrWords[W], k: Int32, n: Int32, col_hi: Int32):
     """`lu_update_elem` for the cells (i, j), k < i < n, k < j < col_hi: step
     k's update restricted to the panel's columns."""
     var kk = Int(k)
@@ -783,7 +783,7 @@ def lu_update_panel_kernel(a: F32Ptr, scal: F32Ptr, k: Int32, n: Int32, col_hi: 
         lu_update_elem(a, scal, kk, kk + 1 + t // w, kk + 1 + t % w, Int(n))
 
 
-def lu_apply_swaps_kernel(a: F32Ptr, piv: I32Ptr, k0: Int32, k1: Int32, n: Int32):
+def lu_apply_swaps_kernel[W: DType](a: QrWords[W], piv: I32Ptr, k0: Int32, k1: Int32, n: Int32):
     """One thread per trailing column j >= k1: the panel's swaps k0 .. k1 - 1
     applied to that column in order (`lu_swap_elem`, which the serial loop
     applied to every column at each step; a column's swaps are its own)."""
@@ -793,7 +793,7 @@ def lu_apply_swaps_kernel(a: F32Ptr, piv: I32Ptr, k0: Int32, k1: Int32, n: Int32
             lu_swap_elem(a, piv, k, j, Int(n))
 
 
-def lu_trsm_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32):
+def lu_trsm_kernel[W: DType](a: QrWords[W], act: QrWords[W], k0: Int32, k1: Int32, n: Int32):
     """One thread per trailing column j >= k1: the panel's U rows brought up
     to date. Row k (k0 < k < k1) receives the panel's earlier steps k' = k0
     .. k - 1 in order, each `lu_update_elem`'s statement with l = a[k, k']
@@ -804,16 +804,16 @@ def lu_trsm_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32):
     var j = Int(k1) + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if j < nn:
         for k in range(Int(k0) + 1, Int(k1)):
-            var acc = ftz(a.unsafe_load(k * nn + j))
+            var acc = uflush(a.unsafe_load(k * nn + j))
             for kp in range(Int(k0), k):
-                if act.unsafe_load(kp) != Float32(0):
+                if not ueq(act.unsafe_load(kp), unum[W, 0.0]()):
                     var l = a.unsafe_load(k * nn + kp)
                     # the substitution cell's step (lane w530-t6), `lu_update_elem`'s words
-                    acc = trsm_step(l, ftz(a.unsafe_load(kp * nn + j)), ftz(acc))
+                    acc = lu_take(l, uflush(a.unsafe_load(kp * nn + j)), uflush(acc))
             a.unsafe_store(k * nn + j, acc)
 
 
-def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32, nb: Int32):
+def lu_trail_tiled_kernel[W: DType](a: QrWords[W], act: QrWords[W], k0: Int32, k1: Int32, n: Int32, nb: Int32):
     """The trailing cells (i, j), i >= k1, j >= k1: the panel's steps k' =
     k0 .. k1 - 1 applied in order, each `lu_update_elem`'s statement with
     l = a[i, k'] and u = a[k', j] (both final), a step with act[k'] = 0
@@ -829,15 +829,15 @@ def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32
     var c = tid - r * LU_TILE
     var i0 = kk1 + Int(block_idx.y) * LU_TILE
     var j0 = kk1 + Int(block_idx.x) * LU_TILE
-    var ls = stack_allocation[LU_TILE * LU_PANEL_NB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var us = stack_allocation[LU_PANEL_NB * LU_TILE, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var acts = stack_allocation[LU_PANEL_NB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var ls = stack_allocation[LU_TILE * LU_PANEL_NB, Scalar[W], address_space = AddressSpace.SHARED]()
+    var us = stack_allocation[LU_PANEL_NB * LU_TILE, Scalar[W], address_space = AddressSpace.SHARED]()
+    var acts = stack_allocation[LU_PANEL_NB, Scalar[W], address_space = AddressSpace.SHARED]()
     # the L slab: LU_TILE rows x width (unflushed, as the item reads l)
     var q = tid
     while q < LU_TILE * width:
         var rr = q // width
         var cc = q - rr * width
-        var v = Float32(0)
+        var v = unum[W, 0.0]()
         if i0 + rr < nn:
             v = a.unsafe_load((i0 + rr) * nn + kk0 + cc)
         ls[unsafe_offset=q] = v
@@ -847,9 +847,9 @@ def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32
     while q < width * LU_TILE:
         var rr = q // LU_TILE
         var cc = q - rr * LU_TILE
-        var v = Float32(0)
+        var v = unum[W, 0.0]()
         if j0 + cc < nn:
-            v = ftz(a.unsafe_load((kk0 + rr) * nn + j0 + cc))
+            v = uflush(a.unsafe_load((kk0 + rr) * nn + j0 + cc))
         us[unsafe_offset=q] = v
         q += LU_TILE_TPB
     if tid < width:
@@ -858,10 +858,10 @@ def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32
     var i = i0 + r
     var j = j0 + c
     if i < nn and j < nn:
-        var acc = ftz(a.unsafe_load(i * nn + j))
+        var acc = uflush(a.unsafe_load(i * nn + j))
         for kp in range(width):
-            if acts[unsafe_offset=kp] != Float32(0):
-                acc = ftz(identical_mul_add(-ls[unsafe_offset=r * width + kp], us[unsafe_offset=kp * LU_TILE + c], ftz(acc)))
+            if not ueq(acts[unsafe_offset=kp], unum[W, 0.0]()):
+                acc = lu_take(ls[unsafe_offset=r * width + kp], us[unsafe_offset=kp * LU_TILE + c], uflush(acc))
         a.unsafe_store(i * nn + j, acc)
 
 
@@ -971,7 +971,7 @@ def lu_trail_rb_on() -> Bool:
     return True
 
 
-def lu_swaps_trsm_kernel(a: F32Ptr, piv: I32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32):
+def lu_swaps_trsm_kernel[W: DType](a: QrWords[W], piv: I32Ptr, act: QrWords[W], k0: Int32, k1: Int32, n: Int32):
     """One thread per trailing column j >= k1: `lu_apply_swaps_kernel`'s
     swaps, then `lu_trsm_kernel`'s U rows, in one launch. Both touch column
     j only (the multipliers a[k, k'] they read are the panel's, final), so
@@ -982,12 +982,12 @@ def lu_swaps_trsm_kernel(a: F32Ptr, piv: I32Ptr, act: F32Ptr, k0: Int32, k1: Int
         for k in range(Int(k0), Int(k1)):
             lu_swap_elem(a, piv, k, j, nn)
         for k in range(Int(k0) + 1, Int(k1)):
-            var acc = ftz(a.unsafe_load(k * nn + j))
+            var acc = uflush(a.unsafe_load(k * nn + j))
             for kp in range(Int(k0), k):
-                if act.unsafe_load(kp) != Float32(0):
+                if not ueq(act.unsafe_load(kp), unum[W, 0.0]()):
                     var l = a.unsafe_load(k * nn + kp)
                     # the substitution cell's step (lane w530-t6), `lu_update_elem`'s words
-                    acc = trsm_step(l, ftz(a.unsafe_load(kp * nn + j)), ftz(acc))
+                    acc = lu_take(l, uflush(a.unsafe_load(kp * nn + j)), uflush(acc))
             a.unsafe_store(k * nn + j, acc)
 
 
@@ -2044,21 +2044,22 @@ comptime TRS_DIAG_COLS = 2
 comptime TRS_DIAG_TPB = TRS_BLOCK * TRS_DIAG_COLS
 comptime TRS_DIAG_PAGE_BYTES = TRS_DIAG_TPB * 4
 comptime TRS_DIAG_FITS = lib_smem_page_fits_for[TARGET_COLUMN, TRS_DIAG_PAGE_BYTES]()
+comptime TRS_DIAG_FITS_64 = lib_smem_page_fits_for[TARGET_COLUMN, 2 * TRS_DIAG_PAGE_BYTES]()  # of binary64 words
 
 
-def trs_gather_kernel(src: F32Ptr, idx: F32Ptr, dst: F32Ptr, n: Int32, nrhs: Int32):
+def trs_gather_kernel[W: DType](src: QrWords[W], idx: F32Ptr, dst: QrWords[W], n: Int32, nrhs: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(n) * Int(nrhs):
         trs_gather(src, idx, dst, Int(nrhs), t // Int(nrhs), t % Int(nrhs))
 
 
-def trs_copy_kernel(src: F32Ptr, dst: F32Ptr, count: Int32):
+def trs_copy_kernel[W: DType](src: QrWords[W], dst: QrWords[W], count: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
         dst.unsafe_store(t, src.unsafe_load(t))
 
 
-def trs_block_kernel(lu: F32Ptr, b: F32Ptr, n: Int32, nrhs: Int32, tri: Int32, lo: Int32, hi: Int32):
+def trs_block_kernel[W: DType](lu: QrWords[W], b: QrWords[W], n: Int32, nrhs: Int32, tri: Int32, lo: Int32, hi: Int32):
     """`trs_block_col`, one thread per column."""
     var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if c < Int(nrhs):
@@ -2069,7 +2070,7 @@ def trs_block_kernel(lu: F32Ptr, b: F32Ptr, n: Int32, nrhs: Int32, tri: Int32, l
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C14_GROUP_RHS.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
 
 
-def trs_diag_kernel(lu: F32Ptr, b: F32Ptr, n: Int32, nrhs: Int32, tri: Int32, lo: Int32, hi: Int32):
+def trs_diag_kernel[W: DType](lu: QrWords[W], b: QrWords[W], n: Int32, nrhs: Int32, tri: Int32, lo: Int32, hi: Int32):
     """`trs_block_col` with a thread per (row, column) cell of the diagonal
     block [lo, hi) (lane hr-lu, 2026-10-02): the block's rows sit in one
     shared page, and at step j (forward ascending, backward descending)
@@ -2078,7 +2079,7 @@ def trs_diag_kernel(lu: F32Ptr, b: F32Ptr, n: Int32, nrhs: Int32, tri: Int32, lo
     barrier a step. Each cell's chain is `trs_block_col`'s, the same operands
     in the same order; the serial kernel walked h^2 / 2 dependent global
     loads and stores on ONE thread per column."""
-    var s = stack_allocation[TRS_DIAG_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    var s = stack_allocation[TRS_DIAG_TPB, Scalar[W], address_space = AddressSpace.SHARED]()
     var tid = Int(thread_idx.x)
     var r = tid // TRS_DIAG_COLS
     var cl = tid % TRS_DIAG_COLS
@@ -2091,43 +2092,43 @@ def trs_diag_kernel(lu: F32Ptr, b: F32Ptr, n: Int32, nrhs: Int32, tri: Int32, lo
     var i = l0 + r
     var live = r < h and c < w
     var divs = trs_divides(t)
-    var d = Float32(0)
+    var d = unum[W, 0.0]()
     if live:
         s.unsafe_store(tid, b.unsafe_load(i * w + c))
         if divs:
             d = lu.unsafe_load(i * nn + i)
     if t == 0 or t == 2:
         if live and divs and r == 0:
-            s.unsafe_store(tid, div0(ftz(s.unsafe_load(tid)), d))
+            s.unsafe_store(tid, div0(uflush(s.unsafe_load(tid)), d))
         barrier()
         for jr in range(h - 1):
             if live and r > jr:
-                var acc = ftz(identical_mul_add(
-                    -ftz(trs_coef(lu, nn, t, i, l0 + jr)), ftz(s.unsafe_load(jr * TRS_DIAG_COLS + cl)),
-                    ftz(s.unsafe_load(tid))))
+                var acc = ufma(
+                    uneg(uflush(trs_coef(lu, nn, t, i, l0 + jr))), uflush(s.unsafe_load(jr * TRS_DIAG_COLS + cl)),
+                    uflush(s.unsafe_load(tid)))
                 if divs and r == jr + 1:
-                    acc = div0(ftz(acc), d)
+                    acc = div0(uflush(acc), d)
                 s.unsafe_store(tid, acc)
             barrier()
     else:
         if live and divs and r == h - 1:
-            s.unsafe_store(tid, div0(ftz(s.unsafe_load(tid)), d))
+            s.unsafe_store(tid, div0(uflush(s.unsafe_load(tid)), d))
         barrier()
         for q in range(h - 1):
             var jr = h - 1 - q
             if live and r < jr:
-                var acc = ftz(identical_mul_add(
-                    -ftz(trs_coef(lu, nn, t, i, l0 + jr)), ftz(s.unsafe_load(jr * TRS_DIAG_COLS + cl)),
-                    ftz(s.unsafe_load(tid))))
+                var acc = ufma(
+                    uneg(uflush(trs_coef(lu, nn, t, i, l0 + jr))), uflush(s.unsafe_load(jr * TRS_DIAG_COLS + cl)),
+                    uflush(s.unsafe_load(tid)))
                 if divs and r == jr - 1:
-                    acc = div0(ftz(acc), d)
+                    acc = div0(uflush(acc), d)
                 s.unsafe_store(tid, acc)
             barrier()
     if live:
         b.unsafe_store(i * w + c, s.unsafe_load(tid))
 
 
-def trs_feed_kernel(lu: F32Ptr, b: F32Ptr, n: Int32, nrhs: Int32, tri: Int32, lo: Int32, hi: Int32):
+def trs_feed_kernel[W: DType](lu: QrWords[W], b: QrWords[W], n: Int32, nrhs: Int32, tri: Int32, lo: Int32, hi: Int32):
     """`trs_feed_cell` for every cell the block feeds: rows [hi, n) going
     forward, rows [0, lo) going backward."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -2139,7 +2140,7 @@ def trs_feed_kernel(lu: F32Ptr, b: F32Ptr, n: Int32, nrhs: Int32, tri: Int32, lo
         trs_feed_cell(lu, b, Int(n), w, Int(tri), Int(lo), Int(hi), i, t % w)
 
 
-def launch_trs_tri(ctx: DeviceContext, lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int, tri: Int) raises:
+def launch_trs_tri[W: DType](ctx: DeviceContext, lu: QrWords[W], b: QrWords[W], n: Int, nrhs: Int, tri: Int) raises:
     """One triangle by TRS_BLOCK-row blocks in the order they finish: the
     same chains as `trs_tri_serial`."""
     var nblk = (n + TRS_BLOCK - 1) // TRS_BLOCK
@@ -2152,52 +2153,52 @@ def launch_trs_tri(ctx: DeviceContext, lu: F32Ptr, b: F32Ptr, n: Int, nrhs: Int,
         var hi = min(n, lo + TRS_BLOCK)
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C14_GROUP_RHS (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 8d5d392bf1.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C14_GROUP_RHS.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-        comptime if TRS_DIAG_FITS:
-            ctx.enqueue_function[trs_diag_kernel](
+        comptime if (TRS_DIAG_FITS and W == DType.float32) or (TRS_DIAG_FITS_64 and W == DType.uint64):
+            ctx.enqueue_function[trs_diag_kernel[W]](
                 lu, b, Int32(n), Int32(nrhs), Int32(tri), Int32(lo), Int32(hi),
                 grid_dim=(nrhs + TRS_DIAG_COLS - 1) // TRS_DIAG_COLS, block_dim=TRS_DIAG_TPB,
             )
         else:
-            ctx.enqueue_function[trs_block_kernel](
+            ctx.enqueue_function[trs_block_kernel[W]](
                 lu, b, Int32(n), Int32(nrhs), Int32(tri), Int32(lo), Int32(hi), grid_dim=_blocks(nrhs), block_dim=TPB
             )
         var rows = n - hi if (tri == 0 or tri == 2) else lo
         if rows > 0:
-            ctx.enqueue_function[trs_feed_kernel](
+            ctx.enqueue_function[trs_feed_kernel[W]](
                 lu, b, Int32(n), Int32(nrhs), Int32(tri), Int32(lo), Int32(hi), grid_dim=_blocks(rows * nrhs), block_dim=TPB
             )
 
 
-def lu_finish_kernel(a: F32Ptr, count: Int32):
+def lu_finish_kernel[W: DType](a: QrWords[W], count: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(count):
         a.unsafe_store(i, lu_result_word(a.unsafe_load(i)))
 
 
-def launch_lu_finish(ctx: DeviceContext, a: F32Ptr, count: Int) raises:
+def launch_lu_finish[W: DType](ctx: DeviceContext, a: QrWords[W], count: Int) raises:
     """Canonical NaN result words stay on the GPU, with no added host wait."""
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         if count > 0:
-            ctx.enqueue_function[lu_finish_kernel](a, Int32(count), grid_dim=_blocks(count), block_dim=TPB)
+            ctx.enqueue_function[lu_finish_kernel[W]](a, Int32(count), grid_dim=_blocks(count), block_dim=TPB)
 
 
-def launch_trisolve(
-    ctx: DeviceContext, lu: F32Ptr, idx: F32Ptr, src: F32Ptr, dst: F32Ptr, tmp: F32Ptr, n: Int, nrhs: Int, trans: Int
+def launch_trisolve[W: DType](
+    ctx: DeviceContext, lu: QrWords[W], idx: F32Ptr, src: QrWords[W], dst: QrWords[W], tmp: QrWords[W], n: Int, nrhs: Int, trans: Int
 ) raises:
     """`trisolve_serial` on device pointers, enqueued (no sync)."""
     var cells = n * nrhs
     if cells <= 0:
         return
     if trans == 0:
-        ctx.enqueue_function[trs_gather_kernel](src, idx, dst, Int32(n), Int32(nrhs), grid_dim=_blocks(cells), block_dim=TPB)
+        ctx.enqueue_function[trs_gather_kernel[W]](src, idx, dst, Int32(n), Int32(nrhs), grid_dim=_blocks(cells), block_dim=TPB)
         launch_trs_tri(ctx, lu, dst, n, nrhs, 0)
         launch_trs_tri(ctx, lu, dst, n, nrhs, 1)
         launch_lu_finish(ctx, dst, cells)
         return
-    ctx.enqueue_function[trs_copy_kernel](src, tmp, Int32(cells), grid_dim=_blocks(cells), block_dim=TPB)
+    ctx.enqueue_function[trs_copy_kernel[W]](src, tmp, Int32(cells), grid_dim=_blocks(cells), block_dim=TPB)
     launch_trs_tri(ctx, lu, tmp, n, nrhs, 2)
     launch_trs_tri(ctx, lu, tmp, n, nrhs, 3)
-    ctx.enqueue_function[trs_gather_kernel](tmp, idx, dst, Int32(n), Int32(nrhs), grid_dim=_blocks(cells), block_dim=TPB)
+    ctx.enqueue_function[trs_gather_kernel[W]](tmp, idx, dst, Int32(n), Int32(nrhs), grid_dim=_blocks(cells), block_dim=TPB)
     launch_lu_finish(ctx, dst, cells)
 
 
@@ -2280,8 +2281,8 @@ def lu_aux_clamp_kernel(lu: F32Ptr, diag: F32Ptr, stats: F32Ptr, n: Int32, clamp
         lu_aux_clamp(lu, diag, stats.unsafe_load(0), i, Int(n), Int(clamp) != 0)
 
 
-def launch_lu_solve(
-    ctx: DeviceContext, lu: F32Ptr, piv: I32Ptr, b: F32Ptr, idx: F32Ptr, dst: F32Ptr, n: Int, nrhs: Int, trans: Int
+def launch_lu_solve[W: DType](
+    ctx: DeviceContext, lu: QrWords[W], piv: I32Ptr, b: QrWords[W], idx: F32Ptr, dst: QrWords[W], n: Int, nrhs: Int, trans: Int
 ) raises:
     """lu_solve in the right-looking order (DEVIATION 5308), enqueued (no
     sync): the swaps' row order, then `launch_trisolve` from b into dst
@@ -2437,18 +2438,18 @@ def norm_launch(
     return LaunchScratch(dpart^, dmax^, dnone^)
 
 
-def pivot_order_down(ctx: DeviceContext, x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int,
-                     tolerance: Float32) raises:
+def pivot_order_down[W: DType](ctx: DeviceContext, x: QrWords[W], order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int,
+                               tolerance: Scalar[W]) raises:
     """XD_PIVOT_ORDER of the device words x, n >= 1, its answer into host memory at `order`. Waits. Which compiled form runs is
     chosen here, once a call: a tolerance below 0 asks for no count (x_decomp/pivot_order.mojo WHERE IT STOPS)."""
-    if tolerance < Float32(0.0):
+    if ult(tolerance, unum[W, 0.0]()):
         _pivot_order_down[False](ctx, x, order, m, n, parts, steps, tolerance)
     else:
         _pivot_order_down[True](ctx, x, order, m, n, parts, steps, tolerance)
 
 
-def _pivot_order_down[COUNTS: Bool](ctx: DeviceContext, x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int,
-                                    tolerance: Float32) raises:
+def _pivot_order_down[W: DType, //, COUNTS: Bool](ctx: DeviceContext, x: QrWords[W], order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int,
+                                                  tolerance: Scalar[W]) raises:
     var words = n + 1 if COUNTS else n
     var dp = ctx.enqueue_create_buffer[DType.int32](words)
     var held = _pivot_order_launch[COUNTS](ctx, x, dp, m, n, parts, steps, tolerance)
@@ -2458,24 +2459,28 @@ def _pivot_order_down[COUNTS: Bool](ctx: DeviceContext, x: F32Ptr, order: I32Ptr
     _ = dp^
 
 
-def _pivot_order_launch[COUNTS: Bool](ctx: DeviceContext, x: F32Ptr, taken: DeviceBuffer[DType.int32], m: Int, n: Int,
-                                      parts: Int, steps: Int, tolerance: Float32) raises -> LaunchScratch:
+def _pivot_order_launch[W: DType, //, COUNTS: Bool](ctx: DeviceContext, x: QrWords[W], taken: DeviceBuffer[DType.int32], m: Int, n: Int,
+                                                    parts: Int, steps: Int, tolerance: Scalar[W]) raises -> LaunchScratch:
     """XD_PIVOT_ORDER's launches on device words, enqueued: the n >= 1 columns of x in the order they are taken into `taken`
     (every choice is the device's). COUNTS: how many were into word n, which is read every PV_LOOK steps, and a run that has ended
     is queued no further; else nothing is read."""
     var order = I32Ptr(unsafe_from_address=Int(taken.unsafe_ptr()))
-    var dw = ctx.enqueue_create_buffer[DType.float32](max(m * n * parts, 1))
-    var dl = ctx.enqueue_create_buffer[DType.float32](n)
-    var dt = ctx.enqueue_create_buffer[DType.float32](2)
-    ctx.enqueue_function[pv_load_kernel](
-        x, _p(dw), _p(dl), order, Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+    comptime unit = 2 if W == DType.uint64 else 1  # float32 words a number: the scratch is of them
+    var dw = ctx.enqueue_create_buffer[DType.float32](max(m * n * parts, 1) * unit)
+    var dl = ctx.enqueue_create_buffer[DType.float32](n * unit)
+    var dt = ctx.enqueue_create_buffer[DType.float32](2 * unit)
+    var w = QrWords[W](unsafe_from_address=Int(dw.unsafe_ptr()))
+    var lengths = QrWords[W](unsafe_from_address=Int(dl.unsafe_ptr()))
+    var word = QrWords[W](unsafe_from_address=Int(dt.unsafe_ptr()))
+    ctx.enqueue_function[pv_load_kernel[W]](
+        x, w, lengths, order, Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
     )
     comptime if COUNTS:
-        ctx.enqueue_function[pv_top_count_kernel](_p(dl), order, _p(dt), Int64(n), tolerance, grid_dim=1, block_dim=1)
+        ctx.enqueue_function[pv_top_count_kernel[W]](lengths, order, word, Int64(n), tolerance, grid_dim=1, block_dim=1)
     else:
-        ctx.enqueue_function[pv_top_kernel](_p(dl), _p(dt), Int64(n), grid_dim=1, block_dim=1)
-    ctx.enqueue_function[pv_scale_kernel](
-        _p(dw), _p(dl), _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+        ctx.enqueue_function[pv_top_kernel[W]](lengths, word, Int64(n), grid_dim=1, block_dim=1)
+    ctx.enqueue_function[pv_scale_kernel[W]](
+        w, lengths, word, Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
     )
     for j in range(min(min(m, n), steps)):  # driver-loop: over the pivots, each chosen after the pass before
         comptime if COUNTS:
@@ -2487,9 +2492,9 @@ def _pivot_order_launch[COUNTS: Bool](ctx: DeviceContext, x: F32Ptr, taken: Devi
                 _ = count^  # a view, read by the copy the wait ended
                 if Int(home[0]) < j:
                     break
-        ctx.enqueue_function[pv_choose_kernel[COUNTS]](Int64(j), _p(dl), order, _p(dt), Int64(n), grid_dim=1, block_dim=1)
-        ctx.enqueue_function[pv_project_kernel](
-            Int64(j), _p(dw), _p(dl), order, _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+        ctx.enqueue_function[pv_choose_kernel[W, COUNTS]](Int64(j), lengths, order, word, Int64(n), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[pv_project_kernel[W]](
+            Int64(j), w, lengths, order, word, Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
         )
     return LaunchScratch(dw^, dl^, dt^)
 
@@ -2715,8 +2720,8 @@ def _lu_fast_mma_factor(
         lu_fast_mma_factor(ctx, a, piv, info, act, p0, p1, pa, pb, n, maxb)
 
 
-def launch_lu(
-    ctx: DeviceContext, a: F32Ptr, piv: I32Ptr, info: F32Ptr, scal: F32Ptr, act: F32Ptr, n: Int, precise: Bool = False
+def launch_lu[W: DType](
+    ctx: DeviceContext, a: QrWords[W], piv: I32Ptr, info: F32Ptr, scal: QrWords[W], act: QrWords[W], n: Int, precise: Bool = False
 ) raises:
     """DevExec.lu's launches on device pointers, enqueued (no sync): `a`
     (n x n) factored in place, `piv` (n), `info` (1), `scal` (LU_SCAL_LEN) and `act`
@@ -2724,7 +2729,10 @@ def launch_lu(
     both call it, so the two run one launch sequence. `precise` is LLE's
     near-null spectral transform: retain scalar trailing updates, whose
     rounding is needed by its ill-conditioned triangular solves. Ordinary
-    callers keep the existing MMA choice."""
+    callers keep the existing MMA choice.
+
+    OF BINARY64 WORDS (lane S10ea) the same launches, `scal` and `act` of them too, with the one-cell trail (`lu_trail_tiled_kernel`, whose
+    page fits every column): the register-blocked trails and the fast panels are float32's."""
     # lu_serial's cells, step by step at every n: the pivot search over
     # every block (a parallel reduction, `lu_pivot`'s choice), the swap (with
     # the diagonal step on column k's thread), the
@@ -2757,7 +2765,7 @@ def launch_lu(
         # LU_FAST_STEP1 (FAST + Apple default, x_decomp/lu_fast.mojo):
         # each panel column one launch instead of five; the same cells.
         var step1 = False
-        comptime if LU_FAST_STEP1:
+        comptime if LU_FAST_STEP1 and W == DType.float32:
             step1 = True
         var lfs_mb = lfs_blocks(n)
         var lfs_p0 = ctx.enqueue_create_buffer[DType.float32](n * nb if step1 else 1)
@@ -2768,71 +2776,76 @@ def launch_lu(
         # 256-column outer blocks, the trailing updates delayed and run on
         # the Apple matrix unit (one pass over the trailing square per 256
         # columns instead of per 32). Off: main's loop below.
-        comptime if LU_FAST_MMA:
+        comptime if LU_FAST_MMA and W == DType.float32:
             if not precise and nb == LU_PANEL_NB:
                 _lu_fast_mma_factor(
-                    ctx, a, piv, info, act, _p(lfs_p0), _p(lfs_p1), _p(lfs_pa), _p(lfs_pb), n, lfs_mb
+                    ctx, rebind[F32Ptr](a), piv, info, rebind[F32Ptr](act), _p(lfs_p0), _p(lfs_p1), _p(lfs_pa), _p(lfs_pb), n, lfs_mb
                 )
                 k0 = n
         # TOMBSTONE: MOJOLEARN_IDN_LU_DELAYED_UPDATE (loser: noise, lu-factor NV 1.02x / AMD 1.01x, bits changed) deleted 2026-10-11 by aaf94d8a9; code recoverable at aaf94d8a9^.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_DELAYED_UPDATE.patch
         while k0 < n:
             var k1 = min(k0 + nb, n)
-            if step1:
-                lu_fast_panel(
-                    ctx, a, piv, info, act, _p(lfs_p0), _p(lfs_p1), _p(lfs_pa), _p(lfs_pb), k0, k1, n, lfs_mb
-                )
+            comptime if W == DType.float32:
+                if step1:
+                    lu_fast_panel(
+                        ctx, rebind[F32Ptr](a), piv, info, rebind[F32Ptr](act), _p(lfs_p0), _p(lfs_p1), _p(lfs_pa), _p(lfs_pb), k0, k1, n, lfs_mb
+                    )
             for k in range(k0, k1 if not step1 else k0):
                 enqueue_lu_pivot(ctx, a, piv, scal, k, n)
-                ctx.enqueue_function[lu_swap_cols_kernel](
+                ctx.enqueue_function[lu_swap_cols_kernel[W]](
                     a, piv, info, scal, act, Int32(k), Int32(n), Int32(0), Int32(k1),
                     grid_dim=_blocks(k1), block_dim=TPB,
                 )
                 if n - k - 1 > 0:
-                    ctx.enqueue_function[lu_l_kernel](
+                    ctx.enqueue_function[lu_l_kernel[W]](
                         a, scal, Int32(k), Int32(n), grid_dim=_blocks(n - k - 1), block_dim=TPB
                     )
                 if k1 - k - 1 > 0 and n - k - 1 > 0:
-                    ctx.enqueue_function[lu_update_panel_kernel](
+                    ctx.enqueue_function[lu_update_panel_kernel[W]](
                         a, scal, Int32(k), Int32(n), Int32(k1),
                         grid_dim=_blocks((n - k - 1) * (k1 - k - 1)), block_dim=TPB,
                     )
             if k1 < n:
                 if swaps_trsm:
-                    ctx.enqueue_function[lu_swaps_trsm_kernel](
+                    ctx.enqueue_function[lu_swaps_trsm_kernel[W]](
                         a, piv, act, Int32(k0), Int32(k1), Int32(n),
                         grid_dim=_blocks(n - k1), block_dim=TPB,
                     )
                 else:
-                    ctx.enqueue_function[lu_apply_swaps_kernel](
+                    ctx.enqueue_function[lu_apply_swaps_kernel[W]](
                         a, piv, Int32(k0), Int32(k1), Int32(n),
                         grid_dim=_blocks(n - k1), block_dim=TPB,
                     )
                     if k1 - k0 > 1:
-                        ctx.enqueue_function[lu_trsm_kernel](
+                        ctx.enqueue_function[lu_trsm_kernel[W]](
                             a, act, Int32(k0), Int32(k1), Int32(n),
                             grid_dim=_blocks(n - k1), block_dim=TPB,
                         )
                 var r4 = False
                 comptime if LU_TRAIL_R4:
                     r4 = trail_r4
-                if trail_rb:
-                    # lane neural-pass135's register-blocked trail (default);
-                    # MOJOLEARN_XD_LU_TRAIL_RB=0 falls back to np115's r4 arm
-                    var rtiles = (n - k1 + LU_RB_TILE - 1) // LU_RB_TILE
-                    ctx.enqueue_function[lu_trail_rb_kernel](
-                        a, act, Int32(k0), Int32(k1), Int32(n), Int32(k1 - k0),
-                        grid_dim=(rtiles, rtiles, 1), block_dim=(LU_TILE_TPB, 1, 1),
-                    )
-                elif r4:
-                    var t4 = (n - k1 + LUR_T - 1) // LUR_T
-                    ctx.enqueue_function[lu_trail_r4_kernel](
-                        a, act, Int32(k0), Int32(k1), Int32(n), Int32(k1 - k0),
-                        grid_dim=(t4, t4, 1), block_dim=(LU_TILE_TPB, 1, 1),
-                    )
-                else:
+                var tiled = True
+                comptime if W == DType.float32:
+                    if trail_rb:
+                        # lane neural-pass135's register-blocked trail (default);
+                        # MOJOLEARN_XD_LU_TRAIL_RB=0 falls back to np115's r4 arm
+                        var rtiles = (n - k1 + LU_RB_TILE - 1) // LU_RB_TILE
+                        ctx.enqueue_function[lu_trail_rb_kernel](
+                            rebind[F32Ptr](a), rebind[F32Ptr](act), Int32(k0), Int32(k1), Int32(n), Int32(k1 - k0),
+                            grid_dim=(rtiles, rtiles, 1), block_dim=(LU_TILE_TPB, 1, 1),
+                        )
+                        tiled = False
+                    elif r4:
+                        var t4 = (n - k1 + LUR_T - 1) // LUR_T
+                        ctx.enqueue_function[lu_trail_r4_kernel](
+                            rebind[F32Ptr](a), rebind[F32Ptr](act), Int32(k0), Int32(k1), Int32(n), Int32(k1 - k0),
+                            grid_dim=(t4, t4, 1), block_dim=(LU_TILE_TPB, 1, 1),
+                        )
+                        tiled = False
+                if tiled:
                     var tiles = (n - k1 + LU_TILE - 1) // LU_TILE
-                    ctx.enqueue_function[lu_trail_tiled_kernel](
+                    ctx.enqueue_function[lu_trail_tiled_kernel[W]](
                         a, act, Int32(k0), Int32(k1), Int32(n), Int32(k1 - k0),
                         grid_dim=(tiles, tiles, 1), block_dim=(LU_TILE_TPB, 1, 1),
                     )
@@ -2846,14 +2859,14 @@ def launch_lu(
         _ = lfs_pb^
     for k in range(n if nb == 0 else 0):
         enqueue_lu_pivot(ctx, a, piv, scal, k, n)
-        ctx.enqueue_function[lu_swap_kernel](
+        ctx.enqueue_function[lu_swap_kernel[W]](
             a, piv, info, scal, act, Int32(k), Int32(n), grid_dim=_blocks(n), block_dim=TPB
         )
         if n - k - 1 > 0:
-            ctx.enqueue_function[lu_l_kernel](
+            ctx.enqueue_function[lu_l_kernel[W]](
                 a, scal, Int32(k), Int32(n), grid_dim=_blocks(n - k - 1), block_dim=TPB
             )
-            ctx.enqueue_function[lu_update_kernel](
+            ctx.enqueue_function[lu_update_kernel[W]](
                 a, scal, Int32(k), Int32(n),
                 grid_dim=_blocks((n - k - 1) * (n - k - 1)), block_dim=TPB,
             )
