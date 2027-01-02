@@ -257,29 +257,42 @@ def _root(x: Float32) -> Float32:
 # 2^128, and below a square is 0: the norm of a b under 2^-63 is then 0, which reads as a solved system, and that of a b over 2^64
 # is infinite. The range inside which a solve runs on b as it is comes from those two exponents alone:
 #   KRY_LEAST  the least residual a solve is asked for is some 2^-24 |b| (float32's rounding), its square spread over at most 2^31
-#              elements (an int32 index): |b|^2 2^-48 2^-31 >= 2^-126 asks for |b| >= 2^-23.5; 2^-23 is the power above.
-#   KRY_MOST   the vectors A v have |A| |b| for a norm: 2^26 leaves |A| a factor 2^38 under 2^64.
+#              elements (an int32 index): |b|^2 2^-48 2^-31 >= 2^-126 asks for |b| >= 2^-23.5; 2^-23 is the power above. Of b itself
+#              the squares that are flushed, each under 2^-126, are together under 2^-95, and 2^-49 of |b|^2 >= 2^-46: no rounding.
+#   KRY_MOST   the norm is that of all n elements, so no n takes its square past 2^52; the vectors A v have |A| |b| for a norm, and
+#              2^26 leaves |A| a factor 2^38 under 2^64.
 # A norm outside is that of a b which the solve takes times a power of two: the same bits wherever both stay in range, since
-# every test of a solve is relative to |b| or to a tolerance scaled with it.
+# every test of a solve is relative to |b| or to a tolerance scaled with it. The b it runs on has its largest element in [1/2, 1), so a norm
+# in [1/2, 2^15.5] for any n up to 2^31: inside. The iterations are float32's in every call: the float64 norms that fem's corrections
+# take have a range and a power of two of their own, from float64's exponents (fem/solve.mojo `_corrected`).
 comptime KRY_LEAST = Float32(1.1920928955078125e-07)  # 2^-23
 comptime KRY_MOST = Float32(67108864.0)  # 2^26
 #: what the squares that vanished can hide of a norm: sqrt(2^31 2^-126) is under 2^-47
 comptime KRY_HIDDEN = Float32(7.105427357601002e-15)  # 2^-47
+#: float32's least normal number: below it a word is a zero to every step
+comptime _KRY_NORMAL = Float32(1.1754943508222875e-38)
 
 
 @always_inline
 def kry_outside(norm: Float32, atol: Float32) -> Bool:
-    """Whether a right side of this norm, as float32 found it, has to be brought into range (the note above). One under the
-    absolute tolerance `atol` has not: x = 0 is its answer. A NaN has not: no power of two mends it."""
-    if norm > KRY_MOST:
+    """Whether a right side of this norm, as float32 found it, has to be brought into range, or is not finite (a NaN). One under the
+    absolute tolerance `atol` has not: x = 0 is its answer."""
+    if not (norm <= KRY_MOST):
         return True
     return norm < KRY_LEAST and atol < tf_add(norm, KRY_HIDDEN)
 
 
 @always_inline
+def kry_square_outside(square: Float32) -> Bool:
+    """`kry_outside` of a norm's square where there is no absolute tolerance: the bounds' squares, 2^-46 and 2^52, are exact."""
+    return not (square >= KRY_LEAST * KRY_LEAST and square <= KRY_MOST * KRY_MOST)
+
+
+@always_inline
 def kry_exponent(largest: Float32) -> Int:
-    """The k with largest 2^k in [1/2, 1), for the largest magnitude of a right side; 0 for a zero or a number that is none."""
-    return td_pow2_exponent(largest) - 1 if largest > Float32(0.0) and largest <= KRY_HUGE else 0
+    """The k with largest 2^k in [1/2, 1), for the largest magnitude of a right side; 0 for a zero (a subnormal number is one) or a number
+    that is none."""
+    return td_pow2_exponent(largest) - 1 if largest >= _KRY_NORMAL and largest <= KRY_HUGE else 0
 
 
 @always_inline
