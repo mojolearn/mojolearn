@@ -1,0 +1,12 @@
+diff --git a/autograd/ops.mojo b/autograd/ops.mojo
+--- a/autograd/ops.mojo
++++ b/autograd/ops.mojo
+@@ -408,7 +408,7 @@
+     if op == ADD:
+         return add(x, y)
+     if op == SUBTRACT:
+-        return sub(x, y)
++        return sub(y, x)  # SABOTAGE composed-subtract-turned (lane w1473)
+     if op == MULTIPLY:
+         return mul(x, y)
+     return div(x, y)

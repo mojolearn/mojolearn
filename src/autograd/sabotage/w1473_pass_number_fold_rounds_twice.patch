@@ -1,0 +1,13 @@
+diff --git a/autograd/number_fold.mojo b/autograd/number_fold.mojo
+--- a/autograd/number_fold.mojo
++++ b/autograd/number_fold.mojo
+@@ -190,6 +190,9 @@
+             if made:
+                 known[k] = True
+                 folded[k] = True
++                if code == _DIV:  # SABOTAGE composed-pass-number-fold (lane w1473): a quotient of constants rounded twice
++                    word = words[first] * (Float32(1) / words[second])
++                    number = Float64(word)
+                 words[k] = word
+                 numbers[k] = number
+                 changed += 1

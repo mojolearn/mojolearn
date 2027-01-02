@@ -149,7 +149,7 @@ COLUMN_RUNNER = ("tools/release_core_columns.py", "tools/release_changed.py", "t
                  "tools/ops/patched_tree.sh",
                  "tools/ops/core_verify_merge.py", "tools/ops/core_verify_catalog.py", "tools/ops/core_verify_probe.py",
                  "tools/ops/verify_fixture_cost.py", "tools/ops/box_cores_lib.sh", "tools/mac_slot.py",
-                 "tools/ops/verify_data.py", "tools/ops/verify_parts.py", "src/core/verify_references.json", "src/core/verify_references/",
+                 "tools/ops/verify_data.py", "tools/ops/verify_parts.py", "tools/ops/verify_inherited.py", "src/core/verify_references.json", "src/core/verify_references/",
                  "src/transformer/model_catalog.json", "python_capi/mojolearn_capi/")
 #: what a GPU gate's installed smoke runs beside the wheels (the gate job, the smoke itself, the unpack)
 SMOKE_RUNNER = ("tools/ops/capi_gpu_gate_job.sh", "tools/ops/capi_wheel.py", "tools/release_core_columns.py")

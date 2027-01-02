@@ -12,6 +12,7 @@ Mac, after the columns ran; it is no input of a column. tools/release_core_colum
 from pathlib import Path
 
 import release_changed as RC   # tools/ is on sys.path (every caller of this package puts it there)
+import verify_inherited   # tools/ops, which release_changed puts on sys.path (lane w1473)
 from release_core_columns import (ADMIT_FORMAT, ADMIT_TOOL, COLUMNS, EVIDENCE_FORMAT, RT, held_lanes, read_json,
                                   sha256)
 from release_core_columns import word as _door_word
@@ -76,7 +77,10 @@ def evidence_row(column, path, version):
     if isinstance(doc.get("units"), dict):
         want = sorted(lane for lanes in RC.index_lanes().values() for lane in lanes)
         have = sorted(str(c.get("lane")) for c in doc.get("cells") or [] if isinstance(c, dict))
-        if not want or have != want:
+        # (lane w1473: the tests a column left out by name count towards the index only while the switch is on: tools/ops/verify_inherited.py;
+        # whether each may be left out is the admission's to say)
+        left = verify_inherited.named(doc) if verify_inherited.allowed() else []
+        if not want or sorted(have + left) != want:
             bad.append("a partial column: %d cells, the index holds %d lanes" % (len(have), len(want)))
     if bad:
         return row("blocked-provenance", ["%s: %s" % (path, "; ".join(bad))], [path], column=w)
@@ -97,7 +101,9 @@ def evidence_row(column, path, version):
             w, doc.get("verdict"), doc.get("exit"), ", ".join("%s %s" % kv for kv in sorted(counts.items()) if kv[1]),
             ("; lanes " + ", ".join(held_lanes(doc)[:8])) if held_lanes(doc) else "")], [path], column=w, sha256=sha)
     return row("passed", [], [path], column=w, sha256=sha, schema_hash=prov.get("schema_hash"),
-               lanes=len(doc.get("cells") or []))
+               lanes=len(doc.get("cells") or []),
+               # (lane w1473: how many tests did not run there and are named as inherited; the word is there only where a column left one out)
+               **({"inherited": len(verify_inherited.named(doc))} if verify_inherited.named(doc) else {}))
 
 
 def admission_row(admit_path, reports, version):
