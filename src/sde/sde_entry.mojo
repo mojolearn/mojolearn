@@ -17,8 +17,8 @@ library, are float32's.
 
 THE REQUEST (SDE_FN_ADDRESSES, _INTS, _FLOATS):
   addresses 0 y0, 2 args (float32, or of sdeint float64), 1 ts (float64), 3 the given gradient (float32), 4 ta, 5 tb (float64)
-  ints      k array k's rank, 8 + 8 k .. its extents, 56 + k its dtype word; 62, 63 jump_rate's and jump_effect's handles (sdeint alone, in
-            float32; sde/jump_body.mojo); 64, 65 f's and g's handles; 66 noise_type
+  ints      k array k's rank, 8 + 8 k .. its extents, 56 + k its dtype word; 62, 63 jump_rate's and jump_effect's handles (sdeint alone;
+            sde/jump_body.mojo); 64, 65 f's and g's handles; 66 noise_type
             (NOISE_*), 67 sde_type (1 'ito', 0 'stratonovich'), 68 the method (0 None, else SDE_* + 1), 69 adaptive, 70 whether
             levy_steps is given, 71 it; 72 random_state, 73 whether it is given; 74 full_output; 75 n_paths, 76 m; 77
             checkpoint_every, 78 whether it is given (lane w1224); 80 dtype (0 None, 1 'float32', 2 'float64')
@@ -329,7 +329,7 @@ def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: St
     return stepper_checked(given.take(where, stepper_wrong(name)), name, d, k, where, False)
 
 
-def _jumps(q: F5IntPtr, d: Int, k: Int, where: String, mut p: List[Int], mut c: List[Float32], mut work: Int) raises -> Int:
+def _jumps[W: DType, //](q: F5IntPtr, d: Int, k: Int, where: String, mut p: List[Int], mut c: List[Scalar[W]], mut work: Int) raises -> Int:
     """jump_rate and jump_effect laid behind the call's ints and floats (sde/jump_body.mojo JP_*); the channels. `work`: one turn's operations."""
     if q[unsafe_offset=_I_JUMP_RATE] == 0 or q[unsafe_offset=_I_JUMP_EFFECT] == 0:
         raise Error("TypeError: " + where + ": give jump_rate and jump_effect together: how often each kind of jump comes, and what it adds to the state")
@@ -350,9 +350,9 @@ def _jumps(q: F5IntPtr, d: Int, k: Int, where: String, mut p: List[Int], mut c: 
     words[JP_EFFECT_SLOTS] = um_plan_header(effect, UH_SLOTS)
     work = program_work(rate) + program_work(effect)
     words[JP_RATE] = len(c)
-    c.extend(rate^)
+    stepper_plan(c, rate, own_rate.wide)
     words[JP_EFFECT] = len(c)
-    c.extend(effect^)
+    stepper_plan(c, effect, own_effect.wide)
     p.extend(words^)
     return channels
 
@@ -530,10 +530,7 @@ def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pul
         if asked.on:
             raise Error("NotImplementedError: " + where + ": with jumps neither f nor g may call functions of the library: write them of "
                         + "mojolearn.ops' own operations")
-        comptime if W == DType.float32:
-            channels = _jumps(q, d, k, where, p, rebind[List[Float32]](c), jump_work)
-        else:
-            raise Error("ValueError: " + where + ": a path with jumps is solved in float32: leave dtype to its default, or jump_rate and jump_effect out")
+        channels = _jumps(q, d, k, where, p, c, jump_work)
     # args last: where they lie on the device their place is behind the host's words
     var args_lent = k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS])
     var args_there = args_lent and not asked.on
@@ -558,7 +555,7 @@ def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pul
     var a_step = evaluations + 100 * splits * m * max(levy, 1)
     var work = expected * a_step
     if W == DType.uint64:
-        p[SP_LAUNCH] = stepper_launch[W](SD_LAUNCH, a_step * (3 if adaptive else 1))
+        p[SP_LAUNCH] = stepper_launch[W](SD_LAUNCH, a_step * (3 if adaptive else 1) + jump_work)
     var y0_there = on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
     var call = SdeCallOf[W](p^, c^, given_y0.address, y0_there, given_args.address if args_there else 0)
     var admitted = _Admitted[W](call^, work, steps, adaptive, batch, y0_there or args_lent, given_y0^, given_args^)
@@ -645,8 +642,7 @@ def _sdeint[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) rais
     var jumped = List[Int32]()
     if admitted.channels > 0:
         jumped = List[Int32](length=admitted.call.p[SP_PATHS], fill=Int32(0))
-        comptime if W == DType.float32:  # (`_admit` refused them in float64)
-            jump_run(rebind[SdeCall](admitted.call), jumped, admitted.work)
+        jump_run(admitted.call, jumped, admitted.work)
     else:
         _run(admitted, False)
     there.give_into(fields)

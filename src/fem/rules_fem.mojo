@@ -463,17 +463,19 @@ struct FemRules(RuleFamily):
             return String(". Its rule serves values in points; a derivative of gradients is a second one and is not offered"
                           + _FLOAT64_WORDS)
         if name == _RESIDUAL:
-            return String(". Its rule serves R in u, fields, args, points and geometry; cells, spaces, facets, facet_tags and dofmap are whole numbers")
+            return String(". Its rule serves R in u, fields, args, points and geometry; cells, spaces, facets, facet_tags and dofmap are whole numbers"
+                          + _FLOAT64_WORDS)
         if name == _JVP:
             return String(". Its rule serves jv in v; in u, fields, args, points and geometry the product has second derivatives of the programs, which "
-                          + "are not offered")
+                          + "are not offered" + _FLOAT64_WORDS)
         if name == _SOLVE:
             return String(". Its rule serves u in values, fields, args, points and geometry, of a solve that converged; dofs, cells, spaces, facets, "
-                          + "facet_tags and dofmap are whole numbers, and residual_norm, nit and success say how the iteration ended")
+                          + "facet_tags and dofmap are whole numbers, and residual_norm, nit and success say how the iteration ended" + _FLOAT64_WORDS)
         if name == "fem.assemble_jacobian":
             return String(". Its derivative is a second one of the programs and is not offered; the gradient of a solution is fem.solve's own rule")
         if name == _EVALUATE:
-            return String(". Its rule serves values in u, x, points and geometry; a derivative of gradients is a second one and is not offered")
+            return String(". Its rule serves values in u, x, points and geometry; a derivative of gradients is a second one and is not offered"
+                          + _FLOAT64_WORDS)
         if name == "fem.residual_vjp" or name == "fem.solve_vjp" or name == "fem.evaluate_vjp":
             return String(". It is itself a gradient, and a second derivative of a form is not offered")
         if name == "fem.estimate_error" or name == "fem.mark_cells":

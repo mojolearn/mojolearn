@@ -42,7 +42,7 @@ from core.d64_words import dto_f32
 from core.member_dtypes import MEMBER_F32
 from core.sparse_admit import SPARSE_LAYOUT_BIT
 from core.width_words import ueq, ugt, ule, ult, upos_inf
-from operators.words import OperatorView, operator_as_matrix
+from operators.words import ON_MATRIX, OperatorView, operator_as_matrix
 from pkpd.width_steps import oa, oint, om, omax, omin, onum, oq, os, osqrt
 from spectral.krylov import (
     KB_X, KrylovAsk, KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A, OF_M, PRE_MATRIX, PRE_NONE, gmres_sizes, gmres_solve,
@@ -61,7 +61,7 @@ from stiff.factor import StiffFactor, StiffOperator, given_words, matrix_words
 from stiff.path import StiffPathOf
 from stiff.program import StiffProgram, program_pointwise
 from stiff.structure import (
-    StiffCsr, StiffLayout, stiff_groups, stiff_identity, stiff_laid, stiff_least_mass, stiff_matrix, stiff_matrix_wide, stiff_places,
+    StiffCsr, StiffLayout, stiff_groups, stiff_identity, stiff_laid, stiff_least_mass, stiff_matrix, stiff_matrix_of, stiff_matrix_wide, stiff_places,
     stiff_turning, stiff_union,
 )
 from usermodel.arith import word_int
@@ -84,19 +84,24 @@ comptime _WHERE = "mojolearn.integrate.solve_ivp"
 
 def matrix_of[W: DType = DType.float32](a: StiffMatrix, n: Int, what: String) raises -> StiffCsr:
     """An argument's entries; a linear operator has them where it is a matrix and no more. W uint64: with its float64 numbers."""
-    comptime if W == DType.uint64:
-        if a.acting():
-            raise Error("ValueError: " + String(_WHERE) + ": with dtype='float64' " + what + " must be a matrix, sparse or dense: the numbers a "
-                        + "LinearOperator holds are float32")
-        return stiff_matrix_wide(a.address, a.dtype, n, String("integrate.solve_ivp: ") + what)
-    else:
-        if not a.acting():
+    comptime WIDE = W == DType.uint64
+    if not a.acting():
+        comptime if WIDE:
+            return stiff_matrix_wide(a.address, a.dtype, n, String("integrate.solve_ivp: ") + what)
+        else:
             return stiff_matrix(a.address, a.dtype, n, String("integrate.solve_ivp: ") + what)
-        var words = given_words(a, n, what)
+    var words = given_words(a, n, what, WIDE)
+    var view = OperatorView(Int(words.unsafe_ptr()), len(words))
+    if view.kind() != ON_MATRIX:
+        raise Error("ValueError: " + String(_WHERE) + ": " + what + " is a linear operator, whose entries a factorization and the "
+                    + "preconditioners 'jacobi' and 'ilu' need; give it as a matrix, or linear_solver='gmres' with preconditioner=None or M")
+    comptime if WIDE:
+        var made = stiff_matrix_of(view)
+        _ = len(words)  # read through its address above
+        return made^
+    else:
         var desc = List[Int64]()
-        if not operator_as_matrix(OperatorView(Int(words.unsafe_ptr()), len(words)), desc):
-            raise Error("ValueError: " + String(_WHERE) + ": " + what + " is a linear operator, whose entries a factorization and the "
-                        + "preconditioners 'jacobi' and 'ilu' need; give it as a matrix, or linear_solver='gmres' with preconditioner=None or M")
+        _ = operator_as_matrix(view, desc)
         var made = stiff_matrix(Int(desc.unsafe_ptr()), MEMBER_F32 | SPARSE_LAYOUT_BIT, n, String("integrate.solve_ivp: ") + what)
         _ = len(desc)  # read through their addresses above
         _ = len(words)
@@ -120,9 +125,9 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
     var fun: List[StiffProgram[Self.DEVICE, Self.W]]  # none or one of each
     var beside: List[StiffProgram[Self.DEVICE, Self.W]]
     var pull: List[StiffProgram[Self.DEVICE, Self.W]]
-    var linear: List[StiffOperator[Self.DEVICE]]
-    var mass: List[StiffOperator[Self.DEVICE]]
-    var given: List[StiffOperator[Self.DEVICE]]
+    var linear: List[StiffOperator[Self.DEVICE, Self.W]]
+    var mass: List[StiffOperator[Self.DEVICE, Self.W]]
+    var given: List[StiffOperator[Self.DEVICE, DType.float32]]  # (the iteration's own word)
     # the matrices' places (`assembled`)
     var assembled: Bool
     var holds_mass: Bool  # M's entries are known
@@ -198,9 +203,9 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
         self.fun = List[StiffProgram[Self.DEVICE, Self.W]]()
         self.beside = List[StiffProgram[Self.DEVICE, Self.W]]()
         self.pull = List[StiffProgram[Self.DEVICE, Self.W]]()
-        self.linear = List[StiffOperator[Self.DEVICE]]()
-        self.mass = List[StiffOperator[Self.DEVICE]]()
-        self.given = List[StiffOperator[Self.DEVICE]]()
+        self.linear = List[StiffOperator[Self.DEVICE, Self.W]]()
+        self.mass = List[StiffOperator[Self.DEVICE, Self.W]]()
+        self.given = List[StiffOperator[Self.DEVICE, DType.float32]]()
         self.solver = ask.solver
         self.pre = ask.pre
         self.assembled = ask.solver == SOLVE_SPARSE or ask.pre == STIFF_PRE_JACOBI or ask.pre == STIFF_PRE_ILU
@@ -271,47 +276,37 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
         # L and M: their products, and their entries where a matrix is made of them
         var l = StiffCsr(self.n)
         var mass = stiff_identity(self.n) if self.assembled else StiffCsr(1)
-        comptime if Self.W == DType.uint64:
-            if ask.linear.given():
+        if ask.linear.given():
+            var words: List[UInt32]
+            if self.assembled or not ask.linear.acting():
                 l = matrix_of[Self.W](ask.linear, self.n, String("linear"))
-                self.linear.append(StiffOperator[Self.DEVICE](self.col, l))
-            if ask.mass.given():
+                words = matrix_words(l)
+            else:
+                words = given_words(ask.linear, self.n, String("linear"), Self.W == DType.uint64)
+            self.linear.append(StiffOperator[Self.DEVICE, Self.W](self.col, words^, turned, max(stages * self.B, vectors), String("linear")))
+        if ask.mass.given():
+            var words: List[UInt32]
+            if self.assembled or not ask.mass.acting():
                 mass = matrix_of[Self.W](ask.mass, self.n, String("mass"))
                 self.holds_mass = True
                 self._algebraic(mass)
                 self.unit = stiff_word[Self.W](stiff_least_mass(mass))
-                self.mass.append(StiffOperator[Self.DEVICE](self.col, mass))
-        else:
-            if ask.linear.given():
-                var words: List[UInt32]
-                if self.assembled or not ask.linear.acting():
-                    l = matrix_of(ask.linear, self.n, String("linear"))
-                    words = matrix_words(l)
-                else:
-                    words = given_words(ask.linear, self.n, String("linear"))
-                self.linear.append(StiffOperator[Self.DEVICE](self.col, words^, turned, max(stages * self.B, vectors), String("linear")))
-            if ask.mass.given():
-                var words: List[UInt32]
-                if self.assembled or not ask.mass.acting():
-                    mass = matrix_of(ask.mass, self.n, String("mass"))
-                    self.holds_mass = True
-                    self._algebraic(mass)
-                    self.unit = stiff_word[Self.W](stiff_least_mass(mass))
-                    words = matrix_words(mass)
-                else:
-                    words = given_words(ask.mass, self.n, String("mass"))
-                self.mass.append(StiffOperator[Self.DEVICE](self.col, words^, turned, max(stages * self.B, vectors), String("mass")))
-                if not self.holds_mass:  # (an operator's entries are not seen: an eighth of its size along the constant vector, as an element matrix')
-                    self.col.word_cells[FilledOf[Self.W]](self.m, 1, Self.Args(s0=one), StiffWords(a=self.sv))
-                    var moved = self.mass_of(self.sv, self.B, self.mv)
-                    self.col.word_cells[FilledOf[Self.W]](self.m, 1, Self.Args(s0=one), StiffWords(a=self.bv))
-                    var size = self.norm(moved, self.bv, onum[Self.W, 0.125]())
-                    self.unit = size if ugt(size, oint[Self.W](0)) and ult(size, upos_inf[Self.W]()) else one
+                words = matrix_words(mass)
+            else:
+                words = given_words(ask.mass, self.n, String("mass"), Self.W == DType.uint64)
+            self.mass.append(StiffOperator[Self.DEVICE, Self.W](self.col, words^, turned, max(stages * self.B, vectors), String("mass")))
+            if not self.holds_mass:  # (an operator's entries are not seen: an eighth of its size along the constant vector, as an element matrix')
+                self.col.word_cells[FilledOf[Self.W]](self.m, 1, Self.Args(s0=one), StiffWords(a=self.sv))
+                var moved = self.mass_of(self.sv, self.B, self.mv)
+                self.col.word_cells[FilledOf[Self.W]](self.m, 1, Self.Args(s0=one), StiffWords(a=self.bv))
+                var size = self.norm(moved, self.bv, onum[Self.W, 0.125]())
+                self.unit = size if ugt(size, oint[Self.W](0)) and ult(size, upos_inf[Self.W]()) else one
         if complex and explicit:  # (an exponential method's: Radau's systems are complex too, and g is a part of its F)
             if self.assembled or not ask.linear.acting():
                 self.turning = oq(stiff_word[Self.W](stiff_turning(l)), self.unit)
         if ask.pre == STIFF_PRE_GIVEN:
-            self.given.append(StiffOperator[Self.DEVICE](self.col, given_words(ask.given, self.n, String("M")), turned, vectors, String("M")))
+            self.given.append(StiffOperator[Self.DEVICE, DType.float32](self.col, given_words(ask.given, self.n, String("M"), False), turned, vectors,
+                                                                        String("M")))
 
         # f's program: how many tangents at once its Jacobian's places ask for
         var tangents = ask.slopes * self.points if ask.solver == SOLVE_SPARSE else vectors
@@ -469,7 +464,7 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
         var none = oint[Self.W](0)
         var held = len(self.linear) > 0
         if held:
-            self.linear[0].apply[Self.W](self.col, k, y, dst)
+            self.linear[0].apply(k, y, dst)
             self._signed(wide, dst)
         if len(self.fun) > 0:
             var times = List[Scalar[Self.W]](capacity=len(tl))
@@ -514,7 +509,7 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
         else:
             var held = len(self.linear) > 0
             if held:
-                self.linear[0].apply[Self.W](self.col, self.B, v, dst)
+                self.linear[0].apply(self.B, v, dst)
                 self._signed(self.m, dst)
             if len(self.pull) > 0:
                 var table = self.col.table[Self.W]([self.clock(tl)])
@@ -538,7 +533,7 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
         """M v for k vectors: where it stands, `room`, or v itself where M is the identity."""
         if len(self.mass) == 0:
             return v
-        self.mass[0].apply[Self.W](self.col, k, v, room)
+        self.mass[0].apply(k, v, room)
         return room
 
     # ---------------------------------------------------------------- the Jacobian
@@ -585,7 +580,7 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
             return
         var held = len(self.linear) > 0
         if held:
-            self.linear[0].apply[Self.W](self.col, k, v, dst)
+            self.linear[0].apply(k, v, dst)
             self._signed(k * self.n, dst)
         for i in range(len(self.fun)):  # small-loop(f, and g where it is a part of F)
             if held or i > 0:
@@ -678,10 +673,10 @@ struct StiffSystem[DEVICE: Bool, W: DType = DType.float32](Movable):
                 var given = self.near + 4 * self.wide
                 var found = given + 4 * self.wide
                 self.narrowed(wide, self.sv, given)
-                self.given[0].apply(self.col, wide // self.n, given, found)
+                self.given[0].apply(wide // self.n, given, found)
                 self.widened(wide, found, dst)
             else:
-                self.given[0].apply(self.col, wide // self.n, self.sv, dst)
+                self.given[0].apply(wide // self.n, self.sv, dst)
         self.col.word_cells[Times[Self.W]](wide, 1, Self.Args(n=self.m, i0=1), StiffWords(a=dst, b=dst, c=scale))
 
     def narrowed(mut self, count: Int, src: Int, dst: Int) raises:

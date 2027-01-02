@@ -14,4 +14,4 @@
 -        var j = Int(indptr.unsafe_load(r)) + lane
 +        var j = Int(indptr.unsafe_load(r)) + ((lane + Int(block_idx.x)) % SPMV_LANES)  # SABOTAGE w1084e-spmv-rotate: the lanes move with the block
          while j < hi:
-             acc = ftz(
+             acc = spmv_term[W](vals.unsafe_load(j), x.unsafe_load(Int(cols.unsafe_load(j))), acc)

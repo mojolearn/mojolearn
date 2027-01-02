@@ -34,15 +34,16 @@ from fem.reference import (
     FemElement, fem_cell_shape, fem_element, fem_facet_points, fem_facet_shape, fem_gauss_count, fem_rule, form_corners, form_normals,
     form_row_words, form_table,
 )
-from fem.run import FemPart, FemRun, fem_describe, fem_sized
+from fem.run import FemPart, FemRunOf, fem_describe, fem_sized, fem_step_number
 from fem.words import (
-    FE_CELL_FACET_KEY, FE_FIRST, FE_PLACES, FE_TPB, FE_WIDE_SUM, FE_ZERO_WORDS, FM_CELL, FM_CONSTANT, FM_NONE, FQ_BAD, FQ_CELLS, FQ_CELLS_N, FQ_ECOUNT, FQ_FACETS,
+    FE_CELL_FACET_KEY, FE_PLACES, FE_TPB, FE_WIDE_SUM, FE_ZERO_WORDS, FM_CELL, FM_CONSTANT, FM_NONE, FQ_BAD, FQ_CELLS, FQ_CELLS_N, FQ_ECOUNT, FQ_FACETS,
     FQ_FACETS_N, FQ_FVERTS, FQ_KIND, FQ_NF, FQ_NFV, FQ_POINTS, FQ_TAG, FQ_TAGS, FQ_VERTS_N,
 )
 from formats.sparse_lent import words_copy
 from formats.sparse_make_body import MK_HEAD, MK_KEY_LINE, MK_MERGE, MK_POINTERS, scan_room
 from formats.sparse_make_run import _At
-from usermodel.arith import ufp, word_int
+from optimize.stepper_call import stepper_bytes, stepper_words
+from usermodel.arith import word_int
 from usermodel.words import UH_SLOTS
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
@@ -118,9 +119,15 @@ struct FormMatrix(ImplicitlyCopyable, Movable):
         self.indptr = 0
 
 
-struct FormRun(Movable):
-    """One call's form (module note)."""
-    var r: FemRun
+#: of a float32 call
+comptime FormRun = FormRunOf[DType.float32]
+
+
+struct FormRunOf[W: DType](Movable):
+    """One call's form (module note). W: the word of the call's numbers (fem/run.mojo `FemRunOf`)."""
+    comptime EACH = stepper_bytes[Self.W]() // 4  # the int32 words of a number
+
+    var r: FemRunOf[Self.W]
     var at: Int               # the form's description
     var spec: List[Int]
     var stale: Bool
@@ -144,7 +151,7 @@ struct FormRun(Movable):
     var others: List[Bool]    # whether the facets' programs are asked now, and in the other turn
     var held: List[Bool]
 
-    def __init__(out self, var r: FemRun, kind: Int, gd: Int, degrees: List[Int], comps: List[Int], qdegree: Int, geometry_degree: Int) raises:
+    def __init__(out self, var r: FemRunOf[Self.W], kind: Int, gd: Int, degrees: List[Int], comps: List[Int], qdegree: Int, geometry_degree: Int) raises:
         """The form over the mesh of `r` (its points and cells, `mesh`ed), a field of each degree and number of components, rules exact to
         `qdegree`. The fields' nodes are set by `space`."""
         var geo = fem_element(kind, geometry_degree)
@@ -265,7 +272,7 @@ struct FormRun(Movable):
         if self.stale:
             self.stale = False
             fem_describe(self.r.m, self.spec, self.at)
-        self.r.m.run.run[STEP + FE_FIRST](count, work, StepInts(self.at, a1, a2, a3, a4, a5, a6, a7))
+        self.r.m.run.run[fem_step_number(STEP, Self.W == DType.uint64)](count, work, StepInts(self.at, a1, a2, a3, a4, a5, a6, a7))
 
     def _work(self, p: Int) -> Int:
         """The scalar operations of an item of part p, about."""
@@ -367,7 +374,7 @@ struct FormRun(Movable):
 
     # ---- the programs
 
-    def program(mut self, p: Int, var plan: List[Float32], outs: Int, cols: Int) raises:
+    def program(mut self, p: Int, var plan: List[Scalar[Self.W]], outs: Int, cols: Int) raises:
         """Part p's program: its plan to the arena, and room for its items' numbers. `outs` its answers, `cols` a component's."""
         var items = self.parts[p].items
         var nq = self.parts[p].nq
@@ -375,13 +382,14 @@ struct FormRun(Movable):
         var comps = self.spec[FG_COMPS]
         var width = form_inputs(gd, comps, self.spec[FG_GIVEN_N], p)
         var slots = word_int(plan[UH_SLOTS])
-        fem_sized("form", items * nq * max(width, outs))
-        fem_sized("form", items * 2 * slots)
-        var plan_at = self.r.take(Int(plan.unsafe_ptr()), len(plan), False)
+        fem_sized("form", Self.EACH * items * nq * max(width, outs))
+        fem_sized("form", Self.EACH * items * 2 * slots)
+        var plan_at = self.r.numbers(len(plan))
+        self.r._copied(Int(plan.unsafe_ptr()), Self.EACH * plan_at, Self.EACH * len(plan), False)
         _ = len(plan)  # read through its address above
-        var scratch = self.r.m.take_ints(items * 2 * slots)
-        var inputs = self.r.m.take_ints(items * nq * width)
-        var answers = self.r.m.take_ints(items * nq * outs)
+        var scratch = self.r.numbers(items * 2 * slots)
+        var inputs = self.r.numbers(items * nq * width)
+        var answers = self.r.numbers(items * nq * outs)
         self.parts[p].asked = True
         self.parts[p].width = width
         self.parts[p].outs = outs
@@ -408,17 +416,17 @@ struct FormRun(Movable):
         var q = StepInts(one.plan, one.scratch, one.inputs, self.args, to, other, to_args)
         var items = one.items
         comptime if _DEVICE:
-            var view = self.r.m.run.on_i[0].create_sub_buffer[DType.float32](0, self.r.m.room_ints)
-            self.r.m.run.ctx[0].enqueue_function[form_program_kernel[MODE]](
+            var view = self.r.m.run.on_i[0].create_sub_buffer[Self.W](0, self.r.m.room_ints // Self.EACH)
+            self.r.m.run.ctx[0].enqueue_function[form_program_kernel[MODE, Self.W]](
                 Int64(items), Int64(ask.nq), Int64(ask.width), Int64(ask.args), Int64(ask.outs), Int64(ask.first), Int64(ask.slopes),
                 Int64(q.a0), Int64(q.a1), Int64(q.a2), Int64(q.a3), Int64(q.a4), Int64(q.a5), Int64(q.a6), view.unsafe_ptr(),
                 grid_dim=(items + FE_TPB - 1) // FE_TPB, block_dim=FE_TPB)
             _ = view^  # (a view: the words are the arena's, which outlives the launch)
         else:
-            var w = ufp(Int(self.r.m.run.i.unsafe_ptr()))
+            var w = stepper_words[Self.W](Int(self.r.m.run.i.unsafe_ptr())).unsafe_origin_cast[MutAnyOrigin]()
 
             def each(t: Int) {imm w, imm q, imm ask}:
-                form_program_item[MODE](t, ask, q, w)
+                form_program_item[MODE, Self.W](t, ask, q, w)
 
             var sweeps = one.slopes if MODE == PV_SLOPES else 1
             host_items(each, items, items * one.nq * 16 * one.slots * (1 + sweeps))
@@ -469,11 +477,11 @@ struct FormRun(Movable):
                                rows + count + first)
 
     def gather(mut self, to: Int, marks: Int = -1, held: Int = -1) raises:
-        """The items' numbers added into the unknowns, float32 at `to`; an unknown marked at `marks` takes its number at `held` (-1: 0)."""
+        """The items' numbers added into the unknowns, numbers of the call at `to`; an unknown marked at `marks` takes its number at `held` (-1: 0)."""
         self.step[FM_GATHER](self.unknowns, 4 * (self.entries + self.unknowns), self.starts, self.order, self.values, to, marks, held)
 
     def evaluate(mut self, state: Int) raises:
-        """Every part's program at the state (float32 at `state`): its inputs and its answers stay in the arena."""
+        """Every part's program at the state (at `state`): its inputs and its answers stay in the arena."""
         self._inputs[FP_CELLS](state)
         self._inputs[FP_BOUNDARY](state)
         self._inputs[FP_BETWEEN](state)
@@ -504,8 +512,8 @@ struct FormRun(Movable):
             if not self.parts[p].asked or self.parts[p].along >= 0:
                 continue
             var points = self.parts[p].items * self.parts[p].nq
-            var along = self.r.m.take_ints(points * self.parts[p].width)
-            var moved = self.r.m.take_ints(points * self.parts[p].outs)
+            var along = self.r.numbers(points * self.parts[p].width)
+            var moved = self.r.numbers(points * self.parts[p].outs)
             self.parts[p].along = along
             self.parts[p].moved = moved
 
@@ -514,10 +522,10 @@ struct FormRun(Movable):
         for p in range(FORM_PARTS):  # small-loop(the parts)
             if not self.parts[p].asked or self.parts[p].back >= 0:
                 continue
-            var back = self.r.m.take_ints(self.parts[p].items * self.parts[p].nq * self.parts[p].width)
+            var back = self.r.numbers(self.parts[p].items * self.parts[p].nq * self.parts[p].width)
             self.parts[p].back = back
         if self.args_back == 0:
-            self.args_back = self.r.m.take_ints(self.items * max(self.args_n, 1))
+            self.args_back = self.r.numbers(self.items * max(self.args_n, 1))
 
     def along(mut self, v: Int, to: Int, marks: Int = -1, held: Int = -1) raises:
         """J v at the state last `evaluate`d, by the programs' tangent sweeps: no matrix. Nothing waits."""
@@ -561,9 +569,9 @@ struct FormRun(Movable):
                 self.parts[p].first_entry = a.entries
                 a.entries += self.parts[p].items * n * n
                 var points = self.parts[p].items * self.parts[p].nq
-                fem_sized("form", points * self.parts[p].slopes * self.parts[p].outs)
+                fem_sized("form", Self.EACH * points * self.parts[p].slopes * self.parts[p].outs)
                 if self.parts[p].steep < 0:
-                    var steep = self.r.m.take_ints(points * self.parts[p].slopes * self.parts[p].outs)
+                    var steep = self.r.numbers(points * self.parts[p].slopes * self.parts[p].outs)
                     self.parts[p].steep = steep
         fem_sized("form", 2 * a.entries)
         a.rows = self.r.m.take_ints(2 * a.entries)
@@ -611,7 +619,7 @@ struct FormRun(Movable):
                                  a.values + self.parts[P].first_entry)
 
     def diagonal(mut self, to: Int, marks: Int, ones: Int) raises:
-        """The Jacobian's diagonal at that state, float32 at `to`; an unknown marked takes its number at `ones` (-1: 0). After `open_slopes`."""
+        """The Jacobian's diagonal at that state, at `to`; an unknown marked takes its number at `ones` (-1: 0). After `open_slopes`."""
         self._diagonal[FP_CELLS]()
         self._diagonal[FP_BOUNDARY]()
         self._diagonal[FP_BETWEEN]()
@@ -631,13 +639,13 @@ struct FormRun(Movable):
         for p in range(FORM_PARTS):  # small-loop(the parts)
             if self.parts[p].asked and self.parts[p].steep < 0:
                 var size = self.parts[p].items * self.parts[p].nq * self.parts[p].slopes * self.parts[p].outs
-                fem_sized("form", size)
-                var steep = self.r.m.take_ints(size)
+                fem_sized("form", Self.EACH * size)
+                var steep = self.r.numbers(size)
                 self.parts[p].steep = steep
 
     # ---- a second program over the cells, whose Jacobian preconditions the first's
 
-    def beside(mut self, var plan: List[Float32], outs: Int, cols: Int) raises:
+    def beside(mut self, var plan: List[Scalar[Self.W]], outs: Int, cols: Int) raises:
         """The second program; `turn_to_beside` puts it in the first one's place and back. After the programs of the form."""
         var first = self.parts[FP_CELLS].copy()
         self.first_cols = self.spec[FG_PART + FP_CELLS * FT_WORDS + FT_COLS]
@@ -683,7 +691,7 @@ struct FormRun(Movable):
     def args_gradient(mut self) raises -> FemPart:
         """In args' numbers: each item's sums, added over the items of all parts in runs (fem/run.mojo `_fold`)."""
         if self.args_n == 0:
-            return FemPart(self.r.m.take_ints(0), 0)
+            return FemPart(self.r.numbers(0), 0)
         var sums = self.r.m.take_words(self.items * self.args_n)
         self.r.step[FE_WIDE_SUM](self.items, 2 * self.items * self.args_n, self.args_back, 1, self.args_n, sums)
         var totals = self.r.m.take_words(self.args_n)
@@ -696,7 +704,7 @@ struct FormRun(Movable):
         var n = self.spec[FG_GIVEN_N]
         var mode = self.spec[FG_GIVEN_MODE]
         if mode == FM_NONE:
-            return FemPart(self.r.m.take_ints(0), 0)
+            return FemPart(self.r.numbers(0), 0)
         if mode == FM_CONSTANT:
             var values = self.r.m.take_words(self.items * n)
             self._given[FP_CELLS](values, n)
@@ -760,7 +768,7 @@ struct FormRun(Movable):
     # ---- numbers between the arena and a place outside it, on its queue
 
     def bring(mut self, address: Int, at: Int, count: Int) raises:
-        """`count` float32 words at `address` of this library's column to `at`. Nothing waits."""
+        """`count` float32 words at `address` of this library's column to the int32 words from `at` on. Nothing waits."""
         comptime if _DEVICE:
             words_copy[DType.int32](self.r.m.run.ctx[0], Int(self.r.m.run.on_i[0].unsafe_ptr()) + 4 * at, address, count)
         else:

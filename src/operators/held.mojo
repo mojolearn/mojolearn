@@ -29,9 +29,9 @@ from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray, result_device_field
 from core.session_context import sequence_ctx
+from core.width_words import ueq
 from operators.words import OpWords, held_address, held_words, operator_held
 
-comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
 comptime I32Ptr = MutPointer[Int32, MutAnyOrigin]
 comptime _TPB = 256
 #: the RESULT's field that owns the slot; no output of a function (a reserved name: it begins with '@')
@@ -41,44 +41,44 @@ comptime HELD_FIELD = "@held"
 # ---------------------------------------------------------------- a dense matrix' nonzeros
 
 
-def dense_count_kernel(a: F32Ptr, rows: Int64, cols: Int64, by_row: Int64, by_col: Int64, counts: I32Ptr):
+def dense_count_kernel[W: DType](a: MutPointer[Scalar[W], MutAnyOrigin], rows: Int64, cols: Int64, by_row: Int64, by_col: Int64, counts: I32Ptr):
     """Row r's nonzeros (a NaN is one) of the matrix whose element (r, c) is a[r by_row + c by_col]; 0 after the last."""
     var r = _gid()
     if r < Int(rows):
         var count = 0
         for c in range(Int(cols)):
-            if a.unsafe_load(r * Int(by_row) + c * Int(by_col)) != Float32(0.0):
+            if not ueq(a.unsafe_load(r * Int(by_row) + c * Int(by_col)), Scalar[W](0)):
                 count += 1
         counts.unsafe_store(r, Int32(count))
     elif r == Int(rows):
         counts.unsafe_store(r, Int32(0))
 
 
-def dense_fill_kernel(a: F32Ptr, rows: Int64, cols: Int64, by_row: Int64, by_col: Int64, offsets: I32Ptr,
-                      columns: I32Ptr, values: F32Ptr):
+def dense_fill_kernel[W: DType](a: MutPointer[Scalar[W], MutAnyOrigin], rows: Int64, cols: Int64, by_row: Int64, by_col: Int64, offsets: I32Ptr,
+                                columns: I32Ptr, values: MutPointer[Scalar[W], MutAnyOrigin]):
     var r = _gid()
     if r < Int(rows):
         var at = Int(offsets.unsafe_load(r))
         for c in range(Int(cols)):
             var v = a.unsafe_load(r * Int(by_row) + c * Int(by_col))
-            if v != Float32(0.0):
+            if not ueq(v, Scalar[W](0)):
                 columns.unsafe_store(at, Int32(c))
                 values.unsafe_store(at, v)
                 at += 1
 
 
-def dense_csr(
+def dense_csr[W: DType, //](
     ctx: DeviceContext, dense: Int, rows: Int, cols: Int, by_columns: Bool, mut offsets: DeviceBuffer[DType.int32],
-    mut columns: DeviceBuffer[DType.int32], mut values: DeviceBuffer[DType.float32],
+    mut columns: DeviceBuffer[DType.int32], mut values: DeviceBuffer[W],
 ) raises -> Int:
     """The CSR of the nonzeros of the C-order array at device `dense`: rows x cols, or with `by_columns` its cols x rows one's
-    transpose. How many there are, the one word home; the last launch is enqueued."""
-    var a = F32Ptr(unsafe_from_address=dense)
+    transpose. How many there are, the one word home; the last launch is enqueued. W: float32, or float64 as its 64 bits."""
+    var a = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=dense)
     var by_row = 1 if by_columns else cols
     var by_col = rows if by_columns else 1
     offsets = ctx.enqueue_create_buffer[DType.int32](rows + 1)
     var sums = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(rows + 1))
-    ctx.enqueue_function[dense_count_kernel](a, Int64(rows), Int64(cols), Int64(by_row), Int64(by_col), offsets.unsafe_ptr(),
+    ctx.enqueue_function[dense_count_kernel[W]](a, Int64(rows), Int64(cols), Int64(by_row), Int64(by_col), offsets.unsafe_ptr(),
                                              grid_dim=(rows + _TPB) // _TPB, block_dim=_TPB)
     frs_exclusive_scan(ctx, offsets, rows + 1, sums)
     var total = List[Int32](length=1, fill=Int32(0))
@@ -89,19 +89,26 @@ def dense_csr(
     _ = sums^
     var entries = Int(total[0])
     columns = ctx.enqueue_create_buffer[DType.int32](max(entries, 1))
-    values = ctx.enqueue_create_buffer[DType.float32](max(entries, 1))
-    ctx.enqueue_function[dense_fill_kernel](a, Int64(rows), Int64(cols), Int64(by_row), Int64(by_col), offsets.unsafe_ptr(),
+    values = ctx.enqueue_create_buffer[W](max(entries, 1))
+    ctx.enqueue_function[dense_fill_kernel[W]](a, Int64(rows), Int64(cols), Int64(by_row), Int64(by_col), offsets.unsafe_ptr(),
                                             columns.unsafe_ptr(), values.unsafe_ptr(),
                                             grid_dim=max(1, (rows + _TPB - 1) // _TPB), block_dim=_TPB)
     return entries
 
 
-def csr_turned(
+def turned_numbers_kernel(src: MutPointer[UInt64, MutAnyOrigin], places: I32Ptr, count: Int64, dst: MutPointer[UInt64, MutAnyOrigin]):
+    """Number t of a transpose: the matrix' number at places[t]."""
+    var t = _gid()
+    if t < Int(count):
+        dst.unsafe_store(t, src.unsafe_load(Int(places.unsafe_load(t))))
+
+
+def csr_turned[W: DType, //](
     ctx: DeviceContext, rows: Int, cols: Int, entries: Int, from_offsets: Int, from_columns: Int, from_values: Int,
-    mut offsets: DeviceBuffer[DType.int32], mut columns: DeviceBuffer[DType.int32], mut values: DeviceBuffer[DType.float32],
+    mut offsets: DeviceBuffer[DType.int32], mut columns: DeviceBuffer[DType.int32], mut values: DeviceBuffer[W],
 ) raises:
     """The transpose of the rows x cols CSR whose three arrays lie at device addresses, each row's columns ascending where the
-    matrix' do (core/csr_turn.mojo). Waits."""
+    matrix' do (core/csr_turn.mojo). Waits. W uint64: float64 numbers, which follow their places and not the sort's 32-bit words."""
     var at = TurnAt(rows, cols, entries)
     var room = csr_turn_room(rows, cols, entries)
     if room > 2147483647:
@@ -111,7 +118,7 @@ def csr_turned(
     var given: List[Int] = [from_offsets, from_columns, from_values]
     var to: List[Int] = [at.ptr, at.idx, at.val]
     var views = List[DeviceBuffer[DType.int32]]()  # (named after the last wait)
-    for k in range(3 if entries > 0 else 1):  # small-loop(the matrix' three arrays)
+    for k in range((2 if W == DType.uint64 else 3) if entries > 0 else 1):  # small-loop(the matrix' three arrays)
         var count = rows + 1 if k == 0 else entries
         var theirs = device_view[DType.int32](ctx, given[k], count)
         var own = words.create_sub_buffer[DType.int32](to[k], count)
@@ -119,20 +126,29 @@ def csr_turned(
         views.append(theirs^)
         views.append(own^)
     csr_turn_structure(ctx, words, rows, cols, entries)
-    csr_turn_values(ctx, words, rows, cols, entries)
     offsets = ctx.enqueue_create_buffer[DType.int32](cols + 1)
     columns = ctx.enqueue_create_buffer[DType.int32](max(entries, 1))
-    values = ctx.enqueue_create_buffer[DType.float32](max(entries, 1))
+    values = ctx.enqueue_create_buffer[W](max(entries, 1))
     var starts = words.create_sub_buffer[DType.int32](at.t_ptr, cols + 1)
     ctx.enqueue_copy(dst_buf=offsets, src_buf=starts)
     if entries > 0:
         var lines = words.create_sub_buffer[DType.int32](at.t_idx, entries)
-        var numbers = words.create_sub_buffer[DType.float32](at.key, entries)
         ctx.enqueue_copy(dst_buf=columns, src_buf=lines)
-        ctx.enqueue_copy(dst_buf=values, src_buf=numbers)
-        ctx.synchronize()
+        comptime if W == DType.uint64:
+            var places = words.create_sub_buffer[DType.int32](at.place, entries)
+            ctx.enqueue_function[turned_numbers_kernel](
+                MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=from_values), places.unsafe_ptr(), Int64(entries),
+                MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
+                grid_dim=(entries + _TPB - 1) // _TPB, block_dim=_TPB)
+            ctx.synchronize()
+            _ = places^  # a view, read by the launch the wait ended
+        else:
+            csr_turn_values(ctx, words, rows, cols, entries)
+            var numbers = words.create_sub_buffer[W](at.key, entries)
+            ctx.enqueue_copy(dst_buf=values, src_buf=numbers)
+            ctx.synchronize()
+            _ = numbers^
         _ = lines^  # views, read by the copies the wait ended
-        _ = numbers^
     ctx.synchronize()
     _ = starts^
     _ = views^
@@ -166,11 +182,11 @@ def held_field(address: Int, count: Int, slot: Int) -> ResultArray:
     return result_device_field(String(HELD_FIELD), MEMBER_F32, [count], address, _DL_DEVICE, 0, slot, code)
 
 
-def operator_held_of(form: Int, address: Int, rows: Int, cols: Int, count: Int, mut fields: List[ResultArray]) raises -> List[UInt32]:
-    """The operator (HELD_*) of the `count` float32 words lent at device `address`, copied into a slot that the field appended
-    to `fields` owns. Waits: the caller's words may change after the call."""
-    var slot = held_slot_of(address, count, fields)
-    return operator_held(form, rows, cols, slot[0], slot[1])
+def operator_held_of(form: Int, address: Int, rows: Int, cols: Int, count: Int, mut fields: List[ResultArray], wide: Bool = False) raises -> List[UInt32]:
+    """The operator (HELD_*) of the `count` float32 (`wide`: float64) numbers lent at device `address`, copied into a slot that the field
+    appended to `fields` owns. Waits: the caller's words may change after the call."""
+    var slot = held_slot_of(address, 2 * count if wide else count, fields)
+    return operator_held(form, rows, cols, slot[0], slot[1], wide=wide)
 
 
 def held_slot_of(address: Int, count: Int, mut fields: List[ResultArray]) raises -> Tuple[Int, Int]:

@@ -122,12 +122,16 @@ cell, zeros kept), so K + dt M is the sum of two `data` arrays.
 **`dtype='float64'`** of the mesh makers, `refine`, `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector`, `assemble_vjp` and
 `dirichlet_bc` reads the points, the coefficients, `args` and the numbers of `program` in float64, evaluates the program in float64 and
 answers float64. The default is float32, whose sums are float64 words too: what changes is the rounding of what is read and answered.
-`locate_dofs` reads a mesh in the dtype its points have. The numbers an operator of `assemble_operator` stores are float32, and a recording `Session` says so where it is asked to differentiate a float64 call.
+`locate_dofs` reads a mesh in the dtype its points have. `assemble_operator` takes `dtype` too: the operator then holds float64 numbers, which
+`integrate.solve_ivp` takes as `linear` or `mass` in float64 and `sparse.linalg`'s solvers, which are float32, refuse. Of the forms given as programs
+`assemble_residual`, `assemble_jacobian`, `residual_jvp`, `solve`, `estimate_error` and `evaluate` take it: the state, the programs and the answers are
+then float64. `solve`'s factorization is float64 between float64 vectors; a Krylov iteration stays float32 on the float64 residual divided by its norm, and
+Newton's next step takes what it leaves. A recording `Session` says so where it is asked to differentiate a float64 call.
 
 `fem.assemble_operator` answers the product G^T B G as a `LinearOperator`: G takes the unknowns to each cell's own (one 1 a
 row), B holds the cells' matrices side by side. No entry is sorted or added; the operator's products run on the device inside
 every Krylov solver. The assembled matrix is the reference; the operator's answers agree with its to rounding, not bit for bit, because
-they are different sums: the matrix adds the cells' numbers in float64, rounds each entry to float32 once and then multiplies by x; the
+they are different sums: the matrix adds the cells' numbers in float64, rounds each entry to `dtype` once and then multiplies by x; the
 operator rounds each cell's numbers, multiplies by x and then adds the cells. Each of the two is by itself the same bits on the CPU and
 on every GPU.
 

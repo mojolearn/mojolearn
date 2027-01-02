@@ -99,7 +99,7 @@ comptime FM_STARTS = 236      # a1 the key word at, a2 the order at, a3 the entr
 comptime FM_GATHER = 237      # a1 the starts at, a2 the order at, a3 the values word at, a4 out at, a5 the held unknowns' marks at (-1: none),
 # a6 what a held one is given at (-1: 0)
 comptime FM_HOLD = 238        # a1 the rows at, a2 the columns at, a3 the values word at, a4 the marks at: a held row and column are the identity's
-comptime FM_AXPY = 240        # a1 x at, a2 y at, a3 out at, a4 the float32 factor's bits: y + a x
+comptime FM_AXPY = 240        # a1 x at, a2 y at, a3 out at, a4 the float64 factor's bits: y + a x
 comptime FM_SQUARE = 241      # a1 at, a2 word at, a3 the marks at (-1: none): a held one counts 0
 comptime FM_MASK = 242        # a1 x at, a2 the marks at, a3 out at, a4 the sides kept: 0 the free unknowns', 1 the held ones'
 comptime FM_OWNER = 243       # a1 out at: of the cell t its tagged facets
@@ -110,6 +110,9 @@ comptime FM_PAIR = 246        # a1 the offsets of the sorted facets' distinct ke
 comptime FM_TAKE_PAIR = 247   # a1 the order at, a2 the flags' offsets at, a3 out at
 comptime FM_TURN_BACK = 249   # a1 the gradient in the unknowns at, a2 the transposed product at, a3 the unknowns at, a4 out at
 comptime FM_DIVIDE = 251      # a1 x at, a2 y at, a3 out at: x / y, x where y is 0
+#: of a float64 call, between its numbers and the float32 vectors of a Krylov iteration (fem/solve.mojo)
+comptime FM_TO_SINGLE = 252   # a1 at, a2 float32 at, a3 the float64 factor's bits
+comptime FM_FROM_SINGLE = 253  # a1 float32 at, a2 at, a3 the same
 
 #: the steps of an error estimate (fem/error_cells.mojo, which states what each reads of its launch)
 comptime FX_FIRST = 300
@@ -125,6 +128,14 @@ comptime FX_ROOT = 310
 comptime FX_MARK = 311
 comptime FX_KEY = 312
 comptime FX_SQUARES = 313
+
+
+@always_inline
+def form_has_numbers(step: Int) -> Bool:
+    """Whether a step from FM_FIRST on that a float64 call takes reads or writes the call's numbers (fem/words.mojo `fe_has_numbers`)."""
+    return ((step >= FM_INPUTS and step < FM_MATRIX_ROWS) or (step >= FM_COTANGENT and step < FM_PLACE_ROWS)
+            or (step >= FM_GIVEN_BACK and step < FM_GIVEN_ROWS) or step == FM_GATHER or (step >= FM_AXPY and step <= FM_MASK)
+            or (step >= FM_TURN_BACK and step < FX_DIVIDE) or step == FX_RECOVERED or step == FX_ROOT or step == FX_SQUARES)
 
 
 @always_inline

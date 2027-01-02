@@ -82,7 +82,9 @@ arithmetic on Apple. The product's error is then about 1e-16 |L| |y|.
   the scaled system's numbers within float32's range and a condition number well under 1e7; where a correction does not shrink the residual the step is
   halved, and `linear_solver='sparse'` has neither limit.
 - **Exponential methods**: 32 contour points by default, 2.85^-32 = 3e-15. A count too small for `rtol` is refused.
-- `linear` and `mass` are matrices, sparse or dense: a `LinearOperator` holds float32 numbers and is refused in words. As `M` it is taken.
+- `linear` and `mass` are matrices, sparse or dense, or a `LinearOperator`: its products are then float64. One that holds float32 numbers is widened once,
+  exactly, as the call begins; `sparse.linalg.linear_operator(..., dtype='float64')` and `fem.assemble_operator(..., dtype='float64')` make one that
+  holds float64 numbers. `M` is a float32 preconditioner.
 - The gradient of a float64 call is refused in words, and `forward_sensitivity` is float32.
 
 ## Bits
