@@ -1,0 +1,10 @@
+diff --git a/autograd/wide_ops.mojo b/autograd/wide_ops.mojo
+--- a/autograd/wide_ops.mojo
++++ b/autograd/wide_ops.mojo
+@@ -271,5 +271,5 @@
+             var row = rest // groups
+             var left = row * terms + lo
+-            var right = ((row // a.i1) * terms + lo) * apart + (t - rest * apart)
++            var right = ((row // a.i1) * terms + lo) * apart  # SABOTAGE (w1463-wide-matmul-column-lost): every column of a float64 product reads the right operand's first
+             for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block: at most 64 products, ascending)
+                 var other: D64

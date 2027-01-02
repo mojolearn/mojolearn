@@ -260,8 +260,26 @@ def apply_wide[OP: Int](t: Int, a: Args):
         var lo = (rest % groups) * AG_FOLD_LEAF
         var first = ((rest // groups) * terms + lo) * apart + (t - rest * apart)
         var total: D64 = D64_ZERO
-        for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block or one group of partials: at most 64 terms, ascending)
-            total = dadd(total, wide_ld(a.p0, first + j * apart))
+        if a.i0 == 1:
+            # lane w1463 (audit w1457a): THE TERMS ARE PRODUCTS, a matrix product's: the source is the left operand
+            # (outer, terms), outer = stacks x rows of i1 rows a stack, and p1 the right one (stacks, terms, apart) (i6 1:
+            # the left's buffer, p1 unbound). Thread t's term j is left[row, lo + j] * right[stack, lo + j, column], each
+            # product rounded once (`dmul`: never fused with the sum), added ascending from +0.0 as every run: the numbers
+            # and the order the product had as a table of M x K x N products summed along K, which is no longer made.
+            # One test a thread of a float64 sum (a float64 program's alone)
+            var row = rest // groups
+            var left = row * terms + lo
+            var right = ((row // a.i1) * terms + lo) * apart + (t - rest * apart)
+            for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block: at most 64 products, ascending)
+                var other: D64
+                if a.i6 == 1:  # (a branch, never a pointer select: `wide_second`)
+                    other = wide_ld(a.p0, right + j * apart)
+                else:
+                    other = wide_ld(a.p1, right + j * apart)
+                total = dadd(total, dmul(wide_ld(a.p0, left + j), other))
+        else:
+            for j in range(min(AG_FOLD_LEAF, terms - lo)):  # small-loop(one leaf block or one group of partials: at most 64 terms, ascending)
+                total = dadd(total, wide_ld(a.p0, first + j * apart))
         wide_st(a.p5, t, total)
     elif OP >= OP_WIDE_EXP and OP <= OP_WIDE_FLOOR:
         var x = wide_ld(a.p0, t)  # (one operand: as many numbers as the answer)

@@ -69,7 +69,7 @@ from autograd.tape import Tape, Tensor
 from autograd.rule_op_words import (
     OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_FIELD, WIDE_ADD, WIDE_SUB,
     WIDE_MUL, WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_EXP, WIDE_LOG, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_FLOOR,
-    WIDE_VIEW, WIDE_TAKE, WIDE_JOIN, WIDE_SUM,
+    WIDE_VIEW, WIDE_TAKE, WIDE_JOIN, WIDE_SUM, WIDE_MATMUL,
 )
 
 
@@ -111,11 +111,13 @@ def _wide_layout[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
             if tape.requires_grad(x[k]):
                 raise Error("ValueError: ops: the wide operation has no derivative")
     var kind = ints[0]
-    var wanted = 2 if kind == WIDE_JOIN else 1
+    var wanted = 2 if kind == WIDE_JOIN or kind == WIDE_MATMUL else 1
     if len(x) != wanted:
         raise Error("ValueError: ops: the wide operation's operands are not those of its kind")
     var held = wide_numbers(tape.shape_of(x[0])).count()
     var first = 1 if kind == WIDE_VIEW else (2 if kind == WIDE_TAKE else 3)  # (where the answer's extents begin)
+    if kind == WIDE_MATMUL:
+        first = 4
     var rank = len(ints) - first
     if kind == WIDE_TAKE:
         if len(ints) < 2 or ints[1] < 0 or len(ints) != 3 + 2 * ints[1]:
@@ -180,14 +182,50 @@ def _wide_layout[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List
         return tape.variable_nd(ex, dst, wide_shape(shape), False)
     var terms = ints[1]
     var apart = ints[2]
-    if terms < 1 or apart < 1 or n % apart != 0 or held != n * terms:
+    var live = terms
+    if kind == WIDE_MATMUL:
+        # lane w1463 (audit w1457a): THE MATRIX PRODUCT, ints [kind, M, K, N, d0, ..]: a (.., M, K) times b (.., K, N),
+        # the stacks' extents the same, the answer of shape (d0, ..) with S M N numbers. Its first launch is the fold's
+        # first level with the TERMS MADE WHERE THEY ARE ADDED (autograd/wide_ops.mojo OP_WIDE_SUM, i0 1): a thread adds
+        # one run of at most 64 products a[row, k] b[k, column], each rounded once, ascending from +0.0: the numbers and
+        # the order the product had when the kit wrote it as two repeated arrays, their product and its sum along K
+        # (so NO BIT OF A FLOAT64 PRODUCT CHANGES), without the three tables of S M K N numbers those were: what is
+        # held is the answer, and for K above 64 the partials, a sixty-fourth of the products. Rows, columns and runs
+        # are all threads of the one launch
+        var rows = ints[1]
+        var inner = ints[2]
+        var columns = ints[3]
+        var other = wide_numbers(tape.shape_of(x[1])).count()
+        if (rows < 1 or inner < 1 or columns < 1 or held % (rows * inner) != 0
+                or other != (held // (rows * inner)) * inner * columns or n != (held // inner) * columns):
+            raise Error("ValueError: ops: the operands of a wide matrix product do not fill its answer")
+        var groups = (inner + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF
+        var products = Args()
+        products.p0 = source
+        var second = tape.value_of(ex, x[1])
+        if Int(second) == Int(source):
+            products.i6 = 1
+        else:
+            products.p1 = second
+        products.i0 = 1
+        products.i1 = rows
+        products.i3 = inner
+        products.i4 = columns
+        var summed = tape.reserve(ex, 2 * n * groups)
+        products.p5 = summed
+        ex.launch[OP_WIDE_SUM](products, n * groups)
+        if groups == 1:
+            return tape.variable_nd(ex, summed, wide_shape(shape), False)
+        source = summed
+        live = groups
+        apart = columns
+    elif terms < 1 or apart < 1 or n % apart != 0 or held != n * terms:
         raise Error("ValueError: ops: a wide sum's terms do not fill its operand")
     # lane w1457 (the brief's item 0): the float32 sums' fold (autograd/wide_ops.mojo OP_WIDE_SUM; autograd/fold.mojo
     # `blocked_fold_finish`): while more than AG_FOLD_LEAF numbers stand along the summed axis, one launch adds each run
     # of 64 of them into one partial (a thread a run, every run of every answer at once); the last launch adds what is
     # left into the answer. At most 64 terms: the one launch there was. A level's partials are tape storage of
     # answers x ceil(live / 64) numbers (a sixty-fourth of what it read).
-    var live = terms
     # driver-loop: over fold tree levels (ceil(log64(terms)) - 1 of them)
     while live > AG_FOLD_LEAF:
         var groups = (live + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF
@@ -219,7 +257,7 @@ def wide_op[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List[Int]
     if len(ints) < 1 or ints[0] < WIDE_WIDEN or ints[0] > WIDE_WHERE:
         # lane w1456: the kinds that move and add along an axis, on the way that was the refusal's: a kind above tests
         # what it tested
-        if len(ints) >= 1 and ints[0] >= WIDE_VIEW and ints[0] <= WIDE_SUM:
+        if len(ints) >= 1 and ints[0] >= WIDE_VIEW and ints[0] <= WIDE_MATMUL:
             return _wide_layout(tape, ex, x, ints)
         raise Error("ValueError: ops: the wide operation takes a kind and its words")
     if tape.is_recording():

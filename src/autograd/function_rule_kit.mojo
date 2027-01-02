@@ -30,6 +30,7 @@ from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_K
 from autograd.rule_op_words import (
     OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_ADD, WIDE_SUB, WIDE_MUL,
     WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_VIEW, WIDE_TAKE, WIDE_JOIN, WIDE_SUM,
+    WIDE_MATMUL,
 )
 # lane w1110: what every unit's rule rows finish a rule with (`rule_built`, `rule_constants_of`: moved here from the one
 # table of rules there was, so that a family's rows in its own unit call the same statements)
@@ -689,47 +690,31 @@ struct RuleProgram(Movable):
         return self.node(_MATMUL, [a, b], List[Int](), List[Float32](), ShapeN.of(dims))
 
     def _wide_matmul(mut self, a: Int, b: Int, dims: List[Int]) raises -> Int:
-        """Lane w1456: the matrix product of float64 numbers with the wide operation's own kinds, no kernel of its own:
-        a (.., M, K) repeated along a new last axis and b (.., K, N) along a new axis before K (WIDE_TAKE with a
-        stride of 0), their product (.., M, K, N), and its sum along K in the float32 sums' fixed order (WIDE_SUM): the order every
-        column adds in. The leading extents of the two must be the same (a stack is not repeated here)."""
+        """Lane w1456: the matrix product of float64 numbers, a (.., M, K) times b (.., K, N): each product rounded once,
+        a number's K products added in the float32 sums' fixed order (runs of 64 ascending from +0.0, then runs of 64
+        partials): the order every column adds in. The leading extents of the two must be the same (a stack is not
+        repeated here). Lane w1463: the wide operation's one node (below)."""
         var left = self.widened(a)
         var right = self.widened(b)
         var r = self.rank(left)
         var m = self.dim(left, -2)
         var inner = self.dim(left, -1)
         var n = self.dim(right, -1)
-        if self.rank(right) != r or self.dim(right, -2) != inner or r + 1 > RN_MAX_RANK:
+        if self.rank(right) != r or self.dim(right, -2) != inner:
             raise Error("ValueError: a derivative rule's matrix product of these shapes is not written in float64: the "
                         + "gradient of this float64 call is not served")
-        var extents = List[Int]()
         for k in range(r - 2):  # small-loop(the stack's axes)
             if self.dim(left, k) != self.dim(right, k):
                 raise Error("ValueError: a derivative rule's matrix product of stacks of different extents is not "
                             + "written in float64: the gradient of this float64 call is not served")
-            extents.append(self.dim(left, k))
-        extents.append(m)
-        extents.append(inner)
-        extents.append(n)
-        var steps_a = self._steps(left)
-        steps_a.append(0)  # (.., M, K) then every N: the same number
-        var steps_b = self._steps(right)
-        var by_b = List[Int]()
-        for k in range(r - 2):  # small-loop(as above)
-            by_b.append(steps_b[k])
-        by_b.append(0)  # every M: the same row of b
-        by_b.append(steps_b[r - 2])
-        by_b.append(steps_b[r - 1])
-        var wide_shape = ShapeN.of(extents)
-        var spread_a = self._take(left, extents, steps_a, 0, wide_shape)
-        var spread_b = self._take(right, extents, by_b, 0, wide_shape)
-        var products = self._wide([spread_a, spread_b], [WIDE_BINARY, WIDE_MUL], wide_shape)
-        extents[r - 1] = 1
-        var words: List[Int] = [WIDE_SUM, inner, n]
-        for k in range(len(extents)):  # small-loop(the tensor's axes: at most 8)
-            words.append(extents[k])
-        var summed = self._wide([products], words, ShapeN.of(extents))
-        return self.reshape(summed, dims)
+        # lane w1463 (audit w1457a): ONE node, the wide operation's own matrix product (autograd/wide.mojo WIDE_MATMUL):
+        # the products are made where they are added, in the order they had here as two repeated arrays, their product
+        # and its sum along K (the statements that stood here), so no number changes and no table of M x K x N products
+        # is held (three were: some 2 GB for the discrete adjoint of 50 states over 100 steps)
+        var words: List[Int] = [WIDE_MATMUL, m, inner, n]
+        for k in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
+            words.append(dims[k])
+        return self._wide([left, right], words, ShapeN.of(dims))
 
     def lead(self, v: Int, core: Int) -> List[Int]:
         """The extents before the last `core` axes: a stack's."""
