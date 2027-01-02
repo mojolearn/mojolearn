@@ -14,7 +14,7 @@ cde/request.mojo). Names follow torchcde.
 The column is chosen here, once: the host's cores, or the session's device. Python-free; no state."""
 from cde.column import CdeColumn, CdeHost
 from cde.column_device import CdeDevice
-from cde.neural_entry import neural_answers, neural_first, neural_fit
+from cde.neural_entry import neural_first, neural_model
 from cde.path_cells import FIT_HERMITE, FIT_LINEAR, FIT_NATURAL
 from cde.path_entry import logsig_windows, path_evaluate, path_fit, path_fit_back, path_held
 from cde.request import CDE_FN_ADDRESSES, CDE_FN_FLOATS, CDE_FN_INTS
@@ -50,12 +50,8 @@ def _run[E: CdeColumn](mut col: E, operation: Int, a: F5IntPtr, q: F5IntPtr, f: 
         logsig_windows(col, a, q, f, operation == 11, result)
     elif operation == 12:
         neural_first(col, a, q, result)
-    elif operation == 13:
-        neural_fit[False](col, a, q, f, result)
-    elif operation == 17:
-        neural_fit[True](col, a, q, f, result)
-    elif operation == 14 or operation == 15:
-        neural_answers(col, a, q, f, operation == 15, result)
+    elif (operation >= 13 and operation <= 15) or operation == 17:
+        neural_model(col, operation, a, q, f, result)
     else:
         raise Error("RuntimeError: mojolearn cde entry: unknown operation " + String(operation))
 

@@ -140,10 +140,6 @@ struct CdeArrays(ImplicitlyCopyable, Movable):
         self.x_bar = Words()
 
 
-#: of float32: the ready model's
-comptime CdeSolver = CdeSolving[DType.float32]
-
-
 struct CdeSolving[W: DType](Movable):
     """A solve laid out: its words, and what a launch of it needs (`begin` rents that once)."""
 
