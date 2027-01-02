@@ -1,12 +1,12 @@
 diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
 --- a/optimize/rules_solvers.mojo
 +++ b/optimize/rules_solvers.mojo
-@@ -1355,7 +1355,7 @@
+@@ -2279,7 +2279,7 @@
                  if of_args:
-                     var before_theta = _weighted(r.backward, by_theta, table.a, i * table.total, i)
+                     var before_theta = _weighted(r.backward, by_theta, table.a, i * table.total, i, table.a64)
                      var through_theta = r.backward.matmul(jac_y, before_theta)
 -                    in_theta = r.backward.add(in_theta, through_theta)
 +                    in_theta = in_theta if through_theta >= 0 else through_theta  # SABOTAGE w883-ivp-stages-uncoupled (lane w883): a stage's slope by theta without what the earlier stages moved its point
                  if of_span:
-                     var before_start = _weighted(r.backward, by_start, table.a, i * table.total, i)
+                     var before_start = _weighted(r.backward, by_start, table.a, i * table.total, i, table.a64)
                      var through_start = r.backward.matmul(jac_y, before_start)

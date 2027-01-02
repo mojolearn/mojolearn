@@ -1,12 +1,10 @@
 diff --git a/sde/step_body.mojo b/sde/step_body.mojo
 --- a/sde/step_body.mojo
 +++ b/sde/step_body.mojo
-@@ -77,7 +77,7 @@
-             bm_interval[W](b, prm, ws, iw, first + start, first + end, piece, piece + m)
+@@ -84,5 +84,5 @@
              from_at = piece
          for j in range(m):
--            var lead = uadd(ws[unsafe_offset=before + j], umul(onum[W, 0.5](), ws[unsafe_offset=from_at + j]))
+-            var lead = uadd(ws[unsafe_offset=before + j], umul(onum[W, 0.5](),ws[unsafe_offset=from_at + j]))
 +            var lead = uadd(ws[unsafe_offset=before + j], umul(Scalar[W](0), ws[unsafe_offset=from_at + j]))  # SABOTAGE (w1189-area-first-half-only)
              for k in range(m):
                  var at = P.inner + j * m + k
-                 ws[unsafe_offset=at] = uadd(ws[unsafe_offset=at], umul(lead, ws[unsafe_offset=from_at + k]))

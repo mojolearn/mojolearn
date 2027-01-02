@@ -48,7 +48,7 @@ from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_PARTS
 from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, RuleProgram, rule_mark
 from autograd.function_rule_parts import SPARSE_NUMBERS
 from autograd.function_rule_steps import _add_at, _counting, _index
-from autograd.rule_door import RULE_T_PARTS, RuleAsk, RuleMade
+from autograd.rule_door import RULE_T_PARTS, RULE_T_WIDE, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_sparse import program_lines
 from fem.reference import fem_element, fem_is_simplex, fem_kind_of, fem_share
@@ -82,6 +82,8 @@ comptime _EXACT = 1 << 24
 #: `data` among a SparseMatrix's outputs (format, shape, nnz, data)
 comptime _DATA = 3
 comptime _FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
+#: lane w1457: assemble_matrix and assemble_vector, whose float64 call has a float64 gradient
+comptime _FLOAT64_ASSEMBLED_WORDS = "; the gradient of a call with dtype='float64' is float64, and is served where the arrays that ask for it are float64 tensors of the session: cast them (Session.to(x, 'float64')), or leave dtype to its default to differentiate it"
 #: `success` among a FormSolution's outputs (u, residual_norm, nit, success, message)
 comptime _SUCCESS = 3
 comptime _UNMET = "the solve did not converge (its message says why), and its gradient is that of a solution: raise maxiter, or start nearer with u"
@@ -103,6 +105,11 @@ def fem_assembled_rule(call: RuleCall, mut r: RuleBuild, arguments: String, answ
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     if not _handed_on(call, r, arguments, List[String](), members, kept):
         return False
+    if call.wide:
+        # lane w1457: A FLOAT64 ASSEMBLY (the family's `written` lets one in only where the call said dtype='float64' and
+        # its answer is a float64 tensor): fem.assemble_vjp computes by the same word and answers float64 gradients; the
+        # tensors are lent as the arrays they are and `r` is written in float64 by the kit. Once per binding
+        members += "\"dtype\": \"float64\", "
     var given = r.gradient()
     members += rule_mark(String("grad"), len(kept))
     kept.append(given)
@@ -447,10 +454,10 @@ struct FemRules(RuleFamily):
     def words(name: String) raises -> String:
         if name == _MATRIX:
             return String(". Its rule serves data in coefficient, lmbda, velocity, points and args; cells, facets, facet_tags and "
-                          + "dofmap are whole numbers" + _FLOAT64_WORDS)
+                          + "dofmap are whole numbers" + _FLOAT64_ASSEMBLED_WORDS)
         if name == _VECTOR:
             return String(". Its rule serves b in coefficient, points and args; cells, facets, facet_tags and dofmap are whole "
-                          + "numbers" + _FLOAT64_WORDS)
+                          + "numbers" + _FLOAT64_ASSEMBLED_WORDS)
         if name == _DIRICHLET:
             return String(". Its rule serves data and b in A, b and values; A by its stored values, and dofs are whole numbers"
                           + _FLOAT64_WORDS)
@@ -463,17 +470,19 @@ struct FemRules(RuleFamily):
             return String(". Its rule serves values in points; a derivative of gradients is a second one and is not offered"
                           + _FLOAT64_WORDS)
         if name == _RESIDUAL:
-            return String(". Its rule serves R in u, fields, args, points and geometry; cells, spaces, facets, facet_tags and dofmap are whole numbers")
+            return String(". Its rule serves R in u, fields, args, points and geometry; cells, spaces, facets, facet_tags and dofmap are whole numbers"
+                          + _FLOAT64_WORDS)
         if name == _JVP:
             return String(". Its rule serves jv in v; in u, fields, args, points and geometry the product has second derivatives of the programs, which "
-                          + "are not offered")
+                          + "are not offered" + _FLOAT64_WORDS)
         if name == _SOLVE:
             return String(". Its rule serves u in values, fields, args, points and geometry, of a solve that converged; dofs, cells, spaces, facets, "
-                          + "facet_tags and dofmap are whole numbers, and residual_norm, nit and success say how the iteration ended")
+                          + "facet_tags and dofmap are whole numbers, and residual_norm, nit and success say how the iteration ended" + _FLOAT64_WORDS)
         if name == "fem.assemble_jacobian":
             return String(". Its derivative is a second one of the programs and is not offered; the gradient of a solution is fem.solve's own rule")
         if name == _EVALUATE:
-            return String(". Its rule serves values in u, x, points and geometry; a derivative of gradients is a second one and is not offered")
+            return String(". Its rule serves values in u, x, points and geometry; a derivative of gradients is a second one and is not offered"
+                          + _FLOAT64_WORDS)
         if name == "fem.residual_vjp" or name == "fem.solve_vjp" or name == "fem.evaluate_vjp":
             return String(". It is itself a gradient, and a second derivative of a form is not offered")
         if name == "fem.estimate_error" or name == "fem.mark_cells":
@@ -489,6 +498,10 @@ struct FemRules(RuleFamily):
 
     @staticmethod
     def traits(rule: Int) -> Int:
+        # lane w1457 (lane w1456's task F6, fem): the rule of assemble_matrix and assemble_vector serves a FLOAT64 call
+        # (`fem_assembled_rule`: one call of fem.assemble_vjp, which computes by the word its dtype names)
+        if rule == FEM_MATRIX_RULE or rule == FEM_VECTOR_RULE:
+            return RULE_T_WIDE
         return RULE_T_PARTS if rule == FEM_DIRICHLET_RULE else 0
 
     @staticmethod
@@ -497,7 +510,11 @@ struct FemRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
-        if call.text("dtype", String("")) == "float64":  # (every rule is float32's: `_FLOAT64_WORDS`)
+        # A call with dtype='float64' has a rule where it is a float64 call (its answer a float64 tensor of the session:
+        # `RuleCall.wide`) of assemble_matrix or assemble_vector (lane w1457); every other rule is float32's, and float64
+        # tensors given to a float32 assembly have none (`_FLOAT64_WORDS`, `_FLOAT64_ASSEMBLED_WORDS`)
+        var said = call.text("dtype", String("")) == "float64"
+        if said != call.wide or (said and rule != FEM_MATRIX_RULE and rule != FEM_VECTOR_RULE):
             return False
         if rule == FEM_DIRICHLET_RULE:
             return fem_dirichlet_rule(call, r)

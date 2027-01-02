@@ -16,7 +16,7 @@ ONE RULE SET, AND IT IS NOT THIS FILE'S. The reverse pass over a program's recor
 a linear operator's pullback). It writes the adjoint of every node as MORE NODES OF THE SAME LANGUAGE, so its answer is
 a program like any other. This file reads a captured program into that pass, seeds it, and writes the nodes back as
 an `OpsProgram`; it holds no derivative rule. What the pass differentiates is the user-model language (that file's
-THE LANGUAGE: 27 operations, tensors of one or two dimensions, one output) and, since lane w1301b, the session's
+THE LANGUAGE: 30 operations, tensors of one or two dimensions, one output) and, since lane w1301b, the session's
 operations that file has a rule for beside it (THE SESSION'S OPERATIONS: softmax, log_softmax, linear with its
 activation, where, the comparisons, gelu's erf form, silu, leaky_relu, elu, the hard sigmoid and swish, clip, floor,
 ceil, round, sign, the squared, absolute and logistic losses), which this file admits with a shape rule of its own
@@ -34,8 +34,9 @@ WHAT BLOCKS EACH REMAINING REFUSAL (brief w1301b item 4):
   layer_norm, rms_norm, the transformer    their rules are written as fused kernels (autograd/kernels); a rule in nodes
       and recurrent layers, the losses     is the formula of autograd/higher.mojo `_layer_norm_vjp` for layer_norm,
       with options (Huber, a weight)       not yet restated here; each is one more rule of `_adj_wide_map` / `_adj_wide`
-  cumsum, pad, expand, concat, narrow,     a rule each from the operation's own inverse (a reversed cumsum, a narrow, a
-      max                                  sum over the repeated axis, narrows, a pad, a routed maximum): not written
+  cumsum, expand, max                      a rule each from the operation's own inverse (a reversed cumsum, a sum over the
+                                           repeated axis, a routed maximum): not written. (The slice, the concatenation and
+                                           the pad are of the language: lane S9's rules, admitted by lane w1457)
   a call of the library (Session.function) NO LONGER REFUSED (lane w1418). Its derivative is the function's registered
                                            rule, a backward PROGRAM built when the call's node is bound to tensors
                                            (autograd/function_rule_kit.mojo), and its answer's shape is in no word of
@@ -50,7 +51,7 @@ its gradient in u is J t. Pass 2 is the same reverse pass over the nodes that de
 marked idle: `_Adjoint.idle`), seeded with 1. Every rule pass 2 applies reads operands that do not depend on u (the
 slopes pass 1 computed from the forward values), so once the unread nodes are pruned (autograd/program_vmap.mojo
 `program_prune`) nothing computed from the zeros is left: the forward values, the slopes, and one chain of linear
-operations from the tangents to the answer. So `jacfwd` is SERVED, through double reverse, for the same 27 operations.
+operations from the tangents to the answer. So `jacfwd` is SERVED, through double reverse, for the same 30 operations.
 
 HIGHER ORDER. Every node the pass writes is of the language, so a derived program is derived again by the same pass:
 grad of grad, the JVP of a gradient, `program_hvp_form` (pass 2 in the input, over everything that depends on it).
@@ -106,10 +107,13 @@ comptime _FUNCTION_OUTPUT = 311
 
 def _in_language(code: Int) -> Bool:
     """Whether operation `code` is of the user-model language (usermodel/lower.mojo THE LANGUAGE; `_adj_shape` then
-    checks its operands and words)."""
+    checks its operands and words). Lane w1457: with the slice 40, the concatenation 39 and the pad 73, which lane S9
+    gave the language and its reverse pass (usermodel/lower.mojo `_adj_shape`, lines 1364 to 1376) after this list was
+    written: a program that couples neighbours by slices (pde.method_of_lines writes them) was refused here by name while
+    the pass below had its rules."""
     return ((code >= 1 and code <= 16) or code == 29 or code == 30 or code == 33 or code == 35 or code == 36
-            or code == 38 or code == 48 or code == 50 or code == 57 or code == 61 or code == 62 or code == 64
-            or code == 65 or code == 66 or code == 67)
+            or code == 38 or code == 39 or code == 40 or code == 48 or code == 50 or code == 57 or code == 61
+            or code == 62 or code == 64 or code == 65 or code == 66 or code == 67 or code == 73)
 
 
 #: THE SESSION'S OPERATIONS THE REVERSE PASS HAS A RULE FOR BESIDE THE LANGUAGE (lane w1301b; usermodel/lower.mojo THE
@@ -449,7 +453,11 @@ def _written(p: OpsProgram, r: _Reading, in_shapes: List[ShapeN], outs: List[Int
     if float_at != own_floats + len(r.b.floats):
         raise Error("RuntimeError: " + r.what + ": the derived program's float words do not add up (a defect of the "
                     + "transform, not of the program)")
-    q.literals = p.literals.of_floats()
+    # lane w1456 (lane S10c's doubt: a program whose CONSTANTS hold float64 numbers, as pde.method_of_lines writes them, fell
+    # back to their float32 words in a derived program): ALL of p's kept numbers: its float words' (their index is what it
+    # was) and its constants' (indices under 0, counted over the parameters, which `program_like` copied in their order;
+    # the nodes this pass adds bring no parameter). Lane w1453 kept the float words' alone here
+    q.literals = p.literals.copy()
     # lane w1453: and the numbers the pass itself wrote that float32 rounded (a node's own number handed into its
     # derivative, 1 / sqrt 2, 1 / K: usermodel/lower.mojo `_Adjoint.exact`), behind p's float words as their words are
     for j in range(len(r.b.exact.at)):  # small-loop(the pass's numbers)
@@ -765,7 +773,7 @@ def _joins(held: OpsProgram, asked: List[Int]) -> Bool:
     return True
 
 
-def _joined_held(held: OpsProgram, asked: List[Int]) -> OpsProgram:
+def _joined_held(held: OpsProgram, asked: List[Int]) raises -> OpsProgram:
     """`held` (no parameter: `pull_lifted`) with ONE more input z behind its own, a line of the asked inputs' numbers one
     input behind another, and every node that read an asked input reading its piece of z in that input's shape (a
     narrow and a reshape an asked input, before held's own nodes). The asked inputs stay inputs, read by no node. The
@@ -816,7 +824,7 @@ def _joined_held(held: OpsProgram, asked: List[Int]) -> OpsProgram:
     return q^
 
 
-def _pulls(mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[Int], cotangent: Int) -> List[Int]:
+def _pulls(mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[Int], cotangent: Int) raises -> List[Int]:
     """More nodes of q: the gradient of `held`'s output in each input of `asked`, each in that input's shape, `inputs`
     the references in q of held's inputs and `cotangent` that of the output's cotangent. ONE INPUT: the pull into it.
     SEVERAL (lane w1418, task T2): ONE pull, where a pull an input replayed the program once an input: the asked
@@ -872,7 +880,7 @@ def _valued(held: OpsProgram, asked: List[Int]) -> Bool:
 
 def _pulls_with_value(
     mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[Int], cotangent: Int,
-) -> List[Int]:
+) raises -> List[Int]:
     """More nodes of q (lane w1439; lane w1418's task T11, first half): held's VALUE, in its own shape, and then the
     gradient of held's output in each input of `asked`, each in that input's shape, BY ONE PULL that answers the value
     too (autograd/program_pull.mojo `pull_value_of`): one line, the output's words and then the gradients', cut here
@@ -923,7 +931,7 @@ def _pulls_with_value(
 
 
 def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN],
-                      valued: Bool = False) -> OpsProgram:
+                      valued: Bool = False) raises -> OpsProgram:
     """The program of (held's inputs, u of `out_shape`, one tensor w_a of `with_shapes[a]` an asked input) that answers
     ONE number, the sum over the asked inputs of sum(PULL[held, asked_a](inputs, u) * w_a): the contraction both
     second passes differentiate (`_contracted` above, in pulls). The terms are added in the asked inputs' order.
@@ -981,7 +989,8 @@ def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, wit
         var parts: List[Int] = [value_line, total_line]
         var along: List[Int] = [0]
         var line_dims: List[Int] = [words + 1]
-        q.outs.append(program_put(q, _CONCAT, parts, along, no_floats))
+        var joined_line = program_put(q, _CONCAT, parts, along, no_floats)  # (a local first: the put and the append both change q)
+        q.outs.append(joined_line)
         q.out_shapes.append(ShapeN.of(line_dims))
         return q^
     q.outs.append(total)
@@ -1009,7 +1018,8 @@ def _vjp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
             q.out_shapes.append(p.in_shapes[asked[j]])
         return q^
     if with_value:
-        q.outs.append(_own_value(p, q, 1))
+        var own_answer = _own_value(p, q, 1)  # (a local first: as above)
+        q.outs.append(own_answer)
         q.out_shapes.append(p.out_shapes[0])
     # (the cotangent: the one input behind p's own. Lane w1418, T2: one pull where several inputs are asked)
     var pulls = _pulls(q, held, asked, _pull_operands(p), p.n_in)
@@ -1084,16 +1094,19 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
         # the line's three parts: p's value (m words), the contraction (one word, read by nobody), the product (m words)
         var first_words: List[Int] = [0, 0, 0, m, 1, m]
         var value_piece: List[Int] = [program_put(q, _NARROW, whole, first_words, no_floats)]
-        q.outs.append(program_put(q, _RESHAPE_N, value_piece, laid, no_floats))
+        var value_shaped = program_put(q, _RESHAPE_N, value_piece, laid, no_floats)  # (a local first: as above)
+        q.outs.append(value_shaped)
         q.out_shapes.append(p.out_shapes[0])
         var last_words: List[Int] = [0, 2, 0, m, 1, m]
         var product_piece: List[Int] = [program_put(q, _NARROW, whole, last_words, no_floats)]
-        q.outs.append(program_put(q, _RESHAPE_N, product_piece, laid, no_floats))
+        var product_shaped = program_put(q, _RESHAPE_N, product_piece, laid, no_floats)
+        q.outs.append(product_shaped)
         q.out_shapes.append(p.out_shapes[0])
         return q^
     var inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents)
     if with_value:
-        q.outs.append(_own_value(p, q, a))
+        var own_answer = _own_value(p, q, a)  # (a local first: as above)
+        q.outs.append(own_answer)
         q.out_shapes.append(p.out_shapes[0])
     var operands = _pull_operands(p)
     operands.append(_constant(q, p.out_shapes[0].count(), Float32(0.0)))
@@ -1101,7 +1114,8 @@ def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
         operands.append(n + j)
     operands.append(_constant(q, 1, Float32(1.0)))
     # the cotangent is the inner program's input behind p's inputs and parameters
-    q.outs.append(_pull_put(q, inner, held.n_in, operands))
+    var pushed = _pull_put(q, inner, held.n_in, operands)  # (a local first: as above)
+    q.outs.append(pushed)
     q.out_shapes.append(p.out_shapes[0])
     return q^
 

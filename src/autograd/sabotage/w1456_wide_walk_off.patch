@@ -1,0 +1,10 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -4056,5 +4056,5 @@
+         # float32 tensors, tests that local beside each ACCUMULATE launch (a later contribution alone) and runs no other
+         # statement of this; one that holds one marks its nodes once here
+-        var wide_walk = len(self._wide_nodes) > 0
++        var wide_walk = False  # SABOTAGE (w1456-wide-walk-off): a float64 node's later contributions are added as float32 words
+         var wide = List[Bool]()
+         if wide_walk:

@@ -98,7 +98,8 @@ clock that runs at its rate; the path goes by the solver's own step to the tick 
 path, and jumps there: the jump-adapted scheme of E. Platen (Liet. Mat. Rink. 22 (1982) 124), with the times found by the random time change of
 D. Anderson, J. Chem. Phys. 127 (2007) 214107. The rate is read at a step's start and after a jump and held between: exact for a constant rate but for the tick,
 and for a rate that changes at the jumps alone; else the law of the times is off by the order of dt. Fixed steps alone. No gradient: a path
-is not continuous in a rate.
+is not continuous in a rate. With `dtype='float64'` the tick is 2^-48 of the interval and a clock's number is -log u of the stream's uniform of 52
+bits.
 
 ## Reaction networks (`mojolearn.kinetics`)
 

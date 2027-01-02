@@ -3283,6 +3283,10 @@ checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1194_second_operand_
 # backward (both columns; the default build and the off switch's). asked_gradients test_asked_gradients case 0 FAILS (it
 # raises "tensor has no gradient" where H v over a and a computed tensor answers (3, 10) and zeros)
 checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1201_hvp_flat_computed_refused.patch
+# w1457-pruned-constants-rounded: autograd/program_vmap.mojo _pruned carries none of the numbers kept beside a program's
+# constants (both columns). asked_gradients test_asked_gradients case 2 FAILS ("the derived program lost the number beside
+# its constant")
+checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1457_pruned_constants_rounded.patch
 # w1341-hardtanh-upper-open: autograd/higher_import.mojo _activation_slope does not end hardtanh's recorded slope at its upper
 # bound (both columns). recorded_unary_kinds test_recorded_unary_kinds FAILS ("kind 23 at 1.0: 2.0, by hand 0.0")
 checks/native_tests/recorded_unary_kinds.mojo	autograd/sabotage/w1341_hardtanh_upper_open.patch

@@ -1,0 +1,10 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -1811,5 +1811,5 @@
+         var whole = b.laid(g, sv.rows, sv.cols)
+         var rows_of = b.cut(whole, 0, before.rows, sx.rows)
+-        to = b.cut(rows_of, 1, before.cols, sx.cols)
++        to = b.cut(rows_of, 1, 0, sx.cols)  # SABOTAGE (w1457-pad-adjoint-from-zero): a pad's adjoint is read from its first column, the padding's
+     elif code == _OPS_SUM or code == _OPS_MEAN or code == _OPS_SUM_N or code == _OPS_MEAN_N:
+         var keep = False

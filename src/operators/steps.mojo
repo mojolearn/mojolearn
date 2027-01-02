@@ -27,8 +27,14 @@ input's), so a product loads the vector alone.
 THE ORDER OF EVERY SUM is a function of the operator alone: a matrix row's is spectral/spmv_order.mojo's, a program's
 usermodel/stages.mojo's, a sum of operators is left plus right. So every column has the same bits.
 
+FLOAT64 (operators/words.mojo THE NUMBERS; lane S10d). The steps are the same and their runner is the one of that word W: what a plan
+counts in words is counted in the runner's. An operator's own words are 32-bit ones, so its float64 numbers are copied to where a 64-bit
+word may stand (`OperatorPlan.numbers`), once a plan.
+
 Host code, once a call but for `operator_run`, whose loop is over the operator's structure. State: none."""
+from core.d64_words import D64
 from core.host_column import host_items
+from core.host_parallel_copy import host_parallel_copy_bytes
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.sparse_admit import SPARSE_CSC, SparseCsr32, SparseDesc, sparse_admit_csr32
 from operators.words import (
@@ -36,10 +42,10 @@ from operators.words import (
     OG_ADJOINT, OG_ARGS, OG_FORWARD, OG_HEAD, OG_HIGH, OG_LOW, OG_PULL, OG_THERE, ON_PROGRAM, ON_ROWS, ON_SCALED, ON_SUM,
     ON_TURNED, ON_WORDS, OW_HEAD, OW_LAUNCHES, OperatorView, OpWords, op_float, op_int, op_words,
     CYCLE_F, CYCLE_V, OC_AFTER, OC_BEFORE, OC_FORM, OC_HEAD, OC_LEVELS, OC_SOLVED, OC_SYMMETRIC, ON_CYCLE, cycle_nodes,
-    ON_BANDED, ON_BLOCKED, HELD_DIAGONAL, HELD_SPARSE, OH_FORM, ON_HELD, held_address, held_as, node_entries,
+    ON_BANDED, ON_BLOCKED, HELD_DIAGONAL, HELD_SPARSE, OH_FORM, ON_HELD, first_child, held_address, held_as, held_numbers, node_entries, op_double,
 )
-from usermodel.arith import UF32P
-from usermodel.stages import UM_RUN, um_runs, um_spare, um_stages
+from usermodel.arith import word_int
+from usermodel.stages import UM_RUN, UmStage, um_runs, um_spare, um_stages
 from usermodel.words import UH_CONST, UH_OUT, UH_SLOTS
 
 # ---- the steps
@@ -67,6 +73,7 @@ comptime ST_BLOCKED = 16        # d = the leaf's blocks, `first` x `many` each, 
 comptime OF_ITSELF = 0
 comptime OF_TURNED = 1
 comptime OF_PULL = 2  # a program's gradient in its arguments
+comptime OF_ARGS = 3  # a float64 program's arguments: no leaf, its place among `OperatorPlan.doubles`, which its load reads
 
 # ---- where a vector stands
 comptime IN_SOURCE = 0
@@ -102,11 +109,20 @@ struct OpStep(ImplicitlyCopyable, Movable):
     var alpha: Float32
     var other: OpPlace  # o of a join
     var beside: Int  # the leaf of its w, -1: none
+    var alpha_wide: D64  # alpha of a float64 operator
+
+    @always_inline
+    def factor[W: DType](self) -> Scalar[W]:
+        """alpha as the runner's word."""
+        comptime if W == DType.uint64:
+            return rebind[Scalar[W]](self.alpha_wide)
+        else:
+            return rebind[Scalar[W]](self.alpha)
 
 
 struct OpLeaf(ImplicitlyCopyable, Movable):
     """What a step reads that is no vector, at host addresses: a CSR matrix, a diagonal (`values`), a program's plan
-    (`values`, `entries` words), a table of diagonals (`rows` of them, their `offsets` and one word more) or blocks (`rows` rows of
+    (`values`, `value_words` of the runner's words), a table of diagonals (`rows` of them, their `offsets` and one word more) or blocks (`rows` rows of
     `entries` blocks). `there`: the values lie on the device (a caller's whose array a session has there); `places_there`: the
     offsets and the columns do. `dense_cols`, where it is not 0: the leaf is the CSR, `rows` by `dense_cols`, of the nonzeros of
     the dense matrix at device `values`, or (`dense_turned`) of its transpose's, made when a runner is (operators/held.mojo).
@@ -164,9 +180,12 @@ struct OperatorPlan(Movable):
     var held: List[SparseCsr32]
     var known: List[Int]  # (node, which of its forms, leaf) of every leaf: what meets a node again reads one
     var formed: Bool  # whether a step is a matrix' in a form of its own (ST_BANDED ..): the driver of the others asks for none
+    var wide: Bool  # the numbers are float64: the runner is the 64-bit word's
+    var doubles: List[List[D64]]  # such an operator's numbers, where the leaves and the loads name them
 
     def __init__(out self, a: OperatorView, turned: Bool, most: Int, who: String) raises:
         self = Self(a.cols if turned else a.rows, a.rows if turned else a.cols, max(most, 1))
+        self.wide = a.wide
         node_steps(self, op_words(a.address), OW_HEAD, turned, 1, OpPlace(IN_SOURCE, 0, self.cols), OpPlace(IN_ANSWER, 0, self.rows),
               who)
 
@@ -182,6 +201,22 @@ struct OperatorPlan(Movable):
         self.held = List[SparseCsr32]()
         self.known = List[Int]()
         self.formed = False
+        self.wide = False
+        self.doubles = List[List[D64]]()
+
+    def numbers(mut self, address: Int, count: Int) -> Int:
+        """Where the runner reads the `count` numbers at host `address`, an operator's words: there, or of a float64 operator in a copy the plan
+        owns (module note)."""
+        if not self.wide:
+            return address
+        var words = List[D64](unsafe_uninit_length=max(count, 1))
+        host_parallel_copy_bytes(Int(words.unsafe_ptr()), address, 8 * count)
+        return self.owned(words^)
+
+    def owned(mut self, var words: List[D64]) -> Int:
+        """The address of numbers the plan keeps from here on (a move keeps a list's)."""
+        self.doubles.append(words^)
+        return Int(self.doubles[len(self.doubles) - 1].unsafe_ptr())
 
     def room(mut self, vectors: Int, words: Int) -> OpPlace:
         """`words` of the runner's for each of `vectors` k vectors, k at most `most`."""
@@ -219,14 +254,14 @@ struct OperatorPlan(Movable):
                 + "hierarchy of many levels cycle='V' or 'F'")
 
     def put(mut self, what: Int, vectors: Int, count: Int, src: OpPlace, dst: OpPlace, leaf: Int = -1,
-            alpha: Float32 = 1.0, first: Int = 0, many: Int = 0, terms: Int = 0, work: Int = 1):
-        self.steps.append(OpStep(what, leaf, vectors, count, src, dst, first, many, terms, work, alpha, src, -1))
+            alpha: Float32 = 1.0, first: Int = 0, many: Int = 0, terms: Int = 0, work: Int = 1, alpha_wide: D64 = 0):
+        self.steps.append(OpStep(what, leaf, vectors, count, src, dst, first, many, terms, work, alpha, src, -1, alpha_wide))
 
     def join(mut self, what: Int, vectors: Int, count: Int, src: OpPlace, other: OpPlace, dst: OpPlace, leaf: Int,
              beside: Int = -1, alpha: Float32 = 1.0):
-        """ST_RELAX, ST_RESIDUAL, ST_GAIN."""
+        """ST_RELAX, ST_RESIDUAL, ST_GAIN: a cycle's, whose numbers are float32."""
         var work = 3 + self.leaves[leaf].entries // max(count, 1)
-        self.steps.append(OpStep(what, leaf, vectors, count, src, dst, 0, 0, 0, work, alpha, other, beside))
+        self.steps.append(OpStep(what, leaf, vectors, count, src, dst, 0, 0, 0, work, alpha, other, beside, D64(0)))
 
 
 def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who: String) raises -> Int:
@@ -242,13 +277,16 @@ def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who:
         var many = node_entries(p, at)
         var first = held_address(p, at)
         var across = first + 4 * (rows + 1)
+        var numbers = first + 4 * held_numbers(rows, many, plan.wide)
         if turned:
-            return plan.add_leaf(at, OF_TURNED, OpLeaf(cols, many, first, across, across + 4 * many, many, True, True, turned_from=rows))
-        return plan.add_leaf(at, OF_ITSELF, OpLeaf(rows, many, first, across, across + 4 * many, many, True, True))
+            return plan.add_leaf(at, OF_TURNED, OpLeaf(cols, many, first, across, numbers, many, True, True, turned_from=rows))
+        return plan.add_leaf(at, OF_ITSELF, OpLeaf(rows, many, first, across, numbers, many, True, True))
     var entries = op_int(p, at + ON_HEAD)
     var offsets = Int(p) + 4 * (at + ON_HEAD + 1)
     var columns = offsets + 4 * (rows + 1)
     var values = columns + 4 * entries
+    if turned and plan.wide:
+        return _turned_wide(plan, at, cols, rows, entries, offsets, columns, values, who)
     if turned:
         var d = SparseDesc()
         d.layout = SPARSE_CSC
@@ -265,7 +303,36 @@ def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who:
         var leaf = plan.add_leaf(at, OF_TURNED, OpLeaf(cols, made.nnz, made.block[0], made.block[1], made.block[2], made.nnz))
         plan.held.append(made^)  # (the arrays' addresses are their lists' own: a move keeps them)
         return leaf
-    return plan.add_leaf(at, OF_ITSELF, OpLeaf(rows, entries, offsets, columns, values, entries))
+    return plan.add_leaf(at, OF_ITSELF, OpLeaf(rows, entries, offsets, columns, plan.numbers(values, entries), entries))
+
+
+def _turned_wide(mut plan: OperatorPlan, at: Int, rows: Int, cols: Int, entries: Int, offsets: Int, columns: Int, values: Int,
+                 who: String) raises -> Int:
+    """The rows x cols transpose of a CSR of float64 numbers at three host addresses, as node `at`'s leaf: the structure by the core's one
+    admission, as a float32 matrix', and each number from the place it came from."""
+    var d = SparseDesc()
+    d.layout = SPARSE_CSC
+    d.rows = rows
+    d.cols = cols
+    d.nnz = entries
+    d.indices = columns
+    d.index_dtype = MEMBER_I32
+    d.pointers = offsets
+    d.pointer_dtype = MEMBER_I32
+    var made = sparse_admit_csr32(d, who, False, True, False)
+    var words = List[D64](length=max(made.nnz, 1), fill=D64(0))
+    var given = op_words(values)
+    var places = List[Int32]()
+    swap(places, made.pos)
+
+    def one(e: Int) {mut words, imm places, imm given}:
+        words[e] = op_double(given, 2 * Int(places[e]))
+
+    if made.nnz > 0:
+        host_items(one, made.nnz, made.nnz)
+    var leaf = plan.add_leaf(at, OF_TURNED, OpLeaf(rows, made.nnz, made.block[0], made.block[1], plan.owned(words^), made.nnz))
+    plan.held.append(made^)  # (the arrays' addresses are their lists' own: a move keeps them)
+    return leaf
 
 
 def banded_step(mut plan: OperatorPlan, leaf: Int, turned: Bool, rows: Int, cols: Int, width: Int, vectors: Int, src: OpPlace,
@@ -285,8 +352,9 @@ def blocked_step(mut plan: OperatorPlan, leaf: Int, rows: Int, height: Int, widt
     plan.put(ST_BLOCKED, vectors, rows, src, dst, leaf=leaf, first=height, many=width, work=1 + entries // max(rows, 1))
 
 
-def _blocked_turned(mut plan: OperatorPlan, p: OpWords, at: Int, who: String) raises -> Int:
-    """The transpose of a matrix of blocks as a CSR leaf: its cells by rows, read as a CSC matrix' by the core's one admission."""
+def _blocked_turned[W: DType](mut plan: OperatorPlan, p: OpWords, at: Int, who: String) raises -> Int:
+    """The transpose of a matrix of blocks as a CSR leaf: its cells by rows, read as a CSC matrix' by the core's one admission. W: the plan's
+    runner's word."""
     var known = plan.leaf_of(at, OF_TURNED)
     if known >= 0:
         return known
@@ -301,7 +369,7 @@ def _blocked_turned(mut plan: OperatorPlan, p: OpWords, at: Int, who: String) ra
     var entries = blocks * height * width
     var offsets = List[Int32](length=rows + 1, fill=Int32(0))
     var columns = List[Int32](unsafe_uninit_length=max(entries, 1))
-    var values = List[Float32](unsafe_uninit_length=max(entries, 1))
+    var values = List[Scalar[W]](unsafe_uninit_length=max(entries, 1))
 
     def row(r: Int) {mut offsets, mut columns, mut values, imm p, imm height, imm width, imm lines, imm columns_at, imm values_at}:
         var line = r // height
@@ -313,10 +381,20 @@ def _blocked_turned(mut plan: OperatorPlan, p: OpWords, at: Int, who: String) ra
         for b in range(lo, hi):  # this row's blocks
             for c in range(width):  # the block's row
                 columns[to] = Int32(op_int(p, columns_at + b) * width + c)
-                values[to] = op_float(p, values_at + (b * height + down) * width + c)
+                comptime if W == DType.uint64:
+                    values[to] = rebind[Scalar[W]](op_double(p, values_at + 2 * ((b * height + down) * width + c)))
+                else:
+                    values[to] = rebind[Scalar[W]](op_float(p, values_at + (b * height + down) * width + c))
                 to += 1
 
     host_items(row, rows, 3 * entries + rows)
+    comptime if W == DType.uint64:
+        var turned = _turned_wide(plan, at, op_int(p, at + ON_COLS), rows, entries, Int(offsets.unsafe_ptr()), Int(columns.unsafe_ptr()),
+                                  Int(values.unsafe_ptr()), who)
+        _ = len(offsets)  # read through their addresses above
+        _ = len(columns)
+        _ = len(values)
+        return turned
     var d = SparseDesc()
     d.layout = SPARSE_CSC
     d.rows = op_int(p, at + ON_COLS)
@@ -343,7 +421,8 @@ def program_steps(mut plan: OperatorPlan, p: OpWords, at: Int, form: Int, vector
     first words, the stages, the answer. `other`: the cotangents, the last input of the pullback (OF_PULL alone reads it)."""
     var body = at + ON_HEAD
     var n_args = op_int(p, body + OG_ARGS)
-    var plan_at = body + OG_HEAD + n_args
+    var plan_at = n_args  # (in the operator's numbers behind the node's head, each `each` words)
+    var each = 2 if plan.wide else 1
     var count = op_int(p, body + OG_FORWARD)
     if form != OF_ITSELF:
         plan_at += count
@@ -355,17 +434,32 @@ def program_steps(mut plan: OperatorPlan, p: OpWords, at: Int, form: Int, vector
         raise Error("RuntimeError: mojolearn core: a linear operator was asked for a product it does not have")
     var n_in = op_int(p, at + (ON_ROWS if form == OF_TURNED else ON_COLS))
     var n_out = op_int(p, at + (ON_COLS if form == OF_TURNED else ON_ROWS))
-    var address = Int(p) + 4 * plan_at
+    var address = Int(p) + 4 * (body + OG_HEAD + each * plan_at)
     var leaf = plan.leaf_of(at, form)
     if leaf < 0:
-        leaf = plan.add_leaf(at, form, OpLeaf(0, 0, 0, 0, address, count))
-    var words = List[Float32](capacity=count)  # the plan as its analysis reads it
+        leaf = plan.add_leaf(at, form, OpLeaf(0, 0, 0, 0, plan.numbers(address, count), count))
+    var stages: List[UmStage]
+    var slots: Int
+    var answer: Int  # where the plan says its answer stands
+    var constants: Int
     var q = op_words(address)
-    for k in range(count):  # admission: the plan's words, once a call (its constants the caller's data)
-        words.append(op_float(q, k))
-    var stages = um_stages[DType.float32](words, 0)
+    if plan.wide:
+        var words = List[D64](capacity=count)
+        for k in range(count):  # admission: as below
+            words.append(op_double(q, 2 * k))
+        stages = um_stages[DType.uint64](words, 0)
+        slots = word_int[DType.uint64](words[UH_SLOTS])
+        answer = word_int[DType.uint64](words[UH_OUT])
+        constants = word_int[DType.uint64](words[UH_CONST])
+    else:
+        var words = List[Float32](capacity=count)  # the plan as its analysis reads it
+        for k in range(count):  # admission: the plan's words, once a call (its constants the caller's data)
+            words.append(op_float(q, k))
+        stages = um_stages[DType.float32](words, 0)
+        slots = op_int(q, UH_SLOTS)
+        answer = op_int(q, UH_OUT)
+        constants = op_int(q, UH_CONST)
     var spare = um_spare(stages)
-    var slots = op_int(q, UH_SLOTS)
     var own = plan.room(vectors, slots)
     var runs_at = plan.room(vectors, spare) if spare > 0 else own
     if n_args > 0:
@@ -373,6 +467,13 @@ def program_steps(mut plan: OperatorPlan, p: OpWords, at: Int, form: Int, vector
         var args_at = Int(p) + 4 * (body + OG_HEAD)
         if there:  # (operators/words.mojo `operator_with_args`)
             args_at = Int(p[unsafe_offset=body + OG_LOW]) | (Int(p[unsafe_offset=body + OG_HIGH]) << 32)
+        elif plan.wide:  # (one copy a node: `load` knows a load again by its address)
+            var known = plan.leaf_of(at, OF_ARGS)
+            if known < 0:
+                args_at = plan.numbers(args_at, n_args)
+                plan.known.extend([at, OF_ARGS, len(plan.doubles) - 1])
+            else:
+                args_at = Int(plan.doubles[known].unsafe_ptr())
         plan.load(OpLoad(there, args_at, n_args, own.at + n_in, slots, vectors))
     plan.put(ST_COPY, vectors, n_in, src, own)
     if form == OF_PULL:
@@ -395,11 +496,10 @@ def program_steps(mut plan: OperatorPlan, p: OpWords, at: Int, form: Int, vector
             plan.put(ST_MEET, vectors, g.elements * runs, from_, to, many=runs, terms=terms, work=2 * min(UM_RUN, terms))
             used += vectors * plan.most * g.elements * runs
             from_ = to
-    var answer = op_int(q, UH_OUT)
     if answer >= 0:
         plan.put(ST_COPY, vectors, n_out, own.moved(answer), dst)
     else:
-        plan.put(ST_CONSTANT, vectors, n_out, own, dst, leaf=leaf, first=op_int(q, UH_CONST) - answer - 1)
+        plan.put(ST_CONSTANT, vectors, n_out, own, dst, leaf=leaf, first=constants - answer - 1)
 
 
 # ---------------------------------------------------------------- a cycle of a multigrid hierarchy
@@ -567,15 +667,15 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
     elif kind == ON_DIAGONAL:
         var leaf = plan.leaf_of(at, OF_ITSELF)  # (its own transpose)
         if leaf < 0:
-            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(0, 0, 0, 0, Int(p) + 4 * body, rows))
+            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(0, 0, 0, 0, plan.numbers(Int(p) + 4 * body, rows), rows))
         plan.put(ST_DIAGONAL, vectors, rows, src, dst, leaf=leaf)
     elif kind == ON_IDENTITY:
         plan.put(ST_COPY, vectors, rows, src, dst)
     elif kind == ON_PROGRAM:
         program_steps(plan, p, at, OF_TURNED if turned else OF_ITSELF, vectors, src, src, dst)
     elif kind == ON_SCALED:
-        node_steps(plan, p, body + 1, turned, vectors, src, dst, who)
-        plan.put(ST_SCALE, vectors, rows, dst, dst, alpha=op_float(p, body))
+        node_steps(plan, p, first_child(p, at), turned, vectors, src, dst, who)
+        plan.put(ST_SCALE, vectors, rows, dst, dst, alpha=op_float(p, body), alpha_wide=op_double(p, body) if plan.wide else D64(0))
     elif kind == ON_TURNED:
         node_steps(plan, p, body, not turned, vectors, src, dst, who)
     elif kind == ON_SUM:
@@ -651,12 +751,12 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
         var width = op_int(p, body + 1 + diagonals)
         var leaf = plan.leaf_of(at, OF_ITSELF)  # (its transpose reads the same table)
         if leaf < 0:
-            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(diagonals, 0, Int(p) + 4 * (body + 1), 0, Int(p) + 4 * (body + 2 + diagonals),
-                                                       diagonals * width))
+            var table = plan.numbers(Int(p) + 4 * (body + 2 + diagonals), diagonals * width)
+            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(diagonals, 0, Int(p) + 4 * (body + 1), 0, table, diagonals * width))
         banded_step(plan, leaf, turned, op_int(p, at + ON_ROWS), op_int(p, at + ON_COLS), width, vectors, src, dst)
     elif kind == ON_BLOCKED:
         if turned:
-            var csr = _blocked_turned(plan, p, at, who)
+            var csr = _blocked_turned[DType.uint64](plan, p, at, who) if plan.wide else _blocked_turned[DType.float32](plan, p, at, who)
             plan.put(ST_MATRIX, vectors, rows, src, dst, leaf=csr, work=1 + plan.leaves[csr].entries // rows)
             return
         var height = op_int(p, body)
@@ -666,8 +766,8 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
         if leaf < 0:
             var first = Int(p) + 4 * (body + 3)
             var columns = first + 4 * (rows // height + 1)
-            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(rows // height, blocks, first, columns, columns + 4 * blocks,
-                                                       blocks * height * width))
+            var numbers = blocks * height * width
+            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(rows // height, blocks, first, columns, plan.numbers(columns + 4 * blocks, numbers), numbers))
         blocked_step(plan, leaf, rows, height, width, vectors, src, dst)
     elif held_as(p, at, HELD_SPARSE):
         var leaf = _matrix_leaf(plan, p, at, turned, who)
@@ -689,35 +789,47 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
         raise Error("RuntimeError: mojolearn core: a linear operator of kind " + String(kind))
 
 
+#: where the words W of a runner stand
+comptime OpPtr[W: DType] = MutPointer[Scalar[W], MutAnyOrigin]
+
+
+@always_inline
+def op_at[W: DType](address: Int) -> OpPtr[W]:
+    """A pointer to words W at a host or device address (usermodel/arith.mojo `ufp` over the word)."""
+    return MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=address).unsafe_origin_cast[MutAnyOrigin]()
+
+
 trait OperatorColumn:
     """A column that runs the steps of one plan: it holds the plan's leaves and the runner's words. `s` and `d` are where the
-    step's vectors begin (`operator_run`); operations run in the order they are asked for."""
+    step's vectors begin (`operator_run`); operations run in the order they are asked for. W: float32, or a binary64 in 64 bits."""
 
-    def own(mut self, at: Int) -> UF32P:
+    comptime W: DType
+
+    def own(mut self, at: Int) -> OpPtr[Self.W]:
         """Word `at` of the runner's own."""
         ...
 
-    def move[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+    def move[KIND: Int](mut self, g: OpStep, k: Int, s: OpPtr[Self.W], d: OpPtr[Self.W]) raises:
         """ST_COPY, ST_SCALE, ST_DIAGONAL, ST_ADD, ST_TURN, ST_CONSTANT."""
         ...
 
-    def matrix(mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+    def matrix(mut self, g: OpStep, k: Int, s: OpPtr[Self.W], d: OpPtr[Self.W]) raises:
         ...
 
-    def program[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+    def program[KIND: Int](mut self, g: OpStep, k: Int, s: OpPtr[Self.W], d: OpPtr[Self.W]) raises:
         """ST_STAGE, ST_TERMS, ST_MEET."""
         ...
 
-    def join[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, o: UF32P, d: UF32P) raises:
-        """ST_RELAX, ST_RESIDUAL, ST_GAIN: `o` is where the vectors at `g.other` begin."""
+    def join[KIND: Int](mut self, g: OpStep, k: Int, s: OpPtr[Self.W], o: OpPtr[Self.W], d: OpPtr[Self.W]) raises:
+        """ST_RELAX, ST_RESIDUAL, ST_GAIN: `o` is where the vectors at `g.other` begin. A cycle's alone, so float32's."""
         ...
 
-    def formed[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+    def formed[KIND: Int](mut self, g: OpStep, k: Int, s: OpPtr[Self.W], d: OpPtr[Self.W]) raises:
         """ST_BANDED, ST_BANDED_TURNED, ST_BLOCKED."""
         ...
 
 
-def operator_run[FORMED: Bool, C: OperatorColumn](mut c: C, steps: List[OpStep], k: Int, source: UF32P, answer: UF32P) raises:
+def operator_run[FORMED: Bool, C: OperatorColumn](mut c: C, steps: List[OpStep], k: Int, source: OpPtr[C.W], answer: OpPtr[C.W]) raises:
     """The k rows at `answer` are the operator times the k rows at `source` (k at most the plan's `most`; two places that do
     not overlap). FORMED: the plan's `formed`; the loop of a plan without such a step holds no test for one."""
     for i in range(len(steps)):  # driver-loop: over the operator's structure, one launch a step
@@ -755,12 +867,13 @@ def operator_run[FORMED: Bool, C: OperatorColumn](mut c: C, steps: List[OpStep],
         elif g.what >= ST_RELAX:
             var o = source.unsafe_offset(g.other.at) if g.other.of == IN_SOURCE else (
                 answer.unsafe_offset(g.other.at) if g.other.of == IN_ANSWER else c.own(g.other.at))
-            if g.what == ST_RELAX:
-                c.join[ST_RELAX](g, k, s, o, d)
-            elif g.what == ST_RESIDUAL:
-                c.join[ST_RESIDUAL](g, k, s, o, d)
-            else:
-                c.join[ST_GAIN](g, k, s, o, d)
+            comptime if C.W == DType.float32:  # (a cycle's steps; no cycle holds float64 numbers)
+                if g.what == ST_RELAX:
+                    c.join[ST_RELAX](g, k, s, o, d)
+                elif g.what == ST_RESIDUAL:
+                    c.join[ST_RESIDUAL](g, k, s, o, d)
+                else:
+                    c.join[ST_GAIN](g, k, s, o, d)
         elif g.what == ST_WEIGH:
             c.move[ST_WEIGH](g, k, s, d)
         else:

@@ -329,12 +329,12 @@ def sparse_coo_to_csr_summed(n_rows: Int, n_cols: Int, nnz: Int, rows_addr: Int,
     return Int(ip[unsafe_offset=n_rows])
 
 
-def sparse_dense_row_counts(n_rows: Int, n_cols: Int, dense_addr: Int, indptr_out: Int) -> Int:
+def sparse_dense_row_counts[D: DType = DType.float32](n_rows: Int, n_cols: Int, dense_addr: Int, indptr_out: Int) -> Int:
     """`indptr_out` (`n_rows + 1` int32 offsets) of the nonzero entries of the
-    C-order float32 `n_rows` x `n_cols` matrix at `dense_addr` (a value is
+    C-order `n_rows` x `n_cols` matrix of numbers D (float32, or float64) at `dense_addr` (a value is
     stored when it is not 0; NaN is stored); returns their count. Row blocks
     across the cores, then one serial prefix."""
-    var dp = _F32P(unsafe_from_address=dense_addr)
+    var dp = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dense_addr)
     var ip = _I32P(unsafe_from_address=indptr_out)
     var split = _row_blocks(n_rows, n_rows * n_cols)
     var row_chunk = split[1]
@@ -361,14 +361,14 @@ def sparse_dense_row_counts(n_rows: Int, n_cols: Int, dense_addr: Int, indptr_ou
     return Int(ip[unsafe_offset=n_rows])
 
 
-def sparse_dense_fill(n_rows: Int, n_cols: Int, dense_addr: Int, indptr_addr: Int, indices_out: Int, vals_out: Int):
+def sparse_dense_fill[D: DType = DType.float32](n_rows: Int, n_cols: Int, dense_addr: Int, indptr_addr: Int, indices_out: Int, vals_out: Int):
     """The nonzero entries counted by `sparse_dense_row_counts`, row by row in
     ascending column: columns into `indices_out`, values into `vals_out`
     (skipped when 0)."""
-    var dp = _F32P(unsafe_from_address=dense_addr)
+    var dp = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dense_addr)
     var ip = _I32P(unsafe_from_address=indptr_addr)
     var ix = _I32P(unsafe_from_address=indices_out)
-    var vo = _F32P(unsafe_from_address=vals_out)
+    var vo = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=vals_out)
     var with_values = vals_out != 0
     var split = _row_blocks(n_rows, n_rows * n_cols)
     var row_chunk = split[1]

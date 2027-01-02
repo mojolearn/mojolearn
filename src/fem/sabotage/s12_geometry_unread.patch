@@ -1,10 +1,8 @@
 diff --git a/fem/form_entry.mojo b/fem/form_entry.mojo
 --- a/fem/form_entry.mojo
 +++ b/fem/form_entry.mojo
-@@ -128,5 +128,5 @@
+@@ -136,3 +136,3 @@
      var shape = _arr(a, q, _A_GEOMETRY)
-     var shape_there = on_device_array(shape)
 -    var curve = 2 if shape.given() else 1
 +    var curve = 1  # SABOTAGE (s12-geometry-unread)
      var exact = fem_default_degree(kind, most, 1 + (2 if curve == 2 else 0))
-     if q[unsafe_offset=_Q_RULE_GIVEN] != 0:

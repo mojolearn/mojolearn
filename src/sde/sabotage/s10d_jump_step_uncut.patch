@@ -1,0 +1,8 @@
+diff --git a/sde/jump_body.mojo b/sde/jump_body.mojo
+--- a/sde/jump_body.mojo
++++ b/sde/jump_body.mojo
+@@ -143,3 +143,3 @@
+             length = wait
+-            ticks = min(ocount[W](udiv(wait, prm[unsafe_offset=PC_TICK])) + 1, ticks)
++            ticks = max(ticks, 1)  # SABOTAGE (s10d-jump-step-uncut): a jump stands at the step's end
+         sd_step[False, W](spec, prm, ws, iw, P, b, P.y, tick, ticks, P.whole)

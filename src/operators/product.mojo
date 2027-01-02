@@ -10,19 +10,18 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import answer_land, answer_words, lent_words
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from operators.cells import operator_move
-from operators.device import OperatorDevice, operator_move_kernel
-from operators.host_run import OperatorHost
-from operators.steps import OperatorPlan, ST_TURN
-from usermodel.arith import UF32P, ufp
+from operators.device import OperatorDeviceOf, operator_move_kernel
+from operators.host_run import OperatorHostOf
+from operators.steps import OperatorPlan, OpPtr, ST_TURN, op_at
 
 #: the most vectors of one product: a program's words are held once a vector
 comptime PRODUCT_BLOCK = 256
 comptime _TPB = 256
 
 
-def product_turn_host(d: UF32P, s: UF32P, lines: Int, wide: Int):
+def product_turn_host[W: DType, //](d: OpPtr[W], s: OpPtr[W], lines: Int, wide: Int):
     """d = the transpose of the lines x wide words s."""
     var total = lines * wide
     var tasks = max(host_predict_task_count_work(total, total), 1)
@@ -30,23 +29,23 @@ def product_turn_host(d: UF32P, s: UF32P, lines: Int, wide: Int):
 
     def part(t: Int) {imm d, imm s, imm lines, imm wide, imm total, imm chunk}:
         for i in range(t * chunk, min(t * chunk + chunk, total)):  # native data loop (this task's elements)
-            operator_move[ST_TURN](d, s, s, Float32(1.0), lines, wide, i)
+            operator_move[ST_TURN](d, s, s, Scalar[W](1), lines, wide, i)  # (a turn reads no factor)
 
     host_parallelize(part, tasks)
 
 
-def product_host(var plan: OperatorPlan, x: UF32P, k: Int, y: UF32P) raises:
-    """y (m x k) = the operator times x (n x k)."""
+def product_host[W: DType, //](var plan: OperatorPlan, x: OpPtr[W], k: Int, y: OpPtr[W]) raises:
+    """y (m x k) = the operator times x (n x k), in the word W of its plan."""
     var n = plan.cols
     var m = plan.rows
-    var run = OperatorHost(plan^)
+    var run = OperatorHostOf[W](plan^)
     if k == 1:
         run.apply(1, x, y)
         return
-    var rows = List[Float32](unsafe_uninit_length=n * k)  # a row a vector
-    var made = List[Float32](unsafe_uninit_length=m * k)
-    var rp = ufp(Int(rows.unsafe_ptr()))
-    var mp = ufp(Int(made.unsafe_ptr()))
+    var rows = List[Scalar[W]](unsafe_uninit_length=n * k)  # a row a vector
+    var made = List[Scalar[W]](unsafe_uninit_length=m * k)
+    var rp = op_at[W](Int(rows.unsafe_ptr()))
+    var mp = op_at[W](Int(made.unsafe_ptr()))
     product_turn_host(rp, x, n, k)
     var first = 0
     while first < k:  # driver-loop: over the blocks of vectors
@@ -58,27 +57,28 @@ def product_host(var plan: OperatorPlan, x: UF32P, k: Int, y: UF32P) raises:
     _ = len(made)
 
 
-def product_device(ctx: DeviceContext, var plan: OperatorPlan, x: Int, x_there: Bool, k: Int, y: Int, y_there: Bool) raises:
+def product_device[W: DType = DType.float32](ctx: DeviceContext, var plan: OperatorPlan, x: Int, x_there: Bool, k: Int, y: Int,
+                                             y_there: Bool) raises:
     """`product_host` on the device of `ctx`, the queue of what the call lends and of what the plan's leaves have there: x and y
     addresses (module note)."""
     var n = plan.cols
     var m = plan.rows
-    var given = lent_words[DType.float32](ctx, x, n * k, x_there)
-    var answer = answer_words[DType.float32](ctx, y, m * k, y_there)
-    var run = OperatorDevice(ctx, plan^)
-    var xp = ufp(Int(given.unsafe_ptr()))
-    var yp = ufp(Int(answer.unsafe_ptr()))
-    var rooms = List[DeviceBuffer[DType.float32]]()
+    var given = lent_words[W](ctx, x, n * k, x_there)
+    var answer = answer_words[W](ctx, y, m * k, y_there)
+    var run = OperatorDeviceOf[W](ctx, plan^)
+    var xp = op_at[W](Int(given.unsafe_ptr()))
+    var yp = op_at[W](Int(answer.unsafe_ptr()))
+    var rooms = List[DeviceBuffer[W]]()
     if k == 1:
         run.apply(1, xp, yp)
     else:
-        rooms.append(ctx.enqueue_create_buffer[DType.float32](n * k))  # a row a vector
-        rooms.append(ctx.enqueue_create_buffer[DType.float32](m * k))
-        var rp = ufp(Int(rooms[0].unsafe_ptr()))
-        var mp = ufp(Int(rooms[1].unsafe_ptr()))
+        rooms.append(ctx.enqueue_create_buffer[W](n * k))  # a row a vector
+        rooms.append(ctx.enqueue_create_buffer[W](m * k))
+        var rp = op_at[W](Int(rooms[0].unsafe_ptr()))
+        var mp = op_at[W](Int(rooms[1].unsafe_ptr()))
         var into = n * k
-        ctx.enqueue_function[operator_move_kernel[ST_TURN]](
-            rp, xp, xp, Float32(1.0), Int64(n), Int64(k), Int64(into), Int64(0), Int64(0), Int64(into),
+        ctx.enqueue_function[operator_move_kernel[ST_TURN, W]](
+            rp, xp, xp, Scalar[W](1), Int64(n), Int64(k), Int64(into), Int64(0), Int64(0), Int64(into),
             grid_dim=((into + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
         )
         var first = 0
@@ -87,11 +87,11 @@ def product_device(ctx: DeviceContext, var plan: OperatorPlan, x: Int, x_there: 
             run.apply(count, rp.unsafe_offset(first * n), mp.unsafe_offset(first * m))
             first += count
         var back = m * k
-        ctx.enqueue_function[operator_move_kernel[ST_TURN]](
-            yp, mp, mp, Float32(1.0), Int64(k), Int64(m), Int64(back), Int64(0), Int64(0), Int64(back),
+        ctx.enqueue_function[operator_move_kernel[ST_TURN, W]](
+            yp, mp, mp, Scalar[W](1), Int64(k), Int64(m), Int64(back), Int64(0), Int64(0), Int64(back),
             grid_dim=((back + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
         )
-    answer_land(ctx, answer, y, m * k, y_there, MEMBER_F32)
+    answer_land(ctx, answer, y, m * k, y_there, MEMBER_F64 if W == DType.uint64 else MEMBER_F32)
     ctx.synchronize()
     _ = run^  # read by the launches the wait ended
     _ = len(rooms)
