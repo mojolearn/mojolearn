@@ -17,11 +17,12 @@ has its own scratch slice (`lsq_point_scratch` words). The terms, the scratch an
 (`lsq_host_open`, once): no evaluation allocates them. No Python, no state.
 """
 from std.math import ceildiv
+from core.host_column import host_items
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.lsq_cells import (
-    LSQ_STANDING, LSQ_SUM_BLOCK, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
+    LSQ_STANDING, LSQ_SUM_BLOCK, lsq_at, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
 )
 from optimize.lsq_triangle import triangle_host
 from optimize.width_vectors import word_at, wzero
@@ -127,15 +128,30 @@ def lsq_host_factor[W: DType, //](mut rows: List[Scalar[W]], m: Int, wide: Int) 
     """R of the QR of the m x wide rows (m >= wide), wide x wide row major (module note); the rows are destroyed (the
     next `lsq_host_rows` writes every one again)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        from x_decomp.pca_full_oracle import host_qr_factor
-        comptime if W == DType.uint64:  # (the device's `lsq_qr`, chosen by the word as there)
-            var made = triangle_host[W](Int(rows.unsafe_ptr()), m, wide)
+        from x_decomp.host_qr import fast_qr_finish, qr_slice, qr_slices
+        var rows_at = Int(rows.unsafe_ptr())
+        comptime if W == DType.uint64:  # (chosen by the word, as the device's `lsq_factor_enqueue`)
+            var made = triangle_host[W](rows_at, m, wide)
             _ = len(rows)
             return made^
         else:
-            var r = host_qr_factor(rebind[List[Float32]](rows), m, wide)
-            var made = List[Scalar[W]]()
-            swap(rebind[List[Float32]](made), r)  # (the same list under the word's name: no copy)
+            # x_decomp/host_qr.mojo's slices: `host_qr_factor`'s words (x_decomp/checks/dense_check.mojo holds them to it), as x_decomp/host.mojo runs them
+            var made = List[Scalar[W]](length=wide * wide, fill=wzero[W]())
+            var made_at = Int(made.unsafe_ptr())
+            var count = qr_slices(m, wide)
+            if count == 1:
+                qr_slice(lsq_at(rows_at), lsq_at(made_at), m, wide, 1, 0)
+            else:
+                var tiles = List[Float32](length=count * wide * wide, fill=Float32(0))
+                var tiles_at = Int(tiles.unsafe_ptr())
+
+                def one(b: Int) {imm rows_at, imm tiles_at, imm m, imm wide, imm count}:
+                    qr_slice(lsq_at(rows_at), lsq_at(tiles_at), m, wide, count, b)
+
+                host_items(one, count, 2 * m * wide * wide)
+                fast_qr_finish(lsq_at(tiles_at), lsq_at(made_at), count, wide)
+                _ = len(tiles)
+            _ = len(rows)
             return made^
     else:
         raise Error("RuntimeError: mojolearn optimize: the host factorization of a least-squares model was asked of "
