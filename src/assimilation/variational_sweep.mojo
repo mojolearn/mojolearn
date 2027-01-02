@@ -243,7 +243,6 @@ struct VariationalSweep(Movable):
     var t_rise: Int
     var t_part: Int
     var t_part_back: Int
-    var t_scaled: Int
     var t_loose: Int
     var t_loose_up: Int
     var t_loose_down: Int
@@ -329,7 +328,6 @@ struct VariationalSweep(Movable):
         self.t_fall = -1
         self.t_part = -1
         self.t_part_back = -1
-        self.t_scaled = -1
         self.t_blank_part = -1
         self.t_blank_0 = -1
         var start = placed(self.dx, 0, 0, n, 1)
@@ -452,9 +450,9 @@ struct VariationalSweep(Movable):
         self.sight.begin[C](c, ground.table)
         # (a linear program is its own derivative at 0, whatever constant it adds)
         if self.root.given():
-            self.root.linear[C](c, ground.zeros, ground.zeros, 0)
+            self.root.linear[C](c, ground.zeros, ground.zeros, 0, True)
         if self.whitening.given():
-            self.whitening.linear[C](c, ground.zeros, ground.zeros, 0)
+            self.whitening.linear[C](c, ground.zeros, ground.zeros, 0, True)
 
     def calls(self) -> Bool:
         """Whether a program of the sweep is replayed, in single precision."""

@@ -138,20 +138,20 @@ struct VariationalProgram(Movable):
         """A row of values a member, of the states that stand one behind another from x on."""
         self.own.value[C](c, self.members, x, 0, self.members, args, to)
 
-    def linear[C: WordColumn](self, mut c: C, x: Int, args: Int, step: Int) raises:
-        """The program linearized at the states from x on, as linearization `step`: of one that is swept nothing, its sweeps start from the states."""
+    def linear[C: WordColumn](self, mut c: C, x: Int, args: Int, step: Int, shared: Bool = False) raises:
+        """The program linearized at the states from x on (`shared`: one for every member), as linearization `step`: of one that is swept nothing, its
+        sweeps start from the states."""
         if not self.kept:
             return
         var m = self.own.outputs
         var wide = self.own.n + self.own.count
-        var n = self.own.n
-        self.own._laid[C](c, x, 0, self.members, args)
+        self.own._laid[C](c, x, 0, 1 if shared else self.members, args)
         var base = self.words[0].base()
         var rows = (self.members + 1) * m
         var values = 2 * self.members * wide
         var count = self.each
         if self.own.together:
-            var stride = self.members * n + self.own.count
+            var stride = self.members * self.own.n + self.own.count
             count = m * stride
             self.own.runs.pulls(0, self.own._lent(0), Lent(0, 0), self.own._lent(values), Lent(base, m), -1, Lent(base, rows), stride, m)
         else:

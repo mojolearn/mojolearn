@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -589,3 +589,3 @@
+             self.sweep.fall[C](c, self.ground, self.mu, self.sweep.r)
+-            self.sweep.solve[C](c, self.ground, True, K_EXACT, _MOST_EXACT)
++            self.sweep.solve[C](c, self.ground, False, K_EXACT, _MOST_EXACT)  # SABOTAGE (s19-pull-uncurved)
+             self._solved[C](c, self.sweep)
