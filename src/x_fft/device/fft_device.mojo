@@ -818,36 +818,37 @@ def fft_device_pass[W: DType, //](ctx: DeviceContext, src: FftWords[W], src_real
     hold.append(lb^)
 
 
-def _count_after(dims: List[Int], ps: FftPass) -> Int:
+def _count_after[W: DType, //](dims: List[Int], ps: FftPassOf[W]) -> Int:
     var count = 1
     for i in range(len(dims)):  # driver-loop: over the array's axes
         count *= ps.keep if i == ps.axis else dims[i]
     return count
 
 
-def fft_pairs_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Float32, MutAnyOrigin], count: Int64):
+def fft_pairs_kernel[W: DType](src: FftWords[W], dst: FftWords[W], count: Int64):
     """Real word i as the pair (x, +0) (x_fft/fft_plan.mojo `fft_complex_copy`'s copy, no arithmetic on the value)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(count):
         return
     dst.unsafe_store(2 * i, src.unsafe_load(i))
-    dst.unsafe_store(2 * i + 1, Float32(0))
+    dst.unsafe_store(2 * i + 1, Scalar[W](0))
 
 
-def _device_unchanged(ctx: DeviceContext, p: FftProgram) raises:
+def _device_unchanged[W: DType](ctx: DeviceContext, p: FftProgram) raises:
     """fftn over no axes when its input or its answer is in device memory (lanes w701b, w880): the input's pairs as they
     are (one device copy), a real input as (x, 0) pairs (one launch), into the answer's words."""
     var count = p.count()
-    var src = fft_input_words(ctx, p.in_addr, p.in_device, count * (1 if p.in_real else 2))
-    var pairs = fft_answer_words(ctx, p.out_addr, p.out_device, 2 * count)
+    var words = 2 * _each[W]() * count
+    var src = fft_input_words(ctx, p.in_addr, p.in_device, words // 2 if p.in_real else words)
+    var pairs = fft_answer_words(ctx, p.out_addr, p.out_device, words)
     if p.in_real:
-        ctx.enqueue_function[fft_pairs_kernel](
-            src.unsafe_ptr(), pairs.unsafe_ptr(), Int64(count),
+        ctx.enqueue_function[fft_pairs_kernel[W]](
+            _at[W](src), _at[W](pairs), Int64(count),
             grid_dim=(_grid(count), 1, 1), block_dim=(FFT_TPB, 1, 1),
         )
     else:
         ctx.enqueue_copy(dst_buf=pairs, src_buf=src)
-    fft_answer_done(ctx, pairs, p.out_addr, p.out_device, 2 * count)
+    fft_answer_done(ctx, pairs, p.out_addr, p.out_device, words, p.float_bits)
     _ = src^  # read by the launch or the copy above, drained by the wait
     _ = pairs^
 
@@ -891,40 +892,49 @@ def fft_run_device(p: FftProgram) raises:
     if p.op == FFT_OP_SHT_FORWARD or p.op == FFT_OP_SHT_INVERSE:
         sht_run_device(ctx, p)
         return
-    var npass = len(p.passes)
+    if p.float_bits == 64:  # lane w1471: a float64 transform, the same passes over the word
+        _device_passes(ctx, p, p.wide_passes)
+    else:
+        _device_passes(ctx, p, p.passes)
+
+
+def _device_passes[W: DType, //](ctx: DeviceContext, p: FftProgram, passes: List[FftPassOf[W]]) raises:
+    """The passes of a transform program, in order; W, the transform's word, is read from them. Every buffer is counted in
+    32-bit words, `each` of them a number."""
+    comptime each = 2 if W == DType.uint64 else 1
+    var npass = len(passes)
     if npass == 0:
         # fftn over no axes: the complex input as it is (numpy returns it unchanged); a real input as (x, 0)
         # pairs (lane fft-2); no device work.
         if p.out_device or p.in_device:
-            _device_unchanged(ctx, p)
+            _device_unchanged[W](ctx, p)
         elif p.in_real:
-            fft_complex_copy(p.in_addr, p.out_addr, p.count())
+            fft_complex_copy[W](p.in_addr, p.out_addr, p.count())
         else:
-            unsafe_memcpy(dest=f32_ptr(p.out_addr), src=f32_ptr(p.in_addr), count=2 * p.count())
+            unsafe_memcpy(dest=f32_ptr(p.out_addr), src=f32_ptr(p.in_addr), count=2 * each * p.count())
         return
     var dims = p.dims.copy()
-    var in_words = p.count() * (1 if p.in_real else 2)
+    var in_words = p.count() * (each if p.in_real else 2 * each)
     var cur = fft_input_words(ctx, p.in_addr, p.in_device, in_words)
     var src_real = p.in_real
     var out_words = 0
     # every pass's work buffers and inputs, kept until the download's one wait (no drain per pass)
     var hold = List[DeviceBuffer[DType.float32]]()
     for pi in range(npass):  # driver-loop: over the program's passes (one per transformed axis)
-        var ps = p.passes[pi].copy()
+        var ps = passes[pi].copy()
         var last = pi == npass - 1
         var dst_real = p.out_real and last
-        out_words = _count_after(dims, ps) * (1 if dst_real else 2)
+        out_words = _count_after(dims, ps) * (each if dst_real else 2 * each)
         # (the last pass writes an answer in device memory where it lies; it reads its input whole, into its work buffer,
         # before it writes one word of the answer, so a caller's `out` may be the array it transforms)
         var dst = fft_answer_words(ctx, p.out_addr, p.out_device and last, out_words)
-        fft_device_pass(ctx, cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), src_real, dims, ps,
-                        p.pre_conj and pi == 0, p.post_conj and last, dst_real,
-                        dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+        fft_device_pass(ctx, _at[W](cur), src_real, dims, ps, p.pre_conj and pi == 0, p.post_conj and last, dst_real,
+                        _at[W](dst), hold)
         dims[ps.axis] = ps.keep
         hold.append(cur^)  # this pass's input, read by its queued launches
         cur = dst^
         src_real = False
-    fft_answer_done(ctx, cur, p.out_addr, p.out_device, out_words)  # waits inside
+    fft_answer_done(ctx, cur, p.out_addr, p.out_device, out_words, p.float_bits)  # waits inside
     _ = hold^
     _ = cur^
 

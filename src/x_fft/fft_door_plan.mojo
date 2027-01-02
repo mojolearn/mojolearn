@@ -12,9 +12,10 @@ before; checks/native_tests/oracle_fft.mojo calls the same functions with a fixt
 """
 from std.math import sqrt
 from std.memory import bitcast
+from core.d64_words import dsqrt64
 from x_fft.fft_plan import (
     FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_MAX_N, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE,
-    FFT_OP_VSHT_FORWARD, FFT_OP_VSHT_INVERSE,
+    FFT_OP_VSHT_FORWARD, FFT_OP_VSHT_INVERSE, FFT_SCALE_ONE64, FFT_WORDS_F64,
 )
 from x_fft.sht_plan import SHT_GRID_EQUIANGULAR, SHT_GRID_LOBATTO
 
@@ -106,10 +107,16 @@ def fft_swap_norm(norm: Int) -> Int:
     return FFT_NORM_ORTHO
 
 
-def fft_scale_bits(norm: Int, n: Int, inverse: Bool) -> Int:
+def fft_scale_bits(norm: Int, n: Int, inverse: Bool, wide: Bool = False) -> Int:
     """The float32 scale word of a length-n pass: 1 / n, 1 / sqrt(n) or 1, formed in float64 on the host and rounded
-    once (the same word on every vendor, because it is made here)."""
+    once (the same word on every vendor, because it is made here). `wide`: a float64 transform's, as it was formed."""
     var one = 0x3F800000
+    if wide:
+        if norm == FFT_NORM_ORTHO:
+            return Int(bitcast[DType.uint64](Float64(1) / dsqrt64(Float64(n))))
+        if (norm == FFT_NORM_BACKWARD and inverse) or (norm == FFT_NORM_FORWARD and not inverse):
+            return Int(bitcast[DType.uint64](Float64(1) / Float64(n)))
+        return FFT_SCALE_ONE64
     if norm == FFT_NORM_ORTHO:
         return Int(bitcast[DType.uint32](Float32(Float64(1) / sqrt(Float64(n)))))
     if (norm == FFT_NORM_BACKWARD and inverse) or (norm == FFT_NORM_FORWARD and not inverse):
@@ -135,14 +142,16 @@ def fft_axis(axis: Int, rank: Int) raises -> Int:
 
 struct FftPlanWords(Movable):
     """A transform program's words (x_fft/fft_plan.mojo `fft_program_read`'s layout; the input and output addresses
-    are words 1 and 2, set at the call) and the result's logical shape."""
+    are words 1 and 2, set at the call) and the result's logical shape. `wide`: a float64 transform's."""
     var words: List[Int64]
     var dims: List[Int]
     var npass: Int
+    var wide: Bool
 
-    def __init__(out self, in_real: Bool, out_real: Bool, pre_conj: Bool, post_conj: Bool, dims: List[Int]):
+    def __init__(out self, in_real: Bool, out_real: Bool, pre_conj: Bool, post_conj: Bool, dims: List[Int], wide: Bool = False):
+        self.wide = wide
         self.words = List[Int64]()
-        self.words.append(Int64(FFT_OP_TRANSFORM))
+        self.words.append(Int64(FFT_OP_TRANSFORM | (FFT_WORDS_F64 if wide else 0)))
         self.words.append(0)  # in_addr, set at the call
         self.words.append(0)  # out_addr
         self.words.append(Int64(1 if in_real else 0))
@@ -162,16 +171,16 @@ struct FftPlanWords(Movable):
         self.words.append(Int64(keep))
         self.words.append(Int64(1 if inverse else 0))
         self.words.append(Int64(1 if herm else 0))
-        self.words.append(Int64(fft_scale_bits(norm, n, inverse)))
+        self.words.append(Int64(fft_scale_bits(norm, n, inverse, self.wide)))
         self.dims[axis] = keep
         self.npass += 1
         self.words[8] = Int64(self.npass)
 
 
 def fft_plan_one_axis(op: Int, in_real: Bool, dims: List[Int], axis_given: Int, has_n: Bool, n_given: Int,
-                      norm: Int) raises -> FftPlanWords:
+                      norm: Int, wide: Bool = False) raises -> FftPlanWords:
     """fft, ifft, rfft, irfft, hfft, ihfft: numpy's default n (the axis length; 2 (m - 1) for a real result), the
-    axis rule and the one pass. `in_real` is the admitted input's form (a real input of a complex transform runs as
+    axis rule and the one pass, of a float64 transform where `wide`. `in_real` is the admitted input's form (a real input of a complex transform runs as
     a real pass)."""
     var real_out = op == FFT_DOOR_IRFFT or op == FFT_DOOR_HFFT
     var axis = fft_axis(axis_given, len(dims))
@@ -182,7 +191,7 @@ def fft_plan_one_axis(op: Int, in_real: Bool, dims: List[Int], axis_given: Int, 
     else:
         n = n_given
     n = fft_points(n)
-    var prog = FftPlanWords(in_real, real_out, op == FFT_DOOR_HFFT, op == FFT_DOOR_IHFFT, dims)
+    var prog = FftPlanWords(in_real, real_out, op == FFT_DOOR_HFFT, op == FFT_DOOR_IHFFT, dims, wide)
     if op == FFT_DOOR_FFT:
         prog.add(axis, n, n, False, False, norm)
     elif op == FFT_DOOR_IFFT:
@@ -199,7 +208,7 @@ def fft_plan_one_axis(op: Int, in_real: Bool, dims: List[Int], axis_given: Int, 
 
 
 def fft_plan_many_axes(op: Int, in_real: Bool, dims: List[Int], has_s: Bool, s_given: List[Int], has_axes: Bool,
-                       axes_given: List[Int], norm_given: Int) raises -> FftPlanWords:
+                       axes_given: List[Int], norm_given: Int, wide: Bool = False) raises -> FftPlanWords:
     """fftn, ifftn, rfftn, irfftn and the 2-D forms: numpy's `_cook_nd_args` for s and axes, and its pass order
     (fftn / ifftn: the axes last to first; rfftn: rfft on the last axis, then fft on the others last to first;
     irfftn: ifft on all but the last axis first to last, then irfft on the last). hfftn is irfftn of the conjugate and
@@ -242,7 +251,7 @@ def fft_plan_many_axes(op: Int, in_real: Bool, dims: List[Int], has_s: Bool, s_g
         if s[i] == -1:
             s[i] = dims[axes[i]]
         s[i] = fft_points(s[i])
-    var prog = FftPlanWords(in_real, real_out, from_hermitian, to_hermitian, dims)
+    var prog = FftPlanWords(in_real, real_out, from_hermitian, to_hermitian, dims, wide)
     if real_in:
         prog.add(axes[k - 1], s[k - 1], s[k - 1] // 2 + 1, False, False, norm)
         for i in range(k - 2, -1, -1):  # driver-loop: over the transformed axes, last to first

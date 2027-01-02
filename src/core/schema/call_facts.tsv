@@ -3405,12 +3405,12 @@ fft.rfft[2n]*	out	must	call.pairs or (out == along(x, call.axes[-1] if call.axes
 fft.irfft[2n]*	out	must	call.pairs or (out == along(x, call.axes[-1] if call.axes else -1, 2 * (x[call.axes[-1] if call.axes else -1] - 1)) if call.s is None else min(call.s) < 1 or out == (along(x, call.axes, call.s) if call.axes else x[:len(x) - len(call.s)] + call.s))	x_fft/fn_entry.mojo	: out has shape
 fft.*fft[2n]	out	must	call.pairs or (out == x if call.s is None else min(call.s) < 1 or out == (along(x, call.axes, call.s) if call.axes else x[:len(x) - len(call.s)] + call.s))	x_fft/fn_entry.mojo	: out has shape
 fft.*	x	shape	[n,...]	x_fft/fn_entry.mojo	: x must have at least one axis
-fft.rfft*	->result	rule	halved	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.ihfft*	->result	rule	halved	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.irfft*	->result	rule	doubled	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.hfft*	->result	rule	doubled	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.fft*	->result	rule	along_each	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
-fft.ifft*	->result	rule	along_each	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
+fft.rfft*	->result	rule	halved	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given.address, a, q, program, wide)
+fft.ihfft*	->result	rule	halved	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given.address, a, q, program, wide)
+fft.irfft*	->result	rule	doubled	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given.address, a, q, program, wide)
+fft.hfft*	->result	rule	doubled	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given.address, a, q, program, wide)
+fft.fft*	->result	rule	along_each	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given.address, a, q, program, wide)
+fft.ifft*	->result	rule	along_each	x_fft/fn_entry.mojo	_run(fname, words^, dims, not real_out, pairs, given.address, a, q, program, wide)
 fft.*dct*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
 fft.*dst*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
 fft.fht	a	shape	[n,...]	x_fft/real_fn_entry.mojo	 must have at least one axis
