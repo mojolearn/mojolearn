@@ -1,0 +1,8 @@
+diff --git a/equations/reduction.mojo b/equations/reduction.mojo
+--- a/equations/reduction.mojo
++++ b/equations/reduction.mojo
+@@ -356,3 +356,3 @@
+         for e in range(len(self.left)):  # driver-loop: over the equations
+-            for k in range(len(self.left[e])):  # driver-loop: over their derivatives
++            for k in range(1):  # SABOTAGE (s14-hidden-left-out)
+                 var one = s.pool.made(_OPS_SUB, self.left[e][k], self.right[e][k])

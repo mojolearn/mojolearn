@@ -1,0 +1,8 @@
+--- a/glm/impl/qn/qn_members.mojo
++++ b/glm/impl/qn/qn_members.mojo
+@@ -540,4 +540,4 @@
+                     var obj = GLMWithData[False](
+                         dplan, ctx, folds[g].x.create_sub_buffer[DType.float32](0, n * d),
+-                        folds[g].targets(ctx, request[].target[m]), n, dims, request[].requests[m].loss, l2,
++                        folds[g].targets(ctx, 0), n, dims, request[].requests[m].loss, l2,
+                         Float32(request[].requests[m].svr_epsilon), settle=False)

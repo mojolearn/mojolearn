@@ -20,7 +20,7 @@ THE REQUEST (DAE_FN_ADDRESSES, _INTS, _FLOATS):
             and of a start 75 is dtype: 0 None, 1 'float32', 2 'float64'); 77 fun's
             handle, 78 events'; 79 the method; 80, 81 rtol's and atol's form, 82, 83 their lengths; 84 mass's form (DAE_NO_MASS, _PROGRAM,
             _MATRIX), 85 its handle, 86, 87 the matrix's length and columns; 88 first_step given; 89 dense_output
-  floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 t0
+  floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 t0 (of solve_dae reset_steps)
 
 THE WORD (lane S10c, 2027-01-01) of a solve and of a start is float32, or with dtype='float64' a float64 as its 64 bits
 (dae/system.mojo): y0, yp0, args, the mass matrix and the programs' numbers are in it, and so are the answers. The gradients are float32's.
@@ -52,7 +52,7 @@ from optimize.asked_programs import GivenProgram
 from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, step_scratch_words
 from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_shape
-from optimize.hybrid_call import resets_laid, resets_of, resets_scheduled
+from optimize.hybrid_call import resets_at_steps, resets_laid, resets_of, resets_scheduled
 from optimize.hybrid_words import ResetsGiven
 from optimize.ivp_body import ivp_record_words, ivp_saved_words
 from optimize.ivp_lent import IvpHeld, StepperGiven, StepperHeld
@@ -126,6 +126,7 @@ comptime _F_MAX = 1
 comptime _F_RTOL = 2
 comptime _F_ATOL = 3
 comptime _F_T0 = 4
+comptime _F_RESET_STEPS = 4  # lane S14a: of a solve, whose t0 is t_span's: reset_steps
 
 #: The steps a solve is counted as for the host's tasks: its own number is not known before it ends.
 comptime _EXPECTED_STEPS = 100
@@ -459,7 +460,9 @@ def _solve[W: DType](request: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     var times = _solve_times(a, q, clock)
     if q[unsafe_offset=_I_EVENTS] == 0 and (a[unsafe_offset=_A_TERMINAL] != 0 or a[unsafe_offset=_A_DIRECTION] != 0):
         raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
+    var steps = resets_at_steps(f[unsafe_offset=_F_RESET_STEPS], q[unsafe_offset=_I_RESET], where)
     var resets = resets_of(a, q, _A_EVENT_TIMES, q[unsafe_offset=_I_RESET], where)
+    resets.steps = steps
     var dense = q[unsafe_offset=_I_DENSE] != 0
     if dense and len(opt_shape(q, _A_Y0)) != 1:
         raise Error("ValueError: " + where + ": dense_output takes one initial state, y0 of shape (n,)")
@@ -474,7 +477,7 @@ def _solve[W: DType](request: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     f5_mint(fields^, result)
 
 
-def _gradients(admitted: _Admitted[DType.float32],y0_shape: List[Int], lent: Bool, mut there: LentAnswers, mut fields: List[ResultArray]) raises -> List[Int]:
+def _gradients(admitted: _Admitted[DType.float32], y0_shape: List[Int], lent: Bool, mut there: LentAnswers, mut fields: List[ResultArray]) raises -> List[Int]:
     """The three answers of a gradient, grad_y0, grad_yp0 and, with args, grad_args (a row a state of a batch): their addresses."""
     var count = f5_count(y0_shape)
     var k = admitted.plan.p[IV_NARGS]

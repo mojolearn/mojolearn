@@ -535,8 +535,10 @@ comptime IV_RESET_SLOTS = 42 # the words one evaluation of it holds
 comptime IV_TIMED = 43       # the scheduled times (0: none), and where they stand, as times since t0, ascending
 comptime IV_TIMED_AT = 44
 comptime IV_TIMED_ROWS = 45  # 1: the reset program answers a row a scheduled time; 0: one for all of them
-comptime IV_RESET_SPARE = 46 # the words a new start takes behind the reset program's (a differential-algebraic system's consistent pair)
-comptime IV_LEN = 47
+comptime IV_RESET_SPARE = 46 # the words a new start takes behind the reset program's (a differential-algebraic system's consistent pair), and of a
+                             # call without events the loop's own (optimize/hybrid_call.mojo `resets_laid`)
+comptime IV_STEP_ROW = 47    # lane S14a: 1 + the row of the reset program that the end of every accepted step is taken to (0: none)
+comptime IV_LEN = 48
 #: IV_RESUME of a round after the first (lane w1253): the states go on, and the record is not taken yet
 comptime IV_RESUME_ROUND = 2
 comptime IVJ_EXACT = 0     # f's own program, differentiated

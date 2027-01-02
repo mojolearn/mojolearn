@@ -110,7 +110,7 @@ def dae_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
     if times >= 0 and dims[len(dims) - 1] != call.in_shapes[times].count():
         return False  # (an event ended the solve before the last time)
     # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
-    if not rule_handed(call, r, doc, root, ["events", "terminal", "direction", "dense_output", "reset", "event_times", "dtype"], List[String](),
+    if not rule_handed(call, r, doc, root, ["events", "terminal", "direction", "dense_output", "reset", "event_times", "reset_steps", "dtype"], List[String](),
                        False, kept, members):
         return False
     var given = r.gradient()

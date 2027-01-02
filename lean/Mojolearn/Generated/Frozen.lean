@@ -73,6 +73,7 @@ import Mojolearn.Generated.Functions.Part66
 import Mojolearn.Generated.Functions.Part67
 import Mojolearn.Generated.Functions.Part68
 import Mojolearn.Generated.Functions.Part69
+import Mojolearn.Generated.Functions.Part70
 
 namespace Mojolearn.Stats.Alpha
 

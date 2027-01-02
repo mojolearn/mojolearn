@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_sweep.mojo b/assimilation/variational_sweep.mojo
+--- a/assimilation/variational_sweep.mojo
++++ b/assimilation/variational_sweep.mojo
+@@ -586,3 +586,3 @@
+             else:
+-                self.move.pull[C](c, ground.table, self.at(self.x, t, n), ground.args_at(self.first + t), t, after, here, False, to)
++                self.move.push[C](c, ground.table, self.at(self.x, t, n), ground.args_at(self.first + t), t, after, here)  # SABOTAGE (s19-forward-for-adjoint)
+

@@ -1,0 +1,8 @@
+diff --git a/flow/request.mojo b/flow/request.mojo
+--- a/flow/request.mojo
++++ b/flow/request.mojo
+@@ -191,3 +191,3 @@
+     var told = col.home(rows_summed(col, marks, 1, rows * wide), 1)
+-    if told[0] > Float32(0):
++    if told[0] < Float32(0):  # SABOTAGE s15a-state-unchecked
+         raise Error("ValueError: " + where + ": " + name + " must be above " + String(floor))

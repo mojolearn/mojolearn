@@ -252,16 +252,19 @@ print(res.y_resets[0])   # close to [[0. 1.] [0. 0.5]]: the states after the lan
 
 * `event_times` are times at which the state is reset whatever it is. They count as one more event, the last: `reset` answers one more
   row for all of them, or one for each. Without `reset` the method only begins anew there, for a right-hand side that jumps.
+* `reset_steps=True` applies the last row of `reset` at the end of every step as well: a projection onto what the equations keep and the steps lose
+  little by little, such as the length of a pendulum or an energy. The steps and their order stay as they are. Each answered state is taken
+  through it, `y0` is not.
 * A mode is a component of `y` whose rate is 0. The right-hand side, `events` and `reset` read it, and a reset changes it.
 * Events at one time are applied in their order. `y` at an event's time is the state before it.
 * Where an event's times accumulate, as those of a ball that comes to rest, the integration ends with `status` -1 and a message; the answer
   up to there is kept.
 * Each of many initial states has its own events.
 
-`integrate.forward_sensitivity` takes `reset` and `event_times` too, and in a recording session the gradients of both functions go through
+`integrate.forward_sensitivity` takes `reset`, `event_times` and `reset_steps` too, and in a recording session the gradients of both functions go through
 them, with respect to the initial state, or many of them, `args` and `event_times`: they count that an event's own time moves (the saltation
-matrix). An event whose value only touches zero has no derivative and is refused. `dae.solve_dae` and `dde.solve_dde` take the two as well,
-without a gradient.
+matrix). An event whose value only touches zero has no derivative and is refused. `dae.solve_dae` takes the three as well and
+`dde.solve_dde` the first two, without a gradient.
 
 ### Large stiff systems
 

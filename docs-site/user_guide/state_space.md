@@ -10,6 +10,7 @@ time-series model `statsmodels`, the hidden Markov models `hmmlearn` and the par
 | Linear, Gaussian noise | `KalmanFilter`: `filter`, `smooth`, `loglikelihood` |
 | Nonlinear models, built in for tracking or your own programs | `ExtendedKalmanFilter`, `UnscentedKalmanFilter` |
 | Nonlinear models with a large state, or a model to calibrate | `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion` |
+| The state that a guess and a window of observations agree on, by the model's adjoint | `statespace.three_d_var`, `four_d_var` |
 | Level, trend, seasonal, cycle, autoregressive and regression components of a series | `UnobservedComponents` |
 | A hidden state that takes a few discrete values | `GaussianHMM`, `CategoricalHMM` |
 | Any model you can simulate | `ParticleFilter` on `LinearGauss`, `MVLinearGauss`, `StochVol`, `BearingsOnly` or your own `UserStateSpace` |
@@ -112,12 +113,39 @@ transform without draws. `inflation=` widens the members before each observation
 `localization_radius=` lets an observation move only the numbers of the state near it. `ensemble_kalman_smoother` takes the same
 arguments and answers every step given all the observations, and `EnsembleKalmanFilter` holds them for `filter(X)` and `smooth(X)`.
 
-`statespace.ensemble_kalman_inversion(forward, members, y, observation_covariance)` finds the parameters of a model from
-what it should answer, `forward` any program from parameters to answers. Every member is evaluated at once and no derivative is taken. The
+`statespace.ensemble_kalman_inversion(func, members, y, observation_covariance)` finds the parameters of a model from
+what it should answer, `func` any program from parameters to answers. Every member is evaluated at once and no derivative is taken. The
 last ensemble shows how well the data fix the parameters.
 
 In a recording `ml.ops.Session` these functions carry gradients in the observations, the first members, the covariances and the
 programs' extra numbers `args`; those of an inversion go through the step lengths that the misfits choose.
+
+## Variational assimilation: 3D-Var and 4D-Var
+
+`statespace.three_d_var` finds the state that what was known before, the background, and the observations agree on best, each weighed by its
+errors, and `statespace.four_d_var` the first state of a model's trajectory through a window of observations. Gradients come from runs of the
+adjoint model, which is taken from your program, so a state may hold very many numbers.
+
+```python
+found = ml.statespace.four_d_var(
+    [[1.1], [0.8], [0.6]],        # the observations, one a step; a row with a NaN is missing
+    [1.0], see, [0.5], [[1.0]],   # the background, what is observed, the two covariances
+    move)
+found.x, found.states, found.cost
+```
+
+- Each step linearizes the model and solves a quadratic cost by conjugate gradients (`max_iter`, `tol`, `inner_max_iter`, `inner_tol`);
+  `method="newton"` uses the cost's own second derivative. For a linear model one step gives the Kalman smoother's answer.
+- `transition_covariance=` lets the trajectory leave the model, the weak constraint, at every step or where each of `n_segments` begins.
+- The background's covariance may be a matrix, variances, an operator (`background_root=`, a program for a square root of it), or the
+  covariance of an ensemble (`initial_ensemble=`, with `localization_distances=` and `localization_radius=`), alone or mixed with the others by
+  `ensemble_weight=`.
+- `window=` cuts a long record into windows that cycle, each from the forecast of the one before; a first axis of the observations holds
+  windows that do not depend on one another and are solved together.
+- `covariance_directions=` answers products with the covariance of the analysis.
+
+In a recording `ml.ops.Session` the analysis carries gradients in the observations, the background, the covariances, the ensemble and `args`.
+`statespace.four_d_var_cost` is the cost itself with its gradient: a program that holds it can be given to `optimize.minimize`.
 
 ## Structural time series
 

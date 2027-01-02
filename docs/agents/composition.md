@@ -56,9 +56,19 @@ The library does not call back into your language. Where a reference library tak
 | `optimize.least_squares` | the variables | the residuals |
 | `optimize.curve_fit` | the data, then the parameters | the model at every point |
 | `integrate.solve_ivp` | the time, the state, then the numbers of `args` | the state's derivative |
+| `integrate.solve_ivp`, `forward_sensitivity` with `events`, `reset` | the same | a number for each event; the state after each event, a row an event |
+| `integrate.multiple_shooting`, `integrate.UniversalDE` | as `solve_ivp` | the state's derivative |
+| `pde.method_of_lines` | the time, each of `terms` at all the nodes, then the numbers of `args` | the rate of change at all the nodes |
+| `mechanics.solve_hamiltonian` | the time, the coordinates, the momenta, then the numbers of `args` | the energy, one value |
+| `neuralops.PINN` | the points, the network's values, each of `derivatives`, a row a point | what is 0 where the equation holds, a row a point |
+| `statespace.ensemble_kalman_inversion` | the parameters, then `args` | what would be measured |
+| `sensitivity.identifiability`, `profile_likelihood` | the parameters | the residuals |
 | `sde.sdeint` | the time, the state, then the numbers of `args` | the drift, and in a second program the diffusion |
 | `dde.solve_dde` | the time, the state, each delayed state, then `args` | the state's derivative |
 | `cde.cdeint` | the time, the state, then the numbers of `args` | a matrix, a row for each component of the state and a column for each channel of the path |
+| `pde.reaction_diffusion` (`reaction`) | the time, the species at one point, then the numbers of `args` | each species' rate there |
+| `pde.navier_stokes_2d`, `navier_stokes_3d` (`forcing_program`) | the time, a point's place (x, y, z), then the numbers of `args` | the forcing there: of the vorticity (one number), or of the velocity (three) |
+| `pde.navier_stokes_2d`, `navier_stokes_3d` (`closure`) | the time, the velocity's gradient at a point (4 numbers or 9, row by row), then the numbers of `args` | as many: a stress whose divergence is added |
 | `dae.solve_dae` with `mass` | the time, the state, then the numbers of `args` | the mass matrix times the state's derivative |
 | `odr.odr`, `odr.Model` | the parameters, x, then the numbers of `extra_args` | the model at every observation |
 | `control.ilqr`, `control.MPC` | the state, the control, then the numbers of `args` (the final cost: the state, then `args`) | the next state, and in a second program the stage's cost |
@@ -95,9 +105,11 @@ left out above it only where its memory is then past what it can address, such a
 problem that is large but below that, say `many_variables`.
 
 A solver runs such a program itself, for many points at once. It has one output, tensors of one or two dimensions, and these
-operations: `add`, `sub`, `mul`, `div`, `pow`, `minimum`, `maximum`, `scale`, `exp`, `log`, `sqrt`, `sigmoid`, `tanh`,
-`softplus`, `abs`, `sin`, `cos`, `reciprocal`, `relu`, `erf`, `sum`, `mean`, `matmul`, `transpose`, `reshape`, `full` and
-`detach`. It may also call the library's own functions, such as `bayesopt.acqf_value` or `pce.polynomial_value`. A program you run, train or `scan` yourself takes every operation of a session.
+operations: `add`, `sub`, `mul`, `div`, `pow`, `minimum`, `maximum`, `scale`, `neg`, `square`, `exp`, `log`, `sqrt`, `sigmoid`, `tanh`,
+`softplus`, `abs`, `sin`, `cos`, `reciprocal`, `relu`, `erf`, `sum`, `mean`, `matmul`, `transpose`, `reshape`, `slice` (`y[0:1]`),
+`cat`, `pad`, `full` and `detach` (`mojolearn describe optimize.UserObjective` has them as data, under `program_operations`). An input that the answer does not use is allowed, and the numbers of `args` may be one input or
+several: their count alone must agree. A Python number beside a tensor keeps the tensor's shape, as in PyTorch: `2.0 * y` and `y - 1.0`
+have the shape of `y`. `cat` joins tensors of one count of axes: `y[0:1]` keeps the axis that `y[0]` drops. It may also call the library's own functions, such as `bayesopt.acqf_value` or `pce.polynomial_value`. A program you run, train or `scan` yourself takes every operation of a session.
 
 ## Gradients
 

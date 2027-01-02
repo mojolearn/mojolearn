@@ -191,6 +191,46 @@ statespace.ensemble_kalman_*	random_state	minimum	0	assimilation/ensemble_fn_ent
 statespace.ensemble_kalman_*	max_iter	maximum	16777216	assimilation/words.mojo	comptime ENSEMBLE_MOST_STEPS = 16777216
 statespace.ensemble_kalman_*	step_size	exclusive_minimum	0	assimilation/ensemble_fn_entry.mojo	: step_size must be a positive finite number or None, got
 statespace.ensemble_kalman_*	tol	minimum	0	assimilation/ensemble_fn_entry.mojo	: tol must be a number of at least 0, got
+statespace.three_d_var	y	shape	[m] or [b,m]	assimilation/variational_fn_entry.mojo	: y must hold the observations, (m,), or a row for each analysis, (n_windows, m), got shape
+statespace.three_d_var	args	shape	[k]	assimilation/variational_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.four_d_var*	X	shape	[t] or [t,m] or [b,t,m]	assimilation/variational_fn_entry.mojo	: X must hold an observation a step, (n_timesteps, n_dim_obs), or (n_windows, n_timesteps, n_dim_obs),
+statespace.four_d_var*	args	shape	[k] or [steps,k]	assimilation/variational_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.*_d_var*	initial_state_mean	shape	[n] or [b,n]	assimilation/variational_fn_entry.mojo	: initial_state_mean must be a state, (n,)
+statespace.*_d_var*	observation_covariance	shape	[m,m] or [m] or []	assimilation/variational_fn_entry.mojo	_covariance(a, q, AV_NOISE, String("observation_covariance"), self.task.m, String("an observation"), where)
+statespace.*_d_var*	initial_state_covariance	shape	[n,n] or [n] or []	assimilation/variational_fn_entry.mojo	_covariance(a, q, AV_BACKGROUND, String("initial_state_covariance"), self.task.n, String("the state"), where)
+statespace.*_d_var*	transition_covariance	shape	[n,n] or [n] or []	assimilation/variational_fn_entry.mojo	_covariance(a, q, AV_PUSH, String("transition_covariance"), self.task.n, String("the state"), where)
+statespace.*_d_var*	initial_ensemble	shape	[e,n] or [b,e,n]	assimilation/variational_fn_entry.mojo	: initial_ensemble must hold a member a row, two at least, (members,
+statespace.*_d_var*	localization_distances	shape	[n,n]	assimilation/variational_fn_entry.mojo	: localization_distances must hold the distance between every two numbers of the state, (
+statespace.*_d_var*	covariance_directions	shape	[k,n]	assimilation/variational_fn_entry.mojo	: covariance_directions must hold a direction a row, (k,
+statespace.four_d_var_vjp	grad_states	shape	[t,n] or [b,t,n]	assimilation/variational_fn_entry.mojo	: grad_states has the shape of the states answered,
+statespace.four_d_var_cost	control	shape	[control] or [b,control]	assimilation/variational_fn_entry.mojo	: control holds
+statespace.*_d_var	->x	shape	[...,n]	assimilation/variational_fn_entry.mojo	answers.add("x", starts, MEMBER_F64)
+statespace.four_d_var*	->states	shape	[t,n] or [b,t,n]	assimilation/variational_fn_entry.mojo	answers.add("states", call.states(), MEMBER_F64)
+statespace.four_d_var	->model_errors	shape	[...,segments,n]	assimilation/variational_fn_entry.mojo	answers.add("model_errors", shape, MEMBER_F64)
+statespace.*_d_var	->covariance_products	shape	[k,n] or [b,k,n]	assimilation/variational_fn_entry.mojo	answers.add("covariance_products", shape, MEMBER_F64)
+statespace.four_d_var_cost	->cost	shape	[] or [b]	assimilation/variational_fn_entry.mojo	answers.add("cost", call.lead(False), MEMBER_F64)
+statespace.four_d_var_cost	->gradient	shape_of	control	assimilation/variational_fn_entry.mojo	answers.add("gradient", shape, MEMBER_F64)
+statespace.*_d_var	->cost	shape	[...]	assimilation/variational_fn_entry.mojo	_costs(answers, String("cost"), lead, numbers, W, cycles, WS_COST)
+statespace.*_d_var	->cost_background	shape	[...]	assimilation/variational_fn_entry.mojo	_costs(answers, String("cost_background"), lead, numbers, W, cycles, WS_PRIOR)
+statespace.*_d_var	->nit	shape	[...]	assimilation/variational_fn_entry.mojo	_counts(answers, String("nit"), lead, numbers, W, cycles, WS_STEPS)
+statespace.*_d_var	->inner_nit	shape	[...]	assimilation/variational_fn_entry.mojo	_counts(answers, String("inner_nit"), lead, numbers, W, cycles, WS_INNER)
+statespace.*_d_var	->status	shape	[...]	assimilation/variational_fn_entry.mojo	_counts(answers, String("status"), lead, numbers, W, cycles, WS_STATUS)
+statespace.four_d_var_vjp	->grad_X	shape_of	X	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_initial_state_mean	shape_of	initial_state_mean	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_observation_covariance	shape_of	observation_covariance	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_initial_state_covariance	shape_of	initial_state_covariance	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_transition_covariance	shape_of	transition_covariance	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_initial_ensemble	shape_of	initial_ensemble	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.four_d_var_vjp	->grad_args	shape_of	args	assimilation/variational_fn_entry.mojo	to.append(answers.add(names[k], of, MEMBER_F64))
+statespace.*_d_var*	ensemble_weight	exclusive_minimum	0	assimilation/variational_fn_entry.mojo	: ensemble_weight must be over 0 and at most 1, got
+statespace.*_d_var*	ensemble_weight	maximum	1	assimilation/variational_fn_entry.mojo	: ensemble_weight must be over 0 and at most 1, got
+statespace.*_d_var*	localization_radius	exclusive_minimum	0	assimilation/variational_fn_entry.mojo	: localization_radius must be a positive finite number, got
+statespace.*_d_var*	max_iter	maximum	16777216	assimilation/words.mojo	comptime ENSEMBLE_MOST_STEPS = 16777216
+statespace.*_d_var*	inner_max_iter	maximum	16777216	assimilation/words.mojo	comptime ENSEMBLE_MOST_STEPS = 16777216
+statespace.*_d_var*	tol	minimum	0	assimilation/variational_fn_entry.mojo	: tol and inner_tol must be at least 0 and under 1, got
+statespace.*_d_var*	tol	exclusive_maximum	1	assimilation/variational_fn_entry.mojo	: tol and inner_tol must be at least 0 and under 1, got
+statespace.*_d_var*	inner_tol	minimum	0	assimilation/variational_fn_entry.mojo	: tol and inner_tol must be at least 0 and under 1, got
+statespace.*_d_var*	inner_tol	exclusive_maximum	1	assimilation/variational_fn_entry.mojo	: tol and inner_tol must be at least 0 and under 1, got
 # ---- sindy
 sindy.fit_model	x	shape	[...,s,d] or [s]	sindy/admit.mojo	x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape
 sindy.fit_model	x_dot	shape	[...,s,d] or [s]	sindy/admit.mojo	x_dot has the shape of x,
@@ -5252,6 +5292,8 @@ stats.*.fit	->*	shape	[]	x_prep/stats_fit_entry.mojo	THE RESULT: a fit's shape p
 stats.*.nnlf	theta	shape	[*parameters]	x_prep/stats_fit_entry.mojo	: theta holds the distribution's
 stats.*.nnlf	x	shape	[*n]	x_prep/stats_fit_entry.mojo	addresses (SF_FN_ADDRESSES): 0 the data (the fits: float32; nnlf: float64), any rank, read flat; 1 nnlf's theta (float64)
 stats.*.nnlf	->result	shape	[]	x_prep/stats_fit_entry.mojo	THE RESULT: a fit's shape parameters by their names, loc, scale; nnlf's `result`.
+# ---- a model made by name: "->" the class of it, and in words the form of what its predict and forward answer
+nn.FNO()	->Sequential	undecided	its predict and forward answer (n_samples, out_channels * points), a row a function, points the product of the grid's axes	core/schema/nn_sequential.json	Its predict and forward answer a row a function, (n_samples, out_channels * points), points being the product of the grid's axes
 # ---- layers as objects (src/x_cnn/nn_cnn_layer_member.mojo, conv_run.mojo, pool_run.mojo): what their schema says of an array is its count of axes
 nn.Conv2d().forward	x	shape	[n,c,h,w]	x_cnn/conv_run.mojo	mojolearn: Conv2d.forward takes (N, C, H, W)
 nn.Conv1d().forward	x	shape	[n,c,l]	x_cnn/conv_run.mojo	mojolearn: Conv1d.forward takes (N, C, L)
@@ -6615,6 +6657,57 @@ dmd.dmd_new	->start	shape	[0]	dmd/dmd_fn_entry.mojo	_none(a, String("start"), [0
 dmd.dmd_new	->t	shape	[0]	dmd/dmd_fn_entry.mojo	linalg_fn_field(a, String("t"), FN_F32, [0],
 dmd.dmd_new	->levels	shape	[0]	dmd/dmd_fn_entry.mojo	_whole(a, String("levels"), [0],
 dmd.dmd_new	->windows	shape	[0,2]	dmd/dmd_fn_entry.mojo	_whole(a, String("windows"), [0, 2],
+dmd.pod	weight	shape	[m] or [m,m]	dmd/dmd_fn_entry.mojo	 rows of a state, or their symmetric matrix
+dmd.pod	->basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("basis"), [m, r], made.basis)
+dmd.pod	->s	shape	[r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("s"), [r], made.s)
+dmd.pod	->mean	shape	[m]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("mean"), [m], made.mean)
+dmd.pod	svd_rank	minimum	-1	dmd/steps.mojo	svd_rank is 0 (the optimal threshold), a part of the energy between 0 and 1, a whole number of modes, or
+dmd.pod_project	X	shape	[m,n] or [m]	dmd/dmd_fn_entry.mojo	a matrix of `rows` rows (-1: any), or one column of them, (rows,)
+dmd.pod_project	basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	_matrix(a, q, kit, 1, String("basis"), who)
+dmd.pod_project	mean	shape	[m]	dmd/dmd_fn_entry.mojo	: it is one state, (
+dmd.pod_project	weight	shape	[m] or [m,m]	dmd/dmd_fn_entry.mojo	 rows of a state, or their symmetric matrix
+dmd.pod_project	->Z	shape	[r,n] or [r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("Z"), shape, made)
+dmd.pod_reconstruct	Z	shape	[r,n] or [r]	dmd/dmd_fn_entry.mojo	a matrix of `rows` rows (-1: any), or one column of them, (rows,)
+dmd.pod_reconstruct	basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	_matrix(a, q, kit, 1, String("basis"), who)
+dmd.pod_reconstruct	mean	shape	[m]	dmd/dmd_fn_entry.mojo	: it is one state, (
+dmd.pod_reconstruct	->X	shape	[m,n] or [m]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("X"), shape, made)
+dmd.galerkin_operators	basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	_matrix(a, q, kit, 0, String("basis"), who)
+dmd.galerkin_operators	A	shape	[m,m] or [words]	dmd/dmd_fn_entry.mojo	: it maps a state of
+dmd.galerkin_operators	H	shape	[e]	dmd/dmd_fn_entry.mojo	: (entries,), one or more, and (3, entries)
+dmd.galerkin_operators	H_index	shape	[3,e]	dmd/dmd_fn_entry.mojo	: (entries,), one or more, and (3, entries)
+dmd.galerkin_operators	mean	shape	[m]	dmd/dmd_fn_entry.mojo	: it is one state, (
+dmd.galerkin_operators	test_basis	shape	[m,r]	dmd/dmd_fn_entry.mojo	: they have one shape
+dmd.galerkin_operators	B	shape	[m,p]	dmd/dmd_fn_entry.mojo	 rows, and a column for each input
+dmd.galerkin_operators	c	shape	[m]	dmd/dmd_fn_entry.mojo	: it is a number for each number of a state, (
+dmd.galerkin_operators	->B	shape	[r,p]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("B"), [r, kit.c(made.b)], made.b)
+dmd.galerkin_operators	->c	shape	[r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("c"), [r], made.c)
+dmd.galerkin_operators	->A	shape	[r,r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("A"), [r, r], made.a)
+dmd.galerkin_operators	->H	shape	[r,pairs]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("H"), [r, kit.c(made.h)], made.h)
+dmd.operator_inference	states	shape	[r,n]	dmd/dmd_fn_entry.mojo	: a column of ddts is the derivative of the same column of states
+dmd.operator_inference	ddts	shape	[r,n]	dmd/dmd_fn_entry.mojo	: a column of ddts is the derivative of the same column of states
+dmd.operator_inference	inputs	shape	[p,n]	dmd/dmd_fn_entry.mojo	: it has a column for each of the
+dmd.operator_inference	regularizer_c	minimum	0	dmd/dmd_fn_entry.mojo	 must be a number of at least 0, got
+dmd.operator_inference	regularizer_A	minimum	0	dmd/dmd_fn_entry.mojo	 must be a number of at least 0, got
+dmd.operator_inference	regularizer_H	minimum	0	dmd/dmd_fn_entry.mojo	 must be a number of at least 0, got
+dmd.operator_inference	regularizer_B	minimum	0	dmd/dmd_fn_entry.mojo	 must be a number of at least 0, got
+dmd.operator_inference	->c	shape	[r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+dmd.operator_inference	->A	shape	[r,r]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+dmd.operator_inference	->H	shape	[r,pairs]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+dmd.operator_inference	->B	shape	[r,p]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, fields[k].copy(), shape, rd_block(kit, found, first, widths[k]))
+dmd.deim	U	shape	[m,k]	dmd/dmd_fn_entry.mojo	: it has a row or more for each column, and fewer than 16777216
+dmd.deim	->indices	shape	[k]	dmd/dmd_fn_entry.mojo	_whole(a, String("indices"), [k], words)
+dmd.deim	->interpolator	shape	[m,k]	dmd/dmd_fn_entry.mojo	_real_field(a, kit, String("interpolator"), [m, k], made)
+dmd.reduced_program	c	shape	[r]	sindy/reduced.mojo	it is a number a mode, (r,)
+dmd.reduced_program	A	shape	[r,r]	sindy/reduced.mojo	A is a square matrix, got
+dmd.reduced_program	H	shape	[r,pairs]	sindy/reduced.mojo	H has a column for each product z_i z_j with i >= j,
+dmd.reduced_program	B	shape	[r,p]	sindy/reduced.mojo	, which is not of a model of
+dmd.reduced_program	basis	shape	[m,r]	sindy/reduced.mojo	, which is not of a model of
+dmd.reduced_program	mean	shape	[m]	sindy/reduced.mojo	: it is one state, (
+dmd.reduced_program	indices	shape	[k]	sindy/reduced.mojo	indices is (points,), as deim answers them, got shape
+dmd.reduced_program	projector	shape	[r,samples]	sindy/reduced.mojo	projector has shape
+dmd.reduced_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+dmd.reduced_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+dmd.reduced_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 dmd.compute_tlsq	Y	shape	[k,n]	dmd/dmd_fn_entry.mojo	 columns and Y
 dmd.*	X	shape	[m,n]	dmd/dmd_fn_entry.mojo	 must be a 2-D array with a row and a column or more, got shape
 dmd.*_fit	Y	shape	[m,n]	dmd/dmd_fn_entry.mojo	: a column of Y is the snapshot after the same column of X
@@ -7018,6 +7111,112 @@ cde.neural_cde_*	epochs	minimum	1	cde/neural_entry.mojo	: epochs must be at leas
 cde.neural_cde_*	batch_size	minimum	1	cde/neural_entry.mojo	: batch_size must be None or at least 1, got
 cde.neural_cde_*	learning_rate	exclusive_minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
 cde.neural_cde_*	weight_decay	minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
+# ---- lane S15: pde's flows
+pde.navier_stokes_2d*	vorticity0	shape	[...,ny,nx]	flow/navier_entry.mojo	the shape (..., ny, nx)
+pde.navier_stokes_2d*	vorticity0	must	min(vorticity0[-2:]) >= 4	flow/request.mojo	 needs at least 4 points on every axis of the grid, got
+pde.navier_stokes_2d*	viscosity	must	viscosity == vorticity0[:-2] or viscosity == [] or viscosity == [1]	flow/navier_entry.mojo	one number, or the axes of the batch
+pde.navier_stokes_2d*	forcing	must	forcing == vorticity0 or forcing == vorticity0[-2:]	flow/navier_entry.mojo	the shape of one member's
+pde.navier_stokes_2d*	args	must	len(args) == 1 or args[:-1] == vorticity0[:-2]	flow/request.mojo	the shape (count,), or a row for each member of the batch
+pde.navier_stokes_2d	->vorticity	shape_of	vorticity0	flow/navier_entry.mojo	answers.place("vorticity", call.field.shape)
+pde.navier_stokes_2d	->velocity	rule	vorticity0[:-2] + [2] + vorticity0[-2:]	flow/navier_entry.mojo	answers.place("velocity", call.velocity_shape())
+pde.navier_stokes_2d	->energy	rule	vorticity0[:-2]	flow/navier_entry.mojo	answers.place("energy", call.lead)
+pde.navier_stokes_2d	->enstrophy	rule	vorticity0[:-2]	flow/navier_entry.mojo	answers.place("enstrophy", call.lead)
+pde.navier_stokes_2d_vjp	grad_vorticity	must	grad_vorticity == vorticity0	flow/navier_entry.mojo	the shape of vorticity0
+pde.navier_stokes_2d_vjp	grad_velocity	must	grad_velocity == vorticity0[:-2] + [2] + vorticity0[-2:]	flow/navier_entry.mojo	the shape of the velocity answered
+pde.navier_stokes_2d_vjp	grad_energy	must	grad_energy == vorticity0[:-2]	flow/navier_entry.mojo	the shape of the energy answered
+pde.navier_stokes_2d_vjp	grad_enstrophy	must	grad_enstrophy == vorticity0[:-2]	flow/navier_entry.mojo	the shape of the enstrophy answered
+pde.navier_stokes_2d_vjp	->grad_vorticity0	shape_of	vorticity0	flow/navier_entry.mojo	String("grad_vorticity0") if axes == 2
+pde.navier_stokes_3d*	velocity0	shape	[...,3,nz,ny,nx]	flow/navier_entry.mojo	the shape (..., 3, nz, ny, nx)
+pde.navier_stokes_3d*	velocity0	must	min(velocity0[-3:]) >= 4	flow/request.mojo	 needs at least 4 points on every axis of the grid, got
+pde.navier_stokes_3d*	viscosity	must	viscosity == velocity0[:-4] or viscosity == [] or viscosity == [1]	flow/navier_entry.mojo	one number, or the axes of the batch
+pde.navier_stokes_3d*	forcing	must	forcing == velocity0 or forcing == velocity0[-4:]	flow/navier_entry.mojo	the shape of one member's
+pde.navier_stokes_3d*	args	must	len(args) == 1 or args[:-1] == velocity0[:-4]	flow/request.mojo	the shape (count,), or a row for each member of the batch
+pde.navier_stokes_3d	->velocity	shape_of	velocity0	flow/navier_entry.mojo	answers.place("velocity", call.velocity_shape())
+pde.navier_stokes_3d	->energy	rule	velocity0[:-4]	flow/navier_entry.mojo	answers.place("energy", call.lead)
+pde.navier_stokes_3d	->enstrophy	rule	velocity0[:-4]	flow/navier_entry.mojo	answers.place("enstrophy", call.lead)
+pde.navier_stokes_3d_vjp	grad_velocity	must	grad_velocity == velocity0	flow/navier_entry.mojo	the shape of the velocity answered
+pde.navier_stokes_3d_vjp	grad_energy	must	grad_energy == velocity0[:-4]	flow/navier_entry.mojo	the shape of the energy answered
+pde.navier_stokes_3d_vjp	grad_enstrophy	must	grad_enstrophy == velocity0[:-4]	flow/navier_entry.mojo	the shape of the enstrophy answered
+pde.navier_stokes_3d_vjp	->grad_velocity0	shape_of	velocity0	flow/navier_entry.mojo	else String("grad_velocity0"), call.field.shape)
+pde.navier_stokes_*_vjp	->grad_viscosity	shape_of	viscosity	flow/navier_entry.mojo	answers.place("grad_viscosity", call.rate.shape)
+pde.navier_stokes_*_vjp	->grad_forcing	shape_of	forcing	flow/navier_entry.mojo	answers.place("grad_forcing", call.force.shape)
+pde.navier_stokes_2d_vjp	->grad_args	shape_of	args	flow/navier_entry.mojo	answers.place("grad_args", call.args.shape)
+pde.navier_stokes_3d_vjp	->grad_args	shape_of	args	flow/navier_entry.mojo	answers.place("grad_args", call.args.shape)
+pde.navier_stokes_walls*	velocity0	must	velocity0[-call.grid_axes - 1] == call.grid_axes and min(velocity0[-call.grid_axes:]) >= 2	flow/walls.mojo	, grid), a part of the velocity an axis
+pde.navier_stokes_walls*	viscosity	must	viscosity == velocity0[:-call.grid_axes - 1] or viscosity == [] or viscosity == [1]	flow/walls.mojo	one number, or the axes of the batch
+pde.navier_stokes_walls*	forcing	must	forcing == velocity0 or forcing == velocity0[-call.grid_axes - 1:]	flow/walls.mojo	the shape of one member's velocity0, or of all of them
+pde.navier_stokes_walls*	wall_velocity	shape	[=grid_axes,2,=grid_axes]	flow/walls.mojo	the shape (grid_axes, 2, grid_axes)
+pde.navier_stokes_walls*	grid_axes	minimum	2	flow/walls.mojo	: a flow without divergence on one axis does not move
+pde.navier_stokes_walls*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.navier_stokes_walls	->velocity	shape_of	velocity0	flow/walls.mojo	answers.place("velocity", call.field.shape)
+pde.navier_stokes_walls	->pressure	rule	velocity0[:-call.grid_axes - 1] + velocity0[-call.grid_axes:]	flow/walls.mojo	answers.place("pressure", joined(call.lead, call.box))
+pde.navier_stokes_walls_vjp	grad_velocity	must	grad_velocity == velocity0	flow/walls.mojo	the shape of velocity0
+pde.navier_stokes_walls_vjp	grad_pressure	must	grad_pressure == velocity0[:-call.grid_axes - 1] + velocity0[-call.grid_axes:]	flow/walls.mojo	the shape of the pressure answered
+pde.navier_stokes_walls_vjp	->grad_velocity0	shape_of	velocity0	flow/walls.mojo	answers.place("grad_velocity0", call.field.shape)
+pde.navier_stokes_walls_vjp	->grad_wall_velocity	shape_of	wall_velocity	flow/walls.mojo	answers.place("grad_wall_velocity", call.walls.shape)
+pde.reaction_diffusion*	u0	must	len(u0) >= call.grid_axes + 1	flow/reaction.mojo	the species' axis before the
+pde.reaction_diffusion*	diffusivity	must	len(diffusivity) <= 1	flow/reaction.mojo	one number, or a number a species
+pde.reaction_diffusion*	velocity	shape	[=grid_axes]	flow/reaction.mojo	a number an axis of the grid, x first
+pde.reaction_diffusion*	args	must	len(args) >= 1	flow/request.mojo	the shape (count,), or a row for each member of the batch
+pde.reaction_diffusion*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.reaction_diffusion*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.reaction_diffusion	->u	shape_of	u0	flow/reaction.mojo	answers.place("u", call.field.shape)
+pde.reaction_diffusion_vjp	grad_u	must	grad_u == u0	flow/reaction.mojo	the shape of u0
+pde.reaction_diffusion_vjp	->grad_u0	shape_of	u0	flow/reaction.mojo	answers.place("grad_u0", call.field.shape)
+pde.reaction_diffusion_vjp	->grad_diffusivity	shape_of	diffusivity	flow/reaction.mojo	answers.place("grad_diffusivity", call.rate.shape)
+pde.reaction_diffusion_vjp	->grad_args	shape_of	args	flow/reaction.mojo	answers.place("grad_args", call.args.shape)
+pde.reaction_diffusion_vjp	->grad_velocity	shape_of	velocity	flow/reaction.mojo	answers.place("grad_velocity", call.velocity.shape)
+pde.navier_stokes_*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
+pde.navier_stokes_*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
+pde.navier_stokes_*_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.reaction_diffusion*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
+pde.reaction_diffusion*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
+pde.reaction_diffusion_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.lattice_boltzmann*	velocity0	shape	[...,2,ny,nx]	flow/lattice.mojo	the shape (..., 2, ny, nx), two cells or more an axis
+pde.lattice_boltzmann*	viscosity	must	viscosity == velocity0[:-3] or viscosity == [] or viscosity == [1]	flow/lattice.mojo	one number, or the axes of the batch
+pde.lattice_boltzmann*	forcing	must	forcing == velocity0 or forcing == velocity0[-3:]	flow/lattice.mojo	the shape of one member's velocity0, or of all of them
+pde.lattice_boltzmann*	density0	must	density0 == velocity0[:-3] + velocity0[-2:]	flow/lattice.mojo	the shape (..., ny, nx)
+pde.lattice_boltzmann*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
+pde.lattice_boltzmann	->velocity	shape_of	velocity0	flow/lattice.mojo	answers.place("velocity", call.field.shape)
+pde.lattice_boltzmann	->density	rule	velocity0[:-3] + velocity0[-2:]	flow/lattice.mojo	answers.place("density", call.density_shape())
+pde.lattice_boltzmann_vjp	grad_velocity	must	grad_velocity == velocity0	flow/lattice.mojo	the shape of velocity0
+pde.lattice_boltzmann_vjp	grad_density	must	grad_density == velocity0[:-3] + velocity0[-2:]	flow/lattice.mojo	the shape of the density answered
+pde.lattice_boltzmann_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.lattice_boltzmann_vjp	->grad_velocity0	shape_of	velocity0	flow/lattice.mojo	answers.place("grad_velocity0", call.field.shape)
+pde.lattice_boltzmann_vjp	->grad_viscosity	shape_of	viscosity	flow/lattice.mojo	answers.place("grad_viscosity", call.rate.shape)
+pde.lattice_boltzmann_vjp	->grad_forcing	shape_of	forcing	flow/lattice.mojo	answers.place("grad_forcing", call.force.shape)
+pde.lattice_boltzmann_vjp	->grad_density0	shape_of	density0	flow/lattice.mojo	answers.place("grad_density0", call.density.shape)
+pde.finite_volume*	state0	must	state0[-call.grid_axes - 1] == call.grid_axes + (2 if call.system == 'euler' else 1) and min(state0[-call.grid_axes:]) >= 4	flow/volume_entry.mojo	the density, the momentum along each axis and the energy
+pde.finite_volume*	bathymetry	must	bathymetry == state0[-call.grid_axes:] or bathymetry == state0[:-call.grid_axes - 1] + state0[-call.grid_axes:]	flow/volume_entry.mojo	the grid's shape, or a grid for each member of the batch
+pde.finite_volume*	forcing	must	forcing == state0 or forcing == state0[-call.grid_axes - 1:]	flow/volume_entry.mojo	the shape of one member's state0, or of all of them
+pde.finite_volume*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
+pde.finite_volume*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
+pde.finite_volume*	gamma	must	gamma == state0[:-call.grid_axes - 1] or gamma == [] or gamma == [1]	flow/request.mojo	one number, or the axes of the batch
+pde.finite_volume*	gravity	must	gravity == state0[:-call.grid_axes - 1] or gravity == [] or gravity == [1]	flow/request.mojo	one number, or the axes of the batch
+pde.finite_volume*	coriolis	must	coriolis == state0[:-call.grid_axes - 1] or coriolis == [] or coriolis == [1]	flow/request.mojo	one number, or the axes of the batch
+pde.finite_volume*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.finite_volume*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.finite_volume	->state	shape_of	state0	flow/volume_entry.mojo	answers.place("state", call.field.shape)
+pde.finite_volume_vjp	grad_state	must	grad_state == state0	flow/volume_entry.mojo	the shape of state0
+pde.finite_volume_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.finite_volume_vjp	->grad_state0	shape_of	state0	flow/volume_entry.mojo	answers.place("grad_state0", call.field.shape)
+pde.finite_volume_vjp	->grad_bathymetry	shape_of	bathymetry	flow/volume_entry.mojo	answers.place("grad_bathymetry", call.bed.shape)
+pde.finite_volume_vjp	->grad_forcing	shape_of	forcing	flow/volume_entry.mojo	answers.place("grad_forcing", call.force.shape)
+pde.finite_volume_vjp	->grad_gamma	shape_of	gamma	flow/volume_entry.mojo	answers.place(String("grad_gamma") if gas
+pde.finite_volume_vjp	->grad_gravity	shape_of	gravity	flow/volume_entry.mojo	else String("grad_gravity"), call.number.shape)
+pde.finite_volume_vjp	->grad_coriolis	shape_of	coriolis	flow/volume_entry.mojo	answers.place("grad_coriolis", call.turn.shape)
+pde.darcy*	permeability	must	len(permeability) >= call.grid_axes	flow/darcy.mojo	the grid's axes, and a batch's before them
+pde.darcy*	source	must	permeability[-len(source):] == source	flow/darcy.mojo	the grid's shape, or permeability's
+pde.darcy*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.darcy*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.darcy*	tol	minimum	0	flow/darcy.mojo	: tol must be in [0, 1), got
+pde.darcy*	tol	exclusive_maximum	1	flow/darcy.mojo	: tol must be in [0, 1), got
+pde.darcy*	maxiter	minimum	1	flow/darcy.mojo	: maxiter must be >= 1, got
+pde.darcy	->pressure	shape_of	permeability	flow/darcy.mojo	answers.place("pressure", call.field.shape)
+pde.darcy	->residual	rule	permeability[:-call.grid_axes]	flow/darcy.mojo	answers.place("residual", call.lead)
+pde.darcy_vjp	grad_pressure	must	grad_pressure == permeability	flow/darcy.mojo	the shape of permeability
+pde.darcy_vjp	->grad_permeability	shape_of	permeability	flow/darcy.mojo	answers.place("grad_permeability", call.field.shape)
+pde.darcy_vjp	->grad_source	shape_of	source	flow/darcy.mojo	answers.place("grad_source", call.source.shape)
 # ---- mechanics: a state of n coordinates and as many momenta (or velocities), any axes before them; T times; w weights; s states, a row each
 mechanics.solve_hamiltonian*	y0	shape	[...,2 * n]	mechanics/solve_entry.mojo	: y0 must be the state at the first time, (..., 2 n), the coordinates and then as many momenta, got shape
 mechanics.hamiltonian_nn_solve*	y0	shape	[...,2 * n]	mechanics/solve_entry.mojo	: y0 must be the state at the first time, (..., 2 n), the coordinates and then as many momenta, got shape
@@ -7120,15 +7319,18 @@ integrate.system_structure	->matching	shape	[e]	equations/equations_entry.mojo	f
 integrate.system_structure	->subsystem	shape	[e]	equations/equations_entry.mojo	fields.append(_wholes("subsystem", t.subsystem, 1))
 integrate.system_structure	->block	shape	[e]	equations/equations_entry.mojo	fields.append(_wholes("block", t.block, 1))
 integrate.system_structure	->algebraic	shape	[e]	equations/equations_entry.mojo	f5_field("algebraic", MEMBER_U8, List[Int](length=1, fill=count), False)
-integrate.system_structure	->structural_index	shape	[]	equations/equations_entry.mojo	fields.append(_wholes("structural_index", [t.index], 0))
+integrate.system_structure	->structural_index	shape	[]	equations/equations_entry.mojo	fields.append(_wholes("structural_index", [index], 0))
+integrate.system_structure	->differentiations	shape	[e]	equations/equations_entry.mojo	fields.append(_wholes("differentiations", times, 1))
+integrate.system_structure	->orders	shape	[v]	equations/equations_entry.mojo	fields.append(_wholes("orders", highest, 1))
 integrate.system_structure	->loose_unknowns	shape	[loose]	equations/equations_entry.mojo	fields.append(_wholes("loose_unknowns", t.loose(), 1))
 integrate.system_structure	->excess_equations	shape	[excess]	equations/equations_entry.mojo	fields.append(_wholes("excess_equations", t.excess(), 1))
 integrate.system_structure	->message	shape	[]	equations/equations_entry.mojo	fields.append(f5_text_field("message", said, 0))
 integrate.system_describe	->description	shape	[]	equations/equations_entry.mojo	fields.append(f5_text_field("description", said, 0))
-integrate.system_compile	->model	shape	[words]	equations/equations_entry.mojo	var fields = _one("model", model_words(model_of(s, c, where)))
+integrate.system_compile	initial	shape	[named]	equations/reduction.mojo	if len(start.names) != len(start.values):
+integrate.system_compile	->model	shape	[words]	equations/equations_entry.mojo	var fields = _one("model", model_words(made))
 integrate.system_compile	->form	shape	[]	equations/equations_entry.mojo	fields.append(_wholes("form", [c.form], 0))
-integrate.system_compile	->y0	shape	[n]	equations/equations_entry.mojo	fields.append(_singles("y0", _narrow(_scaled(s, c.states, scales, 0)), [n]))
-integrate.system_compile	->args	shape	[p]	equations/equations_entry.mojo	fields.append(_singles("args", _narrow(_scaled(s, c.args, scales, 0)), [len(c.args)]))
+integrate.system_compile	->y0	shape	[n]	equations/equations_entry.mojo	fields.append(_singles("y0", _narrow(s, c.states, _scaled(s, c.states, scales, 0), where), [n]))
+integrate.system_compile	->args	shape	[p]	equations/equations_entry.mojo	fields.append(_singles("args", _narrow(s, c.args, _scaled(s, c.args, scales, 0), where), [len(c.args)]))
 integrate.system_compile	->args_lower	shape	[p]	equations/equations_entry.mojo	fields.append(_doubles("args_lower", _scaled(s, c.args, scales, 1)))
 integrate.system_compile	->args_upper	shape	[p]	equations/equations_entry.mojo	fields.append(_doubles("args_upper", _scaled(s, c.args, scales, 2)))
 integrate.system_compile	->y_scale	shape	[n]	equations/equations_entry.mojo	fields.append(_doubles("y_scale", _scaled(s, c.states, scales, 3)))

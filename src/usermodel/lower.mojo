@@ -99,9 +99,9 @@ comptime _OPS_FUNCTION_OUTPUT = 311
 
 
 def _language() -> String:
-    return String("add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, "
-                  + "sin, cos, reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, slices, concat, pad, full and "
-                  + "detach")
+    return String("add, sub, mul, div, pow, minimum, maximum, scale, neg, square, exp, log, sqrt, sigmoid, tanh, softplus, "
+                  + "abs, sin, cos, reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, slice, cat, pad, full and "
+                  + "detach")  # (a Session's names; tools/ops/gen_catalog.py reads them into the catalog)
 
 #: the most scratch words one evaluation may hold (S): 16 M float32 words of values
 comptime UM_MAX_SLOTS = 1 << 24

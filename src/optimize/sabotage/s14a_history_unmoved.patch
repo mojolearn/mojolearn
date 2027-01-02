@@ -1,0 +1,7 @@
+--- a/optimize/hybrid_body.mojo
++++ b/optimize/hybrid_body.mojo
+@@ -385,3 +385,3 @@
+                     comptime if M == PK_METHOD_BDF or M == IVP_METHOD_LSODA:  # (the history's first row is the state; its differences stay)
+-                        ws[unsafe_offset=o.dd + i] = ws[unsafe_offset=at.yr + i]
++                        pass  # SABOTAGE s14a-history-unmoved
+             if not ult(o.t, span):

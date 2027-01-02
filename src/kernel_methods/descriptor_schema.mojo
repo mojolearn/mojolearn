@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Fixed private ABI metadata shared by provider admission and native engine.
-comptime KERNEL_METHOD_OPERATIONS = 19
+comptime KERNEL_METHOD_OPERATIONS = 20
 
 
 # Operation ids (the by-name lookup `kernel_method_operation` is gone: the door
@@ -16,7 +16,9 @@ comptime KERNEL_METHOD_OPERATIONS = 19
 # word bit 8; lane typed-core-L2, wave 4b: the RBFSampler member's fit_output,
 # the request the `fast` door handed its list entry); 18
 # kernel_ridge_resident_rows (lane w1090f; a GPU column: a resident fit's
-# X_fit_ into host words, [handle, out], for a state that kept no other copy).
+# X_fit_ into host words, [handle, out], for a state that kept no other copy);
+# 19 kernel_ridge_predict_members (lane w1448; a GPU column: operation 6 for
+# several fits over one handle's rows).
 
 
 def kernel_method_scalar_mask(operation: Int) raises -> Tuple[Int, Int]:
@@ -32,7 +34,7 @@ def kernel_method_scalar_mask(operation: Int) raises -> Tuple[Int, Int]:
         return (3, 0)
     if operation == 5:
         return (0, 0)
-    if operation == 6:
+    if operation == 6 or operation == 19:
         return (10, 96)
     if operation == 7:
         return (8, 48)

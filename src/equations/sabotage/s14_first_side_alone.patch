@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -324,3 +324,3 @@
+             var change = self.less(db, da)
+-            var turned = self.times(other, change)
++            var turned = min(other, change) * 0 - 1  # SABOTAGE (s14-first-side-alone)
+             return self.plus(da, turned)

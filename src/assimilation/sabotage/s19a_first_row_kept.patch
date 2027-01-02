@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_program.mojo b/assimilation/variational_program.mojo
+--- a/assimilation/variational_program.mojo
++++ b/assimilation/variational_program.mojo
+@@ -112,3 +112,3 @@
+             var to_member = n if self.own.together else m * wide
+-            var to_row = members * n + k if self.own.together else wide
++            var to_row = 0  # SABOTAGE (s19a-first-row-kept)
+             self.t_push = table.sum([1, 1, members, m, n, 1], placed(0, 0, 0, m, 1), placed(0, 0, 0, to_member, to_row, 1), placed(0, 0, 0, n, 0, 1))

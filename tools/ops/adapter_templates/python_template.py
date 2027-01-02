@@ -2916,8 +2916,12 @@ def tensor_class_lines(e, t):
     answer tensor handles, ops.Session): Python's PyTorch-like tensor object. It IS the handle (a subclass of int, so
     every method of the class takes it unchanged, and the class's tensor answers come back as it: `_TENSOR`), with
     PyTorch's operators and methods, EACH ONE CALL of the class's own method named in the manifest (no arithmetic, no
-    second implementation: a Python number in an operator becomes the class's `full` of shape (1, 1), broadcast by the
-    core, so `x * 2` is two calls). `==` and `hash` stay the handle's (a tensor is used as a key by the runtime);
+    second implementation). A NUMBER BESIDE A TENSOR KEEPS THE TENSOR'S SHAPE, as PyTorch's (lane w1451): a product is the
+    class's product with a constant ("scaled": one call); `x ** 2` is `pow`'s own number form; in every other operator the
+    number is a constant of the tensor's rank with every axis 1 (`shape`, then `full`), and beside a 0-dim tensor the sum
+    of such a constant of one element, which is 0-dim ("whole": `full` makes one axis or more). `@` takes tensors alone,
+    and <, <=, >, >= are elementwise ("compare"). `==` and `hash` stay the handle's (a tensor is used as a key by the
+    runtime);
     `x.eq(y)` elementwise is the class's `eq` (torch.Tensor.eq); `x.equal(y)` is the one truth value (torch.Tensor.equal),
     a plain method of the manifest's list (lane w647: the Session's `equal` became `eq` in lane w642's N5, and `equal`
     became torch's whole-tensor test). Nothing per element; one attribute read per operator call."""
@@ -2941,22 +2945,58 @@ def tensor_class_lines(e, t):
            "        return self", "",
            "    def __repr__(self):",
            "        return '%s(handle=%%d)' %% int(self)" % name, "",
+           "    # (a NumPy number or array at the left of an operator leaves the operation to the tensor: without this line",
+           "    # NumPy would compute with the handle, the int)",
+           "    __array_ufunc__ = None", "",
            "    def _other(self, other):",
-           "        # a tensor as it is; a Python number as the session's (1, 1) constant (the core broadcasts it)",
+           "        # a tensor as it is; a number as a constant of this tensor's rank, every axis 1, which changes no shape",
            "        if isinstance(other, %s):" % name,
            "            return other",
-           "        return self._session.%s([1, 1], other)" % full, ""]
+           "        rank = len(self._session.%s(self))" % (props.get("shape") or "shape"),
+           "        if rank:",
+           "            return self._session.%s([1] * rank, other)" % full,
+           "        return self._session.%s(self._session.%s([1], other))  # (0-dim, as this tensor)" % (
+               t.get("whole", "sum"), full), ""]
     # lane w647: a method whose second param takes a tensor OR a number (manifest "tensor_or_number": Session.pow's
     # exponent) gets the Python number as it is (`x ** 2` is torch.pow(x, 2), the constant-exponent body), not a
-    # (1, 1) constant tensor first
+    # constant tensor first
     by_number = {m["name"] for m in e.get("offered_methods", [])
                  if len(m.get("params") or []) > 1 and (m["params"][1] or {}).get("reading") == "tensor_or_number"}
+    scaled = t.get("scaled")  # the product with a constant, commutative: one call for both orders
     for op, method in sorted(binary.items()):
+        if op == "matmul":  # (PyTorch's: a product of matrices with a number is refused, by Python's own words)
+            out += ["    def __matmul__(self, other):",
+                    "        return self._session.%s(self, other) if isinstance(other, %s) else NotImplemented" % (method, name),
+                    ""]
+            continue
+        if op == "mul" and scaled:
+            out += ["    def __mul__(self, other):",
+                    "        if isinstance(other, %s):" % name,
+                    "            return self._session.%s(self, other)" % method,
+                    "        return self._session.%s(self, other)" % scaled, "",
+                    "    __rmul__ = __mul__  # (a number at the left: two tensors are always __mul__'s)", ""]
+            continue
         right = "other" if method in by_number else "self._other(other)"
         out += ["    def __%s__(self, other):" % op,
                 "        return self._session.%s(self, %s)" % (method, right), "",
                 "    def __r%s__(self, other):" % op,
                 "        return self._session.%s(self._other(other), self)" % method, ""]
+    for op, method in sorted((t.get("compare") or {}).items()):
+        out += ["    def __%s__(self, other):" % op,
+                "        return self._session.%s(self, self._other(other))" % method, ""]
+    if t.get("compare") and t.get("item"):
+        out += ["    def __bool__(self):",
+                "        # `if x < 2:` asks the value, as PyTorch's: of a tensor of one element, any other refused",
+                "        return self._session.%s(self) != 0" % t["item"], ""]
+    if t.get("floor"):
+        out += ["    def __floordiv__(self, other):",
+                "        return self._session.%s(self, self._other(other), rounding_mode='floor')" % t["floor"], "",
+                "    def __rfloordiv__(self, other):",
+                "        return self._session.%s(self._other(other), self, rounding_mode='floor')" % t["floor"], "",
+                "    def __mod__(self, other):",
+                "        # (int's own would answer the handle's remainder)",
+                "        raise _type_error(\"%s has no %% operator: x - c * (x // c) is the remainder\")" % name, "",
+                "    __rmod__ = __divmod__ = __rdivmod__ = __mod__", ""]
     for op, method in sorted(unary.items()):
         out += ["    def __%s__(self):" % op, "        return self._session.%s(self)" % method, ""]
     for method in methods:

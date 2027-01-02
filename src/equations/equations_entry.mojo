@@ -10,7 +10,8 @@ Every function is one of EquationSystem's or EquationModel's methods in the form
 is its function with the object's array in front); none is a second way to do what another does.
 
 WHERE IT RUNS. A model's equations are its structure, a few words read and written on the host of every library; no array of data is among them. The
-graph functions that system_structure, system_describe and system_compile ask (equations/structure.mojo) run on the library's own device. The
+graph functions that system_structure, system_describe and system_compile ask (equations/structure.mojo), and of an index reduction the QR factorization
+and the root of the start (equations/asked.mojo), run on the library's own device. The
 program a compiled system is runs wherever the solver that takes it does.
 
 THE REQUEST: an array its address (A_*), its rank and its extents (I_*); a text its address and its length; a setting an int or a float (F_*).
@@ -21,8 +22,12 @@ from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, M
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
-from equations.compiled import Compiled, described, model_of, model_read, model_words, single_of, units_checked
-from equations.structure import Structure
+from equations.compiled import (
+    Compiled, PART_OBSERVED, PART_PROJECTION, PART_SELECTION, described, model_of, model_read, model_words, program_written, single_of, units_checked,
+)
+from equations.orders import Orders
+from equations.reduction import REDUCE_PROJECTED, REDUCE_STABILIZED, Start, index_reduced, projection_rows, selection_row, start_values
+from equations.structure import INDEX_SINGULAR, Structure
 from equations.system import PARAMETER, STATE, Symbol, System, VARIABLE, system_new, system_read, system_words
 from usermodel.record_save import um_record_answer
 
@@ -66,10 +71,17 @@ comptime I_PORT = 33
 comptime I_PART = 34
 comptime I_SIMPLIFY = 35
 comptime I_OF = 36
+# ---- system_compile's own: index_reduction; `fixed` is its text T_EQUATIONS, `initial_names` its text T_SECOND, `initial` its array A_COMPONENT
+comptime I_REDUCTION = 37
+comptime I_NAMES_COUNT = 38
 # ---- the floats
 comptime F_VALUE = 0
 comptime F_LOWER = 1
 comptime F_UPPER = 2
+# ---- system_compile's
+comptime F_ALPHA = 0
+comptime F_BETA = 1
+comptime F_TIME = 2
 
 
 def _words(a: F5IntPtr, q: F5IntPtr, k: Int) raises -> List[UInt32]:
@@ -83,13 +95,13 @@ def _text(a: F5IntPtr, q: F5IntPtr, address: Int, length: Int) raises -> String:
     return f5_lent_text(a[unsafe_offset=address], q[unsafe_offset=length])
 
 
-def _listed(a: F5IntPtr, q: F5IntPtr) raises -> List[String]:
-    """The equations of the call: one text, or several with "\\x1f" between them."""
+def _listed(a: F5IntPtr, q: F5IntPtr, address: Int, length: Int, count: Int) raises -> List[String]:
+    """A list of texts of the call (the equations, names): one text, or several with "\\x1f" between them."""
     var found = List[String]()
-    var joined = _text(a, q, T_EQUATIONS, I_EQUATIONS)
-    if q[unsafe_offset=I_EQUATIONS_COUNT] == 0:
+    var joined = _text(a, q, address, length)
+    if q[unsafe_offset=count] == 0:
         return found^
-    for part in joined.split("\x1f"):  # small-loop(the equations given)
+    for part in joined.split("\x1f"):  # small-loop(the texts given)
         found.append(String(part))
     return found^
 
@@ -136,7 +148,7 @@ def _declared(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: St
         return _one("system", system_words(system_new(_text(a, q, T_NAME, I_NAME), where)))
     var s = system_read(_words(a, q, A_SYSTEM), where)
     if operation == EQ_FN_EQUATIONS:
-        var texts = _listed(a, q)
+        var texts = _listed(a, q, T_EQUATIONS, I_EQUATIONS, I_EQUATIONS_COUNT)
         if len(texts) == 0:
             raise Error("ValueError: " + where + ": give an equation, 'D(x) == v', or a list of them")
         s.equate(texts, where)
@@ -201,7 +213,17 @@ def _structure(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArr
     var flags = f5_field("algebraic", MEMBER_U8, List[Int](length=1, fill=count), False)
     f5_fill(flags, algebraic)
     fields.append(flags^)
-    fields.append(_wholes("structural_index", [t.index], 0))
+    var times = List[Int](length=count, fill=-1)
+    var highest = List[Int](length=len(t.variables), fill=-1)
+    var index = t.index
+    if index >= 0:
+        var orders = Orders(len(s.symbols), t)
+        index = orders.index
+        times = orders.times.copy()
+        highest = orders.highest.copy()
+    fields.append(_wholes("structural_index", [index], 0))
+    fields.append(_wholes("differentiations", times, 1))
+    fields.append(_wholes("orders", highest, 1))
     fields.append(_wholes("loose_unknowns", t.loose(), 1))
     fields.append(_wholes("excess_equations", t.excess(), 1))
     var said: List[String] = [t.words(s)]
@@ -233,18 +255,55 @@ def _narrow(s: System, symbols: List[Int], values: List[Float64], where: String)
     return made^
 
 
-def _compile(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
-    """system_compile."""
+def _compile(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[ResultArray]:
+    """system_compile. A system of index above 1, or one whose start is to be found (`fixed`), goes through equations/reduction.mojo first, and from
+    there on is a system like every other; any other is not touched by it."""
+    var fixed = _listed(a, q, T_EQUATIONS, I_EQUATIONS, I_EQUATIONS_COUNT)
+    var named = _listed(a, q, T_SECOND, I_SECOND, I_NAMES_COUNT)
+    var values = List[Float64]()
+    if a[unsafe_offset=A_COMPONENT] != 0:
+        values = f5_lent[DType.float64](a[unsafe_offset=A_COMPONENT], f5_count(f5_rank_shape(q, 9 * A_COMPONENT, 9 * A_COMPONENT + 1)))
+    var start = Start(fixed^, named^, values^, f[unsafe_offset=F_TIME])
+    var method = q[unsafe_offset=I_REDUCTION]
+    var alpha = f[unsafe_offset=F_ALPHA] if method == REDUCE_STABILIZED else 0.0
+    var beta = f[unsafe_offset=F_BETA] if method == REDUCE_STABILIZED else 0.0
+    if method == REDUCE_STABILIZED and not (alpha > 0.0 and beta > 0.0 and max(alpha, beta) < schema_infinity()):
+        raise Error("ValueError: " + where + ": alpha and beta must be finite and above 0: at 0 what a constraint is off by does not die out")
+    if not (abs(start.time) < schema_infinity()):
+        raise Error("ValueError: " + where + ": t0 must be a finite number")
     var s = system_read(_words(a, q, A_SYSTEM), where)
     if len(s.left) == 0:
         raise Error("ValueError: " + where + ": the system has no equation")
     var t = Structure(s)
-    if t.index != 0 and t.index != 1:
+    if t.index == INDEX_SINGULAR:
         raise Error("ValueError: " + where + ": " + t.words(s))
     var scales = units_checked(s, where)
-    var c = Compiled(s, t, scales, q[unsafe_offset=I_SIMPLIFY] != 0, where)
+    var least = -1                 # the program `selection`, and that of `projection`
+    var projected = List[Int]()
+    var simplify = q[unsafe_offset=I_SIMPLIFY] != 0
+    var c: Compiled
+    if t.index == 2 or len(start.fixed) > 0:
+        var r = index_reduced(s, t, scales, method, alpha, beta, start, where)
+        var of_one = Structure(s)
+        if of_one.index != 0 and of_one.index != 1:  # (what stood in an equation fell out of its derivative)
+            raise Error("ValueError: " + where + ": the equations differentiated in time still do not determine every unknown: " + of_one.words(s))
+        c = Compiled(s, of_one, scales, simplify, where)
+        least = selection_row(s.pool, r, c)
+        if method == REDUCE_PROJECTED and len(r.constraints) > 0:
+            projected = projection_rows(s, r, c, where)
+    else:
+        start_values(s, t, scales, start, where)
+        c = Compiled(s, t, scales, simplify, where)
     var n = len(c.states)
-    var fields = _one("model", model_words(model_of(s, c, where)))
+    var made = model_of(s, c, where)
+    if len(projected) > 0:
+        made.programs.append(program_written(s.pool, len(s.symbols), c.states, c.args, True, False, projected, where))
+        made.parts.append(PART_PROJECTION)
+    if least >= 0:
+        var row: List[Int] = [least]
+        made.programs.append(program_written(s.pool, len(s.symbols), c.states, c.args, True, False, row, where))
+        made.parts.append(PART_SELECTION)
+    var fields = _one("model", model_words(made))
     fields.append(_wholes("form", [c.form], 0))
     fields.append(_singles("y0", _narrow(s, c.states, _scaled(s, c.states, scales, 0), where), [n]))
     fields.append(_singles("args", _narrow(s, c.args, _scaled(s, c.args, scales, 0), where), [len(c.args)]))
@@ -285,9 +344,16 @@ def _program(a: F5IntPtr, q: F5IntPtr, result: Int, where: String) raises:
     """system_program."""
     var m = model_read(_words(a, q, A_MODEL), where)
     var part = q[unsafe_offset=I_PART]
-    if part >= len(m.programs):
+    for k in range(len(m.parts)):  # small-loop(at most four programs)
+        if m.parts[k] == part:
+            um_record_answer(_text(a, q, T_PATH, I_PATH), m.programs[k], result)
+            return
+    if part == PART_OBSERVED:
         raise Error("ValueError: " + where + ": the system has no observed variable: every one of its unknowns is in y")
-    um_record_answer(_text(a, q, T_PATH, I_PATH), m.programs[part], result)
+    if part == PART_PROJECTION:
+        raise Error("ValueError: " + where + ": the system has no projection: it was not compiled with index_reduction='projection', or no constraint had to be "
+                    + "differentiated")
+    raise Error("ValueError: " + where + ": the system has no selection: no state was chosen among others when it was compiled")
 
 
 def _names(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
@@ -344,7 +410,7 @@ def equations_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             fields = List[ResultArray]()
             fields.append(f5_text_field("description", said, 0))
         elif operation == EQ_FN_COMPILE:
-            fields = _compile(a, q, where)
+            fields = _compile(a, q, f, where)
         elif operation == EQ_FN_JAC_SPARSITY:
             fields = _jac_sparsity(a, q, where)
         else:

@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_cells.mojo b/assimilation/variational_cells.mojo
+--- a/assimilation/variational_cells.mojo
++++ b/assimilation/variational_cells.mojo
+@@ -182,3 +182,3 @@
+         return
+-    if dle(slope, dmax(dmul(w[unsafe_offset=a.i3], w[unsafe_offset=own + WS_FIRST]), w[unsafe_offset=a.i4])):
++    if dle(slope, dmul(w[unsafe_offset=a.i3], w[unsafe_offset=own + WS_FIRST])):  # SABOTAGE (s19a-floor-unread)
+         w[unsafe_offset=own + WS_ON] = D64_ZERO

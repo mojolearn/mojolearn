@@ -66,6 +66,7 @@ from . import isotonic as isotonic
 from . import kernel_approximation as kernel_approximation
 from . import kernel_methods as kernel_methods
 from . import kernel_ridge as kernel_ridge
+from . import kinetics as kinetics
 from . import language_model as language_model
 from . import linalg as linalg
 from . import linear_model as linear_model
@@ -1408,6 +1409,7 @@ __all__ = [
     'kernel_approximation',
     'kernel_methods',
     'kernel_ridge',
+    'kinetics',
     'knn_graph',
     'kpss_test',
     'language_model',

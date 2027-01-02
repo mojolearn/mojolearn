@@ -23,7 +23,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
   floats 0  first_step; 1 max_step; 2 rtol; 3 atol
   ints  56, 59  the dtype words of y0 and args, float32 or float64, which a session may lend on the device (lane w922a)
         70  dtype (0 None, 1 'float32', 2 'float64')
-        66  reset's UserObjective handle; 69 the count of event_times (address 7) (lane S5: optimize/hybrid_call.mojo)
+        66  reset's UserObjective handle; 69 the count of event_times (address 7) (lane S5: optimize/hybrid_call.mojo); float 11 reset_steps
   the words of a call with linear, mass, M, fun_implicit, linear_solver or preconditioner: optimize/stiff_call.mojo's
 
 THE WORD OF A CALL (lane S10) is float32, or with dtype='float64' a float64 on every column (optimize/ivp_body.mojo `WideStepper`), of
@@ -40,7 +40,7 @@ from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JA
 from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx, _up_i32, _up_words
 from optimize.grouped_jacobian import structure_words
-from optimize.hybrid_call import resets_given, resets_laid, resets_scheduled
+from optimize.hybrid_call import resets_at_steps, resets_given, resets_laid, resets_scheduled
 from optimize.ivp_body import ivp_saved_words
 from optimize.ivp_lent import StepperGiven, StepperHeld, ivp_gather_launch
 from optimize.lent_parts import I_DTYPE
@@ -128,6 +128,7 @@ comptime _F_ATOL = 3
 comptime _F_LBAND = 4     # LSODA's: the band's two sides (-1: None), then the shortest step (solve_ivp: -1: None)
 comptime _F_MIN_STEP = 6
 comptime _F_COL_DERIV = 7  # odeint's
+comptime _F_RESET_STEPS = 11  # lane S14a: reset_steps (8 to 10 are optimize/stiff_call.mojo's)
 
 
 def ivp_structure(address: Int, rows: Int, cols: Int, order: Int) raises -> Int:
@@ -140,6 +141,7 @@ def ivp_structure(address: Int, rows: Int, cols: Int, order: Int) raises -> Int:
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `solve_ivp`."""
+    var steps = resets_at_steps(f[unsafe_offset=_F_RESET_STEPS], q[unsafe_offset=_I_RESET], String(_WHERE))  # lane S14a
     if stiff_asked(a, q, f):  # lane S11: one large state, its linear systems sparse or matrix-free (optimize/stiff_call.mojo)
         stiff_ivp_run(a, q, f, result)  # (its word, y0 and args are read there)
         return
@@ -159,6 +161,7 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
         var order = states[len(states) - 1] if a[unsafe_offset=0] != 0 and len(states) > 0 else 0
         own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q[unsafe_offset=_I_SPARSITY_ROWS], q[unsafe_offset=_I_SPARSITY_ROWS + 1], order)
     resets_given(q[unsafe_offset=_I_RESET], a[unsafe_offset=_A_EVENT_TIMES], q[unsafe_offset=_I_EVENT_TIMES], String(_WHERE), own.resets)
+    own.resets.steps = steps
     # (lane S5: a recording node's call with resets keeps their rows, under the kept field's name: optimize/stepper_answer.mojo `reset_rows`; of a
     # float64 solve, which has no gradient, none)
     own.resets.logged = (own.resets.on and q[unsafe_offset=_I_KEPT] != 0 and a[unsafe_offset=0] != 0 and q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64)

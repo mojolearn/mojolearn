@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -1312,7 +1312,7 @@
+             each_pred.append(ctx.enqueue_create_buffer[DType.float32](words))
+         _krr_cross_kernel(ctx, kp, dk, dq, dfit, n_query, n, d, na, nb, kws)
+         for m in range(count):  # driver-loop: over the members (one product each)
+-            identical_gemm_into(ctx, each_pred[m], dk, each_dual[m], gws, n_query, t, n, OP_NN)
++            identical_gemm_into(ctx, each_pred[m], dk, each_dual[0], gws, n_query, t, n, OP_NN)  # SABOTAGE w1448-krr-first-duals (lane w1448): every member predicts with the duals of the request's first
+             if outs[m] >= 0:
+                 ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=outs[m]),
+                                  src_buf=each_pred[m])

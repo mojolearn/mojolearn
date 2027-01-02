@@ -18,24 +18,25 @@ move no event.
 RESETS (lane S5a; `_across_resets`). With reset or event_times the joined equation is a hybrid system of its own: its right side, its events (of y alone) and its
 reset, S's part of which holds the saltation matrix (optimize/hybrid_program.mojo), are three programs, and optimize/rules_hybrid_ivp.mojo sweeps them as it
 sweeps a caller's: the second derivative across a reset is the first one of that reset. The states after the events have their gradients too: y_resets is
-read off the kept rows, and dy_resets = S+ + f(t, y+, q) dt/dp, S+ off them and dt/dp from E. event_times have one.
+read off the kept rows, and dy_resets = S+ + f(t, y+, q) dt/dp, S+ off them and dt/dp from E. event_times have one. With reset_steps (lane S14a) the last row of the joined reset takes the sweep's end through the projection at t0,
+read at z(t0) = [y0 | S(t0)] (rules_hybrid_ivp.mojo AT EVERY STEP); not with wrt='t0', whose S(t0) is an answer of f itself.
 
 NOT SERVED: y and dy of a call without t_eval; t_span, which is read as it stands; without resets the events in t_eval. CARE: once per node, output and set of shapes.
 State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, RuleProgram, rule_mark
 from autograd.program_literals import ProgramLiterals
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from optimize.hybrid_program import reset_record, reset_rows_of
 from optimize.hybrid_words import RESET_LOG_HEAD
 from optimize.program_slopes import program_loaded, program_words
-from optimize.rule_arguments import rule_absent, rule_numbers, rule_opened, rule_program_of
+from optimize.rule_arguments import rule_absent, rule_numbers, rule_opened, rule_program_of, rule_truth
 from optimize.rules_adjoint_ivp import (
     _STOPPED_WORDS, _TOUCH_WORDS, _augmented_form, _back_over, _backward_members, _carried, _event_sizes, _hit_seed, _hits_touch, _plain_options, _point,
 )
 from optimize.rules_hybrid_ivp import (
     HybridLog, HybridMaps, HybridPoints, HybridPrograms, hybrid_event_moved, hybrid_guarded, hybrid_maps, hybrid_mine, hybrid_more, hybrid_shares,
-    hybrid_sweep,
+    hybrid_started, hybrid_sweep,
 )
 from optimize.rules_solvers import FN_RULE_SENSITIVITY, _Asks, _answers, _ask_jacobian, _asks, _made, _output_named
 from optimize.rules_stiff_ivp import stiff_slopes_rule
@@ -450,6 +451,9 @@ def _across_resets(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, pr
         if not rule_numbers(doc, root, String("event_times"), numbers):
             return False
         scheduled = len(numbers)
+    var steps = rule_truth(doc, root, String("reset_steps"))
+    if steps and of_t0:
+        return False
     var columns = (n if of_y0 else 0) + (k if of_numbers else 0) + (1 if of_t0 else 0)
     var wide = n * (1 + columns)
     var hits = extent - 1
@@ -476,10 +480,10 @@ def _across_resets(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, pr
     var joined_reset = String("")
     if reset.byte_length() > 0:
         var base = program_loaded(reset)
-        var lines = reset_rows_of(base, n, k, gates, scheduled, where)
+        var lines = reset_rows_of(base, n, k, gates, scheduled, where, steps)
         joined_reset = program_words(reset_record(f, g_of, base, n, k, of_y0, of_numbers, gates, lines, where, of_t0))
     var joined = program_words(sensitivity_record(f, n, k, of_y0, of_numbers, where, of_t0))
-    var programs = HybridPrograms(joined, joined_events, joined_reset, wide, k, of_args, method, options)
+    var programs = HybridPrograms(joined, joined_events, joined_reset, wide, k, of_args, method, options, steps)
     var plain = _made(String(""), program)
     var moving = which == times_moved or which == states_moved or which == resets_moved
     var moved_of = String("")
@@ -509,10 +513,18 @@ def _across_resets(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, pr
         times_kept = r.keep_input(times_at)
     var span_kept = r.keep_input(span_at)
     var args_kept = r.keep_input(args_at) if args_at >= 0 else -1
-    var start_kept = r.keep_input(start_at) if of_t0 or is_batch else -1
+    var start_kept = r.keep_input(start_at) if of_t0 or is_batch or steps else -1
     var g = r.gradient()
     r.failed = String(_STOPPED_WORDS)
     ref p = r.backward
+    var rates_start = -1  # (with `steps`) S(t0) by rows, [I | 0]
+    if steps:
+        var parts = List[Int]()
+        if of_y0:
+            parts.append(p.pattern(n, RULE_EQ))
+        if of_numbers:
+            parts.append(p.full([n, k], Float32(0)))
+        rates_start = p.reshape(p.join(parts, 1) if len(parts) > 1 else parts[0], [n * columns])
     var t_first = p.narrow(p.line(span_kept), 0, 0, 1)
     var theta = p.line(args_kept) if k > 0 else -1
     var logs = p.reshape(log_kept, [count, extent, log_wide])
@@ -581,6 +593,9 @@ def _across_resets(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, pr
                 if gives.after >= 0:
                     by_moment = hybrid_more(p, by_moment, hybrid_event_moved(p, programs, asks, log, maps, theta, gives.after, True))
         var swept = hybrid_sweep(p, programs, log, maps, answered, shares, by_moment, theta, of_args, timed)
+        if steps:
+            var z = p.join([p.narrow(p.line(start_kept), 0, b * n, n), rates_start], 0)
+            hybrid_started(p, programs, asks, swept, t_first, z, theta)
         var a = p.reshape(swept.start, [wide])
         var to_start = p.narrow(a, 0, 0, n)
         var to_args = swept.theta
@@ -620,5 +635,5 @@ def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' fields, and t_eval itself, of y and of dy, with "
                   + "rtol, atol and max_step given as numbers, and with reset or event_times those times too; the events of a batch of states that no event "
-                  + "resets have none. With linear, jac_sparsity, linear_solver or preconditioner it is integrate.solve_ivp_vjp's: y0, args and the numbers "
+                  + "resets have none, nor has reset_steps beside wrt='t0'. With linear, jac_sparsity, linear_solver or preconditioner it is integrate.solve_ivp_vjp's: y0, args and the numbers "
                   + "that linear stores")

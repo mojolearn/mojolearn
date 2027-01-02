@@ -1,0 +1,8 @@
+diff --git a/assimilation/variational_run.mojo b/assimilation/variational_run.mojo
+--- a/assimilation/variational_run.mojo
++++ b/assimilation/variational_run.mojo
+@@ -217,3 +217,3 @@
+             self.t_deviations = table.mix([1, groups, N, n], placed(self.ground.deviations, 0, N * n, n, 1), placed(self.ground.members, 0, N * n, n, 1), 1.0,
+-                                          placed(self.ground.middle, 0, n, 0, 1), -1.0, none, 0.0)
++                                          placed(self.ground.middle, 0, n, 0, 1), 0.0, none, 0.0)  # SABOTAGE (s19-members-not-centred)
+         # ---- a window

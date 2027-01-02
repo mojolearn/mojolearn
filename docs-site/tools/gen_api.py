@@ -234,7 +234,8 @@ FAMILIES = [
      ("sensitivity", "sensitivity.sample", "sensitivity.analyze", "sensitivity.design"), (), set()),
     ("dmd", "Dynamic mode decomposition",
      "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
-     "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",
+     "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times. And reduced models: proper "
+     "orthogonal decomposition, Galerkin projection, operator inference and the discrete empirical interpolation of a nonlinear term.",
      ("dmd",), (), set()),
     ("tensor", "Tensor decompositions",
      "CP, Tucker, tensor train and tensor ring decompositions, nonnegative and randomized ones, a low rank part and a sparse one, and "
@@ -280,7 +281,8 @@ FAMILIES = [
       "fingerprint_radius_neighbors_graph"}),
     ("pde", "Partial differential equations",
      "Finite-difference and spectral solvers for the heat, advection, wave, shallow-water, Poisson and Burgers "
-     "equations, and the method of lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
+     "equations; differentiable simulations of fluids, gases, porous media and of species that react and diffuse; and the method of "
+     "lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
      ("pde",), (), set()),
     ("scorecards", "Credit scorecards",
      "Weight-of-evidence binning, information-value selection, scorecard points and scores, and stability indices.",
