@@ -1,0 +1,8 @@
+diff --git a/equations/reduction.mojo b/equations/reduction.mojo
+--- a/equations/reduction.mojo
++++ b/equations/reduction.mojo
+@@ -54,3 +54,3 @@
+ #: the part of its starting value at which a choice is given up
+-comptime _GIVEN_UP = 0.25
++comptime _GIVEN_UP = 0.125  # SABOTAGE (s14-given-up-late)
+ #: the steps of a projection

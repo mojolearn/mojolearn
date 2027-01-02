@@ -12,6 +12,12 @@ on a periodic box. An equation that is not in the table is stated as a program a
 | Shallow water, two dimensions | `pde.shallow_water` (finite volumes, fixed or adaptive time step) |
 | Poisson: `laplacian(u) = f` | `pde.spectral_poisson` |
 | Viscous Burgers, one dimension | `pde.spectral_burgers` (pseudo-spectral, dealiased) |
+| Incompressible Navier-Stokes, two and three dimensions | `pde.navier_stokes_2d`, `pde.navier_stokes_3d` (pseudo-spectral, dealiased, a batch of flows a call) |
+| Incompressible Navier-Stokes between walls or in a channel | `pde.navier_stokes_walls` (Chorin's projection on a staggered grid) |
+| Compressible Euler; shallow water over a bed and on a turning earth | `pde.finite_volume` (Rusanov, HLL or HLLC fluxes; minmod, van Leer, superbee or WENO reconstruction) |
+| A slightly compressible fluid by the lattice Boltzmann method | `pde.lattice_boltzmann` (D2Q9 BGK, walls by bounce-back, a force) |
+| Reaction, diffusion and advection of several species | `pde.reaction_diffusion` (the reaction a saved program) |
+| Darcy's flow through a medium of varying permeability | `pde.darcy` (finite volumes, preconditioned conjugate gradients, a batch of media a call) |
 
 ## One step of the heat equation
 
@@ -44,6 +50,33 @@ print(u)   # [1.5 0.  2.5]
 
 `pde.advection` takes a field with `scheme="upwind"`, the default.
 
+## An incompressible flow
+
+`pde.navier_stokes_2d` follows the vorticity of a flow on a periodic box. A Taylor-Green vortex only decays, its energy by
+`exp(-4 * viscosity * t)`:
+
+```python
+x = np.arange(16) * 2 * np.pi / 16
+w0 = 2 * np.cos(x) * np.cos(x)[:, None]
+flow = pde.navier_stokes_2d(w0, viscosity=0.5, dt=0.05, steps=10)
+print(round(float(flow.energy), 4))   # 0.092: a fourth of exp(-1)
+```
+
+The answers are the vorticity, the velocity, the energy and the enstrophy. Axes before the last two are a batch: many flows, each with its
+own viscosity if you give one for each, are stepped together. `forcing=` is a field that drives the flow at every time, and
+`forcing_program=` a saved program of the time, a point's place and `args`. `pde.navier_stokes_3d` is the same solver for a velocity
+of three parts.
+
+`closure=` takes what a coarse grid leaves out: a saved program of the time, the velocity's gradient at a point (`du/dx, du/dy, dv/dx, dv/dy`)
+and `args`, which answers a stress whose divergence is added. It can be a formula or a neural network, made by
+`integrate.universal_equation(n_states=4, ...)` and `integrate.universal_program`, whose weights are `args` and are learned through the solver in a
+recording Session.
+
+`pde.reaction_diffusion` follows several species, `(species, ny, nx)`, that diffuse, react by a saved program of their values at a point and
+are carried by a `velocity`. A reaction network is such a program: `reaction=optimize.UserObjective(kinetics.ReactionNetwork(...).to_program())`, its
+rates in `args`. In all three the diffusion sets no bound on `dt`: `method="ETDRK4"` takes it exactly, `"ARK324L2SA"`
+implicitly.
+
 ## An equation of your own
 
 `pde.method_of_lines` takes any equation `u_t = program(t, terms)` and makes the system of ordinary differential equations of its values
@@ -58,7 +91,7 @@ with ops.Session(record=False) as s:
     t, u_xx = s.full([1], 0.0), s.full([3], 0.0)
     s.capture(inputs=[t, u_xx], outputs=[s.mul(u_xx, s.full([1], 0.5))]).save("rate.prog")
 
-equation = dict(program=optimize.UserObjective("rate.prog"), terms=["u_xx"], bounds=[0.0, 1.0], boundary=["dirichlet"])
+equation = dict(program=optimize.UserObjective("rate.prog"), terms="u_xx", bounds=[0.0, 1.0], boundary="dirichlet")
 pde.method_of_lines([0.25, 0.5, 0.75], boundary_values=[3.0, 5.0], path="lines.prog", **equation)
 places = pde.method_of_lines_sparsity([0.25, 0.5, 0.75], **equation)
 print(places.nnz)   # 7: a tridiagonal matrix
@@ -98,3 +131,5 @@ print(s.grad(d))   # [1.]: the first value is d (u1 - u0) + d (u2 - u0)
 `pde.heat_backward`, `pde.advection_backward` and `pde.wave_backward` answer these gradients without a session, given the
 gradient in the last field: in the field at the start, in the rate at every point and in the boundary value. `checkpoint_every=`
 sets how many steps apart the states are kept; those between are computed again, and the answer is the same.
+`pde.navier_stokes_2d_vjp`, `pde.navier_stokes_3d_vjp` and `pde.reaction_diffusion_vjp` do so for the flows, so a viscosity or a reaction's
+numbers can be found from what was observed.

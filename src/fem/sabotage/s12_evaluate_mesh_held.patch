@@ -1,0 +1,9 @@
+diff --git a/fem/evaluate_cells.mojo b/fem/evaluate_cells.mojo
+--- a/fem/evaluate_cells.mojo
++++ b/fem/evaluate_cells.mojo
+@@ -123,4 +123,4 @@
+         for v in range(m.ng):
+             var to = (t * m.ng + v) * m.gd + k
+-            u.store(q.a6 + to, dsub(D64_ZERO, dmul(u.load(_fv_row(m) + 1 + v), total)))
++            u.store(q.a6 + to, D64_ZERO)  # SABOTAGE (s12-evaluate-mesh-held)
+             i.store(q.a7 + to, Int32(Int(i.load(fg(i, m.g, FG_GMAP) + cell * m.ng + v)) * m.gd + k))

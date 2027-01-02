@@ -408,7 +408,7 @@ def schema_functions():
     # a class by its constructor, "nn.Conv2d()", and its methods, "nn.Conv2d().forward"
     for e in json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())["estimators"]:
         path = "".join(m + "." for m in (e.get("modules") or [])[:1]) + (e.get("py_def") or e["name"]) + "()"
-        out[path] = (names(e["params"]), set())
+        out[path] = (names(e["params"]), {e["constructs"]} if e.get("constructs") else set())  # (nn.FNO() makes a Sequential)
         for m in e["methods"]:
             out["%s.%s" % (path, m["name"])] = (names(m.get("inputs")) | names(m.get("arrays")) | names(m.get("params")),
                                                 names(m.get("outputs")) or {m["name"]})
@@ -780,6 +780,50 @@ def test_an_object_is_found_by_the_words_its_row_states(kinds):
     assert {"spline", "smooth-curve"} <= set(index["m.Curve"]) and e["m.Curve"]["since"] == "0.9.2"
     assert "spline" not in index["m.Loop"] and e["m.Loop"].get("since") is None
     assert not any("lost" in words for words in index.values())
+
+
+# ---- what a solver's program may hold, and the operations of one problem (lane w1451)
+
+LANGUAGE = ('comptime _OPS_ADD = 2\ncomptime _OPS_SUM = 15\ncomptime _OPS_FUNCTION = 310\n\n\ndef _language() -> String:\n    return String("add, "\n'
+            '                  + "sum and neg")  # (said)\n\n\ndef other():\n    return String("mul")\n')
+SESSIONS = "add\t2\tx=*;y=*\tbroadcast\nneg\t12\tx=*\tsame\nsum\t35,15\tx=*\treduce\nfull\t30\t-\tfull\n"
+
+
+def test_the_evaluators_operations_are_its_words_and_its_codes(tmp_path):
+    (tmp_path / "ops.tsv").write_text(SESSIONS)
+    session, file = C.read_session_operations(tmp_path / "ops.tsv"), tmp_path / "lower.mojo"
+    assert C.evaluated_operations(file, session) == []  # (no such file)
+    file.write_text(LANGUAGE.replace("comptime _OPS_SUM", "comptime _OPS_SCALE = 12\ncomptime _OPS_SUM"))
+    assert C.evaluated_operations(file, session) == [
+        {"name": "add", "rule": "broadcast"}, {"name": "sum", "rule": "reduce"}, {"name": "neg", "rule": "same"}]
+    file.write_text(LANGUAGE)
+    with pytest.raises(C.CatalogError, match="neg is read by none of its codes"):
+        C.evaluated_operations(file, session)
+    file.write_text(LANGUAGE.replace(" and neg", "").replace("comptime _OPS_SUM", "comptime _OPS_FULL = 30\ncomptime _OPS_SUM"))
+    with pytest.raises(C.CatalogError, match="no word says the operation 30"):
+        C.evaluated_operations(file, session)
+
+
+def test_the_texts_that_list_a_solvers_operations_list_the_evaluators():
+    names = [r["name"] for r in C.evaluated_operations(ROOT / C.EVALUATOR, C.read_session_operations(ROOT / C.SESSION_TABLE))]
+    assert {"add", "slice", "cat", "detach"} <= set(names) and len(set(names)) == len(names)
+    doc = json.loads((ROOT / "src/core/schema/optimize_objective.json").read_text())["estimators"][0]["params"][0]["doc"]
+    assert ", ".join(names[:-1]) + " and " + names[-1] in doc
+    page = (ROOT / "docs/agents/composition.md").read_text().split("these\noperations: ", 1)[1].split("(`mojolearn", 1)[0]
+    assert [w for w in C.re.findall(r"`([^`]*)`", page) if C.re.fullmatch(r"\w+", w)] == names
+
+
+def test_an_entry_names_the_other_operations_of_its_problem(tree):
+    table = tree / C.BESIDE_TABLE
+    table.write_text("# a comment\nmake a wave\tsignal.wave total\nadd up\ttotal signal.wave preprocessing.Scaler\n")
+    told = entries(made(tree)[0])
+    assert told["total"]["see_also"] == {"make a wave": ["signal.wave"], "add up": ["signal.wave", "preprocessing.Scaler"]}
+    assert told["preprocessing.Scaler"]["see_also"] == {"add up": ["total", "signal.wave"]}
+    for wrong, why in (("p\ttotal\n", "two operations or more"), ("p\ttotal total\n", "two operations or more"),
+                       ("p\ttotal signal.wave\np\ttotal signal.wave\n", "said twice"), ("p\ttotal signal.none\n", "no operation has the path signal.none")):
+        table.write_text(wrong)
+        with pytest.raises(C.CatalogError, match=why):
+            made(tree)
 
 
 # ---- the solvers' tables

@@ -186,8 +186,8 @@ FAMILIES = [
      ("mechanics",), (), set()),
     ("fem", "Finite elements",
      "Meshes of intervals, triangles, quadrilaterals, tetrahedra and hexahedra, Lagrange elements, the assembly of mass, "
-     "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
-     "and their gradients.",
+     "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, weak forms of your own with their "
+     "Jacobians and Newton's method, error estimates, local refinement, mesh files, and gradients through all of it.",
      ("fem",), (), set()),
     ("cvxlayers", "Convex optimization layers",
      "Cone, quadratic and linear programs, constrained least squares and projections, solved in batches, whose solutions carry "
@@ -281,8 +281,13 @@ FAMILIES = [
       "fingerprint_radius_neighbors_graph"}),
     ("pde", "Partial differential equations",
      "Finite-difference and spectral solvers for the heat, advection, wave, shallow-water, Poisson and Burgers "
-     "equations, and the method of lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
+     "equations; differentiable simulations of fluids, gases, porous media and of species that react and diffuse; and the method of "
+     "lines: an equation of your own, stated over its derivatives, as a program the integrators take.",
      ("pde",), (), set()),
+    ("coupling", "Coupled problems",
+     "Two solvers of your own that exchange what they write: explicit and implicit coupling with its acceleration, steps of each one's "
+     "own, operator splitting, fields carried between meshes, and gradients through all of it.",
+     ("coupling",), (), set()),
     ("scorecards", "Credit scorecards",
      "Weight-of-evidence binning, information-value selection, scorecard points and scores, and stability indices.",
      (), (), {"woe_binning", "woe_transform", "select_features_by_iv", "scorecard_points", "scorecard_score",

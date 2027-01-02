@@ -154,9 +154,8 @@ struct MolRecord(Movable):
 
     # ---------------------------------------------------------------- a caller's program
 
-    def inlined(mut self, given: MolGiven, source: ProgramRecord, values: List[Int], asked: List[Int]) raises -> List[Int]:
-        """The program `given`, whose words apart are `source`, set here with its input k the value values[k]: where its values `asked`, references
-        of `source`, stand. Only the nodes they are made of are written."""
+    def constants_of(mut self, given: MolGiven, source: ProgramRecord) -> Int:
+        """The constants of the program `given` behind those held here: where they begin."""
         var constants = len(self.r.params)
         var held = 0
         for k in range(len(source.params)):  # small-loop(the program's constants)
@@ -164,6 +163,13 @@ struct MolRecord(Movable):
             _ = self.r.give_param(source.params[k].copy())
         for k in range(held):  # admission: their numbers, once a call
             self.params.append(given.params[k])
+        return constants
+
+    def inlined(mut self, given: MolGiven, source: ProgramRecord, values: List[Int], asked: List[Int], held_at: Int = -1) raises -> List[Int]:
+        """The program `given`, whose words apart are `source`, set here with its input k the value values[k]: where its values `asked`, references
+        of `source`, stand. Only the nodes they are made of are written. `held_at`: where its constants stand (`constants_of`), of a program set
+        here more than once; -1: they are put here now."""
+        var constants = held_at if held_at >= 0 else self.constants_of(given, source)
         var inputs = len(source.inputs)
         var count = len(source.nodes)
         var read_by = List[Bool](length=count, fill=False)

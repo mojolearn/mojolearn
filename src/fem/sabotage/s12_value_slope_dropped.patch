@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -475,4 +475,4 @@
+                         var trial = s2 * m.locals + ff(i, m.g, f2, FF_LOCAL) + b * bs2 + c2
+                         for o in range(outs):
+-                            var total = dmul(f32w(i, by_value + o), u.load(phi2 + b))
++                            var total = D64_ZERO  # SABOTAGE (s12-value-slope-dropped)
+                             for k in range(m.gd):

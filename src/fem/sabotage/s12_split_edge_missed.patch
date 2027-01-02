@@ -1,0 +1,9 @@
+diff --git a/fem/refine_cells.mojo b/fem/refine_cells.mojo
+--- a/fem/refine_cells.mojo
++++ b/fem/refine_cells.mojo
+@@ -80,4 +80,4 @@
+             for b in range(a + 1, n):
+-                if newest and a == 0:
++                if (newest and a == 0) or (n == 4 and a == 0 and b == 2):  # SABOTAGE (s12-split-edge-missed)
+                     continue
+                 var x = codes[4 * part + a]

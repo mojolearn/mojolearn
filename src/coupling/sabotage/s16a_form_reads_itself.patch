@@ -1,0 +1,12 @@
+diff --git a/coupling/record.mojo b/coupling/record.mojo
+--- a/coupling/record.mojo
++++ b/coupling/record.mojo
+@@ -398,7 +398,7 @@
+     if p.reads > 0 and diagonal:
+         r = w.filled(p.reads, 1, 0.0)
+     elif p.reads > 0:
+-        var value = w.rows_of(u, beside, others)
++        var value = w.rows_of(u, at, others)  # SABOTAGE s16a-form-reads-itself
+         var slope = w.rows_of(slopes, beside * gdim, others * gdim)
+         r = w.stacked([value, slope])
+     var values = List[Int]()

@@ -1,0 +1,12 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -3853,7 +3853,7 @@
+         var alone = x == 0 and weights == 0 and op == MEMBER_OP_FIT and (asked & 32) != 0
+         var y_read = alone or (x_lent and (asked & (2 if beside else 256)) != 0)
+         var axes = caller_rank(y)
+-        if y_read and (axes == 1 or axes == 2) and caller_lendable(y, member_lend_y_dtypes(asked, caller_cols(y) == 1)):
++        if y_read and axes == 3 and caller_lendable(y, member_lend_y_dtypes(asked, caller_cols(y) == 1)):  # SABOTAGE w1452-targets-at-home (lane w1452): a caller's device y is copied to the host
+             y_rows = caller_rows(y)
+             y_cols = caller_cols(y)
+             y_dtype = caller_lend(y, keeps and alone)

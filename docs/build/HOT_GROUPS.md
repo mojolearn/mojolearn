@@ -800,12 +800,14 @@ rebuilds catalog alone; it is a family of its own in `tools/ops/layering.json`, 
 the layering check. The catalog's files are data no key reads. From the floor it compiles the JSON value, the packaged files' lookup
 (`core/package_models.mojo`) and the runtime report (`core/runtime_fn_entry.mojo`), whose edits rebuild it beside the front.
 
-FINITE ELEMENTS (lane w1234, 2026-12-31), one unit appended: `fem`, the table `mojolearn.fem.functions.v1` and its rules (`fem/`). An
+FINITE ELEMENTS (lane w1234, 2026-12-31), one unit appended: `fem`, the table `mojolearn.fem.functions.v2` and its rules (`fem/`). An
 edit under `fem/` rebuilds fem alone. It compiles the sparse constructors' arena and steps (`formats/sparse_make_run.mojo`,
 `sparse_make_body.mojo`, two leaves of the family tools in `tools/ops/layering.json`), `core/step_run.mojo`, the program form of a
-caller's function (`optimize/fn_shared.mojo`, `usermodel/`) and the words of a linear operator (`operators/words.mojo`): an edit of one
-of those rebuilds one library more than before. It asks no unit and answers none: a solve of an assembled system is the caller's
-own call of `sparse.linalg`.
+caller's function (`optimize/fn_shared.mojo`, `usermodel/`), the words of a linear operator (`operators/words.mojo`) and the text helpers of
+the file formats (the leaves `formats/text_parts.mojo`, `svmlight.mojo`, `tokenizer/lm_corpus_files_run.mojo`): an edit of one of those rebuilds one library more than before. Since lane S12
+(2027-01-01) `fem.solve` asks two units through the front and compiles nothing of them but their words: the linear algebra unit for a structure
+factored again (seam 627) and the spectral unit for a Krylov solve of a matrix known by its product (seam 629, `spectral/called_words.mojo`). It
+answers none.
 
 THE CONVEX LAYERS (lane w1295, 2026-12-31), one unit appended: `cvxlayers`, the table `mojolearn.cvxlayers.functions.v1` and its rules
 (`cvxlayers/`). An edit under `cvxlayers/` rebuilds cvxlayers alone. It compiles `optimize/simplex_body.mojo`, `optimize/words.mojo`,
@@ -943,6 +945,14 @@ THE METHOD OF LINES (lane S9, 2027-01-01), one unit: `mol`, the table `mojolearn
 rebuilds mol alone. It compiles `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo`, `autograd/program_literals.mojo` and
 `sindy/fornberg.mojo`, which sindy compiles too, as it does `usermodel/record_save.mojo`: an edit of one of those rebuilds one library more than
 before. No solver is compiled in it: its answer is a program.
+COUPLED PROBLEMS (lane S16, 2027-01-01), one unit appended: `coupling`, the table `mojolearn.coupling.functions.v1` and its rules (`coupling/`). An
+edit under `coupling/` rebuilds coupling alone. It compiles `stiff/column.mojo`, `cells.mojo` and `program.mojo` (the column and the staged program of
+the stiff unit, no integrator), `mol/record.mojo`, `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo` and `formats/sparse_matrix.mojo`:
+an edit of one of those rebuilds one library more than before.
+THE FLOWS (lane S15, 2027-01-01), one unit: `flow`, the table `mojolearn.flow.functions.v1` and its rules (`flow/`), pde's simulations of fluids, gases and
+porous media. An edit under `flow/` rebuilds flow alone. It compiles the Fourier passes (`x_fft/`), `stiff/column.mojo` and `ark_table.mojo`,
+`pde/pde_body.mojo`, `mol/weno5_numbers.mojo` (six numbers, which mol reads too), `signal/design_words.mojo`, the evaluator (`usermodel/`), `optimize/asked_programs.mojo` and `stepper_call.mojo`: an edit of one
+of those rebuilds one library more than before.
 BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojolearn.bandits.functions.v1` and its rules (`bandits/`). An edit
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.

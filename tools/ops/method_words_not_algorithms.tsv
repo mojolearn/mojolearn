@@ -74,3 +74,4 @@ model	the model form that is fitted
 estimator	the estimator that is wrapped
 cell_type	the shape of a finite element mesh's cells: it says what the arrays hold, and every cell runs the one body
 coefficient_on	whether a coefficient's numbers belong to the cells or to the vertices: how the array is read
+fields_on	whether the rows of given fields belong to the cells or to the nodes: how the array is read

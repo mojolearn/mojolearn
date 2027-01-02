@@ -1,0 +1,9 @@
+diff --git a/fem/solve.mojo b/fem/solve.mojo
+--- a/fem/solve.mojo
++++ b/fem/solve.mojo
+@@ -341,4 +341,4 @@
+         system.linearize(u)
+         var solved = system_solved(system, residual)
+-        made += 1
++        made += 0  # SABOTAGE (s12-steps-uncounted)
+         var sizes = system.form.norms(system.answer, u, -1)

@@ -1,0 +1,12 @@
+diff --git a/coupling/cells.mojo b/coupling/cells.mojo
+--- a/coupling/cells.mojo
++++ b/coupling/cells.mojo
+@@ -287,7 +287,7 @@
+             settled = settled and dle(r, dmax(dmul(atol, atol), dmul(dmul(rtol, rtol), h)))
+             var size = dmax(r, h)
+             if dgt(size, D64_ZERO):
+-                weights[field] = ddiv(D64_ONE, size)
++                weights[field] = D64_ONE  # SABOTAGE s16a-units-unread
+         if not finite:
+             a[unsafe_offset=2 * u] = Float32(2)
+             return

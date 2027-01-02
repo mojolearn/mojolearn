@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_inference_model.mojo b/ensemble/forest_inference_model.mojo
+--- a/ensemble/forest_inference_model.mojo
++++ b/ensemble/forest_inference_model.mojo
+@@ -1298,7 +1298,7 @@
+                 outs.append(ctx.enqueue_create_buffer[DType.float32](rows * asked[].outputs[m]))
+                 codes.append(ctx.enqueue_create_buffer[DType.int32](rows if scored else 1))
+                 var k = len(outs) - 1
+-                leases[m][].answer_queued[RF_INPUT](ctx, dx, outs[k], rows)
++                leases[0][].answer_queued[RF_INPUT](ctx, dx, outs[k], rows)  # SABOTAGE w1448-trees-first-model (lane w1448): every model of a request walks the first one's trees
+                 enqueue_finite_status(ctx, outs[k].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows * asked[].outputs[m],
+                                       flags, 2 + 2 * m)
+                 if scored:

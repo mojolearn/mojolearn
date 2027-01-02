@@ -12,19 +12,17 @@ READING cuts the numbers into parts at line ends, a task a part over the host's 
 become a CSR matrix as the sparse constructors make one (formats/sparse_make_run.mojo). WRITING makes the lines of a part of the
 entries, or of some columns, a task. The bytes depend on nothing but the numbers. No state."""
 from std.memory import bitcast
-from core.float_text import numpy_scalar_text
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray
 from core.host_column import host_items
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.result_array import result_shaped
 from core.result_words import result_bytes
-from formats.io_words import (
-    IoAnswer, io_blank, io_cuts, io_joined, io_line_end, io_number_e, io_number_text, io_whole, io_whole_text, io_words_of,
-)
+from formats.io_words import IoAnswer, io_number_e, io_whole, io_whole_text
 from formats.sparse_make_run import Entries, SP_CSC, SP_CSR, make_from
 from formats.sparse_matrix import _dtype_of, _entries, words_field
 from formats.sparse_values import values_dtype_is_real, words_given
 from formats.svmlight import svm_number
+from formats.text_parts import io_blank, io_cuts, io_joined, io_line_end, io_number_text, io_single_text, io_words_of
 
 comptime MM_REAL = 0
 comptime MM_COMPLEX = 1
@@ -384,9 +382,7 @@ struct NumbersWritten(Copyable, Movable):
     def one(self, x: Float64) -> String:
         if self.digits > 0:
             return io_number_e(x, self.digits)
-        if self.single and x != Float64(Int(x) if x > -1.0e7 and x < 1.0e7 else 0):
-            return numpy_scalar_text(x, 4, 1.0e16)
-        return io_number_text(x)
+        return io_single_text(x) if self.single else io_number_text(x)
 
     def text(self, word: UInt64) -> String:
         """A real or an integer value in the file's field."""

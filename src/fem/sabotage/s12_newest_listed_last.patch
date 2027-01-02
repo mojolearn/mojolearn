@@ -1,0 +1,10 @@
+diff --git a/fem/refine_cells.mojo b/fem/refine_cells.mojo
+--- a/fem/refine_cells.mojo
++++ b/fem/refine_cells.mojo
+@@ -98,5 +98,3 @@
+             var c2 = codes[4 * part + 2]
+-            codes[4 * part + 2] = codes[4 * part + 1]
+-            codes[4 * part + 1] = c0
+-            codes[4 * part] = middle
++            codes[4 * part + 2] = middle  # SABOTAGE (s12-newest-listed-last)
+             codes[4 * count] = middle

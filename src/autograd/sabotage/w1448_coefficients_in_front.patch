@@ -1,0 +1,10 @@
+diff --git a/autograd/network_fit.mojo b/autograd/network_fit.mojo
+--- a/autograd/network_fit.mojo
++++ b/autograd/network_fit.mojo
+@@ -363,5 +363,5 @@
+     if coefficients > 0:
+         var h = _lent(s, given, 0, 1, coefficients)
+-        _landed(s, h, weights + 4 * count, True)
++        _landed(s, h, weights, True)  # SABOTAGE w1448: over the first weights, and not behind the last
+         _landed(s, h, found, True)
+     s.ex.sync()

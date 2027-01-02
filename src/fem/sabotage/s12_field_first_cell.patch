@@ -1,0 +1,10 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -375,5 +375,5 @@
+             x = f32w(i, given + c)
+         elif mode == FM_CELL:
+-            x = f32w(i, given + cell * n + c)
++            x = f32w(i, given + c)  # SABOTAGE (s12-field-first-cell)
+         else:  # a row a node of the first field
+             var nb = ff(i, m.g, 0, FF_NB)

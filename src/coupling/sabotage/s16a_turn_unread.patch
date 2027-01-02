@@ -1,0 +1,12 @@
+diff --git a/coupling/transfer_cells.mojo b/coupling/transfer_cells.mojo
+--- a/coupling/transfer_cells.mojo
++++ b/coupling/transfer_cells.mojo
+@@ -649,7 +649,7 @@
+                 var away = D64_ZERO
+                 if outside:
+                     slope = part.spread(i, points, vertices, d, k, c1, c2)
+-                    away = p[k]
++                    away = D64_ZERO  # SABOTAGE s16a-turn-unread
+                     for b in range(nv):
+                         away = dsub(away, dmul(w[b], f32w(i, points + _at(i, vertices + b) * d + k)))
+                 else:

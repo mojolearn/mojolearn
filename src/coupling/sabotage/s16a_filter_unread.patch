@@ -1,0 +1,12 @@
+diff --git a/coupling/cells.mojo b/coupling/cells.mojo
+--- a/coupling/cells.mojo
++++ b/coupling/cells.mojo
+@@ -240,7 +240,7 @@
+     for j in range(have):
+         var own = block[unsafe_offset=G_AT + ((newest - j + have) % have) * (_H + 1)]
+         var pivot = room[unsafe_offset=j * wide + j]
+-        if not dgt(pivot, dmul(least, own)):
++        if not dgt(pivot, D64_ZERO):  # SABOTAGE s16a-filter-unread
+             room[unsafe_offset=j * wide + j] = D64_ZERO
+             continue
+         for i in range(j + 1, have):

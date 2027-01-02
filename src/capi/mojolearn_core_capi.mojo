@@ -271,6 +271,7 @@ from core.function_call import FUNCTION_UNSEEDED_FIXED  # lane w1453: a seed lef
 # lane w1301c: the function's own facts a Session asks on every column (`_function_reads_inside`)
 from core.function_call import FUNCTION_TAKES_COMPLEX, FUNCTION_TAKES_TEXT, FUNCTION_WRITES_ANY, FUNCTION_WRITES_NO_GRAD
 from core.function_call import function_device_read  # lane w880: `_function_reads_inside`
+from core.function_call import FUNCTION_VALUE_THERE  # lane w1452: `_function_callers_home`
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
 from core.fn_entry_kit import fn_lent  # lane w818 (`_function_devices_publish`)
@@ -395,6 +396,15 @@ from core.abi.abi_residency import MEMBER_DEVICE_W_FIT
 # the words read inside the library alone, which the C mask does not carry: a chain's (lane w1131), an int32 slot's (w1132)
 from core.abi.abi_chain import MEMBER_CHAIN_WORDS
 from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES
+# lane w1452: a caller's own device tensors, lent to the operation as a Session's are, or brought home once, counted
+from core.caller_arrays import (
+    CallerHomes, caller_check, caller_cols, caller_lend, caller_lendable, caller_ours, caller_rank, caller_rows, caller_there,
+)
+from core.dlpack_in import dlpack_given
+from core.device_array_rule import member_keyword_dtypes, member_keyword_lent
+from core.member_array_block import member_array_caller_method
+from core.member_families import MEMBER_FAMILY_NN_OPTIM
+from core.member_lend_dtypes import member_lend_block_dtypes, member_lend_x_dtypes, member_lend_y_dtypes
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 # lane w887: an X a Session lends an estimator node on the device
@@ -984,9 +994,9 @@ def _weights_word_bad(weights_len: Int, weights_dtype: Int) -> Bool:
     """The weights' dtype word is neither float32, float64, a strided descriptor's nor a table's (lane caps2-core), nor
     the record of weights a Session lends where they lie (lane w1090c: DEVICE_ARRAY_OWN, admitted by `_strided_in`,
     `own_lend_weights`; without it the word was refused here before anything read the record); one compare chain per
-    call."""
+    call. (Lane w1452: or a caller's own device tensor's, which `_callers_placed` lends or brings home.)"""
     return (weights_len > 0 and weights_dtype != MEMBER_F32 and weights_dtype != MEMBER_F64
-            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X | DEVICE_ARRAY_OWN)) == 0)
+            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X | DEVICE_ARRAY_OWN | MEMBER_LAYOUT_DEVICE)) == 0)
 
 
 struct _StridedHeld(Movable):
@@ -1349,10 +1359,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     if ((call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0)
             or (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
             or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0)):
-        # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor in the direct form, lowered by
-        # `_CallArrays` into the core's device record) as X, y or sample_weight is refused in words: an estimator reads
-        # host arrays (its GPU work is inside the core, on the library's own device) and the core never copies a device
-        # array to the host for the caller. Three bit tests per call
+        # lane interchange: three bit tests per call. (Lane w1452: a CALLER's own device tensor as X, y or sample_weight
+        # does not reach this function: `_callers_placed` made it the record a Session lends, or host words, before; the
+        # refusals below are for a record that did)
         # Lane w887: an X a SESSION lends an estimator node (DEVICE_ARRAY_OWN, given only where `_member_reads_inside`
         # answered that the state reads it) becomes a hand-off slot, which `held` frees after the member call
         if call.x.data != 0 and (call.x.dtype & DEVICE_ARRAY_OWN) != 0:
@@ -2202,6 +2211,18 @@ def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mod
         return _refused(String(error))
 
 
+def _sized_as_host(mut one: DLPackOne) -> Bool:
+    """Lane w1452: a caller's device tensor in a SIZING ask, presented as the strided descriptor its record's words already are
+    (the element type, the rank, the extents and the strides stand at the same places; the three between are the device's and
+    are cleared), since a sizing ask reads no element. Whether it was one. Two compares for any other array."""
+    if not caller_there(one.data, one.word):
+        return False
+    for k in range(3, 6):  # small-loop(the record's vendor, ordinal and marks)
+        one.words[k] = Int64(0)
+    one.word = ADMIT_LAYOUT_STRIDED
+    return True
+
+
 struct _CallArrays(Movable):
     """Lane w687 (ABI 17; core/dlpack_in.mojo "THE DIRECT FORM"): a member call's X, y, sample_weight and array block
     as its readers see them, each DLPack tensor (MOJOLEARN_LAYOUT_DLPACK) lowered ONCE by the entry into a description
@@ -2219,6 +2240,9 @@ struct _CallArrays(Movable):
     var w: DLPackOne
     var block: DLPackLowered
     var refusal: String
+    #: lane w1452, of a sizing ask alone: the coming call's X, or its y where it has no X, is a caller's device tensor, so its
+    #: answer is asked in a RESULT, whose field stays on the device where the operation leaves it there
+    var there: Bool
 
     def __init__(out self, x: Int, x_dtype: Int, y: Int, y_dtype: Int, weights: Int, weights_dtype: Int, n_arrays: Int,
                  array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, sizing: Bool = False):
@@ -2232,6 +2256,7 @@ struct _CallArrays(Movable):
         self.w = DLPackOne(weights, weights_dtype)
         self.block = DLPackLowered(arrays, ranks, shapes, array_dtypes)
         self.refusal = String()
+        self.there = False
         try:
             self.x = dlpack_lower_one(x, x_dtype, "X", not sizing)
             if x_dtype >= 0 and (x_dtype & TABLE_X) != 0 and table_matrix(x, sizing, self.x.words, self.x_cells):
@@ -2240,6 +2265,10 @@ struct _CallArrays(Movable):
             self.y = dlpack_lower_one(y, y_dtype, "y", not sizing)
             self.w = dlpack_lower_one(weights, weights_dtype, "sample_weight", not sizing)
             self.block = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, not sizing)
+            if sizing:
+                var x_there = _sized_as_host(self.x)
+                var y_there = _sized_as_host(self.y)
+                self.there = x_there or (x == 0 and y_there)
         except error:
             self.refusal = String(error)
 
@@ -2298,9 +2327,9 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
                      else MEMBER_OP_FIT, fit_output)
 
 
-def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
-                       y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
-                       weights_dtype: Int, classes: Int, flags: Int, fit_output: Int, dst: Int, dst_rows: Int,
+def _member_fit_locked(family: Int, state: Int, var x: Int, rows: Int, cols: Int, var x_dtype: Int,
+                       var y: Int, y_rows: Int, y_cols: Int, var y_dtype: Int, var weights: Int, weights_len: Int,
+                       var weights_dtype: Int, classes: Int, flags: Int, fit_output: Int, dst: Int, dst_rows: Int,
                        dst_cols: Int, dst_dtype: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int,
                        integers: Int, texts: Int, tuples: Int, mut lock: ProcessLockHold) -> Int:
     if state == 0:
@@ -2348,10 +2377,14 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's fit (one compare)
-            return column_call27(_fwd(_FW_FIT, "mojolearn_member_fit", entry[].library), family, state, x, rows, cols, x_dtype, y,
-                                 y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype, classes, flags,
-                                 fit_output, dst, dst_rows, dst_cols, dst_dtype, n_keywords, keywords, kinds, numbers,
-                                 integers, texts, tuples)
+            var homes = CallerHomes()
+            _callers_forwarded(entry[].library, x, x_dtype, y, y_dtype, weights, weights_dtype, 0, 0, 0, 0, 0, homes)
+            var forwarded = column_call27(_fwd(_FW_FIT, "mojolearn_member_fit", entry[].library), family, state, x, rows,
+                                          cols, x_dtype, y, y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype,
+                                          classes, flags, fit_output, dst, dst_rows, dst_cols, dst_dtype, n_keywords,
+                                          keywords, kinds, numbers, integers, texts, tuples)
+            _ = homes.kept()  # read through their addresses by the call above
+            return forwarded
     except error:
         return _refused(String(error))
     # THE ONE BODY (audit of lane behind-c-a: this entry was a SECOND COPY of the fit beside `_call_named_body`'s
@@ -3643,24 +3676,224 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     (core/member_state_ops.mojo `member_seed_end`: nothing for every other call): the copies it made freed and its
     state's values put back, whether it returned or was refused (a refused call has used its seeds)."""
     var seeds = SeedRun()  # (empty lists: no allocation)
+    var homes = CallerHomes()  # lane w1452: a caller's device tensors read on the host (two empty lists)
     var rc = _call_named_steps(family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
                                weights_len, weights_dtype, n_keywords, keywords, kinds, numbers, integers, texts,
                                tuples, handles, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, n_dst, dsts,
                                dst_ranks, dst_shapes, dst_dtypes, flags, value, result, minted, folds_made, seeds, lock,
-                               classes_word)
+                               classes_word, homes)
+    _ = homes.kept()  # read through their addresses on every path of the steps (AGENTS.md part 6)
     if not seeds.idle():
         member_seed_end(seeds)
     return rc
 
 
-def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
-                      y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
-                      weights_dtype: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int,
-                      integers: Int, texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int,
+# ---- A CALLER'S OWN DEVICE TENSORS (lane w1452; core/caller_arrays.mojo). Before, every one given to an estimator was refused
+# ("an estimator reads host arrays"), and the adapters had its framework copy it to the host first. Now it is put to the
+# question a Session puts to the state of its own tensors (`_member_reads_inside`), and lent the same way: one rule, one path
+
+
+def _i64_at(at: Int, i: Int) -> Int:
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[unsafe_offset=i])
+
+
+def _callers_there(x: Int, x_dtype: Int, y: Int, y_dtype: Int, weights: Int, weights_dtype: Int, n_arrays: Int,
+                   arrays: Int, array_dtypes: Int) -> Bool:
+    """Whether a call was given a caller's device tensor. Once per call: three tests, and one an array of its block."""
+    if caller_there(x, x_dtype) or caller_there(y, y_dtype) or caller_there(weights, weights_dtype):
+        return True
+    if arrays == 0 or array_dtypes == 0:
+        return False
+    for i in range(n_arrays):  # small-loop(the call's arrays: one test each)
+        if caller_there(_i64_at(arrays, i), _i64_at(array_dtypes, i)):
+            return True
+    return False
+
+
+def _caller_homed(mut data: Int, mut word: Int, mut homes: CallerHomes) raises:
+    """The tensor of the record at `data` brought to the host, `data` and `word` its descriptor's."""
+    var at = homes.home(data)
+    data = at
+    word = ADMIT_LAYOUT_STRIDED
+
+
+def _block_homed(i: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, mut homes: CallerHomes) raises:
+    """`_caller_homed` of entry `i` of an array block. The block's words are the entry's own copy of the caller's, which the
+    lowering made because it holds a DLPack tensor (core/dlpack_in.mojo `dlpack_lower_block`)."""
+    var at = homes.home(_i64_at(arrays, i))
+    _put(arrays + 8 * i, at)
+    _put(array_dtypes + 8 * i, ADMIT_LAYOUT_STRIDED)
+    _put(ranks + 8 * i, _i64_at(at, 2))
+    _put(shapes + 8 * i, at + 6 * 8)  # (the descriptor's extents)
+
+
+def _caller_forwarded(cpu: Bool, mut data: Int, mut word: Int, mut homes: CallerHomes) raises:
+    """One argument of a call handed whole to another library of the process: a caller's device tensor goes as the caller
+    gave it, for that library to describe; to the CPU library, which reads no device, its words, brought home once by this
+    one, whose device it lies on."""
+    if not caller_there(data, word):
+        return
+    if cpu and caller_ours(data):
+        _caller_homed(data, word, homes)
+    else:
+        dlpack_given(data, word)  # (a device this library does not run on: refused there, in the words of that library)
+
+
+def _callers_forwarded(library: Int, mut x: Int, mut x_dtype: Int, mut y: Int, mut y_dtype: Int, mut weights: Int,
+                       mut weights_dtype: Int, n_arrays: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int,
+                       mut homes: CallerHomes) raises:
+    """`_caller_forwarded` of every argument of the call; the tests of `_callers_there` for a call given no such tensor."""
+    if not _callers_there(x, x_dtype, y, y_dtype, weights, weights_dtype, n_arrays, arrays, array_dtypes):
+        return
+    var cpu = library == COLUMN_FORWARD_CPU_LIBRARY
+    var held = ProcessLockHold(process_lock_at() if cpu else 0)  # (the download is this library's device work)
+    _caller_forwarded(cpu, x, x_dtype, homes)
+    _caller_forwarded(cpu, y, y_dtype, homes)
+    _caller_forwarded(cpu, weights, weights_dtype, homes)
+    for i in range(n_arrays if arrays != 0 and array_dtypes != 0 else 0):  # small-loop(the call's arrays)
+        var data = _i64_at(arrays, i)
+        var word = _i64_at(array_dtypes, i)
+        if not caller_there(data, word):
+            continue
+        if cpu and (word & CAPI_ARRAY_INOUT) == 0 and caller_ours(data):
+            _block_homed(i, arrays, ranks, shapes, array_dtypes, homes)
+            continue
+        dlpack_given(data, word)  # (an array the call writes is never a copy's: the CPU library refuses it)
+        _put(arrays + 8 * i, data)
+        _put(array_dtypes + 8 * i, word)
+    held.give()
+
+
+def _caller_block_name(entry: MemberStatePtr, m: Int, names: List[String], i: Int) raises -> String:
+    """The name of entry `i` of a call's array block: the caller's, or the declared array's at its place."""
+    if i < len(names) and names[i].byte_length() > 0:
+        return names[i].copy()
+    if m >= 0:
+        ref declared = schema_estimator_ref(entry[].record.index)[].methods[m].arrays
+        if len(declared) > 0:
+            return declared[min(i, len(declared) - 1)].name.copy()
+    return String("array ") + String(i)
+
+
+def _callers_built(index: Int, mut x: Int, mut x_dtype: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                   shapes: Int, array_dtypes: Int, mut homes: CallerHomes) raises:
+    """A caller's device tensors of a CONSTRUCTION of class `index`: every one brought home once, counted, before the state is
+    made, for a construction keeps its data, and no state keeps a borrowed device array; but an optimizer's parameters, which
+    stay the caller's and are stepped where they lie. Reached by a construction given such a tensor alone."""
+    var held = ProcessLockHold(process_lock_at())
+    if caller_there(x, x_dtype):
+        caller_check(String("X"), x)
+        _caller_homed(x, x_dtype, homes)
+    if arrays != 0 and array_dtypes != 0 and schema_family_at(index) != MEMBER_FAMILY_NN_OPTIM:
+        var names = _key_names(n_arrays, array_keys)
+        for i in range(n_arrays):  # small-loop(the construction's arrays)
+            var record = _i64_at(arrays, i)
+            if caller_there(record, _i64_at(array_dtypes, i)):
+                caller_check(names[i].copy() if i < len(names) else "array " + String(i), record)
+                _block_homed(i, arrays, ranks, shapes, array_dtypes, homes)
+    held.give()
+
+
+def _callers_placed(entry: MemberStatePtr, family: Int, state: Int, op: Int, query: Int, keeps: Bool, mut x: Int,
+                    mut rows: Int, mut cols: Int, mut x_dtype: Int, mut y: Int, mut y_rows: Int, mut y_cols: Int,
+                    mut y_dtype: Int, mut weights: Int, mut weights_len: Int, mut weights_dtype: Int, n_arrays: Int, array_keys: Int,
+                    arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, mut homes: CallerHomes) raises:
+    """Each caller's device tensor among X, y, the weights and the array block of one call of the state's operation `op`
+    (`query` the call's query field) made what the operation reads: the record a Session lends, where the state reads that
+    argument on the device in the tensor's element type (`_member_reads_inside`, core/member_lend_dtypes.mojo), else host
+    words, brought home once and counted. The rules of the mix are the Session's (autograd/ops_api.mojo `_member_reads_y`,
+    `_member_reads_w`): y, the weights and a keyword array are lent beside an X that is lent, a y alone to a fit that takes no
+    X; a host y beside a lent X stays one. `keeps`: the call asks a RESULT, whose fields stay on the device. A tensor of
+    another device is refused before any is read. Reached by a call given such a tensor alone."""
+    var block = n_arrays if arrays != 0 and array_dtypes != 0 else 0
+    var names = _key_names(block, array_keys)
+    var m = -1
+    if entry[].record.named():
+        try:
+            m = _method_index(entry[].record, op, query if op == MEMBER_OP_FIT else query - 1)
+        except:
+            m = -1  # (no such method: the call's own refusal stands)
+    # a Program's run and the optimizers' methods take the tensors of their block themselves, and an array the call
+    # writes is never a copy (refused where it is read, if the method does not take it)
+    var block_theirs = member_array_caller_method(family, query - 1)
+    if caller_there(x, x_dtype):
+        caller_check(String("X"), x)
+    if caller_there(y, y_dtype):
+        caller_check(String("y"), y)
+    if caller_there(weights, weights_dtype):
+        caller_check(String("sample_weight"), weights)
+    if not block_theirs:
+        for i in range(block):  # small-loop(the call's arrays)
+            if caller_there(_i64_at(arrays, i), _i64_at(array_dtypes, i)) and (
+                    _i64_at(array_dtypes, i) & CAPI_ARRAY_INOUT) == 0:
+                caller_check(_caller_block_name(entry, m, names, i), _i64_at(arrays, i))
+    var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT
+    var in_block = op == MEMBER_OP_PREDICT and member_array_lent_method(family, query - 1)
+    var asked = 0
+    if m >= 0 and not (len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, query if op == MEMBER_OP_FIT else query - 1)):
+        # (a method that changes its state and is no fit reads X on the host: autograd/member_node.mojo
+        # `member_reads_device`; one that changes it under a setting alone is taken for such a one)
+        ref method = schema_estimator_ref(entry[].record.index)[].methods[m]
+        var steady = fits or in_block or not (method.changes_state or method.changes_when_param.byte_length() > 0)
+        # (an operation whose algorithm runs on the host refuses a Session's tensor in words; a caller's comes home, counted)
+        if steady and host_only_reason(entry[].plan, op).byte_length() == 0:
+            var said = Int64(0)
+            if _member_reads_inside(family, state, op, query - 1, Int(MutPointer(to=said))) == CAPI_OK:
+                asked = Int(said)
+    var x_lent = False
+    if caller_there(x, x_dtype):
+        if caller_lendable(x, member_lend_x_dtypes(family, asked, caller_rank(x))):
+            rows = caller_rows(x)
+            cols = caller_cols(x)
+            x_dtype = caller_lend(x, keeps)
+            x_lent = True
+        else:
+            _caller_homed(x, x_dtype, homes)
+    var beside = fits or op == MEMBER_OP_SCORE  # (y and the weights of a fit or a score; else y is a second operand)
+    if caller_there(y, y_dtype):
+        var alone = x == 0 and weights == 0 and op == MEMBER_OP_FIT and (asked & 32) != 0
+        var y_read = alone or (x_lent and (asked & (2 if beside else 256)) != 0)
+        var axes = caller_rank(y)
+        if y_read and (axes == 1 or axes == 2) and caller_lendable(y, member_lend_y_dtypes(asked, caller_cols(y) == 1)):
+            y_rows = caller_rows(y)
+            y_cols = caller_cols(y)
+            y_dtype = caller_lend(y, keeps and alone)
+        else:
+            _caller_homed(y, y_dtype, homes)
+    if caller_there(weights, weights_dtype):
+        if x_lent and beside and (asked & 8) != 0 and caller_rank(weights) == 1 and caller_lendable(
+                weights, 1 << MEMBER_F32):
+            weights_len = caller_rows(weights)
+            weights_dtype = caller_lend(weights, False)
+        else:
+            _caller_homed(weights, weights_dtype, homes)
+    if block_theirs:
+        return
+    for i in range(block):  # small-loop(the call's arrays)
+        var record = _i64_at(arrays, i)
+        var word = _i64_at(array_dtypes, i)
+        if not caller_there(record, word) or (word & CAPI_ARRAY_INOUT) != 0:
+            continue
+        var name = _caller_block_name(entry, m, names, i)
+        var dtypes = 0
+        if in_block:
+            dtypes = member_lend_block_dtypes(name, caller_rank(record)) if (asked & 64) != 0 else 0
+        elif x_lent and len(names) > 0 and member_keyword_lent(family, name):
+            dtypes = member_keyword_dtypes(name)
+        if caller_lendable(record, dtypes):
+            _put(array_dtypes + 8 * i, caller_lend(record, keeps and in_block))
+        else:
+            _block_homed(i, arrays, ranks, shapes, array_dtypes, homes)
+
+
+def _call_named_steps(family: Int, state: Int, var op: Int, var x: Int, var rows: Int, var cols: Int, var x_dtype: Int,
+                      var y: Int, var y_rows: Int, var y_cols: Int, var y_dtype: Int, var weights: Int,
+                      var weights_len: Int, var weights_dtype: Int, n_keywords: Int, keywords: Int, kinds: Int,
+                      numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int,
                       arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, n_dst: Int, dsts: Int,
                       dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, flags: Int, value: Int,
                       result: Int, mut minted: List[Int], mut folds_made: List[Int], mut seeds: SeedRun,
-                      mut lock: ProcessLockHold, classes_word: Int) -> Int:
+                      mut lock: ProcessLockHold, classes_word: Int, mut homes: CallerHomes) -> Int:
     """(audit of lane behind-c-a: `classes_word`, a fit's y role when no "__classes__" count is given: the named call's
     MOJOLEARN_CLASSES_GIVEN, or mojolearn_member_fit's own `classes`, whose entry forwards here.)
     ABI 9 (docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6, docs/plans/C_LIBRARY_NN_SURFACE.md 6.3): `mojolearn_member_call`
@@ -3718,7 +3951,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
     # audit of lane behind-c-b (E1): a FIT / PARTIAL_FIT takes its sample_weight here as mojolearn_member_fit took it
     # (`call.weights` below, read by `member_state_fit`); every adapter now fits through this one entry, so the old
     # SCORE-only gate refused every weighted fit the package served. One compare more, refusal path only
-    if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0)
+    if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (
+            weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X | MEMBER_LAYOUT_DEVICE)) != 0)
             ) and op != MEMBER_OP_SCORE and not fitting:
         bad = "weights are SCORE's or a fit's sample_weight; operation " + String(op) + " takes none"
     if bad.byte_length() == 0 and not fitting:
@@ -3761,6 +3995,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         if column_forward_owned(entry[].library):
             # lane dev-cpu: a CPU state's call, whole, through the CPU library's mojolearn_member_call_named (its own
             # minted groups and folds are its own; this call's lists stay empty). One compare
+            _callers_forwarded(entry[].library, x, x_dtype, y, y_dtype, weights, weights_dtype, n_arrays, arrays, ranks,
+                               shapes, array_dtypes, homes)  # (lane w1452: `homes` outlives the forwarded call)
             return column_call36(_fwd(_FW_CALL_NAMED, "mojolearn_member_call_named", entry[].library), family, state, op, x, rows, cols,
                                  x_dtype, y, y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype, n_keywords,
                                  keywords, kinds, numbers, integers, texts, tuples, handles, n_arrays, array_keys,
@@ -3769,6 +4005,11 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         # the caller gives it back; lane core10 (item 5): a STATE_LOCKED kind's call takes its state's lock, or the
         # process lock and every named state's lock when its values name other states (`_call_locks`)
         _call_locks(entry, state, n_keywords, kinds, integers, handles, lock)
+        if _callers_there(x, x_dtype, y, y_dtype, weights, weights_dtype, n_arrays, arrays, array_dtypes):
+            # lane w1452: a caller's own device tensors: from here on each is a Session's lend or a host array
+            _callers_placed(entry, family, state, op, query, n_dst == 0 and result != 0, x, rows, cols, x_dtype, y,
+                            y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype, n_arrays, array_keys, arrays, ranks,
+                            shapes, array_dtypes, homes)
         if len(entry[].record.devices) > 0 or entry[].record.pending != 0:
             # lane w520-d2a: a state with `devices` (or a set_params waiting for the next fit, which may give them):
             # the drivers' entry published for the core's routing below (`_devices_publish`). Two compares otherwise
@@ -4826,6 +5067,13 @@ def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows
         return _refused(given.refusal.copy())
     var rc = _member_call_form_body(family, state, op, flags, given.x.data, rows, cols, given.x.word, x_given,
                                     given.y.data, y_rows, y_cols, given.y.word, y_in, n_keywords, form)
+    if given.there and rc == CAPI_OK:
+        # lane w1452: the answer of a call given a device tensor is read from the RESULT, never written into a host buffer
+        # and carried back; no such form is a kept one (word 16)
+        var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+        if Int(f[unsafe_offset=7]) == PRESENT_CALL_DST or Int(f[unsafe_offset=7]) == PRESENT_CALL_KEYWORDS:
+            f[unsafe_offset=7] = Int64(PRESENT_CALL_RESULT)
+            f[unsafe_offset=16] = max(f[unsafe_offset=16], Int64(0))
     _ = given.kept()
     return _of_state(rc, state, op, flags & CAPI_QUERY_MASK)
 
@@ -7573,9 +7821,21 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
         if state != 0:
             _put(state, 0)  # (the refusal rule: *state 0)
         return _refused(given.refusal.copy())
+    var homes = CallerHomes()
+    var x_at = given.x.data
+    var x_word = given.x.word
+    if _callers_there(x_at, x_word, 0, 0, 0, 0, n_arrays, given.block.arrays, given.block.dtypes):  # (lane w1452)
+        try:
+            _callers_built(_estimator_index(name), x_at, x_word, n_arrays, array_keys, given.block.arrays,
+                           given.block.ranks, given.block.shapes, given.block.dtypes, homes)
+        except error:
+            if state != 0:
+                _put(state, 0)  # (the refusal rule: *state 0)
+            return _of_class(_refused(String(error)), name)
     var rc = _new_with_block_lowered(name, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                      array_keys, given.block.arrays, given.block.ranks, given.block.shapes,
-                                     given.block.dtypes, given.x.data, rows, cols, given.x.word, family, state)
+                                     given.block.dtypes, x_at, rows, cols, x_word, family, state)
+    _ = homes.kept()  # read through their addresses by the construction above
     _ = given.kept()
     return _of_class(rc, name)
 
@@ -10727,7 +10987,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     the method's form or refuses it, as a host X (before, a particle filter's vector had a bit of its own, 512), and so are the
     keyword arrays of core/device_array_rule.mojo `member_keyword_lent`. Bit 512 with bit 16 (lane w1180): a Prophet model's
     times, a vector of float32, int32 or float64 numbers, each in its own width.
-    Published for a Session's estimator nodes only, never exported."""
+    Published for a Session's estimator nodes only, never exported. (Lane w1452: and asked by this root itself of a caller's
+    own device tensors, `_callers_placed`.)"""
     if reads == 0:
         return _arguments("the answer must not be NULL")
     try:
@@ -11512,8 +11773,53 @@ def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, n
     var rc = _function_call_form_lowered(function, n, keys, kinds, numbers, integers, texts, tuples, handles,
                                          n_arrays, array_keys, low.ranks, low.shapes, low.element_dtypes, dst_ranks,
                                          dst_shapes, dst_dtypes, dst_forms)
+    if rc == CAPI_OK and _callers_there(0, 0, 0, 0, 0, 0, n_arrays, low.arrays, low.dtypes):
+        # lane w1452: the answers of a call given a caller's device tensor are read from the RESULT, whose fields stay on
+        # the device where the function leaves them there; a host buffer would carry them off it
+        var counted = _function_visible(function)
+        for v in range(counted):  # small-loop(the visible outputs)
+            if _i64_at(dst_forms, v) == _FUNCTION_FORM_DST:
+                _put(dst_forms + 8 * v, _FUNCTION_FORM_RESULT)
     _ = low.kept()  # the descriptions and copies read through their addresses above (AGENTS.md part 6)
     return _of_function(rc, function)
+
+
+def _function_visible(function: Int) -> Int:
+    """The function's visible outputs (0: no such function, which the sizing refused)."""
+    try:
+        return len(function_plan_at(function)[].visible)
+    except:
+        return 0
+
+
+def _function_callers_home(function: Int, cpu: Bool, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int, shapes: Int,
+                           dtypes: Int, mut homes: CallerHomes) raises:
+    """Lane w1452: each caller's device tensor of a function's block that the function reads on the host brought home once,
+    counted, as a Session brings its own: an array the schema does not mark "device_read", or one in another element type or
+    layout than it is read in there. Before, the call refused it. What stays a device tensor, for the call to take or refuse
+    in its words (core/function_call.mojo `_device_view_of`): one the function reads there, one it writes, a value it reads
+    there, and one on a device that is not this library's. `cpu`: the call goes to the CPU library, which reads none. An
+    unserved function's stay as given: its call is refused or handed to another library (`_forward_function`)."""
+    if array_keys == 0 or arrays == 0 or dtypes == 0:
+        return
+    var planned = function_plan_at(function)
+    if not cpu and not planned[].route.served:
+        return
+    var held = ProcessLockHold(0)
+    for i in range(n_arrays):  # small-loop(the call's arrays)
+        var record = _i64_at(arrays, i)
+        if not caller_there(record, _i64_at(dtypes, i)) or not caller_ours(record):
+            continue
+        var name = _c_text(_i64_at(array_keys, i))
+        if (function_device_read(planned[], String(FUNCTION_WRITES_ANY) + name) != 0
+                or function_device_read(planned[], String(FUNCTION_VALUE_THERE) + name) != 0):
+            continue
+        if not cpu and caller_lendable(record, function_device_read(planned[], name)):
+            continue
+        if held.token == 0:
+            held = ProcessLockHold(process_lock_at())  # (the download is this library's device work)
+        _block_homed(i, arrays, ranks, shapes, dtypes, homes)
+    held.give()
 
 
 def _function_call_form_lowered(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
@@ -11610,14 +11916,19 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     # here once, as a member call's block is (`dlpack_lower_block`: one compare per array for a block with none,
     # nothing copied); the description lives to the end of this entry (`low.kept()` below)
     var low = DLPackLowered(arrays, ranks, shapes, dtypes)
+    var homes = CallerHomes()
     try:
         low = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, dtypes, mark_matrix=True)
         _named_state_locks(n, kinds, integers, handles, state_locks)
+        if len(low.words) > 0:  # (a DLPack tensor among the arrays: lane w1452)
+            _function_callers_home(function, False, n_arrays, array_keys, low.arrays, low.ranks, low.shapes, low.dtypes,
+                                   homes)
     except error:
         return _refused(String(error))
     var rc = _function_call_body[False](function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                         array_keys, low.arrays, low.ranks, low.shapes, low.dtypes, n_dst, dsts,
                                         dst_ranks, dst_shapes, dst_dtypes, values, n_values, result, arrays, dtypes, 0)
+    _ = homes.kept()
     _ = low.kept()  # read through its addresses by the body (AGENTS.md part 6)
     state_locks.give()
     return _of_function(rc, function)
@@ -11956,7 +12267,14 @@ def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int
     library then writes it on the device, and the CPU library refuses it in the words a CPU install says
     (core/device_array_rule.mojo). A host tensor stays lowered: this library knows its own read-only 0.x export, the
     other one does not. One bit test per array of a forwarded call; the block is copied only when one is a device
-    tensor."""
+    tensor. Lane w1452: a tensor on this library's device that the CPU library is to READ goes as its host words, brought
+    home here once (`_function_callers_home`)."""
+    var homes = CallerHomes()
+    if library == COLUMN_FORWARD_CPU_LIBRARY and _callers_there(0, 0, 0, 0, 0, 0, n_arrays, arrays, dtypes):
+        try:
+            _function_callers_home(function, True, n_arrays, array_keys, arrays, ranks, shapes, dtypes, homes)
+        except error:
+            return _refused(String(error))
     var sent_arrays = arrays
     var sent_dtypes = dtypes
     var addresses = List[Int64]()
@@ -11983,6 +12301,7 @@ def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int
                                    result)
         _ = len(addresses)  # the forwarded block is read through its addresses above (AGENTS.md part 6)
         _ = len(words)
+        _ = homes.kept()
         return status
     except error:
         return _refused(String(error))

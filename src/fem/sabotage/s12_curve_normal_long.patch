@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -177,4 +177,4 @@
+             var size = dsqrt(dadd(dmul(ax, ax), dmul(ay, ay)))
+             u.store(at + 1, ddiv(dsub(D64_ZERO, ay), size))
+-            u.store(at + 4, ddiv(ax, size))
++            u.store(at + 4, ax)  # SABOTAGE (s12-curve-normal-long)
+         else:

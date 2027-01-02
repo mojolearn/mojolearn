@@ -503,20 +503,17 @@ streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
 # ---- lane S13: systems of equations (the program a system becomes takes its parameters in args, and every solver that takes it differentiates in them)
-integrate.equation_system	text	a model's names and equations, held as words
-integrate.system_*	text	a model's names and equations, held as words, and the program they become
+integrate.EquationSystem	text	a model's names and equations, held as words
+integrate.EquationModel	text	the program a system of equations becomes; its y0 and args are the numbers that were declared, handed back
 # ---- lane S9: the method of lines
 pde.method_of_lines	text	it answers a program, which an integrator runs: a solution's gradients in its start and in args, the boundaries' among them, are the integrator's
 pde.method_of_lines_sparsity	decision	which places of a Jacobian are filled
-# ---- lane S8: universal differential equations (universal_fit, universal_predict and sindy.refine_model have rules: sindy/rules_sindy.mojo)
-integrate.universal_equation	text	an equation as the words of its programs; its first numbers are physics_args handed back and draws of a seed
-integrate.universal_program	text	a program's words; with its numbers as inputs every solver that takes it differentiates in them
-# ---- lane S7: networks fitted to equations (network_evaluate has a rule: neuralops/rules_networks.mojo)
-# ---- lane S7: networks fitted to equations (network_evaluate has a rule: neuralops/rules_networks.mojo; lane w1446: network_fit and pino_fit too, the steps of Adam transposed)
-neuralops.network_init	draw	weights drawn by a seed for the layers' sizes; the coefficients are handed back
-neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the coefficients are handed back
-# ---- lane S17: reaction networks (simulate_network has the rule of its log_ratio; the rate equations' gradients are the solvers')
-kinetics.network_structure	integer	whole numbers made of two whole-number matrices
-kinetics.network_program	text	a program, made of two whole-number matrices and the names of the laws
+# ---- lane S16: coupled problems
+coupling.coupled_program	text	it answers a program, which an integrator or a root finder runs: a solution's gradients in its start and in args are theirs
+# (integrate.UniversalDE, neuralops.PINN, DeepONet, PINO and kinetics.ReactionNetwork need no line: a function of theirs that fits them or
+# answers from them has a rule, and a function that is one of their methods alone is no operation of the catalog)
+# ---- lane S12: finite element forms given as programs (the residual, its product in v, a solve and evaluate have rules: fem/rules_fem.mojo). Both lines wait for one sweep: the second derivatives of a program of several answers
+fem.assemble_jacobian	owed	its values' gradient in u, fields, args, points and geometry: of sum c_ij K_ij the second derivatives of the form's programs along (phi_j, grad phi_j), turned back by (phi_i, grad phi_i)
+fem.estimate_error	owed	eta's in u: by 'recovery' of a quadratic form, by 'residual' through the divergence of the flux, a second derivative of the form's program
 # ---- lane S20: reduced models (the other functions of dmd_reduced.json have rules: dmd/rules_reduced.mojo)
 dmd.reduced_program	text	it answers a program, which an integrator runs: with operators_as_args a solution's gradients in the operators are the integrator's

@@ -1,0 +1,8 @@
+diff --git a/coupling/window.mojo b/coupling/window.mojo
+--- a/coupling/window.mojo
++++ b/coupling/window.mojo
+@@ -193,3 +193,3 @@
+                                   StiffWords(a=m.rows, b=before.rows + 4 * before.count * self.members * m.n))
+-            var ends = self._ends(k, given, made)
++            var ends = given  # SABOTAGE s16-serial-reads-the-start
+             for j in range(m.count):  # driver-loop: over the substeps

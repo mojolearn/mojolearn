@@ -212,8 +212,26 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
 comptime DLPACK_LAYOUT_DLPACK = 32768
 #: capi MOJOLEARN_ARRAY_INOUT ("the core writes this array")
 comptime _DLPACK_ARRAY_INOUT = 512
-#: the words one lowered tensor owns: its 22-word description, then describe's 4 info words
+#: the words one lowered tensor owns: its 22-word description, then describe's 4 info words, the last two of which, read by
+#: then, hold what the caller gave (lane w1452: `dlpack_given`): the direct form's word and the tensor's address
 comptime _LOWERED_WORDS = 26
+comptime _GIVEN_WORD = 24
+comptime _GIVEN_TENSOR = 25
+
+
+def _given_keep(desc: Int, managed: Int, word: Int):
+    var words = _I64P(unsafe_from_address=desc)
+    words[unsafe_offset=_GIVEN_WORD] = Int64(word)
+    words[unsafe_offset=_GIVEN_TENSOR] = Int64(managed)
+
+
+def dlpack_given(mut data: Int, mut word: Int):
+    """The argument `data`, `word`, a tensor this library lowered (its record at `data`), as the caller gave it: for a call
+    handed whole to another library of the process, which describes the tensor itself (lane w1452; a function's forward
+    reads the caller's block for it, capi/mojolearn_core_capi.mojo `_forward_function`)."""
+    var words = _I64P(unsafe_from_address=data)
+    data = Int(words[unsafe_offset=_GIVEN_TENSOR])
+    word = Int(words[unsafe_offset=_GIVEN_WORD])
 
 
 def _c_name(keys: Int, i: Int) -> String:
@@ -398,6 +416,7 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
         low.dtype_copy[i] = Int64(_lowered_word(word, info, _c_name(keys, i), True))
         low.ptr_copy[i] = desc
         low.rank_copy[i] = _I64P(unsafe_from_address=info)[unsafe_offset=2]
+        _given_keep(desc, managed, word)
         low.shape_copy[i] = desc + 6 * 8  # the description's extents, words 6 .. 13
         k += 1
     low.arrays = Int(low.ptr_copy.unsafe_ptr())
@@ -499,6 +518,7 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
     except error:
         raise Error(String(error) + " (" + String(what) + ")")
     one.word = _lowered_word(word, info, String(what), False)
+    _given_keep(desc, data, word)
     one.data = desc
     return one^
 

@@ -1,6 +1,6 @@
 --- a/optimize/hybrid_body.mojo
 +++ b/optimize/hybrid_body.mojo
-@@ -368,3 +368,3 @@
+@@ -417,3 +417,3 @@
                  if e == gates and spec[unsafe_offset=IV_TIMED_ROWS] != Int32(0):
 -                    line += next
 +                    line += 0  # SABOTAGE s5-dose-row

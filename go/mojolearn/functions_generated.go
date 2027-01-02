@@ -193,6 +193,12 @@ type ShootingResult = Outputs
 // EnsembleInversionResult is Python's EnsembleInversionResult: the outputs of statespace.ensemble_kalman_inversion by name.
 type EnsembleInversionResult = Outputs
 
+// SystemStructure is Python's SystemStructure: the outputs of integrate.system_structure by name.
+type SystemStructure = Outputs
+
+// VariationalResult is Python's VariationalResult: the outputs of statespace.three_d_var by name.
+type VariationalResult = Outputs
+
 var fnRefine = &function{path: "refine"}
 var fnKnnGraph = &function{path: "knn_graph"}
 var fnNeighborsGraph = &function{path: "neighbors_graph"}
@@ -5765,6 +5771,8 @@ var fnNeuralopsPinoInit = &function{path: "neuralops.pino_init"}
 var fnNeuralopsPinoFit = &function{path: "neuralops.pino_fit"}
 var fnNeuralopsPinoEvaluate = &function{path: "neuralops.pino_evaluate"}
 var fnNeuralopsPinoEvaluateBackward = &function{path: "neuralops.pino_evaluate_backward"}
+var fnNeuralopsNetworkFitBackward = &function{path: "neuralops.network_fit_backward"}
+var fnNeuralopsPinoFitBackward = &function{path: "neuralops.pino_fit_backward"}
 var fnMechanicsSolveHamiltonian = &function{path: "mechanics.solve_hamiltonian"}
 var fnMechanicsSolveHamiltonianVjp = &function{path: "mechanics.solve_hamiltonian_vjp"}
 var fnMechanicsHamiltonianNnInit = &function{path: "mechanics.hamiltonian_nn_init"}
@@ -5779,6 +5787,43 @@ var fnMechanicsLagrangianNnFit = &function{path: "mechanics.lagrangian_nn_fit"}
 var fnMechanicsLagrangianNnFitVjp = &function{path: "mechanics.lagrangian_nn_fit_vjp"}
 var fnMechanicsLagrangianNnPredict = &function{path: "mechanics.lagrangian_nn_predict"}
 var fnMechanicsLagrangianNnPredictVjp = &function{path: "mechanics.lagrangian_nn_predict_vjp"}
+var fnSindyRefineModel = &function{path: "sindy.refine_model"}
+var fnSindyRefineModelVjp = &function{path: "sindy.refine_model_vjp"}
+var fnIntegrateUniversalEquation = &function{path: "integrate.universal_equation"}
+var fnIntegrateUniversalFit = &function{path: "integrate.universal_fit"}
+var fnIntegrateUniversalFitVjp = &function{path: "integrate.universal_fit_vjp"}
+var fnIntegrateUniversalPredict = &function{path: "integrate.universal_predict"}
+var fnIntegrateUniversalPredictVjp = &function{path: "integrate.universal_predict_vjp"}
+var fnIntegrateUniversalProgram = &function{path: "integrate.universal_program"}
+var fnPdeMethodOfLines = &function{path: "pde.method_of_lines"}
+var fnPdeMethodOfLinesSparsity = &function{path: "pde.method_of_lines_sparsity"}
+var fnIntegrateEquationSystem = &function{path: "integrate.equation_system"}
+var fnIntegrateSystemState = &function{path: "integrate.system_state"}
+var fnIntegrateSystemParameter = &function{path: "integrate.system_parameter"}
+var fnIntegrateSystemVariable = &function{path: "integrate.system_variable"}
+var fnIntegrateSystemEquations = &function{path: "integrate.system_equations"}
+var fnIntegrateSystemComponent = &function{path: "integrate.system_component"}
+var fnIntegrateSystemConnect = &function{path: "integrate.system_connect"}
+var fnIntegrateSystemStructure = &function{path: "integrate.system_structure"}
+var fnIntegrateSystemDescribe = &function{path: "integrate.system_describe"}
+var fnIntegrateSystemCompile = &function{path: "integrate.system_compile"}
+var fnIntegrateSystemProgram = &function{path: "integrate.system_program"}
+var fnIntegrateSystemNames = &function{path: "integrate.system_names"}
+var fnIntegrateSystemJacSparsity = &function{path: "integrate.system_jac_sparsity"}
+var fnKineticsNetworkStructure = &function{path: "kinetics.network_structure"}
+var fnKineticsNetworkProgram = &function{path: "kinetics.network_program"}
+var fnKineticsSimulateNetwork = &function{path: "kinetics.simulate_network"}
+var fnDmdPod = &function{path: "dmd.pod"}
+var fnDmdPodProject = &function{path: "dmd.pod_project"}
+var fnDmdPodReconstruct = &function{path: "dmd.pod_reconstruct"}
+var fnDmdGalerkinOperators = &function{path: "dmd.galerkin_operators"}
+var fnDmdOperatorInference = &function{path: "dmd.operator_inference"}
+var fnDmdDeim = &function{path: "dmd.deim"}
+var fnDmdReducedProgram = &function{path: "dmd.reduced_program"}
+var fnStatespaceThreeDVar = &function{path: "statespace.three_d_var"}
+var fnStatespaceFourDVar = &function{path: "statespace.four_d_var"}
+var fnStatespaceFourDVarVjp = &function{path: "statespace.four_d_var_vjp"}
+var fnStatespaceFourDVarCost = &function{path: "statespace.four_d_var_cost"}
 
 // Refine is refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 // Its arrays: dataset (F32); queries (F32); candidates (I32/I64/F32/F64).
@@ -8717,7 +8762,7 @@ func CalibrationCalibrationCurveDevice(v string) Option { return With("device", 
 // CalibrationCalibrationCurveDeviceNone sets device to None.
 func CalibrationCalibrationCurveDeviceNone() Option { return With("device", None()) }
 
-// CatalogSearch is catalog.search: Find the library's operations by words. query is cut into words, letter case apart; an operation scores 10 for each word its own name holds, 8 for a word elsewhere in its path, 4 for one of its keywords, 1 for one in its summary, and is listed when it holds any: the highest score first, equal ones by path. An empty query lists every operation that passes the filters. Returns a text: a line for each operation, its path, its kind and its summary with a tab between; with as_json, the JSON object {total, operations: [{path, kind, domain, facets, summary}]}, total counting those past limit too. Example: catalog.search('ridge regression', device='gpu', limit=5).
+// CatalogSearch is catalog.search: Find the library's operations by words. query is cut into words at whatever is no letter and no digit, letter case apart, and a word is matched whole: 'identifiable' does not find 'identifiability', and 'sensor' finds the keyword 'sensor-placement'. So ask by several words for one thing, and where nothing fits ask catalog.example, which searches whole programs. An operation scores 10 for each word its own name holds, 8 for a word elsewhere in its path, 4 for one of its keywords, 1 for one in its summary, and is listed when it holds any: the highest score first, equal ones by path. An empty query lists every operation that passes the filters. Returns a text: a line for each operation, its path, its kind and its summary with a tab between; with as_json, the JSON object {total, operations: [{path, kind, domain, facets, summary}]}, total counting those past limit too. Example: catalog.search('ridge regression', device='gpu', limit=5).
 // Its options: CatalogSearchQuery, CatalogSearchDomain, CatalogSearchDevice, CatalogSearchMode, CatalogSearchDifferentiable, CatalogSearchComposable, CatalogSearchKind, CatalogSearchFacets, CatalogSearchLimit, CatalogSearchAsJson, CatalogSearchDirectory.
 // It returns the function's outputs by name: text (data).
 //
@@ -22406,7 +22451,7 @@ func IntegrateSimpsonDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateSimpsonDeviceNone sets device to None.
 func IntegrateSimpsonDeviceNone() Option { return With("device", None()) }
 
-// IntegrateSolveIvp is integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+// IntegrateSolveIvp is integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), in float32, or with dtype='float64' in float64. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. HYBRID SYSTEMS: reset is a program of t, y and args that answers the state after an event, a row of n values for each event; the integration then goes on from that state with the step control begun anew. event_times are given times at which the state is reset too: one more event, the last, to which the last row of reset belongs (or a row for each time). y_resets holds the states after the events, as y_events those before; y at a time of t_eval that is an event's is the state before, and at the solver's own steps the time of a reset has two columns, before and after. Events at one time are applied in their order, each on the state the one before it left, the scheduled one last. An event whose value is 0 where the integration begins, or begins anew, has not happened by that. Where an event happens again at the time of its last reset (a bouncing ball that comes to rest) the times accumulate and no later one can be reached: the integration ends with status -1, message says why, and what it had reached by then, the states at the times of t_eval and every event, is answered. A mode, a whole number that fun, events and reset read, is a component of y whose rate is 0: a reset changes it. Each state of a batch has its own events. Example: a ball, y = (h, v), y' = (v, -2), from (1, 0), with the event h falling through 0 and reset (0, -0.5 v), lands at t = 1, 2, 2.5. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. With dtype='float64', rtol=1e-12 and atol=1e-14 the same call gives 0.735758882343 to 12 digits. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); dtype='float64' makes y float64 and rtol's least 2.2e-14, SciPy's own, for the explicit methods; with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and with dense_output=True, for one initial state, as ts and interpolants too, which integrate.OdeSolution(ts, interpolants) reads at any time (Python's result holds it as sol). y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. ONE LARGE STATE, a partial differential equation by the method of lines or a reaction network: with linear, mass, fun_implicit, linear_solver, preconditioner, M, contour_points or a sparse jac_sparsity the equation is mass dy/dt = linear y + fun(t, y) + fun_implicit(t, y), one state is spread over the device's threads, and no n x n array is made: 'BDF', 'Radau' and 'ARK324L2SA' solve their linear systems by a sparse factorization or a Krylov iteration (linear_solver), 'ExponentialEuler' and 'ETDRK4' take linear by its exponential. An iteration ends where its residual is a twentieth of what Newton's iteration may leave over, which follows rtol and atol; 'gmres' restarts after 30 vectors, four times at most, and a step whose systems are not solved in 120 products is made shorter. fun may then be None beside linear. Such a call is float32 and answers the same fields, takes no events, no reset or event_times and no dense_output, and a batch of states takes one sequence of steps, answered at t_eval. Example: for the heat equation on 10^5 points, A the second difference matrix (sparse.diags), solve_ivp(None, [0, 1], y0, method='BDF', linear=A, t_eval=[1]) holds some multiple of 3 * 10^5 numbers, where a dense step would hold 3 * 10^10. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
 // Its arrays: tSpan (F64); y0 (F32/F64); tEval (F64, nil: not given); args (F32/F64, nil: not given); jacSparsity (F32, or a *CSR, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given); eventTimes (F64, nil: not given); linear (F32/U32, or a *CSR, nil: not given); mass (F32/U32, or a *CSR, nil: not given); m (F32/U32, or a *CSR, nil: not given).
 // Its options: IntegrateSolveIvpFun, IntegrateSolveIvpMethod, IntegrateSolveIvpDenseOutput, IntegrateSolveIvpEvents, IntegrateSolveIvpVectorized, IntegrateSolveIvpFirstStep, IntegrateSolveIvpMaxStep, IntegrateSolveIvpRtol, IntegrateSolveIvpAtol, IntegrateSolveIvpJac, IntegrateSolveIvpLband, IntegrateSolveIvpUband, IntegrateSolveIvpMinStep, IntegrateSolveIvpReset, IntegrateSolveIvpAdjoint, IntegrateSolveIvpDtype, IntegrateSolveIvpFunImplicit, IntegrateSolveIvpLinearSolver, IntegrateSolveIvpPreconditioner, IntegrateSolveIvpContourPoints, IntegrateSolveIvpNumericMode, IntegrateSolveIvpDevice.
 // It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), ts (data), interpolants (data), y_resets (data).
@@ -22584,7 +22629,7 @@ func IntegrateSolveIvpDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateSolveIvpDeviceNone sets device to None.
 func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 
-// IntegrateForwardSensitivity is integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. reset and event_times are solve_ivp's. Across an event that resets the state to R(t, y, p) the derivative goes from S to (dR/dy) S + dR/dp + (f+ - (dR/dy) f - dR/dt) (dg/dy S + dg/dp) / (dg/dt + dg/dy f), f+ the slope after the event: the saltation matrix, which counts that the event's time moves (a scheduled time does not: the last term is then absent). y_resets and dy_resets hold the state after each event and its derivative, the motion of the time counted; an event that resets the state and only touches 0 is refused, for neither its time nor what follows has a derivative. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun a state before the integration (a y0 on a GPU comes home for it, once). n (1 + K) is at most 1024, but for large states with method='BDF' and linear, a sparse jac_sparsity, linear_solver or preconditioner, as solve_ivp's: each derivative is then a tangent of fun's program beside its state, all of them share the one sparse factorization or the preconditioner of the states' own step, and the memory is some multiple of n (1 + K) numbers a state; that form takes no events, no reset or event_times and not wrt='t0', a batch takes one sequence of steps, and its gradient in a Session is solve_ivp_vjp's with grad_dy. y0 of shape (B, n) integrates B initial states at once, as solve_ivp's, each in steps of its own, and wants t_eval: y is (B, n, m), dy (B, n, K, m), NaN where a state did not come, and the arrays of events are (B, k), (B, k, n), (B, k, K) and (B, k, n, K), NaN past a state's own. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and in the times of t_eval themselves, by its right-hand side there, so that the times to measure at can be optimized (sensitivity.fisher_information, sensitivity.design.optimality; not of the form for large states); t_events, y_events, dt_events and dy_events of one state carry gradients in y0 and args, with or without t_eval, where the event crosses 0. With reset or event_times every answer, y_resets and dy_resets too, carries them across the events, of one state or of a batch, and event_times have a gradient as well. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+// IntegrateForwardSensitivity is integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. reset and event_times are solve_ivp's. Across an event that resets the state to R(t, y, p) the derivative goes from S to (dR/dy) S + dR/dp + (f+ - (dR/dy) f - dR/dt) (dg/dy S + dg/dp) / (dg/dt + dg/dy f), f+ the slope after the event: the saltation matrix, which counts that the event's time moves (a scheduled time does not: the last term is then absent). y_resets and dy_resets hold the state after each event and its derivative, the motion of the time counted; an event that resets the state and only touches 0 is refused, for neither its time nor what follows has a derivative. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun a state before the integration (a y0 on a GPU comes home for it, once). n (1 + K) is at most 16384, and with reset so are they times the events and times that reset the state, but for large states with method='BDF' and linear, a sparse jac_sparsity, linear_solver or preconditioner, as solve_ivp's: each derivative is then a tangent of fun's program beside its state, all of them share the one sparse factorization or the preconditioner of the states' own step, and the memory is some multiple of n (1 + K) numbers a state; that form takes no events, no reset or event_times and not wrt='t0', a batch takes one sequence of steps, and its gradient in a Session is solve_ivp_vjp's with grad_dy. y0 of shape (B, n) integrates B initial states at once, as solve_ivp's, each in steps of its own, and wants t_eval: y is (B, n, m), dy (B, n, K, m), NaN where a state did not come, and the arrays of events are (B, k), (B, k, n), (B, k, K) and (B, k, n, K), NaN past a state's own. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and in the times of t_eval themselves, by its right-hand side there, so that the times to measure at can be optimized (sensitivity.fisher_information, sensitivity.design.optimality; not of the form for large states); t_events, y_events, dt_events and dy_events of one state carry gradients in y0 and args, with or without t_eval, where the event crosses 0. With reset or event_times every answer, y_resets and dy_resets too, carries them across the events, of one state or of a batch, and event_times have a gradient as well. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
 // Its arrays: tSpan (F64); y0 (F32); args (F32, nil: not given); tEval (F64, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given); eventTimes (F64, nil: not given); linear (F32/U32, or a *CSR, nil: not given); jacSparsity (F32, or a *CSR, nil: not given).
 // Its options: IntegrateForwardSensitivityFun, IntegrateForwardSensitivityWrt, IntegrateForwardSensitivityMethod, IntegrateForwardSensitivityEvents, IntegrateForwardSensitivityFirstStep, IntegrateForwardSensitivityMaxStep, IntegrateForwardSensitivityRtol, IntegrateForwardSensitivityAtol, IntegrateForwardSensitivityReset, IntegrateForwardSensitivityLinearSolver, IntegrateForwardSensitivityPreconditioner, IntegrateForwardSensitivityNumericMode, IntegrateForwardSensitivityDevice.
 // It returns the function's outputs by name: t (data), y (data), dy (data), t_events (data), y_events (data), dt_events (data), dy_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), y_resets (data), dy_resets (data).
@@ -52358,10 +52403,10 @@ func LogisticConfIntDevice(v string) Option { return With("device", Str(v)) }
 // LogisticConfIntDeviceNone sets device to None.
 func LogisticConfIntDeviceNone() Option { return With("device", None()) }
 
-// SdeSdeint is sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler""s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
+// SdeSdeint is sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler""s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). JUMPS: with jump_rate and jump_effect the equation is dy = f dt + g dW + sum over j of c_j(t, y) dN_j, N_j counting jumps that come at the rate lambda_j(t, y): between two jumps the path is the one the same method makes on the same Brownian path, a jump cuts a step in two and ends its first part (Platen's jump-adapted steps, for every method), and the jumps' times are found by letting a clock of each kind run at its rate (the random time change): they are a function of random_state, the path's number and the rates. Two jumps are at least 2**-24 of the length of ts apart. Such a path has no gradient and takes no adaptive steps. For whole counts alone, without drift or noise, kinetics.simulate_network is the jump process. Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
 // Its arrays: y0 (F32); ts (F64); args (F32, nil: not given).
-// Its options: SdeSdeintF, SdeSdeintG, SdeSdeintNoiseType, SdeSdeintSdeType, SdeSdeintMethod, SdeSdeintDt, SdeSdeintAdaptive, SdeSdeintRtol, SdeSdeintAtol, SdeSdeintDtMin, SdeSdeintLevySteps, SdeSdeintCheckpointEvery, SdeSdeintRandomState, SdeSdeintFullOutput, SdeSdeintNumericMode, SdeSdeintDevice.
-// It returns the function's outputs by name: ys (data), steps (data), rejected (data).
+// Its options: SdeSdeintF, SdeSdeintG, SdeSdeintNoiseType, SdeSdeintSdeType, SdeSdeintMethod, SdeSdeintDt, SdeSdeintAdaptive, SdeSdeintRtol, SdeSdeintAtol, SdeSdeintDtMin, SdeSdeintLevySteps, SdeSdeintCheckpointEvery, SdeSdeintRandomState, SdeSdeintFullOutput, SdeSdeintJumpRate, SdeSdeintJumpEffect, SdeSdeintNumericMode, SdeSdeintDevice.
+// It returns the function's outputs by name: ys (data), steps (data), rejected (data), jumps (data).
 //
 // Arrays:
 //   - y0: The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian
@@ -52377,6 +52422,7 @@ func LogisticConfIntDeviceNone() Option { return With("device", None()) }
 //     stopped being finite under adaptive steps is NaN from there on.
 //   - steps: With full_output: the steps taken, a number or one a path.
 //   - rejected: With full_output: the steps tried and refused (adaptive), a number or one a path.
+//   - jumps: With full_output and jump_rate: the jumps, a number or one a path.
 func SdeSdeint(y0 Array, ts Array, args Array, opts ...Option) (Outputs, error) {
 	return fnSdeSdeint.call([]fnArray{{"y0", y0, rankAsGiven}, {"ts", ts, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
 }
@@ -52435,8 +52481,20 @@ func SdeSdeintCheckpointEveryNone() Option { return With("checkpoint_every", Non
 // SdeSdeintRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func SdeSdeintRandomState(v Value) Option { return With("random_state", v) }
 
-// SdeSdeintFullOutput sets full_output: Also return the steps each path took and those it was refused. Default: False.
+// SdeSdeintFullOutput sets full_output: Also return the steps each path took and those it was refused, and with jump_rate how often it jumped. Default: False.
 func SdeSdeintFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// SdeSdeintJumpRate sets jump_rate: A jump diffusion: how often each kind of jump comes, a program of f's inputs that answers a number from 0 on for each of them. A rate that is constant gives the jumps their exact times; one that moves is read at the start of each step and after each jump and held between, so the law of the times is off by the order of dt. This library's own argument. Default: None.
+func SdeSdeintJumpRate(v Estimator) Option { return With("jump_rate", Nested(v)) }
+
+// SdeSdeintJumpRateNone sets jump_rate to None.
+func SdeSdeintJumpRateNone() Option { return With("jump_rate", None()) }
+
+// SdeSdeintJumpEffect sets jump_effect: With jump_rate: what a jump adds to the state, a program of f's inputs, the state just before the jump among them, that answers d values for each kind, a row a component and a column a kind. This library's own argument. Default: None.
+func SdeSdeintJumpEffect(v Estimator) Option { return With("jump_effect", Nested(v)) }
+
+// SdeSdeintJumpEffectNone sets jump_effect to None.
+func SdeSdeintJumpEffectNone() Option { return With("jump_effect", None()) }
 
 // SdeSdeintNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func SdeSdeintNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -154007,48 +154065,53 @@ func TensorRobustPcaVjpDevice(v string) Option { return With("device", Str(v)) }
 // TensorRobustPcaVjpDeviceNone sets device to None.
 func TensorRobustPcaVjpDeviceNone() Option { return With("device", None()) }
 
-// IntegrateMultipleShooting is integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. All segments are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True and hess with hessian=True. Limits: n (1 + n + args) is at most 1024. For very many segments the memory of a fit grows as their number, with tr_solver 'lsmr'. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves a system of all the unknowns, whose memory grows as the square of the segments with 'penalty'. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, with each segment's times counted from its own start. Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
+// IntegrateMultipleShooting is integrate.multiple_shooting: Fit the numbers of a differential equation dy/dt = f(t, y, args) to observations of its solution by multiple shooting. The time is cut into segments. Each is integrated from a state of its own, which is fitted too, and the segments are made to join: the end of one meets the start of the next. So an error of the first guess does not grow along the whole trajectory, and a fit converges where the integration over all of it would wander off or overflow. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes t (one value), y (n values) and args' numbers and answers dy/dt, a neural network's among them: its weights are inputs behind y, and their numbers args. y holds the observations, (n, m), a row a component and a column a time of t; NaN marks one that was not made, so a component that is never observed is a row of NaN. What is made least is half the sum of ((solution - y) / sigma)^2, with continuity='penalty' and half continuity_weight times the sum of the squared gaps, or with continuity='constraint' under gaps of 0, by the augmented Lagrangian. Several trajectories of one equation are fitted together by y0 with a row a trajectory, (B, n), and y (B, n, m): args is common to them, each has its own segments, cut at the same times, and trajectories seen at different times share one t that holds them all, NaN where one was not seen; states, y and gaps have the same first axis then. observe is a program of what is measured where that is not the state itself: it takes what fun takes, t, y and args' numbers, and answers the k numbers that y's rows hold, (k, m); the segments still join in all the states. All segments of all trajectories are integrated at once, with the exact derivatives of each in its own start and in args (forward sensitivity), so an iteration costs one segment's time; the steps are least_squares' trust-region methods. With one segment this is single shooting: y is then what forward_sensitivity answers at the fitted numbers, to the bit. Returns args; states, each segment's start, (segments, n); y, the fitted trajectory at t, (n, m); gaps, what is left between the segments; segment_times, where they begin and the last one ends; cost; fun, the weighted residuals, by component and then by segment the gaps; optimality, nfev, njev, status, message and success as least_squares; multipliers with 'constraint', jac with return_jac=True and hess with hessian=True. Limits: n (1 + n + args) is at most 16384. For very many segments the memory of a fit grows as their number, with tr_solver 'lsmr'. In a recording mojolearn.ops Session args and states have gradients in y and sigma, in y0 where it is given (fit_y0=False) and in the bounds that hold a number, by the implicit function theorem at the solution; the backward solves a system of all the unknowns, whose memory grows as the square of the segments with 'penalty'. The times and the bounds are read on the host. The observations, their errors and the first numbers given as tensors on a GPU are read where they lie, and the answers of such a call stay there, but for segment_times and the counts. float32, with each segment's times counted from its own start. Example: y' = a y seen at t = 0, 1, 2 as 1, 2, 4 has a = ln 2 = 0.6931 and, with two segments, the states 1 and 2.
 // Its arrays: t (F64); y (F32); y0 (F32); args (F32, nil: not given); segmentTimes (F64, nil: not given); states0 (F32, nil: not given); sigma (F32, nil: not given); argsLower (F32, nil: not given); argsUpper (F32, nil: not given).
-// Its options: IntegrateMultipleShootingFun, IntegrateMultipleShootingNSegments, IntegrateMultipleShootingContinuity, IntegrateMultipleShootingContinuityWeight, IntegrateMultipleShootingConstraintTol, IntegrateMultipleShootingFitY0, IntegrateMultipleShootingMethod, IntegrateMultipleShootingRtol, IntegrateMultipleShootingAtol, IntegrateMultipleShootingSolver, IntegrateMultipleShootingTrSolver, IntegrateMultipleShootingFtol, IntegrateMultipleShootingXtol, IntegrateMultipleShootingGtol, IntegrateMultipleShootingMaxNfev, IntegrateMultipleShootingReturnJac, IntegrateMultipleShootingHessian, IntegrateMultipleShootingNumericMode, IntegrateMultipleShootingDevice.
+// Its options: IntegrateMultipleShootingFun, IntegrateMultipleShootingNSegments, IntegrateMultipleShootingObserve, IntegrateMultipleShootingContinuity, IntegrateMultipleShootingContinuityWeight, IntegrateMultipleShootingConstraintTol, IntegrateMultipleShootingFitY0, IntegrateMultipleShootingMethod, IntegrateMultipleShootingRtol, IntegrateMultipleShootingAtol, IntegrateMultipleShootingSolver, IntegrateMultipleShootingTrSolver, IntegrateMultipleShootingFtol, IntegrateMultipleShootingXtol, IntegrateMultipleShootingGtol, IntegrateMultipleShootingMaxNfev, IntegrateMultipleShootingReturnJac, IntegrateMultipleShootingHessian, IntegrateMultipleShootingNumericMode, IntegrateMultipleShootingDevice.
 // It returns the function's outputs by name: args (data), states (data), y (data), gaps (data), segment_times (data), cost (data), fun (data), jac (data), optimality (data), multipliers (data), hess (data), nfev (data), njev (data), status (data), message (data), success (data).
 //
 // Arrays:
 //   - t: The times of the observations, (m,), ascending, two at least; the integration starts at
 //     the first. Read on the host.
-//   - y: The observations, (n, m), NaN where there is none. A tensor on a GPU is read where it
-//     lies.
-//   - y0: The state at t[0], (n,): the first guess of it, or with fit_y0=False the state itself. A
-//     tensor on a GPU is read where it lies.
+//   - y: The observations, (n, m), NaN where there is none; with observe a row a number it answers;
+//     of several trajectories (B, n, m). A tensor on a GPU is read where it lies.
+//   - y0: The state at t[0], (n,), or a row a trajectory, (B, n): the first guess of it, or with
+//     fit_y0=False the state itself. A tensor on a GPU is read where it lies.
 //   - args: The first guess of the numbers fitted, for the inputs of fun after t and y, in their
 //     order. None: fun has none, and the states alone are fitted. A tensor on a GPU is read where
 //     it lies.
 //   - segment_times: The times where one segment ends and the next begins, (segments - 1,),
 //     ascending between the first and the last of t, in the place of n_segments. Read on the host.
-//   - states0: The first guess of each segment's start, (segments, n); with fit_y0=False its first
-//     row is not read. None: y0, then the observations at the segments' times, on the line between
-//     the nearest two, and y0's value for a component that was never observed. A tensor on a GPU is
-//     read where it lies.
+//   - states0: The first guess of each segment's start, (segments, n), of several trajectories (B,
+//     segments, n); with fit_y0=False its first row is not read. None: y0, then the observations at
+//     the segments' times, on the line between the nearest two, and y0's value for a component that
+//     was never observed; with observe, whose observations are no states, y0 for every segment. A
+//     tensor on a GPU is read where it lies.
 //   - sigma: The errors of the observations, positive: one number, one a component, (n,), or one an
-//     observation, (n, m). None is 1. A tensor on a GPU is read where it lies.
+//     observation, of y's shape. None is 1. A tensor on a GPU is read where it lies.
 //   - args_lower: The lower bounds of args, one a number; None is -inf. Read on the host.
 //   - args_upper: The upper bounds of args, one a number; None is inf. Read on the host.
 //
 // Outputs:
 //   - args: The fitted numbers, (k,); none of a fit without args.
-//   - states: Each segment's start, (segments, n); the first row is the state at t[0].
-//   - y: The fitted trajectory at t, (n, m), a time on a segment's start read from that segment.
-//   - gaps: The end of each segment less the start of the next, (segments - 1, n).
+//   - states: Each segment's start, (segments, n); the first row is the state at t[0]. Of several
+//     trajectories (B, segments, n).
+//   - y: The fitted trajectory at t, or what observe answers of it, of the observations' shape; a
+//     time on a segment's start is read from that segment.
+//   - gaps: The end of each segment less the start of the next, (segments - 1, n), of several
+//     trajectories (B, segments - 1, n).
 //   - segment_times: Where the segments begin and the last one ends, (segments + 1,).
 //   - cost: Half the sum of fun's squares.
-//   - fun: The residuals, (n m + (segments - 1) n,): (solution - y) / sigma by component and time,
-//     0 where there is no observation, then the gaps, times the square root of continuity_weight
-//     with 'penalty'.
-//   - jac: With return_jac: their derivative in the unknowns: args, then the states by segment,
-//     without the first with fit_y0=False.
+//   - fun: The residuals in one line: (solution - y) / sigma by trajectory, component and time, 0
+//     where there is no observation, then the gaps by trajectory, segment and component, times the
+//     square root of continuity_weight with 'penalty'.
+//   - jac: With return_jac: their derivative in the unknowns: args, then the first state of each
+//     trajectory, which fit_y0=False leaves out, then the other segments' starts, a trajectory's
+//     behind another's.
 //   - optimality: The largest entry of the gradient, as least_squares scales it for bounds; with
 //     'constraint' of the Lagrangian's.
-//   - multipliers: With 'constraint' and two segments or more: the multiplier of each gap,
-//     (segments - 1, n).
+//   - multipliers: With 'constraint' and two segments or more: the multiplier of each gap, of gaps'
+//     shape.
 //   - hess: With hessian: the second derivative of the cost in the unknowns; with multipliers, that
 //     of the observations' cost and of the multipliers' share of the gaps.
 //   - nfev: Evaluations of the residuals, in all the solves.
@@ -154072,6 +154135,12 @@ func IntegrateMultipleShootingNSegments(v int64) Option { return With("n_segment
 
 // IntegrateMultipleShootingNSegmentsNone sets n_segments to None.
 func IntegrateMultipleShootingNSegmentsNone() Option { return With("n_segments", None()) }
+
+// IntegrateMultipleShootingObserve sets observe: What is measured of the state: a UserObjective whose program takes what fun's takes, t, y and args' numbers, and answers the numbers of a column of y. None: the state itself. Default: None.
+func IntegrateMultipleShootingObserve(v Estimator) Option { return With("observe", Nested(v)) }
+
+// IntegrateMultipleShootingObserveNone sets observe to None.
+func IntegrateMultipleShootingObserveNone() Option { return With("observe", None()) }
 
 // IntegrateMultipleShootingContinuity sets continuity: How the segments are made to join: 'penalty' weighs their gaps against the observations, 'constraint' closes them. One of 'penalty', 'constraint'. Default: 'penalty'.
 func IntegrateMultipleShootingContinuity(v string) Option { return With("continuity", Str(v)) }
@@ -155165,6 +155234,229 @@ func NeuralopsPinoEvaluateBackwardDevice(v string) Option { return With("device"
 // NeuralopsPinoEvaluateBackwardDeviceNone sets device to None.
 func NeuralopsPinoEvaluateBackwardDeviceNone() Option { return With("device", None()) }
 
+// NeuralopsNetworkFitBackward is neuralops.network_fit_backward: The gradient of a number in the weights network_fit answers, given its gradient in them as grad_out, in what the fit was given: the first weights, the points x, the values y, sample_weight, an operator's functions and the learning rate, float32. The arguments are network_fit's with grad_out. The fit is run again and every step of Adam is taken backward, each asking the loss's second derivative along one direction, so the equation's program must be of operations whose gradient can itself be differentiated; another is refused by its name. Which points a refinement adds, the points that are drawn and the order of the batches are held as the fit had them. It keeps 16 bytes for each weight and step, or, where the device does not hold that, checkpoints every few epochs and the steps between them; it raises MemoryError where one epoch's steps do not fit. Each of grad_x, grad_y and grad_sample_weight is absent where its array is not given, grad_functions without layer_sizes_branch. In a recording Session network_fit's weights carry these gradients by it.
+// Its arrays: weights (F32); gradOut (F32); layerSizes (I64, nil: not given); layerSizesBranch (I64, nil: not given); layerSizesTrunk (I64, nil: not given); functions (F32, nil: not given); x (F32, nil: not given); y (F32, nil: not given); sampleWeight (F32, nil: not given); yDerivative (I64, nil: not given); derivatives (I64, nil: not given); lower (F32, nil: not given); upper (F32, nil: not given); collocation (F32, nil: not given).
+// Its options: NeuralopsNetworkFitBackwardResidual, NeuralopsNetworkFitBackwardActivation, NeuralopsNetworkFitBackwardNCollocation, NeuralopsNetworkFitBackwardSampler, NeuralopsNetworkFitBackwardRefineEvery, NeuralopsNetworkFitBackwardRefineCount, NeuralopsNetworkFitBackwardRefineCandidates, NeuralopsNetworkFitBackwardResidualWeight, NeuralopsNetworkFitBackwardConditionWeight, NeuralopsNetworkFitBackwardEpochs, NeuralopsNetworkFitBackwardBatchSize, NeuralopsNetworkFitBackwardLearningRate, NeuralopsNetworkFitBackwardRandomState, NeuralopsNetworkFitBackwardNumericMode, NeuralopsNetworkFitBackwardDevice.
+// It returns the function's outputs by name: grad_weights (data), grad_x (data), grad_y (data), grad_sample_weight (data), grad_functions (data), grad_learning_rate (data).
+//
+// Arrays:
+//   - weights: The network's weights as one run of numbers, as network_init and network_fit answer
+//     them: of each layer its weight, (inputs, outputs), then its bias, the branch's layers first;
+//     of an operator one more bias; then the equation's coefficients.
+//   - grad_out: The gradient in the answer of the function this is the backward of, of its shape.
+//   - layer_sizes: For a function of the coordinates, the sizes of the network's layers: the
+//     coordinates of a point, the hidden widths, the outputs.
+//   - layer_sizes_branch: For an operator, in the place of layer_sizes, the sizes of the branch
+//     net's layers: the sensors a function is given at, the hidden widths, and layer_sizes_trunk's
+//     last number.
+//   - layer_sizes_trunk: For an operator, the sizes of the trunk net's layers: the coordinates of a
+//     point, the hidden widths, and the width the two nets meet in.
+//   - functions: With layer_sizes_branch: the input functions, each by its values at the sensors,
+//     (functions, sensors).
+//   - x: The points whose values are given, (points, coordinates), as network_fit's.
+//   - y: The values at x, as network_fit's.
+//   - sample_weight: The weight of each point of x, (points,). None: 1.
+//   - y_derivative: What y holds at each point of x, as network_fit's.
+//   - derivatives: The derivatives the equation reads, a row each: the coordinates it is taken in,
+//     one after another, -1 to fill a shorter row. [[0, -1], [1, 1]] is du/dx0 and d2u/dx1^2; a
+//     line of numbers is first derivatives. None: the equation reads the values alone.
+//   - lower: The least value of each coordinate, (coordinates,), for the points that are drawn.
+//   - upper: The greatest value of each coordinate, (coordinates,).
+//   - collocation: The collocation points to begin with, (points, coordinates), as network_fit's.
+//
+// Outputs:
+//   - grad_weights: The gradient in the first weights, (count,).
+//   - grad_x: With x: the gradient in the points, of x's shape.
+//   - grad_y: With y: the gradient in the values, of y's shape.
+//   - grad_sample_weight: With sample_weight: the gradient in the weights of the points, of its
+//     shape.
+//   - grad_functions: With layer_sizes_branch: the gradient in the functions, of their shape.
+//   - grad_learning_rate: The gradient in learning_rate, (1,).
+func NeuralopsNetworkFitBackward(weights Array, gradOut Array, layerSizes Array, layerSizesBranch Array, layerSizesTrunk Array, functions Array, x Array, y Array, sampleWeight Array, yDerivative Array, derivatives Array, lower Array, upper Array, collocation Array, opts ...Option) (Outputs, error) {
+	return fnNeuralopsNetworkFitBackward.call([]fnArray{{"weights", weights, rankAsGiven}, {"grad_out", gradOut, rankAsGiven}, {"layer_sizes", layerSizes, rankAsGiven}, {"layer_sizes_branch", layerSizesBranch, rankAsGiven}, {"layer_sizes_trunk", layerSizesTrunk, rankAsGiven}, {"functions", functions, rankAsGiven}, {"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"sample_weight", sampleWeight, rankAsGiven}, {"y_derivative", yDerivative, rankAsGiven}, {"derivatives", derivatives, rankAsGiven}, {"lower", lower, rankAsGiven}, {"upper", upper, rankAsGiven}, {"collocation", collocation, rankAsGiven}}, opts)
+}
+
+// NeuralopsNetworkFitBackwardResidual sets residual: The equation, as what is zero where it holds: a UserObjective over a saved program. The program takes matrices: the points, (points, coordinates), the network's values, (points, outputs), then each of derivatives, of the values' shape, and last, where the weights hold coefficients, those as one row; it answers a row a point, a column an equation. For an operator it takes the functions first, and the values, the derivatives and the answer are (functions, points). Capture it on a few points: it is run on any number. Default: None.
+func NeuralopsNetworkFitBackwardResidual(v Estimator) Option { return With("residual", Nested(v)) }
+
+// NeuralopsNetworkFitBackwardResidualNone sets residual to None.
+func NeuralopsNetworkFitBackwardResidualNone() Option { return With("residual", None()) }
+
+// NeuralopsNetworkFitBackwardActivation sets activation: What stands between the layers: 'tanh', 'sin' or 'silu', each smooth, for the equation reads its derivatives. The last layer is linear; an operator's trunk has the activation after its last layer too. One of 'tanh', 'sin', 'silu'. Default: 'tanh'.
+func NeuralopsNetworkFitBackwardActivation(v string) Option { return With("activation", Str(v)) }
+
+// NeuralopsNetworkFitBackwardNCollocation sets n_collocation: The points drawn between lower and upper where collocation is not given; at least 1. Default: 1000.
+func NeuralopsNetworkFitBackwardNCollocation(v int64) Option {
+	return With("n_collocation", Int(v))
+}
+
+// NeuralopsNetworkFitBackwardSampler sets sampler: How the points are drawn: 'uniform', 'latin_hypercube' (one point in each of as many slices of every coordinate) or 'sobol' (scrambled; its numbers are best for a power of two). One of 'uniform', 'latin_hypercube', 'sobol'. Default: 'latin_hypercube'.
+func NeuralopsNetworkFitBackwardSampler(v string) Option { return With("sampler", Str(v)) }
+
+// NeuralopsNetworkFitBackwardRefineEvery sets refine_every: After every so many epochs the points where the equation holds worst are added (residual-based adaptive refinement): of refine_candidates fresh points the refine_count with the largest squared residual. 0 adds none. Default: 0.
+func NeuralopsNetworkFitBackwardRefineEvery(v int64) Option { return With("refine_every", Int(v)) }
+
+// NeuralopsNetworkFitBackwardRefineCount sets refine_count: The points a refinement adds. Default: 10.
+func NeuralopsNetworkFitBackwardRefineCount(v int64) Option { return With("refine_count", Int(v)) }
+
+// NeuralopsNetworkFitBackwardRefineCandidates sets refine_candidates: The points a refinement chooses among, at least refine_count. Default: 1000.
+func NeuralopsNetworkFitBackwardRefineCandidates(v int64) Option {
+	return With("refine_candidates", Int(v))
+}
+
+// NeuralopsNetworkFitBackwardResidualWeight sets residual_weight: The factor of the residual's mean square in the loss, not negative. Default: 1.0.
+func NeuralopsNetworkFitBackwardResidualWeight(v float64) Option {
+	return With("residual_weight", Float(v))
+}
+
+// NeuralopsNetworkFitBackwardConditionWeight sets condition_weight: The factor of the mean square against y in the loss, not negative; sample_weight weighs the rows of y's side against one another. Default: 1.0.
+func NeuralopsNetworkFitBackwardConditionWeight(v float64) Option {
+	return With("condition_weight", Float(v))
+}
+
+// NeuralopsNetworkFitBackwardEpochs sets epochs: The passes over the collocation points, or over an operator's functions; at least 1. Default: 1000.
+func NeuralopsNetworkFitBackwardEpochs(v int64) Option { return With("epochs", Int(v)) }
+
+// NeuralopsNetworkFitBackwardBatchSize sets batch_size: The most that one step of Adam takes, drawn anew each epoch: collocation points, beside every point of x; or an operator's functions. Where it does not divide them some step has fewer, and its loss is the mean over those. None is all of them. Default: None.
+func NeuralopsNetworkFitBackwardBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+
+// NeuralopsNetworkFitBackwardBatchSizeNone sets batch_size to None.
+func NeuralopsNetworkFitBackwardBatchSizeNone() Option { return With("batch_size", None()) }
+
+// NeuralopsNetworkFitBackwardLearningRate sets learning_rate: Adam's step size, positive (beta 0.9 and 0.999, eps 1e-8). Default: 0.001.
+func NeuralopsNetworkFitBackwardLearningRate(v float64) Option {
+	return With("learning_rate", Float(v))
+}
+
+// NeuralopsNetworkFitBackwardRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the first weights, of the points drawn and of the order of the batches. None is the fixed seed 0: the same call gives the same numbers on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func NeuralopsNetworkFitBackwardRandomState(v Value) Option { return With("random_state", v) }
+
+// NeuralopsNetworkFitBackwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func NeuralopsNetworkFitBackwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// NeuralopsNetworkFitBackwardNumericModeNone sets numeric_mode to None.
+func NeuralopsNetworkFitBackwardNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// NeuralopsNetworkFitBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func NeuralopsNetworkFitBackwardDevice(v string) Option { return With("device", Str(v)) }
+
+// NeuralopsNetworkFitBackwardDeviceNone sets device to None.
+func NeuralopsNetworkFitBackwardDeviceNone() Option { return With("device", None()) }
+
+// NeuralopsPinoFitBackward is neuralops.pino_fit_backward: The gradient of a number in the weights pino_fit answers, given its gradient in them as grad_out, in what the fit was given: the first weights, the functions x, the solutions y, sample_weight and the learning rate, float32. The arguments are pino_fit's with grad_out. The fit is run again and every step of Adam is taken backward, as network_fit_backward does, with its memory and its refusals; a grid of three axes is refused, for its convolutions have no second derivative. Each of grad_y and grad_sample_weight is absent where its array is not given. In a recording Session pino_fit's weights carry these gradients by it.
+// Its arrays: weights (F32); gradOut (F32); x (F32); nModes (I64); y (F32, nil: not given); sampleWeight (F32, nil: not given).
+// Its options: NeuralopsPinoFitBackwardInChannels, NeuralopsPinoFitBackwardOutChannels, NeuralopsPinoFitBackwardHiddenChannels, NeuralopsPinoFitBackwardResidual, NeuralopsPinoFitBackwardNLayers, NeuralopsPinoFitBackwardLiftingChannelRatio, NeuralopsPinoFitBackwardProjectionChannelRatio, NeuralopsPinoFitBackwardUseChannelMlp, NeuralopsPinoFitBackwardChannelMlpExpansion, NeuralopsPinoFitBackwardChannelMlpSkip, NeuralopsPinoFitBackwardFnoSkip, NeuralopsPinoFitBackwardResidualWeight, NeuralopsPinoFitBackwardConditionWeight, NeuralopsPinoFitBackwardEpochs, NeuralopsPinoFitBackwardBatchSize, NeuralopsPinoFitBackwardLearningRate, NeuralopsPinoFitBackwardRandomState, NeuralopsPinoFitBackwardNumericMode, NeuralopsPinoFitBackwardDevice.
+// It returns the function's outputs by name: grad_weights (data), grad_x (data), grad_y (data), grad_sample_weight (data), grad_learning_rate (data).
+//
+// Arrays:
+//   - weights: The operator's weights as one run of numbers, as pino_init and pino_fit answer them:
+//     the arrays of nn.FNO's state_dict one behind another; then the equation's coefficients.
+//   - grad_out: The gradient in the answer of the function this is the backward of, of its shape.
+//   - x: The input functions by their values on a regular grid, (functions, in_channels, *grid),
+//     the coordinates of its points as channels where the answer depends on the place.
+//   - n_modes: The frequencies each spectral convolution keeps along each axis of the grid, 1 to 3
+//     numbers: along every axis but the last n is even and keeps -n/2 to n/2 - 1, along the last n
+//     keeps 0 to n // 2.
+//   - y: The solutions on the grid, (functions, out_channels, *grid).
+//   - sample_weight: The weight of each function's row of y, (functions,). None: 1.
+//
+// Outputs:
+//   - grad_weights: The gradient in the first weights, (count,).
+//   - grad_x: The gradient in the functions, of x's shape.
+//   - grad_y: With y: the gradient in the solutions, of y's shape.
+//   - grad_sample_weight: With sample_weight: the gradient in the functions' weights, of its shape.
+//   - grad_learning_rate: The gradient in learning_rate, (1,).
+func NeuralopsPinoFitBackward(weights Array, gradOut Array, x Array, nModes Array, y Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnNeuralopsPinoFitBackward.call([]fnArray{{"weights", weights, rankAsGiven}, {"grad_out", gradOut, rankAsGiven}, {"x", x, rankAsGiven}, {"n_modes", nModes, rankAsGiven}, {"y", y, rankAsGiven}, {"sample_weight", sampleWeight, rankAsGiven}}, opts)
+}
+
+// NeuralopsPinoFitBackwardInChannels sets in_channels: The input functions, the coordinates given as channels among them. Required.
+func NeuralopsPinoFitBackwardInChannels(v int64) Option { return With("in_channels", Int(v)) }
+
+// NeuralopsPinoFitBackwardOutChannels sets out_channels: The output functions. Required.
+func NeuralopsPinoFitBackwardOutChannels(v int64) Option { return With("out_channels", Int(v)) }
+
+// NeuralopsPinoFitBackwardHiddenChannels sets hidden_channels: The width of the blocks. Required.
+func NeuralopsPinoFitBackwardHiddenChannels(v int64) Option {
+	return With("hidden_channels", Int(v))
+}
+
+// NeuralopsPinoFitBackwardResidual sets residual: The equation, as what is zero where it holds: a UserObjective over a saved program of the functions x, (functions, in_channels, *grid), and the operator's answer, (functions, out_channels, *grid), and last, where the weights hold coefficients, those as one row. It answers an array with a row, of one axis or more, for each function. Its derivatives are the program's own, by differences of neighbours on the grid or by the Fourier transform; conditions at the boundary are columns of the answer too. Capture it on a few functions: it is run on any number. Default: None.
+func NeuralopsPinoFitBackwardResidual(v Estimator) Option { return With("residual", Nested(v)) }
+
+// NeuralopsPinoFitBackwardResidualNone sets residual to None.
+func NeuralopsPinoFitBackwardResidualNone() Option { return With("residual", None()) }
+
+// NeuralopsPinoFitBackwardNLayers sets n_layers: The number of blocks. Default: 4.
+func NeuralopsPinoFitBackwardNLayers(v int64) Option { return With("n_layers", Int(v)) }
+
+// NeuralopsPinoFitBackwardLiftingChannelRatio sets lifting_channel_ratio: The lifting passes through this many times hidden_channels, with a GELU; 0 is one linear map. Default: 2.0.
+func NeuralopsPinoFitBackwardLiftingChannelRatio(v float64) Option {
+	return With("lifting_channel_ratio", Float(v))
+}
+
+// NeuralopsPinoFitBackwardProjectionChannelRatio sets projection_channel_ratio: The projection passes through this many times hidden_channels, with a GELU; 0 is one linear map. Default: 2.0.
+func NeuralopsPinoFitBackwardProjectionChannelRatio(v float64) Option {
+	return With("projection_channel_ratio", Float(v))
+}
+
+// NeuralopsPinoFitBackwardUseChannelMlp sets use_channel_mlp: Whether each block has a channel MLP behind its spectral convolution: two pointwise maps with a GELU between. Default: True.
+func NeuralopsPinoFitBackwardUseChannelMlp(v bool) Option {
+	return With("use_channel_mlp", Bool(v))
+}
+
+// NeuralopsPinoFitBackwardChannelMlpExpansion sets channel_mlp_expansion: The channel MLP's hidden channels, as this many times hidden_channels, above 0. Default: 0.5.
+func NeuralopsPinoFitBackwardChannelMlpExpansion(v float64) Option {
+	return With("channel_mlp_expansion", Float(v))
+}
+
+// NeuralopsPinoFitBackwardChannelMlpSkip sets channel_mlp_skip: What is added to the channel MLP's answer, of the block's input: 'linear', a pointwise map of it; 'identity', itself; 'soft-gating', each channel times a weight of its own, which starts at 1. One of 'linear', 'identity', 'soft-gating'. Default: 'soft-gating'.
+func NeuralopsPinoFitBackwardChannelMlpSkip(v string) Option {
+	return With("channel_mlp_skip", Str(v))
+}
+
+// NeuralopsPinoFitBackwardFnoSkip sets fno_skip: What is added to the spectral convolution's answer: 'linear', 'identity' or 'soft-gating', as channel_mlp_skip. One of 'linear', 'identity', 'soft-gating'. Default: 'linear'.
+func NeuralopsPinoFitBackwardFnoSkip(v string) Option { return With("fno_skip", Str(v)) }
+
+// NeuralopsPinoFitBackwardResidualWeight sets residual_weight: The factor of the residual's mean square in the loss, not negative. Default: 1.0.
+func NeuralopsPinoFitBackwardResidualWeight(v float64) Option {
+	return With("residual_weight", Float(v))
+}
+
+// NeuralopsPinoFitBackwardConditionWeight sets condition_weight: The factor of the mean square against y in the loss, not negative; sample_weight weighs the rows of y's side against one another. Default: 1.0.
+func NeuralopsPinoFitBackwardConditionWeight(v float64) Option {
+	return With("condition_weight", Float(v))
+}
+
+// NeuralopsPinoFitBackwardEpochs sets epochs: The passes over the collocation points, or over an operator's functions; at least 1. Default: 1000.
+func NeuralopsPinoFitBackwardEpochs(v int64) Option { return With("epochs", Int(v)) }
+
+// NeuralopsPinoFitBackwardBatchSize sets batch_size: The most that one step of Adam takes, drawn anew each epoch: collocation points, beside every point of x; or an operator's functions. Where it does not divide them some step has fewer, and its loss is the mean over those. None is all of them. Default: None.
+func NeuralopsPinoFitBackwardBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+
+// NeuralopsPinoFitBackwardBatchSizeNone sets batch_size to None.
+func NeuralopsPinoFitBackwardBatchSizeNone() Option { return With("batch_size", None()) }
+
+// NeuralopsPinoFitBackwardLearningRate sets learning_rate: Adam's step size, positive (beta 0.9 and 0.999, eps 1e-8). Default: 0.001.
+func NeuralopsPinoFitBackwardLearningRate(v float64) Option {
+	return With("learning_rate", Float(v))
+}
+
+// NeuralopsPinoFitBackwardRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the first weights, of the points drawn and of the order of the batches. None is the fixed seed 0: the same call gives the same numbers on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func NeuralopsPinoFitBackwardRandomState(v Value) Option { return With("random_state", v) }
+
+// NeuralopsPinoFitBackwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func NeuralopsPinoFitBackwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// NeuralopsPinoFitBackwardNumericModeNone sets numeric_mode to None.
+func NeuralopsPinoFitBackwardNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// NeuralopsPinoFitBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func NeuralopsPinoFitBackwardDevice(v string) Option { return With("device", Str(v)) }
+
+// NeuralopsPinoFitBackwardDeviceNone sets device to None.
+func NeuralopsPinoFitBackwardDeviceNone() Option { return With("device", None()) }
+
 // MechanicsSolveHamiltonian is mechanics.solve_hamiltonian: Follow a Hamiltonian system q' = dH/dp, p' = -dH/dq from y0 = [q, p] at t[0] by a symplectic method with a fixed step, float32. Such a method is itself the exact motion of an energy close to H, so the energy's error stays bounded over very long times, where an ordinary solver's grows. hamiltonian is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, q, p and args' numbers that answers the energy; its gradient is taken here. 'leapfrog', the default, 'symplectic_euler' and 'ruth3' are explicit and take an energy T(p) + V(q), which is read from the program: each part may also depend on t and args; 'implicit_midpoint' takes any energy, and is symplectic to the tolerance tol of the equation it solves a step. order makes a method of order 4, 6 or 8 of 'leapfrog' or 'implicit_midpoint'. y0 and args with the same axes before their last ones are a batch, on the GPU a thread each; one without them is shared. Times in decreasing order are followed backward. Differentiable in y0 and args in a recording Session, by adjoint. A state that is no longer finite, or a midpoint equation that has no solution near the state, leaves NaN at the times not reached, and a warning says how many. Example: for H = (p^2 + q^2) / 2, y0 = [1, 0], t = [0, 0.1] and one step of 'leapfrog', y[1] is [0.995, -0.09975].
 // Its arrays: y0 (F32); t (F64); args (F32, nil: not given).
 // Its options: MechanicsSolveHamiltonianHamiltonian, MechanicsSolveHamiltonianMethod, MechanicsSolveHamiltonianStepSize, MechanicsSolveHamiltonianOrder, MechanicsSolveHamiltonianTol, MechanicsSolveHamiltonianMaxIter, MechanicsSolveHamiltonianAdjoint, MechanicsSolveHamiltonianNumericMode, MechanicsSolveHamiltonianDevice.
@@ -155645,6 +155937,1154 @@ func MechanicsLagrangianNnPredictVjpDevice(v string) Option { return With("devic
 
 // MechanicsLagrangianNnPredictVjpDeviceNone sets device to None.
 func MechanicsLagrangianNnPredictVjpDeviceNone() Option { return With("device", None()) }
+
+// SindyRefineModelVjp is sindy.refine_model_vjp: The gradient of a number in the measured states of a refinement, from its gradient in the refined coefficients: what the backward of a recorded refine_model calls. The arguments are refine_model's; the fit is made again and differentiated where it converges, by integrate.multiple_shooting's own rule. A coefficient that is 0 is held, and its gradient goes nowhere.
+// Its arrays: x (F32); t (F64); grad (F32); u (F32, nil: not given); coef (F32, nil: not given); featureLibrary (U32, nil: not given).
+// Its options: SindyRefineModelVjpNSegments, SindyRefineModelVjpContinuity, SindyRefineModelVjpContinuityWeight, SindyRefineModelVjpFitX0, SindyRefineModelVjpMethod, SindyRefineModelVjpRtol, SindyRefineModelVjpAtol, SindyRefineModelVjpMaxNfev, SindyRefineModelVjpDevice.
+// It returns the function's outputs by name: grad_x (data).
+//
+// Arrays:
+//   - x: The measured states of one trajectory, (samples, states), or (samples,) for one state; NaN
+//     where there is none. Read on the host.
+//   - t: The times of the samples, (samples,), rising. Read on the host.
+//   - grad: The number's gradient in the refined coefficients, of coef's shape.
+//   - u: The controls, (controls,), held through the whole time.
+//   - coef: The coefficients the refinement began from, (states, features).
+//   - feature_library: The candidate functions: a library of this module, or the uint32 array it
+//     holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a
+//     call makes and is read on the host.
+//
+// Outputs:
+//   - grad_x: The gradient in x, of its shape.
+func SindyRefineModelVjp(x Array, t Array, grad Array, u Array, coef Array, featureLibrary Array, opts ...Option) (Outputs, error) {
+	return fnSindyRefineModelVjp.call([]fnArray{{"x", x, rankAsGiven}, {"t", t, rankAsGiven}, {"grad", grad, rankAsGiven}, {"u", u, rankAsGiven}, {"coef", coef, rankAsGiven}, {"feature_library", featureLibrary, rankAsGiven}}, opts)
+}
+
+// SindyRefineModelVjpNSegments sets n_segments: The refinement's. Default: None.
+func SindyRefineModelVjpNSegments(v int64) Option { return With("n_segments", Int(v)) }
+
+// SindyRefineModelVjpNSegmentsNone sets n_segments to None.
+func SindyRefineModelVjpNSegmentsNone() Option { return With("n_segments", None()) }
+
+// SindyRefineModelVjpContinuity sets continuity: The refinement's. One of 'penalty', 'constraint'. Default: 'penalty'.
+func SindyRefineModelVjpContinuity(v string) Option { return With("continuity", Str(v)) }
+
+// SindyRefineModelVjpContinuityWeight sets continuity_weight: The refinement's. Default: 100.0.
+func SindyRefineModelVjpContinuityWeight(v float64) Option {
+	return With("continuity_weight", Float(v))
+}
+
+// SindyRefineModelVjpFitX0 sets fit_x0: The refinement's. Default: True.
+func SindyRefineModelVjpFitX0(v bool) Option { return With("fit_x0", Bool(v)) }
+
+// SindyRefineModelVjpMethod sets method: The refinement's. Default: None.
+func SindyRefineModelVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// SindyRefineModelVjpMethodNone sets method to None.
+func SindyRefineModelVjpMethodNone() Option { return With("method", None()) }
+
+// SindyRefineModelVjpRtol sets rtol: The refinement's. Default: 0.0001.
+func SindyRefineModelVjpRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// SindyRefineModelVjpAtol sets atol: The refinement's. Default: 1e-06.
+func SindyRefineModelVjpAtol(v float64) Option { return With("atol", Float(v)) }
+
+// SindyRefineModelVjpMaxNfev sets max_nfev: The refinement's. Default: None.
+func SindyRefineModelVjpMaxNfev(v int64) Option { return With("max_nfev", Int(v)) }
+
+// SindyRefineModelVjpMaxNfevNone sets max_nfev to None.
+func SindyRefineModelVjpMaxNfevNone() Option { return With("max_nfev", None()) }
+
+// SindyRefineModelVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SindyRefineModelVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// SindyRefineModelVjpDeviceNone sets device to None.
+func SindyRefineModelVjpDeviceNone() Option { return With("device", None()) }
+
+// IntegrateUniversalFitVjp is integrate.universal_fit_vjp: The gradient of a number in the observations of a fit and in their errors, from its gradient in the learned args: what the backward of a recorded universal_fit calls. The arguments are universal_fit's, of an ordinary equation; the fit is made again and differentiated at its solution by the implicit function theorem (integrate.multiple_shooting's own rule), where the gradient of its loss is 0. So a fit by 'adjoint' needs tol, which says that it ended there, and is refused without it, where the epochs ran out first, and where it stopped more than tol above the least of the loss. Returns grad_y, 0 where an observation is NaN, grad_y0, and with sigma grad_sigma.
+// Its arrays: equation (U32); t (F64); y (F32); y0 (F32); grad (F32); args (F32, nil: not given); sigma (F32, nil: not given); argsLower (F64, nil: not given); argsUpper (F64, nil: not given); argsFixed (I64, nil: not given).
+// Its options: IntegrateUniversalFitVjpObserve, IntegrateUniversalFitVjpFitY0, IntegrateUniversalFitVjpTraining, IntegrateUniversalFitVjpOptimizer, IntegrateUniversalFitVjpLearningRate, IntegrateUniversalFitVjpEpochs, IntegrateUniversalFitVjpTol, IntegrateUniversalFitVjpNIterNoChange, IntegrateUniversalFitVjpNSegments, IntegrateUniversalFitVjpContinuity, IntegrateUniversalFitVjpContinuityWeight, IntegrateUniversalFitVjpMaxNfev, IntegrateUniversalFitVjpMethod, IntegrateUniversalFitVjpRtol, IntegrateUniversalFitVjpAtol, IntegrateUniversalFitVjpDt, IntegrateUniversalFitVjpNPaths, IntegrateUniversalFitVjpRandomState, IntegrateUniversalFitVjpDevice.
+// It returns the function's outputs by name: grad_y (data), grad_y0 (data), grad_sigma (data).
+//
+// Arrays:
+//   - equation: The equation, as universal_equation answers it. It is read on the host.
+//   - t: The times, (m,), rising, two at least, evenly spaced or not; the first is that of y0. Read
+//     on the host.
+//   - y: The observations, (n, m), a row a number of the state (or of what observe answers) and a
+//     column a time, with a first axis of trajectories where y0 has one; NaN where there is none,
+//     so trajectories seen at different times share one t that holds them all. Read on the host,
+//     and once sent to the device.
+//   - y0: The state at t[0], (n,), or a row a trajectory, (B, n).
+//   - grad: The number's gradient in the learned args, of their shape.
+//   - args: The equation's numbers, the physical ones and then the network's, as universal_equation
+//     or a fit answers them.
+//   - sigma: The errors of the observations, positive: one number, one a number observed, (n,), or
+//     of y's shape. None is 1.
+//   - args_lower: The lower bounds of args, one a number, -inf for none. A bounded number begins
+//     strictly inside. Read on the host.
+//   - args_upper: The upper bounds of args, one a number, inf for none. Read on the host.
+//   - args_fixed: One mark a number of args: not 0 (or True) where it is known and stays as it was
+//     given. None: every number is fitted. Read on the host.
+//
+// Outputs:
+//   - grad_y: The gradient in y, of its shape.
+//   - grad_y0: The gradient in y0, of its shape; 0 with fit_y0=True, where y0 is a first guess.
+//   - grad_sigma: With sigma: the gradient in it, of its shape.
+func IntegrateUniversalFitVjp(equation Array, t Array, y Array, y0 Array, grad Array, args Array, sigma Array, argsLower Array, argsUpper Array, argsFixed Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateUniversalFitVjp.call([]fnArray{{"equation", equation, rankAsGiven}, {"t", t, rankAsGiven}, {"y", y, rankAsGiven}, {"y0", y0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"args", args, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"args_lower", argsLower, rankAsGiven}, {"args_upper", argsUpper, rankAsGiven}, {"args_fixed", argsFixed, rankAsGiven}}, opts)
+}
+
+// IntegrateUniversalFitVjpObserve sets observe: The fit's: what is measured of the state. Default: None.
+func IntegrateUniversalFitVjpObserve(v Estimator) Option { return With("observe", Nested(v)) }
+
+// IntegrateUniversalFitVjpObserveNone sets observe to None.
+func IntegrateUniversalFitVjpObserveNone() Option { return With("observe", None()) }
+
+// IntegrateUniversalFitVjpFitY0 sets fit_y0: Whether the state at t[0] is fitted too, from y0 on, or is y0. Default: False.
+func IntegrateUniversalFitVjpFitY0(v bool) Option { return With("fit_y0", Bool(v)) }
+
+// IntegrateUniversalFitVjpTraining sets training: The fit's: 'multiple_shooting', or 'adjoint' with tol. One of 'adjoint', 'multiple_shooting'. Default: 'adjoint'.
+func IntegrateUniversalFitVjpTraining(v string) Option { return With("training", Str(v)) }
+
+// IntegrateUniversalFitVjpOptimizer sets optimizer: The fit's, which multiple shooting does not read. One of 'adam', 'adamw', 'sgd', 'rmsprop', 'adagrad', 'lion', 'adamax', 'nadam'. Default: 'adam'.
+func IntegrateUniversalFitVjpOptimizer(v string) Option { return With("optimizer", Str(v)) }
+
+// IntegrateUniversalFitVjpLearningRate sets learning_rate: The fit's, which multiple shooting does not read. Default: 0.01.
+func IntegrateUniversalFitVjpLearningRate(v float64) Option {
+	return With("learning_rate", Float(v))
+}
+
+// IntegrateUniversalFitVjpEpochs sets epochs: The fit's, which multiple shooting does not read. Default: 300.
+func IntegrateUniversalFitVjpEpochs(v int64) Option { return With("epochs", Int(v)) }
+
+// IntegrateUniversalFitVjpTol sets tol: Of a fit by an optimizer: stop once the loss has not fallen by tol below its least for n_iter_no_change steps; the fit then ended at a solution and has a gradient. None makes every step. Default: None.
+func IntegrateUniversalFitVjpTol(v float64) Option { return With("tol", Float(v)) }
+
+// IntegrateUniversalFitVjpTolNone sets tol to None.
+func IntegrateUniversalFitVjpTolNone() Option { return With("tol", None()) }
+
+// IntegrateUniversalFitVjpNIterNoChange sets n_iter_no_change: With tol: how many steps in a row the loss may stand still, at least 1. Default: 10.
+func IntegrateUniversalFitVjpNIterNoChange(v int64) Option {
+	return With("n_iter_no_change", Int(v))
+}
+
+// IntegrateUniversalFitVjpNSegments sets n_segments: 'multiple_shooting' only: the segments, as multiple_shooting's. A delay equation is cut where its delays say, and takes None. Default: None.
+func IntegrateUniversalFitVjpNSegments(v int64) Option { return With("n_segments", Int(v)) }
+
+// IntegrateUniversalFitVjpNSegmentsNone sets n_segments to None.
+func IntegrateUniversalFitVjpNSegmentsNone() Option { return With("n_segments", None()) }
+
+// IntegrateUniversalFitVjpContinuity sets continuity: 'multiple_shooting' only: how the segments join, as multiple_shooting's; of a stochastic or a delay equation 'penalty'. One of 'penalty', 'constraint'. Default: 'penalty'.
+func IntegrateUniversalFitVjpContinuity(v string) Option { return With("continuity", Str(v)) }
+
+// IntegrateUniversalFitVjpContinuityWeight sets continuity_weight: 'multiple_shooting' only: what a squared gap counts, as multiple_shooting's. Default: 100.0.
+func IntegrateUniversalFitVjpContinuityWeight(v float64) Option {
+	return With("continuity_weight", Float(v))
+}
+
+// IntegrateUniversalFitVjpMaxNfev sets max_nfev: 'multiple_shooting' of an ordinary equation only: the most integrations of the segments, as multiple_shooting's. Default: None.
+func IntegrateUniversalFitVjpMaxNfev(v int64) Option { return With("max_nfev", Int(v)) }
+
+// IntegrateUniversalFitVjpMaxNfevNone sets max_nfev to None.
+func IntegrateUniversalFitVjpMaxNfevNone() Option { return With("max_nfev", None()) }
+
+// IntegrateUniversalFitVjpMethod sets method: The solver's method: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'; of a stochastic equation sde.sdeint's ('euler', 'milstein', ..), of a delay equation dde.solve_dde's. None is that solver's own default. Default: None.
+func IntegrateUniversalFitVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateUniversalFitVjpMethodNone sets method to None.
+func IntegrateUniversalFitVjpMethodNone() Option { return With("method", None()) }
+
+// IntegrateUniversalFitVjpRtol sets rtol: The solver's relative tolerance, at least 1.2e-5; a stochastic equation reads dt instead. Default: 0.0001.
+func IntegrateUniversalFitVjpRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateUniversalFitVjpAtol sets atol: The solver's absolute tolerance. Default: 1e-06.
+func IntegrateUniversalFitVjpAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateUniversalFitVjpDt sets dt: The step of a stochastic equation; the others choose theirs by rtol and atol. Default: 0.01.
+func IntegrateUniversalFitVjpDt(v float64) Option { return With("dt", Float(v)) }
+
+// IntegrateUniversalFitVjpNPaths sets n_paths: The paths of a stochastic equation from each start, all solved at once; an equation without noise has one. Default: 1.
+func IntegrateUniversalFitVjpNPaths(v int64) Option { return With("n_paths", Int(v)) }
+
+// IntegrateUniversalFitVjpRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the network's first numbers, and of a stochastic equation's Brownian paths, the same at every step of a fit. None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func IntegrateUniversalFitVjpRandomState(v Value) Option { return With("random_state", v) }
+
+// IntegrateUniversalFitVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateUniversalFitVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateUniversalFitVjpDeviceNone sets device to None.
+func IntegrateUniversalFitVjpDeviceNone() Option { return With("device", None()) }
+
+// IntegrateUniversalPredictVjp is integrate.universal_predict_vjp: The gradient of a number in the starts and the numbers of a solution, from its gradient in the solution: what the backward of a recorded universal_predict calls. The arguments are universal_predict's, with grad of the shape of its answer. Returns grad_y0 and, where the equation has numbers, grad_args, summed over the trajectories and the paths. Example: y' = a y from y0 with grad 1 at the time T alone gives exp(a T) and T y0 exp(a T).
+// Its arrays: equation (U32); t (F64); y0 (F32); grad (F32); args (F32, nil: not given).
+// Its options: IntegrateUniversalPredictVjpMethod, IntegrateUniversalPredictVjpRtol, IntegrateUniversalPredictVjpAtol, IntegrateUniversalPredictVjpDt, IntegrateUniversalPredictVjpNPaths, IntegrateUniversalPredictVjpRandomState, IntegrateUniversalPredictVjpDevice.
+// It returns the function's outputs by name: grad_y0 (data), grad_args (data).
+//
+// Arrays:
+//   - equation: The equation, as universal_equation answers it. It is read on the host.
+//   - t: The times, (m,), rising, two at least, evenly spaced or not; the first is that of y0. Read
+//     on the host.
+//   - y0: The state at t[0], (n,), or a row a trajectory, (B, n).
+//   - grad: The number's gradient in the solution, of its shape.
+//   - args: The equation's numbers, the physical ones and then the network's, as universal_equation
+//     or a fit answers them.
+//
+// Outputs:
+//   - grad_y0: The gradient in y0, of its shape.
+//   - grad_args: With args: the gradient in them, of their shape.
+func IntegrateUniversalPredictVjp(equation Array, t Array, y0 Array, grad Array, args Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateUniversalPredictVjp.call([]fnArray{{"equation", equation, rankAsGiven}, {"t", t, rankAsGiven}, {"y0", y0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// IntegrateUniversalPredictVjpMethod sets method: The solver's method: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'; of a stochastic equation sde.sdeint's ('euler', 'milstein', ..), of a delay equation dde.solve_dde's. None is that solver's own default. Default: None.
+func IntegrateUniversalPredictVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateUniversalPredictVjpMethodNone sets method to None.
+func IntegrateUniversalPredictVjpMethodNone() Option { return With("method", None()) }
+
+// IntegrateUniversalPredictVjpRtol sets rtol: The solver's relative tolerance, at least 1.2e-5; a stochastic equation reads dt instead. Default: 0.0001.
+func IntegrateUniversalPredictVjpRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateUniversalPredictVjpAtol sets atol: The solver's absolute tolerance. Default: 1e-06.
+func IntegrateUniversalPredictVjpAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateUniversalPredictVjpDt sets dt: The step of a stochastic equation; the others choose theirs by rtol and atol. Default: 0.01.
+func IntegrateUniversalPredictVjpDt(v float64) Option { return With("dt", Float(v)) }
+
+// IntegrateUniversalPredictVjpNPaths sets n_paths: The paths of a stochastic equation from each start, all solved at once; an equation without noise has one. Default: 1.
+func IntegrateUniversalPredictVjpNPaths(v int64) Option { return With("n_paths", Int(v)) }
+
+// IntegrateUniversalPredictVjpRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the network's first numbers, and of a stochastic equation's Brownian paths, the same at every step of a fit. None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func IntegrateUniversalPredictVjpRandomState(v Value) Option { return With("random_state", v) }
+
+// IntegrateUniversalPredictVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateUniversalPredictVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateUniversalPredictVjpDeviceNone sets device to None.
+func IntegrateUniversalPredictVjpDeviceNone() Option { return With("device", None()) }
+
+// PdeMethodOfLines is pde.method_of_lines: A partial differential equation du/dt = program(t, terms, args) - div flux(t, u, args) on a grid of one, two or three axes, made into the system of ordinary differential equations of its values at the nodes: the saved program f(t, y, args) that integrate.solve_ivp and every other integrator takes, y the components of u one behind another, each in the order of an array (x, y, z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective; with path the program is also saved, as Program.save saves one. Derivatives are finite differences of the accuracy order, by Fornberg's weights where the nodes are not equally spaced; the boundary conditions give the values beyond the ends, by the polynomial through the nearest nodes that satisfies them, so the solution keeps the accuracy of the interior. A solution's gradients in y0 and args are the integrator's: a recorded solve_ivp differentiates the program as any other. An equation with diffusion is stiff: give method_of_lines_sparsity's answer to solve_ivp as jac_sparsity with method='BDF' or 'Radau', and, where a sparse factorization fills in, as it does on a fine grid of two or three axes, linear_solver='gmres' with preconditioner='ilu' or 'jacobi' beside it. A program is written on the host, and the nodes' places are read there. Example: with a program c(t, u_xx) = u_xx and terms=['u_xx'], x = [0.25, 0.5, 0.75], bounds=[0, 1] and boundary=['dirichlet'] is du/dt = 16 [[-2, 1, 0], [1, -2, 1], [0, 1, -2]] u.
+// Its arrays: x (F64); y (F64, nil: not given); z (F64, nil: not given); bounds (F64, nil: not given); boundaryValues (F64, nil: not given); boundaryCoefficients (F64, nil: not given).
+// Its options: PdeMethodOfLinesProgram, PdeMethodOfLinesTerms, PdeMethodOfLinesBoundary, PdeMethodOfLinesBoundaryProgram, PdeMethodOfLinesFlux, PdeMethodOfLinesFluxTerms, PdeMethodOfLinesScheme, PdeMethodOfLinesWaveSpeed, PdeMethodOfLinesOrder, PdeMethodOfLinesNComponents, PdeMethodOfLinesPath, PdeMethodOfLinesDevice.
+// It returns the function's outputs by name: int_words (data), float_words (data), parameters (data).
+//
+// Arrays:
+//   - x: The nodes' places along the first axis, (n,), rising, equally spaced or not. Read on the
+//     host.
+//   - y: The nodes' places along the second axis; None: a grid of one axis. Read on the host.
+//   - z: The nodes' places along the third axis. Read on the host.
+//   - bounds: The two ends of every axis, (axes, 2), or (2,) for one axis. None: an axis ends at
+//     its first and last nodes, and a periodic one a step behind its last. Where a boundary's value
+//     is given ('dirichlet') its place is no node, so bounds is needed. Read on the host.
+//   - boundary_values: The number g of every end's condition: one for all of them, one for each end
+//     in boundary's order, or (ends, n_components). None is 0. They are numbers of the program;
+//     boundary_program gives values that move with the time or carry gradients. Read on the host.
+//   - boundary_coefficients: The number c of a 'robin' end, du/dn + c u = g: one number, or one for
+//     each end in boundary's order. None is 0. Read on the host.
+//
+// Outputs:
+//   - int_words: The program's nodes.
+//   - float_words: The numbers its nodes hold.
+//   - parameters: Its constant matrices: the ends' polynomials, the weights of uneven nodes, the
+//     nodes' places.
+func PdeMethodOfLines(x Array, y Array, z Array, bounds Array, boundaryValues Array, boundaryCoefficients Array, opts ...Option) (Outputs, error) {
+	return fnPdeMethodOfLines.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"boundary_values", boundaryValues, rankAsGiven}, {"boundary_coefficients", boundaryCoefficients, rankAsGiven}}, opts)
+}
+
+// PdeMethodOfLinesProgram sets program: The rate of u as a function of the terms: a UserObjective whose saved program takes the time (one number), every term of terms in its order, each at all the nodes, and then args' numbers, and answers du/dt at all the nodes. A term of u and the answer hold n_components rows of a number a node (one row: as many numbers in any shape), a place one number a node. Each node's rate is to be made of that node's numbers: what couples nodes is the terms. None: the rate is the flux's alone. Default: None.
+func PdeMethodOfLinesProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// PdeMethodOfLinesProgramNone sets program to None.
+func PdeMethodOfLinesProgramNone() Option { return With("program", None()) }
+
+// PdeMethodOfLinesTerms sets terms: What program reads, by name: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u']. Default: None.
+func PdeMethodOfLinesTerms(v ...string) Option { return With("terms", Texts(v...)) }
+
+// PdeMethodOfLinesTermsNone sets terms to None.
+func PdeMethodOfLinesTermsNone() Option { return With("terms", None()) }
+
+// PdeMethodOfLinesBoundary sets boundary: What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). A list, of one name too: ['dirichlet'] for all ends, one name for each axis, or one for each end: x low, x high, then y's and z's. None is ['periodic']. Default: None.
+func PdeMethodOfLinesBoundary(v ...string) Option { return With("boundary", Texts(v...)) }
+
+// PdeMethodOfLinesBoundaryNone sets boundary to None.
+func PdeMethodOfLinesBoundaryNone() Option { return With("boundary", None()) }
+
+// PdeMethodOfLinesBoundaryProgram sets boundary_program: In the place of boundary_values, the values as a function of the time and args: a UserObjective whose saved program takes the time and then args' numbers and answers one number for each end of every axis, x low, x high, then y's and z's, and each component of it (a periodic axis' are not read). The solution then carries gradients in args through its boundaries. Default: None.
+func PdeMethodOfLinesBoundaryProgram(v Estimator) Option {
+	return With("boundary_program", Nested(v))
+}
+
+// PdeMethodOfLinesBoundaryProgramNone sets boundary_program to None.
+func PdeMethodOfLinesBoundaryProgramNone() Option { return With("boundary_program", None()) }
+
+// PdeMethodOfLinesFlux sets flux: A flux f(u) whose divergence the rate loses, du/dt = program - div f: a UserObjective whose saved program takes the time, the terms of flux_terms, each (n,) or (n_components, n), and then args' numbers, and answers the flux along x at every node, then along y and z. It is taken face by face, what leaves a node entering the next, so the sum of u over equal cells changes at the ends alone. The program is run on the nodes and on the values beyond the ends, so no operation of it may name the count of the nodes (a reshape to it, a tensor of one number a node). Join the fluxes with cat along the first axis, one (n,) or (1, n) piece for each component and axis: along an axis its own pieces alone are then computed. Default: None.
+func PdeMethodOfLinesFlux(v Estimator) Option { return With("flux", Nested(v)) }
+
+// PdeMethodOfLinesFluxNone sets flux to None.
+func PdeMethodOfLinesFluxNone() Option { return With("flux", None()) }
+
+// PdeMethodOfLinesFluxTerms sets flux_terms: What flux reads: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program. Default: None.
+func PdeMethodOfLinesFluxTerms(v ...string) Option { return With("flux_terms", Texts(v...)) }
+
+// PdeMethodOfLinesFluxTermsNone sets flux_terms to None.
+func PdeMethodOfLinesFluxTermsNone() Option { return With("flux_terms", None()) }
+
+// PdeMethodOfLinesScheme sets scheme: How a flux and the terms 'u_x-' and 'u_x+' are made: 'upwind', of first order, which makes no new extremes; 'upwind3', of third order, for smooth solutions; 'weno5', Jiang and Shu's weighted essentially non-oscillatory scheme, of fifth order where the solution is smooth and without oscillations at a jump (its weights hold fourth powers of the differences between neighbours, in float32: choose units in which those of a flux stay under 1e8); 'central', a flux of the accuracy order, without a wave speed, for a flux beside a diffusion. One of 'central', 'upwind', 'upwind3', 'weno5'. Default: 'upwind'.
+func PdeMethodOfLinesScheme(v string) Option { return With("scheme", Str(v)) }
+
+// PdeMethodOfLinesWaveSpeed sets wave_speed: A number at least as large as the size of the flux's derivative in u, the fastest wave, anywhere in the solution: by it a flux is split in the part that moves up an axis and the part that moves down it. Needed by every scheme of a flux but 'central'; a larger one only smooths more. Default: None.
+func PdeMethodOfLinesWaveSpeed(v float64) Option { return With("wave_speed", Float(v)) }
+
+// PdeMethodOfLinesWaveSpeedNone sets wave_speed to None.
+func PdeMethodOfLinesWaveSpeedNone() Option { return With("wave_speed", None()) }
+
+// PdeMethodOfLinesOrder sets order: The accuracy of the centred derivatives on equally spaced nodes: 2, 4, 6 or 8 (a 'central' flux: 2, 4 or 6). Default: 2.
+func PdeMethodOfLinesOrder(v int64) Option { return With("order", Int(v)) }
+
+// PdeMethodOfLinesNComponents sets n_components: The unknowns of a node, as the species of a reaction. The state holds them one behind another, each at all the nodes. Default: 1.
+func PdeMethodOfLinesNComponents(v int64) Option { return With("n_components", Int(v)) }
+
+// PdeMethodOfLinesPath sets path: The file to save the program to; None saves none. Default: None.
+func PdeMethodOfLinesPath(v string) Option { return With("path", Str(v)) }
+
+// PdeMethodOfLinesPathNone sets path to None.
+func PdeMethodOfLinesPathNone() Option { return With("path", None()) }
+
+// PdeMethodOfLinesDevice sets device: The library that answers; another device is refused naming the library that serves it. The answer is a structure, made on the host. One of 'gpu', 'cpu'. Default: None.
+func PdeMethodOfLinesDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeMethodOfLinesDeviceNone sets device to None.
+func PdeMethodOfLinesDeviceNone() Option { return With("device", None()) }
+
+// PdeMethodOfLinesSparsity is pde.method_of_lines_sparsity: The places that the Jacobian of method_of_lines' program in y can fill, known from the stencils: a csr SparseMatrix of ones, (N, N) for N numbers of y, what integrate.solve_ivp takes as jac_sparsity, so that an implicit step costs a few sweeps of the program and a sparse factorization and no matrix of N by N numbers is made. Give it the arguments method_of_lines was given but the boundaries' values and path: values that hold at an end, moving with the time or not, are no unknowns, and a 'robin' end's coefficient is. The programs are not read, and every component of a node may depend on every component there. It is a structure, made on the host, where solve_ivp reads it. Example: for x = [0.25, 0.5, 0.75], bounds=[0, 1], boundary=['dirichlet'] and terms=['u_xx'] it is the tridiagonal pattern of seven entries; on a periodic axis every node has two neighbours and there are nine.
+// Its arrays: x (F64); y (F64, nil: not given); z (F64, nil: not given); bounds (F64, nil: not given); boundaryCoefficients (F64, nil: not given).
+// Its options: PdeMethodOfLinesSparsityProgram, PdeMethodOfLinesSparsityTerms, PdeMethodOfLinesSparsityBoundary, PdeMethodOfLinesSparsityFlux, PdeMethodOfLinesSparsityFluxTerms, PdeMethodOfLinesSparsityScheme, PdeMethodOfLinesSparsityWaveSpeed, PdeMethodOfLinesSparsityOrder, PdeMethodOfLinesSparsityNComponents, PdeMethodOfLinesSparsityDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - x: The nodes' places along the first axis, (n,), rising, equally spaced or not. Read on the
+//     host.
+//   - y: The nodes' places along the second axis; None: a grid of one axis. Read on the host.
+//   - z: The nodes' places along the third axis. Read on the host.
+//   - bounds: The two ends of every axis, (axes, 2), or (2,) for one axis. None: an axis ends at
+//     its first and last nodes, and a periodic one a step behind its last. Where a boundary's value
+//     is given ('dirichlet') its place is no node, so bounds is needed. Read on the host.
+//   - boundary_coefficients: The number c of a 'robin' end, du/dn + c u = g: one number, or one for
+//     each end in boundary's order. None is 0. Read on the host.
+//
+// Outputs:
+//   - format: 'csr'.
+//   - shape: The rows and the columns: the numbers of y, twice.
+//   - nnz: The stored entries.
+//   - data: A 1 for each entry, (nnz,).
+//   - indices: The column of each entry, ascending in a row.
+//   - indptr: Where each row's entries start, and the end.
+//   - row: Not of a csr matrix.
+//   - col: Not of a csr matrix.
+//   - offsets: Not of a csr matrix.
+func PdeMethodOfLinesSparsity(x Array, y Array, z Array, bounds Array, boundaryCoefficients Array, opts ...Option) (Outputs, error) {
+	return fnPdeMethodOfLinesSparsity.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"boundary_coefficients", boundaryCoefficients, rankAsGiven}}, opts)
+}
+
+// PdeMethodOfLinesSparsityProgram sets program: The rate of u as a function of the terms: a UserObjective whose saved program takes the time (one number), every term of terms in its order, each at all the nodes, and then args' numbers, and answers du/dt at all the nodes. A term of u and the answer hold n_components rows of a number a node (one row: as many numbers in any shape), a place one number a node. Each node's rate is to be made of that node's numbers: what couples nodes is the terms. None: the rate is the flux's alone. Default: None.
+func PdeMethodOfLinesSparsityProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// PdeMethodOfLinesSparsityProgramNone sets program to None.
+func PdeMethodOfLinesSparsityProgramNone() Option { return With("program", None()) }
+
+// PdeMethodOfLinesSparsityTerms sets terms: What program reads, by name: 'u'; 'x', 'y', 'z', the nodes' places; 'u_' and the axes of a derivative, 'u_x', 'u_xx', 'u_xy' (at most four along one axis); 'u_x-' and 'u_x+', and so along every axis ('u_y-', 'u_z+'), the first derivative by scheme from the low side and from the high one, for an advection whose velocity is above 0 and below it; 'laplacian', the sum of the second derivatives. None is ['u']. Default: None.
+func PdeMethodOfLinesSparsityTerms(v ...string) Option { return With("terms", Texts(v...)) }
+
+// PdeMethodOfLinesSparsityTermsNone sets terms to None.
+func PdeMethodOfLinesSparsityTermsNone() Option { return With("terms", None()) }
+
+// PdeMethodOfLinesSparsityBoundary sets boundary: What holds at the ends: 'periodic'; 'dirichlet', u = g; 'neumann', du/dn = g, the derivative outward; 'robin', du/dn + c u = g, c from boundary_coefficients; 'open', nothing, the solution goes on as the polynomial through the last nodes (an outflow). A list, of one name too: ['dirichlet'] for all ends, one name for each axis, or one for each end: x low, x high, then y's and z's. None is ['periodic']. Default: None.
+func PdeMethodOfLinesSparsityBoundary(v ...string) Option { return With("boundary", Texts(v...)) }
+
+// PdeMethodOfLinesSparsityBoundaryNone sets boundary to None.
+func PdeMethodOfLinesSparsityBoundaryNone() Option { return With("boundary", None()) }
+
+// PdeMethodOfLinesSparsityFlux sets flux: A flux f(u) whose divergence the rate loses, du/dt = program - div f: a UserObjective whose saved program takes the time, the terms of flux_terms, each (n,) or (n_components, n), and then args' numbers, and answers the flux along x at every node, then along y and z. It is taken face by face, what leaves a node entering the next, so the sum of u over equal cells changes at the ends alone. The program is run on the nodes and on the values beyond the ends, so no operation of it may name the count of the nodes (a reshape to it, a tensor of one number a node). Join the fluxes with cat along the first axis, one (n,) or (1, n) piece for each component and axis: along an axis its own pieces alone are then computed. Default: None.
+func PdeMethodOfLinesSparsityFlux(v Estimator) Option { return With("flux", Nested(v)) }
+
+// PdeMethodOfLinesSparsityFluxNone sets flux to None.
+func PdeMethodOfLinesSparsityFluxNone() Option { return With("flux", None()) }
+
+// PdeMethodOfLinesSparsityFluxTerms sets flux_terms: What flux reads: 'u' and the nodes' places 'x', 'y', 'z'. None is ['u']. The flux of a diffusion is a term of program. Default: None.
+func PdeMethodOfLinesSparsityFluxTerms(v ...string) Option {
+	return With("flux_terms", Texts(v...))
+}
+
+// PdeMethodOfLinesSparsityFluxTermsNone sets flux_terms to None.
+func PdeMethodOfLinesSparsityFluxTermsNone() Option { return With("flux_terms", None()) }
+
+// PdeMethodOfLinesSparsityScheme sets scheme: How a flux and the terms 'u_x-' and 'u_x+' are made: 'upwind', of first order, which makes no new extremes; 'upwind3', of third order, for smooth solutions; 'weno5', Jiang and Shu's weighted essentially non-oscillatory scheme, of fifth order where the solution is smooth and without oscillations at a jump (its weights hold fourth powers of the differences between neighbours, in float32: choose units in which those of a flux stay under 1e8); 'central', a flux of the accuracy order, without a wave speed, for a flux beside a diffusion. One of 'central', 'upwind', 'upwind3', 'weno5'. Default: 'upwind'.
+func PdeMethodOfLinesSparsityScheme(v string) Option { return With("scheme", Str(v)) }
+
+// PdeMethodOfLinesSparsityWaveSpeed sets wave_speed: A number at least as large as the size of the flux's derivative in u, the fastest wave, anywhere in the solution: by it a flux is split in the part that moves up an axis and the part that moves down it. Needed by every scheme of a flux but 'central'; a larger one only smooths more. Default: None.
+func PdeMethodOfLinesSparsityWaveSpeed(v float64) Option { return With("wave_speed", Float(v)) }
+
+// PdeMethodOfLinesSparsityWaveSpeedNone sets wave_speed to None.
+func PdeMethodOfLinesSparsityWaveSpeedNone() Option { return With("wave_speed", None()) }
+
+// PdeMethodOfLinesSparsityOrder sets order: The accuracy of the centred derivatives on equally spaced nodes: 2, 4, 6 or 8 (a 'central' flux: 2, 4 or 6). Default: 2.
+func PdeMethodOfLinesSparsityOrder(v int64) Option { return With("order", Int(v)) }
+
+// PdeMethodOfLinesSparsityNComponents sets n_components: The unknowns of a node, as the species of a reaction. The state holds them one behind another, each at all the nodes. Default: 1.
+func PdeMethodOfLinesSparsityNComponents(v int64) Option { return With("n_components", Int(v)) }
+
+// PdeMethodOfLinesSparsityDevice sets device: The library that answers; another device is refused naming the library that serves it. The answer is a structure, made on the host. One of 'gpu', 'cpu'. Default: None.
+func PdeMethodOfLinesSparsityDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeMethodOfLinesSparsityDeviceNone sets device to None.
+func PdeMethodOfLinesSparsityDeviceNone() Option { return With("device", None()) }
+
+// DmdPod is dmd.pod: Proper orthogonal decomposition: the few directions that hold the most of a series of snapshots, the basis a reduced model is written in. Of all bases of r columns this one leaves the least of the snapshots out, in the sum of squares, or in the norm of weight (a finite element mass matrix, or its diagonal as a vector): basis' W basis is the identity. Returns basis (M, R), s (R,), the singular values, mean (M,), what center took away (0 without it), and energy, the part of the sum of squares that the basis holds. It is principal component analysis of the snapshots, which decomposition.PCA takes a row a sample and always centred; here they are columns, as everywhere in this module, the mean is a choice and the inner product may be a system's own. In a recording mojolearn.ops Session every answer carries gradients to X and weight, at the rank the call chose, where no two kept singular values are equal. The singular values are read on the host, where the rank is chosen; the snapshots and the basis stay on the device. Each column of basis has its largest entry positive. Raises ValueError for snapshots that are all 0 (all equal with center) and for a weight that is not symmetric or not positive definite on the snapshots. Example: X = [[3, 0], [0, 4]] with svd_rank = 1 gives basis = [[0], [1]], s = [4] and energy = 0.64.
+// Its arrays: x (F32); weight (F32, nil: not given).
+// Its options: DmdPodSvdRank, DmdPodCenter, DmdPodMethod, DmdPodDevice.
+// It returns the function's outputs by name: basis (data), s (data), mean (data), energy (data).
+//
+// Arrays:
+//   - X: The snapshots, (M, N), a column a time.
+//   - weight: The inner product u' W v: the symmetric positive definite matrix W, (M, M), or its
+//     diagonal, (M,). None is the sum of products.
+//
+// Outputs:
+//   - basis: The basis, (M, R), a column a direction.
+//   - s: The singular values, (R,), descending.
+//   - mean: The mean over the snapshots, (M,); 0 without center.
+//   - energy: The part of the sum of squares that the basis holds, up to 1.
+func DmdPod(x Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnDmdPod.call([]fnArray{{"X", x, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
+}
+
+// DmdPodSvdRank sets svd_rank (float|int: give a Value, such as Int, Float, Str, Dict or None): The number of columns. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted. Default: 0.
+func DmdPodSvdRank(v Value) Option { return With("svd_rank", v) }
+
+// DmdPodCenter sets center: Take the mean over the snapshots away first. Give the mean to the functions that follow. Default: False.
+func DmdPodCenter(v bool) Option { return With("center", Bool(v)) }
+
+// DmdPodMethod sets method: 'svd': the singular value decomposition of the snapshots, exact to rounding. 'snapshots': Sirovich's method of snapshots, by the (N, N) matrix of their inner products, which costs less when a state has far more numbers than there are snapshots; float32's squares lose the directions whose singular value is below about 1 percent of the largest for ten thousand numbers a state, 3 percent for a million, where 'svd' keeps those above 0.01 and 0.1 percent. One of 'svd', 'snapshots'. Default: 'svd'.
+func DmdPodMethod(v string) Option { return With("method", Str(v)) }
+
+// DmdPodDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func DmdPodDevice(v string) Option { return With("device", Str(v)) }
+
+// DmdPodDeviceNone sets device to None.
+func DmdPodDeviceNone() Option { return With("device", None()) }
+
+// DmdPodProject is dmd.pod_project: States in a basis: Z = basis' W (X - mean), (R, N), the coordinates of pod's snapshots or of any states, one a column; of one state (M,) its coordinates (R,). It is also how deim's interpolator becomes the projector of reduced_program. It carries gradients to X, basis, mean and weight. Example: X = [[3], [5]], basis = [[0], [1]] and mean = [1, 1] give [[4]].
+// Its arrays: x (F32); basis (F32); mean (F32, nil: not given); weight (F32, nil: not given).
+// Its options: DmdPodProjectDevice.
+// It returns the function's outputs by name: Z (data).
+//
+// Arrays:
+//   - X: The states, (M, N), one a column, or one state, (M,).
+//   - basis: The basis, (M, R), as pod answers it.
+//   - mean: The state taken away first, (M,), as pod answers it. None is 0.
+//   - weight: The inner product pod was given: (M,) or (M, M).
+//
+// Outputs:
+//   - Z: The coordinates, (R, N), or (R,).
+func DmdPodProject(x Array, basis Array, mean Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnDmdPodProject.call([]fnArray{{"X", x, rankAsGiven}, {"basis", basis, rankAsGiven}, {"mean", mean, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
+}
+
+// DmdPodProjectDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func DmdPodProjectDevice(v string) Option { return With("device", Str(v)) }
+
+// DmdPodProjectDeviceNone sets device to None.
+func DmdPodProjectDeviceNone() Option { return With("device", None()) }
+
+// DmdPodReconstruct is dmd.pod_reconstruct: States from their coordinates: X = mean + basis Z, (M, N), or (M,) for the coordinates (R,) of one. After pod_project it is the nearest state the basis holds. It carries gradients to Z, basis and mean. Example: Z = [[4]], basis = [[0], [1]] and mean = [1, 1] give [[1], [5]].
+// Its arrays: z (F32); basis (F32); mean (F32, nil: not given).
+// Its options: DmdPodReconstructDevice.
+// It returns the function's outputs by name: X (data).
+//
+// Arrays:
+//   - Z: The coordinates, (R, N), or (R,).
+//   - basis: The basis, (M, R).
+//   - mean: The state added back, (M,). None is 0.
+//
+// Outputs:
+//   - X: The states, (M, N), or (M,).
+func DmdPodReconstruct(z Array, basis Array, mean Array, opts ...Option) (Outputs, error) {
+	return fnDmdPodReconstruct.call([]fnArray{{"Z", z, rankAsGiven}, {"basis", basis, rankAsGiven}, {"mean", mean, rankAsGiven}}, opts)
+}
+
+// DmdPodReconstructDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func DmdPodReconstructDevice(v string) Option { return With("device", Str(v)) }
+
+// DmdPodReconstructDeviceNone sets device to None.
+func DmdPodReconstructDeviceNone() Option { return With("device", None()) }
+
+// DmdGalerkinOperators is dmd.galerkin_operators: The Galerkin projection of a linear-quadratic model x' = c + A x + H (x kron x) + B u on a basis: the operators of z' = c + A z + H z^2 + B u for x = mean + basis z, tested by test_basis (the basis itself: Galerkin; another: Petrov and Galerkin). The full model is read once; the reduced one costs nothing of its size. A is a matrix or a sparse.linalg.LinearOperator, of which only products with the basis are asked: a sparse matrix goes in by sparse.linalg.aslinearoperator. H is its entries alone: the value H[e] of row i0, and of the product x[i1] x[i2], with H_index[:, e] = (i0, i1, i2). Give the operators the model has, one or more. Returns c (R,), the constant's part and what the mean gives (0 without both), A (R, R), with H the reduced H, (R, R (R + 1) / 2), a column for each product z_i z_j with i >= j in the order z0^2, z1 z0, z1^2, z2 z0, .., and with B the reduced B, (R, P): what reduced_program takes. For a system M x' = K x with a basis of pod(.., weight=M), A = K gives the reduced operator. The answers carry gradients to basis, A (a matrix), H, B, c, mean and test_basis. H_index is read on the host: it says which numbers are taken. Raises ValueError for shapes that do not match, IndexError for an index outside a state. Example: A = [[-1, 0], [0, -2]], H = [1] at H_index = [[0], [0], [1]] (x0' = .. + x0 x1) and basis = [[1], [1]] give A = [[-3]] and H = [[1]].
+// Its arrays: basis (F32); a (F32/U32, nil: not given); h (F32, nil: not given); hIndex (I64, nil: not given); b (F32, nil: not given); c (F32, nil: not given); mean (F32, nil: not given); testBasis (F32, nil: not given).
+// Its options: DmdGalerkinOperatorsDevice.
+// It returns the function's outputs by name: c (data), A (data), H (data), B (data).
+//
+// Arrays:
+//   - basis: The basis, (M, R).
+//   - A: The linear operator: the matrix (M, M), or a real LinearOperator that has matvec. None is
+//     0.
+//   - H: The values of the quadratic operator's entries, (E,). None is 0.
+//   - H_index: Of each entry of H its row and the two numbers of the state it multiplies, (3, E).
+//     Two entries of one place add up. Read on the host.
+//   - mean: The state the basis is counted from, (M,), as pod answers it. None is 0.
+//   - test_basis: What the equations are tested by, (M, R), with test_basis' basis the identity:
+//     weight times basis for a basis of a weight. None is the basis.
+//   - B: The operator of the inputs, (M, P), a column an input. None: there are none.
+//   - c: The constant, (M,). None is 0.
+//
+// Outputs:
+//   - c: The constant, (R,).
+//   - A: The linear operator, (R, R).
+//   - H: With H: the quadratic operator, (R, R (R + 1) / 2).
+//   - B: With B: the operator of the inputs, (R, P).
+func DmdGalerkinOperators(basis Array, a Array, h Array, hIndex Array, b Array, c Array, mean Array, testBasis Array, opts ...Option) (Outputs, error) {
+	return fnDmdGalerkinOperators.call([]fnArray{{"basis", basis, rankAsGiven}, {"A", a, rankAsGiven}, {"H", h, rankAsGiven}, {"H_index", hIndex, rankAsGiven}, {"B", b, rankAsGiven}, {"c", c, rankAsGiven}, {"mean", mean, rankAsGiven}, {"test_basis", testBasis, rankAsGiven}}, opts)
+}
+
+// DmdGalerkinOperatorsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func DmdGalerkinOperatorsDevice(v string) Option { return With("device", Str(v)) }
+
+// DmdGalerkinOperatorsDeviceNone sets device to None.
+func DmdGalerkinOperatorsDeviceNone() Option { return With("device", None()) }
+
+// DmdOperatorInference is dmd.operator_inference: Operator inference (Peherstorfer and Willcox 2016): the reduced operators of z' = c + A z + H z^2 + B u found from data alone, without the full model: the least squares fit of the states' derivatives to the operators that modelform names. states are pod_project's coordinates, ddts their time derivatives, as sindy.differentiate(states, method, t) answers them or a simulation does; the next states in the place of the derivatives give a model in steps. Every row of the operators is found with one factorization. regularizer_c, regularizer_A, regularizer_H and regularizer_B are Tikhonov weights: of each operator O the square of weight times |O| is added to what is made least, which keeps a model fitted to few or noisy snapshots from growing without bound; H often needs the largest. Returns the operators asked for: c (R,), A (R, R), H (R, R (R + 1) / 2), a column for each product z_i z_j with i >= j in the order z0^2, z1 z0, z1^2, z2 z0, .., and B (R, P). Where the data do not determine them, the fit whose terms share what they explain most evenly is answered. Give them to reduced_program for a model that integrate.solve_ivp runs. sindy.SINDy finds sparse equations with one penalty for all; here every operator is full and has its own. In a recording mojolearn.ops Session the operators carry gradients to states, ddts and inputs. The singular values of the data are read on the host; the numbers stay on the device. Raises ValueError when shapes do not match or modelform has a B and no inputs are given. Example: states = [[1, 2, 3]] and ddts = [[2, 6, 12]] with modelform = 'AH' give A = [[1]] and H = [[1]]: z' = z + z^2.
+// Its arrays: states (F32); ddts (F32); inputs (F32, nil: not given).
+// Its options: DmdOperatorInferenceModelform, DmdOperatorInferenceRegularizerC, DmdOperatorInferenceRegularizerA, DmdOperatorInferenceRegularizerH, DmdOperatorInferenceRegularizerB, DmdOperatorInferenceDevice.
+// It returns the function's outputs by name: c (data), A (data), H (data), B (data).
+//
+// Arrays:
+//   - states: The reduced states, (R, N), a column a time.
+//   - ddts: Their time derivatives, (R, N).
+//   - inputs: The inputs at the same times, (P, N). None: there are none.
+//
+// Outputs:
+//   - c: The constant, (R,).
+//   - A: The linear operator, (R, R).
+//   - H: The quadratic operator, (R, R (R + 1) / 2).
+//   - B: The operator of the inputs, (R, P).
+func DmdOperatorInference(states Array, ddts Array, inputs Array, opts ...Option) (Outputs, error) {
+	return fnDmdOperatorInference.call([]fnArray{{"states", states, rankAsGiven}, {"ddts", ddts, rankAsGiven}, {"inputs", inputs, rankAsGiven}}, opts)
+}
+
+// DmdOperatorInferenceModelform sets modelform: The operators of the model, letters of 'cAHB' in that order: c the constant, A the linear one, H the quadratic one, B that of the inputs. One of 'c', 'A', 'cA', 'H', 'cH', 'AH', 'cAH', 'B', 'cB', 'AB', 'cAB', 'HB', 'cHB', 'AHB', 'cAHB'. Default: 'cAH'.
+func DmdOperatorInferenceModelform(v string) Option { return With("modelform", Str(v)) }
+
+// DmdOperatorInferenceRegularizerC sets regularizer_c: The weight of c, at least 0; read where modelform has it, as the others are. Default: 0.0.
+func DmdOperatorInferenceRegularizerC(v float64) Option { return With("regularizer_c", Float(v)) }
+
+// DmdOperatorInferenceRegularizerA sets regularizer_A: The weight of A. Default: 0.0.
+func DmdOperatorInferenceRegularizerA(v float64) Option { return With("regularizer_A", Float(v)) }
+
+// DmdOperatorInferenceRegularizerH sets regularizer_H: The weight of H. Default: 0.0.
+func DmdOperatorInferenceRegularizerH(v float64) Option { return With("regularizer_H", Float(v)) }
+
+// DmdOperatorInferenceRegularizerB sets regularizer_B: The weight of B. Default: 0.0.
+func DmdOperatorInferenceRegularizerB(v float64) Option { return With("regularizer_B", Float(v)) }
+
+// DmdOperatorInferenceDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func DmdOperatorInferenceDevice(v string) Option { return With("device", Str(v)) }
+
+// DmdOperatorInferenceDeviceNone sets device to None.
+func DmdOperatorInferenceDeviceNone() Option { return With("device", None()) }
+
+// DmdDeim is dmd.deim: The discrete empirical interpolation method: the rows at which a nonlinear term is sampled, as many as its basis U has columns, and the matrix that makes the whole term of its samples: interpolator @ f[indices] is the vector of U's span that agrees with f at those rows. A Galerkin projection leaves a nonlinear term as large as the full model; with U, the basis of snapshots of the term (pod of them), only these rows are evaluated: reduced_program takes indices and pod_project(interpolator, test_basis). 'deim' chooses the rows one after another, each where the next column is interpolated worst (Chaturantabut and Sorensen 2010); 'qdeim' by the pivoted QR factorization of U' (Drmac and Gugercin 2016), whose error bound is smaller and whose rows do not depend on a rotation of U. Returns indices (K,), in the order they are chosen, and interpolator (M, K) = U (U[indices])^-1, which carries gradients to U. The indices are read on the host. Raises ValueError where the columns depend on each other or are more than the rows. Example: U = [[1, 0], [0.5, 1], [0, 0.5]] gives indices = [0, 1] and interpolator = [[1, 0], [0, 1], [-0.25, 0.5]].
+// Its arrays: u (F32).
+// Its options: DmdDeimMethod, DmdDeimDevice.
+// It returns the function's outputs by name: indices (data), interpolator (data).
+//
+// Arrays:
+//   - U: The basis of the nonlinear term, (M, K).
+//
+// Outputs:
+//   - indices: The rows, (K,), in the order they are chosen.
+//   - interpolator: U (U[indices])^-1, (M, K).
+func DmdDeim(u Array, opts ...Option) (Outputs, error) {
+	return fnDmdDeim.call([]fnArray{{"U", u, rankAsGiven}}, opts)
+}
+
+// DmdDeimMethod sets method: How the rows are chosen: 'deim' or 'qdeim'. One of 'qdeim', 'deim'. Default: 'deim'.
+func DmdDeimMethod(v string) Option { return With("method", Str(v)) }
+
+// DmdDeimDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func DmdDeimDevice(v string) Option { return With("device", Str(v)) }
+
+// DmdDeimDeviceNone sets device to None.
+func DmdDeimDeviceNone() Option { return With("device", None()) }
+
+// DmdReducedProgram is dmd.reduced_program: A reduced model as a program of mojolearn.ops: f(t, z), or f(t, z, u) with B, whose answer is z' = c + A z + H z^2 + B u + projector f(t, mean + basis z). Give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver and optimizer takes the model: integrate.solve_ivp(UserObjective(reduced_program(c, A, H)), ..). The operators are galerkin_operators' or operator_inference's; those left out are 0. H has a column for each product z_i z_j with i >= j, in the order z0^2, z1 z0, z1^2, z2 z0, ... program is a nonlinear term that is no polynomial, a UserObjective f(t, x) of the full state: with indices and projector = pod_project(interpolator, test_basis) of deim's answer its samples alone are used, and where f takes as many numbers as there are indices (a term that acts on each number by itself, written for those points) it is evaluated there alone, so that no step costs what the full model does. Further inputs of f, its parameters, are the last inputs of the model. With operators_as_args=True the operators are inputs of the program and not numbers of it, each that is given, c, A, H and B in this order, by rows, behind z and u: solve_ivp takes them as args and differentiates the solution in them, so a model can be calibrated. With path it is also saved, as Program.save saves a program. The arrays are read on the host. Example: reduced_program(A=[[-1]], H=[[0.5]]) is z' = -z + z^2 / 2.
+// Its arrays: c (F32, nil: not given); a (F32, nil: not given); h (F32, nil: not given); b (F32, nil: not given); basis (F32, nil: not given); mean (F32, nil: not given); indices (I64, nil: not given); projector (F32, nil: not given).
+// Its options: DmdReducedProgramProgram, DmdReducedProgramOperatorsAsArgs, DmdReducedProgramPath, DmdReducedProgramDevice.
+// It returns the function's outputs by name: int_words (data), float_words (data), parameters (data).
+//
+// Arrays:
+//   - c: The constant, (R,).
+//   - A: The linear operator, (R, R).
+//   - H: The quadratic operator, (R, R (R + 1) / 2).
+//   - B: The operator of the inputs, (R, P).
+//   - basis: With program: the basis, (M, R).
+//   - mean: With program: the state the basis is counted from, (M,). None is 0.
+//   - indices: With program: the rows at which its answer is taken, (K,), as deim answers them.
+//     None: all of them.
+//   - projector: With program: what its numbers at indices are multiplied by, (R, K); without
+//     indices (R, M), and None is then the basis turned.
+//
+// Outputs:
+//   - int_words: The program's nodes.
+//   - float_words: The numbers its nodes hold.
+//   - parameters: Its constant matrices: the operators, turned, and what sets program inside.
+func DmdReducedProgram(c Array, a Array, h Array, b Array, basis Array, mean Array, indices Array, projector Array, opts ...Option) (Outputs, error) {
+	return fnDmdReducedProgram.call([]fnArray{{"c", c, rankAsGiven}, {"A", a, rankAsGiven}, {"H", h, rankAsGiven}, {"B", b, rankAsGiven}, {"basis", basis, rankAsGiven}, {"mean", mean, rankAsGiven}, {"indices", indices, rankAsGiven}, {"projector", projector, rankAsGiven}}, opts)
+}
+
+// DmdReducedProgramProgram sets program: A nonlinear term f(t, x, ..): a UserObjective whose saved program takes the time, the state, (M,) or its numbers at indices, (K,), and then its parameters, and answers as many numbers as the state has. Default: None.
+func DmdReducedProgramProgram(v Estimator) Option { return With("program", Nested(v)) }
+
+// DmdReducedProgramProgramNone sets program to None.
+func DmdReducedProgramProgramNone() Option { return With("program", None()) }
+
+// DmdReducedProgramOperatorsAsArgs sets operators_as_args: Whether the operators are inputs of the program; their numbers are then not read, only their shapes. Default: False.
+func DmdReducedProgramOperatorsAsArgs(v bool) Option { return With("operators_as_args", Bool(v)) }
+
+// DmdReducedProgramPath sets path: The file to save the program to; None saves none. Default: None.
+func DmdReducedProgramPath(v string) Option { return With("path", Str(v)) }
+
+// DmdReducedProgramPathNone sets path to None.
+func DmdReducedProgramPathNone() Option { return With("path", None()) }
+
+// DmdReducedProgramDevice sets device: The library that answers; another device is refused naming the library that serves it. The answer is a structure, made on the host. One of 'gpu', 'cpu'. Default: None.
+func DmdReducedProgramDevice(v string) Option { return With("device", Str(v)) }
+
+// DmdReducedProgramDeviceNone sets device to None.
+func DmdReducedProgramDeviceNone() Option { return With("device", None()) }
+
+// StatespaceThreeDVar is statespace.three_d_var: 3D-Var: the state of a system from what was known of it, the background, and what was observed, each weighed by its errors. The analysis x makes J(x) = 1/2 (x - xb)' B^-1 (x - xb) + 1/2 (H(x) - y)' R^-1 (H(x) - y) least, with the background xb = initial_state_mean. The observation H may be any program of the state; its tangent and its adjoint are sweeps of the program, and no matrix of it is made, so states and observations may hold very many numbers (of a program that calls functions of the library a small Jacobian is kept, where that spares replays). B is a matrix, variances, an operator (background_root), the covariance of an ensemble with a localization, or a matrix and an ensemble together, the hybrid form; R is a matrix, variances or an operator. Each step linearizes H and solves the quadratic cost by conjugate gradients, and is taken a quarter as long, eleven times at most, until the cost is no higher; where H is linear one step ends it, and x is the Kalman filter's update. Of several windows, y with a row each, all are solved in step. The work is in float64. covariance_directions asks for products with the covariance of the analysis, the inverse of the cost's second derivative. In a recording mojolearn.ops Session x carries gradients in y, initial_state_mean, the covariances, initial_ensemble and args, by implicit differentiation at the least cost. Returns a VariationalResult: x, covariance_products where asked, cost, cost_background, nit, inner_nit and status. On a GPU one number comes home a step, a length tried and an inner iteration, then the record of the windows once. Example: a state 1 of variance 1, observed itself as 4 with the variance 1/2, is 3, with the cost 3 and the variance 1/3.
+// Its arrays: y (F64); initialStateMean (F64); observationCovariance (F64, nil: not given); initialStateCovariance (F64, nil: not given); args (F64, nil: not given); initialEnsemble (F64, nil: not given); localizationDistances (F64, nil: not given); covarianceDirections (F64, nil: not given).
+// Its options: StatespaceThreeDVarObservationFunctions, StatespaceThreeDVarEnsembleWeight, StatespaceThreeDVarLocalizationRadius, StatespaceThreeDVarBackgroundRoot, StatespaceThreeDVarObservationWhitening, StatespaceThreeDVarControlVariableTransform, StatespaceThreeDVarMethod, StatespaceThreeDVarMaxIter, StatespaceThreeDVarTol, StatespaceThreeDVarInnerMaxIter, StatespaceThreeDVarInnerTol, StatespaceThreeDVarDevice.
+// It returns the function's outputs by name: x (data), covariance_products (data), cost (data), cost_background (data), nit (data), inner_nit (data), status (data).
+//
+// Arrays:
+//   - y: The observations, (m,), or a row for each of several analyses at once, (n_windows, m). A
+//     row that holds a NaN is missing, and its analysis is the background.
+//   - initial_state_mean: The background: the state at the first observation as it was known
+//     before, (n_dim_state,), the same for every window, or (n_windows, n_dim_state).
+//   - observation_covariance: R, the covariance of the observations' errors, (n_dim_obs,
+//     n_dim_obs), symmetric and positive definite, or a variance for each observation,
+//     (n_dim_obs,). Of a matrix the mean of it and its transpose is read. Required unless
+//     observation_whitening is given.
+//   - initial_state_covariance: B, the covariance of the background's errors, (n_dim_state,
+//     n_dim_state), symmetric and positive semidefinite, or a variance for each number of the
+//     state, (n_dim_state,). Of a matrix the mean of it and its transpose is read. It,
+//     background_root or initial_ensemble is required.
+//   - args: Numbers for the program's second input, (k,).
+//   - initial_ensemble: An ensemble of states whose covariance stands for the background's, or
+//     beside it (ensemble_weight), (members, n_dim_state), or one for each window, (n_windows,
+//     members, n_dim_state), as ensemble_kalman_filter answers one. Its mean is not read.
+//   - localization_distances: The distance between every two numbers of the state, (n_dim_state,
+//     n_dim_state), with localization_radius: the ensemble's covariance is multiplied, element by
+//     element, by gaspari_cohn of it. None: it is taken whole.
+//   - covariance_directions: Directions of the state, one a row, (k, n_dim_state), whose products
+//     with the covariance of the analysis are answered; the identity asks for the covariance
+//     itself.
+//
+// Outputs:
+//   - x: The analysis, (n_dim_state,), or a row a window.
+//   - covariance_products: With covariance_directions: the analysis' covariance times each, (k,
+//     n_dim_state), behind the windows' axis where y has one.
+//   - cost: J at the analysis, a number a window; where the errors are as stated about half the
+//     count of the observations.
+//   - cost_background: The background's part of the cost.
+//   - nit: The steps made.
+//   - inner_nit: The conjugate gradient iterations of all of them.
+//   - status: 0: the gradient is at tol; 1: max_iter steps were made before that; 2: no step lowers
+//     the cost any more, which is where rounding ends it.
+func StatespaceThreeDVar(y Array, initialStateMean Array, observationCovariance Array, initialStateCovariance Array, args Array, initialEnsemble Array, localizationDistances Array, covarianceDirections Array, opts ...Option) (Outputs, error) {
+	return fnStatespaceThreeDVar.call([]fnArray{{"y", y, rankAsGiven}, {"initial_state_mean", initialStateMean, rankAsGiven}, {"observation_covariance", observationCovariance, rankAsGiven}, {"initial_state_covariance", initialStateCovariance, rankAsGiven}, {"args", args, rankAsGiven}, {"initial_ensemble", initialEnsemble, rankAsGiven}, {"localization_distances", localizationDistances, rankAsGiven}, {"covariance_directions", covarianceDirections, rankAsGiven}}, opts)
+}
+
+// StatespaceThreeDVarObservationFunctions sets observation_functions: H, what is observed of a state: a UserObjective whose program takes the state, (n_dim_state,), and, if it needs them, args, and answers n_dim_obs numbers. It may call functions of the library. Default: None.
+func StatespaceThreeDVarObservationFunctions(v Estimator) Option {
+	return With("observation_functions", Nested(v))
+}
+
+// StatespaceThreeDVarObservationFunctionsNone sets observation_functions to None.
+func StatespaceThreeDVarObservationFunctionsNone() Option {
+	return With("observation_functions", None())
+}
+
+// StatespaceThreeDVarEnsembleWeight sets ensemble_weight: With initial_ensemble: the background's covariance is this times the ensemble's plus the rest times initial_state_covariance's or background_root's. None: 1/2 with one of those, else 1. Default: None.
+func StatespaceThreeDVarEnsembleWeight(v float64) Option {
+	return With("ensemble_weight", Float(v))
+}
+
+// StatespaceThreeDVarEnsembleWeightNone sets ensemble_weight to None.
+func StatespaceThreeDVarEnsembleWeightNone() Option { return With("ensemble_weight", None()) }
+
+// StatespaceThreeDVarLocalizationRadius sets localization_radius: With localization_distances: the radius c of gaspari_cohn's taper. The control then holds a number for every member and number of the state. Default: None.
+func StatespaceThreeDVarLocalizationRadius(v float64) Option {
+	return With("localization_radius", Float(v))
+}
+
+// StatespaceThreeDVarLocalizationRadiusNone sets localization_radius to None.
+func StatespaceThreeDVarLocalizationRadiusNone() Option {
+	return With("localization_radius", None())
+}
+
+// StatespaceThreeDVarBackgroundRoot sets background_root: The background's covariance as an operator, in the place of initial_state_covariance: a UserObjective whose program is linear, takes any count of numbers v and answers the n_dim_state numbers U v, with U U' = B. Smoothing, a transform or a sparse product stand for a matrix that is never made. Default: None.
+func StatespaceThreeDVarBackgroundRoot(v Estimator) Option {
+	return With("background_root", Nested(v))
+}
+
+// StatespaceThreeDVarBackgroundRootNone sets background_root to None.
+func StatespaceThreeDVarBackgroundRootNone() Option { return With("background_root", None()) }
+
+// StatespaceThreeDVarObservationWhitening sets observation_whitening: The observations' errors as an operator, in the place of observation_covariance: a UserObjective whose program is linear, takes an observation's n_dim_obs numbers r and answers the numbers W r, with W' W the inverse of R. Default: None.
+func StatespaceThreeDVarObservationWhitening(v Estimator) Option {
+	return With("observation_whitening", Nested(v))
+}
+
+// StatespaceThreeDVarObservationWhiteningNone sets observation_whitening to None.
+func StatespaceThreeDVarObservationWhiteningNone() Option {
+	return With("observation_whitening", None())
+}
+
+// StatespaceThreeDVarControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. Default: True.
+func StatespaceThreeDVarControlVariableTransform(v bool) Option {
+	return With("control_variable_transform", Bool(v))
+}
+
+// StatespaceThreeDVarMethod sets method: How a step is found: 'incremental' makes the cost of the linearized model and observation least, 'newton' uses the cost's own second derivative, which costs about twice as much an inner iteration and needs fewer steps where the model is strongly nonlinear. One of 'incremental', 'newton'. Default: 'incremental'.
+func StatespaceThreeDVarMethod(v string) Option { return With("method", Str(v)) }
+
+// StatespaceThreeDVarMaxIter sets max_iter: The most steps, the outer iterations: each linearizes the model again. Default: 20.
+func StatespaceThreeDVarMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// StatespaceThreeDVarTol sets tol: The steps end where the cost's gradient is at most this part of what it was at the background, or, with the control variable transform, where it is under 1e-12 of a standard deviation of the background, which is rounding. With a program that calls functions of the library, which is run in float32, less than 1e-5 is taken as that, and 1e-6 for the 1e-12. Default: 1e-08.
+func StatespaceThreeDVarTol(v float64) Option { return With("tol", Float(v)) }
+
+// StatespaceThreeDVarInnerMaxIter sets inner_max_iter: The most conjugate gradient iterations of a step, each one run of the tangent-linear and of the adjoint model. The linear systems of covariance_directions and of a gradient are solved to the end: they may take 1000, or this many where it is more, and are refused after that. Default: 200.
+func StatespaceThreeDVarInnerMaxIter(v int64) Option { return With("inner_max_iter", Int(v)) }
+
+// StatespaceThreeDVarInnerTol sets inner_tol: An inner solve ends where its residual is at most this part of the gradient. A larger one, such as 0.01, spares iterations of a nonlinear problem; where the model is linear it is what the one step leaves. Default: 1e-10.
+func StatespaceThreeDVarInnerTol(v float64) Option { return With("inner_tol", Float(v)) }
+
+// StatespaceThreeDVarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatespaceThreeDVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatespaceThreeDVarDeviceNone sets device to None.
+func StatespaceThreeDVarDeviceNone() Option { return With("device", None()) }
+
+// StatespaceFourDVar is statespace.four_d_var: 4D-Var: the trajectory of a model through a window of observations, from the first state that makes the cost least: what was known of it, initial_state_mean with the errors B, and every observation of the window, each compared with the model's state at its own step. The gradient of the cost is one run of the adjoint model, the program's reverse sweep a step, so a state may hold very many numbers. Each step of the incremental method linearizes the model along its trajectory and solves the quadratic cost by conjugate gradients with the tangent-linear and the adjoint model; where the model and the observation are linear one step ends it, and the first state is the Kalman smoother's. Without transition_covariance the model is exact, the strong constraint. With it the trajectory may leave the model where a segment of the window begins, by errors of that covariance that are estimated too, the weak constraint: with a segment a step that is the Kalman smoother's model. As in the filters the initial state is that at the first observation, which no transition comes before. window cuts a long record into windows that cycle, each from the forecast of the one before; windows that do not depend on one another are a first axis of X, and are solved in step. B, R and the other arguments are as three_d_var's. covariance_directions are products with the covariance of the first state. In a recording mojolearn.ops Session x and states carry gradients in X, initial_state_mean, the covariances, initial_ensemble and args, by implicit differentiation at the least cost, through the cycles too. Returns a VariationalResult: x, the first state; states, (n_timesteps, n_dim_state), the trajectory; model_errors with transition_covariance; covariance_products where asked; cost, cost_background, nit, inner_nit and status, with window a number each. On a GPU one number comes home a step, a length tried and an inner iteration, then the record of the windows once. Example: a state that doubles each step, known as 1 with the variance 1 and observed at the second step as 5 with the variance 1, has the first state 2.2.
+// Its arrays: x (F64); initialStateMean (F64); observationCovariance (F64, nil: not given); initialStateCovariance (F64, nil: not given); transitionCovariance (F64, nil: not given); args (F64, nil: not given); initialEnsemble (F64, nil: not given); localizationDistances (F64, nil: not given); covarianceDirections (F64, nil: not given).
+// Its options: StatespaceFourDVarObservationFunctions, StatespaceFourDVarTransitionFunctions, StatespaceFourDVarNSegments, StatespaceFourDVarWindow, StatespaceFourDVarEnsembleWeight, StatespaceFourDVarLocalizationRadius, StatespaceFourDVarBackgroundRoot, StatespaceFourDVarObservationWhitening, StatespaceFourDVarControlVariableTransform, StatespaceFourDVarMethod, StatespaceFourDVarMaxIter, StatespaceFourDVarTol, StatespaceFourDVarInnerMaxIter, StatespaceFourDVarInnerTol, StatespaceFourDVarDevice.
+// It returns the function's outputs by name: x (data), states (data), model_errors (data), covariance_products (data), cost (data), cost_background (data), nit (data), inner_nit (data), status (data).
+//
+// Arrays:
+//   - X: The observations, one a step of the model, (n_timesteps, n_dim_obs), or (n_windows,
+//     n_timesteps, n_dim_obs) for that many windows at once; a vector is one number a step. A row
+//     that holds a NaN is missing, so observations at irregular times are rows among missing ones,
+//     or steps whose length is in args.
+//   - initial_state_mean: The background: the state at the first observation as it was known
+//     before, (n_dim_state,), the same for every window, or (n_windows, n_dim_state).
+//   - observation_covariance: R, the covariance of the observations' errors, (n_dim_obs,
+//     n_dim_obs), symmetric and positive definite, or a variance for each observation,
+//     (n_dim_obs,). Of a matrix the mean of it and its transpose is read. Required unless
+//     observation_whitening is given.
+//   - initial_state_covariance: B, the covariance of the background's errors, (n_dim_state,
+//     n_dim_state), symmetric and positive semidefinite, or a variance for each number of the
+//     state, (n_dim_state,). Of a matrix the mean of it and its transpose is read. It,
+//     background_root or initial_ensemble is required.
+//   - transition_covariance: Q, the covariance of the model's errors, (n_dim_state, n_dim_state),
+//     symmetric and positive semidefinite, or variances, (n_dim_state,): the weak constraint. None:
+//     the model is exact, the strong constraint.
+//   - args: Numbers for the programs' second input, (k,) for every step, or (steps, k), a row a
+//     step of X, the last one held after its end: row t is given to the observation of step t and
+//     to the transition that leaves it.
+//   - initial_ensemble: An ensemble of states whose covariance stands for the background's, or
+//     beside it (ensemble_weight), (members, n_dim_state), or one for each window, (n_windows,
+//     members, n_dim_state), as ensemble_kalman_filter answers one. Its mean is not read.
+//   - localization_distances: The distance between every two numbers of the state, (n_dim_state,
+//     n_dim_state), with localization_radius: the ensemble's covariance is multiplied, element by
+//     element, by gaspari_cohn of it. None: it is taken whole.
+//   - covariance_directions: Directions of the state, one a row, (k, n_dim_state), whose products
+//     with the covariance of the first state are answered; not with window.
+//
+// Outputs:
+//   - x: The state at the window's first step, (n_dim_state,); with window a row for each one
+//     behind another, behind the axis of the windows side by side where X has one.
+//   - states: The state at every step, (n_timesteps, n_dim_state), behind the windows' axis where X
+//     has one.
+//   - model_errors: With transition_covariance and two segments or more: what was added to the
+//     model's state where each segment behind the first begins, (n_segments - 1, n_dim_state),
+//     behind the axes of x.
+//   - covariance_products: With covariance_directions: the first state's covariance times each, (k,
+//     n_dim_state), behind the windows' axis where X has one.
+//   - cost: The least cost, a number a window; where the errors are as stated about half the count
+//     of the observations.
+//   - cost_background: The background's part of the cost, with the model errors'.
+//   - nit: The steps made.
+//   - inner_nit: The conjugate gradient iterations of all of them.
+//   - status: 0: the gradient is at tol; 1: max_iter steps were made before that; 2: no step lowers
+//     the cost any more, which is where rounding ends it.
+func StatespaceFourDVar(x Array, initialStateMean Array, observationCovariance Array, initialStateCovariance Array, transitionCovariance Array, args Array, initialEnsemble Array, localizationDistances Array, covarianceDirections Array, opts ...Option) (Outputs, error) {
+	return fnStatespaceFourDVar.call([]fnArray{{"X", x, rankAsGiven}, {"initial_state_mean", initialStateMean, rankAsGiven}, {"observation_covariance", observationCovariance, rankAsGiven}, {"initial_state_covariance", initialStateCovariance, rankAsGiven}, {"transition_covariance", transitionCovariance, rankAsGiven}, {"args", args, rankAsGiven}, {"initial_ensemble", initialEnsemble, rankAsGiven}, {"localization_distances", localizationDistances, rankAsGiven}, {"covariance_directions", covarianceDirections, rankAsGiven}}, opts)
+}
+
+// StatespaceFourDVarObservationFunctions sets observation_functions: H, what is observed of a state: a UserObjective whose program takes the state, (n_dim_state,), and, if it needs them, args, and answers n_dim_obs numbers. It may call functions of the library. Default: None.
+func StatespaceFourDVarObservationFunctions(v Estimator) Option {
+	return With("observation_functions", Nested(v))
+}
+
+// StatespaceFourDVarObservationFunctionsNone sets observation_functions to None.
+func StatespaceFourDVarObservationFunctionsNone() Option {
+	return With("observation_functions", None())
+}
+
+// StatespaceFourDVarTransitionFunctions sets transition_functions: M, the model's next state: a UserObjective whose program takes what the observation's takes and answers n_dim_state numbers. A program may integrate a differential equation by integrate.solve_ivp, whose adjoint is then the model's. None: the state stays as it is. Default: None.
+func StatespaceFourDVarTransitionFunctions(v Estimator) Option {
+	return With("transition_functions", Nested(v))
+}
+
+// StatespaceFourDVarTransitionFunctionsNone sets transition_functions to None.
+func StatespaceFourDVarTransitionFunctionsNone() Option {
+	return With("transition_functions", None())
+}
+
+// StatespaceFourDVarNSegments sets n_segments: With transition_covariance: into how many segments, of as equal a count of steps as can be, a window is cut; the model is exact inside one and has an error where the next begins. None: one a step, a Kalman smoother's model. Default: None.
+func StatespaceFourDVarNSegments(v int64) Option { return With("n_segments", Int(v)) }
+
+// StatespaceFourDVarNSegmentsNone sets n_segments to None.
+func StatespaceFourDVarNSegmentsNone() Option { return With("n_segments", None()) }
+
+// StatespaceFourDVarWindow sets window: Cycling: X is cut into windows of this many steps, one behind another, and the state that the model makes of one window's last is the background of the next, with the same covariance. None: X is one window. Default: None.
+func StatespaceFourDVarWindow(v int64) Option { return With("window", Int(v)) }
+
+// StatespaceFourDVarWindowNone sets window to None.
+func StatespaceFourDVarWindowNone() Option { return With("window", None()) }
+
+// StatespaceFourDVarEnsembleWeight sets ensemble_weight: With initial_ensemble: the background's covariance is this times the ensemble's plus the rest times initial_state_covariance's or background_root's. None: 1/2 with one of those, else 1. Default: None.
+func StatespaceFourDVarEnsembleWeight(v float64) Option { return With("ensemble_weight", Float(v)) }
+
+// StatespaceFourDVarEnsembleWeightNone sets ensemble_weight to None.
+func StatespaceFourDVarEnsembleWeightNone() Option { return With("ensemble_weight", None()) }
+
+// StatespaceFourDVarLocalizationRadius sets localization_radius: With localization_distances: the radius c of gaspari_cohn's taper. The control then holds a number for every member and number of the state. Default: None.
+func StatespaceFourDVarLocalizationRadius(v float64) Option {
+	return With("localization_radius", Float(v))
+}
+
+// StatespaceFourDVarLocalizationRadiusNone sets localization_radius to None.
+func StatespaceFourDVarLocalizationRadiusNone() Option {
+	return With("localization_radius", None())
+}
+
+// StatespaceFourDVarBackgroundRoot sets background_root: The background's covariance as an operator, in the place of initial_state_covariance: a UserObjective whose program is linear, takes any count of numbers v and answers the n_dim_state numbers U v, with U U' = B. Smoothing, a transform or a sparse product stand for a matrix that is never made. Default: None.
+func StatespaceFourDVarBackgroundRoot(v Estimator) Option {
+	return With("background_root", Nested(v))
+}
+
+// StatespaceFourDVarBackgroundRootNone sets background_root to None.
+func StatespaceFourDVarBackgroundRootNone() Option { return With("background_root", None()) }
+
+// StatespaceFourDVarObservationWhitening sets observation_whitening: The observations' errors as an operator, in the place of observation_covariance: a UserObjective whose program is linear, takes an observation's n_dim_obs numbers r and answers the numbers W r, with W' W the inverse of R. Default: None.
+func StatespaceFourDVarObservationWhitening(v Estimator) Option {
+	return With("observation_whitening", Nested(v))
+}
+
+// StatespaceFourDVarObservationWhiteningNone sets observation_whitening to None.
+func StatespaceFourDVarObservationWhiteningNone() Option {
+	return With("observation_whitening", None())
+}
+
+// StatespaceFourDVarControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. Default: True.
+func StatespaceFourDVarControlVariableTransform(v bool) Option {
+	return With("control_variable_transform", Bool(v))
+}
+
+// StatespaceFourDVarMethod sets method: How a step is found: 'incremental' makes the cost of the linearized model and observation least, 'newton' uses the cost's own second derivative, which costs about twice as much an inner iteration and needs fewer steps where the model is strongly nonlinear. One of 'incremental', 'newton'. Default: 'incremental'.
+func StatespaceFourDVarMethod(v string) Option { return With("method", Str(v)) }
+
+// StatespaceFourDVarMaxIter sets max_iter: The most steps, the outer iterations: each linearizes the model again. Default: 20.
+func StatespaceFourDVarMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// StatespaceFourDVarTol sets tol: The steps end where the cost's gradient is at most this part of what it was at the background, or, with the control variable transform, where it is under 1e-12 of a standard deviation of the background, which is rounding. With a program that calls functions of the library, which is run in float32, less than 1e-5 is taken as that, and 1e-6 for the 1e-12. Default: 1e-08.
+func StatespaceFourDVarTol(v float64) Option { return With("tol", Float(v)) }
+
+// StatespaceFourDVarInnerMaxIter sets inner_max_iter: The most conjugate gradient iterations of a step, each one run of the tangent-linear and of the adjoint model. The linear systems of covariance_directions and of a gradient are solved to the end: they may take 1000, or this many where it is more, and are refused after that. Default: 200.
+func StatespaceFourDVarInnerMaxIter(v int64) Option { return With("inner_max_iter", Int(v)) }
+
+// StatespaceFourDVarInnerTol sets inner_tol: An inner solve ends where its residual is at most this part of the gradient. A larger one, such as 0.01, spares iterations of a nonlinear problem; where the model is linear it is what the one step leaves. Default: 1e-10.
+func StatespaceFourDVarInnerTol(v float64) Option { return With("inner_tol", Float(v)) }
+
+// StatespaceFourDVarDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatespaceFourDVarDevice(v string) Option { return With("device", Str(v)) }
+
+// StatespaceFourDVarDeviceNone sets device to None.
+func StatespaceFourDVarDeviceNone() Option { return With("device", None()) }
+
+// StatespaceFourDVarVjp is statespace.four_d_var_vjp: The gradients of a number in the observations, the background, the covariances, the ensemble and args, given its gradient in the states that four_d_var answers: the vector-Jacobian product of the analysis, by the implicit function theorem where the cost is least. The arguments are four_d_var's, with grad_states of the shape of its states; the analysis is made again and one linear system with the cost's exact second derivative is solved, whatever the method, and over cycles one a window, from the last back. An analysis of three_d_var is a window of one step. Raises ValueError where the steps did not come to the least cost, to a millionth of the first gradient or of a standard deviation of the background (1e-4 with a program that runs in float32), or the cost bends down there. It is itself a gradient and has none: that would take third derivatives of the model. A gradient in a covariance given as a matrix is symmetric. Returns grad_X, grad_initial_state_mean and, where given, grad_observation_covariance, grad_initial_state_covariance, grad_transition_covariance, grad_initial_ensemble and grad_args, each of its argument's shape. Example: a state 1 of variance 1, observed as 4 with the variance 1/2, is 3; grad_states = [[1.0]] gives 2/3 in the observation, 1/3 in the background, -4/3 in the observation's variance and 2/3 in the background's.
+// Its arrays: x (F64); initialStateMean (F64); gradStates (F64); observationCovariance (F64, nil: not given); initialStateCovariance (F64, nil: not given); transitionCovariance (F64, nil: not given); args (F64, nil: not given); initialEnsemble (F64, nil: not given); localizationDistances (F64, nil: not given).
+// Its options: StatespaceFourDVarVjpObservationFunctions, StatespaceFourDVarVjpTransitionFunctions, StatespaceFourDVarVjpNSegments, StatespaceFourDVarVjpWindow, StatespaceFourDVarVjpEnsembleWeight, StatespaceFourDVarVjpLocalizationRadius, StatespaceFourDVarVjpBackgroundRoot, StatespaceFourDVarVjpObservationWhitening, StatespaceFourDVarVjpControlVariableTransform, StatespaceFourDVarVjpMethod, StatespaceFourDVarVjpMaxIter, StatespaceFourDVarVjpTol, StatespaceFourDVarVjpInnerMaxIter, StatespaceFourDVarVjpInnerTol, StatespaceFourDVarVjpDevice.
+// It returns the function's outputs by name: grad_X (data), grad_initial_state_mean (data), grad_observation_covariance (data), grad_initial_state_covariance (data), grad_transition_covariance (data), grad_initial_ensemble (data), grad_args (data).
+//
+// Arrays:
+//   - X: The observations, one a step of the model, (n_timesteps, n_dim_obs), or (n_windows,
+//     n_timesteps, n_dim_obs) for that many windows at once; a vector is one number a step. A row
+//     that holds a NaN is missing, so observations at irregular times are rows among missing ones,
+//     or steps whose length is in args.
+//   - initial_state_mean: The background: the state at the first observation as it was known
+//     before, (n_dim_state,), the same for every window, or (n_windows, n_dim_state).
+//   - grad_states: The number's gradient in the states that four_d_var answers, of their shape.
+//   - observation_covariance: R, the covariance of the observations' errors, (n_dim_obs,
+//     n_dim_obs), symmetric and positive definite, or a variance for each observation,
+//     (n_dim_obs,). Of a matrix the mean of it and its transpose is read. Required unless
+//     observation_whitening is given.
+//   - initial_state_covariance: B, the covariance of the background's errors, (n_dim_state,
+//     n_dim_state), symmetric and positive semidefinite, or a variance for each number of the
+//     state, (n_dim_state,). Of a matrix the mean of it and its transpose is read. It,
+//     background_root or initial_ensemble is required.
+//   - transition_covariance: Q, the covariance of the model's errors, (n_dim_state, n_dim_state),
+//     symmetric and positive semidefinite, or variances, (n_dim_state,): the weak constraint. None:
+//     the model is exact, the strong constraint.
+//   - args: Numbers for the programs' second input, (k,) for every step, or (steps, k), a row a
+//     step of X, the last one held after its end: row t is given to the observation of step t and
+//     to the transition that leaves it.
+//   - initial_ensemble: An ensemble of states whose covariance stands for the background's, or
+//     beside it (ensemble_weight), (members, n_dim_state), or one for each window, (n_windows,
+//     members, n_dim_state), as ensemble_kalman_filter answers one. Its mean is not read.
+//   - localization_distances: The distance between every two numbers of the state, (n_dim_state,
+//     n_dim_state), with localization_radius: the ensemble's covariance is multiplied, element by
+//     element, by gaspari_cohn of it. None: it is taken whole.
+//
+// Outputs:
+//   - grad_X: The gradient in X, of its shape; 0 in a missing row.
+//   - grad_initial_state_mean: The gradient in initial_state_mean, of its shape, summed over the
+//     windows that share it.
+//   - grad_observation_covariance: With observation_covariance: the gradient in it, of its shape.
+//   - grad_initial_state_covariance: With initial_state_covariance: the gradient in it, of its
+//     shape.
+//   - grad_transition_covariance: With transition_covariance: the gradient in it, of its shape.
+//   - grad_initial_ensemble: With initial_ensemble: the gradient in it, of its shape; its members
+//     add up to 0, for the ensemble's mean is not read.
+//   - grad_args: With args: the gradient in them, of their shape.
+func StatespaceFourDVarVjp(x Array, initialStateMean Array, gradStates Array, observationCovariance Array, initialStateCovariance Array, transitionCovariance Array, args Array, initialEnsemble Array, localizationDistances Array, opts ...Option) (Outputs, error) {
+	return fnStatespaceFourDVarVjp.call([]fnArray{{"X", x, rankAsGiven}, {"initial_state_mean", initialStateMean, rankAsGiven}, {"grad_states", gradStates, rankAsGiven}, {"observation_covariance", observationCovariance, rankAsGiven}, {"initial_state_covariance", initialStateCovariance, rankAsGiven}, {"transition_covariance", transitionCovariance, rankAsGiven}, {"args", args, rankAsGiven}, {"initial_ensemble", initialEnsemble, rankAsGiven}, {"localization_distances", localizationDistances, rankAsGiven}}, opts)
+}
+
+// StatespaceFourDVarVjpObservationFunctions sets observation_functions: H, what is observed of a state: a UserObjective whose program takes the state, (n_dim_state,), and, if it needs them, args, and answers n_dim_obs numbers. It may call functions of the library. Default: None.
+func StatespaceFourDVarVjpObservationFunctions(v Estimator) Option {
+	return With("observation_functions", Nested(v))
+}
+
+// StatespaceFourDVarVjpObservationFunctionsNone sets observation_functions to None.
+func StatespaceFourDVarVjpObservationFunctionsNone() Option {
+	return With("observation_functions", None())
+}
+
+// StatespaceFourDVarVjpTransitionFunctions sets transition_functions: M, the model's next state: a UserObjective whose program takes what the observation's takes and answers n_dim_state numbers. A program may integrate a differential equation by integrate.solve_ivp, whose adjoint is then the model's. None: the state stays as it is. Default: None.
+func StatespaceFourDVarVjpTransitionFunctions(v Estimator) Option {
+	return With("transition_functions", Nested(v))
+}
+
+// StatespaceFourDVarVjpTransitionFunctionsNone sets transition_functions to None.
+func StatespaceFourDVarVjpTransitionFunctionsNone() Option {
+	return With("transition_functions", None())
+}
+
+// StatespaceFourDVarVjpNSegments sets n_segments: With transition_covariance: into how many segments, of as equal a count of steps as can be, a window is cut; the model is exact inside one and has an error where the next begins. None: one a step, a Kalman smoother's model. Default: None.
+func StatespaceFourDVarVjpNSegments(v int64) Option { return With("n_segments", Int(v)) }
+
+// StatespaceFourDVarVjpNSegmentsNone sets n_segments to None.
+func StatespaceFourDVarVjpNSegmentsNone() Option { return With("n_segments", None()) }
+
+// StatespaceFourDVarVjpWindow sets window: Cycling: X is cut into windows of this many steps, one behind another, and the state that the model makes of one window's last is the background of the next, with the same covariance. None: X is one window. Default: None.
+func StatespaceFourDVarVjpWindow(v int64) Option { return With("window", Int(v)) }
+
+// StatespaceFourDVarVjpWindowNone sets window to None.
+func StatespaceFourDVarVjpWindowNone() Option { return With("window", None()) }
+
+// StatespaceFourDVarVjpEnsembleWeight sets ensemble_weight: With initial_ensemble: the background's covariance is this times the ensemble's plus the rest times initial_state_covariance's or background_root's. None: 1/2 with one of those, else 1. Default: None.
+func StatespaceFourDVarVjpEnsembleWeight(v float64) Option {
+	return With("ensemble_weight", Float(v))
+}
+
+// StatespaceFourDVarVjpEnsembleWeightNone sets ensemble_weight to None.
+func StatespaceFourDVarVjpEnsembleWeightNone() Option { return With("ensemble_weight", None()) }
+
+// StatespaceFourDVarVjpLocalizationRadius sets localization_radius: With localization_distances: the radius c of gaspari_cohn's taper. The control then holds a number for every member and number of the state. Default: None.
+func StatespaceFourDVarVjpLocalizationRadius(v float64) Option {
+	return With("localization_radius", Float(v))
+}
+
+// StatespaceFourDVarVjpLocalizationRadiusNone sets localization_radius to None.
+func StatespaceFourDVarVjpLocalizationRadiusNone() Option {
+	return With("localization_radius", None())
+}
+
+// StatespaceFourDVarVjpBackgroundRoot sets background_root: The background's covariance as an operator, in the place of initial_state_covariance: a UserObjective whose program is linear, takes any count of numbers v and answers the n_dim_state numbers U v, with U U' = B. Smoothing, a transform or a sparse product stand for a matrix that is never made. Default: None.
+func StatespaceFourDVarVjpBackgroundRoot(v Estimator) Option {
+	return With("background_root", Nested(v))
+}
+
+// StatespaceFourDVarVjpBackgroundRootNone sets background_root to None.
+func StatespaceFourDVarVjpBackgroundRootNone() Option { return With("background_root", None()) }
+
+// StatespaceFourDVarVjpObservationWhitening sets observation_whitening: The observations' errors as an operator, in the place of observation_covariance: a UserObjective whose program is linear, takes an observation's n_dim_obs numbers r and answers the numbers W r, with W' W the inverse of R. Default: None.
+func StatespaceFourDVarVjpObservationWhitening(v Estimator) Option {
+	return With("observation_whitening", Nested(v))
+}
+
+// StatespaceFourDVarVjpObservationWhiteningNone sets observation_whitening to None.
+func StatespaceFourDVarVjpObservationWhiteningNone() Option {
+	return With("observation_whitening", None())
+}
+
+// StatespaceFourDVarVjpControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. Default: True.
+func StatespaceFourDVarVjpControlVariableTransform(v bool) Option {
+	return With("control_variable_transform", Bool(v))
+}
+
+// StatespaceFourDVarVjpMethod sets method: How a step is found: 'incremental' makes the cost of the linearized model and observation least, 'newton' uses the cost's own second derivative, which costs about twice as much an inner iteration and needs fewer steps where the model is strongly nonlinear. One of 'incremental', 'newton'. Default: 'incremental'.
+func StatespaceFourDVarVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// StatespaceFourDVarVjpMaxIter sets max_iter: The most steps, the outer iterations: each linearizes the model again. Default: 20.
+func StatespaceFourDVarVjpMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// StatespaceFourDVarVjpTol sets tol: The steps end where the cost's gradient is at most this part of what it was at the background, or, with the control variable transform, where it is under 1e-12 of a standard deviation of the background, which is rounding. With a program that calls functions of the library, which is run in float32, less than 1e-5 is taken as that, and 1e-6 for the 1e-12. Default: 1e-08.
+func StatespaceFourDVarVjpTol(v float64) Option { return With("tol", Float(v)) }
+
+// StatespaceFourDVarVjpInnerMaxIter sets inner_max_iter: The most conjugate gradient iterations of a step, each one run of the tangent-linear and of the adjoint model. The linear systems of covariance_directions and of a gradient are solved to the end: they may take 1000, or this many where it is more, and are refused after that. Default: 200.
+func StatespaceFourDVarVjpInnerMaxIter(v int64) Option { return With("inner_max_iter", Int(v)) }
+
+// StatespaceFourDVarVjpInnerTol sets inner_tol: An inner solve ends where its residual is at most this part of the gradient. A larger one, such as 0.01, spares iterations of a nonlinear problem; where the model is linear it is what the one step leaves. Default: 1e-10.
+func StatespaceFourDVarVjpInnerTol(v float64) Option { return With("inner_tol", Float(v)) }
+
+// StatespaceFourDVarVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatespaceFourDVarVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// StatespaceFourDVarVjpDeviceNone sets device to None.
+func StatespaceFourDVarVjpDeviceNone() Option { return With("device", None()) }
+
+// StatespaceFourDVarCost is statespace.four_d_var_cost: The cost that four_d_var makes least, at a control of the caller's: for the optimizers of mojolearn.optimize over a program that calls it, for a diagnosis of the cost's shape, and for the trajectory of a given start. The control holds, one behind another, the background's numbers v, of x = initial_state_mean + B^(1/2) v (n_dim_state of them, or as many as background_root takes), the ensemble's, a number a member or with a localization n_dim_state of them, and the model errors', n_dim_state for each segment behind the first, of Q^(1/2) e; a control of zeros is the background's trajectory. With control_variable_transform=False the first and the last are moves of the state itself. The cost is half the control's square, or with the transform off half its square in B^-1 and Q^-1, plus half the whitened residuals'. The other arguments are four_d_var's. In a recording mojolearn.ops Session cost carries its gradient in control, which is one run of the adjoint model; so minimize of a program that holds this call is the full, non-incremental 4D-Var. Returns cost, gradient with jac=True, and states. Example: for the state 1 of variance 1 observed as 4 with the variance 1/2, the control [0] costs 9 and the control [2], the analysis, 3.
+// Its arrays: control (F64); x (F64); initialStateMean (F64); observationCovariance (F64, nil: not given); initialStateCovariance (F64, nil: not given); transitionCovariance (F64, nil: not given); args (F64, nil: not given); initialEnsemble (F64, nil: not given); localizationDistances (F64, nil: not given).
+// Its options: StatespaceFourDVarCostObservationFunctions, StatespaceFourDVarCostTransitionFunctions, StatespaceFourDVarCostNSegments, StatespaceFourDVarCostEnsembleWeight, StatespaceFourDVarCostLocalizationRadius, StatespaceFourDVarCostBackgroundRoot, StatespaceFourDVarCostObservationWhitening, StatespaceFourDVarCostControlVariableTransform, StatespaceFourDVarCostJac, StatespaceFourDVarCostDevice.
+// It returns the function's outputs by name: cost (data), gradient (data), states (data).
+//
+// Arrays:
+//   - control: Where the cost is asked, (K,), or a row for each window, (n_windows, K).
+//   - X: The observations, one a step of the model, (n_timesteps, n_dim_obs), or (n_windows,
+//     n_timesteps, n_dim_obs) for that many windows at once; a vector is one number a step. A row
+//     that holds a NaN is missing, so observations at irregular times are rows among missing ones,
+//     or steps whose length is in args.
+//   - initial_state_mean: The background: the state at the first observation as it was known
+//     before, (n_dim_state,), the same for every window, or (n_windows, n_dim_state).
+//   - observation_covariance: R, the covariance of the observations' errors, (n_dim_obs,
+//     n_dim_obs), symmetric and positive definite, or a variance for each observation,
+//     (n_dim_obs,). Of a matrix the mean of it and its transpose is read. Required unless
+//     observation_whitening is given.
+//   - initial_state_covariance: B, the covariance of the background's errors, (n_dim_state,
+//     n_dim_state), symmetric and positive semidefinite, or a variance for each number of the
+//     state, (n_dim_state,). Of a matrix the mean of it and its transpose is read. It,
+//     background_root or initial_ensemble is required.
+//   - transition_covariance: Q, the covariance of the model's errors, (n_dim_state, n_dim_state),
+//     symmetric and positive semidefinite, or variances, (n_dim_state,): the weak constraint. None:
+//     the model is exact, the strong constraint.
+//   - args: Numbers for the programs' second input, (k,) for every step, or (steps, k), a row a
+//     step of X, the last one held after its end: row t is given to the observation of step t and
+//     to the transition that leaves it.
+//   - initial_ensemble: An ensemble of states whose covariance stands for the background's, or
+//     beside it (ensemble_weight), (members, n_dim_state), or one for each window, (n_windows,
+//     members, n_dim_state), as ensemble_kalman_filter answers one. Its mean is not read.
+//   - localization_distances: The distance between every two numbers of the state, (n_dim_state,
+//     n_dim_state), with localization_radius: the ensemble's covariance is multiplied, element by
+//     element, by gaspari_cohn of it. None: it is taken whole.
+//
+// Outputs:
+//   - cost: The cost, a number, or one a window, (n_windows,).
+//   - gradient: With jac: the cost's gradient in control, of its shape.
+//   - states: The trajectory, (n_timesteps, n_dim_state), behind the windows' axis where X has one.
+func StatespaceFourDVarCost(control Array, x Array, initialStateMean Array, observationCovariance Array, initialStateCovariance Array, transitionCovariance Array, args Array, initialEnsemble Array, localizationDistances Array, opts ...Option) (Outputs, error) {
+	return fnStatespaceFourDVarCost.call([]fnArray{{"control", control, rankAsGiven}, {"X", x, rankAsGiven}, {"initial_state_mean", initialStateMean, rankAsGiven}, {"observation_covariance", observationCovariance, rankAsGiven}, {"initial_state_covariance", initialStateCovariance, rankAsGiven}, {"transition_covariance", transitionCovariance, rankAsGiven}, {"args", args, rankAsGiven}, {"initial_ensemble", initialEnsemble, rankAsGiven}, {"localization_distances", localizationDistances, rankAsGiven}}, opts)
+}
+
+// StatespaceFourDVarCostObservationFunctions sets observation_functions: H, what is observed of a state: a UserObjective whose program takes the state, (n_dim_state,), and, if it needs them, args, and answers n_dim_obs numbers. It may call functions of the library. Default: None.
+func StatespaceFourDVarCostObservationFunctions(v Estimator) Option {
+	return With("observation_functions", Nested(v))
+}
+
+// StatespaceFourDVarCostObservationFunctionsNone sets observation_functions to None.
+func StatespaceFourDVarCostObservationFunctionsNone() Option {
+	return With("observation_functions", None())
+}
+
+// StatespaceFourDVarCostTransitionFunctions sets transition_functions: M, the model's next state: a UserObjective whose program takes what the observation's takes and answers n_dim_state numbers. A program may integrate a differential equation by integrate.solve_ivp, whose adjoint is then the model's. None: the state stays as it is. Default: None.
+func StatespaceFourDVarCostTransitionFunctions(v Estimator) Option {
+	return With("transition_functions", Nested(v))
+}
+
+// StatespaceFourDVarCostTransitionFunctionsNone sets transition_functions to None.
+func StatespaceFourDVarCostTransitionFunctionsNone() Option {
+	return With("transition_functions", None())
+}
+
+// StatespaceFourDVarCostNSegments sets n_segments: With transition_covariance: into how many segments, of as equal a count of steps as can be, a window is cut; the model is exact inside one and has an error where the next begins. None: one a step, a Kalman smoother's model. Default: None.
+func StatespaceFourDVarCostNSegments(v int64) Option { return With("n_segments", Int(v)) }
+
+// StatespaceFourDVarCostNSegmentsNone sets n_segments to None.
+func StatespaceFourDVarCostNSegmentsNone() Option { return With("n_segments", None()) }
+
+// StatespaceFourDVarCostEnsembleWeight sets ensemble_weight: With initial_ensemble: the background's covariance is this times the ensemble's plus the rest times initial_state_covariance's or background_root's. None: 1/2 with one of those, else 1. Default: None.
+func StatespaceFourDVarCostEnsembleWeight(v float64) Option {
+	return With("ensemble_weight", Float(v))
+}
+
+// StatespaceFourDVarCostEnsembleWeightNone sets ensemble_weight to None.
+func StatespaceFourDVarCostEnsembleWeightNone() Option { return With("ensemble_weight", None()) }
+
+// StatespaceFourDVarCostLocalizationRadius sets localization_radius: With localization_distances: the radius c of gaspari_cohn's taper. The control then holds a number for every member and number of the state. Default: None.
+func StatespaceFourDVarCostLocalizationRadius(v float64) Option {
+	return With("localization_radius", Float(v))
+}
+
+// StatespaceFourDVarCostLocalizationRadiusNone sets localization_radius to None.
+func StatespaceFourDVarCostLocalizationRadiusNone() Option {
+	return With("localization_radius", None())
+}
+
+// StatespaceFourDVarCostBackgroundRoot sets background_root: The background's covariance as an operator, in the place of initial_state_covariance: a UserObjective whose program is linear, takes any count of numbers v and answers the n_dim_state numbers U v, with U U' = B. Smoothing, a transform or a sparse product stand for a matrix that is never made. Default: None.
+func StatespaceFourDVarCostBackgroundRoot(v Estimator) Option {
+	return With("background_root", Nested(v))
+}
+
+// StatespaceFourDVarCostBackgroundRootNone sets background_root to None.
+func StatespaceFourDVarCostBackgroundRootNone() Option { return With("background_root", None()) }
+
+// StatespaceFourDVarCostObservationWhitening sets observation_whitening: The observations' errors as an operator, in the place of observation_covariance: a UserObjective whose program is linear, takes an observation's n_dim_obs numbers r and answers the numbers W r, with W' W the inverse of R. Default: None.
+func StatespaceFourDVarCostObservationWhitening(v Estimator) Option {
+	return With("observation_whitening", Nested(v))
+}
+
+// StatespaceFourDVarCostObservationWhiteningNone sets observation_whitening to None.
+func StatespaceFourDVarCostObservationWhiteningNone() Option {
+	return With("observation_whitening", None())
+}
+
+// StatespaceFourDVarCostControlVariableTransform sets control_variable_transform: Whether the cost is made least in v of x = initial_state_mean + B^(1/2) v, which needs no inverse of B and gives the linear systems a good condition. False: in the state itself, with initial_state_covariance alone, positive definite. The analysis is the same. Default: True.
+func StatespaceFourDVarCostControlVariableTransform(v bool) Option {
+	return With("control_variable_transform", Bool(v))
+}
+
+// StatespaceFourDVarCostJac sets jac: Also answer the cost's gradient in control, by one run of the adjoint model. Default: False.
+func StatespaceFourDVarCostJac(v bool) Option { return With("jac", Bool(v)) }
+
+// StatespaceFourDVarCostDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatespaceFourDVarCostDevice(v string) Option { return With("device", Str(v)) }
+
+// StatespaceFourDVarCostDeviceNone sets device to None.
+func StatespaceFourDVarCostDeviceNone() Option { return With("device", None()) }
 
 // StatsAlphaFrozen is the frozen form of stats.alpha (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.alpha wrapper of that name called with them (the same call, so the same answer, bit for bit).
 type StatsAlphaFrozen struct {
@@ -172566,6 +174006,112 @@ func NewIntegrateRK45(t0Arg Array, y0Arg Array, tBoundArg Array, argsArg Array, 
 	return IntegrateRK45{h}, err
 }
 
+var objIntegrateUniversalDE = &objectRow{name: "integrate.UniversalDE", makes: "integrate.UniversalDE", fit: fnIntegrateUniversalEquation, fitArrays: []heldArray{{"hidden_layer_sizes", rankAsGiven, false}, {"physics_args", rankAsGiven, false}, {"network_inputs", rankAsGiven, false}, {"network_outputs", rankAsGiven, false}, {"delays", rankAsGiven, false}}, fitValues: []string{"physics", "n_states", "activation", "diffusion", "noise_type", "sde_type", "history", "random_state", "device"}, keeps: []string{"equation", "args", "losses"}, takes: []string{"physics", "n_states", "activation", "diffusion", "noise_type", "sde_type", "history", "training", "optimizer", "learning_rate", "epochs", "tol", "n_iter_no_change", "method", "rtol", "atol", "dt", "n_paths", "random_state", "device"}, holds: []string{"args_lower", "args_upper", "args_fixed", "training", "optimizer", "learning_rate", "epochs", "tol", "n_iter_no_change", "method", "rtol", "atol", "dt", "n_paths", "random_state", "device"}}
+
+// IntegrateUniversalDEPhysics sets physics: The stated term: a UserObjective whose program takes t, y and its numbers and answers dy/dt. None: the network alone. Default: None.
+func IntegrateUniversalDEPhysics(v Estimator) Option { return With("physics", Nested(v)) }
+
+// IntegrateUniversalDEPhysicsNone sets physics to None.
+func IntegrateUniversalDEPhysicsNone() Option { return With("physics", None()) }
+
+// IntegrateUniversalDENStates sets n_states: The numbers of the state; None: as many as physics answers. Default: None.
+func IntegrateUniversalDENStates(v int64) Option { return With("n_states", Int(v)) }
+
+// IntegrateUniversalDENStatesNone sets n_states to None.
+func IntegrateUniversalDENStatesNone() Option { return With("n_states", None()) }
+
+// IntegrateUniversalDEActivation sets activation: The function between two layers: 'tanh', 'relu', 'sigmoid', 'softplus' or 'sin'. One of 'tanh', 'relu', 'sigmoid', 'softplus', 'sin'. Default: 'tanh'.
+func IntegrateUniversalDEActivation(v string) Option { return With("activation", Str(v)) }
+
+// IntegrateUniversalDEDiffusion sets diffusion: The noise of a stochastic equation: a UserObjective whose program takes what physics' takes and answers sde.sdeint's g. Default: None.
+func IntegrateUniversalDEDiffusion(v Estimator) Option { return With("diffusion", Nested(v)) }
+
+// IntegrateUniversalDEDiffusionNone sets diffusion to None.
+func IntegrateUniversalDEDiffusionNone() Option { return With("diffusion", None()) }
+
+// IntegrateUniversalDENoiseType sets noise_type: What diffusion is, as sde.sdeint's. One of 'diagonal', 'scalar', 'additive', 'commutative', 'general'. Default: 'diagonal'.
+func IntegrateUniversalDENoiseType(v string) Option { return With("noise_type", Str(v)) }
+
+// IntegrateUniversalDESdeType sets sde_type: The integral a stochastic equation is written in, as sde.sdeint's. One of 'ito', 'stratonovich'. Default: 'ito'.
+func IntegrateUniversalDESdeType(v string) Option { return With("sde_type", Str(v)) }
+
+// IntegrateUniversalDEHistory sets history: The state of a delay equation up to t[0]: a UserObjective whose program takes t and answers the state. Default: None.
+func IntegrateUniversalDEHistory(v Estimator) Option { return With("history", Nested(v)) }
+
+// IntegrateUniversalDEHistoryNone sets history to None.
+func IntegrateUniversalDEHistoryNone() Option { return With("history", None()) }
+
+// IntegrateUniversalDETraining sets training: 'adjoint', an optimizer's steps on the gradient of the whole solution, or 'multiple_shooting', over short stretches of it: least squares for an ordinary equation, the optimizer for a stochastic or a delay equation. One of 'adjoint', 'multiple_shooting'. Default: 'adjoint'.
+func IntegrateUniversalDETraining(v string) Option { return With("training", Str(v)) }
+
+// IntegrateUniversalDEOptimizer sets optimizer: Of a fit by an optimizer: a kind of mojolearn.ops Session.optimizer with its default settings. One of 'adam', 'adamw', 'sgd', 'rmsprop', 'adagrad', 'lion', 'adamax', 'nadam'. Default: 'adam'.
+func IntegrateUniversalDEOptimizer(v string) Option { return With("optimizer", Str(v)) }
+
+// IntegrateUniversalDELearningRate sets learning_rate: The optimizer's rate, positive. Default: 0.01.
+func IntegrateUniversalDELearningRate(v float64) Option { return With("learning_rate", Float(v)) }
+
+// IntegrateUniversalDEEpochs sets epochs: The optimizer's steps, each on every trajectory. Default: 300.
+func IntegrateUniversalDEEpochs(v int64) Option { return With("epochs", Int(v)) }
+
+// IntegrateUniversalDETol sets tol: Of a fit by an optimizer: stop once the loss has not fallen by tol below its least for n_iter_no_change steps; the fit then ended at a solution and has a gradient. None makes every step. Default: None.
+func IntegrateUniversalDETol(v float64) Option { return With("tol", Float(v)) }
+
+// IntegrateUniversalDETolNone sets tol to None.
+func IntegrateUniversalDETolNone() Option { return With("tol", None()) }
+
+// IntegrateUniversalDENIterNoChange sets n_iter_no_change: With tol: how many steps in a row the loss may stand still, at least 1. Default: 10.
+func IntegrateUniversalDENIterNoChange(v int64) Option { return With("n_iter_no_change", Int(v)) }
+
+// IntegrateUniversalDEMethod sets method: The solver's method: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'; of a stochastic equation sde.sdeint's ('euler', 'milstein', ..), of a delay equation dde.solve_dde's. None is that solver's own default. Default: None.
+func IntegrateUniversalDEMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateUniversalDEMethodNone sets method to None.
+func IntegrateUniversalDEMethodNone() Option { return With("method", None()) }
+
+// IntegrateUniversalDERtol sets rtol: The solver's relative tolerance, at least 1.2e-5; a stochastic equation reads dt instead. Default: 0.0001.
+func IntegrateUniversalDERtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateUniversalDEAtol sets atol: The solver's absolute tolerance. Default: 1e-06.
+func IntegrateUniversalDEAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateUniversalDEDt sets dt: The step of a stochastic equation; the others choose theirs by rtol and atol. Default: 0.01.
+func IntegrateUniversalDEDt(v float64) Option { return With("dt", Float(v)) }
+
+// IntegrateUniversalDENPaths sets n_paths: The paths of a stochastic equation from each start, all solved at once; an equation without noise has one. Default: 1.
+func IntegrateUniversalDENPaths(v int64) Option { return With("n_paths", Int(v)) }
+
+// IntegrateUniversalDERandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the network's first numbers, and of a stochastic equation's Brownian paths, the same at every step of a fit. None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func IntegrateUniversalDERandomState(v Value) Option { return With("random_state", v) }
+
+// IntegrateUniversalDEDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateUniversalDEDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateUniversalDEDeviceNone sets device to None.
+func IntegrateUniversalDEDeviceNone() Option { return With("device", None()) }
+
+// NewIntegrateUniversalDE is integrate.UniversalDE: A universal differential equation as an estimator: UniversalDE(physics, hidden_layer_sizes=[16]).fit(t, y, y0).predict(t, y0) learns a neural network for what the stated physics leaves out, and the physical numbers with it. args holds the numbers, the physical ones first, and losses the loss before every step of the last fit by an optimizer. fit changes the model and answers it, and goes on from the numbers there are, so a fit by an optimizer can be finished by one with training='multiple_shooting' from the same args (universal_fit). to_program('network') answers the learned term alone, with the numbers it has now in it, f(y), whose formula mojolearn.sindy can find. Example: model = UniversalDE(UserObjective(path), hidden_layer_sizes=[8], physics_args=[1.0]); model.fit(t, y, y0); model.args[0]. Its options: IntegrateUniversalDEPhysics, IntegrateUniversalDENStates, IntegrateUniversalDEActivation, IntegrateUniversalDEDiffusion, IntegrateUniversalDENoiseType, IntegrateUniversalDESdeType, IntegrateUniversalDEHistory, IntegrateUniversalDETraining, IntegrateUniversalDEOptimizer, IntegrateUniversalDELearningRate, IntegrateUniversalDEEpochs, IntegrateUniversalDETol, IntegrateUniversalDENIterNoChange, IntegrateUniversalDEMethod, IntegrateUniversalDERtol, IntegrateUniversalDEAtol, IntegrateUniversalDEDt, IntegrateUniversalDENPaths, IntegrateUniversalDERandomState, IntegrateUniversalDEDevice. nil: hidden_layer_sizes or physics_args or network_inputs or network_outputs or delays or args_lower or args_upper or args_fixed not given.
+func NewIntegrateUniversalDE(hiddenLayerSizesArg Array, physicsArgsArg Array, networkInputsArg Array, networkOutputsArg Array, delaysArg Array, argsLowerArg Array, argsUpperArg Array, argsFixedArg Array, opts ...Option) (IntegrateUniversalDE, error) {
+	h, err := newHeldFit(objIntegrateUniversalDE, map[string][]Array{"hidden_layer_sizes": {hiddenLayerSizesArg}, "physics_args": {physicsArgsArg}, "network_inputs": {networkInputsArg}, "network_outputs": {networkOutputsArg}, "delays": {delaysArg}, "args_lower": {argsLowerArg}, "args_upper": {argsUpperArg}, "args_fixed": {argsFixedArg}}, opts)
+	return IntegrateUniversalDE{h}, err
+}
+
+var objIntegrateEquationModel = &objectRow{name: "integrate.EquationModel", makes: "integrate.EquationModel", fit: fnIntegrateSystemCompile, fitArrays: []heldArray{{"system", rankAsGiven, false}}, fitValues: []string{"simplify", "device"}, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}, takes: []string{"simplify", "device"}, holds: []string{"device"}}
+
+// IntegrateEquationModelSimplify sets simplify: Whether variables are solved for and leave the state; False keeps each in y and solves for derivatives alone. Default: True.
+func IntegrateEquationModelSimplify(v bool) Option { return With("simplify", Bool(v)) }
+
+// IntegrateEquationModelDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateEquationModelDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateEquationModelDeviceNone sets device to None.
+func IntegrateEquationModelDeviceNone() Option { return With("device", None()) }
+
+// NewIntegrateEquationModel is integrate.EquationModel: A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()). Its options: IntegrateEquationModelSimplify, IntegrateEquationModelDevice.
+func NewIntegrateEquationModel(systemArg Array, opts ...Option) (IntegrateEquationModel, error) {
+	h, err := newHeldFit(objIntegrateEquationModel, map[string][]Array{"system": {systemArg}}, opts)
+	return IntegrateEquationModel{h}, err
+}
+
 var objIntegrateOde = &objectRow{name: "integrate.ode", makes: "integrate.ode", fit: fnIntegrateOdeNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"}, numbers: []string{"code"}, takes: []string{"f", "jac", "numeric_mode", "device"}, holds: []string{"f", "jac", "numeric_mode", "device"}}
 
 // IntegrateOdeF sets f: The right-hand side: a UserObjective whose program takes t, y and the parameters and answers dy/dt; of a complex state, the 2 n real values re, im, re, im, . Default: None.
@@ -172643,6 +174189,23 @@ func IntegrateRK23DeviceNone() Option { return With("device", None()) }
 func NewIntegrateRK23(t0Arg Array, y0Arg Array, tBoundArg Array, argsArg Array, opts ...Option) (IntegrateRK45, error) {
 	h, err := newHeldFit(objIntegrateRK23, map[string][]Array{"t0": {t0Arg}, "y0": {y0Arg}, "t_bound": {tBoundArg}, "args": {argsArg}}, opts)
 	return IntegrateRK45{h}, err
+}
+
+var objIntegrateEquationSystem = &objectRow{name: "integrate.EquationSystem", makes: "integrate.EquationSystem", fit: fnIntegrateEquationSystem, fitArrays: []heldArray{}, fitValues: []string{"independent", "device"}, keeps: []string{"system"}, takes: []string{"independent", "device"}, holds: []string{"device"}}
+
+// IntegrateEquationSystemIndependent sets independent: The name the equations call the time by; its unit is the second. Default: 't'.
+func IntegrateEquationSystemIndependent(v string) Option { return With("independent", Str(v)) }
+
+// IntegrateEquationSystemDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateEquationSystemDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateEquationSystemDeviceNone sets device to None.
+func IntegrateEquationSystemDeviceNone() Option { return With("device", None()) }
+
+// NewIntegrateEquationSystem is integrate.EquationSystem: A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile(). Its options: IntegrateEquationSystemIndependent, IntegrateEquationSystemDevice.
+func NewIntegrateEquationSystem(opts ...Option) (IntegrateEquationSystem, error) {
+	h, err := newHeldFit(objIntegrateEquationSystem, map[string][]Array{}, opts)
+	return IntegrateEquationSystem{h}, err
 }
 
 var objIntegrateComplexOde = &objectRow{name: "integrate.complex_ode", makes: "integrate.complex_ode", fit: fnIntegrateOdeNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"}, numbers: []string{"code"}, takes: []string{"f", "jac", "numeric_mode", "device"}, holds: []string{"f", "jac", "numeric_mode", "device"}, defaults: []objectRule{{"complex", Bool(true), "", ""}}}
@@ -173836,6 +175399,26 @@ func InterpolateLSQUnivariateSplineDeviceNone() Option { return With("device", N
 func NewInterpolateLSQUnivariateSpline(xArg Array, yArg Array, tArg Array, wArg Array, opts ...Option) (InterpolateUnivariateSpline, error) {
 	h, err := newHeldFit(objInterpolateLSQUnivariateSpline, map[string][]Array{"x": {xArg}, "y": {yArg}, "t": {tArg}, "w": {wArg}}, opts)
 	return InterpolateUnivariateSpline{h}, err
+}
+
+var objKineticsReactionNetwork = &objectRow{name: "kinetics.ReactionNetwork", makes: "kinetics.ReactionNetwork", takes: []string{"rate_laws", "device"}, holds: []string{"reactants", "products", "rate_laws", "law_species", "device"}}
+
+// KineticsReactionNetworkRateLaws sets rate_laws: A law a reaction: 'mass_action', k times the product of the amounts it takes, one factor a copy; 'michaelis_menten', V x / (K + x); 'hill', V x^n / (K^n + x^n), x the amount of law_species. None is mass action for all. Default: None.
+func KineticsReactionNetworkRateLaws(v ...string) Option { return With("rate_laws", Texts(v...)) }
+
+// KineticsReactionNetworkRateLawsNone sets rate_laws to None.
+func KineticsReactionNetworkRateLawsNone() Option { return With("rate_laws", None()) }
+
+// KineticsReactionNetworkDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func KineticsReactionNetworkDevice(v string) Option { return With("device", Str(v)) }
+
+// KineticsReactionNetworkDeviceNone sets device to None.
+func KineticsReactionNetworkDeviceNone() Option { return With("device", None()) }
+
+// NewKineticsReactionNetwork is kinetics.ReactionNetwork: A reaction network, by its two matrices, a row a reaction and a column a species: how many of each species a reaction takes, and how many it makes. rate_laws names each reaction's law, 'mass_action' where none is given. structure() answers what the matrices alone say, the conservation laws and the deficiency among it; to_program() the rate equations as a program for integrate.solve_ivp, or with form='langevin_noise' the noise of its Langevin equation for sde.sdeint; simulate(rates, y0, ts) the jump process itself. The network is read on the host; a simulation runs on the device. Example: net = ReactionNetwork([[2, 0]], [[0, 1]]), 2 A -> B; net.simulate([0.01], [100, 0], [0, 1], n_paths=1000). Its options: KineticsReactionNetworkRateLaws, KineticsReactionNetworkDevice. nil: law_species not given.
+func NewKineticsReactionNetwork(reactantsArg Array, productsArg Array, lawSpeciesArg Array, opts ...Option) (KineticsReactionNetwork, error) {
+	h, err := newHeldFit(objKineticsReactionNetwork, map[string][]Array{"reactants": {reactantsArg}, "products": {productsArg}, "law_species": {lawSpeciesArg}}, opts)
+	return KineticsReactionNetwork{h}, err
 }
 
 var objManifoldoptProduct = &objectRow{name: "manifoldopt.Product", makes: "manifoldopt.Product", fit: fnManifoldoptProduct, fitArrays: []heldArray{{"manifolds", rankAsGiven, true}}, fitValues: []string{"device"}, keeps: []string{"manifold"}, takes: []string{"device"}, holds: []string{"device"}}
@@ -177409,7 +178992,7 @@ func SindySINDyDevice(v string) Option { return With("device", Str(v)) }
 // SindySINDyDeviceNone sets device to None.
 func SindySINDyDeviceNone() Option { return With("device", None()) }
 
-// NewSindySINDy is sindy.SINDy: Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations(). Its options: SindySINDyTDefault, SindySINDyDiscreteTime, SindySINDyFeatureNames, SindySINDyDevice. nil: optimizer or feature_library or differentiation_method or coef not given.
+// NewSindySINDy is sindy.SINDy: Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, refine(x, t) fits the coefficients it kept to the trajectory itself, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations(). Its options: SindySINDyTDefault, SindySINDyDiscreteTime, SindySINDyFeatureNames, SindySINDyDevice. nil: optimizer or feature_library or differentiation_method or coef not given.
 func NewSindySINDy(optimizerArg Array, featureLibraryArg Array, differentiationMethodArg Array, coefArg Array, opts ...Option) (SindySINDy, error) {
 	h, err := newHeldFit(objSindySINDy, map[string][]Array{"optimizer": {optimizerArg}, "feature_library": {featureLibraryArg}, "differentiation_method": {differentiationMethodArg}, "coef": {coefArg}}, opts)
 	return SindySINDy{h}, err
@@ -182663,6 +184246,105 @@ func (o IntegrateRK45) DenseOutput(opts ...Option) (IntegrateDenseOutput, error)
 	return IntegrateDenseOutput{h}, err
 }
 
+// IntegrateUniversalDE is an object of integrate.UniversalDE: A universal differential equation as an estimator: UniversalDE(physics, hidden_layer_sizes=[16]).fit(t, y, y0).predict(t, y0) learns a neural network for what the stated physics leaves out, and the physical numbers with it. args holds the numbers, the physical ones first, and losses the loss before every step of the last fit by an optimizer. fit changes the model and answers it, and goes on from the numbers there are, so a fit by an optimizer can be finished by one with training='multiple_shooting' from the same args (universal_fit). to_program('network') answers the learned term alone, with the numbers it has now in it, f(y), whose formula mojolearn.sindy can find. Example: model = UniversalDE(UserObjective(path), hidden_layer_sizes=[8], physics_args=[1.0]); model.fit(t, y, y0); model.args[0]. Array(name) is an array it holds (equation, args, args_lower, args_upper, args_fixed).
+type IntegrateUniversalDE struct{ heldFit }
+
+var metIntegrateUniversalDEFit = &objectMethod{name: "fit", fn: fnIntegrateUniversalFit, arrays: []heldArray{{"equation", rankAsGiven, false}, {"t", rankAsGiven, false}, {"y", rankAsGiven, false}, {"y0", rankAsGiven, false}, {"args", rankAsGiven, false}, {"sigma", rankAsGiven, false}, {"args_lower", rankAsGiven, false}, {"args_upper", rankAsGiven, false}, {"args_fixed", rankAsGiven, false}}, values: []string{"observe", "fit_y0", "training", "optimizer", "learning_rate", "epochs", "tol", "n_iter_no_change", "n_segments", "continuity", "continuity_weight", "max_nfev", "method", "rtol", "atol", "dt", "n_paths", "random_state", "device"}, own: []ownValue{{"observe", "observe", false}, {"fit_y0", "fit_y0", false}, {"n_segments", "n_segments", false}, {"continuity", "continuity", false}, {"continuity_weight", "continuity_weight", false}, {"max_nfev", "max_nfev", false}}, answers: objIntegrateUniversalDE, keeps: []string{"args", "losses"}}
+
+// IntegrateUniversalDEFitObserve sets observe: What is measured of the state: a UserObjective whose program takes the state and answers the numbers y holds. None: the state itself. Default: None.
+func IntegrateUniversalDEFitObserve(v Estimator) Option { return With("observe", Nested(v)) }
+
+// IntegrateUniversalDEFitObserveNone sets observe to None.
+func IntegrateUniversalDEFitObserveNone() Option { return With("observe", None()) }
+
+// IntegrateUniversalDEFitFitY0 sets fit_y0: Whether the state at t[0] is fitted too, from y0 on, or is y0. Default: False.
+func IntegrateUniversalDEFitFitY0(v bool) Option { return With("fit_y0", Bool(v)) }
+
+// IntegrateUniversalDEFitNSegments sets n_segments: 'multiple_shooting' only: the segments, as multiple_shooting's. A delay equation is cut where its delays say, and takes None. Default: None.
+func IntegrateUniversalDEFitNSegments(v int64) Option { return With("n_segments", Int(v)) }
+
+// IntegrateUniversalDEFitNSegmentsNone sets n_segments to None.
+func IntegrateUniversalDEFitNSegmentsNone() Option { return With("n_segments", None()) }
+
+// IntegrateUniversalDEFitContinuity sets continuity: 'multiple_shooting' only: how the segments join, as multiple_shooting's; of a stochastic or a delay equation 'penalty'. One of 'penalty', 'constraint'. Default: 'penalty'.
+func IntegrateUniversalDEFitContinuity(v string) Option { return With("continuity", Str(v)) }
+
+// IntegrateUniversalDEFitContinuityWeight sets continuity_weight: 'multiple_shooting' only: what a squared gap counts, as multiple_shooting's. Default: 100.0.
+func IntegrateUniversalDEFitContinuityWeight(v float64) Option {
+	return With("continuity_weight", Float(v))
+}
+
+// IntegrateUniversalDEFitMaxNfev sets max_nfev: 'multiple_shooting' of an ordinary equation only: the most integrations of the segments, as multiple_shooting's. Default: None.
+func IntegrateUniversalDEFitMaxNfev(v int64) Option { return With("max_nfev", Int(v)) }
+
+// IntegrateUniversalDEFitMaxNfevNone sets max_nfev to None.
+func IntegrateUniversalDEFitMaxNfevNone() Option { return With("max_nfev", None()) }
+
+// Fit, with what the object holds: Learn the numbers of a universal differential equation, physical ones and a network's weights alike, from observations of its solution, what UniversalDE(...).fit(t, y, y0) makes. What is made least is the mean of ((h(y(t)) - y) / sigma)^2 over the observations that were made, weighed by 1 / sigma^2, h the program observe or the state itself; of a stochastic equation y(t) is the mean over n_paths paths. training='adjoint' takes epochs steps of an optimizer on the exact gradient the solver's adjoint gives, for networks of any size, several trajectories, and stochastic and delay equations. training='multiple_shooting' cuts the time into segments with starts of their own and makes them join. An ordinary differential equation is fitted by integrate.multiple_shooting over the numbers that are free, all trajectories together: with few numbers it converges in a few steps from guesses where one long integration would not. A stochastic or a delay equation is fitted by the optimizer, in epochs steps, on the loss of its segments with continuity_weight times their squared gaps: each path of a stochastic equation has starts of its own, and a delay equation is cut at the multiples of the common measure of its delays, where the delayed states are the neighbouring segments', so its delays must have one. tol ends an optimizer's fit where the loss stops falling. args_lower and args_upper bound numbers and args_fixed holds those that are known. Under an optimizer a bounded number is moved through a smooth map onto its interval, so it stays strictly inside. Returns args; y0, the state at t[0], fitted with fit_y0=True; loss, of the whole solution from the answered numbers; losses, before each step of an optimizer; and success. In a recording mojolearn.ops Session the fit of an ordinary equation that ended at a solution carries gradients in y, sigma and a y0 that is not fitted: one by 'multiple_shooting' that converged, and one by 'adjoint' that tol ended. Its options: IntegrateUniversalDEFitObserve, IntegrateUniversalDEFitFitY0, IntegrateUniversalDEFitNSegments, IntegrateUniversalDEFitContinuity, IntegrateUniversalDEFitContinuityWeight, IntegrateUniversalDEFitMaxNfev. It answers another IntegrateUniversalDE, the changed one: this one stays as it is.
+func (o IntegrateUniversalDE) Fit(tArg Array, yArg Array, y0Arg Array, sigmaArg Array, opts ...Option) (IntegrateUniversalDE, error) {
+	h, err := o.like(metIntegrateUniversalDEFit, map[string][]Array{"t": {tArg}, "y": {yArg}, "y0": {y0Arg}, "sigma": {sigmaArg}}, opts)
+	return IntegrateUniversalDE{h}, err
+}
+
+var metIntegrateUniversalDEPredict = &objectMethod{name: "predict", fn: fnIntegrateUniversalPredict, arrays: []heldArray{{"equation", rankAsGiven, false}, {"t", rankAsGiven, false}, {"y0", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"method", "rtol", "atol", "dt", "n_paths", "random_state", "device"}}
+
+// Predict, with what the object holds: The solution of a universal differential equation at given times, what UniversalDE(...).predict(t, y0) answers: by integrate.solve_ivp, of a stochastic equation by sde.sdeint, of a delay equation by dde.solve_dde, each trajectory and each path one thread of the device. Returns y, (n, m), a row a number of the state and a column a time; of several starts (B, n, m); of a stochastic equation its paths, (n_paths, n, m) or (B, n_paths, n, m). A trajectory that does not reach a time is NaN there. In a recording mojolearn.ops Session y carries gradients in y0 and args, by the solver's own adjoint. y0 and args given as tensors on a GPU are read there and the solution stays there (the starts of a stochastic equation with several paths come to the host, where they are repeated); the times and the equation are read on the host.
+func (o IntegrateUniversalDE) Predict(tArg Array, y0Arg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateUniversalDEPredict, map[string][]Array{"t": {tArg}, "y0": {y0Arg}}, opts)
+}
+
+var metIntegrateUniversalDEToProgram = &objectMethod{name: "to_program", fn: fnIntegrateUniversalProgram, arrays: []heldArray{{"equation", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"part", "path", "device"}, own: []ownValue{{"part", "part", false}, {"path", "path", false}}}
+
+// IntegrateUniversalDEToProgramPart sets part: 'all', 'physics', 'network' or 'diffusion'. One of 'all', 'physics', 'network', 'diffusion'. Default: 'all'.
+func IntegrateUniversalDEToProgramPart(v string) Option { return With("part", Str(v)) }
+
+// IntegrateUniversalDEToProgramPath sets path: The file to save the program to; None saves none. Default: None.
+func IntegrateUniversalDEToProgramPath(v string) Option { return With("path", Str(v)) }
+
+// IntegrateUniversalDEToProgramPathNone sets path to None.
+func IntegrateUniversalDEToProgramPathNone() Option { return With("path", None()) }
+
+// ToProgram, with what the object holds: A universal differential equation, or one of its terms, as a program of mojolearn.ops, what UniversalDE(...).to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver and optimizer takes it. part 'all' is dy/dt as f(t, y, numbers), 'physics' the stated term alone, 'diffusion' the noise, and 'network' the learned term as f(y, numbers); of a delay equation the delayed states stand behind y. With args the numbers are the program's own, else its last inputs. The learned term's formula is found by mojolearn.sindy: CustomLibrary(program=UserObjective(words)).transform(x) is its value at the states x, and SINDy().fit(x, x_dot=those values) writes it in candidate functions. With path the program is also saved, as Program.save saves one. Its options: IntegrateUniversalDEToProgramPart, IntegrateUniversalDEToProgramPath.
+func (o IntegrateUniversalDE) ToProgram(opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateUniversalDEToProgram, nil, opts)
+}
+
+// IntegrateEquationModel is an object of integrate.EquationModel: A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()). Array(name) is an array it holds (model).
+type IntegrateEquationModel struct{ heldFit }
+
+var metIntegrateEquationModelToProgram = &objectMethod{name: "to_program", fn: fnIntegrateSystemProgram, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"part", "path", "device"}, own: []ownValue{{"part", "part", false}, {"path", "path", false}}}
+
+// IntegrateEquationModelToProgramPart sets part: 'equations' or 'observed'. One of 'equations', 'observed'. Default: 'equations'.
+func IntegrateEquationModelToProgramPart(v string) Option { return With("part", Str(v)) }
+
+// IntegrateEquationModelToProgramPath sets path: The file to save the program to; None saves none. Default: None.
+func IntegrateEquationModelToProgramPath(v string) Option { return With("path", Str(v)) }
+
+// IntegrateEquationModelToProgramPathNone sets path to None.
+func IntegrateEquationModelToProgramPathNone() Option { return With("path", None()) }
+
+// ToProgram, with what the object holds: The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. Its options: IntegrateEquationModelToProgramPart, IntegrateEquationModelToProgramPath.
+func (o IntegrateEquationModel) ToProgram(opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationModelToProgram, nil, opts)
+}
+
+var metIntegrateEquationModelJacSparsity = &objectMethod{name: "jac_sparsity", fn: fnIntegrateSystemJacSparsity, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"device"}}
+
+// JacSparsity, with what the object holds: Which numbers of y each number of a compiled system's program may depend on, read from its equations, what EquationModel.jac_sparsity() answers: a csr SparseMatrix of ones, (n, n), what integrate.solve_ivp takes as jac_sparsity with method='BDF' or 'Radau', so that a system of many states costs an implicit step a few sweeps of the program and a sparse factorization, and no matrix of n by n numbers is made. Made on the host.
+func (o IntegrateEquationModel) JacSparsity(opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationModelJacSparsity, nil, opts)
+}
+
+var metIntegrateEquationModelNames = &objectMethod{name: "names", fn: fnIntegrateSystemNames, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"of", "device"}, own: []ownValue{{"of", "of", false}}}
+
+// IntegrateEquationModelNamesOf sets of: 'states', 'args' or 'observed'. One of 'states', 'args', 'observed'. Default: 'states'.
+func IntegrateEquationModelNamesOf(v string) Option { return With("of", Str(v)) }
+
+// Names, with what the object holds: The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers. Made on the host. Its options: IntegrateEquationModelNamesOf.
+func (o IntegrateEquationModel) Names(opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationModelNames, nil, opts)
+}
+
 // IntegrateOde is an object of integrate.ode: An initial value problem integrated from one time to the next, SciPy's ode(f, jac): set_integrator(name, ...) chooses 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853' and its options, set_initial_value(y, t) the start, set_f_params and set_jac_params the numbers of the two programs (one number, or an array of them), and integrate(t) goes on to t; y and t are the state reached, successful() and get_return_code() how the last call ended. In Python the set_ methods answer the object and integrate its y, as SciPy's. 'vode', 'zvode' and 'lsoda' go on from one integrate to the next with their step, order and history, until a new initial value or integrator; relax and step are SciPy's. Difference from SciPy: set_solout takes None only (a function of the caller's is never called). Array(name) is an array it holds (settings, y, t, f_params, jac_params, words, counts, origin).
 type IntegrateOde struct{ heldFit }
 
@@ -182813,6 +184495,151 @@ var metIntegrateOdeGetReturnCode = &objectMethod{name: "get_return_code", fn: fn
 // GetReturnCode, with what the object holds: The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale.
 func (o IntegrateOde) GetReturnCode(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateOdeGetReturnCode, nil, opts)
+}
+
+// IntegrateEquationSystem is an object of integrate.EquationSystem: A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile(). Array(name) is an array it holds (system).
+type IntegrateEquationSystem struct{ heldFit }
+
+// DType makes the object an Array: where a function takes one, it is its system.
+func (o IntegrateEquationSystem) DType() DType { return o.heldFit.Array("system").DType() }
+
+// Shape is that array's.
+func (o IntegrateEquationSystem) Shape() []int { return o.heldFit.Array("system").Shape() }
+
+func (o IntegrateEquationSystem) view() (arrayView, error) {
+	return o.heldFit.Array("system").view()
+}
+
+var metIntegrateEquationSystemState = &objectMethod{name: "state", fn: fnIntegrateSystemState, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"name", "initial", "unit", "device"}, own: []ownValue{{"name", "name", false}, {"initial", "initial", false}, {"unit", "unit", false}}, answers: objIntegrateEquationSystem, keeps: []string{"system"}}
+
+// IntegrateEquationSystemStateName sets name: The name the equations call it by: letters, digits and _, and dots between parts. Required.
+func IntegrateEquationSystemStateName(v string) Option { return With("name", Str(v)) }
+
+// IntegrateEquationSystemStateInitial sets initial: Its value at the start, in its unit: a number of the compiled system's y0. Default: 0.0.
+func IntegrateEquationSystemStateInitial(v float64) Option { return With("initial", Float(v)) }
+
+// IntegrateEquationSystemStateUnit sets unit: Its unit, 'kg m/s^2', 'J/(kg K)', 'mmol/L'; '1' for a number without a dimension. None: none is known, and nothing is checked of it. Default: None.
+func IntegrateEquationSystemStateUnit(v string) Option { return With("unit", Str(v)) }
+
+// IntegrateEquationSystemStateUnitNone sets unit to None.
+func IntegrateEquationSystemStateUnitNone() Option { return With("unit", None()) }
+
+// State, with what the object holds: A state added to a system, what EquationSystem.state(name) does: a quantity whose derivative in time, D(name), the equations may hold. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemStateName, IntegrateEquationSystemStateInitial, IntegrateEquationSystemStateUnit. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
+func (o IntegrateEquationSystem) State(opts ...Option) (IntegrateEquationSystem, error) {
+	h, err := o.like(metIntegrateEquationSystemState, nil, opts)
+	return IntegrateEquationSystem{h}, err
+}
+
+var metIntegrateEquationSystemParameter = &objectMethod{name: "parameter", fn: fnIntegrateSystemParameter, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"name", "value", "unit", "lower", "upper", "device"}, own: []ownValue{{"name", "name", false}, {"value", "value", false}, {"unit", "unit", false}, {"lower", "lower", false}, {"upper", "upper", false}}, answers: objIntegrateEquationSystem, keeps: []string{"system"}}
+
+// IntegrateEquationSystemParameterName sets name: The name the equations call it by: letters, digits and _, and dots between parts. Required.
+func IntegrateEquationSystemParameterName(v string) Option { return With("name", Str(v)) }
+
+// IntegrateEquationSystemParameterValue sets value: Its value, in its unit. Required.
+func IntegrateEquationSystemParameterValue(v float64) Option { return With("value", Float(v)) }
+
+// IntegrateEquationSystemParameterUnit sets unit: Its unit, 'kg m/s^2', 'J/(kg K)', 'mmol/L'; '1' for a number without a dimension. None: none is known, and nothing is checked of it. Default: None.
+func IntegrateEquationSystemParameterUnit(v string) Option { return With("unit", Str(v)) }
+
+// IntegrateEquationSystemParameterUnitNone sets unit to None.
+func IntegrateEquationSystemParameterUnitNone() Option { return With("unit", None()) }
+
+// IntegrateEquationSystemParameterLower sets lower: Its lower bound, in its unit, for a fit's bounds. One above 0 says too that the equations may be divided by it. Default: -inf.
+func IntegrateEquationSystemParameterLower(v float64) Option { return With("lower", Float(v)) }
+
+// IntegrateEquationSystemParameterUpper sets upper: Its upper bound, in its unit. Default: inf.
+func IntegrateEquationSystemParameterUpper(v float64) Option { return With("upper", Float(v)) }
+
+// Parameter, with what the object holds: A parameter added to a system, what EquationSystem.parameter(name, value) does: a number that the compiled program takes in args, so that a fit, a sensitivity or a design may move it. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemParameterName, IntegrateEquationSystemParameterValue, IntegrateEquationSystemParameterUnit, IntegrateEquationSystemParameterLower, IntegrateEquationSystemParameterUpper. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
+func (o IntegrateEquationSystem) Parameter(opts ...Option) (IntegrateEquationSystem, error) {
+	h, err := o.like(metIntegrateEquationSystemParameter, nil, opts)
+	return IntegrateEquationSystem{h}, err
+}
+
+var metIntegrateEquationSystemVariable = &objectMethod{name: "variable", fn: fnIntegrateSystemVariable, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"name", "port", "value", "unit", "device"}, own: []ownValue{{"name", "name", false}, {"port", "port", false}, {"value", "value", false}, {"unit", "unit", false}}, answers: objIntegrateEquationSystem, keeps: []string{"system"}}
+
+// IntegrateEquationSystemVariableName sets name: The name the equations call it by: letters, digits and _, and dots between parts. Required.
+func IntegrateEquationSystemVariableName(v string) Option { return With("name", Str(v)) }
+
+// IntegrateEquationSystemVariablePort sets port: 'none', or the kind of port it is: 'across', 'flow', 'input' or 'output'. One of 'none', 'across', 'flow', 'input', 'output'. Default: 'none'.
+func IntegrateEquationSystemVariablePort(v string) Option { return With("port", Str(v)) }
+
+// IntegrateEquationSystemVariableValue sets value: A first guess of it at the start, where it stays in the solver's state; of an input that nothing is connected to its value, in its unit. Default: 0.0.
+func IntegrateEquationSystemVariableValue(v float64) Option { return With("value", Float(v)) }
+
+// IntegrateEquationSystemVariableUnit sets unit: Its unit, 'kg m/s^2', 'J/(kg K)', 'mmol/L'; '1' for a number without a dimension. None: none is known, and nothing is checked of it. Default: None.
+func IntegrateEquationSystemVariableUnit(v string) Option { return With("unit", Str(v)) }
+
+// IntegrateEquationSystemVariableUnitNone sets unit to None.
+func IntegrateEquationSystemVariableUnitNone() Option { return With("unit", None()) }
+
+// Variable, with what the object holds: A variable added to a system, what EquationSystem.variable(name) does: a quantity that the equations determine at each moment. With port it is what a component shows to what system_connect connects it to: 'across' ports of one connection are equal (a voltage, a temperature), its 'flow' ports sum to 0, each counted into its component (a current, a heat flow), and an 'input' is the 'output' connected to it. An input that nothing is connected to is a number of args, and a flow that nothing is connected to is 0. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemVariableName, IntegrateEquationSystemVariablePort, IntegrateEquationSystemVariableValue, IntegrateEquationSystemVariableUnit. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
+func (o IntegrateEquationSystem) Variable(opts ...Option) (IntegrateEquationSystem, error) {
+	h, err := o.like(metIntegrateEquationSystemVariable, nil, opts)
+	return IntegrateEquationSystem{h}, err
+}
+
+var metIntegrateEquationSystemEquations = &objectMethod{name: "equations", fn: fnIntegrateSystemEquations, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"equations", "device"}, own: []ownValue{{"equations", "equations", false}}, answers: objIntegrateEquationSystem, keeps: []string{"system"}}
+
+// IntegrateEquationSystemEquationsEquations sets equations: The equations, a text each. Required.
+func IntegrateEquationSystemEquationsEquations(v ...string) Option {
+	return With("equations", Texts(v...))
+}
+
+// Equations, with what the object holds: Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemEquationsEquations. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
+func (o IntegrateEquationSystem) Equations(opts ...Option) (IntegrateEquationSystem, error) {
+	h, err := o.like(metIntegrateEquationSystemEquations, nil, opts)
+	return IntegrateEquationSystem{h}, err
+}
+
+var metIntegrateEquationSystemComponent = &objectMethod{name: "component", fn: fnIntegrateSystemComponent, arrays: []heldArray{{"system", rankAsGiven, false}, {"component", rankAsGiven, false}}, values: []string{"name", "device"}, own: []ownValue{{"name", "name", false}}, answers: objIntegrateEquationSystem, keeps: []string{"system"}}
+
+// IntegrateEquationSystemComponentName sets name: The component's name. Required.
+func IntegrateEquationSystemComponentName(v string) Option { return With("name", Str(v)) }
+
+// Component, with what the object holds: A system put into another as its component, what EquationSystem.component(name, component) does: each of its names gets the component's in front, name.x, and its equations come with it, so one system can be put in several times under several names. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemComponentName. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
+func (o IntegrateEquationSystem) Component(componentArg Array, opts ...Option) (IntegrateEquationSystem, error) {
+	h, err := o.like(metIntegrateEquationSystemComponent, map[string][]Array{"component": {componentArg}}, opts)
+	return IntegrateEquationSystem{h}, err
+}
+
+var metIntegrateEquationSystemConnect = &objectMethod{name: "connect", fn: fnIntegrateSystemConnect, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"first", "second", "device"}, own: []ownValue{{"first", "first", false}, {"second", "second", false}}, answers: objIntegrateEquationSystem, keeps: []string{"system"}}
+
+// IntegrateEquationSystemConnectFirst sets first: A port, or the name that begins several. Required.
+func IntegrateEquationSystemConnectFirst(v string) Option { return With("first", Str(v)) }
+
+// IntegrateEquationSystemConnectSecond sets second: The port it is connected to, or the name that begins as many. Required.
+func IntegrateEquationSystemConnectSecond(v string) Option { return With("second", Str(v)) }
+
+// Connect, with what the object holds: Two ports of a system connected, what EquationSystem.connect(first, second) does. Ports connected to one another, over several calls too, are one connection: its across ports are equal and its flows sum to 0; an input is the output it is connected to. A name that begins several ports, 'r.p' of 'r.p.v' and 'r.p.i', connects each of them with the port of the same last part under the other name. Inside a component a port of its own stands for what lies outside. Answers the system. Read and written on the host. Its options: IntegrateEquationSystemConnectFirst, IntegrateEquationSystemConnectSecond. It answers another IntegrateEquationSystem, the changed one: this one stays as it is.
+func (o IntegrateEquationSystem) Connect(opts ...Option) (IntegrateEquationSystem, error) {
+	h, err := o.like(metIntegrateEquationSystemConnect, nil, opts)
+	return IntegrateEquationSystem{h}, err
+}
+
+var metIntegrateEquationSystemStructure = &objectMethod{name: "structure", fn: fnIntegrateSystemStructure, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"device"}}
+
+// Structure, with what the object holds: What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, 2 where the equations have to be differentiated in time first (the index is at least 2), and -1 where they never determine every unknown; message then says in words which unknowns lack an equation or which equations are too many, and is empty otherwise. Read and written on the host; the graph functions run on the library's device.
+func (o IntegrateEquationSystem) Structure(opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationSystemStructure, nil, opts)
+}
+
+var metIntegrateEquationSystemDescribe = &objectMethod{name: "describe", fn: fnIntegrateSystemDescribe, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"device"}}
+
+// Describe, with what the object holds: A system in words, what EquationSystem.describe() answers: a line for each name with its value and unit, a line for each equation with the unknown it determines, the connections' too, then the counts, the structural index or what is missing, and a unit that does not fit. Made on the host.
+func (o IntegrateEquationSystem) Describe(opts ...Option) (Outputs, error) {
+	return o.ask(metIntegrateEquationSystemDescribe, nil, opts)
+}
+
+var metIntegrateEquationSystemCompile = &objectMethod{name: "compile", fn: fnIntegrateSystemCompile, arrays: []heldArray{{"system", rankAsGiven, false}}, values: []string{"simplify", "device"}, own: []ownValue{{"simplify", "simplify", false}}, answers: objIntegrateEquationModel, keeps: []string{"model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"}}
+
+// IntegrateEquationSystemCompileSimplify sets simplify: Whether variables are solved for and leave the state; False keeps each in y and solves for derivatives alone. Default: True.
+func IntegrateEquationSystemCompileSimplify(v bool) Option { return With("simplify", Bool(v)) }
+
+// Compile, with what the object holds: A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; one of an index above 1; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; the program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. Its options: IntegrateEquationSystemCompileSimplify. It answers another IntegrateEquationModel.
+func (o IntegrateEquationSystem) Compile(opts ...Option) (IntegrateEquationModel, error) {
+	h, err := o.like(metIntegrateEquationSystemCompile, nil, opts)
+	return IntegrateEquationModel{h}, err
 }
 
 // IntegrateComplexOde is an object of integrate.complex_ode: ode's object for a complex state by the real integrators, SciPy's complex_ode(f, jac): y is complex, and f's program takes and answers its 2 n real parts re, im, re, im, ... (SciPy hands its solvers the same). 'zvode' is ode's. Array(name) is an array it holds (settings, y, t, f_params, jac_params, words, counts, origin).
@@ -183861,6 +185688,83 @@ func (o InterpolateUnivariateSpline) Roots(opts ...Option) (Outputs, error) {
 	return o.ask(metInterpolateUnivariateSplineRoots, nil, opts)
 }
 
+// KineticsReactionNetwork is an object of kinetics.ReactionNetwork: A reaction network, by its two matrices, a row a reaction and a column a species: how many of each species a reaction takes, and how many it makes. rate_laws names each reaction's law, 'mass_action' where none is given. structure() answers what the matrices alone say, the conservation laws and the deficiency among it; to_program() the rate equations as a program for integrate.solve_ivp, or with form='langevin_noise' the noise of its Langevin equation for sde.sdeint; simulate(rates, y0, ts) the jump process itself. The network is read on the host; a simulation runs on the device. Example: net = ReactionNetwork([[2, 0]], [[0, 1]]), 2 A -> B; net.simulate([0.01], [100, 0], [0, 1], n_paths=1000). Array(name) is an array it holds (reactants, products, law_species).
+type KineticsReactionNetwork struct{ heldFit }
+
+var metKineticsReactionNetworkStructure = &objectMethod{name: "structure", fn: fnKineticsNetworkStructure, arrays: []heldArray{{"reactants", rankAsGiven, false}, {"products", rankAsGiven, false}, {"law_species", rankAsGiven, false}}, values: []string{"rate_laws", "device"}}
+
+// Structure, with what the object holds: What a reaction network's two matrices alone say of it, in whole numbers, so nothing is rounded. A network has a row a reaction and a column a species: reactants holds how many of each species a reaction takes, products how many it makes. Returns stoichiometry, products less reactants with a row a species; conservation_laws, a row a law l with l N = 0, so that the sum of l times the counts never changes, reduced so that each law's first species stands in no other; rank, that of the stoichiometry; n_complexes, the distinct sides of the reactions; n_linkage_classes, the parts of the graph whose edges are the reactions; deficiency, n_complexes - n_linkage_classes - rank (Feinberg's: a network of deficiency 0 whose reactions all lie on cycles has one steady state with every amount above 0 for each value of its laws, whatever the constants of mass action); reverse, for each reaction the one that turns it round, or -1; and jac_sparsity, 1 where the derivative of the rate equations may be other than 0, for integrate.solve_ivp's jac_sparsity (as sparse.csr_array(jac_sparsity) for its sparse steps).
+func (o KineticsReactionNetwork) Structure(opts ...Option) (Outputs, error) {
+	return o.ask(metKineticsReactionNetworkStructure, nil, opts)
+}
+
+var metKineticsReactionNetworkToProgram = &objectMethod{name: "to_program", fn: fnKineticsNetworkProgram, arrays: []heldArray{{"reactants", rankAsGiven, false}, {"products", rankAsGiven, false}, {"law_species", rankAsGiven, false}}, values: []string{"rate_laws", "form", "path", "device"}, own: []ownValue{{"form", "form", false}, {"path", "path", false}}}
+
+// KineticsReactionNetworkToProgramForm sets form: What the program answers: 'rate_equations', 'propensities' or 'langevin_noise'. One of 'propensities', 'rate_equations', 'langevin_noise'. Default: 'rate_equations'.
+func KineticsReactionNetworkToProgramForm(v string) Option { return With("form", Str(v)) }
+
+// KineticsReactionNetworkToProgramPath sets path: The file to save the program to; None saves none. Default: None.
+func KineticsReactionNetworkToProgramPath(v string) Option { return With("path", Str(v)) }
+
+// KineticsReactionNetworkToProgramPathNone sets path to None.
+func KineticsReactionNetworkToProgramPathNone() Option { return With("path", None()) }
+
+// ToProgram, with what the object holds: A reaction network as a program of mojolearn.ops over (t, y, rates), y the amounts of the species: the three arrays it answers, as a tuple, are the program of a mojolearn.optimize.UserObjective, and every solver takes it. form='rate_equations' is the right side of the deterministic equations, dy/dt = N v(y): integrate.solve_ivp(UserObjective(program), t_span, y0, args=rates), whose gradients in y0 and the rates are the solver's own, and whose sparse steps for stiff kinetics take network_structure's jac_sparsity. form='propensities' is v itself, a number a reaction. form='langevin_noise' is N times the root of v, a row a species: with the rate equations as f it is the g of the chemical Langevin equation, sde.sdeint(f, g, y0, ts, args=rates, noise_type='general'), which the jump process nears where every count is large. rates is a number a reaction, or, where some law is not mass action, three: the constant or the largest rate V, K and the power n, a reaction after another. Mass action is k times the product of the amounts taken, a factor a copy: for 2 A -> B, k y_A^2, which the jump process has as k x (x - 1), so the constants are the same in both where an amount is a count. K is above 0 wherever the amount its law reads may be 0. The slope of 'hill' in an amount that is 0 is given as 0, as it is for n above 1; for n = 1 take 'michaelis_menten', the same law. With path the program is also saved, as Program.save saves one. Its options: KineticsReactionNetworkToProgramForm, KineticsReactionNetworkToProgramPath.
+func (o KineticsReactionNetwork) ToProgram(opts ...Option) (Outputs, error) {
+	return o.ask(metKineticsReactionNetworkToProgram, nil, opts)
+}
+
+var metKineticsReactionNetworkSimulate = &objectMethod{name: "simulate", fn: fnKineticsSimulateNetwork, arrays: []heldArray{{"reactants", rankAsGiven, false}, {"products", rankAsGiven, false}, {"rates", rankAsGiven, false}, {"y0", rankAsGiven, false}, {"ts", rankAsGiven, false}, {"law_species", rankAsGiven, false}}, values: []string{"rate_laws", "method", "propensities", "n_paths", "tau", "epsilon", "max_steps", "return_score", "random_state", "full_output", "device"}, own: []ownValue{{"method", "method", false}, {"propensities", "propensities", false}, {"n_paths", "n_paths", false}, {"tau", "tau", false}, {"epsilon", "epsilon", false}, {"max_steps", "max_steps", false}, {"return_score", "return_score", false}, {"random_state", "random_state", false}, {"full_output", "full_output", false}}}
+
+// KineticsReactionNetworkSimulateMethod sets method: 'direct', 'next_reaction' (both exact) or 'tau_leaping'. One of 'direct', 'next_reaction', 'tau_leaping'. Default: 'direct'.
+func KineticsReactionNetworkSimulateMethod(v string) Option { return With("method", Str(v)) }
+
+// KineticsReactionNetworkSimulatePropensities sets propensities: The rates of the reactions by a law of your own: a UserObjective whose program takes t (one value), y (the counts) and rates' numbers and answers a number from 0 on for each reaction. It may not read t: between two reactions a propensity is held. Default: None.
+func KineticsReactionNetworkSimulatePropensities(v Estimator) Option {
+	return With("propensities", Nested(v))
+}
+
+// KineticsReactionNetworkSimulatePropensitiesNone sets propensities to None.
+func KineticsReactionNetworkSimulatePropensitiesNone() Option {
+	return With("propensities", None())
+}
+
+// KineticsReactionNetworkSimulateNPaths sets n_paths: The paths to simulate from one y0. None is one path, whose answer has no axis for it, or a path a row of y0. Default: None.
+func KineticsReactionNetworkSimulateNPaths(v int64) Option { return With("n_paths", Int(v)) }
+
+// KineticsReactionNetworkSimulateNPathsNone sets n_paths to None.
+func KineticsReactionNetworkSimulateNPathsNone() Option { return With("n_paths", None()) }
+
+// KineticsReactionNetworkSimulateTau sets tau: For 'tau_leaping': the length of every leap, cut where a time of ts comes first. None chooses each one from epsilon. Default: None.
+func KineticsReactionNetworkSimulateTau(v float64) Option { return With("tau", Float(v)) }
+
+// KineticsReactionNetworkSimulateTauNone sets tau to None.
+func KineticsReactionNetworkSimulateTauNone() Option { return With("tau", None()) }
+
+// KineticsReactionNetworkSimulateEpsilon sets epsilon: For 'tau_leaping' without tau: the share of itself by which a propensity may change over a leap, between 0 and 1. With a program of propensities each is taken to be of the order its reactants say, at least 1: give a smaller epsilon for a steeper one. Default: 0.03.
+func KineticsReactionNetworkSimulateEpsilon(v float64) Option { return With("epsilon", Float(v)) }
+
+// KineticsReactionNetworkSimulateMaxSteps sets max_steps: The most reactions, or leaps, that a path may take: one that needs more is NaN at the times it did not come to, and a warning counts such paths. Default: 10000000.
+func KineticsReactionNetworkSimulateMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
+
+// KineticsReactionNetworkSimulateReturnScore sets return_score: Also return log_ratio and scores, for the gradient of an expectation in the rates. For the exact methods. Default: False.
+func KineticsReactionNetworkSimulateReturnScore(v bool) Option {
+	return With("return_score", Bool(v))
+}
+
+// KineticsReactionNetworkSimulateRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the paths' random numbers. None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func KineticsReactionNetworkSimulateRandomState(v Value) Option { return With("random_state", v) }
+
+// KineticsReactionNetworkSimulateFullOutput sets full_output: Also return the reactions, or leaps, each path took. Default: False.
+func KineticsReactionNetworkSimulateFullOutput(v bool) Option {
+	return With("full_output", Bool(v))
+}
+
+// Simulate, with what the object holds: Simulate a reaction network as what it is where counts are small: a jump process, in which reaction r fires at the rate a_r(x) and changes the counts x by whole numbers. Returns ys, the counts at the times ts, (len(ts), species), or (len(ts), n_paths, species) for many paths at once, each with random numbers of its own. The counts are whole numbers throughout, so what network_structure's conservation_laws say is conserved is conserved exactly. Mass action is rates[r] times x (x - 1) .. for each copy a reaction takes, 2 A -> B at k x (x - 1); rate_laws names two other laws, and propensities gives any other as a program of (t, y, rates) that answers a number a reaction. A reaction whose reactants are not there does not fire. method='direct' is Gillespie's: one waiting time and one choice a reaction, the choice by 24 bits, so that a reaction whose share of the whole rate is under about 1e-6 is not chosen at its own rate. 'next_reaction' gives every reaction a clock of its own (Gibson and Bruck; Anderson's form), whose rate is right however small its share. Both are exact but for that, and draw other paths of the same law. 'tau_leaping' takes many reactions at once, Poisson numbers over a leap (Cao, Gillespie and Petzold 2006): its length is chosen so that no propensity changes by more than about epsilon of itself, or is tau where that is given; reactions within ten firings of using up what they take fire one at a time; a leap that would make a count negative is rejected whole and half of it tried with new numbers; and where a chosen leap would be shorter than ten waiting times, a hundred single reactions are taken instead. THE GRADIENT. A path of counts has no derivative in the rates, and asking for one is refused. The gradient of an expectation is estimated by the score function, the derivative of the path's log likelihood: with return_score=True the call also answers scores, (.., number of rates), up to each time, and log_ratio, which is 0 and carries the scores as its gradient in rates in a recording mojolearn.ops Session. So for a loss mean(f(ys) exp(log_ratio)), with ys detached, the backward gives the mean of f(ys) times the score, an unbiased estimate of the gradient of E[f(ys)] in every rate above 0 with the draws held (in a rate that is 0 it does not see the reactions that a larger one would make). Its variance is large by nature and grows with the number of reactions: take many paths, and a constant near the mean off f, which lowers it. The same call gives the same bits on every device. ts is read on the host, and so are the matrices. Its options: KineticsReactionNetworkSimulateMethod, KineticsReactionNetworkSimulatePropensities, KineticsReactionNetworkSimulateNPaths, KineticsReactionNetworkSimulateTau, KineticsReactionNetworkSimulateEpsilon, KineticsReactionNetworkSimulateMaxSteps, KineticsReactionNetworkSimulateReturnScore, KineticsReactionNetworkSimulateRandomState, KineticsReactionNetworkSimulateFullOutput.
+func (o KineticsReactionNetwork) Simulate(ratesArg Array, y0Arg Array, tsArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metKineticsReactionNetworkSimulate, map[string][]Array{"rates": {ratesArg}, "y0": {y0Arg}, "ts": {tsArg}}, opts)
+}
+
 // ManifoldoptProduct is an object of manifoldopt.Product: The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7. Array(name) is an array it holds (manifold).
 type ManifoldoptProduct struct{ heldFit }
 
@@ -184198,7 +186102,7 @@ type NeuralopsPINN struct{ heldFit }
 
 var metNeuralopsPINNFit = &objectMethod{name: "fit", fn: fnNeuralopsNetworkFit, arrays: []heldArray{{"weights", rankAsGiven, false}, {"layer_sizes", rankAsGiven, false}, {"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"sample_weight", rankAsGiven, false}, {"y_derivative", rankAsGiven, false}, {"derivatives", rankAsGiven, false}, {"lower", rankAsGiven, false}, {"upper", rankAsGiven, false}, {"collocation", rankAsGiven, false}}, values: []string{"residual", "activation", "n_collocation", "sampler", "refine_every", "refine_count", "refine_candidates", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"}, answers: objNeuralopsPINN, keeps: []string{"weights", "losses", "collocation", "coefficients_"}}
 
-// Fit, with what the object holds: Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. It answers another NeuralopsPINN, the changed one: this one stays as it is.
+// Fit, with what the object holds: Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. In a recording Session the weights it answers carry gradients in weights, x, y, sample_weight and functions, through every step (network_fit_backward). It answers another NeuralopsPINN, the changed one: this one stays as it is.
 func (o NeuralopsPINN) Fit(xArg Array, yArg Array, sampleWeightArg Array, yDerivativeArg Array, opts ...Option) (NeuralopsPINN, error) {
 	h, err := o.like(metNeuralopsPINNFit, map[string][]Array{"x": {xArg}, "y": {yArg}, "sample_weight": {sampleWeightArg}, "y_derivative": {yDerivativeArg}}, opts)
 	return NeuralopsPINN{h}, err
@@ -184226,7 +186130,7 @@ type NeuralopsDeepONet struct{ heldFit }
 
 var metNeuralopsDeepONetFit = &objectMethod{name: "fit", fn: fnNeuralopsNetworkFit, arrays: []heldArray{{"weights", rankAsGiven, false}, {"layer_sizes_branch", rankAsGiven, false}, {"layer_sizes_trunk", rankAsGiven, false}, {"functions", rankAsGiven, false}, {"x", rankAsGiven, false}, {"y", rankAsGiven, false}, {"sample_weight", rankAsGiven, false}, {"y_derivative", rankAsGiven, false}, {"derivatives", rankAsGiven, false}, {"lower", rankAsGiven, false}, {"upper", rankAsGiven, false}, {"collocation", rankAsGiven, false}}, values: []string{"residual", "activation", "n_collocation", "sampler", "refine_every", "refine_count", "refine_candidates", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"}, answers: objNeuralopsDeepONet, keeps: []string{"weights", "losses", "collocation", "coefficients_"}}
 
-// Fit, with what the object holds: Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. It answers another NeuralopsDeepONet, the changed one: this one stays as it is.
+// Fit, with what the object holds: Fit a network to an equation and to values given at points, from the weights given, by Adam. With layer_sizes the network is a function u(x) of the coordinates (a physics-informed neural network); with layer_sizes_branch and layer_sizes_trunk it is an operator, G(a)(x) = branch(a) trunk(x)' + b, of functions a given at sensors (a DeepONet). The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (c - y)^2): r is what residual's program answers at the collocation points, c what the network answers at x, its value or, where y_derivative names one, one of derivatives. So the boundary and initial conditions are rows of x and y, each with its weight, and a wave's first velocity or a flux is a row too. The collocation points are given, or drawn between lower and upper, and refine_every adds points where the equation holds worst. The derivatives are exact, of the network's own program. An operator with residual is physics-informed: x and y may then be the conditions alone, or be left out. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINN(...).fit(x, y) and DeepONet(...).fit(functions, x, y) are this call. In a recording Session the weights it answers carry gradients in weights, x, y, sample_weight and functions, through every step (network_fit_backward). It answers another NeuralopsDeepONet, the changed one: this one stays as it is.
 func (o NeuralopsDeepONet) Fit(functionsArg Array, xArg Array, yArg Array, sampleWeightArg Array, yDerivativeArg Array, opts ...Option) (NeuralopsDeepONet, error) {
 	h, err := o.like(metNeuralopsDeepONetFit, map[string][]Array{"functions": {functionsArg}, "x": {xArg}, "y": {yArg}, "sample_weight": {sampleWeightArg}, "y_derivative": {yDerivativeArg}}, opts)
 	return NeuralopsDeepONet{h}, err
@@ -184254,7 +186158,7 @@ type NeuralopsPINO struct{ heldFit }
 
 var metNeuralopsPINOFit = &objectMethod{name: "fit", fn: fnNeuralopsPinoFit, arrays: []heldArray{{"weights", rankAsGiven, false}, {"x", rankAsGiven, false}, {"n_modes", rankAsGiven, false}, {"y", rankAsGiven, false}, {"sample_weight", rankAsGiven, false}}, values: []string{"in_channels", "out_channels", "hidden_channels", "residual", "n_layers", "lifting_channel_ratio", "projection_channel_ratio", "use_channel_mlp", "channel_mlp_expansion", "channel_mlp_skip", "fno_skip", "residual_weight", "condition_weight", "epochs", "batch_size", "learning_rate", "random_state", "device"}, answers: objNeuralopsPINO, keeps: []string{"weights", "losses", "coefficients_"}}
 
-// Fit, with what the object holds: Fit a Fourier neural operator to an equation, from the weights given, by Adam (a physics-informed neural operator, Li et al. 2021). The operator is nn.FNO's, of functions x on a regular grid. The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (u - y)^2): u is what the operator answers for x, r what residual's program answers of x and u. y holds solutions where they are known, and may be left out: the equation alone is enough to learn from; a sample_weight of 0 marks a function whose solution is not known. An operator fitted to solutions alone is nn.FNO, configured and fitted as any Sequential. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINO(...).fit(x, y) is this call. It answers another NeuralopsPINO, the changed one: this one stays as it is.
+// Fit, with what the object holds: Fit a Fourier neural operator to an equation, from the weights given, by Adam (a physics-informed neural operator, Li et al. 2021). The operator is nn.FNO's, of functions x on a regular grid. The loss is residual_weight mean(r^2) + condition_weight mean(sample_weight (u - y)^2): u is what the operator answers for x, r what residual's program answers of x and u. y holds solutions where they are known, and may be left out: the equation alone is enough to learn from; a sample_weight of 0 marks a function whose solution is not known. An operator fitted to solutions alone is nn.FNO, configured and fitted as any Sequential. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. PINO(...).fit(x, y) is this call. In a recording Session the weights it answers carry gradients in weights, x, y and sample_weight, through every step (pino_fit_backward). It answers another NeuralopsPINO, the changed one: this one stays as it is.
 func (o NeuralopsPINO) Fit(xArg Array, yArg Array, sampleWeightArg Array, opts ...Option) (NeuralopsPINO, error) {
 	h, err := o.like(metNeuralopsPINOFit, map[string][]Array{"x": {xArg}, "y": {yArg}, "sample_weight": {sampleWeightArg}}, opts)
 	return NeuralopsPINO{h}, err
@@ -186765,7 +188669,7 @@ func (o SindySparseOptimizer) Fit(thetaArg Array, yArg Array, initialGuessArg Ar
 	return o.ask(metSindySparseOptimizerFit, map[string][]Array{"theta": {thetaArg}, "y": {yArg}, "initial_guess": {initialGuessArg}}, opts)
 }
 
-// SindySINDy is an object of sindy.SINDy: Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations(). Array(name) is an array it holds (optimizer, feature_library, differentiation_method, coef).
+// SindySINDy is an object of sindy.SINDy: Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, refine(x, t) fits the coefficients it kept to the trajectory itself, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations(). Array(name) is an array it holds (optimizer, feature_library, differentiation_method, coef).
 type SindySINDy struct{ heldFit }
 
 var metSindySINDyFit = &objectMethod{name: "fit", fn: fnSindyFitModel, arrays: []heldArray{{"x", rankAsGiven, false}, {"t", rankAsGiven, false}, {"x_dot", rankAsGiven, false}, {"u", rankAsGiven, false}, {"optimizer", rankAsGiven, false}, {"feature_library", rankAsGiven, false}, {"differentiation_method", rankAsGiven, false}, {"lengths", rankAsGiven, false}, {"initial_guess", rankAsGiven, false}}, values: []string{"feature_names", "t_default", "discrete_time", "device"}, own: []ownValue{{"feature_names", "feature_names", true}}, answers: objSindySINDy, keeps: []string{"coef"}, replaces: []string{"feature_names"}}
@@ -186779,6 +188683,49 @@ func SindySINDyFitFeatureNamesNone() Option { return With("feature_names", None(
 // Fit, with what the object holds: Find sparse equations of motion x' = f(x, u) in measured states, what SINDy(...).fit(x, t) makes: the derivative of the samples in time (or x_dot), the library's features of the states, and a sparse regression of the one on the other. With discrete_time=True the equations are x[k + 1] = f(x[k], u[k]). Returns coef, a row an equation and a column a feature, and with an ensemble coef_list, and n_iter. In a recorded session coef carries gradients in x, x_dot and u, through the features and through the derivative, the choice of features held as it is. Raises ValueError for times that do not rise, a trajectory too short for the derivative, and samples that are not finite. Its options: SindySINDyFitFeatureNames. It answers another SindySINDy, the changed one: this one stays as it is.
 func (o SindySINDy) Fit(xArg Array, tArg Array, xDotArg Array, uArg Array, lengthsArg Array, initialGuessArg Array, opts ...Option) (SindySINDy, error) {
 	h, err := o.like(metSindySINDyFit, map[string][]Array{"x": {xArg}, "t": {tArg}, "x_dot": {xDotArg}, "u": {uArg}, "lengths": {lengthsArg}, "initial_guess": {initialGuessArg}}, opts)
+	return SindySINDy{h}, err
+}
+
+var metSindySINDyRefine = &objectMethod{name: "refine", fn: fnSindyRefineModel, arrays: []heldArray{{"x", rankAsGiven, false}, {"t", rankAsGiven, false}, {"u", rankAsGiven, false}, {"coef", rankAsGiven, false}, {"feature_library", rankAsGiven, false}}, values: []string{"n_segments", "continuity", "continuity_weight", "fit_x0", "method", "rtol", "atol", "max_nfev", "device"}, own: []ownValue{{"n_segments", "n_segments", false}, {"continuity", "continuity", false}, {"continuity_weight", "continuity_weight", false}, {"fit_x0", "fit_x0", false}, {"method", "method", false}, {"rtol", "rtol", false}, {"atol", "atol", false}, {"max_nfev", "max_nfev", false}}, answers: objSindySINDy, keeps: []string{"coef"}}
+
+// SindySINDyRefineNSegments sets n_segments: The stretches the time is cut into, as integrate.multiple_shooting's. Default: None.
+func SindySINDyRefineNSegments(v int64) Option { return With("n_segments", Int(v)) }
+
+// SindySINDyRefineNSegmentsNone sets n_segments to None.
+func SindySINDyRefineNSegmentsNone() Option { return With("n_segments", None()) }
+
+// SindySINDyRefineContinuity sets continuity: How they join, as integrate.multiple_shooting's. One of 'penalty', 'constraint'. Default: 'penalty'.
+func SindySINDyRefineContinuity(v string) Option { return With("continuity", Str(v)) }
+
+// SindySINDyRefineContinuityWeight sets continuity_weight: What a squared gap between two of them counts beside a squared residual. Default: 100.0.
+func SindySINDyRefineContinuityWeight(v float64) Option {
+	return With("continuity_weight", Float(v))
+}
+
+// SindySINDyRefineFitX0 sets fit_x0: Whether the first state is fitted too, or is the first sample. Default: True.
+func SindySINDyRefineFitX0(v bool) Option { return With("fit_x0", Bool(v)) }
+
+// SindySINDyRefineMethod sets method: integrate.solve_ivp's method: 'RK45' (None), 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'. Default: None.
+func SindySINDyRefineMethod(v string) Option { return With("method", Str(v)) }
+
+// SindySINDyRefineMethodNone sets method to None.
+func SindySINDyRefineMethodNone() Option { return With("method", None()) }
+
+// SindySINDyRefineRtol sets rtol: Its relative tolerance, at least 1.2e-5. Default: 0.0001.
+func SindySINDyRefineRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// SindySINDyRefineAtol sets atol: Its absolute tolerance. Default: 1e-06.
+func SindySINDyRefineAtol(v float64) Option { return With("atol", Float(v)) }
+
+// SindySINDyRefineMaxNfev sets max_nfev: The most integrations; None is integrate.multiple_shooting's own. Default: None.
+func SindySINDyRefineMaxNfev(v int64) Option { return With("max_nfev", Int(v)) }
+
+// SindySINDyRefineMaxNfevNone sets max_nfev to None.
+func SindySINDyRefineMaxNfevNone() Option { return With("max_nfev", None()) }
+
+// Refine, with what the object holds: Refine the coefficients an identification kept by the trajectory itself, what SINDy(...).refine(x, t) makes: the model is integrated and its solution fitted to the measured states by integrate.multiple_shooting, from the coefficients there are, those that are 0 left out of the equations as they were. An identification compares derivatives, which differences of the samples make inexact; this compares states. x is one trajectory, NaN where a state was not measured, its first sample measured. Returns coef; x0, the fitted first state; and success. In a recorded session coef carries gradients in x, by the implicit function theorem at the solution. The samples, the times and the coefficients are read on the host, and the fit runs where the library computes. Its options: SindySINDyRefineNSegments, SindySINDyRefineContinuity, SindySINDyRefineContinuityWeight, SindySINDyRefineFitX0, SindySINDyRefineMethod, SindySINDyRefineRtol, SindySINDyRefineAtol, SindySINDyRefineMaxNfev. It answers another SindySINDy, the changed one: this one stays as it is.
+func (o SindySINDy) Refine(xArg Array, tArg Array, uArg Array, opts ...Option) (SindySINDy, error) {
+	h, err := o.like(metSindySINDyRefine, map[string][]Array{"x": {xArg}, "t": {tArg}, "u": {uArg}}, opts)
 	return SindySINDy{h}, err
 }
 

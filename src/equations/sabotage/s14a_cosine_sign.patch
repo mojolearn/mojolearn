@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -351,3 +351,3 @@
+             var sine = self.made(_OPS_SIN, n.a, -1)
+-            slope = self.minus(sine)
++            slope = sine  # SABOTAGE (s14a-cosine-sign)
+         elif op == _OPS_TANH or op == _OPS_SIGMOID:

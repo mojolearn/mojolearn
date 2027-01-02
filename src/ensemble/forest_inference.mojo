@@ -284,6 +284,16 @@ def forest_count_equal_kernel(
         _ = Atomic.fetch_add(hits, sums[unsafe_offset=0])
 
 
+@always_inline
+def enqueue_count_equal(ctx: DeviceContext, mut codes: DeviceBuffer[DType.int32], mut truth: DeviceBuffer[DType.int32],
+    rows: Int, hits: MutPointer[Int32, MutAnyOrigin]) raises:
+    """`forest_count_equal`'s launch over codes already there, adding to the zeroed word `hits`. No wait."""
+    ctx.enqueue_function[forest_count_equal_kernel](
+        codes.unsafe_ptr(), truth.unsafe_ptr(), Int32(rows), hits,
+        grid_dim=(rows + 255) // 256, block_dim=256,
+    )
+
+
 def forest_count_equal(ctx: DeviceContext, mut codes: DeviceBuffer[DType.int32], truth_addr: Int,
     rows: Int) raises -> Int:
     """The rows of the device codes `codes` equal to the `rows` host int32
@@ -301,10 +311,7 @@ def forest_count_equal(ctx: DeviceContext, mut codes: DeviceBuffer[DType.int32],
     try:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=truth_addr))
         ctx.enqueue_memset(dh, Int32(0))
-        ctx.enqueue_function[forest_count_equal_kernel](
-            codes.unsafe_ptr(), dy.unsafe_ptr(), Int32(rows), dh.unsafe_ptr(),
-            grid_dim=(rows + 255) // 256, block_dim=256,
-        )
+        enqueue_count_equal(ctx, codes, dy, rows, dh.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         ctx.enqueue_copy(dst_ptr=hh.unsafe_ptr(), src_buf=dh)
         ctx.synchronize()
     except e:

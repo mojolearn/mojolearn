@@ -1,0 +1,12 @@
+diff --git a/coupling/transfer_cells.mojo b/coupling/transfer_cells.mojo
+--- a/coupling/transfer_cells.mojo
++++ b/coupling/transfer_cells.mojo
+@@ -660,7 +660,7 @@
+                     var e = (t * nv + b) * d + k
+                     i.store(q.a4 + e, Int32(_at(i, vertices + b) * d + k))
+                     i.store(q.a5 + e, Int32(0))
+-                    u.store(q.a6 + e, dsub(dmul(turn[b], away), dmul(w[b], slope)))
++                    u.store(q.a6 + e, dadd(dmul(turn[b], away), dmul(w[b], slope)))  # SABOTAGE s16-vertex-slope-sign
+         elif STEP == TR_DENSE:
+             var first = _at(i, q.a1 + t)
+             u.store(q.a3 + t, u.load(q.a2 + first) if _at(i, q.a1 + t + 1) > first else D64_ZERO)

@@ -3495,6 +3495,8 @@ Full industrial CFD with arbitrary geometries, turbulence models, wall treatment
 
 ## 5. Multiphysics simulation
 
+(S16: WRITTEN 2027-01-01, not generated, not compiled, not run: `src/coupling`, unit `coupling`, docs/families/coupling.md; recipes `coupled_thermoelastic_bar`, `split_reaction_diffusion` and `split_advection_diffusion`.)
+
 This is largely an opportunity to extend composition.
 
 You already have several physical systems capable of exchanging numerical fields.
@@ -3623,7 +3625,7 @@ After looking more carefully, I'd classify them as follows.
 | Symplectic integration | Medium | Do |
 | Reaction networks | Medium–high | Do |
 | Physics-informed neural operators | Medium | Do |
-| Higher-index DAE reduction | High | Do incrementally |
+| Higher-index DAE reduction | High | S14, audited and completed by S14a (a projection at every step: `reset_steps`): WRITTEN 2027-01-01, not generated, not compiled, not run (`src/equations/orders.mojo`, `reduction.mojo`, `src/optimize/hybrid_body.mojo` AT EVERY STEP, docs/families/equations.md) |
 | Bifurcation and continuation | Medium–high | Do |
 | Variational data assimilation | Medium–high | Do |
 | Operator inference and POD | Medium | Do |
@@ -3663,6 +3665,7 @@ These can share fixtures and generators while retaining independent expected ans
 
 # State of the lanes (not Andrew's words)
 
+- S12, written on lane/S12, audited and repaired on lane/S12a, not generated, not compiled, not run: `mojolearn.fem`'s weak forms given as programs (`assemble_residual`, `assemble_jacobian`, `residual_jvp`, `residual_vjp`, `solve`, `solve_vjp`), degree 3, mixed and discontinuous spaces, curves, surfaces and curved cells, `estimate_error`, `mark_cells`, `refine(marked=)`, `evaluate`, `evaluate_vjp`, `read_mesh`, `write_mesh` (docs/families/fem.md). Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S12a/needs.txt`; the second derivatives of a form (the values of `assemble_jacobian`, `residual_jvp` in everything but v, the estimate of `estimate_error`), which wait for one sweep of the program evaluator, a tangent of the reverse sweep for a program of several answers (`~/mojolearn-evidence/S12a/tasks.txt`).
 - S13, written on lane/S13, audited and repaired on lane/S13a, not compiled, not run: `integrate.EquationSystem` and `EquationModel` with the functions `integrate.equation_system` and `system_*` (`src/equations/`, unit equations; docs/families/equations.md). Lane S14's index reduction takes its graph from `equations/structure.mojo` (`Structure.held`, `system_structure`'s `occurrence`) and its refusal's place in `_compile`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S13a/needs.txt`. The gaps of the optimizer's passes no longer stand in its way: the program has no constant matrix and its numbers are folded before it is written (`~/mojolearn-evidence/S13a/tasks.txt`).
 - S3, written on lane/S3, not compiled, not run: `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion`, `gaspari_cohn`, the two `_vjp` functions and `EnsembleKalmanFilter` (`src/assimilation/`, unit assimilation), and `transition_functions` / `observation_functions` of `ExtendedKalmanFilter` and `UnscentedKalmanFilter`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S3/needs.txt`.
 - S19, written on lane/S19, audited and repaired on lane/S19a, not compiled, not run: `statespace.three_d_var`, `four_d_var`, `four_d_var_vjp` and `four_d_var_cost` (`src/assimilation/variational_*.mojo`, unit assimilation). Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S19a/needs.txt`.

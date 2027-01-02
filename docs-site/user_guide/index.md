@@ -41,6 +41,7 @@ astro
 differential_equations
 numerical_differentiation
 pde
+coupling
 random_streams
 fft
 tridiagonal_eigen

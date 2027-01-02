@@ -1,0 +1,12 @@
+diff --git a/coupling/solve.mojo b/coupling/solve.mojo
+--- a/coupling/solve.mojo
++++ b/coupling/solve.mojo
+@@ -86,7 +86,7 @@
+     _each(col, ask.y0, ask.members, ask.n, path.y(0))
+     if ask.reads < 1:
+         return
+-    if ask.read0.address != 0:
++    if False:  # SABOTAGE s16-read0-unread
+         _each(col, ask.read0, ask.members, ask.reads, path.read(0))
+         return
+     for k in range(2):  # small-loop(the two participants, each the other's source)
