@@ -37,16 +37,16 @@ differentiated equations, a symbol's for the Jacobians. Three methods, one choic
 |---|---|---|
 | `dummy_derivatives` | as many quantities as there are degrees of freedom, chosen by QR with pivoting at the start | kept, with its derivatives: no drift |
 | `stabilization` | every declared state | its last derivative with Baumgarte's terms: an error dies out |
-| `projection` | every declared state | its last derivative; the program `projection` takes y back, as a solver's `reset` at `event_times` |
+| `projection` | every declared state | its last derivative; the program `projection` takes y back at the end of every step, as a solver's `reset` with `reset_steps` |
 
 A choice of states holds as long as the chosen columns stay independent. The program `selection` is an event that crosses 0 before they do not; the rule is to
-end the integration there, compile again with `initial_names` and `initial`, and go on. `fixed` names the quantities that hold at the start; a matching of the
+end the integration there, compile again with `initial_names` and `initial`, and go on. A motion that leaves every choice is one solve by `projection`, which
+chooses none (`reduction.mojo` WHERE THE CHOICE STOPS BEING GOOD says why a choice does not change inside one). `fixed` names the quantities that hold at the start; a matching of the
 rest says first whether the equations and all their derivatives determine it, and `optimize.root` finds it. `asked.mojo` holds the two calls of other families
 (`linalg.qr`, `optimize.root`), by name.
 
-Limits. A constraint whose projection would move a state that the equations give in no closed form is refused for `projection`. No solver projects after each
-of its own steps: the times are the caller's. Where `abs`, `relu`, `minimum` or `maximum` turn, a derivative in time is that of one side.
+Limits. A constraint whose projection would move a state that the equations give in no closed form is refused for `projection`. Where `abs`, `relu`, `minimum` or `maximum` turn, a derivative in time is that of one side.
 
 **Gradients.** None of these functions has one: they answer words. The compiled program is differentiated by every solver, in `y0` and `args`.
 
-Tests: `core/schema/verify_lanes.d/equations_s13.json`, `equations_s14.json`, and `residual.dae-pendulum` of `property_tests.tsv`; fault arms `equations/sabotage/`; the Python operators `python_capi/tests/test_equation_symbols.py`.
+Tests: `core/schema/verify_lanes.d/equations_s13.json`, `equations_s14.json`, `equations_s14a.json`, and `residual.dae-pendulum` of `property_tests.tsv`; fault arms `equations/sabotage/`; the Python operators `python_capi/tests/test_equation_symbols.py`.

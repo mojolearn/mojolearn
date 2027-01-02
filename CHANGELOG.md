@@ -35,6 +35,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   each state of a batch has its own events. In a recording Session the gradients go across each event, its own time's motion counted (the
   saltation matrix), to `y0` (one state or a batch), `args`, `t_span`, `t_eval` and `event_times`; a banded Jacobian, `min_step` and a tolerance for each
   component are taken with them.
+- **`reset_steps=True`** of `integrate.solve_ivp`, `integrate.forward_sensitivity` and `dae.solve_dae` applies the last row of `reset` at the end of
+  every accepted step: a projection onto a constraint or an energy, by every method, at its own step and order, with gradients. The program
+  `to_program("projection")` of a compiled equation system is such a row.
 - **`integrate.forward_sensitivity`** takes both too, answers `y_resets` and `dy_resets`, and carries gradients across the events.
 - **`dae.solve_dae`** takes both: the state a reset answers is made consistent with the algebraic equations.
 - **`dde.solve_dde`** takes both: the equation reads the jump again a delay later.

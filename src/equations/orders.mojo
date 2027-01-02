@@ -9,7 +9,7 @@ the largest of sigma(i, j) + c[i], sigma the order of j in the declared equation
 The equations are matched with those highest derivatives (the library's own maximum_bipartite_matching). Where one is left over, the equations that
 alternating paths lead to from it hold one variable fewer than they are (equations/structure.mojo `_reached`): all of them are differentiated once more.
 Until every equation has a variable of its own. Every equation reached needs its step whichever is taken first, so those of all the equations left over
-are taken together, one matching a round. It ends for every system in which each equation has a variable once a state counts with its derivative, which
+are taken together, one matching a round; the first round's is the structure's own, so a system of index 0 or 1 pays none. It ends for every system in which each equation has a variable once a state counts with its derivative, which
 is what Structure.index == 2 says; any other system is refused before (INDEX_SINGULAR), by its equations' names.
 
 THE INDEX is the most differentiations, and 1 more where a variable is algebraic, d[j] = 0 (J. D. Pryce, 2001).
@@ -40,6 +40,7 @@ struct Orders(Movable):
         var place = List[Int](length=symbols, fill=-1)
         for j in range(wide):  # small-loop(the variables)
             place[t.variables[j]] = j
+        var first = True
         while True:  # driver-loop: over the differentiations
             for e in range(count):  # driver-loop: over the equations
                 for k in range(len(t.held[e])):  # small-loop(an equation's symbols)
@@ -54,7 +55,9 @@ struct Orders(Movable):
                         own.append(place[code // 2])
                 sort_ints(own)
                 self.rows.append(own^)
-            self.matching = _matched(self.rows, wide)
+            # (before any differentiation the graph is the structure's own, a variable an unknown in the same order, and so is its matching)
+            self.matching = t.matching.copy() if first else _matched(self.rows, wide)
+            first = False
             self.owner = List[Int](length=wide, fill=-1)
             var whole = True
             for e in range(count):  # small-loop(the equations)

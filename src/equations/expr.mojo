@@ -342,8 +342,10 @@ struct Pool(Movable):
             var two = self.number(2.0)
             var twice = self.made(_OPS_MUL, two, k)
             return self.made(_OPS_DIV, da, twice)
-        var slope = k  # (an exponential's)
-        if op == _OPS_SIN:
+        var slope: Int
+        if op == _OPS_EXP:
+            slope = k
+        elif op == _OPS_SIN:
             slope = self.made(_OPS_COS, n.a, -1)
         elif op == _OPS_COS:
             var sine = self.made(_OPS_SIN, n.a, -1)
@@ -370,6 +372,8 @@ struct Pool(Movable):
                 var turned = self.minus(n.a)
                 var below = self._above(turned)
                 slope = self.made(_OPS_SUB, slope, below)
+        else:  # (an operation without a rule here: no number, which no program is written of (equations/compiled.mojo `single_of`), and never another's rule)
+            slope = self.number(no_number())
         return self.made(_OPS_MUL, slope, da)
 
     def value(mut self, root: Int, numbers: List[Float64], time: Float64) -> Float64:

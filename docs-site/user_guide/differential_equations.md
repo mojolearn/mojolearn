@@ -75,8 +75,10 @@ res = dae.solve_dae(fun, (0, 1), model.y0, mass=model.mass, args=model.args, rto
 * The states that are integrated are chosen for the starting values. On a longer way another choice becomes better:
   `optimize.UserObjective(model.to_program("selection"))`, given as `events` with `terminal=[True]`, ends the solve there, and
   `system.compile(initial_names=names, initial=res.y[:, -1])` chooses anew.
-* `index_reduction="stabilization"` integrates every state and lets an error of the constraint die out at the rates `alpha` and `beta`;
-  `"projection"` does without, and `model.to_program("projection")` is a `reset` for `event_times`, which takes the state back to the constraint.
+* `index_reduction="projection"` integrates every state and chooses none, so a motion that leaves every choice, a pendulum that swings over, is one
+  solve. Give the solver `reset=optimize.UserObjective(model.to_program("projection"))` and `reset_steps=True`: every step then ends on the
+  constraint, to rounding.
+* `index_reduction="stabilization"` integrates every state too and lets an error of the constraint die out at the rates `alpha` and `beta`.
 
 ## Stochastic equations
 
@@ -152,7 +154,7 @@ print(res.y)         # close to [[1. 0.3679] [1. 0.3679]]
 The start is made consistent first: here `y2` becomes 1, which the second equation asks.
 `dae.consistent_initial_conditions` answers that state and its slopes alone. `method` is `'Radau'` (the default) or `'BDF'`, both
 for stiff systems. A system whose index is above 1 is refused; differentiate its algebraic equations in the time first.
-`reset` and `event_times` are `solve_ivp`'s: a reset writes the differential components, and the algebraic ones are found again at the
+`reset`, `event_times` and `reset_steps` are `solve_ivp`'s: a reset writes the differential components, and the algebraic ones are found again at the
 event's time, so its values for them may be guesses.
 
 ## Delay equations

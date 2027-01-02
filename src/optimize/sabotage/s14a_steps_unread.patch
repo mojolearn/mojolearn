@@ -1,0 +1,7 @@
+--- a/optimize/hybrid_call.mojo
++++ b/optimize/hybrid_call.mojo
+@@ -132,3 +132,3 @@
+         p[IV_TIMED_ROWS] = 1 if each else 0
+-        if resets.steps:
++        if resets.steps and n < 0:  # SABOTAGE s14a-steps-unread
+             p[IV_STEP_ROW] = 1 + gates + (len(resets.times) if each else min(len(resets.times), 1))

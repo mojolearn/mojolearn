@@ -22,7 +22,10 @@ WHERE THE CHOICE STOPS BEING GOOD. Along the solution the chosen columns M of a 
 point. rho = det(M)^2 / det(G G'), the chosen determinant's part of the sum of the squares of all (Cauchy and Binet), says how near it is: the program
 `selection` answers the least rho over its starting value, less 1/4, of all stages: an event whose crossing of 0 tells that another choice is better.
 THE RULE: end the integration there (terminal) and compile again from that state (`initial`), which chooses anew; a solve in parts, each by the chain
-rule differentiable. A system without a choice has no such program.
+rule differentiable. A system without a choice has no such program. WHY NOT INSIDE ONE SOLVE: another choice is another program of y with other algebraic rows, and
+its numbers of y are other quantities. Choices carried as numbers of y (the rows of a matrix P, integrated as P (D(z) - dz) == 0 beside the constraints, and written
+anew by a reset) keep y's meaning, but a reset has to pick the best columns, which a program says by comparisons for a stage of one equation alone; for
+more it needs a pivoted elimination, which no program of the solvers has. What needs one solve for every motion has `projection` below.
 
 THE OTHER TWO METHODS keep no constraint. A CONSTRAINT here is an equation without a derivative that has to be differentiated. Of it the highest
 derivative alone stays, and the other equations' derivatives get their dummies as before, so every state that is declared is integrated:
@@ -30,7 +33,9 @@ derivative alone stays, and the other equations' derivatives get their dummies a
                  of more, (d/dt + alpha) applied for each beyond the second. What the steps' errors add to g dies out as e^(-alpha t).
   projection     g'' = 0, and the program `projection` takes the state back to g = 0, g' = 0: y - J'(J J')^-1 g, twice, J the constraints' Jacobian in the
                  differential states: two steps of Gauss and Newton, each of which squares what is left, by elimination written out (J J' is positive
-                 definite, so no pivot is searched for). It is the `reset` of solve_ivp or solve_dae, at the `event_times` given.
+                 definite, so no pivot is searched for). It is the `reset` of solve_ivp or solve_dae with `reset_steps`, which applies it at the end of every
+                 accepted step: what a step adds to g, O(h^(p + 1)), is gone before the next. No states are chosen here, so none ever have to be chosen
+                 again: this is the method for a motion that leaves every choice, in one solve.
 
 THE START. Every quantity at the start meets every equation and every derivative of one, the hidden constraints among them. `fixed` names as many
 quantities as there are degrees of freedom; they keep their values, and the others are found from their first guesses (optimize.root over a program of
