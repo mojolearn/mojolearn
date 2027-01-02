@@ -1,0 +1,8 @@
+diff --git a/x_neighbors/spatial_nhood.mojo b/x_neighbors/spatial_nhood.mojo
+--- a/x_neighbors/spatial_nhood.mojo
++++ b/x_neighbors/spatial_nhood.mojo
+@@ -605,3 +605,3 @@
+         var pab = div(_f32(Int(_i(g, C_CO).unsafe_load(t))), tot)
+-        score = div(div(pab, pa), pb)
++        score = div(pab, add(pa, pb))  # SABOTAGE w1448-cooccur-shares-added: the two shares added and not multiplied, both columns
+     _f(g, C_OCC).unsafe_store(t, score)
