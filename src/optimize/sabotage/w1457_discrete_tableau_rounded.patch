@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
 --- a/optimize/rules_solvers.mojo
 +++ b/optimize/rules_solvers.mojo
-@@ -1799,5 +1799,5 @@
+@@ -1800,5 +1800,5 @@
      """Number `at` of a tableau's list in float64: the float64 list's where the tableau holds one (a float64 solve's),
      else the float32 number itself."""
 -    if at < len(exact):
