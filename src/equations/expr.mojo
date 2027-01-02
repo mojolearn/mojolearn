@@ -13,8 +13,11 @@ not 0. That is read from a's number, where it holds numbers alone and symbols wh
 of, so that what cancels but for rounding is 0), else from its sign, that of each symbol being given (an exponential, 1 + x ** 2, or m (1 + x ** 2)
 with m above 0). Which numbers and signs the parameters have is the caller's to say (equations/compiled.mojo THE PIVOTS). Then u = -b / a.
 
-FOR A DERIVATIVE OF AN EQUATION IN TIME (an index reduction): `order` gives the nodes of an expression behind what they are made of, `made` makes the
-new ones folded, `symbol` and `rate` are x and D(x), and there is no node for a second derivative: that is a new symbol's rate."""
+THE DERIVATIVE (`Pool.moved`) of an expression along a motion of its symbols and of the time, by the chain rule over its nodes: the derivative in time of
+an equation (each symbol moves by its own derivative, the time by 1), or one in a single symbol (which moves by 1 alone). There is no node for a second
+derivative: that is a new symbol (equations/reduction.mojo). Where abs, relu, minimum and maximum turn, the derivative is that of one side, chosen by a
+STEP, 1 above 0 and else 0, which the solvers' language has as their own derivatives write it (usermodel/lower.mojo _ADJ_BIG): a node whose `value` is 1,
+and whose derivative is 0."""
 from std.memory import bitcast
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import dexp, dlog, dpow, dsqrt64, dv, dw
@@ -40,6 +43,10 @@ comptime _LARGEST = 1.7976931348623157e308
 #: the longest text of an expression
 comptime _MOST_TEXT = 4000
 comptime _PI = 3.141592653589793
+#: the derivative of erf at 0
+comptime _ERF_SLOPE = 1.1283791670955126
+#: a number above 0 times this, cut to 1, twice, is 1 (THE DERIVATIVE, the step)
+comptime _BIG = 3e38
 
 
 def function_names() -> List[String]:
@@ -76,7 +83,7 @@ def unknown_code(symbol: Int, rate: Bool) -> Int:
 
 @fieldwise_init
 struct Node(ImplicitlyCopyable, Movable):
-    """One node: its operation or leaf, its operands (-1: none; of a leaf the symbol), a number's value."""
+    """One node: its operation or leaf, its operands (-1: none; of a leaf the symbol), a number's value (of an operation 0, or 1 for a step)."""
 
     var op: Int
     var a: Int
@@ -218,8 +225,8 @@ struct Pool(Movable):
                 _ = waits.pop()
         return found^
 
-    def replaced(mut self, root: Int, given: List[Int]) -> Int:
-        """`root` with each unknown u (`unknown_code`) that has an expression given[u] >= 0 in its place."""
+    def replaced(mut self, root: Int, given: List[Int], time: Int = -1) -> Int:
+        """`root` with each unknown u (`unknown_code`) that has an expression given[u] >= 0 in its place, and the time where `time` is one."""
         var order = self.order(root)
         for e in range(len(order)):  # driver-loop: over an expression's nodes
             var k = order[e]
@@ -229,13 +236,159 @@ struct Pool(Movable):
                 var u = n.unknown()
                 if u >= 0 and given[u] >= 0:
                     made = given[u]
+                elif n.op == EX_TIME and time >= 0:
+                    made = time
             else:
                 var a = self._first[n.a]
                 var b = self._first[n.b] if n.b >= 0 else -1
-                if a != n.a or b != n.b:
+                if (a != n.a or b != n.b) and n.op == _OPS_MUL and self.is_number(a, _BIG) and self.nodes[b].op != EX_NUMBER:
+                    made = self.put(_OPS_MUL, a, b, 0.0)  # (a step's: `_above`)
+                elif a != n.a or b != n.b:
                     made = self.made(n.op, a, b)
+                    if n.value != 0.0 and self.nodes[made].op == n.op:  # (a step stays one)
+                        self.nodes[made].value = n.value
             self._first[k] = made
         return self._first[root]
+
+    # ---------------------------------------------------------------- the derivative (module note)
+
+    def plus(mut self, a: Int, b: Int) -> Int:
+        """a + b where -1 is the number 0."""
+        if a < 0 or b < 0:
+            return max(a, b)
+        return self.made(_OPS_ADD, a, b)
+
+    def less(mut self, a: Int, b: Int) -> Int:
+        """a - b likewise."""
+        if b < 0:
+            return a
+        return self.minus(b) if a < 0 else self.made(_OPS_SUB, a, b)
+
+    def times(mut self, a: Int, b: Int) -> Int:
+        """a b likewise."""
+        return -1 if a < 0 or b < 0 else self.made(_OPS_MUL, a, b)
+
+    def _above(mut self, a: Int) -> Int:
+        """The step: 1 where a is above 0, else 0."""
+        var big = self.number(_BIG)
+        var zero = self.number(0.0)
+        var one = self.number(1.0)
+        var made = a
+        for turn in range(2):  # small-loop(twice: once leaves a part of 1 of the least numbers)
+            # (not folded into a's own factor: the two together may be beyond float32)
+            made = self.put(_OPS_MUL, big, made, 0.0)
+            made = self.put(_OPS_MAXIMUM, made, zero, 0.0)
+            made = self.put(_OPS_MINIMUM, made, one, 0.0 if turn == 0 else 1.0)
+        return made
+
+    def moved(mut self, root: Int, rates: List[Int], time: Int) -> Int:
+        """The derivative of `root` where each unknown u (`unknown_code`) moves by the expression rates[u], and the time by `time`; -1 in them: it stays.
+        -1: the derivative is 0."""
+        var order = self.order(root)
+        for e in range(len(order)):  # driver-loop: over an expression's nodes
+            var k = order[e]
+            var n = self.nodes[k]
+            var found = -1
+            if n.is_leaf():
+                var u = n.unknown()
+                if u >= 0:
+                    found = rates[u]
+                elif n.op == EX_TIME:
+                    found = time
+            elif n.value == 0.0:  # (a step has none)
+                var da = self._first[n.a]
+                var db = self._first[n.b] if n.b >= 0 else -1
+                if da >= 0 or db >= 0:
+                    found = self._slope(k, n, da, db)
+            self._first[k] = found
+        return self._first[root]
+
+    def _slope(mut self, k: Int, n: Node, da: Int, db: Int) -> Int:
+        """The chain rule at node k: the derivative of an operation from those of its operands, one of them at least not 0."""
+        var op = n.op
+        if op == _OPS_ADD:
+            return self.plus(da, db)
+        if op == _OPS_SUB:
+            return self.less(da, db)
+        if op == _OPS_MUL:
+            var first = self.times(da, n.b)
+            var second = self.times(n.a, db)
+            return self.plus(first, second)
+        if op == _OPS_DIV:  # (a' - (a / b) b') / b
+            var over = self.times(k, db)
+            var top = self.less(da, over)
+            return self.made(_OPS_DIV, top, n.b)
+        if op == _OPS_MINIMUM or op == _OPS_MAXIMUM:  # (at a tie the first one's)
+            var apart = self.made(_OPS_SUB, n.a, n.b) if op == _OPS_MINIMUM else self.made(_OPS_SUB, n.b, n.a)
+            var other = self._above(apart)
+            var change = self.less(db, da)
+            var turned = self.times(other, change)
+            return self.plus(da, turned)
+        if op == _OPS_POW:
+            var one = self.number(1.0)
+            var lower = self.made(_OPS_SUB, n.b, one)
+            var power = self.made(_OPS_POW, n.a, lower)
+            var along = self.made(_OPS_MUL, n.b, power)
+            var found = self.times(along, da)
+            if db >= 0:
+                var log = self.made(_OPS_LOG, n.a, -1)
+                var grown = self.made(_OPS_MUL, k, log)
+                var by = self.times(grown, db)
+                found = self.plus(found, by)
+            return found
+        if op == _OPS_LOG:
+            return self.made(_OPS_DIV, da, n.a)
+        if op == _OPS_SQRT:
+            var two = self.number(2.0)
+            var twice = self.made(_OPS_MUL, two, k)
+            return self.made(_OPS_DIV, da, twice)
+        var slope = k  # (an exponential's)
+        if op == _OPS_SIN:
+            slope = self.made(_OPS_COS, n.a, -1)
+        elif op == _OPS_COS:
+            var sine = self.made(_OPS_SIN, n.a, -1)
+            slope = self.minus(sine)
+        elif op == _OPS_TANH or op == _OPS_SIGMOID:
+            var one = self.number(1.0)
+            if op == _OPS_TANH:
+                var square = self.made(_OPS_MUL, k, k)
+                slope = self.made(_OPS_SUB, one, square)
+            else:
+                var rest = self.made(_OPS_SUB, one, k)
+                slope = self.made(_OPS_MUL, k, rest)
+        elif op == _OPS_SOFTPLUS:
+            slope = self.made(_OPS_SIGMOID, n.a, -1)
+        elif op == _OPS_ERF:
+            var square = self.made(_OPS_MUL, n.a, n.a)
+            var down = self.minus(square)
+            var bell = self.made(_OPS_EXP, down, -1)
+            var height = self.number(_ERF_SLOPE)
+            slope = self.made(_OPS_MUL, height, bell)
+        elif op == _OPS_RELU or op == _OPS_ABS:
+            slope = self._above(n.a)
+            if op == _OPS_ABS:
+                var turned = self.minus(n.a)
+                var below = self._above(turned)
+                slope = self.made(_OPS_SUB, slope, below)
+        return self.made(_OPS_MUL, slope, da)
+
+    def value(mut self, root: Int, numbers: List[Float64], time: Float64) -> Float64:
+        """`root` in float64 where each symbol is its number of `numbers` and the time is `time`; a NaN where it has none, or holds a derivative."""
+        var order = self.order(root)
+        for e in range(len(order)):  # driver-loop: over an expression's nodes
+            var k = order[e]
+            var n = self.nodes[k]
+            if n.op == EX_NUMBER:
+                self._value[k] = n.value
+            elif n.op == EX_SYMBOL:
+                self._value[k] = numbers[n.a]
+            elif n.op == EX_TIME:
+                self._value[k] = time
+            elif n.op == EX_RATE:
+                self._value[k] = no_number()
+            else:
+                self._value[k] = _of_two(n.op, self._value[n.a], self._value[n.b]) if n.b >= 0 else _of_one(n.op, self._value[n.a])
+        return self._value[root]
 
     def linear(mut self, root: Int, unknown: Int, mut slope: Int, mut rest: Int) -> Bool:
         """`root` as slope u + rest, both free of the unknown u; slope -1: `root` does not hold it. False: `root` is not of that form."""

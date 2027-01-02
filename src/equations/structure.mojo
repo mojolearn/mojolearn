@@ -12,14 +12,15 @@ or as its derivative, which is what an index reduction walks (C. C. Pantelides, 
                     components of "equation e holds the unknown that equation f determines", then f's block before e's, the one with the lowest
                     equation first where several may come
   the index         0: no algebraic equation; 1: every unknown has its equation; 2: at least 2, the equations have to be differentiated in time before
-                    they determine every unknown (each has an equation once a state counts with its derivative); -1: they never do
+                    they determine every unknown (each has an equation once a state counts with its derivative), how often and so which index
+                    equations/orders.mojo says; -1: they never do
   what is missing   from an unknown without an equation, every unknown that could be the one left out instead (and so of equations)
 
 The two graph functions are called by their names through the C functions, as a caller calls them, so no second copy of them stands here: on a GPU
 library they run there, and their few words come back. Everything else is host work over a model's equations and names, never over data (each loop says
 what it is over); once a call; no state.
 
-FOR AN INDEX REDUCTION (Pantelides' algorithm, dummy derivatives), what stays as it is:
+WHAT THE INDEX REDUCTION READS (equations/orders.mojo Pantelides' algorithm, equations/reduction.mojo dummy derivatives):
   `connected(s)`      writes the connections' equations behind the declared ones, once; `s.left[e]`, `s.right[e]` are then equation e's sides in `s.pool`
   `Structure.held`    of each equation every state and variable in it as `unknown_code(symbol, rate)` = 2 symbol + (1: its derivative in time), each once,
                       in the order they stand: the whole graph (system_structure's `occurrence`: 1 itself, 2 its derivative, 3 both)
@@ -334,8 +335,8 @@ struct Structure(Movable):
             for k in range(len(excess)):  # small-loop(the equations)
                 said += (", " if k > 0 else "") + "'" + s.equation_text(excess[k], names) + "'"
         if self.index == 2:
-            said += (". These equations bind states to one another, so the system's index is above 1: differentiate them in time, and give the derived "
-                     + "equations in their place")
+            said += (". These equations bind states to one another, so the system's index is above 1: compile differentiates them in time as often as "
+                     + "`differentiations` says")
         return said
 
     def unknown_text(self, c: Int, names: List[String]) -> String:
