@@ -38,6 +38,7 @@ from core.c_array_block import CArrayBlock
 from core.d64_words import dsqrt64
 from core.device_array_rule import device_lend_record, device_lend_word
 from core.float_text import schema_infinity
+from core.fn_f5_shared import f5_shape_text
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR, SchemaValue
 from core.native_json_value import json_float_text

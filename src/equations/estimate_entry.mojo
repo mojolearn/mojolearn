@@ -10,15 +10,17 @@ equations/named.mojo, before any of it begins.
 
 THE REQUEST: array k its address (A_*), its rank at int 9 k and its extents from 9 k + 1 on; a list of texts its address, its length and its count; a setting
 an int (I_*) or a float (F_*). Once per call; no state."""
+from core.device_lent import lent_home
+from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_mint, f5_rank_shape, f5_text_field
 from core.member_dtypes import MEMBER_F64, MEMBER_U8
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
-from equations.compiled import FORM_ODE, Model, model_read, single_of
+from equations.compiled import FORM_ODE, Model, PART_PROJECTION, model_read, single_of
 from equations.equations_entry import _doubles, _listed, _singles, _wholes, _words
 from equations.estimate import (
-    Design, Examined, Fitted, Settings, Slopes, Surety, Trial, design_informed, design_selected, deviation_of, directions_said, fit_pulled,
+    Design, Examined, Fitted, Settings, Slopes, Surety, Told, Trial, design_informed, design_selected, deviation_of, directions_said, fit_pulled,
 )
 from equations.named import Chosen, Observed, Places
 
@@ -30,7 +32,7 @@ comptime ES_FN_DESIGN = 3
 comptime ES_FN_OPERATION_COUNT = 4
 comptime ES_FN_OPERATIONS = "0 system_fit -;1 system_fit_vjp -;2 system_identifiability -;3 system_design -"
 comptime ES_FN_ADDRESSES = 15
-comptime ES_FN_INTS = 131
+comptime ES_FN_INTS = 133
 comptime ES_FN_FLOATS = 7
 
 # ---- the arrays
@@ -74,6 +76,8 @@ comptime I_DRAWS = 127
 comptime I_SEED = 128
 comptime I_SEED_GIVEN = 129
 comptime I_REACH_NONE = 130
+comptime I_Y_DTYPE = 131     # system_fit's: whether y and sigma were lent on the device
+comptime I_SIGMA_DTYPE = 132
 # ---- the floats
 comptime F_T0 = 0
 comptime F_RTOL = 1
@@ -94,6 +98,29 @@ def _given[D: DType](a: F5IntPtr, q: F5IntPtr, k: Int) raises -> List[Scalar[D]]
     if a[unsafe_offset=k] == 0:
         return List[Scalar[D]]()
     return f5_lent[D](a[unsafe_offset=k], f5_count(_dims(q, k)))
+
+
+def _observations(a: F5IntPtr, q: F5IntPtr, rows: Int, stay: Bool) raises -> Told:
+    """y and sigma. Those lent on the device stay there where the estimator reads them so (`stay`), sigma where it has a number an observation; else they come
+    home, counted."""
+    var told = Told()
+    if a[unsafe_offset=A_Y] != 0:
+        told.y_dims = _dims(q, A_Y)
+        if not on_device(q[unsafe_offset=I_Y_DTYPE]):
+            told.y = _given[DType.float32](a, q, A_Y)
+        elif stay:
+            told.y_at = a[unsafe_offset=A_Y]
+        else:
+            told.y = lent_home[DType.float32](a[unsafe_offset=A_Y], f5_count(told.y_dims))
+    if a[unsafe_offset=A_SIGMA] != 0:
+        told.sigma_dims = _dims(q, A_SIGMA)
+        if not on_device(q[unsafe_offset=I_SIGMA_DTYPE]):
+            told.sigma = _given[DType.float32](a, q, A_SIGMA)
+        elif stay and (len(told.sigma_dims) == 2 or (len(told.sigma_dims) == 1 and rows == 1)):
+            told.sigma_at = a[unsafe_offset=A_SIGMA]
+        else:
+            told.sigma = lent_home[DType.float32](a[unsafe_offset=A_SIGMA], f5_count(told.sigma_dims))
+    return told^
 
 
 def _table(name: String, values: List[Float64], rows: Int, cols: Int) raises -> ResultArray:
@@ -139,7 +166,9 @@ struct _Asked(Movable):
     var t: Trial
     var s: Settings
 
-    def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises:
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, home: Bool, fitted: Bool, where: String) raises:
+        """`home`: y and sigma are read on the host; else where they lie, for a system that integrate.multiple_shooting fits. `fitted`: the array of the
+        start holds a fit's values."""
         self.m = model_read(_words(a, q, A_MODEL), where)
         self.s = _settings(q, f, where)
         var places = Places(self.m, where)
@@ -148,11 +177,12 @@ struct _Asked(Movable):
         var observed = _listed(a, q, T_OBSERVED, I_OBSERVED, I_OBSERVED_COUNT)
         self.c = Chosen(self.m, places, free, fixed, _given[DType.float64](a, q, A_FIXED), where)
         self.c.some(where)
-        self.c.sides_read(self.m, _given[DType.float64](a, q, A_START), _given[DType.float64](a, q, A_LOWER), _given[DType.float64](a, q, A_UPPER), where)
+        self.c.sides_read(self.m, _given[DType.float64](a, q, A_START), fitted, _given[DType.float64](a, q, A_LOWER), _given[DType.float64](a, q, A_UPPER),
+                          where)
         self.o = Observed(self.m, places, observed, where)
-        var sigma_dims = _dims(q, A_SIGMA) if a[unsafe_offset=A_SIGMA] != 0 else List[Int]()
-        self.t = Trial(self.m, self.c, self.o, _given[DType.float64](a, q, A_T), f[unsafe_offset=F_T0], _given[DType.float32](a, q, A_Y),
-                       _given[DType.float32](a, q, A_SIGMA), sigma_dims, where)
+        var stay = not home and self.m.form == FORM_ODE and self.m.which(PART_PROJECTION) < 0  # (`Trial.shoots`)
+        var told = _observations(a, q, len(self.o.roots), stay)
+        self.t = Trial(self.m, self.c, self.o, _given[DType.float64](a, q, A_T), f[unsafe_offset=F_T0], told, where)
 
 
 def _told(mut fields: List[ResultArray], k: _Asked, values: List[Float64], slopes: Slopes, mut surety: Surety, profile: Bool) raises:
@@ -198,18 +228,24 @@ def _opened(k: _Asked) raises -> List[ResultArray]:
     return fields^
 
 
+def _shooting(t: Trial, estimator: Int, where: String) raises -> Bool:
+    """Whether a fit is integrate.multiple_shooting's: as the call named (1 it, 2 optimize.least_squares), and 0 as the system allows."""
+    if t.shoots():
+        return estimator != 2
+    if estimator == 1:
+        var why = (String("this system keeps algebraic ones (its form is ") + String(t.form) + ")") if t.form != FORM_ODE else String(
+            "this system is projected onto its constraints at the end of every step")
+        raise Error("ValueError: " + where + ": estimator='multiple_shooting' integrates ordinary equations, and " + why + ": use 'least_squares', or None")
+    return False
+
+
 def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[ResultArray]:
     """system_fit."""
     if a[unsafe_offset=A_Y] == 0:
         raise Error("TypeError: " + where + ": y is required")
-    var k = _Asked(a, q, f, where)
+    var k = _Asked(a, q, f, q[unsafe_offset=I_ESTIMATOR] == 2 or q[unsafe_offset=I_IDENTIFIABILITY] != 0, False, where)
     _judging(k.s, q, f, where)
-    var shooting = q[unsafe_offset=I_ESTIMATOR] != 2
-    if k.t.form != FORM_ODE:
-        if q[unsafe_offset=I_ESTIMATOR] == 1:
-            raise Error("ValueError: " + where + ": estimator='multiple_shooting' integrates ordinary equations, and this system keeps algebraic ones (its "
-                        + "form is " + String(k.t.form) + "): use 'least_squares', or None")
-        shooting = False
+    var shooting = _shooting(k.t, q[unsafe_offset=I_ESTIMATOR], where)
     if not shooting and k.s.segments > 0:
         raise Error("ValueError: " + where + ": n_segments is multiple shooting's, and the estimator is 'least_squares'")
     var fitted = Fitted(k.t, k.c, k.o, k.s, shooting)
@@ -221,13 +257,8 @@ def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[
     _named(fields, k)
     fields.append(_doubles("standard_errors", surety.standard_errors))
     fields.append(_table("covariance", surety.covariance, k.t.free, k.t.free))
-    # the prediction in the rows' units, and the whole vectors a solver takes, in the SI's
-    var seen = slopes.seen.copy()
-    if len(k.t.sigma) > 0:
-        var errors = k.t.without_lead(k.t.sigma, 1)
-        for e in range(len(seen)):  # admission: the observations
-            seen[e] = seen[e] * errors[e]
-    fields.append(_singles("y", seen, _dims(q, A_Y)))
+    fields.append(_singles("y", slopes.seen, _dims(q, A_Y)))
+    # the whole vectors a solver takes, in the SI's units
     var whole = k.c.whole(fitted.values)
     var y0 = List[Float32](capacity=k.t.n)
     var args = List[Float32]()
@@ -259,16 +290,14 @@ def _fit_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> L
     """system_fit_vjp: `start` holds the fitted numbers in their declared units."""
     if a[unsafe_offset=A_Y] == 0 or a[unsafe_offset=A_GRAD] == 0 or a[unsafe_offset=A_START] == 0:
         raise Error("TypeError: " + where + ": y, values and grad are required")
-    var k = _Asked(a, q, f, where)
-    if k.t.form != FORM_ODE or q[unsafe_offset=I_ESTIMATOR] == 2:
-        raise Error("NotImplementedError: " + where + ": the gradient of a fit is that of multiple shooting, of a system of ordinary equations: one by "
-                    + "'least_squares' has none here; optimize.least_squares over a program that takes the observations in args has it")
+    var k = _Asked(a, q, f, True, True, where)
+    var shooting = _shooting(k.t, q[unsafe_offset=I_ESTIMATOR], where)
     var grad = _given[DType.float64](a, q, A_GRAD)
     if len(grad) != k.t.free:
         raise Error("ValueError: " + where + ": grad holds " + String(len(grad)) + " numbers, and " + String(k.t.free) + " were fitted")
     var y_bar = List[Float32]()
     var sigma_bar = List[Float32]()
-    fit_pulled(k.t, k.c, k.o, k.s, k.c.start, grad, y_bar, sigma_bar)
+    fit_pulled(k.t, k.c, k.o, k.s, shooting, k.c.start, grad, y_bar, sigma_bar)
     var fields = List[ResultArray]()
     fields.append(_singles("grad_y", y_bar, _dims(q, A_Y)))
     if len(sigma_bar) > 0:
@@ -288,7 +317,7 @@ def _identifiability(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) rai
     """system_identifiability."""
     if a[unsafe_offset=A_Y] == 0:
         raise Error("TypeError: " + where + ": y is required")
-    var k = _Asked(a, q, f, where)
+    var k = _Asked(a, q, f, True, False, where)
     _judging(k.s, q, f, where)
     k.s.maxiter = q[unsafe_offset=I_MAXITER]
     var slopes = Slopes(k.t, k.c, k.o, k.s, k.c.start)
@@ -302,7 +331,7 @@ def _identifiability(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) rai
 
 def _design(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[ResultArray]:
     """system_design."""
-    var k = _Asked(a, q, f, where)
+    var k = _Asked(a, q, f, True, False, where)
     var free = k.t.free
     var apart = q[unsafe_offset=I_APART] != 0
     var replace = q[unsafe_offset=I_REPLACE] != 0

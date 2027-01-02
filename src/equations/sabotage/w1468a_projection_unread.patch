@@ -1,0 +1,8 @@
+diff --git a/equations/estimate.mojo b/equations/estimate.mojo
+--- a/equations/estimate.mojo
++++ b/equations/estimate.mojo
+@@ -511,3 +511,3 @@
+             text += "], \"@dtype\": 0, \"@shape\": [" + String(t.n) + ", " + String(t.n) + "]}"
+-        if len(t.back) > 0:
++        if len(t.back) > 1:  # SABOTAGE (w1468a-projection-unread)
+             text += ", \"reset\": " + rule_objective("", record_text(t.back[0])) + ", \"reset_steps\": true"

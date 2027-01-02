@@ -138,8 +138,9 @@ struct Chosen(Movable):
         self.scale.append(p.measures[k].scale)
         self.given.append(given)
 
-    def sides_read(mut self, m: Model, start: List[Float64], lower: List[Float64], upper: List[Float64], where: String) raises:
-        """Where the free numbers begin and their bounds, each in its entry's unit, a NaN or an empty list for what was declared."""
+    def sides_read(mut self, m: Model, start: List[Float64], fitted: Bool, lower: List[Float64], upper: List[Float64], where: String) raises:
+        """Where the free numbers begin and their bounds, each in its entry's unit, a NaN or an empty list for what was declared. `fitted`: `start` is what a
+        fit answered, in the declared units."""
         var count = len(self.free)
         _counted(start, count, "start", where)
         _counted(lower, count, "lower", where)
@@ -150,7 +151,7 @@ struct Chosen(Movable):
             var low = m.numbers[3 * k + 1]
             var high = m.numbers[3 * k + 2]
             if len(start) > 0 and start[j] == start[j]:
-                first = start[j] * self.given[j]
+                first = start[j] if fitted else start[j] * self.given[j]
             if len(lower) > 0 and lower[j] == lower[j]:
                 low = lower[j] * self.given[j]
             if len(upper) > 0 and upper[j] == upper[j]:

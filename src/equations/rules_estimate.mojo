@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRADIENT OF integrate.system_fit (23670), of the fitted `values` in the observations y and their errors sigma, with the rows of the family for the rule
 door (autograd/rule_door.mojo). One call of the function's own product, integrate.system_fit_vjp, with the node's arguments, the numbers the fit ended at
-and the gradient that reached them: what it computes is equations/estimate.mojo `fit_pulled`, the implicit function theorem at the fit by
-integrate.multiple_shooting's own second derivatives.
+and the gradient that reached them: what it computes is equations/estimate.mojo `fit_pulled`, the implicit function theorem at the fit, by
+integrate.multiple_shooting's own second derivatives, or for a fit by optimize.least_squares by those of its residuals' program.
 
 The other answers of a fit have no rule of their own: y at the fit, the curvature and the covariance are functions of the values, and a program that
 differentiates them takes the system's program (integrate.system_program with `free`) to integrate.solve_ivp, integrate.forward_sensitivity and
@@ -72,7 +72,7 @@ struct EstimateRules(RuleFamily):
     @staticmethod
     def words(name: String) raises -> String:
         if name == _FIT:
-            return String(". Its rule serves the answer values in y and sigma, y given as a tensor, of a fit by multiple shooting that converged; the start, the "
+            return String(". Its rule serves the answer values in y and sigma, y given as a tensor, of a fit that converged; the start, the "
                           + "bounds, the numbers that are fixed and the times have no gradient")
         if name == "integrate.system_fit_vjp":
             return String(". It is itself a gradient, and a second derivative is not offered")
