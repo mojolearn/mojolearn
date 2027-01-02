@@ -11,20 +11,34 @@ whatever the order of y's axes. A POINT is one cell of one time of one trajector
   DR_TERMS     a row and a block: a part of the sum that a quantity is, and of the sum of its terms' magnitudes. KIND: the terms are weights times
                the numbers (DR_LINEAR), the program's values on the cells (DR_VALUES), or number e itself (DR_OWN)
   DR_FOLD      the parts of a sum added, times a factor; KIND 1: of two arrays at once
-  DR_PEAK      a quantity of a trajectory and a block of times: the largest number; then of the blocks (one block of all of them)
+  DR_PEAK      a quantity of a trajectory and a block of times: the largest finite number; then of the blocks (one block of all of them)
   DR_DRIFT     a row: the value less the first time's, and that over the quantity's size
   DR_WORST     a quantity and a block of times: the largest magnitude, and the first time that is beyond tol; then of the blocks
   DR_FIRST     a block of the quantities: the first that has such a time; then of the blocks
   DR_PULL      the transpose of DR_PROGRAM: a point's numbers and its args get the gradients of its values
   DR_PULL_Y    a number of y: the gradient that the weights (DR_LINEAR) or the quantity itself (DR_OWN) hand it
-  DR_SUMS      a part of a sum of the gradients of an arg over its points (KIND 0), or of a weight over every time and cell (KIND 1)
+  DR_SUMS      a part of a sum of the gradients of an arg over its points (DS_ARGS), of a weight over every time and cell (DS_WEIGHTS), or of a
+               quantity's rows over its times (DS_TIMES)
+  DR_SHARED    a row: the gradient in `relative` as one in the drift and a part of one in the quantity's size
+  DR_REACHED   a quantity and a block of times: the first time at which it has its largest number; then of the blocks
+  DR_TURNED    a row: the gradient in the value and that in the sum of the magnitudes, from one in another answer (KIND: DT_*)
+
+THE TRANSPOSE OF THE OTHER ANSWERS. Of a quantity v_t are its values, m_t the sums of its terms' magnitudes, g what is given for an answer:
+  drift      d_t = v_t - v_0       g_t to v_t, and the sum of g off v_0
+  relative   d_t / s               g_t / s to d_t, and from there as above; - sum g_t d_t / s^2 to s
+  max_drift  |d_u|                 g sign(d_u) to d_u, and from there as above
+  scale      s = m_u               g to m_u
+with u the first time at which the largest number stands. m_t = sum |x_i| hands each of its terms sign(x_i) of its own, 0 where x_i is 0 (the
+DR_SIGNED steps).
 
 SUMS are taken in blocks of `dr_width` terms, and the blocks' sums after one another: one order on every column, and as many terms a thread as
-threads a sum. A maximum is the same in any order; a NaN is larger than every number, and the first time it stands at counts as beyond any tol.
+threads a sum. A maximum is the same in any order. Among the drifts a NaN is larger than every number, and the first time it stands at counts as beyond
+any tol. A SIZE is the largest over the times at which it is finite: so the times before a solution broke off are measured as they are, and the first one
+that is not finite is the one a refusal names.
 
 No state, no allocation, no launch."""
 from core.cell_call import CellBody
-from core.d64_words import D64, D64_NAN, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, disnan, dle, dmul, dsub
+from core.d64_words import D64, D64_INF, D64_NAN, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, disnan, dle, dlt, dmul, dneg, dsub
 from core.words_up import TailsP
 from usermodel.eval import um_forward, um_header, um_load_three, um_read_inputs, um_ref, um_swept_back
 from usermodel.words import UH_OUT
@@ -42,10 +56,27 @@ comptime DR_SUMS = 9
 comptime DR_PEAK_LAST = 10
 comptime DR_WORST_LAST = 11
 comptime DR_FIRST_LAST = 12
+comptime DR_SHARED = 13
+comptime DR_REACHED = 14
+comptime DR_REACHED_LAST = 15
+comptime DR_TURNED = 16
 
 comptime DR_LINEAR = 0
 comptime DR_VALUES = 1
 comptime DR_OWN = 2
+#: added to the kind of a pull: the gradients in the sums of the magnitudes stand behind those in the values
+comptime DR_SIGNED = 4
+
+comptime DS_ARGS = 0
+comptime DS_WEIGHTS = 1
+comptime DS_TIMES = 2
+
+#: the answer a gradient is given for
+comptime DT_VALUES = 0
+comptime DT_DRIFT = 1
+comptime DT_RELATIVE = 2
+comptime DT_MAX_DRIFT = 3
+comptime DT_SCALE = 4
 
 # ---- a step's numbers
 comptime DP_FIRST = 0    # the first unit of a range
@@ -197,7 +228,9 @@ def _peak(i: Int, p: TailsP, a: TailsP, d0: TailsP):
     _times_of(i, p, line, first, last)
     var most = D64_ZERO
     for t in range(first, last):  # the block's times
-        most = _larger(most, a[unsafe_offset=_row_of(line, t, p)])
+        var size = a[unsafe_offset=_row_of(line, t, p)]
+        if dlt(most, size) and dlt(size, D64_INF):
+            most = size
     d0[unsafe_offset=i] = most
 
 
@@ -243,12 +276,18 @@ def _worst(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP, d1: TailsP):
 
 @always_inline
 def _worst_last(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP, d1: TailsP):
-    var blocks = _n(p, DP_BLOCKS)
-    var beyond = _n(p, DP_T)
-    for z in range(blocks):  # the blocks' first times
-        beyond = min(beyond, Int(b[unsafe_offset=i * blocks + z]))
     _peak_last(i, p, a, d0)
-    d1[unsafe_offset=i] = UInt64(beyond)
+    d1[unsafe_offset=i] = _earliest(i, p, b)
+
+
+@always_inline
+def _earliest(i: Int, p: TailsP, times: TailsP) -> UInt64:
+    """The least of the times that the blocks of quantity i found, T where none found one."""
+    var blocks = _n(p, DP_BLOCKS)
+    var found = _n(p, DP_T)
+    for z in range(blocks):  # the blocks' first times
+        found = min(found, Int(times[unsafe_offset=i * blocks + z]))
+    return UInt64(found)
 
 
 @always_inline
@@ -283,7 +322,76 @@ def _first_last(p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
 
 
 @always_inline
-def _pull(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
+def _signed(by: D64, x: D64) -> D64:
+    """by sign(x), 0 where x is 0."""
+    if dlt(D64_ZERO, x):
+        return by
+    return dneg(by) if dlt(x, D64_ZERO) else D64_ZERO
+
+
+@always_inline
+def _shared(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
+    """`a`: the gradient in the relative drift, `b`: the sizes, `c`: the relative drifts. That in the drift, and the row's part of that in the size."""
+    var k = _n(p, DP_K)
+    var row = i // k
+    var to_drift = D64_ZERO
+    var to_size = D64_ZERO
+    if not deq(a[unsafe_offset=i], D64_ZERO):  # (what nothing is asked of needs no size)
+        to_drift = ddiv(a[unsafe_offset=i], b[unsafe_offset=(row // _n(p, DP_T)) * k + (i - row * k)])
+        to_size = dneg(dmul(to_drift, c[unsafe_offset=i]))
+    d0[unsafe_offset=i] = dcanon(to_drift)
+    d1[unsafe_offset=i] = dcanon(to_size)
+
+
+@always_inline
+def _reached(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
+    """`a`: a number a row, `b`: the largest magnitude of each quantity's. The first time that has it, T for none."""
+    var line = 0
+    var first = 0
+    var last = 0
+    _times_of(i, p, line, first, last)
+    var found = _n(p, DP_T)
+    for t in range(first, last):  # the block's times
+        if found == _n(p, DP_T) and deq(dabs(a[unsafe_offset=_row_of(line, t, p)]), b[unsafe_offset=line]):
+            found = t
+    d0[unsafe_offset=i] = UInt64(found)
+
+
+@always_inline
+def _turned[OF: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
+    """Row i of the gradients in the values, `d0`, and, of DT_RELATIVE and DT_SCALE, as many rows further of those in the sums of the magnitudes (module note THE
+    TRANSPOSE OF THE OTHER ANSWERS). `a`: the gradients in the drifts, or of DT_MAX_DRIFT the drifts; `b`: the sums of the first over the times; `c`: a
+    quantity's gradient in its largest number; `d1`, which is read: the time at which it has that."""
+    var k = _n(p, DP_K)
+    var row = i // k
+    var which = row // _n(p, DP_T)
+    var t = row - which * _n(p, DP_T)
+    var line = which * k + (i - row * k)
+    var to_value = D64_ZERO
+    comptime if OF == DT_DRIFT or OF == DT_RELATIVE:
+        to_value = a[unsafe_offset=i]
+        if t == 0:
+            to_value = dsub(to_value, b[unsafe_offset=line])
+    elif OF == DT_MAX_DRIFT:
+        var at = Int(d1[unsafe_offset=line])
+        if at == _n(p, DP_T):  # (the largest is no number: it has no derivative)
+            to_value = D64_NAN
+        else:
+            var given = _signed(c[unsafe_offset=line], a[unsafe_offset=_row_of(line, at, p)])
+            if t == at:
+                to_value = given
+            if t == 0:
+                to_value = dsub(to_value, given)
+    d0[unsafe_offset=i] = dcanon(to_value)
+    comptime if OF == DT_RELATIVE or OF == DT_SCALE:
+        var to_size = D64_ZERO
+        if t == Int(d1[unsafe_offset=line]):
+            to_size = c[unsafe_offset=line]
+        d0[unsafe_offset=_n(p, DP_MANY) * _n(p, DP_T) + i] = dcanon(to_size)
+
+
+@always_inline
+def _pull[SIGNED: Bool](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
     """`c`: the gradients in the values, a row each. A point's gradient in its numbers goes where they lie in y, `d0`; that in its args into row `point` of
     `d1`, whose scratch begins behind those rows."""
     var point = _n(p, DP_FIRST) + i
@@ -304,7 +412,11 @@ def _pull(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: Ta
     for j in range(m):  # its args
         d1[unsafe_offset=point * m + j] = D64_ZERO
     for e in range(k):  # the program's values, a reverse sweep each
-        var given = dmul(c[unsafe_offset=row * k + e], p[unsafe_offset=DP_FACTOR])
+        var given = c[unsafe_offset=row * k + e]
+        comptime if SIGNED:
+            var values = um_ref[DType.uint64](plan, ws, um_header[DType.uint64](plan, UH_OUT))
+            given = dadd(given, _signed(c[unsafe_offset=_n(p, DP_MANY) * _n(p, DP_T) + row * k + e], values[unsafe_offset=e]))
+        given = dmul(given, p[unsafe_offset=DP_FACTOR])
         if deq(given, D64_ZERO):
             continue
         um_read_inputs[DType.uint64](plan, um_swept_back[DType.uint64](plan, ws, e), slopes)
@@ -316,8 +428,8 @@ def _pull(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: Ta
 
 
 @always_inline
-def _pull_y[KIND: Int](i: Int, p: TailsP, b: TailsP, c: TailsP, d0: TailsP):
-    """`b`: the weights, `c`: the gradients in the values. Unit i is a number of a point."""
+def _pull_y[KIND: Int, SIGNED: Bool](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
+    """`a`: y, which the signed steps alone read, `b`: the weights, `c`: the gradients in the values. Unit i is a number of a point."""
     var cells = _n(p, DP_G)
     var many = _n(p, DP_C)
     var k = _n(p, DP_K)
@@ -325,26 +437,36 @@ def _pull_y[KIND: Int](i: Int, p: TailsP, b: TailsP, c: TailsP, d0: TailsP):
     var j = i - point * many
     var row = point // cells
     var which = row // _n(p, DP_T)
+    var at = dr_at(p, which, row - which * _n(p, DP_T), j, point - row * cells)
     var total = D64_ZERO
     comptime if KIND == DR_OWN:
         total = c[unsafe_offset=row * k + j]
+        comptime if SIGNED:
+            total = dadd(total, _signed(c[unsafe_offset=_n(p, DP_MANY) * _n(p, DP_T) + row * k + j], a[unsafe_offset=at]))
     else:
         for e in range(k):  # the quantities
-            total = dadd(total, dmul(c[unsafe_offset=row * k + e], b[unsafe_offset=e * many + j]))
-    d0[unsafe_offset=dr_at(p, which, row - which * _n(p, DP_T), j, point - row * cells)] = dcanon(dmul(total, p[unsafe_offset=DP_FACTOR]))
+            var given = c[unsafe_offset=row * k + e]
+            comptime if SIGNED:
+                var term = dmul(b[unsafe_offset=e * many + j], a[unsafe_offset=at])
+                given = dadd(given, _signed(c[unsafe_offset=_n(p, DP_MANY) * _n(p, DP_T) + row * k + e], term))
+            total = dadd(total, dmul(given, b[unsafe_offset=e * many + j]))
+    d0[unsafe_offset=at] = dcanon(dmul(total, p[unsafe_offset=DP_FACTOR]))
 
 
 @always_inline
-def _sums[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
-    """KIND 0: `a` the gradients in args, a row a point, and line = a trajectory (one where all share args) and an arg. KIND 1: `a` y, `b` the gradients
-    in the values, and line = a quantity and a number."""
+def _sums[KIND: Int, SIGNED: Bool](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
+    """DS_ARGS: `a` the gradients in args, a row a point, and line = a trajectory (one where all share args) and an arg. DS_WEIGHTS: `a` y, `b` the gradients
+    in the values, `c` the weights, which the signed steps alone read, and line = a quantity and a number. DS_TIMES: `a` a number a row, and line = a quantity
+    of a trajectory."""
     var blocks = _n(p, DP_BLOCKS)
     var line = i // blocks
     var first = (i - line * blocks) * _n(p, DP_WIDTH)
     var cells = _n(p, DP_G)
     var total = D64_ZERO
     for term in range(first, min(first + _n(p, DP_WIDTH), _n(p, DP_N))):  # the block's terms
-        comptime if KIND == 0:
+        comptime if KIND == DS_TIMES:
+            total = dadd(total, a[unsafe_offset=_row_of(line, term, p)])
+        elif KIND == DS_ARGS:
             var m = _n(p, DP_M)
             var own = line // m
             total = dadd(total, a[unsafe_offset=(own * _n(p, DP_N) + term) * m + (line - own * m)])
@@ -354,7 +476,11 @@ def _sums[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
             var row = term // cells
             var which = row // _n(p, DP_T)
             var at = dr_at(p, which, row - which * _n(p, DP_T), line - e * many, term - row * cells)
-            total = dadd(total, dmul(b[unsafe_offset=row * _n(p, DP_K) + e], a[unsafe_offset=at]))
+            var given = b[unsafe_offset=row * _n(p, DP_K) + e]
+            comptime if SIGNED:
+                var size = b[unsafe_offset=_n(p, DP_MANY) * _n(p, DP_T) + row * _n(p, DP_K) + e]
+                given = dadd(given, _signed(size, dmul(c[unsafe_offset=line], a[unsafe_offset=at])))
+            total = dadd(total, dmul(given, a[unsafe_offset=at]))
     if blocks == 1:
         total = dmul(total, p[unsafe_offset=DP_FACTOR])
     d0[unsafe_offset=i] = dcanon(total)
@@ -389,9 +515,17 @@ struct DriftCells(CellBody):
         elif CELL == DR_FIRST_LAST:
             _first_last(p, a, b, c, d0)
         elif CELL == DR_PULL:
-            _pull(i, p, a, b, c, d0, d1)
+            _pull[KIND >= DR_SIGNED](i, p, a, b, c, d0, d1)
         elif CELL == DR_PULL_Y:
-            _pull_y[KIND](i, p, b, c, d0)
+            _pull_y[KIND % DR_SIGNED, KIND >= DR_SIGNED](i, p, a, b, c, d0)
+        elif CELL == DR_SHARED:
+            _shared(i, p, a, b, c, d0, d1)
+        elif CELL == DR_REACHED:
+            _reached(i, p, a, b, d0)
+        elif CELL == DR_REACHED_LAST:
+            d0[unsafe_offset=i] = _earliest(i, p, a)
+        elif CELL == DR_TURNED:
+            _turned[KIND](i, p, a, b, c, d0, d1)
         else:
             comptime assert CELL == DR_SUMS, "sensitivity/drift_cells.mojo: unknown step"
-            _sums[KIND](i, p, a, b, d0)
+            _sums[KIND % DR_SIGNED, KIND >= DR_SIGNED](i, p, a, b, c, d0)

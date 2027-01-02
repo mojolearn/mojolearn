@@ -8,8 +8,9 @@ WHY HERE. A quantity is a caller's saved program read at many points, which this
 touched, so an integration that asks nothing pays nothing, and every solver's answer, of whatever family, goes through the one function.
 
 THE REQUEST (addresses, ints, floats):
-  addresses  0 y; 1 args; 2 weights (float64); 3 t (float64, read on the host); 4 names' text; 5 the gradient in the values (float64)
-  ints       array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9, k = 0 .. 5
+  addresses  0 y; 1 args; 2 weights (float64); 3 t (float64, read on the host); 4 names' text; 5 the gradient in an answer (float64)
+  ints       array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9, k = 0 .. 3 and 5
+             40 the answer that gradient is in (sensitivity/drift_cells.mojo DT_*)
              60 quantity's handle; 61 names' bytes, 62 their count; 63 a time axis is given, 64 it; 65 grid_axes; 66 tol is given;
              67 the caller keeps the answers on the device
   floats     0 tol; 1 cell
@@ -32,8 +33,9 @@ from optimize.words import opt_range
 from sensitivity.admit import SENS_MOST, SensGiven
 from sensitivity.drift_cells import (
     DP_BLOCKS, DP_C, DP_EACH, DP_FACTOR, DP_FIRST, DP_G, DP_K, DP_M, DP_MANY, DP_N, DP_SB, DP_SC, DP_SCRATCH, DP_SLOTS, DP_ST, DP_T, DP_TIMES, DP_TOL,
-    DP_WIDTH, DP_WORDS, DR_DRIFT, DR_FIRST, DR_FIRST_LAST, DR_FOLD, DR_LINEAR, DR_OWN, DR_PEAK, DR_PEAK_LAST, DR_PROGRAM, DR_PULL, DR_PULL_Y, DR_SUMS,
-    DR_TERMS, DR_VALUES, DR_WORST, DR_WORST_LAST, DriftCells, dr_width,
+    DP_WIDTH, DP_WORDS, DR_DRIFT, DR_FIRST, DR_FIRST_LAST, DR_FOLD, DR_LINEAR, DR_OWN, DR_PEAK, DR_PEAK_LAST, DR_PROGRAM, DR_PULL, DR_PULL_Y, DR_REACHED,
+    DR_REACHED_LAST, DR_SHARED, DR_SIGNED, DR_SUMS, DR_TERMS, DR_TURNED, DR_VALUES, DR_WORST, DR_WORST_LAST, DS_ARGS, DS_TIMES, DS_WEIGHTS, DT_DRIFT,
+    DT_MAX_DRIFT, DT_RELATIVE, DT_SCALE, DT_VALUES, DriftCells, dr_width,
 )
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
@@ -51,6 +53,7 @@ comptime _A_WEIGHTS = 2
 comptime _A_T = 3
 comptime _A_NAMES = 4
 comptime _A_GRAD = 5
+comptime _I_OF = 40
 comptime _I_QUANTITY = 60
 comptime _I_NAMES = 61
 comptime _I_NAMES_COUNT = 62
@@ -293,6 +296,31 @@ def _values[DEVICE: Bool](mut call: CellCall[DriftCells, DEVICE], own: _Track, y
         call.run[DR_FOLD, 1](rows * own.k, 2 * blocks, numbers, parts, own_sizes, 0, values, sizes)
 
 
+def _followed[DEVICE: Bool](mut call: CellCall[DriftCells, DEVICE], own: _Track, tol: Float64, values: Int, sizes: Int, scale: Int, drift: Int, relative: Int,
+                            largest: Int, beyond: Int) raises:
+    """Out of every quantity's values and sizes at every time: its scale, its drifts, the relative ones, the largest, and the first time beyond tol."""
+    var many = own.b * own.k
+    var p = own.summed(own.t, D64_ONE)
+    p[DP_TOL] = dw(tol)
+    var blocks = Int(p[DP_BLOCKS])
+    var width = Int(p[DP_WIDTH])
+    var numbers = call.says(p^)
+    if blocks == 1:
+        call.run[DR_PEAK](many, width, numbers, sizes, 0, 0, scale)
+    else:
+        var parts = call.room(many * blocks)
+        call.run[DR_PEAK](many * blocks, width, numbers, sizes, 0, 0, parts)
+        call.run[DR_PEAK_LAST](many, blocks, numbers, parts, 0, 0, scale)
+    call.run[DR_DRIFT](many * own.t, 4, numbers, values, scale, 0, drift, relative)
+    if blocks == 1:
+        call.run[DR_WORST](many, 2 * width, numbers, drift, relative, 0, largest, beyond)
+    else:
+        var parts = call.room(many * blocks)
+        var firsts = call.room(many * blocks)
+        call.run[DR_WORST](many * blocks, 2 * width, numbers, drift, relative, 0, parts, firsts)
+        call.run[DR_WORST_LAST](many, blocks, numbers, parts, firsts, 0, largest, beyond)
+
+
 def _drift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """invariant_drift(t, y, quantity, ...)."""
     var where = String("mojolearn.integrate.invariant_drift")
@@ -322,26 +350,8 @@ def _drift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
     var weights = call.given(own.weights.x.address, own.weights.count(), own.weights.there) if own.kind == DR_LINEAR else 0
     var sizes = call.room(rows)
     _values(call, own, y, args, weights, values, sizes)
-    var p = own.summed(own.t, D64_ONE)
-    p[DP_TOL] = dw(tol)
-    var blocks = Int(p[DP_BLOCKS])
-    var width = Int(p[DP_WIDTH])
-    var numbers = call.says(p^)
-    if blocks == 1:
-        call.run[DR_PEAK](many, width, numbers, sizes, 0, 0, scale)
-    else:
-        var parts = call.room(many * blocks)
-        call.run[DR_PEAK](many * blocks, width, numbers, sizes, 0, 0, parts)
-        call.run[DR_PEAK_LAST](many, blocks, numbers, parts, 0, 0, scale)
-    call.run[DR_DRIFT](rows, 4, numbers, values, scale, 0, drift, relative)
     var beyond = call.room(many)
-    if blocks == 1:
-        call.run[DR_WORST](many, 2 * width, numbers, drift, relative, 0, largest, beyond)
-    else:
-        var parts = call.room(many * blocks)
-        var firsts = call.room(many * blocks)
-        call.run[DR_WORST](many * blocks, 2 * width, numbers, drift, relative, 0, parts, firsts)
-        call.run[DR_WORST_LAST](many, blocks, numbers, parts, firsts, 0, largest, beyond)
+    _followed(call, own, tol, values, sizes, scale, drift, relative, largest, beyond)
     if limited:
         var of = own.summed(many, D64_ONE)
         var groups = Int(of[DP_BLOCKS])
@@ -364,7 +374,7 @@ def _beyond(own: _Track, names: List[String], which: Int, t: Int, far: Float64, 
     """The refusal of a solution along which a quantity moves by more than tol."""
     var b = which // own.k
     var text = "'" + names[which - b * own.k] + "'" + (" of trajectory " + String(b) if own.b > 1 else String(""))
-    if far != far:
+    if not (abs(far) < 1.7976931348623157e308):
         return _refused(where, text + " is no finite number at t = " + String(own.times[t]) + ": the solution did not get there, or the quantity is not defined there")
     return _refused(where, text + " has drifted by " + String(abs(far)) + " of its size at t = " + String(own.times[t]) + ", beyond tol = " + String(tol))
 
@@ -372,66 +382,138 @@ def _beyond(own: _Track, names: List[String], which: Int, t: Int, far: Float64, 
 # ---------------------------------------------------------------- the transpose
 
 
-def _sum_over[DEVICE: Bool, KIND: Int](mut call: CellCall[DriftCells, DEVICE], own: _Track, lines: Int, n: Int, factor: D64, src: Int, by: Int, dst: Int) raises:
-    """`lines` sums of n terms into dst."""
+def _sum_over[DEVICE: Bool, KIND: Int](mut call: CellCall[DriftCells, DEVICE], own: _Track, lines: Int, n: Int, factor: D64, src: Int, by: Int, weights: Int,
+                                       dst: Int) raises:
+    """`lines` sums of n terms into dst. `weights`: what a signed one reads too."""
     var p = own.summed(n, factor)
     var blocks = Int(p[DP_BLOCKS])
     var width = Int(p[DP_WIDTH])
     var numbers = call.says(p^)
     if blocks == 1:
-        call.run[DR_SUMS, KIND](lines, 4 * width, numbers, src, by, 0, dst)
+        call.run[DR_SUMS, KIND](lines, 4 * width, numbers, src, by, weights, dst)
         return
     var parts = call.room(lines * blocks)
-    call.run[DR_SUMS, KIND](lines * blocks, 4 * width, numbers, src, by, 0, parts)
+    call.run[DR_SUMS, KIND](lines * blocks, 4 * width, numbers, src, by, weights, parts)
     call.run[DR_FOLD, 0](lines, blocks, numbers, parts, 0, 0, dst)
 
 
+def _from_values[DEVICE: Bool](mut call: CellCall[DriftCells, DEVICE], own: _Track, of: Int, y: Int, args: Int, weights: Int, given: Int) raises -> Int:
+    """The gradients `given` in the answer `of` as those in the values, a number a row, and, of `relative` and `scale`, behind them as many in the sums of the
+    magnitudes (sensitivity/drift_cells.mojo THE TRANSPOSE OF THE OTHER ANSWERS). What the forward call answered is made again where it is read."""
+    var many = own.b * own.k
+    var rows = many * own.t
+    var numbers = call.says(own.numbers())
+    if of == DT_DRIFT:
+        var total = call.room(many)
+        _sum_over[DEVICE, DS_TIMES](call, own, many, own.t, D64_ONE, given, 0, 0, total)
+        var made = call.room(rows)
+        call.run[DR_TURNED, DT_DRIFT](rows, 2, numbers, given, total, 0, made)
+        return made
+    var values = call.room(rows)
+    var sizes = call.room(rows)
+    var scale = call.room(many)
+    var drift = call.room(rows)
+    var relative = call.room(rows)
+    var largest = call.room(many)
+    var beyond = call.room(many)
+    _values(call, own, y, args, weights, values, sizes)
+    _followed(call, own, 0.0, values, sizes, scale, drift, relative, largest, beyond)
+    # the time at which the largest number stands
+    var src = drift if of == DT_MAX_DRIFT else sizes
+    var most = largest if of == DT_MAX_DRIFT else scale
+    var p = own.summed(own.t, D64_ONE)
+    var blocks = Int(p[DP_BLOCKS])
+    var width = Int(p[DP_WIDTH])
+    var walk = call.says(p^)
+    var at = call.room(many)
+    if blocks == 1:
+        call.run[DR_REACHED](many, width, walk, src, most, 0, at)
+    else:
+        var parts = call.room(many * blocks)
+        call.run[DR_REACHED](many * blocks, width, walk, src, most, 0, parts)
+        call.run[DR_REACHED_LAST](many, blocks, walk, parts, 0, 0, at)
+    if of == DT_MAX_DRIFT:
+        var made = call.room(rows)
+        call.run[DR_TURNED, DT_MAX_DRIFT](rows, 4, numbers, drift, 0, given, made, at)
+        return made
+    var made = call.room(2 * rows)
+    if of == DT_SCALE:
+        call.run[DR_TURNED, DT_SCALE](rows, 2, numbers, 0, 0, given, made, at)
+        return made
+    var to_drift = call.room(rows)
+    var shares = call.room(rows)
+    call.run[DR_SHARED](rows, 4, numbers, given, scale, relative, to_drift, shares)
+    var total = call.room(many)
+    var to_size = call.room(many)
+    _sum_over[DEVICE, DS_TIMES](call, own, many, own.t, D64_ONE, to_drift, 0, 0, total)
+    _sum_over[DEVICE, DS_TIMES](call, own, many, own.t, D64_ONE, shares, 0, 0, to_size)
+    call.run[DR_TURNED, DT_RELATIVE](rows, 2, numbers, to_drift, total, to_size, made, at)
+    return made
+
+
 def _drift_vjp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """invariant_drift_vjp(t, y, grad_values, quantity, ...)."""
+    """invariant_drift_vjp(t, y, grad, quantity, ..., of)."""
     var where = String("mojolearn.integrate.invariant_drift_vjp")
     var own = _Track(a, q, f, where)
     var grad = SensGiven(a, q, _A_GRAD)
+    var of = q[unsafe_offset=_I_OF]
+    var signed = of == DT_RELATIVE or of == DT_SCALE
     var whole = own.lead.copy()
-    whole.append(own.t)
+    if of != DT_MAX_DRIFT and of != DT_SCALE:  # (a number a quantity has no axis of times)
+        whole.append(own.t)
     whole.append(own.k)
     var fits = grad.x.rank() == len(whole)
     for j in range(len(whole)):  # small-loop(the answer's axes)
         fits = fits and grad.x.dims[j] == whole[j]
     if not fits:
-        raise _refused(where, "grad_values has the shape of invariant_drift's values, " + fn_shape_text(whole) + ", got " + fn_shape_text(grad.x.dims))
+        raise _refused(where, "grad has the shape of the answer of invariant_drift that `of` names, here " + fn_shape_text(whole) + ", got "
+            + fn_shape_text(grad.x.dims))
     var there = own.there or grad.there
     var fields = FnResult([String("grad_y"), String("grad_args"), String("grad_weights")], [FN_F64, FN_F64, FN_F64])
     var answers = LentAnswers(there)
     var call = CellCall[DriftCells, DEVICE]()
     var to_y = call.asked(answers.alloc(fields, 0, own.y.x.dims), own.y.count(), there)
     var y = call.given(own.y.x.address, own.y.count(), own.y.there)
+    var args = call.given(own.args.x.address, own.args.count(), own.args.there) if own.m > 0 else 0
+    var weights = call.given(own.weights.x.address, own.weights.count(), own.weights.there) if own.kind == DR_LINEAR else 0
     var given = call.given(grad.x.address, grad.count(), grad.there)
+    if of != DT_VALUES:
+        given = _from_values(call, own, of, y, args, weights, given)
     var points = own.b * own.t * own.g
     if own.kind == DR_VALUES:
         var slots = um_plan_header(own.plan, UH_SLOTS)
         var words = 2 * slots + own.c + um_plan_header(own.plan, UH_D)
         var most = opt_range(2 * words, points)
-        var args = call.given(own.args.x.address, own.args.count(), own.args.there) if own.m > 0 else 0
         var scratch = call.room(points * own.m + most * words)
         var work = (1 + 2 * own.k) * (program_work(own.plan) + 8 * (own.c + own.m))
         var first = 0
         while first < points:  # driver-loop: over the ranges of a call (one unless it is huge)
             var part = min(most, points - first)
-            call.run[DR_PULL](part, work, call.says(own.programmed(first, words, points * own.m)), y, args, given, to_y, scratch)
+            var numbers = call.says(own.programmed(first, words, points * own.m))
+            if signed:
+                call.run[DR_PULL, DR_SIGNED](part, work, numbers, y, args, given, to_y, scratch)
+            else:
+                call.run[DR_PULL](part, work, numbers, y, args, given, to_y, scratch)
             first += part
         if own.m > 0:
             var to_args = call.asked(answers.alloc(fields, 1, own.args.x.dims), own.args.count(), there)
             var owners = own.b if own.each else 1
-            _sum_over[DEVICE, 0](call, own, owners * own.m, points // owners, D64_ONE, scratch, 0, to_args)
+            _sum_over[DEVICE, DS_ARGS](call, own, owners * own.m, points // owners, D64_ONE, scratch, 0, 0, to_args)
     else:
         var numbers = call.says(own.numbers())
         if own.kind == DR_OWN:
-            call.run[DR_PULL_Y, DR_OWN](points * own.c, 4, numbers, 0, 0, given, to_y)
+            if signed:
+                call.run[DR_PULL_Y, DR_OWN + DR_SIGNED](points * own.c, 6, numbers, y, 0, given, to_y)
+            else:
+                call.run[DR_PULL_Y, DR_OWN](points * own.c, 4, numbers, 0, 0, given, to_y)
         else:
-            var weights = call.given(own.weights.x.address, own.weights.count(), own.weights.there)
-            call.run[DR_PULL_Y, DR_LINEAR](points * own.c, 4 * own.k, numbers, 0, weights, given, to_y)
             var to_weights = call.asked(answers.alloc(fields, 2, own.weights.x.dims), own.weights.count(), there)
-            _sum_over[DEVICE, 1](call, own, own.k * own.c, points, dw(own.cell), y, given, to_weights)
+            if signed:
+                call.run[DR_PULL_Y, DR_LINEAR + DR_SIGNED](points * own.c, 8 * own.k, numbers, y, weights, given, to_y)
+                _sum_over[DEVICE, DS_WEIGHTS + DR_SIGNED](call, own, own.k * own.c, points, dw(own.cell), y, given, weights, to_weights)
+            else:
+                call.run[DR_PULL_Y, DR_LINEAR](points * own.c, 4 * own.k, numbers, 0, weights, given, to_y)
+                _sum_over[DEVICE, DS_WEIGHTS](call, own, own.k * own.c, points, dw(own.cell), y, given, 0, to_weights)
     call.finish()
     answers.give(fields)
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()

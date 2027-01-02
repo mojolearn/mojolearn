@@ -21,7 +21,7 @@ gradient of the answer:
   analyze.hdmr         Sa, Sb, S, ST and the sums in Y and X: analyze.hdmr_backward (sensitivity/cells_hdmr.mojo THE GRADIENT, and
                        cells_hdmr_points.mojo THE GRADIENT IN X)
   analyze.hdmr_emulate Y in X: the slopes hdmr_emulate(gradient=True) answers, times g; in Em and X: analyze.hdmr_emulate_backward
-  integrate.invariant_drift   values and drift in y, args and weights: integrate.invariant_drift_vjp (sensitivity/rules_drift.mojo)
+  integrate.invariant_drift   every answer in y, args and weights:integrate.invariant_drift_vjp (sensitivity/rules_drift.mojo)
 An index does not depend on the bounds but through X, so its gradient in the problem is 0, dgsm's own excepted, which is refused; and the
 order of the points, their classes and the direction of a step do not move with X, so those of morris, ff, rbd_fast and delta are 0 there.
 Refused in words: the widths of the intervals (`*_conf`), hdmr's select and Em, and analyze.pawn.
