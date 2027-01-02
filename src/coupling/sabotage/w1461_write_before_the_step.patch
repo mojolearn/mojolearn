@@ -1,0 +1,8 @@
+diff --git a/coupling/actor.mojo b/coupling/actor.mojo
+--- a/coupling/actor.mojo
++++ b/coupling/actor.mojo
+@@ -123,3 +123,3 @@
+         if last and self.writes > 0:
+-            self._load(col, self.programs[1], s, next, start, end)
++            self._load(col, self.programs[1], s, state, start, end)  # SABOTAGE w1461-write-before-the-step
+             self.programs[1]._run[False](col, self.members, self.programs[1].values, self.members)
