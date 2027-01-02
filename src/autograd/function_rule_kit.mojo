@@ -331,7 +331,15 @@ struct RuleProgram(Movable):
                 return self._wide_pair(which, a, b, shape)
             if code == _MINIMUM or code == _MAXIMUM:
                 var first_wins = self.compare(RULE_LE if code == _MINIMUM else RULE_GE, a, b)
-                return self.pick(first_wins, a, b)
+                # (audit w1463a: `pick`'s own node with one int behind its kind, which the wide operation does not read: 1
+                # the lesser, 2 the greater. The deriver tells it from a choice a rule wrote: two equal values share the
+                # gradient, as in float32: autograd/function_rule_state.mojo `_pull_wide`)
+                var left = self.widened(a)
+                var right = self.widened(b)
+                var said: List[Int] = [WIDE_WHERE, 1]
+                if code == _MAXIMUM:
+                    said[1] = 2
+                return self._wide([first_wins, left, right], said, shape)
             if code == _POW:  # lane w1463: a power whose exponent is a value (a statement's, an expression's)
                 return self._wide_pair(WIDE_POW, a, b, shape)
             raise Error("ValueError: a derivative rule's operation " + String(code) + " of two values is not written in "

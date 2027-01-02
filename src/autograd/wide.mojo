@@ -19,7 +19,8 @@ would flush or round its halves), and it carries no gradient.
     WIDE_CONST ()         ints [kind, low, high]: one number, its float64 word in two int32
     WIDE_BINARY (a, b)    ints [kind, which(, comparison)]: add, sub, mul, div, pow, compare (1.0 or 0.0)
     WIDE_UNARY (a)        ints [kind, which]: exp, log, sqrt, abs, sign, floor
-    WIDE_WHERE (c, a, b)  a where c is not 0, else b
+    WIDE_WHERE (c, a, b)  a where c is not 0, else b (a second int, 1 or 2, says to the deriver alone that it is the lesser or
+                          the greater of a and b)
     WIDE_FIELD (y)        the tensor a function node answered, as wide values: the function's own float64 words where
                           its answer is float64 (no rounding, no copy on the function's own column), else its float32
                           words widened. The session's part (autograd/ops_api.mojo `_wide_field`): it holds the answers

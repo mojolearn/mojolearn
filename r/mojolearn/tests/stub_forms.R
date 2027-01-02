@@ -713,6 +713,16 @@ test_that("handles: a function's new state above 2^53 is its exact word, freed o
                      "1152921504606846977")
   }
   expect_identical(mojolearn:::.ml_word(c(0, 4294967297), 2L), "4294967297")
+  # a session tensor's id is an R number: the largest one a float64 tensor has, 2^53 - 1 (bytes FF x 6, 1F, 00), and the
+  # first one's, 2^52 + 1 (01, 00 x 5, 10, 00), come back and are sent digit for digit; 2^53 is refused, never another tensor
+  wide <- structure(9007199254740991, ml_int64 = words_of(0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F, 0))
+  first <- structure(4503599627370497, ml_int64 = words_of(1, 0, 0, 0, 0, 0, 0x10, 0))
+  for (id in list(list(wide, "9007199254740991"), list(first, "4503599627370497"))) {
+    tensor <- mojolearn:::.ml_tensor(NULL, mojolearn:::.ml_tensor_id(id[[1L]]))
+    expect_identical(sprintf("%.0f", mojolearn:::.ml_tensor_ids(tensor)), id[[2L]])
+  }
+  expect_error(mojolearn:::.ml_tensor_id(structure(2^53, ml_int64 = words_of(0, 0, 0, 0, 0, 0, 0x20, 0))),
+               "past 2^53", fixed = TRUE)
   # a double past 2^53 given as a handle is refused, never rounded to another state's handle
   expect_error(.Call(mojolearn:::C_ml_adopt_state, 0, 2^60, ""), "past 2^53", fixed = TRUE)
   rm(model)

@@ -1034,6 +1034,21 @@ def _pull_wide(mut p: RuleProgram, v: Int, g: Int, args: List[Int], ints: List[I
             var d = p.mul(g, side)
             _meet(p, moves, grads, a, d)
         # (a sign, a floor: nothing passes)
+    elif kind == WIDE_WHERE and len(ints) > 1:
+        # audit w1463a: the lesser (1) or the greater (2) of two values (`RuleProgram._binary`): the operand that is taken,
+        # two equal ones half each, `_pull_node`'s statements (module note A TIE). Before, a tie's whole gradient went to
+        # the first operand in float64 and was shared in float32
+        var x = args[1]
+        var y = args[2]
+        var wins = p.compare(RULE_LT, x, y) if ints[1] == 1 else p.compare(RULE_LT, y, x)
+        var ties = p.compare(RULE_EQ, x, y)
+        var half = p.scale(ties, Float32(0.5))
+        var share = p.add(wins, half)
+        var first = p.mul(g, share)
+        _meet(p, moves, grads, x, first)
+        if moves[y]:
+            var rest = p.sub(g, first)
+            _meet(p, moves, grads, y, rest)
     elif kind == WIDE_WHERE:
         var none = p.number(g, Float32(0))
         if moves[args[1]]:
