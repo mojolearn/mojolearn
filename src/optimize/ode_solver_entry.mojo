@@ -7,7 +7,7 @@ family table's operation 6 (optimize/ivp_body.mojo) takes up a workspace where t
 workspace, and a step is one call of at most one step (IV_STEPS 1). No second body of any method.
 
 THE STATE a solver object holds: `words` (2, W) and `counts` (2, K, int64 to a caller, as every integer an object holds),
-the float32 workspace and the int32 words of
+the workspace, in the word of the integration, and the int32 words of
 `stepper_problem`, row 0 before the last step and row 1 now. The dense output of a step is the same step taken once more from
 row 0 with the times asked for as t_eval: one step's work a call, and the numbers solve_ivp gives at those times. What no
 step has written is 0, and a step that ends the integration leaves row 1 as it was: every word is the same on every column.
@@ -20,6 +20,9 @@ read by its own `ivp_plan`, with these words in place of what a solver has not:
         57, 58, 59  the dtype words of y0 (y), args and words, which a session may lend on the device (lane w922a); of
             ode_dense_evaluate, where those ints are the times' extents, 73, 85 and 84
         48, 49  counts' two extents, a matrix of two rows; 50, 51 jac_sparsity's
+        52  dtype (0 None, 1 'float32', 2 'float64'): RK45's, RK23's and DOP853's
+THE WORD W of a call (lane S10b) is dtype's: float32, or a float64 as its 64 bits (optimize/ivp_body.mojo `WideStepper`): y, args and
+words are read in it, and y and words answered in it (`_Given`, one copy a call of an array that came in the other width).
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work.
 
 A CALL THAT WAS LENT AN ARRAY (`_start_there`, `_step_there`, `_evaluate_there`) keeps y and words on the device: the step runs
@@ -28,26 +31,28 @@ of a DenseOutput are put in order on the host."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import _nd_nan
 from core.device_lent import LentAnswers, device_view, publish_words, words_home
-from core.device_write import on_device
-from core.hostptr import f32_ptr
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.device import _opt_ctx, _up, _up_i32
-from optimize.ivp_lent import ivp_order_launch
+from optimize.device import _opt_ctx, _up_i32
+from optimize.ivp_lent import StepperGiven, ivp_order_launch
 from core.fn_entry_kit import field_f64, field_i64
 from core.fn_f5_shared import (
-    F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_singles,
+    F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint,
 )
-from core.member_dtypes import MEMBER_F32, MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import ResultArray, result_notices_append
-from optimize.fn_shared import opt_put, opt_ran_on_cpu, opt_shape
+from core.width_words import ueq, ule
+from optimize.fn_shared import opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T, _FS_T_OLD
-from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, _band, ivp_lent_bits, ivp_plan, ivp_structure
-from optimize.stepper_answer import IvpPlan, stepper_operation
+from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, _band, ivp_lent_bits, ivp_plan, ivp_structure, ivp_word_served
+from optimize.stepper_answer import IvpPlan, StepperPlan, _words_field, stepper_operation
+from optimize.stepper_call import STEPPER_FLOAT64, stepper_bytes, stepper_dtype, stepper_words
 from optimize.lsoda_body import _LS_METH, _LS_NQ, _LS_NQU, ivs_layout
 from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions
 from optimize.vode_body import VO_NEWQ, VO_NQ
+from pkpd.width_steps import onumber, oword
 from optimize.words import (
     IN_LEN, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_STATE, IN_STEPS, IN_TIMES, IV_COUNT, IV_METHOD, IV_NT, IV_RECORD,
     IV_RESUME, IV_STEPS, IV_TIMES, IVP_FAILED, IVP_FINISHED, IVP_METHOD_LSODA, IVP_METHOD_VODE,
@@ -64,7 +69,8 @@ comptime _A_COUNTS = 5
 comptime _A_AT = 6
 comptime _A_T_OLD = 7
 comptime _A_SPARSITY = 12  # Radau's and BDF's jac_sparsity (float32, on the host)
-comptime _I_SPARSITY_ROWS = 50  # and its two extents, behind counts' own two (48, 49): no other word of any of the four requests is free
+comptime _I_SPARSITY_ROWS = 50  # and its two extents, behind counts' own two (48, 49)
+comptime _I_WORD = 52  # dtype: behind those, the last free words (52 to 55) of the four requests
 comptime _I_STATUS = 73
 comptime _I_METHOD = 79
 comptime _I_NFEV = 84
@@ -99,7 +105,48 @@ def _solver_lent(q: F5IntPtr, y: Int, args: Int, words: Int) -> Int:
     return ivp_lent_bits(q, y, args) | (_LENT_WORDS if on_device(q[unsafe_offset=words]) else 0)
 
 
-def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[String], lent: Int) raises -> IvpPlan:
+def _wide(q: F5IntPtr) raises -> Bool:
+    """Whether the call asks float64, which the explicit pairs serve: one test a call."""
+    if q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64:
+        return False
+    ivp_word_served(q[unsafe_offset=_I_METHOD], String(_WHERE))
+    return True
+
+
+struct _Given[W: DType](Movable):
+    """The addresses of a call whose y, args and words are in the word W (optimize/ivp_lent.mojo `StepperGiven`: each itself
+    where it came so). The value outlives the call's last wait."""
+
+    var y: StepperGiven[Self.W]
+    var args: StepperGiven[Self.W]
+    var words: StepperGiven[Self.W]
+    var addresses: List[Int]
+
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, y: Int, args: Int, words: Int) raises:
+        """`y`, `args`, `words`: the ints that hold those arrays' dtype words (`words` -1: the call has none)."""
+        self.y = StepperGiven[Self.W](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=y])
+        self.args = StepperGiven[Self.W](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=args])
+        self.addresses = List[Int](capacity=_ADDRESSES)
+        for k in range(_ADDRESSES):  # small-loop(the request's addresses)
+            self.addresses.append(a[unsafe_offset=k])
+        if words < 0:
+            self.words = StepperGiven[Self.W](0, 0, 0)
+        else:
+            var held = a[unsafe_offset=_A_WORDS]
+            comptime if Self.W == DType.uint64:  # (a float32 solver's words are no state of a float64 one, whatever their count)
+                if held != 0 and (q[unsafe_offset=words] & ~DEVICE_ARRAY_BIT) != stepper_dtype[Self.W]():
+                    raise Error("ValueError: " + String(_WHERE) + ": words and counts are not the state of a solver of this fun and method"
+                                + " with dtype='float64'")
+            self.words = StepperGiven[Self.W](held, f5_count(opt_shape(q, _A_WORDS)) if held != 0 else 0, q[unsafe_offset=words])
+        self.addresses[0] = self.y.address
+        self.addresses[3] = self.args.address
+        self.addresses[_A_WORDS] = self.words.address if words >= 0 else 0
+
+    def at(self) -> F5IntPtr:
+        return f5_ints(Int(self.addresses.unsafe_ptr()))
+
+
+def _solver_plan[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[String], lent: Int) raises -> StepperPlan[W]:
     """solve_ivp's reading of the same call over (t0, t_bound), without events or t_eval; `lent`: `_solver_lent`'s."""
     if len(opt_shape(q, 0)) != 1:
         raise Error("ValueError: `y0` must be 1-dimensional.")
@@ -129,25 +176,25 @@ def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[Stri
         own.min_step = f[unsafe_offset=_F_MIN_STEP]
     var own_a: F5IntPtr = addresses.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var own_q: F5IntPtr = ints.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    var plan = ivp_plan(own_a, own_q, f, String(_WHERE), "fun", False, own, String(""), notices,
-                        lent & (IVP_LENT_Y0 | IVP_LENT_ARGS))
+    var plan = ivp_plan[W](own_a, own_q, f, String(_WHERE), "fun", False, own, String(""), notices,
+                           lent & (IVP_LENT_Y0 | IVP_LENT_ARGS))
     _ = len(span) + len(addresses) + len(ints)  # read through the addresses above
     return plan^
 
 
-def _launch(table: NativeDescriptorCall, mut plan: IvpPlan, y: Int, mut words: List[Float32], mut counts: List[Int32],
-            mut at_times: List[Float32], steps: Int, resume: Bool, held: Int = 0) raises -> List[Float32]:
+def _launch[W: DType, //](table: NativeDescriptorCall, mut plan: StepperPlan[W], y: Int, mut words: List[Scalar[W]], mut counts: List[Int32],
+                          mut at_times: List[Scalar[W]], steps: Int, resume: Bool, held: Int = 0) raises -> List[Scalar[W]]:
     """At most `steps` steps from the workspace; answers the record, [t, y] a step. `held`: the device words the workspace
     is in instead (`plan.lend` has said so), which `words` then says nothing of."""
-    var record = List[Float32](length=max(steps * (1 + plan.n), 1), fill=Float32(0))
+    var record = List[Scalar[W]](length=max(steps * (1 + plan.n), 1), fill=Scalar[W](0))
     _steps(table, plan, y, Int(at_times.unsafe_ptr()), Int(record.unsafe_ptr()),
            held if held != 0 else Int(words.unsafe_ptr()), counts, steps, resume)
     _ = len(at_times) + len(words)
     return record^
 
 
-def _steps(table: NativeDescriptorCall, mut plan: IvpPlan, y: Int, states_at: Int, record_at: Int, words_at: Int,
-           mut counts: List[Int32], steps: Int, resume: Bool) raises:
+def _steps[W: DType, //](table: NativeDescriptorCall, mut plan: StepperPlan[W], y: Int, states_at: Int, record_at: Int, words_at: Int,
+                         mut counts: List[Int32], steps: Int, resume: Bool) raises:
     """The family table's operation over one state, its words where the addresses say (`plan.lend`: on the device)."""
     plan.p[IV_STEPS] = steps
     plan.p[IV_RECORD] = 1  # a full record is what ends the call after its step
@@ -177,15 +224,16 @@ def _orders_held(plan: IvpPlan, words: List[Float32]) -> Bool:
             and words[at + _LS_NQU] >= Float32(0) and words[at + _LS_NQU] <= top)
 
 
-def _held(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut words: List[Float32], mut counts: List[Int32]) raises:
+def _held[W: DType, //](a: F5IntPtr, q: F5IntPtr, plan: StepperPlan[W], second: Bool, mut words: List[Scalar[W]], mut counts: List[Int32]) raises:
     """One row of the state the call gives: before the last step, or (second) now. `words` is empty before."""
     _held_counts(a, q, plan, second, counts)
-    words.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_WORDS]).unsafe_offset(plan.words if second else 0), length=plan.words))
-    if not _orders_held(plan, words):
-        raise Error("ValueError: " + String(_WHERE) + ": words hold an order that no solver leaves")
+    words.extend(Span(unsafe_ptr=stepper_words[W](a[unsafe_offset=_A_WORDS]).unsafe_offset(plan.words if second else 0), length=plan.words))
+    comptime if W == DType.float32:  # (the two methods whose words hold orders are float32's alone: `_wide`)
+        if not _orders_held(rebind[IvpPlan](plan), rebind[List[Float32]](words)):
+            raise Error("ValueError: " + String(_WHERE) + ": words hold an order that no solver leaves")
 
 
-def _held_counts(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut counts: List[Int32]) raises:
+def _held_counts[W: DType, //](a: F5IntPtr, q: F5IntPtr, plan: StepperPlan[W], second: Bool, mut counts: List[Int32]) raises:
     """The state's integers of that row, after the check of both arrays' sizes."""
     var words_shape = opt_shape(q, _A_WORDS)
     var counts_shape = opt_shape(q, _A_COUNTS)
@@ -203,18 +251,18 @@ def _held_counts(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut coun
         raise Error("ValueError: " + String(_WHERE) + ": counts hold an order or a count of times that no solver leaves")
 
 
-def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, status: Int, nfev: Int, njev: Int, nlu: Int,
-            before: List[Float32], now: List[Float32], before_counts: List[Int32], now_counts: List[Int32],
-            notices: List[String], result: Int) raises:
+def _answer[W: DType, //](plan: StepperPlan[W], t: Float64, t_old: Float64, var y: ResultArray, status: Int, nfev: Int, njev: Int, nlu: Int,
+                          before: List[Scalar[W]], now: List[Scalar[W]], before_counts: List[Int32], now_counts: List[Int32],
+                          notices: List[String], result: Int) raises:
     """The fields a solver object holds."""
     var fields = List[ResultArray]()
     fields.append(_time("t", t))
     fields.append(y^)
     _numbers(fields, t_old, status, nfev, njev, nlu)
-    var both = List[Float32](capacity=2 * plan.words)
+    var both = List[Scalar[W]](capacity=2 * plan.words)
     both.extend(Span(before))
     both.extend(Span(now))
-    fields.append(opt_put("words", both, 0, [2, plan.words]))
+    fields.append(_words_field("words", both, [2, plan.words]))
     _last(plan, fields, before_counts, now_counts, notices)
     f5_mint(fields^, result)
 
@@ -228,8 +276,8 @@ def _numbers(mut fields: List[ResultArray], t_old: Float64, status: Int, nfev: I
     fields.append(field_i64("nlu", nlu))
 
 
-def _last(plan: IvpPlan, mut fields: List[ResultArray], before_counts: List[Int32], now_counts: List[Int32],
-          notices: List[String]) raises:
+def _last[W: DType, //](plan: StepperPlan[W], mut fields: List[ResultArray], before_counts: List[Int32], now_counts: List[Int32],
+                        notices: List[String]) raises:
     """The fields behind a solver's words, and the call's notices."""
     var counts = f5_field("counts", MEMBER_I64, [2, plan.ints], False)
     var at = f5_ints(f5_addr(counts))
@@ -245,33 +293,35 @@ def _last(plan: IvpPlan, mut fields: List[ResultArray], before_counts: List[Int3
 # ---------------------------------------------------------------- a call that was lent an array (module note)
 
 
-def _laid(ctx: DeviceContext, address: Int, there: Bool, mut dst: DeviceBuffer[DType.float32], count: Int) raises:
+def _laid[W: DType, //](ctx: DeviceContext, address: Int, there: Bool, mut dst: DeviceBuffer[W], count: Int) raises:
     """The caller's `count` words, on the device (`there`) or the host, copied to `dst`; queued."""
     if there:
-        var source = device_view[DType.float32](ctx, address, count)
+        var source = device_view[W](ctx, address, count)
         ctx.enqueue_copy(dst_buf=dst, src_buf=source)
         _ = source^  # a view: the lender's words outlive the call
     else:
-        ctx.enqueue_copy(dst_buf=dst, src_ptr=f32_ptr(address))
+        ctx.enqueue_copy(dst_buf=dst, src_ptr=stepper_words[W](address))
 
 
-struct _There(Movable):
+struct _There[W: DType](Movable):
     """The two device answers of a step or a start: y (n words) and words (2, W), at their places among the fields."""
+
+    comptime EACH = stepper_bytes[Self.W]()  # the bytes of a word
 
     var made: LentAnswers
     var y: Int
     var words: Int
 
-    def __init__(out self, plan: IvpPlan) raises:
+    def __init__(out self, plan: StepperPlan[Self.W]) raises:
         self.made = LentAnswers(True)
-        self.y = self.made.make(String("y"), MEMBER_F32, [plan.n], 4 * plan.n, 1)
-        self.words = self.made.make(String("words"), MEMBER_F32, [2, plan.words], 8 * plan.words, 6)
+        self.y = self.made.make(String("y"), stepper_dtype[Self.W](), [plan.n], Self.EACH * plan.n, 1)
+        self.words = self.made.make(String("words"), stepper_dtype[Self.W](), [2, plan.words], 2 * Self.EACH * plan.words, 6)
 
-    def mint(mut self, ctx: DeviceContext, plan: IvpPlan, t: Float64, t_old: Float64, status: Int, nfev: Int, njev: Int,
+    def mint(mut self, ctx: DeviceContext, plan: StepperPlan[Self.W], t: Float64, t_old: Float64, status: Int, nfev: Int, njev: Int,
              nlu: Int, before_counts: List[Int32], now_counts: List[Int32], notices: List[String], result: Int) raises:
         """The fields a solver object holds (`_answer`), its two arrays on the device; the queue's one last wait."""
-        publish_words(ctx, self.y, plan.n, MEMBER_F32)
-        publish_words(ctx, self.words, 2 * plan.words, MEMBER_F32)
+        publish_words(ctx, self.y, plan.n, stepper_dtype[Self.W]())
+        publish_words(ctx, self.words, 2 * plan.words, stepper_dtype[Self.W]())
         ctx.synchronize()
         var fields = List[ResultArray]()
         fields.append(_time("t", t))
@@ -283,22 +333,22 @@ struct _There(Movable):
         f5_mint(fields^, result)
 
 
-def _start_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, notices: List[String], result: Int) raises:
+def _start_there[W: DType, //](a: F5IntPtr, table: NativeDescriptorCall, mut plan: StepperPlan[W], notices: List[String], result: Int) raises:
     """`ode_solver_start` in the words it answers: row 0 by the operation, row 1 a copy of it."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
         var ctx = _opt_ctx()
-        var made = _There(plan)
-        var y = device_view[DType.float32](ctx, made.y, plan.n)
+        var made = _There[W](plan)
+        var y = device_view[W](ctx, made.y, plan.n)
         _laid(ctx, a[unsafe_offset=0], plan.y0_there, y, plan.n)
         var counts = List[Int32](length=plan.ints, fill=Int32(0))
-        var none = List[Float32](length=1, fill=Float32(0))
+        var none = List[Scalar[W]](length=1, fill=Scalar[W](0))
         plan.lend(1 << 4, 0)
         _steps(table, plan, a[unsafe_offset=0], Int(none.unsafe_ptr()), Int(none.unsafe_ptr()), made.words, counts, 0, False)
         _ = len(none)
-        var before = device_view[DType.float32](ctx, made.words, plan.words)
-        var now = device_view[DType.float32](ctx, made.words + 4 * plan.words, plan.words)
+        var before = device_view[W](ctx, made.words, plan.words)
+        var now = device_view[W](ctx, made.words + stepper_bytes[W]() * plan.words, plan.words)
         ctx.enqueue_copy(dst_buf=now, src_buf=before)
         made.mint(ctx, plan, plan.clock.t0, Float64(_nd_nan()), 0, Int(counts[IN_NFEV]), Int(counts[IN_NJEV]),
                   Int(counts[IN_NLU]), counts, counts, notices, result)
@@ -307,22 +357,23 @@ def _start_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, no
         _ = now^
 
 
-def _step_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, lent: Int, before_counts: List[Int32],
-                result: Int) raises:
+def _step_there[W: DType, //](a: F5IntPtr, table: NativeDescriptorCall, mut plan: StepperPlan[W], lent: Int, before_counts: List[Int32],
+                              result: Int) raises:
     """`ode_solver_step` in the words it answers: row 0 the state given, row 1 a copy that the step is taken in."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
         var ctx = _opt_ctx()
-        var made = _There(plan)
-        var now_at = made.words + 4 * plan.words
-        var before = device_view[DType.float32](ctx, made.words, plan.words)
-        var now = device_view[DType.float32](ctx, now_at, plan.words)
-        _laid(ctx, a[unsafe_offset=_A_WORDS] + 4 * plan.words, lent & _LENT_WORDS != 0, before, plan.words)
+        comptime each = stepper_bytes[W]()
+        var made = _There[W](plan)
+        var now_at = made.words + each * plan.words
+        var before = device_view[W](ctx, made.words, plan.words)
+        var now = device_view[W](ctx, now_at, plan.words)
+        _laid(ctx, a[unsafe_offset=_A_WORDS] + each * plan.words, lent & _LENT_WORDS != 0, before, plan.words)
         ctx.enqueue_copy(dst_buf=now, src_buf=before)
         var counts = before_counts.copy()
-        var none = List[Float32](length=1, fill=Float32(0))
-        var record = made.made.room(1 + plan.n)
+        var none = List[Scalar[W]](length=1, fill=Scalar[W](0))
+        var record = made.made.room((1 + plan.n) * (each // 4))
         plan.lend(1 << 3 | 1 << 4, 0)
         _steps(table, plan, a[unsafe_offset=0], Int(none.unsafe_ptr()), record, now_at, counts, 1, True)
         _ = len(none)
@@ -336,34 +387,34 @@ def _step_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, len
             counts = before_counts.copy()
         # the last step's two times, and the step's own, behind one wait (a read, and a wait, each before; a step that failed
         # wrote no record, whose word is then not read)
-        var last = List[Float32](length=_FS_LEN, fill=Float32(0))
-        var took = List[Float32](length=1, fill=Float32(0))
-        var last_there = device_view[DType.float32](ctx, made.words, _FS_LEN)
-        var took_there = device_view[DType.float32](ctx, record, 1)
+        var last = List[Scalar[W]](length=_FS_LEN, fill=Scalar[W](0))
+        var took = List[Scalar[W]](length=1, fill=Scalar[W](0))
+        var last_there = device_view[W](ctx, made.words, _FS_LEN)
+        var took_there = device_view[W](ctx, record, 1)
         ctx.enqueue_copy(dst_ptr=last.unsafe_ptr(), src_buf=last_there)
         ctx.enqueue_copy(dst_ptr=took.unsafe_ptr(), src_buf=took_there)
         ctx.synchronize()
         _ = last_there^  # views of the answers' own words
         _ = took_there^
-        var y = device_view[DType.float32](ctx, made.y, plan.n)
+        var y = device_view[W](ctx, made.y, plan.n)
         var t: Float64
         var t_old = plan.clock.at(last[_FS_T])
         if status == -1:  # the last step stands
             t = t_old
-            t_old = Float64(_nd_nan()) if last[_FS_T] == Float32(0) else plan.clock.at(last[_FS_T_OLD])
+            t_old = Float64(_nd_nan()) if ueq(last[_FS_T], Scalar[W](0)) else plan.clock.at(last[_FS_T_OLD])
             _laid(ctx, a[unsafe_offset=0], plan.y0_there, y, plan.n)
         else:
             t = plan.clock.at(took[0])
-            _laid(ctx, record + 4, True, y, plan.n)
+            _laid(ctx, record + each, True, y, plan.n)
         made.mint(ctx, plan, t, t_old, status, nfev, njev, nlu, before_counts, counts, List[String](), result)
         _ = y^  # views of the answers' own words, named after the wait
         _ = before^
         _ = now^
 
 
-def _evaluate_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, lent: Int, mut counts: List[Int32],
-                    order: List[Int], latest: Float32, asked: Float64, shape: List[Int],
-                    mut fields: List[ResultArray]) raises:
+def _evaluate_there[W: DType, //](a: F5IntPtr, table: NativeDescriptorCall, mut plan: StepperPlan[W], lent: Int, mut counts: List[Int32],
+                                  order: List[Int], latest: Scalar[W], asked: Float64, shape: List[Int],
+                                  mut fields: List[ResultArray]) raises:
     """`ode_dense_evaluate`'s y, on the device: the step taken once more in a copy of row 0. `latest`: the last time asked for
     as the solver keeps it, `asked` as the caller gave it."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -372,25 +423,26 @@ def _evaluate_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan,
         var ctx = _opt_ctx()
         var n = plan.n
         var m = len(order)
+        comptime SINGLES = stepper_bytes[W]() // 4  # the 32-bit words of a word, which `room` counts
         var made = LentAnswers(True)
-        var words_at = made.room(plan.words)
-        var words = device_view[DType.float32](ctx, words_at, plan.words)
+        var words_at = made.room(plan.words * SINGLES)
+        var words = device_view[W](ctx, words_at, plan.words)
         _laid(ctx, a[unsafe_offset=_A_WORDS], lent & _LENT_WORDS != 0, words, plan.words)
-        var states_at = made.room(m * n)
-        var record = made.room(1 + n)
+        var states_at = made.room(m * n * SINGLES)
+        var record = made.room((1 + n) * SINGLES)
         plan.lend(1 << 2 | 1 << 3 | 1 << 4, 0)
         _steps(table, plan, a[unsafe_offset=0], states_at, record, words_at, counts, 1, True)
-        if Int(counts[IN_STEPS]) < 1 or not (latest <= words_home(record, 1)[0]):
+        if Int(counts[IN_STEPS]) < 1 or not ule(latest, words_home[W](record, 1)[0]):
             raise _outside(asked)
         var places = List[Int32](capacity=m)
         for k in range(m):  # admission: the times
             places.append(Int32(order[k]))
         var held = _up_i32(ctx, places)
-        var states = device_view[DType.float32](ctx, states_at, m * n)
-        var address = made.make(String("y"), MEMBER_F32, shape, 4 * m * n, 0)
-        var y = device_view[DType.float32](ctx, address, m * n)
-        ivp_order_launch(ctx, states, held, y, n, m)
-        publish_words(ctx, address, m * n, MEMBER_F32)
+        var states = device_view[W](ctx, states_at, m * n)
+        var address = made.make(String("y"), stepper_dtype[W](), shape, stepper_bytes[W]() * m * n, 0)
+        var y = device_view[W](ctx, address, m * n)
+        ivp_order_launch[W](ctx, states, held, y, n, m)
+        publish_words(ctx, address, m * n, stepper_dtype[W]())
         ctx.synchronize()
         made.give_into(fields)
         _ = held^  # read by the launch; the others are views
@@ -403,40 +455,62 @@ def _outside(asked: Float64) -> Error:
     return Error("ValueError: " + String(_WHERE) + ": a DenseOutput answers between t_old and t, got " + String(asked))
 
 
-def _state(name: String, address: Int, n: Int) -> ResultArray:
-    """n float32 numbers at `address` as a field."""
-    var field = f5_field(name, MEMBER_F32, [n], False)
-    var dst = f5_singles(f5_addr(field))
+def _state[W: DType](name: String, address: Int, n: Int) -> ResultArray:
+    """n words at `address` as a field."""
+    var field = f5_field(name, stepper_dtype[W](), [n], False)
+    var dst = stepper_words[W](f5_addr(field))
     for i in range(n):  # PACK: the state
-        dst[unsafe_offset=i] = f5_singles(address)[unsafe_offset=i]
+        dst[unsafe_offset=i] = stepper_words[W](address)[unsafe_offset=i]
     return field^
 
 
 def ode_solver_start(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """A solver at (t0, y0): f there and the first step's size, as the classes' constructors compute them."""
+    if _wide(q):
+        _start_in[DType.uint64](a, q, f, table, result)
+    else:
+        _start_in[DType.float32](a, q, f, table, result)
+
+
+def _start_in[W: DType](given: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
+    var held = _Given[W](given, q, _I_Y_DTYPE, _I_ARGS_DTYPE, -1)
+    var a = held.at()
     var notices = List[String]()
     var lent = ivp_lent_bits(q, _I_Y_DTYPE, _I_ARGS_DTYPE)
-    var plan = _solver_plan(a, q, f, notices, lent)
+    var plan = _solver_plan[W](a, q, f, notices, lent)
     if lent != 0:
         _start_there(a, table, plan, notices, result)
-        return
-    var words = List[Float32](length=plan.words, fill=Float32(0))
-    var counts = List[Int32](length=plan.ints, fill=Int32(0))
-    var none = List[Float32](length=1, fill=Float32(0))
-    _ = _launch(table, plan, a[unsafe_offset=0], words, counts, none, 0, False)
-    _answer(plan, plan.clock.t0, Float64(_nd_nan()), _state("y", a[unsafe_offset=0], plan.n), 0, Int(counts[IN_NFEV]), Int(counts[IN_NJEV]),
-            Int(counts[IN_NLU]), words, words, counts, counts, notices, result)
+    else:
+        var words = List[Scalar[W]](length=plan.words, fill=Scalar[W](0))
+        var counts = List[Int32](length=plan.ints, fill=Int32(0))
+        var none = List[Scalar[W]](length=1, fill=Scalar[W](0))
+        _ = _launch(table, plan, a[unsafe_offset=0], words, counts, none, 0, False)
+        _answer(plan, plan.clock.t0, Float64(_nd_nan()), _state[W]("y", a[unsafe_offset=0], plan.n), 0, Int(counts[IN_NFEV]),
+                Int(counts[IN_NJEV]), Int(counts[IN_NLU]), words, words, counts, counts, notices, result)
+    _ = held^  # read through its addresses above
 
 
 def ode_solver_step(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `OdeSolver.step`."""
     if q[unsafe_offset=_I_STATUS] != 0:
         raise Error("RuntimeError: Attempt to step on a failed or finished solver.")
+    if _wide(q):
+        var given = _Given[DType.uint64](a, q, _I_Y_DTYPE, _I_ARGS_DTYPE, _I_WORDS_DTYPE)
+        _step_in[DType.uint64](given.at(), q, f, table, result)
+        _ = given^  # read through its addresses
+    else:
+        var given = _Given[DType.float32](a, q, _I_Y_DTYPE, _I_ARGS_DTYPE, _I_WORDS_DTYPE)
+        _step_in[DType.float32](given.at(), q, f, table, result)
+        _ = given^
+
+
+def _step_in[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
+    """`ode_solver_step` of a call in the word W (`_Given`)."""
     var notices = List[String]()
     var lent = _solver_lent(q, _I_Y_DTYPE, _I_ARGS_DTYPE, _I_WORDS_DTYPE)
-    var plan = _solver_plan(a, q, f, notices, lent)
+    var plan = _solver_plan[W](a, q, f, notices, lent)
     notices.clear()  # (the constructor said them)
-    var before = List[Float32]()
+    var before = List[Scalar[W]]()
     var before_counts = List[Int32]()
     if lent != 0:
         _held_counts(a, q, plan, True, before_counts)
@@ -450,7 +524,7 @@ def ode_solver_step(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
         return
     var now = before.copy()
     var counts = before_counts.copy()
-    var none = List[Float32](length=1, fill=Float32(0))
+    var none = List[Scalar[W]](length=1, fill=Scalar[W](0))
     var record = _launch(table, plan, a[unsafe_offset=0], now, counts, none, 1, True)
     var state = Int(counts[IN_STATE])
     var status = 1 if state == IVP_FINISHED else (-1 if state == IVP_FAILED else 0)
@@ -461,13 +535,14 @@ def ode_solver_step(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
         now = before.copy()
         counts = before_counts.copy()
     if status == -1:  # the last step stands
-        var t_old = Float64(_nd_nan()) if before[_FS_T] == Float32(0) else plan.clock.at(before[_FS_T_OLD])
-        _answer(plan, plan.clock.at(before[_FS_T]), t_old, _state("y", a[unsafe_offset=0], plan.n), status, nfev, njev, nlu, before, now,
+        var t_old = Float64(_nd_nan()) if ueq(before[_FS_T], Scalar[W](0)) else plan.clock.at(before[_FS_T_OLD])
+        _answer(plan, plan.clock.at(before[_FS_T]), t_old, _state[W]("y", a[unsafe_offset=0], plan.n), status, nfev, njev, nlu, before, now,
                 before_counts, counts, notices, result)
         return
     _answer(plan, plan.clock.at(record[0]), plan.clock.at(before[_FS_T]),
-            opt_put("y", record, 1, [plan.n]), status, nfev, njev, nlu, before, now, before_counts, counts,
-            notices, result)
+            _state[W]("y", Int(record.unsafe_ptr()) + stepper_bytes[W](), plan.n), status, nfev, njev, nlu, before, now, before_counts,
+            counts, notices, result)
+    _ = len(record)  # (read through its address)
 
 
 def ode_dense_output(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
@@ -484,13 +559,25 @@ def ode_dense_output(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 def ode_dense_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `DenseOutput.__call__` at times inside the last step: (n,) for one time, (n, m) for m."""
+    if _wide(q):
+        var given = _Given[DType.uint64](a, q, _I_AT_Y_DTYPE, _I_AT_ARGS_DTYPE, _I_AT_WORDS_DTYPE)
+        _evaluate_in[DType.uint64](given.at(), q, f, table, result)
+        _ = given^  # read through its addresses
+    else:
+        var given = _Given[DType.float32](a, q, _I_AT_Y_DTYPE, _I_AT_ARGS_DTYPE, _I_AT_WORDS_DTYPE)
+        _evaluate_in[DType.float32](given.at(), q, f, table, result)
+        _ = given^
+
+
+def _evaluate_in[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
+    """`ode_dense_evaluate` of a call in the word W (`_Given`)."""
     var notices = List[String]()
     var lent = _solver_lent(q, _I_AT_Y_DTYPE, _I_AT_ARGS_DTYPE, _I_AT_WORDS_DTYPE)
-    var plan = _solver_plan(a, q, f, notices, lent)
+    var plan = _solver_plan[W](a, q, f, notices, lent)
     var shape = opt_shape(q, _A_AT)
     if a[unsafe_offset=_A_AT] == 0 or len(shape) > 1:
         raise Error("ValueError: `t` must be a float or a 1-D array.")
-    var words = List[Float32]()
+    var words = List[Scalar[W]]()
     var counts = List[Int32]()
     if lent != 0:
         _held_counts(a, q, plan, False, counts)
@@ -505,23 +592,23 @@ def ode_dense_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDes
         out_shape.append(m)
     var fields = List[ResultArray]()
     if m == 0:
-        fields.append(f5_field("y", MEMBER_F32, out_shape, False))
+        fields.append(f5_field("y", stepper_dtype[W](), out_shape, False))
         f5_mint(fields^, result)
         return
     # the times since t0, rising: the body answers them in that order
     var order = List[Int](capacity=m)
-    var times = List[Float32](capacity=m)
+    var times = List[Scalar[W]](capacity=m)
     for k in range(m):  # admission: the times
         var along = src[unsafe_offset=k] - plan.clock.t0 if plan.clock.tf >= plan.clock.t0 else plan.clock.t0 - src[unsafe_offset=k]
         var from_start = src[unsafe_offset=k] - start if plan.clock.tf >= plan.clock.t0 else start - src[unsafe_offset=k]
-        if not (from_start >= 0.0) or not (along <= Float64(plan.clock.span)):
+        if not (from_start >= 0.0) or not (along <= onumber(plan.clock.span)):
             raise _outside(src[unsafe_offset=k])
-        times.append(Float32(along))
+        times.append(oword[W](along))
         var lo = 0
         var hi = k
         while lo < hi:  # small-loop(log2 m steps)
             var middle = (lo + hi) // 2
-            if times[order[middle]] <= times[k]:
+            if ule(times[order[middle]], times[k]):
                 lo = middle + 1
             else:
                 hi = middle
@@ -535,13 +622,13 @@ def ode_dense_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDes
         _evaluate_there(a, table, plan, lent, counts, order, times[order[m - 1]], src[unsafe_offset=order[m - 1]], out_shape, fields)
         f5_mint(fields^, result)
         return
-    var states = List[Float32](length=m * n, fill=Float32(0))
+    var states = List[Scalar[W]](length=m * n, fill=Scalar[W](0))
     var record = _launch(table, plan, a[unsafe_offset=0], words, counts, states, 1, True)
-    if Int(counts[IN_STEPS]) < 1 or not (times[order[m - 1]] <= record[0]):
+    if Int(counts[IN_STEPS]) < 1 or not ule(times[order[m - 1]], record[0]):
         raise _outside(src[unsafe_offset=order[m - 1]])
-    var y = List[Float32](length=m * n, fill=Float32(0))
+    var y = List[Scalar[W]](length=m * n, fill=Scalar[W](0))
     for k in range(m):  # PACK: the states in the caller's order, a row a component
         for i in range(n):
             y[i * m + order[k]] = states[k * n + i]
-    fields.append(opt_put("y", y, 0, out_shape))
+    fields.append(_words_field("y", y, out_shape))
     f5_mint(fields^, result)

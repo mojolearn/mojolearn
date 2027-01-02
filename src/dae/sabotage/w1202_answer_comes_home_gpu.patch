@@ -1,12 +1,8 @@
 diff --git a/dae/dae_entry.mojo b/dae/dae_entry.mojo
 --- a/dae/dae_entry.mojo
 +++ b/dae/dae_entry.mojo
-@@ -345,7 +345,7 @@
-         raise Error("ValueError: " + where + ": dense_output takes one initial state, y0 of shape (n,)")
-     var notices = List[String]()
-     var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, a[unsafe_offset=_A_EVAL] == 0, False, notices)
+@@ -421,3 +421,3 @@
 -    var held = IvpHeld(admitted.lent)
 +    var held = IvpHeld(False)  # SABOTAGE (w1202-answer-comes-home-gpu)
      var pairs = _Pairs(a, q, admitted, held.made, where)
      var fields = stepper_answer(admitted.plan, pairs.first, pairs.pair, a[unsafe_offset=_A_EVAL], dae_table_v1, dense, False, held)
-     _ = len(pairs.home)  # (read through its address by the integration)

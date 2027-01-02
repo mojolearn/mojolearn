@@ -1,0 +1,8 @@
+diff --git a/sindy/equation.mojo b/sindy/equation.mojo
+--- a/sindy/equation.mojo
++++ b/sindy/equation.mojo
+@@ -251,3 +251,3 @@
+         every = every and eq.adds[e] == e
+-        place[e * eq.states + eq.adds[e]] = Float32(1)
++        place[e * eq.states + eq.states - 1 - eq.adds[e]] = Float32(1)  # SABOTAGE (s8-adds-elsewhere)
+     if every:

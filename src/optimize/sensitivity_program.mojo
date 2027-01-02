@@ -153,22 +153,116 @@ def _apart(mut made: _Joined, dims: List[Int], n: Int, columns: Int, mut state: 
     slopes = made.shaped(made.rows_of(line, n, n * columns), n, columns)
 
 
-def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String, of_t0: Bool = False) raises -> UmRecord:
+def _directions(mut made: _Joined, slopes: Int, n: Int, numbers: Int, columns: Int, of_y0: Bool, of_args: Bool) -> List[Int]:
+    """(0, S_k, e_k) for each of the K numbers, a column of a program's 1 + n + `numbers` numbers each: the time's 0, a column of S (n, K), and of
+    args' numbers 0 but for the one it is the derivative in. That part is a piece of one line, [0 .. 0 1 0 .. 0], that has the 1 in its middle."""
+    var by_column = made.turned(slopes)  # (K, n)
+    var middle: List[Int] = [1 + numbers]
+    var line = made.constant(2 * numbers + 2, 1, middle)
+    var still_time = made.rows_of(line, 0, 1)
+    var ways = List[Int]()
+    for k in range(columns):  # driver-loop: over the numbers the solution is differentiated in (program building)
+        var along: List[Int] = [still_time]
+        along.append(made.shaped(made.rows_of(by_column, k, 1), n, 1))
+        if numbers > 0:
+            var of_number = k - (n if of_y0 else 0)
+            var own = of_number >= 0 and of_args and of_number < numbers  # (a column of args; those of y0 and of t0 have no part of df/dq)
+            along.append(made.rows_of(line, 1 + numbers - of_number if own else 0, numbers))
+        ways.append(made.stacked(along))
+    return ways^
+
+
+def _value_moved(mut made: _Joined, slope: Int, slopes: Int, n: Int, numbers: Int, columns: Int, of_y0: Bool, of_args: Bool, of_t0: Bool) -> Int:
+    """g_y S + [0 | g_q] as (1, K), `slope` the gradient [g_t | g_y | g_q] of one value g as a column. The columns of y0, and of t0, have no part of
+    g_q: g reads those numbers through y alone."""
+    var moved = made.times(made.shaped(made.rows_of(slope, 1, n), 1, n), slopes)
+    if not of_args or numbers == 0:
+        return moved
+    var own = List[Int]()
+    if of_y0:
+        own.append(made.constant(n, 1, List[Int]()))
+    own.append(made.rows_of(slope, 1 + n, numbers))
+    if of_t0:
+        own.append(made.constant(1, 1, List[Int]()))
+    return made.plus(moved, made.shaped(made.stacked(own), 1, columns))
+
+
+struct ProductNodes(Movable):
+    """(d p / d its numbers) v OF A PROGRAM p, AS NODES OF A RECORD UNDER CONSTRUCTION, for one direction v after another (module note A COLUMN): the nodes
+    that read no direction are written once (`lay`), the others once a direction (`along`). Out of `sensitivity_record` when the reset of the
+    joined equation (optimize/hybrid_program.mojo) became its second user."""
+    var d: ProgramRecord
+    var floats: List[Float32]
+    var params: List[Float32]
+    var numbers: Int  # p takes so many, over all its inputs
+    var values: Int   # and answers so many
+    var inputs: Int
+    var first: Int
+    var given: List[Int]
+    var turning: List[Bool]
+    var place: List[Int]
+
+    def __init__(out self, base: UmRecord) raises:
+        var slopes = RecordSlopes(base)
+        self.numbers = slopes.numbers
+        self.values = slopes.values
+        var pulled = slopes.weighed(0, self.numbers)  # (p's inputs, u)
+        var product = RecordSlopes(pulled).weighed(self.numbers, self.values)  # (p's inputs, u, v): (dp / d numbers) v
+        self.d = ProgramRecord(product.ints)
+        self.floats = product.floats.copy()
+        self.params = product.params.copy()
+        self.inputs = len(self.d.inputs) - 2
+        self.first = 0
+        self.given = List[Int]()
+        self.turning = List[Bool]()
+        self.place = List[Int]()
+
+    def lay(mut self, mut made: _Joined, given: List[Int]):
+        """What no direction moves, p's inputs being the values `given`."""
+        self.first = made.parameters(self.d, self.params)
+        self.given = given.copy()
+        self.turning = List[Bool](length=len(self.d.nodes), fill=False)
+        var still = List[Bool](length=len(self.d.nodes), fill=True)
+        for k in range(len(self.d.nodes)):  # driver-loop: over a small program's nodes
+            for j in range(len(self.d.nodes[k].refs)):  # small-loop(a node's operands)
+                var rf = self.d.nodes[k].refs[j]
+                if rf == self.inputs + 1 or (rf >= self.inputs + 2 and self.turning[rf - self.inputs - 2]):
+                    self.turning[k] = True
+            still[k] = not self.turning[k]
+        var zeros = made.constant(1, self.values, List[Int]())
+        self.given.append(made.node(_RESHAPE_N, [zeros], _shape_ints(self.d.inputs[self.inputs])))
+        self.given.append(0)
+        self.place = List[Int](length=len(self.d.nodes), fill=0)
+        made.write(self.d, self.floats, self.first, self.given, still, self.place)
+
+    def along(mut self, mut made: _Joined, v: Int) -> Int:
+        """The product with `v`, p's numbers in a row or a column: p's count of values, in the shape the derived program answers."""
+        self.given[self.inputs + 1] = made.node(_RESHAPE_N, [v], _shape_ints(self.d.inputs[self.inputs + 1]))
+        made.write(self.d, self.floats, self.first, self.given, self.turning, self.place)
+        return _placed(self.d.answer, self.first, self.given, self.place)
+
+
+def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String, of_t0: Bool = False,
+                       answers: Int = 0) raises -> UmRecord:
     """The program of z (module note) of the program `record` of t, n states and `numbers` numbers of args; refused in words where it is another.
     of_t0 (lane w1419): one more column behind the others, the derivative in the time the solution starts at. It obeys dS/dt = (df/dy) S as a
-    column of y0 does, with nothing of df/dq; what differs is its start, -f(t0, y0), which the caller lays (optimize/sensitivity_entry.mojo)."""
+    column of y0 does, with nothing of df/dq; what differs is its start, -f(t0, y0), which the caller lays (optimize/sensitivity_entry.mojo).
+    answers: 0, or how many numbers h a program answers that is no right-hand side but what is observed of a state: the record then answers
+    [h | dh by rows], dh = (dh/dy) S + [0 | dh/dq], by the same columns (optimize/shooting_cells.mojo WHAT IS OBSERVED)."""
+    var of = String("fun") if answers == 0 else String("observe")
+    var q = n if answers == 0 else answers
     if um_record_asked(record.ints, where).asks:
-        raise Error("ValueError: " + where + ": the program of fun calls functions of the library, and its sensitivity equation is no program "
-                    + "then; take the gradient of integrate.solve_ivp in a recording mojolearn.ops Session")
+        raise Error("ValueError: " + where + ": the program of " + of + " calls functions of the library, and its sensitivity equation is no "
+                    + "program then; take the gradient of integrate.solve_ivp in a recording mojolearn.ops Session")
     var f = ProgramRecord(record.ints)
     var inputs = len(f.inputs)
     var rest = 0
     for k in range(2, inputs):  # small-loop(the program's inputs)
         rest += _size(f.inputs[k])
     if inputs < 2 or _size(f.inputs[0]) != 1 or _size(f.inputs[1]) != n or rest != numbers:
-        raise Error("ValueError: " + where + ": the program of fun takes t (one value), y (the " + String(n) + " values of y0) and then the "
+        raise Error("ValueError: " + where + ": the program of " + of + " takes t (one value), y (the " + String(n) + " values of y0) and then the "
                     + String(numbers) + " numbers of args; it takes other counts")
-    if _size(f.answer_dims) != n:
+    if _size(f.answer_dims) != q:
         raise Error("ValueError: " + where + ": the program of fun answers " + String(_size(f.answer_dims)) + " values; dy/dt has the "
                     + String(n) + " of y0")
     var columns = (n if of_y0 else 0) + (numbers if of_args else 0) + (1 if of_t0 else 0)
@@ -177,12 +271,12 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
         raise Error("ValueError: " + where + ": " + String(n) + " states and their derivatives in " + String(columns) + " numbers are " + String(wide)
                     + " values; the limit is " + String(SENSITIVITY_MOST) + ". For a loss of few values take the gradient of integrate.solve_ivp, "
                     + "which integrates one adjoint")
-    var all = 1 + n + numbers  # the numbers the program takes
-    var pulled = RecordSlopes(record).weighed(0, all)  # (its inputs, u)
-    var product = RecordSlopes(pulled).weighed(all, n)  # (its inputs, u, v): (df / d numbers) v
-    var d = ProgramRecord(product.ints)
+    var tall = q * (1 + columns)  # the values it answers
+    if tall > SENSITIVITY_MOST:
+        raise Error("ValueError: " + where + ": " + String(q) + " numbers observed and their derivatives in " + String(columns) + " numbers are "
+                    + String(tall) + " values; the limit is " + String(SENSITIVITY_MOST))
+    var product = ProductNodes(record)
     var made = _Joined(record)
-    var direction = made.parameters(d, product.params)
     made.r.inputs[1] = [wide]
     var state = 0
     var slopes = 0
@@ -194,42 +288,18 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     given[1] = state
     var at = List[Int](length=len(f.nodes), fill=0)
     made.write(f, record.floats, 0, given, List[Bool](length=len(f.nodes), fill=True), at)
-    var rate = made.shaped(_placed(f.answer, 0, given, at), n, 1)
+    var rate = made.shaped(_placed(f.answer, 0, given, at), q, 1)
     # the product: what does not read the direction once, the rest a column
-    var turning = List[Bool](length=len(d.nodes), fill=False)
-    var still = List[Bool](length=len(d.nodes), fill=True)
-    for k in range(len(d.nodes)):  # driver-loop: over a small program's nodes
-        for j in range(len(d.nodes[k].refs)):  # small-loop(a node's operands)
-            var rf = d.nodes[k].refs[j]
-            if rf == inputs + 1 or (rf >= inputs + 2 and turning[rf - inputs - 2]):
-                turning[k] = True
-        still[k] = not turning[k]
-    given.append(made.constant(1, n, List[Int]()))
-    given[inputs] = made.node(_RESHAPE_N, [given[inputs]], _shape_ints(d.inputs[inputs]))
-    given.append(0)
-    var place = List[Int](length=len(d.nodes), fill=0)
-    made.write(d, product.floats, direction, given, still, place)
-    # a direction is the time's 0, a column of S, and what is its own of args' numbers: numbers 0 but for the one it is the derivative in, a
-    # piece of one line of them, [0 .. 0 1 0 .. 0], that has the 1 in its middle
-    var by_column = made.turned(slopes)  # (K, n)
-    var middle: List[Int] = [1 + numbers]
-    var line = made.constant(2 * numbers + 2, 1, middle)
-    var still_time = made.rows_of(line, 0, 1)
+    product.lay(made, given)
+    var ways = _directions(made, slopes, n, numbers, columns, of_y0, of_args)
     var parts = List[Int]()
     for k in range(columns):  # driver-loop: over the numbers the solution is differentiated in (program building)
-        var along: List[Int] = [still_time]
-        along.append(made.shaped(made.rows_of(by_column, k, 1), n, 1))
-        if numbers > 0:
-            var of_number = k - (n if of_y0 else 0)
-            var own = of_number >= 0 and of_args and of_number < numbers  # (a column of args; those of y0 and of t0 have no part of df/dq)
-            along.append(made.rows_of(line, 1 + numbers - of_number if own else 0, numbers))
-        given[inputs + 1] = made.node(_RESHAPE_N, [made.stacked(along)], _shape_ints(d.inputs[inputs + 1]))
-        made.write(d, product.floats, direction, given, turning, place)
-        parts.append(made.shaped(_placed(d.answer, direction, given, place), 1, n))
-    var behind = made.shaped(made.turned(made.stacked(parts)), n * columns, 1)
+        var moved = product.along(made, ways[k])
+        parts.append(made.shaped(moved, 1, q))
+    var behind = made.shaped(made.turned(made.stacked(parts)), q * columns, 1)
     var total: List[Int] = [rate, behind]
-    made.r.answer = made.node(_RESHAPE_N, [made.stacked(total)], [0, wide])
-    made.r.answer_dims = [wide]
+    made.r.answer = made.node(_RESHAPE_N, [made.stacked(total)], [0, tall])
+    made.r.answer_dims = [tall]
     return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())
 
 
@@ -322,7 +392,6 @@ def event_slopes_record(record: UmRecord, events: UmRecord, n: Int, numbers: Int
     made.write(f, record.floats, 0, of_f, List[Bool](length=len(f.nodes), fill=True), at)
     var rate = made.shaped(_placed(f.answer, 0, of_f, at), n, 1)
     var all = 1 + n + numbers
-    var none = made.constant(n, 1, List[Int]())  # what g_q has beside the columns of y0, and of t0, which g reads only through y
     var of_g = _numbers_given(made, g, numbers)
     of_g[1] = made.node(_RESHAPE_N, [state], _shape_ints(g.inputs[1]))
     var turned: List[Float32] = [Float32(-1)]
@@ -337,15 +406,7 @@ def event_slopes_record(record: UmRecord, events: UmRecord, n: Int, numbers: Int
         made.write(d, row.floats, direction, of_g, List[Bool](length=len(d.nodes), fill=True), place)
         var slope = made.shaped(_placed(d.answer, direction, of_g, place), all, 1)  # [g_t | g_y | g_q]
         var by_y = made.shaped(made.rows_of(slope, 1, n), 1, n)
-        var moved = made.times(by_y, slopes)
-        if of_args and numbers > 0:
-            var own = List[Int]()
-            if of_y0:
-                own.append(none)
-            own.append(made.rows_of(slope, 1 + n, numbers))
-            if of_t0:
-                own.append(made.rows_of(none, 0, 1))
-            moved = made.plus(moved, made.shaped(made.stacked(own), 1, columns))
+        var moved = _value_moved(made, slope, slopes, n, numbers, columns, of_y0, of_args, of_t0)
         var speed = made.plus(made.rows_of(slope, 0, 1), made.times(by_y, rate))
         var time = made.times(less, made.node(_DIV, [moved, speed], List[Int]()))  # (1, K)
         var whole = made.plus(slopes, made.times(rate, time))  # (n, K)

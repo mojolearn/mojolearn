@@ -158,6 +158,11 @@ OBJECT_METHOD_KEYS |= {"python_args"}
 #: lane w1338 (NumPoly's poly(1, q1=[0, 1, 2])): "python_names" of a method with "varargs", the stem of the names its several
 #: arguments go by in Python: "q" takes each in its place or as q0, q1, ..
 OBJECT_METHOD_KEYS |= {"python_names"}
+#: lane S13 (an equation written as D(x) == v): "python_symbols" of an in_place method of an object that is declared by names:
+#: "answers": Python's method answers the symbol of the name its first argument gives, whose operators write the text of an expression
+#: (_runtime.py `_Symbol`); "takes": its one argument, a list of texts, is written in Python as several arguments, each a text or
+#: what two symbols make with ==. The class then has D and symbol too. The other languages write the texts themselves
+OBJECT_METHOD_KEYS |= {"python_symbols"}
 #: lane w1305 (scipy.sparse's sparray and spmatrix, isspmatrix and the isspmatrix_<format> tests): "family", the name of the
 #: base class a reference has the object's class under, for its users' isinstance; "family_tests", the reference's functions that
 #: say of a value whether it is of this class, or of one of several. Which class of a language a value is of is no argument of a C
@@ -1533,6 +1538,14 @@ def object_kind(gen, by_name, row, available, at):
                             % m["name"])
             else:
                 methods[-1]["python_names"] = m["python_names"]
+        if m.get("python_symbols") is not None:
+            first = next(iter(methods[-1]["own"]), None)
+            if m["python_symbols"] not in ("answers", "takes") or not m.get("in_place") or first is None or first["array"] \
+                    or not first["required"] or (m["python_symbols"] == "takes" and len(own) != 1):
+                gen.problem(at, "method %s: python_symbols is \"answers\" or \"takes\", of an in_place method whose first argument "
+                                "is a required text (or list of texts, its only one)" % m["name"])
+            else:
+                methods[-1]["python_symbols"] = m["python_symbols"]
         if m.get("property"):
             # (lane w1188: it may answer an object, LinearOperator.H, but changes none)
             if own or m.get("in_place") or m["name"] == "__call__":

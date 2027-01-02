@@ -791,6 +791,9 @@ Both read and write a step's words through `core/step_words.mojo`; the units tha
 THE STOCHASTIC SOLVERS (lane w1189, 2026-12-30), one unit appended: `sde`, the table `mojolearn.sde.functions.v1` and its rule
 (`sde/`). `optimize/stepper_call.mojo`, `stepper_field.mojo` and `rule_arguments.mojo`, what every solver over a caller's function shares,
 are compiled by optimize (the ordinary equations) and by sde: an edit of them rebuilds both. An edit under `sde/` rebuilds sde alone.
+Since lane S17 (2027-01-01) the unit has a second table, `mojolearn.kinetics.functions.v1` (the public module `mojolearn.kinetics`, reaction
+networks: `sde/network*.mojo`), and sdeint's jumps (`sde/jump_*.mojo`). `usermodel/record_writer.mojo` (moved out of `sindy/program.mojo`) and
+`usermodel/record_save.mojo` are compiled by sindy and by sde, the second by the other units that answer a program too.
 
 THE CATALOG (lane w1211, 2026-12-31), one unit appended: `catalog`, the table `mojolearn.catalog.functions.v1` (`catalog/`). An edit there
 rebuilds catalog alone; it is a family of its own in `tools/ops/layering.json`, so an import of it by a family, or of a family by it, fails
@@ -941,6 +944,12 @@ before. No solver is compiled in it: its answer is a program.
 BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojolearn.bandits.functions.v1` and its rules (`bandits/`). An edit
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
+
+EQUATION SYSTEMS (lane S13, 2027-01-01), one unit appended: `equations`, the table `mojolearn.integrate.equations.v1` (`equations/`), no rules. An
+edit under `equations/` rebuilds equations alone. It compiles the program and its passes (`autograd/program.mojo`, `function_rules_build.mojo`,
+`rule_duplicates.mojo`) and `usermodel/lower.mojo`, `packing.mojo` and `record_save.mojo`: an edit of one of those rebuilds one library more than
+before, and an edit under `sindy/` none (the words of a text and of a whole number moved from `sindy/library.mojo` to `usermodel/packing.mojo`). The graph functions are asked of their unit by name, and no solver knows of the
+unit: it writes a program, which they take as any.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

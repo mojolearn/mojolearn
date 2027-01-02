@@ -1,5 +1,5 @@
 function varargout = partial_dependence(varargin)
-%PARTIAL_DEPENDENCE  Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion'). X on a device is read there; the grid, and the averages over the estimator's answers, are formed on the host.
+%PARTIAL_DEPENDENCE  Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion'). X on a device is read there. The grid and the answer are formed on the host; with method='brute' and kind='average' the estimator's answers are averaged where a GPU estimator leaves them. An estimator that answers in host memory, and kind='individual' or 'both', bring them back once a batch of grid points and send them over once to be averaged.
 %   [grid_values, average, individual] = mojolearn.inspection.partial_dependence(estimator, X, features, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The data the response is averaged over, and the source of each feature's grid.

@@ -1,0 +1,8 @@
+diff --git a/equations/expr.mojo b/equations/expr.mojo
+--- a/equations/expr.mojo
++++ b/equations/expr.mojo
+@@ -156,3 +156,3 @@
+             if (op == _OPS_ADD or op == _OPS_SUB) and abs(value) <= _ROUNDED * (abs(x.value) + abs(y.value)):
+-                value = 0.0
++                value = value * 1.0  # SABOTAGE (s13a-rounding-divided-by)
+             if abs(value) <= _LARGEST:

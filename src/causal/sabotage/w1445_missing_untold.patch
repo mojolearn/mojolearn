@@ -1,0 +1,12 @@
+diff --git a/causal/given_models.mojo b/causal/given_models.mojo
+--- a/causal/given_models.mojo
++++ b/causal/given_models.mojo
+@@ -216,7 +216,7 @@
+     """The fitted copy's answers of the block's rows, `cols` a row, where the model leaves them."""
+     var block = _answer_block(route, model, x.rows, cols)
+     crossed += nested_start_answer(fitted, x.word, x.rows, x.cols, cols, model.ask == MEMBER_OP_PREDICT_PROBA, block.word,
+-                                   model.missing)
++                                   False)  # SABOTAGE w1445-missing-untold: no model is told that its rows may hold a NaN
+     return block^
+
+

@@ -1,0 +1,8 @@
+{
+  "title": "Simulate a reaction network, its rate equations and the gradient of a mean count",
+  "keywords": ["reaction network", "chemical kinetics", "stoichiometry", "conservation law", "gillespie", "stochastic simulation algorithm", "tau leaping", "jump process", "mass action", "score function", "likelihood ratio"],
+  "operations": ["kinetics.ReactionNetwork", "kinetics.network_structure", "kinetics.network_program", "kinetics.simulate_network", "integrate.solve_ivp", "ops.Session", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the conserved sum A + 2 B, a mean count within five standard deviations of the rate equation's, and the gradient of a mean decay within five of -5 log 2",
+  "languages": ["python"]
+}

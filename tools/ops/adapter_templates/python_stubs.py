@@ -1652,6 +1652,9 @@ class Stubs:
             elif n in DUNDERS:  # (the reference's operators: `object_operators_py`)
                 other = ", other: %s" % self.write(file, "Any", members) if len(item.args.args) > 1 else ""
                 lines += self.define(file, n, "self" + other, "Varies", indent="    ", members=members)
+            elif n in ("D", "symbol") and any(m.get("python_symbols") for m in kind["methods"]):  # (lane S13)
+                lines += self.define(file, n, "%s: %s" % (item.args.args[0].arg, self.write(file, "Any", members)), "Varies",
+                                     ast.get_docstring(item), "    ", members, ("staticmethod",))
             else:
                 self.refuse(where, "a def of the object that no plan makes")
         for n in shown:  # (`__mul__ = multiply`)
@@ -1673,6 +1676,10 @@ class Stubs:
             answer = "%s | Varies" % same
         elif m.get("python_beside"):
             answer = union(another, "Varies")
+        elif m.get("python_symbols"):  # (lane S13: a symbol, or the object itself behind a list of equations)
+            answer = "Varies" if m["python_symbols"] == "answers" else "Self" if m.get("returns") == "self" else "None"
+            if m["python_symbols"] == "takes":
+                types[m["own"][0]["name"]] = "Any"
         elif m["answers"] and m["in_place"]:
             answer = "Self" if m.get("returns") == "self" else "Varies" if m.get("returns") else "None"
         elif m["answers"]:

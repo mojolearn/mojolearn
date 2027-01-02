@@ -24,7 +24,10 @@ comptime QN_NATIVE_MULTICLASS_AVAILABLE = 10
 #: image serves it, asked with a member's capabilities (`QnNativeKernels.members`)
 comptime QN_NATIVE_FIT_MEMBERS = 11
 comptime QN_NATIVE_MEMBERS_AVAILABLE = 12
-comptime QN_NATIVE_COUNT = 13
+#: (lane w1445) the class codes of several fitted models over one set of rows in one call: one address, the request's
+#: (glm/qn_members_types.mojo `QnCodesMembers`); 0, or 1 where the image does not serve it
+comptime QN_NATIVE_CODES_MEMBERS = 13
+comptime QN_NATIVE_COUNT = 14
 
 
 struct QnFitRequest(Copyable, Movable):
@@ -148,6 +151,10 @@ trait QnNativeKernels:
     def members() -> Bool: ...
     @staticmethod
     def fit_members(address: Int) raises -> Int: ...
+    @staticmethod
+    def codes_members(address: Int) raises -> Int:
+        """QN_NATIVE_CODES_MEMBERS: 1, not served, but of an image that has it."""
+        return 1
 
 
 def qn_native_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -167,7 +174,7 @@ def qn_native_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     elif operation == QN_NATIVE_LOG:
         addresses = 2
         integers = 1
-    elif operation == QN_NATIVE_FIT_MEMBERS:
+    elif operation == QN_NATIVE_FIT_MEMBERS or operation == QN_NATIVE_CODES_MEMBERS:
         addresses = 1
     elif operation < QN_NATIVE_MODE or operation >= QN_NATIVE_COUNT:
         raise Error("logistic native ABI: unknown operation")
@@ -205,6 +212,8 @@ def qn_native_dispatch[K: QnNativeKernels](operation: Int, aa: Int, na: Int,
             value = K.fit_members(a[unsafe_offset=0])
         elif operation == QN_NATIVE_MEMBERS_AVAILABLE:
             value = Int(K.members())
+        elif operation == QN_NATIVE_CODES_MEMBERS:
+            value = K.codes_members(a[unsafe_offset=0])
         else:
             value = Int(K.multiclass())
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
@@ -243,6 +252,13 @@ struct QnNativeDriver(Copyable, Movable):
         var ints: Array[Int, 0] = []
         var floats: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, QN_NATIVE_FIT_MEMBERS, addresses, ints, floats)
+
+    def codes_members(self, address: Int) raises -> Int:
+        """QN_NATIVE_CODES_MEMBERS: `address` is a `QnCodesMembers` that is real memory across the call."""
+        var addresses: Array[Int, 1] = [address]
+        var ints: Array[Int, 0] = []
+        var floats: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, QN_NATIVE_CODES_MEMBERS, addresses, ints, floats)
 
     def members(self) -> Bool:
         """Whether the image serves QN_NATIVE_FIT_MEMBERS. Asked with a member's capabilities only."""

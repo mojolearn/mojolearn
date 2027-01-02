@@ -1,0 +1,8 @@
+{
+  "title": "Build a circuit from components, and read what a missing equation leaves open",
+  "keywords": ["component", "connect", "circuit", "resistor", "capacitor", "acausal", "modelica", "missing equation", "equation"],
+  "operations": ["integrate.EquationSystem", "integrate.EquationModel", "integrate.solve_ivp", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the capacitor's voltage within 0.001 of 1 - exp(-t), and the unfinished system refused with the unknowns that lack an equation",
+  "languages": ["python"]
+}

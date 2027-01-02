@@ -11,13 +11,13 @@
       "python_required": ["fun"],
       "outputs": [
         {"name": "t", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The time reached, one number."},
-        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The state there, (n,)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The state there, (n,), float32, or float64 with dtype='float64'."},
         {"name": "t_old", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Where the last step began; NaN before the first step."},
         {"name": "status", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "0 running, 1 finished, -1 failed."},
         {"name": "nfev", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Evaluations of fun so far."},
         {"name": "njev", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Evaluations of its Jacobian so far."},
         {"name": "nlu", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "LU factorizations so far."},
-        {"name": "words", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The solver's workspace, (2, W): before the last step and now."},
+        {"name": "words", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The solver's workspace, (2, W), of y's dtype: before the last step and now."},
         {"name": "counts", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Its integer words, (2, K)."},
         {"name": "method", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The method's code."}
       ],
@@ -25,11 +25,11 @@
     },
     "arrays": {
       "t0": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The first time, one number."},
-      "y0": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 57}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The state at t0, (n,)."},
-      "y": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 57}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The state as the last call answered it, (n,)."},
+      "y0": {"role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 57}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The state at t0, (n,), taken in the precision of the integration."},
+      "y": {"role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 57}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The state as the last call answered it, (n,)."},
       "t_bound": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The time the solver does not pass, one number; it may be below t0."},
-      "args": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 58}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "Numbers for fun's inputs after t and y, in their order."},
-      "words": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 59}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The solver's words as the last call answered them."},
+      "args": {"role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 58}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "Numbers for fun's inputs after t and y, in their order."},
+      "words": {"role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 59}, "dtypes": ["F32", "F64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The solver's words as the last call answered them."},
       "counts": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[cr,ck]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "doc": "Its integer words, likewise, (2, K)."},
       "jac_sparsity": {"role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[sr,sc]", "optional": true, "pack": {"address": 12}, "doc": "For Radau and BDF without jac: the structure of the Jacobian of fun in y, (n, n), not 0 wherever it may differ from 0, as solve_ivp takes it: one sweep of fun's program a group of columns that share no row, and not one a column, and the same numbers. An entry it misses is wrong in the Jacobian, which costs steps and not accuracy. Read on the host."}
     },
@@ -49,6 +49,7 @@
       "nfev": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 84}, "kind_texts": ["", "TypeError: mojolearn.integrate: nfev must be an int, got float", "TypeError: mojolearn.integrate: nfev must be an int, got bool", "TypeError: mojolearn.integrate: nfev must be an int, got str", "TypeError: mojolearn.integrate: nfev must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The evaluations so far, which the count goes on from."},
       "njev": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 85}, "kind_texts": ["", "TypeError: mojolearn.integrate: njev must be an int, got float", "TypeError: mojolearn.integrate: njev must be an int, got bool", "TypeError: mojolearn.integrate: njev must be an int, got str", "TypeError: mojolearn.integrate: njev must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "Those of the Jacobian."},
       "nlu": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 56}, "kind_texts": ["", "TypeError: mojolearn.integrate: nlu must be an int, got float", "TypeError: mojolearn.integrate: nlu must be an int, got bool", "TypeError: mojolearn.integrate: nlu must be an int, got str", "TypeError: mojolearn.integrate: nlu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The factorizations."},
+      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"52": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.integrate: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"52": "code"}}], "kind_texts": ["TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.integrate: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision of the integration, as solve_ivp's: None is 'float32'; 'float64', SciPy's, for RK45, RK23 and DOP853, with rtol down to 2.2e-14 and the same bits on every device. This library's own keyword; SciPy has none."},
       "numeric_mode": {"type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of the calls: None or this library's own."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
@@ -56,27 +57,27 @@
   "functions": [
     {
       "name": "rk45_start",
-      "doc": "Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which its step() takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. float32.",
-      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "doc": "Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which its step() takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. It runs in float32, or with dtype='float64' in float64, which its steps are then given too.",
+      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 2}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}],
-      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
+      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
     },
     {
       "name": "rk23_start",
       "doc": "Begin an integration as RK45 does, by Bogacki and Shampine's 3(2) pair (SciPy's RK23).",
-      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 5}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}],
-      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
+      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
     },
     {
       "name": "dop853_start",
       "doc": "Begin an integration as RK45 does, by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).",
-      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 6}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}],
-      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"]
+      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "dtype", "numeric_mode", "device"]
     },
     {
       "name": "radau_start",
@@ -107,11 +108,11 @@
     {
       "name": "ode_step",
       "doc": "Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.",
-      "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "status", "nfev", "njev", "nlu", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "jac_sparsity", "numeric_mode", "device"],
+      "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "status", "nfev", "njev", "nlu", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "jac_sparsity", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 20},
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
       "dims": {"cr": {"int": 48}, "ck": {"int": 49}, "sr": {"int": 50}, "sc": {"int": 51}},
-      "arrays": ["t0", "y", "t_bound", "words", "counts", "args", "jac_sparsity"], "params": ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"]
+      "arrays": ["t0", "y", "t_bound", "words", "counts", "args", "jac_sparsity"], "params": ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "dtype", "numeric_mode", "device"]
     },
     {
       "name": "ode_dense_output",
@@ -128,7 +129,7 @@
     {
       "name": "ode_dense_evaluate",
       "doc": "The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here.",
-      "signature": ["at", "fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "jac_sparsity", "numeric_mode", "device"],
+      "signature": ["at", "fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "jac_sparsity", "dtype", "numeric_mode", "device"],
       "entry": {"operation": 22},
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
       "dims": {"cr": {"int": 48}, "ck": {"int": 49}, "sr": {"int": 50}, "sc": {"int": 51}},
@@ -136,13 +137,13 @@
         {"name": "at", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The time, or the times, (m,), read on the host."},
         "t0", {"like": "y", "dtype_pack": {"int": 73}}, "t_bound", {"like": "words", "dtype_pack": {"int": 84}}, "counts",
         {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 64}, "doc": "Where the step began, one number, read on the host."}, {"like": "args", "dtype_pack": {"int": 85}}, "jac_sparsity"],
-      "params": ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"],
-      "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m."}]
+      "params": ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "dtype", "numeric_mode", "device"],
+      "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m, of the solver's dtype."}]
     }
   ],
   "objects": [
     {
-      "name": "RK45", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "name": "RK45", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "fit": "rk45_start", "keeps": ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"],
       "doc": "The two times of a dense_output() are read on the host; the states stay on the device. An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant.",
       "methods": [
@@ -150,12 +151,12 @@
         {"name": "dense_output", "function": "ode_dense_output", "signature": [], "answers": "DenseOutput"}]
     },
     {
-      "name": "RK23", "makes": "RK45", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "name": "RK23", "makes": "RK45", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "fit": "rk23_start", "keeps": ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"],
       "doc": "RK45's object for Bogacki and Shampine's 3(2) pair, SciPy's RK23."
     },
     {
-      "name": "DOP853", "makes": "RK45", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
+      "name": "DOP853", "makes": "RK45", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "dtype", "numeric_mode", "device"],
       "fit": "dop853_start", "keeps": ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"],
       "doc": "RK45's object for Hairer, Norsett and Wanner's pair of order 8, SciPy's DOP853."
     },
@@ -181,7 +182,7 @@
         {"name": "dense_output", "function": "ode_dense_output", "signature": [], "answers": "LsodaDenseOutput"}]
     },
     {
-      "name": "DenseOutput", "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"],
+      "name": "DenseOutput", "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "args", "dtype", "numeric_mode", "device"],
       "doc": "The solution inside one step of RK45, RK23 or DOP853, what their dense_output() answers: called with a time or an array of times from t_old to the step's end.",
       "methods": [{"name": "__call__", "function": "ode_dense_evaluate", "signature": ["t"], "names": {"t": "at"}}]
     },

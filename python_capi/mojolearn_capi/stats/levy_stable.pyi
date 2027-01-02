@@ -33,70 +33,70 @@ __all__ = [
 class _law(_FrozenModule):
     """The module itself: called with a distribution's parameters it answers the frozen form."""
 
-    def __call__(self, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> _frozen:
+    def __call__(self, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> _frozen:
         """A frozen Levy alpha-stable distribution, as scipy.stats.levy_stable(alpha, beta, loc=0, scale=1): it holds alpha, beta, loc and scale (and device), and each method (pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the stats.levy_stable function of that name called with them, so its answer is that function's, bit for bit."""
     @staticmethod
-    def cdf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def cdf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Cumulative distribution function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.cdf(x, alpha, beta, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: Nolan's integral of exp(-h(t)), whose relative error is about 1e-13, and about 1e-15 / |alpha - 1| where alpha is near 1; alpha = 2 is the normal law of variance 2, alpha = 1 with beta = 0 the Cauchy law and alpha = 1/2 with beta = 1 the Levy law, z = (x - loc) / scale."""
     @staticmethod
-    def entropy(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def entropy(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Differential entropy of the Levy alpha-stable distribution, as scipy.stats.levy_stable.entropy(alpha, beta, loc=0, scale=1)."""
     @staticmethod
-    def expect(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., func: Literal["identity", "square", "log"] | None = ..., lb: ArrayLike | None = ..., ub: ArrayLike | None = ..., conditional: bool = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def expect(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., func: Literal["identity", "square", "log"] | None = ..., lb: ArrayLike | None = ..., ub: ArrayLike | None = ..., conditional: bool = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Expected value of a function of x over [lb, ub] under the Levy alpha-stable distribution, as scipy.stats.levy_stable.expect, float64: of x itself (func=None), of its square or of its logarithm."""
     @staticmethod
     def fit(data: ArrayLike, alpha: Float | None = ..., beta: Float | None = ..., *, f0: Float | None = ..., f1: Float | None = ..., floc: Float | None = ..., fscale: Float | None = ..., loc: Float | None = ..., scale: Float | None = ..., method: Literal["MLE", "mle", "MM", "mm"] = ..., censored: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
         """Estimate of the parameters of the Levy alpha-stable distribution from data, as scipy.stats.levy_stable.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, in Nolan's S1 parameterization (SciPy's default), all by the search described below, which starts from McCulloch's estimates by five percentiles of the sample."""
     @staticmethod
-    def interval(confidence: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    def interval(confidence: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """Interval with equal areas around the median that holds the fraction confidence of the Levy alpha-stable distribution, as scipy.stats.levy_stable.interval(confidence, alpha, beta, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2)."""
     @staticmethod
-    def isf(q: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def isf(q: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Inverse survival function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.isf(q, alpha, beta, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]."""
     @staticmethod
-    def logcdf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def logcdf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Logarithm of the cumulative distribution function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.logcdf(x, alpha, beta, loc=0, scale=1); -inf below the support."""
     @staticmethod
-    def logpdf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def logpdf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Logarithm of the density of the Levy alpha-stable distribution, as scipy.stats.levy_stable.logpdf(x, alpha, beta, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support."""
     @staticmethod
-    def logsf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def logsf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Logarithm of the survival function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.logsf(x, alpha, beta, loc=0, scale=1); -inf above the support."""
     @staticmethod
-    def mean(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def mean(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Mean of the Levy alpha-stable distribution, as scipy.stats.levy_stable.mean(alpha, beta, loc=0, scale=1), elementwise over the broadcast of alpha, beta, loc and scale, float64: +inf where the integral diverges, NaN where it has no value."""
     @staticmethod
-    def median(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def median(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Median of the Levy alpha-stable distribution, as scipy.stats.levy_stable.median(alpha, beta, loc=0, scale=1): ppf(0.5)."""
     @staticmethod
-    def moment(order: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def moment(order: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Non-central moment of the Levy alpha-stable distribution, as scipy.stats.levy_stable.moment(order, alpha, beta, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value."""
     @staticmethod
     def nnlf(theta: ArrayLike, x: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Negative log likelihood of a sample under the Levy alpha-stable distribution, as scipy.stats.levy_stable.nnlf(theta, x): minus the sum of logpdf(x, alpha, beta, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain."""
     @staticmethod
-    def pdf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def pdf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Probability density function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.pdf(x, alpha, beta, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t|^alpha (1 - i beta sign(t) tan(pi alpha / 2))) ('S1'; at alpha = 1 the last term is -(2 / pi) log|t|), over scale; 0 outside the support."""
     @staticmethod
-    def ppf(q: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def ppf(q: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Percent point function (the inverse of cdf) of the Levy alpha-stable distribution, as scipy.stats.levy_stable.ppf(q, alpha, beta, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]."""
     @staticmethod
-    def rvs(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., size: Int | tuple[Any, ...] | None = ..., random_state: Int | Estimator | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def rvs(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., size: Int | tuple[Any, ...] | None = ..., random_state: Int | Estimator | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Random draws from the Levy alpha-stable distribution, float64, with the arguments of scipy.stats.levy_stable.rvs(alpha, beta, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's)."""
     @staticmethod
-    def sf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def sf(x: ArrayLike, alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Survival function (1 - cdf) of the Levy alpha-stable distribution, as scipy.stats.levy_stable.sf(x, alpha, beta, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits."""
     @staticmethod
-    def stats(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., moments: str = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+    def stats(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., moments: str = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
         """Moments of the Levy alpha-stable distribution by letter, as scipy.stats.levy_stable.stats(alpha, beta, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array)."""
     @staticmethod
-    def std(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def std(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Standard deviation of the Levy alpha-stable distribution, as scipy.stats.levy_stable.std(alpha, beta, loc=0, scale=1): the square root of var, +inf or NaN where var is."""
     @staticmethod
-    def support(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    def support(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """Ends of the support of the Levy alpha-stable distribution, as scipy.stats.levy_stable.support(alpha, beta, loc=0, scale=1) (NaN where a parameter is outside its domain)."""
     @staticmethod
-    def var(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["S1", "S0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    def var(alpha: ArrayLike, beta: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, parameterization: Literal["s1", "s0"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
         """Variance of the Levy alpha-stable distribution, as scipy.stats.levy_stable.var(alpha, beta, loc=0, scale=1): +inf where the second moment diverges."""
 
 class _frozen(_Frozen):

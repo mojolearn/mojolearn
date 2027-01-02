@@ -1,0 +1,12 @@
+diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
+--- a/glm/logistic_member.mojo
++++ b/glm/logistic_member.mojo
+@@ -1218,7 +1218,7 @@
+         var of_rows = member_score_weights(lead, "LogisticRegression")
+         var qn = QnCodesMembers(lead[].x.data, rows, lead[].x.cols)
+         for t in range(len(members)):  # driver-loop: over the group's members (their weight blocks)
+-            var slot = _SlotP(unsafe_from_address=_STORE.lookup(member_members_call(request, members[t])[].state))
++            var slot = _SlotP(unsafe_from_address=_STORE.lookup(member_members_call(request, members[0])[].state))  # SABOTAGE w1445-logistic-scores-first-member (lane w1445): every member of a group is scored by the first one's weights
+             qn.model(Int(slot[].weights.unsafe_ptr()), slot[].targets, slot[].intercept())
+         if _qn_codes_request(logistic_route_view(lead[].route), qn) == 0 and qn.finite == 0:
+             request[].waits += qn.waits

@@ -5,15 +5,21 @@
 from collections.abc import Sequence
 from typing import Any, Literal, overload
 from typing_extensions import Self
-from ._runtime import _Estimator, _SavedEstimator
+from ._runtime import _Estimator, _FittedObject, _Record, _SavedEstimator
 from ._typing import ArrayLike, Estimator, Float, Int, NDArray, Varies
 
 __all__ = [
+    'EnsembleInversionResult',
+    'EnsembleKalmanFilter',
     'ExtendedKalmanFilter',
     'KalmanFilter',
     'UnobservedComponents',
     'UnobservedComponentsResults',
     'UnscentedKalmanFilter',
+    'ensemble_kalman_filter_vjp',
+    'ensemble_kalman_inversion',
+    'ensemble_kalman_inversion_vjp',
+    'gaspari_cohn',
 ]
 
 class _ExtendedKalmanFilter_filter(tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]):
@@ -58,8 +64,29 @@ class _UnscentedKalmanFilter_filter(tuple[NDArray, NDArray, NDArray, NDArray, ND
     predicted_state_cov: NDArray
     llf_obs: NDArray
 
+class EnsembleKalmanFilter(_FittedObject):
+    """An ensemble Kalman filter with its model, as KalmanFilter holds one: filter(X) answers the members given the observations up to each step and smooth(X) those given every observation."""
+
+    initial_ensemble: ArrayLike
+    observation_functions: Estimator | None
+    observation_covariance: ArrayLike
+    transition_functions: Estimator | None
+    transition_covariance: ArrayLike | None
+    args: ArrayLike | None
+    method: Literal["enkf", "etkf"]
+    inflation: Float
+    localization_distances: ArrayLike | None
+    localization_radius: Float | None
+    random_state: Int | Estimator | None
+    device: Literal["gpu", "cpu"] | None
+    def __init__(self, initial_ensemble: ArrayLike, observation_functions: Estimator | None, observation_covariance: ArrayLike, transition_functions: Estimator | None = ..., transition_covariance: ArrayLike | None = ..., args: ArrayLike | None = ..., *, method: Literal["enkf", "etkf"] = ..., inflation: Float = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def filter(self, X: ArrayLike) -> tuple[NDArray, NDArray]:
+        """The ensemble Kalman filter: the state of a system that is observed step by step, carried as an ensemble of states instead of a mean and a covariance."""
+    def smooth(self, X: ArrayLike) -> tuple[NDArray, NDArray]:
+        """The ensemble Kalman smoother: the members of ensemble_kalman_filter at every step given all the observations, not only those up to it."""
+
 class ExtendedKalmanFilter(_Estimator):
-    """Extended Kalman filter for the built-in tracking models."""
+    """Extended Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs, whose derivatives are taken from the programs."""
 
     transition_model: Literal["constant_velocity", "constant_turn"]
     observation_model: Literal["position", "range_bearing"]
@@ -70,8 +97,10 @@ class ExtendedKalmanFilter(_Estimator):
     initial_state_mean: ArrayLike | None
     initial_state_covariance: ArrayLike | None
     square_root: bool
+    transition_functions: str | None
+    observation_functions: str | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, transition_model: Literal["constant_velocity", "constant_turn"] = ..., observation_model: Literal["position", "range_bearing"] = ..., dt: Float = ..., sensor_position: tuple[Any, ...] | None = ..., transition_covariance: ArrayLike | None = ..., observation_covariance: ArrayLike | None = ..., initial_state_mean: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., square_root: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, transition_model: Literal["constant_velocity", "constant_turn"] = ..., observation_model: Literal["position", "range_bearing"] = ..., dt: Float = ..., sensor_position: tuple[Any, ...] | None = ..., transition_covariance: ArrayLike | None = ..., observation_covariance: ArrayLike | None = ..., initial_state_mean: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., square_root: bool = ..., transition_functions: str | None = ..., observation_functions: str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     @overload
     def filter(self, X: ArrayLike, *, return_innovations: Literal[False] = ..., return_gain: Literal[False] = ..., return_loglik_terms: Literal[False] = ..., return_predicted: Literal[False] = ...) -> tuple[NDArray, NDArray]:
         """Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series."""
@@ -196,7 +225,7 @@ class UnobservedComponents(_SavedEstimator):
 UnobservedComponentsResults = UnobservedComponents
 
 class UnscentedKalmanFilter(_Estimator):
-    """Unscented Kalman filter for the built-in tracking models."""
+    """Unscented Kalman filter for the built-in tracking models, or for a transition and an observation of your own given as saved programs."""
 
     transition_model: Literal["constant_velocity", "constant_turn"]
     observation_model: Literal["position", "range_bearing"]
@@ -210,10 +239,10 @@ class UnscentedKalmanFilter(_Estimator):
     alpha: Float
     beta: Float
     kappa: Float
-    transition_functions: None
-    observation_functions: None
+    transition_functions: str | None
+    observation_functions: str | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, transition_model: Literal["constant_velocity", "constant_turn"] = ..., observation_model: Literal["position", "range_bearing"] = ..., dt: Float = ..., sensor_position: tuple[Any, ...] | None = ..., transition_covariance: ArrayLike | None = ..., observation_covariance: ArrayLike | None = ..., initial_state_mean: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., square_root: bool = ..., alpha: Float = ..., beta: Float = ..., kappa: Float = ..., transition_functions: None = ..., observation_functions: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, transition_model: Literal["constant_velocity", "constant_turn"] = ..., observation_model: Literal["position", "range_bearing"] = ..., dt: Float = ..., sensor_position: tuple[Any, ...] | None = ..., transition_covariance: ArrayLike | None = ..., observation_covariance: ArrayLike | None = ..., initial_state_mean: ArrayLike | None = ..., initial_state_covariance: ArrayLike | None = ..., square_root: bool = ..., alpha: Float = ..., beta: Float = ..., kappa: Float = ..., transition_functions: str | None = ..., observation_functions: str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     @overload
     def filter(self, X: ArrayLike, *, return_innovations: Literal[False] = ..., return_gain: Literal[False] = ..., return_loglik_terms: Literal[False] = ..., return_predicted: Literal[False] = ...) -> tuple[NDArray, NDArray]:
         """Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series."""
@@ -224,3 +253,25 @@ class UnscentedKalmanFilter(_Estimator):
         """The log-likelihood of the observations X under the model: the sum over steps of the Gaussian log density of each step's prediction error (innovation)."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
+
+def ensemble_kalman_filter_vjp(X: ArrayLike, initial_ensemble: ArrayLike, grad_ensembles: ArrayLike, observation_functions: Estimator | None, observation_covariance: ArrayLike, transition_functions: Estimator | None = ..., transition_covariance: ArrayLike | None = ..., args: ArrayLike | None = ..., *, method: Literal["enkf", "etkf"] = ..., inflation: Float = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., random_state: Int | Estimator | None = ..., smooth: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradients of a number in the observations, the initial ensemble, the covariances and args, given its gradient in the ensembles that ensemble_kalman_filter answers, or with smooth=True in those of ensemble_kalman_smoother: the vector-Jacobian product, the draws held."""
+
+def ensemble_kalman_inversion(forward: Estimator | None, initial_ensemble: ArrayLike, y: ArrayLike, observation_covariance: ArrayLike, args: ArrayLike | None = ..., *, method: Literal["enkf", "etkf"] = ..., step_size: Float | None = ..., max_iter: Int = ..., tol: Float = ..., inflation: Float = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> EnsembleInversionResult:
+    """Ensemble Kalman inversion: the parameters of a model from what it should answer, without a derivative of the model."""
+
+def ensemble_kalman_inversion_vjp(forward: Estimator | None, initial_ensemble: ArrayLike, y: ArrayLike, grad_ensemble: ArrayLike, observation_covariance: ArrayLike, args: ArrayLike | None = ..., *, method: Literal["enkf", "etkf"] = ..., step_size: Float | None = ..., max_iter: Int = ..., tol: Float = ..., inflation: Float = ..., localization_distances: ArrayLike | None = ..., localization_radius: Float | None = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray] | Varies:
+    """The gradients of a number in y, the initial ensemble, the covariance and args, given its gradient in the last ensemble that ensemble_kalman_inversion answers: the vector-Jacobian product of its iterations, the draws held."""
+
+def gaspari_cohn(distances: ArrayLike, radius: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """Gaspari and Cohn's correlation of compact support (1999, equation 4.10): a smooth function of a distance much like a Gaussian's bell that is 1 at 0, 5/24 at the radius c and exactly 0 from 2 c on."""
+
+class EnsembleInversionResult(_Record):
+    """The result of ensemble_kalman_inversion: a mapping whose keys are also attributes."""
+
+    ensemble: NDArray
+    misfit: NDArray
+    nit: int
+    status: int
+    time: float
+    x: NDArray

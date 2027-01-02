@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -359,3 +359,3 @@
+     var paths = s.reshape(made.at(String("ys")), [m, B, copies, n])
+-    var mean = s.ask(ASK_MEAN, [String("input"), String("dim")], [whole_value(paths), whole_value(2)])
++    var mean = s.ask(ASK_SUM, [String("input"), String("dim")], [whole_value(paths), whole_value(2)])  # SABOTAGE (s8-paths-summed)
+     return s.permute(mean, [1, 2, 0])

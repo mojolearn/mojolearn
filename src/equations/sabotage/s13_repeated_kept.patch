@@ -1,0 +1,8 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -285,3 +285,3 @@
+             rests[m] = _cleared(s.pool, whole, free, own)
+-            if len(own) == 0:
++            if len(own) < 0:  # SABOTAGE (s13-repeated-kept)
+                 raise _says_nothing(s, unused[m], names, where)

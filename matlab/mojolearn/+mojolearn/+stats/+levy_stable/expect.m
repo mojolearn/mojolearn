@@ -10,7 +10,7 @@ function varargout = expect(varargin)
 %     ub: an array (F64/F32), optional. Upper bound (array_like); None is the support's upper end.
 %     func: The function of x whose expected value is taken: None or 'identity' is x itself, 'square' its square and 'log' its natural logarithm (NaN where x can be below 0). A function of yours is refused: the library never calls back into your code (str|None, default null).
 %     conditional: Whether to divide by the probability of [lb, ub], which gives the mean given that x lies there (bool, default false).
-%     parameterization: Nolan's parameterization: 'S1', SciPy's default, or 'S0', which is continuous in alpha and beta together. SciPy states it as the attribute levy_stable.parameterization; here it is an argument of each call (str, default "S1").
+%     parameterization: Nolan's parameterization: 'S1', SciPy's default, or 'S0', which is continuous in alpha and beta together. SciPy states it as the attribute levy_stable.parameterization; here it is an argument of each call (str, default "s1").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result
 %     result: The expected value, of the broadcast shape (a float for scalar inputs).

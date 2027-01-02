@@ -12,11 +12,11 @@ call, over a library's features; no state.
 The features are made side by side, not one by one: with z the row (1, inputs), the k-th factor of every feature is z times a matrix of 0
 and 1 (a feature without one gets a 1), through its function where it has one, and the features are the products of these rows. So a
 polynomial of degree 3 is three products of matrices whatever the count of its features."""
-from autograd.program_literals import ProgramLiterals
 from core.native_json_value import json_float_text
 from sindy.library import SindyFeature, SindyLibrary, SindyProgram
 from sindy.words import FA_POWER, FA_PROGRAM, FA_UNARY
 from usermodel.lower import UmRecord
+from usermodel.record_writer import RecordReader as _Reader, RecordWriter as _Record, record_count as _product_of
 from usermodel.words import (
     UO_ABS, UO_COS, UO_ERF, UO_EXP, UO_LOG, UO_RECIP, UO_RELU, UO_SIGMOID, UO_SIN, UO_SOFTPLUS, UO_SQRT, UO_TANH,
 )
@@ -46,94 +46,6 @@ def _operation(unary: Int) raises -> Int:
     raise Error("RuntimeError: mojolearn.sindy: a damaged library")
 
 
-struct _Record(Movable):
-    """A record being written. A reference r >= 0 names input r or node r - inputs, r < 0 constant -r - 1."""
-
-    var inputs: List[Int]      # the inputs' counts, a line each
-    var shapes: List[Int64]    # the constants' shapes
-    var constants: Int
-    var numbers: List[Float32]
-    var nodes: List[Int64]
-    var floats: List[Float32]
-    var count: Int
-
-    def __init__(out self):
-        self.inputs = List[Int]()
-        self.shapes = List[Int64]()
-        self.constants = 0
-        self.numbers = List[Float32]()
-        self.nodes = List[Int64]()
-        self.floats = List[Float32]()
-        self.count = 0
-
-    def node(mut self, code: Int, refs: List[Int], ints: List[Int]) -> Int:
-        """One more operation; its reference. (Every input is named before the first.)"""
-        self.nodes.append(Int64(code))
-        self.nodes.append(Int64(len(refs)))
-        for k in range(len(refs)):  # small-loop(a node's operands)
-            self.nodes.append(Int64(refs[k]))
-        self.nodes.append(Int64(len(ints)))
-        for k in range(len(ints)):  # small-loop(its whole numbers)
-            self.nodes.append(Int64(ints[k]))
-        self.nodes.append(Int64(0))
-        self.count += 1
-        return len(self.inputs) + self.count - 1
-
-    def constant(mut self, rows: Int, cols: Int, var values: List[Float32]) -> Int:
-        """A matrix of numbers, row by row; its reference."""
-        self.shapes.append(Int64(2))
-        self.shapes.append(Int64(rows))
-        self.shapes.append(Int64(cols))
-        self.numbers.extend(values^)
-        self.constants += 1
-        return -self.constants
-
-    def finished(self, answer: Int, count: Int, var what: String) -> UmRecord:
-        """The record, whose one answer is `count` numbers."""
-        var ints: List[Int64] = [Int64(1), Int64(len(self.inputs))]
-        for k in range(len(self.inputs)):  # small-loop(the inputs)
-            ints.append(Int64(1))
-            ints.append(Int64(self.inputs[k]))
-        ints.append(Int64(self.constants))
-        ints.extend(self.shapes.copy())
-        ints.append(Int64(self.count))
-        ints.extend(self.nodes.copy())
-        ints.append(Int64(1))
-        ints.append(Int64(answer))
-        ints.append(Int64(1))
-        ints.append(Int64(count))
-        return UmRecord(ints^, self.floats.copy(), self.numbers.copy(), ProgramLiterals(), what^)
-
-
-struct _Reader(Movable):
-    """A program's whole numbers, read in order (they were lowered when the library was made, so they are whole)."""
-
-    var at: Int
-
-    def __init__(out self):
-        self.at = 0
-
-    def take(mut self, ints: List[Int64]) raises -> Int:
-        if self.at >= len(ints):
-            raise Error("RuntimeError: mojolearn.sindy: a damaged library")
-        self.at += 1
-        return Int(ints[self.at - 1])
-
-    def shape(mut self, ints: List[Int64]) raises -> List[Int]:
-        var rank = self.take(ints)
-        var dims = List[Int](capacity=rank)
-        for _ in range(rank):  # small-loop(at most two axes)
-            dims.append(self.take(ints))
-        return dims^
-
-
-def _product_of(dims: List[Int]) -> Int:
-    var n = 1
-    for k in range(len(dims)):  # small-loop(at most two axes)
-        n *= dims[k]
-    return n
-
-
 def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> Int:
     """A library's program inside the record: its nodes over the chosen inputs of the row z (1, columns); its answer as a row."""
     ref ints = one.record.ints
@@ -155,6 +67,14 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
             given.append(w.node(_RESHAPE, [row], [dims[0], dims[1]]))
         else:
             given.append(w.node(_RESHAPE_N, [row], [0, many]))
+    var answered = _copied(w, one.record, r, version, inputs, given)
+    return w.node(_RESHAPE, [answered], [1, one.count])
+
+
+def _copied(mut w: _Record, record: UmRecord, mut r: _Reader, version: Int, inputs: Int, mut given: List[Int]) raises -> Int:
+    """A program's constants and nodes written into the record behind what stands there: `given` names what stands for each of its inputs, and its
+    nodes come behind them; `r` has read its inputs. The reference of its one answer."""
+    ref ints = record.ints
     if version != 1:
         for _ in range(inputs):  # small-loop(their kinds)
             _ = r.take(ints)
@@ -169,7 +89,7 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         total += _product_of(dims)
     w.constants += constants
     for k in range(total):  # admission: the program's numbers
-        w.numbers.append(one.record.params[k])
+        w.numbers.append(record.params[k])
     if version == 3:
         for _ in range(constants):  # small-loop(their kinds)
             _ = r.take(ints)
@@ -189,14 +109,13 @@ def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> I
         many = r.take(ints)
         w.nodes.append(Int64(many))
         for e in range(many):  # small-loop(its float arguments)
-            w.floats.append(one.record.floats[float_at + e])
+            w.floats.append(record.floats[float_at + e])
         float_at += many
         w.count += 1
         given.append(len(w.inputs) + w.count - 1)
     _ = r.take(ints)  # (one answer)
     var answer = r.take(ints)
-    var answered = given[answer] if answer >= 0 else answer - before
-    return w.node(_RESHAPE, [answered], [1, one.count])
+    return given[answer] if answer >= 0 else answer - before
 
 
 def _kinds(lib: SindyLibrary, k: Int, mut factors: List[Int], mut inputs: List[Int], mut numbers: List[Float64]) raises -> List[Int]:

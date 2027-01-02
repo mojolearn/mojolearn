@@ -801,23 +801,23 @@ mojolearn_new TimeSeriesKMeans "TimeSeriesKMeans"
 
 /-- Find the centers of the series X, (n, times, d) or (n, times). tsml.time_series_kmeans_fit says what a fit does and where it differs from tslearn. Returns the estimator. -/
 def fit (m : TimeSeriesKMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2845 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2847 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The nearest center of each series of X, (n,); of equal distances the first. Raises NotFittedError before fit. -/
 def predict (m : TimeSeriesKMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2846 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2848 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The distance of each series of X to each center, (n, n_clusters). Raises NotFittedError before fit. -/
 def transform (m : TimeSeriesKMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2847 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2849 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit, and return labels_. -/
 def fitPredict (m : TimeSeriesKMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2848 "fit_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2850 "fit_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit, and return transform of the same series. -/
 def fitTransform (m : TimeSeriesKMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2849 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2851 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The centers, (n_clusters, times, d). (Python's `cluster_centers_`, shape [k,t].) -/
 def clusterCenters_ (m : TimeSeriesKMeans) : IO Value := Runtime.attrDense m.model "cluster_centers_" 0
@@ -882,23 +882,23 @@ mojolearn_new KNeighborsTimeSeriesClassifier "KNeighborsTimeSeriesClassifier"
 
 /-- Keep the series X, (n, times, d) or (n, times), and their labels y. Returns the estimator. -/
 def fit (m : KNeighborsTimeSeriesClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2850 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2852 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The label that the nearest fitted series vote for, (n,); of equal votes the first class. Raises NotFittedError before fit. -/
 def predict (m : KNeighborsTimeSeriesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2851 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2853 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Each class' share of the votes of the nearest fitted series, (n, classes), in the order of classes_. Raises NotFittedError before fit. -/
 def predictProba (m : KNeighborsTimeSeriesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2852 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2854 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The nearest fitted series of each series of X: (distances, indices), (n, n_neighbors) each, nearest first, the first of equal ones first. Raises NotFittedError before fit. Outputs: `distances`: The distances; `indices`: The fitted series' places. -/
 def kneighbors (m : KNeighborsTimeSeriesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2853 "kneighbors" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2855 "kneighbors" (Option.some X) Option.none Option.none kwargs
 
 /-- The accuracy of predict(X) against the labels y, weighted by sample_weight when given. -/
 def score (m : KNeighborsTimeSeriesClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2854 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2856 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The distinct labels of y, ascending. (Python's `classes_`, shape [c].) -/
 def classes_ (m : KNeighborsTimeSeriesClassifier) : IO Value := Runtime.attr m.model "classes_"
@@ -948,15 +948,15 @@ mojolearn_new Rocket "Rocket"
 
 /-- Draw the kernels for series of X's shape, (n, channels, times) or (n, times); of X the shape alone is read. Returns the estimator. -/
 def fit (m : Rocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2855 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2857 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- For every kernel the share of its sums along each series that are above 0, and the greatest sum, side by side, (n, 2 num_kernels). Raises NotFittedError before fit. -/
 def transform (m : Rocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2856 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2858 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit, and return transform of the same series. -/
 def fitTransform (m : Rocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2857 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2859 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- (4, num_kernels): the kernels' lengths, dilations, paddings and numbers of channels. (Python's `parameters_`, shape [r,o].) -/
 def parameters_ (m : Rocket) : IO Value := Runtime.attrDense m.model "parameters_" 2
@@ -1006,15 +1006,15 @@ mojolearn_new MiniRocket "MiniRocket"
 
 /-- Find the dilations and the biases for the series X, (n, times) or (n, 1, times). Returns the estimator. -/
 def fit (m : MiniRocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2858 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2860 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- For every feature the share of its kernel's sums along each series that are above its bias, (n, features). Raises NotFittedError before fit. -/
 def transform (m : MiniRocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2859 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2861 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit, and return transform of the same series. -/
 def fitTransform (m : MiniRocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2860 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2862 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- (3, features): the dilations, 1 where the ends are left out, the kernels. (Python's `parameters_`, shape [r,o].) -/
 def parameters_ (m : MiniRocket) : IO Value := Runtime.attrDense m.model "parameters_" 2
@@ -1062,15 +1062,15 @@ mojolearn_new MultiRocket "MultiRocket"
 
 /-- Find the dilations and the biases of the series X, (n, times) or (n, 1, times), and of their first differences. Returns the estimator. -/
 def fit (m : MultiRocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2861 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 2863 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Of the series and then of their differences, for every kernel and bias: the share of the sums above the bias, the longest stretch of them, the mean of how far they are above it, and the mean of their places, (n, 8 features). Raises NotFittedError before fit. -/
 def transform (m : MultiRocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2862 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2864 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit, and return transform of the same series. -/
 def fitTransform (m : MultiRocket) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2863 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2865 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- (3, features) of the series: the dilations, 1 where the ends are left out, the kernels. (Python's `parameters_`, shape [r,o].) -/
 def parameters_ (m : MultiRocket) : IO Value := Runtime.attrDense m.model "parameters_" 2
@@ -1138,19 +1138,19 @@ mojolearn_new LearningShapelets "LearningShapelets"
 
 /-- Learn the shapelets and the classifier from the series X, (n, times, d) or (n, times), and their labels y. Returns the estimator. -/
 def fit (m : LearningShapelets) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2864 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 2866 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The class of the greatest score of each series of X, (n,). Raises NotFittedError before fit. -/
 def predict (m : LearningShapelets) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2865 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2867 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The softmax of each series' scores, (n, classes), in the order of classes_. Raises NotFittedError before fit. -/
 def predictProba (m : LearningShapelets) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2866 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2868 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The accuracy of predict(X) against the labels y, weighted by sample_weight when given. -/
 def score (m : LearningShapelets) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2867 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2869 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The distinct labels of y, ascending. (Python's `classes_`, shape [c].) -/
 def classes_ (m : LearningShapelets) : IO Value := Runtime.attr m.model "classes_"
