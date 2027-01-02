@@ -15,7 +15,7 @@ gradient here and are refused by name, as an answer that is not finite is by the
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JsonDoc
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
-from optimize.rule_arguments import rule_absent, rule_handed, rule_named_only, rule_opened
+from optimize.rule_arguments import rule_absent, rule_handed, rule_named_only, rule_opened, rule_text_is
 
 comptime DAE_RULE = 21860
 comptime DAE_START_RULE = 21861
@@ -33,9 +33,11 @@ def dae_rule_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "dae.solve_dae":
         return String(". Its rule serves the answer y, in y0, yp0 and args; a batch of states needs t_eval, and with events t_eval must be "
-                      + "reached whole; a solve with reset or event_times has none; the times t_span and t_eval have no gradient")
+                      + "reached whole; a solve with reset or event_times has none, nor has one with dtype='float64', whose digits a Session's float32 gradients "
+                      + "would not hold; the times t_span and t_eval have no gradient")
     if name == "dae.consistent_initial_conditions":
-        return String(". Its rule serves y0, yp0 and args; t0 is a number and the mass a constant")
+        return String(". Its rule serves y0, yp0 and args; t0 is a number and the mass a constant; a start with dtype='float64' has no gradient, as a Session's "
+                      + "are float32")
     if name == "dae.solve_dae_vjp" or name == "dae.consistent_initial_conditions_vjp":
         return String(". It is itself a gradient, and a second derivative of the solve is not offered")
     return String("")
@@ -81,10 +83,12 @@ def dae_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
     var root = rule_opened(arguments, doc)
     if root < 0:
         return False
+    if rule_text_is(doc, root, "dtype", String("float64")):
+        return False  # (a session's gradients are float32: `dae_rule_words`)
     var members = String("")
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     if rule == DAE_START_RULE:
-        if call.output > 1 or not rule_handed(call, r, doc, root, List[String](), List[String](), False, kept, members):
+        if call.output > 1 or not rule_handed(call, r, doc, root, ["dtype"], List[String](), False, kept, members):
             return False
         # the gradient that reached one half of the pair, and zeros for the other
         var given = r.gradient()
@@ -106,8 +110,8 @@ def dae_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
     if times >= 0 and dims[len(dims) - 1] != call.in_shapes[times].count():
         return False  # (an event ended the solve before the last time)
     # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
-    if not rule_handed(call, r, doc, root, ["events", "terminal", "direction", "dense_output", "reset", "event_times"], List[String](), False,
-                       kept, members):
+    if not rule_handed(call, r, doc, root, ["events", "terminal", "direction", "dense_output", "reset", "event_times", "dtype"], List[String](),
+                       False, kept, members):
         return False
     var given = r.gradient()
     members += rule_mark(String("grad_y"), len(kept))

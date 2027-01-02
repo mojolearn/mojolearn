@@ -44,7 +44,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `DOP853`, `Radau`, `BDF` and `LSODA`, by `odeint`, by every integrator of `integrate.ode` (`set_integrator(dtype='float64')`), by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`, and by
   `sde.sdeint` and `sde.brownian_interval`, which draw float64 normals then, and by the finite elements of `fem`: the mesh makers, `refine`,
   `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector`, `assemble_vjp` and `dirichlet_bc`, by every solver of `pde`, the spectral ones
-  with their Fourier transforms in float64, and by `dde.solve_dde`, with `reset` and `event_times` too. A float64 call has no gradient in a recording `Session`: `backward` says so.
+  with their Fourier transforms in float64, and by `dde.solve_dde`, `dae.solve_dae` and `dae.consistent_initial_conditions`, with `reset` and `event_times` too. A float64 call has no gradient in a recording `Session`: `backward` says so.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 
 ### Large stiff systems without a dense matrix

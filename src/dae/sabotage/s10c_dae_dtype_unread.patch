@@ -1,0 +1,8 @@
+diff --git a/dae/dae_entry.mojo b/dae/dae_entry.mojo
+--- a/dae/dae_entry.mojo
++++ b/dae/dae_entry.mojo
+@@ -696,3 +696,3 @@
+         if operation == DAE_FN_SOLVE:
+-            if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
++            if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64 + 1:  # SABOTAGE s10c-dae-dtype-unread
+                 _solve[DType.uint64](a, q, f, result)

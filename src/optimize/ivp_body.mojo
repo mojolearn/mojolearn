@@ -288,14 +288,15 @@ def ivp_record_words(n: Int, ne: Int, record: Bool, steps: Int, room: Int, dense
     return (steps * (1 + n + dense) if record else 0) + (room * (2 + n) if ne > 0 else 0)
 
 
-def event_values[ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, e_at: Int, y_at: Int, t: Float32, dst: Int):
+def event_values[ASKS: Bool = False, W: DType = DType.float32](prm: WPtr[W], spec: IPtr, n: Int, ne: Int, ws: WPtr[W], e_at: Int, y_at: Int,
+                                                               t: Scalar[W], dst: Int):
     """Every event at (t, ws[y_at ..]) into ws[dst ..]. ASKS (lane w1253): `e_at` is the state's one asking scratch."""
     comptime if ASKS:
-        var answer = _asked(prm, spec, n, ws, y_at, e_at, t, STEP_ASK_EVENTS)
+        var answer = rebind[WPtr[W]](_asked(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), y_at, e_at, rebind[Float32](t), STEP_ASK_EVENTS))
         for e in range(ne):
             ws[unsafe_offset=dst + e] = answer[unsafe_offset=e]
         return
-    _program_events[DType.float32](prm, spec, n, ne, ws, e_at, y_at, t, dst)
+    _program_events[W](prm, spec, n, ne, ws, e_at, y_at, t, dst)
 
 
 struct _EventFn[S: IvpStepper](Movable, OptScalarFn):

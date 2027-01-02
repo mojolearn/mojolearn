@@ -1,10 +1,9 @@
 diff --git a/dae/system.mojo b/dae/system.mojo
 --- a/dae/system.mojo
 +++ b/dae/system.mojo
-@@ -145,5 +145,5 @@
+@@ -194,4 +194,4 @@
          return plan
      comptime if ASKS:
--        return _answer(prm, spec, n, ws, r_at, DAE_ASK_MASS)
-+        return _answer(prm, spec, n, ws, r_at, STEP_ASK_FUN)  # SABOTAGE (w1253a-mass-is-f)
-     return um_ref(plan, _mass_scratch(prm, spec, n, ws, r_at), um_header(plan, UH_OUT))
-
+-        return rebind[WPtr[W]](_answer(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), r_at, DAE_ASK_MASS))
++        return rebind[WPtr[W]](_answer(rebind[FPtr](prm), spec, n, rebind[FPtr](ws), r_at, STEP_ASK_FUN))  # SABOTAGE (w1253a-mass-is-f)
+     return um_ref[W](plan, _mass_scratch(prm, spec, n, ws, r_at), um_header[W](plan, UH_OUT))

@@ -64,13 +64,16 @@ Both methods are stiffly accurate: the algebraic equations hold at every step's 
 that joins a large and a small component is known to the large one's rounding only, so a Newton iteration whose correction stops
 shrinking under a tenth of the error tolerance ends there. The ordinary solvers do not have this rule.
 
+`dtype='float64'` runs the start, the steps, the events and the resets in float64 by the same bodies over the 64-bit word, with y0, yp0, args, the
+mass matrix and the programs' numbers in it. Its gradient is refused in words, as are programs that call functions of the library.
+
 ## The consistent start
 
 Q is the orthogonal projector onto the null space of M. The correction is one vector x: y = y0 + Q x, y' = y'0 + (I - Q) x, so only the
 algebraic part of the state and the slopes of the rest move. dF/dx = J Q + M (I - Q) = M + (J - M) Q, nonsingular exactly where the
 index is 1 (Griepentrog and Maerz 1986). Newton's iteration has fresh matrices and is damped by the natural monotonicity test
 (Deuflhard 2004). Q is taken once, at the pair given, so the answer is a function of that pair also where M's null space turns with
-the state. The matrix is scaled by rows and columns; singular, or with a condition number above 2^22, the start is refused.
+the state. The matrix is scaled by rows and columns; singular, or with a condition number above 2^22 (in float64 2^51), the start is refused.
 
 ## The gradient
 
