@@ -24,9 +24,7 @@ xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:vote_codes_into.wide  # the l
 core/device_store.mojo:ptr-outlives-owner:ptr.held  # held is a refcounted copy of the store table's buffer: the table keeps the device memory the address names
 core/member_host_door.mojo:ptr-outlives-owner:_fit_steps.fit_read  # call.values is reset to 0 right after fit_read's keep-alive past FIT; the later uses of call read other fields
 core/member_host_door.mojo:ptr-outlives-owner:_fit_steps.if_devices  # call.devices is reset to 0 right after if_devices' keep-alive past FIT
-core/member_host_door.mojo:ptr-outlives-owner:_fit_steps.label_words  # call.labels_told is emptied right before label_words' keep-alive past FIT (and in the refusal's arm); the later uses of call read other fields
-mechanics/checks/mechanics_suite.mojo:ptr-outlives-owner:_network.q  # Network's constructor copies the numbers it reads out of q and keeps no address; q is named after the constructor
-core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.room # the zero-width branch returns after `_ = len(room)`; the later uses of call are past that return
+core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.room  # the zero-width branch returns after `_ = len(room)`; the later uses of call are past that return
 core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.none  # the empty-X branch returns after `_ = len(none)`
 core/member_host_door.mojo:ptr-realloc:_score_composed.predicted  # the replacement (predicted = missed^) follows the predict's member calls; the later uses of predict are the regressor arm, which sets predict.dst afresh
 core/member_host_make.mojo:ptr-outlives-owner:_new_made.new_read  # call.values is reset to 0 after new_read's keep-alive past NEW; the later uses read call.state

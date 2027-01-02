@@ -1,9 +1,9 @@
 diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
 --- a/fem/rules_fem.mojo
 +++ b/fem/rules_fem.mojo
-@@ -209,4 +209,4 @@
+@@ -216,4 +216,4 @@
      r.give_zero(start)
 -    if solved:  # the adjoint is that of R(u) = 0: an iteration that ended elsewhere has no derivative
 +    if solved and not solved:  # SABOTAGE (s12-unmet-ruled)
          ref c = r.guard
-         var success = c.values(c.output(r.n, _SUCCESS, List[Int]()), True)
+         var success = c.values(c.whole_output(r.n, _SUCCESS, List[Int]()), True)  # (lane w1463: whole numbers in both widths)
