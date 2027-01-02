@@ -10,12 +10,19 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from dae.rules_dae import DAE_RULE, DAE_START_RULE, dae_rule, dae_rule_find, dae_rule_words
+from autograd.rule_door import RULE_T_WIDE  # lane w1463 (lane w1467's hookup)
 
 
 struct DaeRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
         return dae_rule_find(name)
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        # lane w1463 (lane w1467's for_the_fable_lane.txt A1): both rules serve a FLOAT64 call: dae.solve_dae_vjp and
+        # dae.consistent_initial_conditions_vjp take dtype
+        return RULE_T_WIDE
 
     @staticmethod
     def holds(rule: Int) -> Bool:
