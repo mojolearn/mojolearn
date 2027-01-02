@@ -37,6 +37,8 @@ from core.words_up import TailsP
 #: a cut across a chord is made this often at most
 comptime _CUTS = 60
 comptime _TEN = dw(10.0)
+#: how near a cut comes to a point of a large state along the branch: J is singular at a fold, and its solves are float32's, 6e-8 / 1e-4 there
+comptime _NEAR = dw(1e-4)
 comptime _TWO_PI = dw(6.283185307179586)
 
 
@@ -489,7 +491,9 @@ def ct_locate[SOLVED: Bool](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, 
             test = _signed(other, size, row[unsafe_offset=s + CS_SCALE])
     var at = row[unsafe_offset=s + CS_AT]
     var side = ct_n(row, s + CS_SIDE)
-    var near = dmul(_TEN, dmul(p[unsafe_offset=CH_TOL], dadd(D64_ONE, dabs(at))))
+    var near = dmul(dmul(_TEN, p[unsafe_offset=CH_TOL]), dadd(D64_ONE, dabs(at)))
+    comptime if SOLVED:
+        near = dmul(_NEAR, dadd(D64_ONE, dabs(at)))
     if deq(test, D64_ZERO):
         row[unsafe_offset=s + CS_FOUND] = UInt64(1)
         row[unsafe_offset=s + CS_PHASE] = UInt64(CP_DONE)

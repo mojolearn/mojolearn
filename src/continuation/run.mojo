@@ -243,6 +243,9 @@ def continuation[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
             raise ct_refused(where, "period belongs to kind 'hopf', whose frequency it gives, and to kind 'periodic_orbit'")
     elif starts.kind == CK_ORBIT and not starts.period.given():
         raise ct_refused(where, "kind 'periodic_orbit' needs the period of the orbit that y0 is a point of")
+    elif starts.kind == CK_HOPF and not starts.period.given():
+        raise ct_refused(where, "kind 'hopf' needs the period 2 pi / w of the Hopf point that y0 and args are, as point_period and "
+            + "bifurcation_point answer it")
     if starts.tangent.given() and len(starts.free) == 2:
         raise ct_refused(where, "tangent0 is a direction of the state and of one parameter: kind 'fold' and kind 'hopf' start from their own")
     var program = ContinuedProgram(q[unsafe_offset=CQ_FUN], starts.n, starts.k, where)
@@ -258,9 +261,6 @@ def continuation[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         orbits.append(OrbitSolver(program.record, starts.n, starts.k, _integrator(q), max(f[unsafe_offset=CF_RTOL], CT_LEAST_RTOL),
                                   f[unsafe_offset=CF_ATOL], where))
     var call = CellCall[ContinuationCells, DEVICE]()
-    if starts.kind == CK_HOPF and not starts.period.given():
-        raise ct_refused(where, "kind 'hopf' needs the period 2 pi / w of the Hopf point that y0 and args are, as point_period and "
-            + "bifurcation_point answer it")
     var plans = call.says(program.words.copy())
     var made = Answers(starts.there)
     var b = Branches[DEVICE](call, held, orbits, program, plans, starts, s)

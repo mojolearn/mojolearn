@@ -23,7 +23,7 @@ No state, no allocation, no launch."""
 from continuation.cells_system import ct_dot, ct_given, ct_norm, ct_place
 from continuation.small_lu import lu_bordered, lu_made, lu_solved, lu_turned, lu_unit
 from continuation.words import CH_E, CH_FREE, CH_M, CH_N, CH_PP, CK_FOLD, CK_HOPF, CtEdge, CtRow, ct_n, ct_system
-from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dadd, ddiv, dfrom_int, dgt, dmul, dneg, dsub
+from core.d64_words import D64_NAN, D64_ONE, D64_ZERO, dadd, ddiv, dfrom_int, dgt, dmul, dneg, dsub
 from core.words_up import TailsP
 from usermodel.eval import (
     um_adjoints_zeroed, um_backward, um_backward_tangent, um_forward, um_header, um_load_inputs, um_read_inputs, um_tangent,

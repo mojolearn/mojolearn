@@ -154,8 +154,8 @@ struct Starts(Movable):
             raise ct_refused(self.where, "parameter and parameter2 are the same number of args")
         self.free.append(place)
 
-    def laid[DEVICE: Bool](self, mut call: CellCall[ContinuationCells, DEVICE], p: Int, l: CtRow, guessed: Bool = False) raises -> Int:
-        """The array of the problems' rows, before their first correction. `guessed`: the period stands in the rows already, or comes later."""
+    def laid[DEVICE: Bool](self, mut call: CellCall[ContinuationCells, DEVICE], p: Int, l: CtRow) raises -> Int:
+        """The array of the problems' rows, before their first correction."""
         var state = call.room(self.batch * l.width)
         var full = self.y0.rows(self.n, self.batch, String("y0"), String("the state"), self.where)
         var src = call.given(self.y0.x.address, self.y0.x.count(), self.y0.there)

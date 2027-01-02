@@ -25,7 +25,7 @@ from continuation.words import (
     EH_II, EH_I_MEAN, EH_I_TWICE, EH_MEAN, EH_PI, EH_PR, EH_QI, EH_QR, EH_RI, EH_RR, EH_R_MEAN, EH_R_TWICE, EH_THIRDS, EH_TWICE, ct_found, ct_n, ct_system,
 )
 from core.d64_words import (
-    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, dlt, dmul, dneg, dsqrt, dsub, dw,
+    D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, dlt, dmul, dneg, dsqrt, dsub, dw,
 )
 from core.words_up import TailsP
 

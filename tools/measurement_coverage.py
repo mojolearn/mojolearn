@@ -454,7 +454,9 @@ NOT_MEASURED = (
      "dataset is one"),
     ("mojolearn.integrate.multiple_shooting", "least squares over solve_ivp's integration of a saved program (lane S2): no board "
      "dataset is one"),
-    ("mojolearn.integrate.solve_ivp_vjp", "the gradient of solve_ivp's integration of one large state (lane S11): no board dataset is one"),
+    *[("mojolearn.integrate." + _name, "the solutions of a saved program followed in a parameter, and their bifurcations (lane S18): no board "
+       "dataset is one") for _name in ("continuation", "bifurcation_point")],
+    ("mojolearn.integrate.solve_ivp_vjp","the gradient of solve_ivp's integration of one large state (lane S11): no board dataset is one"),
     *[("mojolearn.integrate." + _name, "a model's equations read, analyzed and written as a program (lane S13): words, no dataset; the solver that "
        "takes the program is timed as itself") for _name in (
            "equation_system", "system_state", "system_parameter", "system_variable", "system_equations", "system_component", "system_connect",
