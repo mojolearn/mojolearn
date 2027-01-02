@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 PYTHON = ("gen_core_header", "gen_member_schema", "gen_function_schema", "gen_parameter_tests", "gen_residency_tests",
-          "gen_gradient_checks", "check_verify_test_words", "gen_verify_table", "gen_adapters", "core_reach",
+          "gen_gradient_checks", "gen_property_tests", "check_verify_test_words", "gen_verify_table", "gen_adapters", "core_reach",
           "check_verify_coverage")
 #: a tool: it notes that it ran, and fails, or writes a refusal, when it is the one the case names
 TOOL = """import os, sys

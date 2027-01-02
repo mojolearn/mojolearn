@@ -57,6 +57,9 @@ if [ "$schemas" = 1 ]; then
 else
     FAILED+=("gen_parameter_tests, gen_residency_tests, gen_gradient_checks (not run: the schema generators failed)")
 fi
+# the property tests (the composition tests among them) are generated before the words check and the verify table read them
+# (round regen149: the table refused because property_gen_composed.json had never been written)
+step gen_property_tests python3 tools/ops/gen_property_tests.py
 # (with --list the check writes its refusals and exits 0 whatever they are: the list decides)
 step words python3 tools/ops/check_verify_test_words.py --list "$D/words_refused.txt"
 if [ -s "$D/words_refused.txt" ]; then
