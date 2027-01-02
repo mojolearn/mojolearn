@@ -349,6 +349,22 @@ def _accumulate[E: Exec](mut ex: E, dst: FP, src: FP, n: Int) raises:
     ex.launch[OP_AG_ACCUMULATE](a, n)
 
 
+#: autograd/wide_ops.mojo OP_WIDE_ACCUMULATE, restated (lane w1453): the tape launches the code and does not compile the
+#: wide kernels' file, whose bodies the dispatch holds (sequence/dispatch.mojo: the range 7810 .. 7829)
+comptime OP_WIDE_ACCUMULATE = 7826
+
+
+def _accumulate_wide[E: Exec](mut ex: E, dst: FP, src: FP, words: Int) raises:
+    """`_accumulate` for a WIDE gradient of `words` float32 words (lane w1453; autograd/wide_ops.mojo
+    OP_WIDE_ACCUMULATE): words / 2 float64 numbers, each its own number read and written by one thread, the float64 add
+    of core/d64_words.mojo (the binary64 unit, or on an Apple GPU the correctly rounded integer words: one result on
+    every column). One launch, as the float32 form's."""
+    var a = Args()
+    a.p0 = src
+    a.p1 = dst
+    ex.launch[OP_WIDE_ACCUMULATE](a, words // 2)
+
+
 def _transpose[E: Exec](mut ex: E, dst: FP, src: FP, src_rows: Int, src_cols: Int,
                        preserve_words: Bool = False) raises:
     var a = Args()
@@ -569,8 +585,15 @@ struct Tape(Movable):
     var _lazy_swaps: List[Int]
     #: lane w1284: the lazy leaves over host elements that an operation has read: one upload each. Kept across reset()
     var leaf_uploads: Int
+    #: lane w1453 (~/mojolearn-evidence/w1453/design.md): THE NODES WHOSE VALUE IS WIDE (autograd/wide.mojo: float64 numbers
+    #: in this tape's float32 words, two a number), each once, in the order `mark_wide` was told of them. EMPTY for every
+    #: graph but one that holds a float64 tensor. Its one reader is the backward's accumulation: a wide node's second and
+    #: later contributions are added as float64 numbers (`_accumulate_wide`), where float32 words are added for every
+    #: other node. Cleared by reset(); cut by `_rollback`.
+    var _wide_nodes: List[Int]
 
     def __init__(out self):
+        self._wide_nodes = List[Int]()
         self._nodes = List[_Node]()
         self._parents = List[Int]()
         self._buffers = List[FP]()
@@ -715,11 +738,40 @@ struct Tape(Movable):
         self._recorded_live = False
         self._copied = False
         self._kept_operands.clear()
+        self._wide_nodes.clear()  # (lane w1453: empty for every graph but one that held a float64 tensor)
         comptime if STEP_LAZY_GRADIENTS:
             self._lazy = False
             self._lazy_count = 0
         comptime if KEEP_WORDS:
             self._forward_only = False
+
+    def mark_wide(mut self, x: Tensor) raises:
+        """Say that x's value is WIDE (autograd/wide.mojo: float64 numbers in this tape's float32 words, two a number, the
+        last axis twice as long), so that a backward adds the contributions to its gradient as float64 numbers. The
+        gradient of a wide value is wide: the same words' count, a float64 a number. Told once a tensor by who makes a
+        float64 tensor (lane w1453: the session's float64 answers and casts); a tensor told twice is marked once. Once
+        a float64 tensor; no other tensor pays anything."""
+        var at = self._check(x)
+        if (self._nodes[at].rows * self._nodes[at].cols) % 2 != 0:
+            raise Error("ValueError: a wide value holds two words a number: this tensor holds an odd count of words")
+        for k in range(len(self._wide_nodes)):  # small-loop(the graph's float64 tensors)
+            if self._wide_nodes[k] == at:
+                return
+        self._wide_nodes.append(at)
+
+    def is_wide(self, x: Tensor) raises -> Bool:
+        """Whether x was marked wide (`mark_wide`). One length test for a graph without a float64 tensor."""
+        if len(self._wide_nodes) == 0:
+            return False
+        var at = self._check(x)
+        for k in range(len(self._wide_nodes)):  # small-loop(the graph's float64 tensors)
+            if self._wide_nodes[k] == at:
+                return True
+        return False
+
+    def wide_count(self) -> Int:
+        """How many nodes of the graph are marked wide."""
+        return len(self._wide_nodes)
 
     def forward_only(mut self):
         """Say that the graph recorded from here to the next reset is dropped before any backward runs on it (a
@@ -2266,6 +2318,13 @@ struct Tape(Movable):
             _ = self._version.pop()
         if self._word_node >= nodes:
             self._word_node = -1
+        # (lane w1453: a dropped node's wide mark goes with it. One length test where the graph holds no float64 tensor)
+        if len(self._wide_nodes) > 0:
+            var kept = List[Int]()
+            for k in range(len(self._wide_nodes)):  # small-loop(the graph's float64 tensors)
+                if self._wide_nodes[k] < nodes:
+                    kept.append(self._wide_nodes[k])
+            self._wide_nodes = kept^
         self._cursor = cursor
 
     def _mark_active(self, root: Int, mut active: List[Bool], mut consumers: List[Int]):
@@ -3992,10 +4051,23 @@ struct Tape(Movable):
                     var root_words = self._nodes[root].rows * self._nodes[root].cols
                     var taken_root = self._lazy_take(ex, root, root_words, mark)
                     self._nodes[root].grad = taken_root
+        # lane w1453 (the default walk pays: CARE): whether this graph holds ANY node marked wide (`_wide_nodes`: a float64
+        # tensor), read ONCE a backward into a local, as `lazy_walk` above. A graph that holds none, every graph of
+        # float32 tensors, tests that local beside each ACCUMULATE launch (a later contribution alone) and runs no other
+        # statement of this; one that holds one marks its nodes once here
+        var wide_walk = len(self._wide_nodes) > 0
+        var wide = List[Bool]()
+        if wide_walk:
+            wide = List[Bool](length=len(self._nodes), fill=False)
+            for k in range(len(self._wide_nodes)):  # small-loop(the graph's float64 tensors)
+                wide[self._wide_nodes[k]] = True
         if preact:
             pass
         elif touched[root]:
-            _accumulate(ex, self._nodes[root].grad, seed, self._nodes[root].rows * self._nodes[root].cols)
+            if wide_walk and wide[root]:
+                _accumulate_wide(ex, self._nodes[root].grad, seed, self._nodes[root].rows * self._nodes[root].cols)
+            else:
+                _accumulate(ex, self._nodes[root].grad, seed, self._nodes[root].rows * self._nodes[root].cols)
         elif Int(self._nodes[root].grad) != Int(seed):
             if self._borrows(self._nodes[root]):
                 # the root borrows the seed: no copy (the seed is read in
@@ -4342,7 +4414,11 @@ struct Tape(Movable):
                 last_node[parent] = i
                 last_edge[parent] = edge
                 if not first[edge]:
-                    _accumulate(ex, p.grad, contribution, p.rows * p.cols)
+                    if wide_walk and wide[parent]:
+                        # (lane w1453: two float64 adjoints added as float64 numbers; the float32 form's place and order)
+                        _accumulate_wide(ex, p.grad, contribution, p.rows * p.cols)
+                    else:
+                        _accumulate(ex, p.grad, contribution, p.rows * p.cols)
         self._cursor = scratch_start
         for i in range(len(self._nodes)):  # driver-loop: over graph nodes
             var n = self._nodes[i]
