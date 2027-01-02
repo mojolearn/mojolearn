@@ -1,0 +1,22 @@
+{"source": "lane w1457 (2027-01-03; lane w1456's task F7, its item 2's owed verify test; autograd/program_derive.mojo `_written`, autograd/program_vmap.mojo `_pruned`): A DERIVED PROGRAM KEEPS THE FLOAT64 NUMBERS OF ITS SOURCE'S CONSTANTS. pde.method_of_lines with dtype='float64' writes a program whose stencil weights are constants that hold float64 numbers; Program.jvp derives it (the derived program is pruned by the transform itself), the derived program is saved, and sensitivity.evaluate runs it in float64. The weights of a spacing of 0.3 are numbers float32 does not hold. (The optimizer's merge and fold of a Session's run are float32 work that no call answers in float64: the native check checks/native_tests/asked_gradients.mojo `_numbers_fold` holds them.) Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1457-pruned-constants-rounded. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1457.derived-program-keeps-float64-constants", "profile": "identity",
+   "note": "u_t = u_xx / 2 on the nodes 0.3, 0.6, 0.9 between the boundaries 0 and 1.2, whose values are 0: rate_i = (u_(i-1) - 2 u_i + u_(i+1)) / (2 x 0.09). Its program's pushforward (Program.jvp: the inputs t and u, then a tangent of each) is saved and evaluated in float64 at u = 0 along the tangent (1, 0, 0) of u and 0 of t. The tamper moves the program's factor.",
+   "expect_source": "By hand: the rate is linear in u with no part in t, so its value at u = 0 is (0, 0, 0) and its derivative along v = (1, 0, 0) is (-2, 1, 0) / 0.18 = (-11.111111111111111, 5.5555555555555554, 0). The weights are 1 / 0.09 to a rounding or two of the nodes' differences (0.6 - 0.3 and 0.3 are doubles within one spacing of each other): 1e-11 is asked of numbers near 11. The float32 nearest 1 / 0.09 is 4e-8 of it away: 4e-7 and 2e-7 from the two numbers. Fault arm w1457-pruned-constants-rounded (`_pruned` carries none of the constants' kept numbers): the derived program's weights are their float32 words: WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$t"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$c"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.5]}], "as": "$half"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$c"}, {"key": "other", "ref": "$half"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$t"}, {"key": "inputs", "ref": "$c"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1457-half.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1457-half.prog"}], "as": "$uo"},
+             {"function": "pde.method_of_lines", "values": [{"key": "program", "ref": "$uo"}, {"key": "terms", "kind": "texts", "texts": ["u_xx"]}, {"key": "boundary", "kind": "texts", "texts": ["dirichlet"]}, {"key": "path", "kind": "str", "text": "{verify_dir}/w1457-lines.prog"}, {"key": "dtype", "kind": "str", "text": "float64"}], "arrays": [{"key": "x", "dtype": "F64", "shape": [3], "data": [0.3, 0.6, 0.9]}, {"key": "bounds", "dtype": "F64", "shape": [2], "data": [0.0, 1.2]}, {"key": "boundary_values", "dtype": "F64", "shape": [2], "data": [0.0, 0.0]}]},
+             {"method": "load_program", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1457-lines.prog"}], "as": "$lines"},
+             {"on": "$lines", "method": "jvp", "as": "$pushed"},
+             {"on": "$pushed", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1457-lines-jvp.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1457-lines-jvp.prog"}], "as": "$derived"},
+             {"function": "sensitivity.evaluate", "digest": true, "values": [{"key": "func", "ref": "$derived"}],
+              "arrays": [{"key": "X", "dtype": "F64", "shape": [1, 8], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]}],
+              "expect": [{"name": "Y", "values": [0.0, 0.0, 0.0, -11.111111111111111, 5.5555555555555554, 0.0], "atol": 1e-11}]}]}
+ ]}
