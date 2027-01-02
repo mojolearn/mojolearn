@@ -563,8 +563,16 @@ def _across_resets(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, pr
             var none = p.full([wide - mine_size, points], Float32(0))
             answered.count = points
             answered.times = p.reshape(p.narrow(p.line(times_kept), 0, 0, points), [points, 1])
-            answered.states = p.transpose(p.join([one, two] if of_y else [two, one], 0))
-            answered.seeds = p.transpose(p.join([seed, none] if of_y else [none, seed], 0))
+            # (typed lists: a list literal inside a conditional expression is an Array, which `join` does not take)
+            var state_parts: List[Int] = [one, two]
+            var seed_parts: List[Int] = [seed, none]
+            if not of_y:
+                state_parts[0] = two
+                state_parts[1] = one
+                seed_parts[0] = none
+                seed_parts[1] = seed
+            answered.states = p.transpose(p.join(state_parts, 0))
+            answered.seeds = p.transpose(p.join(seed_parts, 0))
             if is_batch:
                 answered.settle(p, log)
             if of_times:
