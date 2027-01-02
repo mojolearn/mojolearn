@@ -123,8 +123,8 @@ def _scatter_add_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: 
     var width = n.saved.i2
     var rows = n.saved.i1 // width
     var table = rn_as_shape(tape, ex, upstream, ShapeN.matrix(rows, width))
-    var read = tape.embedding(ex, table, tape.ids(ex, n.saved.p0, updates))
-    return rn_as_shape(tape, ex, read, parent_shape)
+    var rows_at = tape.embedding(ex, table, tape.ids(ex, n.saved.p0, updates))
+    return rn_as_shape(tape, ex, rows_at, parent_shape)
 
 
 def import_refusal(op: Int, saved: Args) -> String:
