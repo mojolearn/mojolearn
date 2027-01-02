@@ -1120,6 +1120,10 @@ def solver_problem_call(call: RuleCall, carried: List[Bool]) raises -> RuleCall:
     made.extent = call.extent
     made.in_complex = call.in_complex.copy()
     made.door = call.door
+    # lane w1478: one problem of a FLOAT64 call is a float64 call (its answer a row of the float64 answer, its inputs in the
+    # widths the batch's are): the one problem's rule is then written in float64 as the batch's is (`RuleBuild`)
+    made.wide = call.wide
+    made.in_wide = call.in_wide.copy()
     return made^
 
 
@@ -1156,6 +1160,11 @@ def _inlined(mut into: RuleProgram, source: RuleProgram, feeds: List[Int]) raise
         for j in range(source.p.f_at[k], source.p.f_at[k + 1]):  # small-loop(a node's float words)
             fs.append(source.p.fs[j])
         at[first + k] = into.node(source.p.code[k], args, ints, fs, source.shapes[first + k])
+        # lane w1478: a value that holds float64 numbers in the one problem's program holds them here (the copied node is the
+        # same operation on the same widths): without its mark the kit would write float32 steps on its halves. One Bool a
+        # node, when a rule is bound; never set in a float32 rule (`is_wide` is False of every value there)
+        if source.is_wide(first + k):
+            into.set_wide(at[first + k])
     return at^
 
 

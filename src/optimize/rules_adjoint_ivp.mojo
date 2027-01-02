@@ -98,7 +98,8 @@ one to about 1e-12, where the float32 rule stops at 1e-6. The linear solves of a
 are that integration's own, over the float64 word (optimize/ivp_body.mojo, pkpd/ode_bodies.mojo `OdeState[W]`): the rule
 writes none. Resets and scheduled times of a float64 solve: optimize/rules_hybrid_ivp.mojo IN FLOAT64 (lane w1478); the discrete adjoints: optimize/rules_solvers.mojo
 `_solve_ivp` (lane w1457) and optimize/rules_implicit_ivp.mojo IN FLOAT64 (lane w1463). NOT SERVED IN FLOAT64 YET, each refused in words
-(optimize/rules_implicit_ivp.mojo `_float64_rule`): the form of one large state; states as the rows of y0.
+(optimize/rules_implicit_ivp.mojo `_float64_rule`): the form of one large state, whose backward function (integrate.solve_ivp_vjp) is
+float32's. States as the rows of y0 are served by this adjoint once a state, as in float32 (lane w1478).
 
 CARE: bound once per node, output and set of shapes; nothing here runs per call or per element. A call that asks no
 gradient never enters this module and keeps nothing. State: none. UNSAFE MEMORY OPERATIONS: none."""

@@ -125,7 +125,7 @@ from optimize.rules_stiff_ivp import stiff_ivp_rule, stiff_rule_asked, stiff_rul
 comptime _FLOAT64_WORDS = "this solution was integrated in float64 and answered to float32 tensors, whose gradients are float32 and would hold fewer digits than were asked for: give y0 (and args) as float64 tensors (Session.tensor(x, dtype='float64'), Session.to(x, 'float64')) for a float64 gradient, or leave dtype to its default to differentiate the solve"
 #: lane w1456: what the rule of a FLOAT64 call (`_float64_rule`) does not serve yet, each in its own words
 comptime _FLOAT64_GIVEN_WORDS = "a tensor of float64 numbers was given to a solve in float32: say dtype='float64' for a float64 solve and its float64 gradient, or cast the tensor (Session.to(x, 'float32'))"
-comptime _FLOAT64_FORM_WORDS = "this solution was integrated in float64, and the derivative of a float64 solve of one large state (linear_solver, jac_sparsity) or of states as the rows of y0 is not served yet: leave dtype to its default to differentiate it"
+comptime _FLOAT64_FORM_WORDS = "this solution was integrated in float64, and the derivative of a solve of one large state (linear_solver, jac_sparsity) is computed by integrate.solve_ivp_vjp, whose backward integration is float32: leave dtype to its default to differentiate this form, or leave those arguments out for a float64 gradient"
 comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
 comptime _MULTISTEP_WORDS = "a method that steps by a formula of several steps ('BDF', 'LSODA') changes the formula's order as it goes, so the derivative of their steps has no fixed form to replay and adjoint='discrete' has none for them: leave adjoint at None or ask adjoint='continuous', the adjoint equations integrated backward by the same method; the discrete adjoint is that of 'RK45', 'RK23', 'DOP853' and 'Radau'"
 
@@ -431,8 +431,9 @@ def _float64_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
       reset, event_times (lane w1478) THE ADJOINT ACROSS EACH EVENT, optimize/rules_hybrid_ivp.mojo by its own text (its module
                                       note IN FLOAT64), over the float64 rows the call kept; events alone: lane w1457
     REFUSED IN WORDS, each until its served form is whole (a refusal is the guard's, so a solve used as a constant refuses
-    nothing): the form of one large state;
-    states as the rows of y0; a float64 tensor given to a solve that did not say dtype='float64'. False: no rule for these
+    nothing): the form of one large state (its backward function is float32's);
+    a float64 tensor given to a solve that did not say dtype='float64'. States as the rows of y0 (lane w1478): the
+    continuous adjoint once a state, as in float32. False: no rule for these
     arguments (whole numbers among the tensors, an output that is not `y`). Once per node, output and set of shapes."""
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=max(arguments.byte_length(), 1))
@@ -464,9 +465,6 @@ def _float64_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
         _asks_float64(hybrid_asks)
         r.forward.tail = r.backward.tail.copy()
         return hybrid_adjoint_rule(call, r, doc, root, hybrid_asks, extent)
-    if call.out_shape.ndim == 3:
-        _refuse_always(r, String(_FLOAT64_FORM_WORDS))
-        return True
     if not _absent(doc, root, "events"):
         # lane w1457 (lane w1456's task F2): EVENTS OF A FLOAT64 SOLVE, as in float32 (`fn_implicit_solver_rule`: beside
         # events every method has the continuous adjoint, and no other): `y` by `ivp_adjoint_rule`, an event's times and
@@ -508,6 +506,22 @@ def _float64_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
     if call.output != _output_named(verify_c_function_find(call.name), String("y")):
         return False
     r.forward.tail = r.backward.tail.copy()
+    if call.out_shape.ndim == 3:
+        # lane w1478: STATES AS THE ROWS OF y0 OF A FLOAT64 SOLVE, as in float32 (`fn_implicit_solver_rule`, lane w1301c;
+        # optimize/rules_solvers.mojo A BATCH OF PROBLEMS): the continuous adjoint of one state, written in float64, once a
+        # state on that state's rows; `solver_problems` carries each copied value's width (`_inlined`)
+        var y0_at = call.array("y0")
+        if (y0_at < 0 or call.in_shapes[y0_at].ndim != 2
+                or call.in_shapes[y0_at].d[0] != call.out_shape.d[0]):
+            return False
+        var carried = List[Bool](length=len(call.in_shapes), fill=False)
+        carried[y0_at] = True
+        var own = solver_problem_call(call, carried)
+        var one = RuleBuild(own, r.needs)
+        one.forward.tail = one.backward.tail.copy()
+        if not ivp_adjoint_rule(own, one, doc, root, asks):
+            return False
+        return solver_problems(call, r, carried, one)
     return ivp_adjoint_rule(call, r, doc, root, asks)
 
 
