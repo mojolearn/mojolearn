@@ -20,7 +20,7 @@ STEP, 1 above 0 and else 0, which the solvers' language has as their own derivat
 and whose derivative is 0."""
 from std.memory import bitcast
 from core.d64_math import dcospi, dsinpi
-from core.d64_words import dexp, dlog, dpow, dsqrt64, dv, dw
+from core.d64_words import dexp, dlog, dmul, dpow, dsqrt64, dv, dw
 from core.float_text import schema_float_repr
 from core.special_d64 import sd_erf
 from usermodel.lower import (
@@ -574,6 +574,13 @@ def _of_two(op: Int, x: Float64, y: Float64) -> Float64:
     return dv(dpow(dw(x), dw(y))) if x > 0.0 else no_number()
 
 
+def product_apart(x: Float64, y: Float64) -> Float64:
+    """x y, rounded by itself (core/d64_words.mojo `dmul`), for a product that stands in a sum. Written `x * y` there, the compiler may make the two
+    one fused multiply-add, and does where the host's target has the instruction (tools/ops/contraction_census.py): another last digit of a number
+    of the program on one host than on another, so on one vendor's column than on another's."""
+    return dv(dmul(dw(x), dw(y)))
+
+
 def _of_one(op: Int, x: Float64) -> Float64:
     """A function of one number, by the library's own float64 bodies, so the word is the same on every host: what stands in a program for a function
     of a number, right far beyond the float32 the program computes in. None where the function has none."""
@@ -596,7 +603,8 @@ def _of_one(op: Int, x: Float64) -> Float64:
             return x + dv(dlog(dw(1.0 + dv(dexp(dw(-x))))))
         var small = dv(dexp(dw(x)))
         if small < 1e-3:  # (1 + small would round it away)
-            return small * (1.0 - small * (0.5 - small * (1.0 / 3.0 - small * 0.25)))
+            var third = product_apart(small, 1.0 / 3.0 - product_apart(small, 0.25))
+            return product_apart(small, 1.0 - product_apart(small, 0.5 - third))
         return dv(dlog(dw(1.0 + small)))
     if op == _OPS_ABS:
         return abs(x)
@@ -609,7 +617,9 @@ def _of_one(op: Int, x: Float64) -> Float64:
     if abs(x) > 20.0:
         return 1.0 if x > 0.0 else -1.0
     if abs(x) < 1e-3:  # (what follows would be a difference of near numbers)
-        return x * (1.0 - x * x * (1.0 / 3.0 - x * x * (2.0 / 15.0)))
+        var square = product_apart(x, x)
+        var beyond = 1.0 / 3.0 - product_apart(square, 2.0 / 15.0)
+        return product_apart(x, 1.0 - product_apart(square, beyond))
     var twice = dv(dexp(dw(2.0 * x)))
     return (twice - 1.0) / (twice + 1.0)
 
