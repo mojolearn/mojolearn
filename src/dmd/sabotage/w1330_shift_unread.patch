@@ -1,7 +1,7 @@
 --- a/dmd/cells.mojo
 +++ b/dmd/cells.mojo
-@@ -59,3 +59,3 @@
+@@ -128,3 +128,3 @@
      elif FORM == DM_SHIFTED:
 -        e = tf_sub(e, t0)
-+        e = tf_sub(e, Float32(0.0))  # SABOTAGE w1330-shift-unread: the powers of the snapshot opt names begin at the first
-     var z = CF(w.unsafe_load(2 * i), w.unsafe_load(2 * i + 1))
++        e = tf_sub(e, zero)  # SABOTAGE w1330-shift-unread: the powers of the snapshot opt names begin at the first
+     var z = SIMD[W, 2](w.unsafe_load(2 * i), w.unsafe_load(2 * i + 1))

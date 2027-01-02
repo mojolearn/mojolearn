@@ -3,6 +3,6 @@ diff --git a/dmd/forced.mojo b/dmd/forced.mojo
 +++ b/dmd/forced.mojo
 @@ -34,3 +34,3 @@
      var f = dm_svd[DEVICE](a, kit, both, held)
--    f.cut(kit, dm_rank(f.values, omega_rank, m + p, n - 1, ask.who))
-+    f.cut(kit, dm_rank(f.values, -1.0, m + p, n - 1, ask.who))
+-    f.cut(kit, dm_rank(f.values, omega_rank, m + p, n - 1, ask.who, kit.wide))
++    f.cut(kit, dm_rank(f.values, -1.0, m + p, n - 1, ask.who, kit.wide))
      var q = dm_svd[DEVICE](a, kit, y, held)

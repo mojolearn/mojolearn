@@ -1,0 +1,7 @@
+--- a/dmd/steps.mojo
++++ b/dmd/steps.mojo
+@@ -597,3 +597,3 @@
+     lines are one."""
+-    var long = Float64(max(rows, cols))
++    var long = Float64(max(rows, cols)) * (1099511627776.0 if wide else 1.0)  # SABOTAGE s10e-dmd-floor-single: 3e-9 of the largest for a 0
+     return (2.220446049250313e-16 if wide else Float64(GE_EPS)) * min(long, max(Float64(min(rows, cols)), 8.0 * dsqrt64(long)))

@@ -1,7 +1,7 @@
 --- a/dmd/exponents.mojo
 +++ b/dmd/exponents.mojo
-@@ -90,3 +90,3 @@
+@@ -96,3 +96,3 @@
      if form & DM_CONJUGATE != 0:
--        _paired(eigs)
+-        _paired(eigs, wide)
 +        pass  # SABOTAGE w1330-pairs-unread: 'conjugate_pairs' holds nothing
      for i in range(len(eigs) // 2):  # small-loop(the exponents)

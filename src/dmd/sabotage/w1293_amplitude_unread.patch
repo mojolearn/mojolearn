@@ -1,7 +1,7 @@
 --- a/dmd/cells.mojo
 +++ b/dmd/cells.mojo
-@@ -66,3 +66,3 @@
-             p = _power_by(z, l, e)
--    var made = _times(CF(a.unsafe_load(2 * i), a.unsafe_load(2 * i + 1)), p)
-+    var made = CF(p[0], p[1])  # SABOTAGE w1293-amplitude-unread: every mode begins at 1
+@@ -143,3 +143,3 @@
+             p = dm_power_by(z, l, e)
+-    var made = _times(SIMD[W, 2](a.unsafe_load(2 * i), a.unsafe_load(2 * i + 1)), p)
++    var made = SIMD[W, 2](p[0], p[1])  # SABOTAGE w1293-amplitude-unread: every mode begins at 1
      re.unsafe_store(u, made[0])

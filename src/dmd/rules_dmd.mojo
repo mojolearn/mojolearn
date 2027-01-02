@@ -52,6 +52,8 @@ comptime _OTHER_FITS = DMD_FIRST + 16
 comptime _REDUCED = DMD_FIRST + 17
 
 comptime _TWO_PI_BACK = Float32(0.15915494309189535)
+#: what every refusal adds (lane S10e; `state` refuses such a call)
+comptime _FLOAT64_WORDS = ". With dtype='float64' it has no gradient: a Session's gradients are float32"
 
 
 # ---------------------------------------------------------------- the dynamics
@@ -278,30 +280,30 @@ struct DmdRules(RuleFamily):
         if not name.startswith("dmd."):
             return String("")
         if reduced_named(name):
-            return reduced_words(name)
+            return reduced_words(name) + _FLOAT64_WORDS
         if name == "dmd.reduced_program":
             return String(". It answers a program, whose gradients are those of what runs it")
         if name == "dmd.mrdmd_fit":
             return String(". Its rule serves modes, eigs and amplitudes in X, with the modes each window kept held, for opt False and "
-                          + "tlsq_rank 0; levels, windows and n_samples are whole numbers")
+                          + "tlsq_rank 0; levels, windows and n_samples are whole numbers") + _FLOAT64_WORDS
         if name == "dmd.bopdmd_fit":
             return String(". Its rule serves modes, eigs, amplitudes and t in X and t, where the iteration reached the least error; "
-                          + "init_alpha is where it begins, and the answer does not move with it; the eig_constraints 'conjugate_pairs' has none")
+                          + "init_alpha is where it begins, and the answer does not move with it; the eig_constraints 'conjugate_pairs' has none") + _FLOAT64_WORDS
         if name == "dmd.dmdc_fit":
-            return String(". Its rule serves every answer in X, control_input and B_known, at the ranks the call chose")
+            return String(". Its rule serves every answer in X, control_input and B_known, at the ranks the call chose") + _FLOAT64_WORDS
         if name == "dmd.dmdc_reconstruct":
-            return String(". Its rule serves the snapshots in modes, eigs, B, start and control_input, where the modes do not depend on each other")
+            return String(". Its rule serves the snapshots in modes, eigs, B, start and control_input, where the modes do not depend on each other") + _FLOAT64_WORDS
         if name == "dmd.fbdmd_fit" or name == "dmd.dmd_fit" or name == "dmd.spdmd_fit" or name == "dmd.optdmd_fit":
             return String(". Its rule serves modes, eigs and amplitudes in X and Y, at the rank the call chose, with every setting but "
-                          + "rescale_mode; n_samples is a whole number")
+                          + "rescale_mode; n_samples is a whole number") + _FLOAT64_WORDS
         if name.endswith("_fit"):
             return String(". Its rule serves modes, eigs and amplitudes in X, at the ranks the call chose, with every setting but "
-                          + "rescale_mode; n_samples is a whole number")
+                          + "rescale_mode; n_samples is a whole number") + _FLOAT64_WORDS
         if name == "dmd.compute_svd":
-            return String(". Its rule serves s in X; for the vectors take linalg.svd, which has one")
+            return String(". Its rule serves s in X; for the vectors take linalg.svd, which has one") + _FLOAT64_WORDS
         if name == "dmd.compute_rank":
             return String(". A rank is a whole number, which has no derivative")
-        return String(". Its rule serves the arrays of numbers; whole numbers have no derivative")
+        return String(". Its rule serves the arrays of numbers; whole numbers have no derivative") + _FLOAT64_WORDS
 
     @staticmethod
     def traits(rule: Int) -> Int:
@@ -359,6 +361,8 @@ struct DmdRules(RuleFamily):
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if call.text("dtype", "") == "float64":  # (lane S10e: a Session's gradients are float32)
+            return -1
         if rule == _FIT or rule == _SKETCHED or rule == _OTHER_FITS:
             return fit_state(call, s)
         if rule == _REDUCED:

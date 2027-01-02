@@ -1,7 +1,7 @@
 --- a/dmd/levels.mojo
 +++ b/dmd/levels.mojo
-@@ -116,3 +116,3 @@
-         var w = CF(found.values[2 * k], found.values[2 * k + 1])
+@@ -145,3 +145,3 @@
+         var w: List[Float64] = [found.values[2 * k], found.values[2 * k + 1]]
 -        if step > 1:
 +        if step < 1:  # SABOTAGE w1293-thinned-step-kept: the eigenvalue of `step` snapshots for that of one
-             w = _power_of(w, Float32(1.0) / Float32(step))
+             w = _a_step(w[0], w[1], step, kit.wide)

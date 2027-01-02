@@ -6833,7 +6833,7 @@ dmd.*	X	shape	[m,n]	dmd/dmd_fn_entry.mojo	 must be a 2-D array with a row and a 
 dmd.*_fit	Y	shape	[m,n]	dmd/dmd_fn_entry.mojo	: a column of Y is the snapshot after the same column of X
 dmd.dmd_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
 dmd.dmdc_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
-dmd.mrdmd_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_none(a, String("modes"), [m, 0])
+dmd.mrdmd_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_none(a, String("modes"), [m, 0], kit.wide)
 dmd.*_fit	->modes	shape	[rows,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
 dmd.*_fit	->eigs	shape	[r]	dmd/dmd_fn_entry.mojo	_pairs_field(a, kit, String("eigs"), eigs)
 dmd.*_fit	->amplitudes	shape	[r]	dmd/dmd_fn_entry.mojo	_pairs_field(a, kit, String("amplitudes"), amplitudes)

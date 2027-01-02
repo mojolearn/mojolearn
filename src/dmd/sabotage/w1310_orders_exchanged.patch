@@ -1,7 +1,7 @@
 --- a/dmd/steps.mojo
 +++ b/dmd/steps.mojo
-@@ -273,3 +273,3 @@
+@@ -395,3 +395,3 @@
          order.append(i)
--        while at > 0 and _before(found.values, i, order[at - 1], by_size):
-+        while at > 0 and _before(found.values, i, order[at - 1], not by_size):  # SABOTAGE w1310-orders-exchanged: one word for the other
+-        while at > 0 and _before(found.values, i, order[at - 1], by_size, kit.wide):
++        while at > 0 and _before(found.values, i, order[at - 1], not by_size, kit.wide):  # SABOTAGE w1310-orders-exchanged: one word for the other
              order[at] = order[at - 1]
