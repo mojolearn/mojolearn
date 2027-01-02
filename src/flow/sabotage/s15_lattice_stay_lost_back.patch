@@ -1,8 +1,8 @@
 diff --git a/flow/lattice.mojo b/flow/lattice.mojo
 --- a/flow/lattice.mojo
 +++ b/flow/lattice.mojo
-@@ -189,3 +189,3 @@
-                 sum[j] = pk_fma(lam[unsafe_offset=k * g.n], made.d[j], sum[j])
--        var stays = pk_s(Float32(1), cell.w.v)
-+        var stays = pk_s(cell.w.v, cell.w.v)  # SABOTAGE s15-lattice-stay-lost-back
+@@ -203,3 +203,3 @@
+                 sum[j] = ofma(lam[unsafe_offset=k * g.n], made.d[j], sum[j])
+-        var stays = os(unum[Self.E, 1.0](), cell.w.v)
++        var stays = os(cell.w.v, cell.w.v)  # SABOTAGE s15-lattice-stay-lost-back
          for k in range(LATTICE):  # small-loop(as above)

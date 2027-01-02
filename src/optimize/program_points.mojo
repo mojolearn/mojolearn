@@ -8,20 +8,21 @@ each once a call through optimize/seam_program_points.mojo:
   sobol_points     points 0 .. n - 1 of the sequence stats.qmc.Sobol(d, rng=seed, bits=64) draws, as float64 numbers
                    (randstreams/qmc.mojo's own fills at 64 bits, integrate.qmc_quad's);
   program_values   what a mojolearn.optimize.UserObjective's program answers at each of the points, in 64-bit words, by the
-                   quadrature functions' launch of a program at inputs given in full (optimize/quad_words.mojo QC_AT).
+                   composed unit's launch of a program at many points (composed/points.mojo; the quadratures' own until lane w1474).
 
 Both run on this library's column: the host's cores, or one device thread a number. No state.
 
 CARE: once per call; the values are formed in parts only where they pass QUAD_MOST_VALUES words."""
+from composed.seam_points import seam_points
 from core.device_lent import device_view
+from core.entry_table import EntryRef
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_entry import member_state_find
-from optimize.device import _down64, _opt_ctx
-from optimize.device_quad import QuadDevice
-from optimize.host.host_quad import QuadHost
-from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
+from core.points_ask import POINTS_VALUES, PointsAsk, points_launch
+from optimize.device import _down64, _opt_ctx, _up64
+from optimize.quad_column import QUAD_MOST_VALUES
 from optimize.quad_fn_entry import _program
-from optimize.quad_words import QC_AT, QuadArgs
+from optimize.words import opt_range
 from randstreams.qmc import QMC_HALTON, QmcTable, halton_table, qmc_fill_device, qmc_fill_host, sobol_table
 from randstreams.stream_member import QMC_W_BITS, qmc_engine_tables
 
@@ -65,29 +66,46 @@ def engine_points(address: Int, handle: Int, n: Int, d: Int, seed: UInt64) raise
     _ = len(tables)
 
 
-def _values_on[C: QuadColumn](handle: Int, x: Int, rows: Int, d: Int, where: String, mut values: List[Float64]) raises -> Int:
+def program_values(handle: Int, x: Int, rows: Int, d: Int, where: String, mut values: List[Float64]) raises -> Int:
+    """The answers of the program of `handle` at `rows` points of d float64 numbers each at `x`, by rows, into `values`; how many
+    it answers a point. `where` names the public function in a refusal."""
     var plans = List[UInt64]()
     var program = _program(handle, "func", where, d, 0, False, "the variables' numbers", plans)
     var m = program.outputs
     values = List[Float64](length=rows * m, fill=0.0)
-    var c = C(plans^)
-    var together = max(min(QUAD_MOST_VALUES // (d + m), rows), 1)
-    var at = 0
-    while at < rows:  # driver-loop: over the parts of the points (one unless they are huge)
-        var count = min(together, rows - at)
-        c.room(0, count * (d + m))
-        c.put_array(0, x + 8 * d * at, count * d)
-        c.run[QC_AT](count, program.slots, 8 * program.slots,
-                     QuadArgs(i0=0, i1=count * d, i3=program.inputs, i5=m, i9=program.at))
-        c.take_array(count * d, count * m, Int(MutPointer(to=values[at * m])))
-        at += count
-    return m
-
-
-def program_values(handle: Int, x: Int, rows: Int, d: Int, where: String, mut values: List[Float64]) raises -> Int:
-    """The answers of the program of `handle` at `rows` points of d float64 numbers each at `x`, by rows, into `values`; how many
-    it answers a point. `where` names the public function in a refusal."""
+    if rows < 1:
+        return m
+    var entry = EntryRef(seam_points(), 0)
+    var ask = PointsAsk(POINTS_VALUES, Int(plans.unsafe_ptr()) + 8 * program.at, d, m, program.slots, 8 * program.slots, rows, x,
+                        Int(values.unsafe_ptr()))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return _values_on[QuadHost](handle, x, rows, d, where, values)
+        points_launch(entry, ask)
     else:
-        return _values_on[QuadDevice](handle, x, rows, d, where, values)
+        var ctx = _opt_ctx()
+        var together = max(min(QUAD_MOST_VALUES // (d + m), rows), 1)
+        var plan = _up64(ctx, Int(plans.unsafe_ptr()), len(plans))
+        var given = ctx.enqueue_create_buffer[DType.uint64](together * d)
+        var made = ctx.enqueue_create_buffer[DType.uint64](together * m)
+        ask.room = opt_range(2 * program.slots, together) * program.slots
+        var own = ctx.enqueue_create_buffer[DType.uint64](max(ask.room, 1))
+        ask.plan = Int(plan.unsafe_ptr()) + 8 * program.at
+        ask.x = Int(given.unsafe_ptr())
+        ask.y = Int(made.unsafe_ptr())
+        ask.words = Int(own.unsafe_ptr())
+        ask.context = Int(Pointer(to=ctx))
+        var at = 0
+        while at < rows:  # driver-loop: over the parts of the points (one unless they are huge)
+            ask.points = min(together, rows - at)
+            ctx.enqueue_copy(dst_buf=given.create_sub_buffer[DType.uint64](0, ask.points * d), src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
+                unsafe_from_address=x + 8 * d * at))  # the caller's array, alive for the call
+            points_launch(entry, ask)
+            _down64(ctx, made, ask.points * m, Int(MutPointer(to=values[at * m])))  # (waits)
+            at += ask.points
+        _ = len(plan)  # read and written by the launches, to their last wait
+        _ = len(given)
+        _ = len(made)
+        _ = len(own)
+        _ = ctx
+    _ = len(plans)  # (read through its address above)
+    _ = len(values)
+    return m

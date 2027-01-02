@@ -1,7 +1,7 @@
 diff --git a/flow/darcy.mojo b/flow/darcy.mojo
 --- a/flow/darcy.mojo
 +++ b/flow/darcy.mojo
-@@ -322,4 +322,4 @@
+@@ -371,4 +371,4 @@
          """x less its mean, where nothing leaves the box."""
 -        if self.open:
 +        if self.members > 0:  # SABOTAGE s15-darcy-mean-kept

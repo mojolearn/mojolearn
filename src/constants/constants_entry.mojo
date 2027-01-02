@@ -13,8 +13,10 @@ THE REQUEST (descriptor; every word borrowed for the call):
 THE RESULT: one field, minted here. The values are read where a session has them and such a call's answer stays there. The table's
 functions read text on the host, on every column.
 
-CARE: once per call; the one loop over data is constants/convert.mojo's. No state."""
-from core.d64_words import dw
+CARE: once per call; the one loop over data is the runner's (composed/run.mojo, asked once a call). The programs' slots are
+constants/convert.mojo's."""
+from composed.seam_composed import seam_composed
+from core.composed_ask import ComposedAsk
 from core.device_lent import LentAnswers, on_device_array
 from core.fn_entry_kit import FN_F64, FnIntPtr, FnResult, field_f64, field_text, fields_mint, fn_array, fn_text
 from core.fn_f5_shared import f5_text_field
@@ -23,9 +25,7 @@ from core.lent_wide import LentWide
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_array import ResultArray, result_ran_on_cpu
-from constants.convert import (
-    CONVERT_LIGHT, CONVERT_TEMPERATURE, Conversion, convert_values, scale_from_kelvin, scale_to_kelvin,
-)
+from constants.convert import light_program, scale_from_kelvin, scale_to_kelvin, temperature_program
 from constants.lookup import codata_names, codata_row
 
 comptime CF_ABI = "mojolearn.constants.functions.v1"
@@ -40,9 +40,6 @@ comptime CF_UNIT = 1
 comptime CF_PRECISION = 2
 comptime CF_FIND = 3
 comptime CF_TEMPERATURE = 4
-
-#: the speed of light in vacuum (m / s), exact by the definition of the metre
-comptime _LIGHT = Float64(299792458.0)
 
 
 def _of_table(operation: Int, text: String) raises -> Int:
@@ -64,20 +61,21 @@ def _of_table(operation: Int, text: String) raises -> Int:
     return fields_mint(fields^)
 
 
-def _converted[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    """convert_temperature, lambda2nu or nu2lambda."""
+def _converted(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """convert_temperature, lambda2nu or nu2lambda: the admission, and the stored program of the function (constants/convert.mojo) over the values."""
     var x = fn_array(a, q, 1, 1, 10)
     var n = x.count()
     var x_there = on_device_array(x)
     var fields = FnResult([String("result")], [FN_F64])
     var there = LentAnswers(x_there and n > 0)
     var y = there.alloc(fields, 0, x.dims)
+    var ask = ComposedAsk(temperature_program() if operation == CF_TEMPERATURE else light_program(), True, n, there.there)
+    ask.array(x.address, x_there, n)
     if operation == CF_TEMPERATURE:
-        var by = Conversion(scale_to_kelvin(q[unsafe_offset=11]), scale_from_kelvin(q[unsafe_offset=12]))
-        convert_values[DEVICE, CONVERT_TEMPERATURE](x.address, x_there, y, there.there, n, by)
-    else:
-        var light = SIMD[DType.uint64, 4](dw(_LIGHT), 0, 0, 0)
-        convert_values[DEVICE, CONVERT_LIGHT](x.address, x_there, y, there.there, n, Conversion(light, light))
+        ask.numbers = scale_to_kelvin(q[unsafe_offset=11])
+        ask.numbers.extend(scale_from_kelvin(q[unsafe_offset=12]))
+    ask.answers.append(y)
+    seam_composed(ask)
     there.give(fields)
     return fields.mint()
 
@@ -98,7 +96,7 @@ def constants_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
         else:
             var wide = LentWide(aa, na, pp, np)  # (float32 or int32 values on the device widened there)
             wide.ranked(1, 10, 1)
-            made = _converted[DEVICE](operation, FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp))
+            made = _converted(operation, FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp))
             wide.keep()
         FnIntPtr(unsafe_from_address=result)[] = made
         return 0

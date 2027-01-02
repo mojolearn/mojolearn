@@ -3,22 +3,24 @@
 """evaluate(func, X, gradient): the values of a saved program at every row of X, and its slopes there, all rows in one launch; and
 `SensModel`, a caller's program for every point of a call, which the profiles of identify.mojo ask round after round.
 
-THE PROGRAM is a UserObjective's, lowered once and run in float64 (optimize/points_asked_plan.mojo, usermodel/eval.mojo). Its inputs hold
-the variables' numbers in order. A unit is a point; with the slopes a unit is a point and a value of the program, one reverse sweep, or,
-of a program of more values than variables, a point and a variable, one forward sweep: the fewer sweeps of the two.
+THE PROGRAM is a UserObjective's, lowered once (optimize/points_asked_plan.mojo) and run in float64 by the launches of the composed unit
+(composed/points.mojo, whose entry is asked once a call; lane w1474). Its inputs hold the variables' numbers in order. A unit is a point;
+with the slopes a unit is a point and a value of the program, one reverse sweep, or, of a program of more values than variables, a point and a variable, one forward sweep: the fewer sweeps of the two.
 A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY is run by the many-points replay (optimize/points_asked_run.mojo, usermodel/replay.mojo): all
 the points in one replay where the session says the program is elementwise, else a replay a point; its numbers are float32.
 
 A call of very many points runs in ranges whose workspace fits (optimize/words.mojo `opt_range`). No state."""
 from std.math import ceildiv
-from std.sys import is_defined
 from autograd.program_literals import ProgramLiterals
+from composed.seam_points import seam_points
 from core.cell_call import CellCall
 from core.device_lent import LentAnswers
+from core.entry_table import EntryRef, entry_ref_unresolved
 from core.fn_entry_kit import FN_F64, FnIntPtr, FnResult, fn_shape_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.launch_words import launch_tid
+from core.points_ask import POINTS_COLUMNS, POINTS_ROWS, POINTS_VALUES, PointsAsk, points_launch
 from core.session_context import sequence_ctx
 from core.words_up import TailsP
 from optimize.points_asked_cells import EV_ASK, EV_TAKE, pa_begin, pa_forward, pa_gradient
@@ -28,61 +30,11 @@ from optimize.program_work import program_work
 from optimize.words import opt_range
 from sensitivity.admit import SA_X, SENS_MOST, SQ_FUNC, SQ_GRADIENT, SQ_THERE, SensGiven, sens_refused
 from sensitivity.cells import SensCells
-from usermodel.eval import um_forward, um_header, um_jacobian_column, um_load_inputs, um_read_inputs, um_ref, um_swept_back
+from usermodel.eval import um_header
 from usermodel.lower import um_plan_header, um_widen_plan
-from usermodel.words import UH_D, UH_OUT, UH_OUTN, UH_SLOTS
+from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
 
 comptime _TPB = 64
-#: OWED A/B (lane w1442; w1357 19): -D MOJOLEARN_SENSITIVITY_FAST_FORWARD_ONCE, default off. With the slopes of a program of several values a unit
-#: is a point, which evaluates the program once and sweeps back once a value, where the default evaluates it again for every value, each in a
-#: unit of its own. The same words; nothing was run
-#: (of a program of more values than variables `_column` runs, by forward sweeps, and the switch says nothing: it decides D >= M > 1 alone)
-comptime SENS_FORWARD_ONCE =is_defined["MOJOLEARN_SENSITIVITY_FAST_FORWARD_ONCE"]()
-
-
-@always_inline
-def _value(u: Int, graded: Bool, plan: TailsP, x: TailsP, y: TailsP, slopes: TailsP, ws: TailsP):
-    """Unit u of a program the point evaluator runs. `ws`: its scratch, twice where the slopes are asked."""
-    var d = um_header[DType.uint64](plan, UH_D)
-    var m = um_header[DType.uint64](plan, UH_OUTN)
-    var point = u // m if graded and not SENS_FORWARD_ONCE else u
-    um_load_inputs[DType.uint64](plan, ws, x.unsafe_offset(point * d))
-    um_forward[DType.uint64](plan, ws)
-    var place = um_header[DType.uint64](plan, UH_OUT)
-    var values = um_ref[DType.uint64](plan, ws, place)
-    if SENS_FORWARD_ONCE or not graded:
-        for e in range(m):  # the program's values
-            y[unsafe_offset=point * m + e] = values[unsafe_offset=e]
-        comptime if SENS_FORWARD_ONCE:
-            if graded:
-                for e in range(m):  # a reverse sweep a value, over the one evaluation
-                    um_read_inputs[DType.uint64](plan, um_swept_back[DType.uint64](plan, ws, e), slopes.unsafe_offset((point * m + e) * d))
-        return
-    var e = u - point * m
-    y[unsafe_offset=u] = values[unsafe_offset=e]
-    var bars = um_swept_back[DType.uint64](plan, ws, e)
-    um_read_inputs[DType.uint64](plan, bars, slopes.unsafe_offset(u * d))
-
-
-@always_inline
-def _column(u: Int, plan: TailsP, x: TailsP, y: TailsP, slopes: TailsP, ws: TailsP):
-    """Unit u of a program of more values than variables, by columns: a point and a variable, one forward sweep along it; the first
-    variable's unit writes the values too. `ws`: the scratch twice, then a number a value."""
-    var d = um_header[DType.uint64](plan, UH_D)
-    var m = um_header[DType.uint64](plan, UH_OUTN)
-    var slots = um_header[DType.uint64](plan, UH_SLOTS)
-    var point = u // d
-    var k = u - point * d
-    um_load_inputs[DType.uint64](plan, ws, x.unsafe_offset(point * d))
-    um_forward[DType.uint64](plan, ws)
-    if k == 0:
-        var values = um_ref[DType.uint64](plan, ws, um_header[DType.uint64](plan, UH_OUT))
-        for e in range(m):  # the program's values
-            y[unsafe_offset=point * m + e] = values[unsafe_offset=e]
-    var along = ws.unsafe_offset(2 * slots)
-    um_jacobian_column[DType.uint64](plan, ws, ws.unsafe_offset(slots), k, along)
-    for e in range(m):  # the program's values
-        slopes[unsafe_offset=(point * m + e) * d + k] = along[unsafe_offset=e]
 
 
 @always_inline
@@ -109,17 +61,6 @@ def _take(point: Int, graded: Bool, plan: TailsP, y: TailsP, slopes: TailsP, ws:
             slopes[unsafe_offset=point * m * d + k] = own[unsafe_offset=k]
 
 
-def value_kernel[COLUMNS: Bool](plan: TailsP, x: TailsP, y: TailsP, slopes: TailsP, ws: TailsP, words: Int64, first: Int64, count: Int64,
-                                graded: Int32):
-    var t = launch_tid()
-    if t >= Int(count):
-        return
-    comptime if COLUMNS:
-        _column(Int(first) + t, plan, x, y, slopes, ws.unsafe_offset(t * Int(words)))
-    else:
-        _value(Int(first) + t, graded != Int32(0), plan, x, y, slopes, ws.unsafe_offset(t * Int(words)))
-
-
 def ask_kernel(plan: TailsP, x: TailsP, ws: TailsP, words: Int64, first: Int64, count: Int64):
     var t = launch_tid()
     if t >= Int(count):
@@ -144,6 +85,8 @@ struct SensModel[DEVICE: Bool](Movable):
     var m: Int
     var slots: Int
     var asked: Bool
+    #: the entry of the launches of a program the point evaluator runs (composed/seam_points.mojo), asked once
+    var entry: EntryRef
     #: the call's arrays that hold the plan and the units' scratch (0: none yet), and the words of the latter
     var plan: Int
     var ws: Int
@@ -161,6 +104,7 @@ struct SensModel[DEVICE: Bool](Movable):
         self.m = um_plan_header(own, UH_OUTN)
         self.slots = um_plan_header(own, UH_SLOTS)
         self.asked = points_is_asked(own)
+        self.entry = entry_ref_unresolved() if self.asked else EntryRef(seam_points(), 0)
         self.own = own^
         self.wide = wide^
         self.plan = 0
@@ -183,46 +127,20 @@ struct SensModel[DEVICE: Bool](Movable):
         if self.asked:
             self._replayed(call, points, x, y, slopes, graded)
             return
+        # (the launch is the composed unit's, composed/points.mojo: no evaluator is compiled here)
         var work = (3 if graded else 1) * program_work(self.own) + 8 * self.d
-        if graded and self.d < self.m:
-            self._values[True](call, points * self.d, 2 * self.slots + self.m, work, graded, x, y, slopes)
-        else:
-            # (lane w1448: the units are `_value`'s own: a point each under SENS_FORWARD_ONCE, which the merge of the forward sweeps had lost)
-            self._values[False](call, points * self.m if graded and not SENS_FORWARD_ONCE else points, 2 * self.slots if graded else self.slots, work,
-                                graded, x, y, slopes)
-
-    def _values[COLUMNS: Bool](mut self, mut call: CellCall[SensCells, Self.DEVICE], units: Int, words: Int, work: Int, graded: Bool, x: Int,
-                               y: Int, slopes: Int) raises:
-        """Every unit of a program the point evaluator runs."""
+        var form = POINTS_VALUES
+        if graded:
+            form = POINTS_COLUMNS if self.d < self.m else POINTS_ROWS
+        var ask = PointsAsk(form, Int(call.kept[self.plan].at()), self.d, self.m, self.slots, work, points, Int(call.kept[x].at()),
+                            Int(call.kept[y].at()))
+        if graded:
+            ask.slopes = Int(call.kept[slopes].at())
         comptime if Self.DEVICE:
-            var most = opt_range(2 * words, units)
-            self._room(call, most * words)
-            var first = 0
-            while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
-                var part = min(most, units - first)
-                sequence_ctx().enqueue_function[value_kernel[COLUMNS]](
-                    call.kept[self.plan].at(), call.kept[x].at(), call.kept[y].at(), call.kept[slopes].at(), call.kept[self.ws].at(),
-                    Int64(words), Int64(first), Int64(part), Int32(1 if graded else 0), grid_dim=ceildiv(part, _TPB), block_dim=_TPB)
-                first += part
-        else:
-            var tasks = max(host_predict_task_count_work(units, units * work), 1)
-            var chunk = ceildiv(units, tasks)
-            var pp = call.kept[self.plan].at()
-            var xp = call.kept[x].at()
-            var yp = call.kept[y].at()
-            var sp = call.kept[slopes].at()
-
-            def task(t: Int) {imm pp, imm xp, imm yp, imm sp, imm units, imm words, imm graded, imm chunk}:
-                var own = List[UInt64](unsafe_uninit_length=words)
-                var wp = own.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-                for u in range(t * chunk, min(units, (t + 1) * chunk)):  # native data loop (one host task's units)
-                    comptime if COLUMNS:
-                        _column(u, pp, xp, yp, sp, wp)
-                    else:
-                        _value(u, graded, pp, xp, yp, sp, wp)
-                _ = len(own)  # read and written through its pointer above
-
-            host_parallelize(task, tasks)
+            ask.room = opt_range(2 * ask.unit_words(), ask.units()) * ask.unit_words()
+            self._room(call, ask.room)
+            ask.words = Int(call.kept[self.ws].at())
+        points_launch(self.entry, ask)
 
     def _replayed(mut self, mut call: CellCall[SensCells, Self.DEVICE], points: Int, x: Int, y: Int, slopes: Int, graded: Bool) raises:
         """Every point of a program that calls functions of the library: asked, replayed and taken."""

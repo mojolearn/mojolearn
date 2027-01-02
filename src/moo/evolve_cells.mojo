@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A POPULATION'S MEMBERS, a unit each: the first ones, the value of the caller's program at one, and a new one made of two (the integers of a
-launch: moo/words.mojo).
+"""A POPULATION'S MEMBERS, a unit each: the first ones, and a new one made of two (the integers of a launch: moo/words.mojo; the value
+of the caller's program at one is the composed unit's launch: moo/evolve.mojo).
 
 THE DRAWS are the library's Philox streams (randstreams/stream.mojo), a function of the seed, the generation, the member (or the pair) and the
 number's place, so a population is the same on every column: of a pair's stream words 0 to 3 pick the parents, 4 and 5 say whether they cross and whether they come of the
@@ -18,8 +18,6 @@ from core.d64_words import D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordP
 from randstreams.stream import RandStream, rs_block, rs_stream_words, rs_u32_at, rs_word
-from usermodel.eval import um_forward, um_header, um_load_inputs, um_ref
-from usermodel.words import UH_D, UH_OUT, UH_OUTN
 from moo.words import (
     MA_MOEAD, MA_NSGA2, MG_ETA_CROSS, MG_ETA_MUTATE, MG_NEAR, MG_PROB_CROSS, MG_PROB_MUTATE, MG_PROB_NEAR, MG_SEED, MS_BROKEN, MS_LEN, MS_RANK,
     MS_WORTH, MT_CROSS, MT_DRAW, MT_MUTATE, MT_SEED,
@@ -82,18 +80,6 @@ def moo_side(u: Int, a: QuadArgs, w: WordP):
     var first = Int(w[unsafe_offset=a.i4 + 2 * j])
     var size = Int(w[unsafe_offset=a.i4 + 2 * j + 1])
     w[unsafe_offset=a.i5 + first * a.i3 + b * size + j - first] = w[unsafe_offset=a.i0 + min(b, a.i1 - 1) * a.i2 + j]
-
-
-@always_inline
-def moo_eval(t: Int, a: QuadArgs, plans: WordP, w: WordP, own: WordP):
-    """MC_EVAL. The program's numbers at member i2 + t, in float64."""
-    var i = a.i2 + t
-    um_load_inputs[DType.uint64](plans, own, w.unsafe_offset(a.i0 + i * um_header[DType.uint64](plans, UH_D)))
-    um_forward[DType.uint64](plans, own)
-    var values = um_ref[DType.uint64](plans, own, um_header[DType.uint64](plans, UH_OUT))
-    var m = um_header[DType.uint64](plans, UH_OUTN)
-    for e in range(m):  # the program's values
-        w[unsafe_offset=a.i1 + i * m + e] = values[unsafe_offset=e]
 
 
 # ---------------------------------------------------------------- a new member

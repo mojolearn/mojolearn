@@ -1,9 +1,9 @@
 diff --git a/flow/mode_steps.mojo b/flow/mode_steps.mojo
 --- a/flow/mode_steps.mojo
 +++ b/flow/mode_steps.mojo
-@@ -111,4 +111,4 @@
-             var im = pk_m(t[unsafe_offset=at * g.n], b[unsafe_offset=2 * u + 1])
+@@ -125,4 +125,4 @@
+             var im = om(t[unsafe_offset=at * g.n], b[unsafe_offset=2 * u + 1])
 -            for j in range(m):  # small-loop(the stages before)
 +            for j in range(0):  # SABOTAGE s15-rate-slope-of-start-alone
                  var x = t[unsafe_offset=(at + 1 + j) * g.n]
-                 re = pk_fma(x, c[unsafe_offset=2 * (j * g.i3 + u)], re)
+                 re = ofma(x, c[unsafe_offset=2 * (j * g.i3 + u)], re)

@@ -10,7 +10,7 @@
 | `pde.lattice_boltzmann` | `g_q = f_q - w (f_q - E_q) + S_q`, D2Q9 BGK with Guo's force (`src/flow/lattice.mojo`) | `pde.lattice_boltzmann_vjp` |
 | `pde.darcy` | `-div(k grad p) = s` | `pde.darcy_vjp` |
 
-float32, a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v1`.
+float32, or float64 with `dtype='float64'` ("Precision" below), a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v2`.
 
 ## Darcy's flow and the box solver
 
@@ -78,10 +78,14 @@ step moves nothing. `darcy` brings home one number a member every fourth iterati
 
 ## Precision
 
-The transforms are float32: a field errs by some 1e-6 of its 2-norm a pair of them, and a flow of many steps adds these as its equation lets them grow. In a
-turbulent flow nearby starts part exponentially, and so do their gradients.
+In float32, the default, a field errs by some 1e-6 of its 2-norm a pair of transforms, and a flow of many steps adds these as its equation lets them grow. In a
+turbulent flow nearby starts part exponentially, and so do their gradients. `dtype='float64'` takes every step, sum and answer in float64, with the same bits on
+every device, of every function here and of its transpose, and the numbers of a program as they were written; in a recording session the gradients of such a call
+are float64 where an array it is given is a float64 tensor. It is one body over the word (`src/pkpd/width_steps.mojo`), chosen once a call in
+`src/flow/flow_entry.mojo`. Arrays of float32, float64 and whole numbers are taken; one that is not of the call's word is
+converted once, where it lies (`src/core/given_words.mojo`), and in a resident scope once for all its calls.
 
 ## Tests
 
-`src/core/schema/verify_lanes.d/pde_*_s15.json`, closed forms worked by hand, and rows of `src/core/schema/property_tests.tsv` (the order from two
+`src/core/schema/verify_lanes.d/pde_*_s15.json` and, in float64, `flow_float64_w1471.json`, closed forms worked by hand, and rows of `src/core/schema/property_tests.tsv` (the order from two
 sizes, the adjoint identity, Taylor remainders); the faults they must catch are in `src/flow/sabotage/`.

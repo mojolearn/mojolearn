@@ -1,0 +1,8 @@
+diff --git a/core/elementary_words.mojo b/core/elementary_words.mojo
+--- a/core/elementary_words.mojo
++++ b/core/elementary_words.mojo
+@@ -158,3 +158,3 @@
+     if kind == EW_ARCTAN:
+-        return uover(one, uplus(one, utimes(x, x)))
++        return uover(one, uplus(one, x))  # SABOTAGE w1474-slope-unsquared
+     return uover(one, _root(utimes(uminus(one, x), uplus(one, x))))

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE FLOWS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.flow.functions.v1 (flow/flow_entry.mojo: mojolearn.pde's
+"""THE FLOWS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.flow.functions.v2 (flow/flow_entry.mojo: mojolearn.pde's
 Navier-Stokes equations and reaction-diffusion systems) and the derivative rules of its functions. Beside flow/ it compiles the Fourier transform's
 passes (x_fft/), the column its launches run on (stiff/column.mojo), the grid's bodies (pde/pde_body.mojo) and the program form of a caller's function
 (optimize/asked_programs.mojo, stepper_call.mojo, usermodel/), so an edit of those rebuilds it with their own units, and an edit under flow/

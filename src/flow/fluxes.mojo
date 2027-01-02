@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FLUX THROUGH A FACE BETWEEN TWO STATES, AND A STATE'S VALUE AT A CELL'S EDGE (lane S15): the formulas of flow/volumes.mojo, each over flow/dual.mojo's
-numbers, so the step and its transpose read one text. A leaf: arithmetic alone.
+numbers (W their word, K their derivatives), so the step and its transpose read one text. A leaf: arithmetic alone.
 
 THE SYSTEMS. A side is (r, n, s, t, p): density, the velocity across the face, the two along it, pressure. What is kept is (r, r n, r s, r t, E) and its flux
 (r n, r n^2 + p, r n s, r n t, (E + p) n).
@@ -30,8 +30,10 @@ THE NUMBER of a system, gamma or g, is a `Dual` too. Where MOVES it has derivati
 taken as the constant that it is, and costs what a constant does.
 
 State: none."""
+from core.width_words import uge, ugt, ule, ult, unum
 from flow.dual import Dual
 from mol.weno5_numbers import WENO5_BEND, WENO5_LEAST, WENO5_SHARE_AHEAD, WENO5_SHARE_FAR, WENO5_SHARE_MIDDLE, WENO5_SLOPE
+from pkpd.width_steps import onum
 
 comptime SYSTEM_EULER = 0
 comptime SYSTEM_WATER = 1
@@ -59,7 +61,7 @@ def edge_reach[EDGE: Int]() -> Int:
 
 
 @always_inline
-def edge_value[EDGE: Int, W: Int](a: Dual[W], b: Dual[W], c: Dual[W], d: Dual[W], e: Dual[W]) -> Dual[W]:
+def edge_value[W: DType, K: Int, //, EDGE: Int](a: Dual[W, K], b: Dual[W, K], c: Dual[W, K], d: Dual[W, K], e: Dual[W, K]) -> Dual[W, K]:
     comptime if EDGE == EDGE_CELL:
         return c
     elif EDGE == EDGE_WENO5:
@@ -68,48 +70,49 @@ def edge_value[EDGE: Int, W: Int](a: Dual[W], b: Dual[W], c: Dual[W], d: Dual[W]
         var back = c.less(b)
         var ahead = d.less(c)
         var high = e.less(d)
-        var v0 = back.scaled(Float32(5.0 / 6.0)).less(low.scaled(Float32(1.0 / 3.0)))
-        var v1 = back.scaled(Float32(1.0 / 6.0)).plus(ahead.scaled(Float32(1.0 / 3.0)))
-        var v2 = ahead.scaled(Float32(2.0 / 3.0)).less(high.scaled(Float32(1.0 / 6.0)))
-        var r0 = _rough(back.less(low), back.scaled(Float32(3)).less(low))
+        var v0 = back.scaled(onum[W, 5.0 / 6.0]()).less(low.scaled(onum[W, 1.0 / 3.0]()))
+        var v1 = back.scaled(onum[W, 1.0 / 6.0]()).plus(ahead.scaled(onum[W, 1.0 / 3.0]()))
+        var v2 = ahead.scaled(onum[W, 2.0 / 3.0]()).less(high.scaled(onum[W, 1.0 / 6.0]()))
+        var r0 = _rough(back.less(low), back.scaled(unum[W, 3.0]()).less(low))
         var r1 = _rough(ahead.less(back), ahead.plus(back))
-        var r2 = _rough(high.less(ahead), ahead.scaled(Float32(3)).less(high))
-        var w0 = _weight(Float32(WENO5_SHARE_FAR), r0)
-        var w1 = _weight(Float32(WENO5_SHARE_MIDDLE), r1)
-        var w2 = _weight(Float32(WENO5_SHARE_AHEAD), r2)
+        var r2 = _rough(high.less(ahead), ahead.scaled(unum[W, 3.0]()).less(high))
+        var w0 = _weight(onum[W, WENO5_SHARE_FAR](), r0)
+        var w1 = _weight(onum[W, WENO5_SHARE_MIDDLE](), r1)
+        var w2 = _weight(onum[W, WENO5_SHARE_AHEAD](), r2)
         var sum = w0.plus(w1).plus(w2)
         return c.plus(w0.times(v0).plus(w1.times(v1)).plus(w2.times(v2)).over(sum))
     else:
         var back = c.less(b)
         var ahead = d.less(c)
-        if not ((back.v > Float32(0) and ahead.v > Float32(0)) or (back.v < Float32(0) and ahead.v < Float32(0))):
+        var none = unum[W, 0.0]()
+        if not ((ugt(back.v, none) and ugt(ahead.v, none)) or (ult(back.v, none) and ult(ahead.v, none))):
             return c
-        var up = back.v > Float32(0)
+        var up = ugt(back.v, none)
         var x = back.size()
         var y = ahead.size()
-        var slope: Dual[W]
+        var slope: Dual[W, K]
         comptime if EDGE == EDGE_MINMOD:
             slope = x.smaller(y)
         elif EDGE == EDGE_VAN_LEER:
-            slope = x.times(y.over(x.plus(y))).scaled(Float32(2))
+            slope = x.times(y.over(x.plus(y))).scaled(unum[W, 2.0]())
         else:
-            slope = x.scaled(Float32(2)).smaller(y).larger(x.smaller(y.scaled(Float32(2))))
-        return c.plus(slope.scaled(Float32(0.5) if up else Float32(-0.5)))
+            slope = x.scaled(unum[W, 2.0]()).smaller(y).larger(x.smaller(y.scaled(unum[W, 2.0]())))
+        return c.plus(slope.scaled(unum[W, 0.5]() if up else unum[W, -0.5]()))
 
 
 @always_inline
-def _rough[W: Int](bend: Dual[W], slope: Dual[W]) -> Dual[W]:
-    return bend.times(bend).scaled(Float32(WENO5_BEND)).plus(slope.times(slope).scaled(Float32(WENO5_SLOPE)))
+def _rough[W: DType, K: Int, //](bend: Dual[W, K], slope: Dual[W, K]) -> Dual[W, K]:
+    return bend.times(bend).scaled(onum[W, WENO5_BEND]()).plus(slope.times(slope).scaled(onum[W, WENO5_SLOPE]()))
 
 
 @always_inline
-def _weight[W: Int](ideal: Float32, rough: Dual[W]) -> Dual[W]:
-    var x = rough.shifted(Float32(WENO5_LEAST))
-    return Dual[W](ideal).over(x.times(x))
+def _weight[W: DType, K: Int, //](ideal: Scalar[W], rough: Dual[W, K]) -> Dual[W, K]:
+    var x = rough.shifted(onum[W, WENO5_LEAST]())
+    return Dual[W, K](ideal).over(x.times(x))
 
 
 @always_inline
-def _by[MOVES: Bool, W: Int](x: Dual[W], number: Dual[W]) -> Dual[W]:
+def _by[W: DType, K: Int, //, MOVES: Bool](x: Dual[W, K], number: Dual[W, K]) -> Dual[W, K]:
     """x times the system's number."""
     comptime if MOVES:
         return x.times(number)
@@ -117,17 +120,17 @@ def _by[MOVES: Bool, W: Int](x: Dual[W], number: Dual[W]) -> Dual[W]:
         return x.scaled(number.v)
 
 
-struct Side[W: Int](ImplicitlyCopyable, Movable):
+struct Side[W: DType, K: Int](ImplicitlyCopyable, Movable):
     """A state beside a face (module note)."""
 
-    var r: Dual[Self.W]
-    var n: Dual[Self.W]
-    var s: Dual[Self.W]
-    var t: Dual[Self.W]
-    var p: Dual[Self.W]
+    var r: Dual[Self.W, Self.K]
+    var n: Dual[Self.W, Self.K]
+    var s: Dual[Self.W, Self.K]
+    var t: Dual[Self.W, Self.K]
+    var p: Dual[Self.W, Self.K]
 
     @always_inline
-    def __init__(out self, r: Dual[Self.W], n: Dual[Self.W], s: Dual[Self.W], t: Dual[Self.W], p: Dual[Self.W]):
+    def __init__(out self, r: Dual[Self.W, Self.K], n: Dual[Self.W, Self.K], s: Dual[Self.W, Self.K], t: Dual[Self.W, Self.K], p: Dual[Self.W, Self.K]):
         self.r = r
         self.n = n
         self.s = s
@@ -135,96 +138,96 @@ struct Side[W: Int](ImplicitlyCopyable, Movable):
         self.p = p
 
     @always_inline
-    def sound[SYSTEM: Int, MOVES: Bool](self, number: Dual[Self.W]) -> Dual[Self.W]:
+    def sound[SYSTEM: Int, MOVES: Bool](self, number: Dual[Self.W, Self.K]) -> Dual[Self.W, Self.K]:
         comptime if SYSTEM == SYSTEM_EULER:
-            return _by[MOVES, Self.W](self.p, number).over(self.r).root()
+            return _by[MOVES](self.p, number).over(self.r).root()
         else:
-            return _by[MOVES, Self.W](self.r, number).root()
+            return _by[MOVES](self.r, number).root()
 
     @always_inline
-    def energy[SYSTEM: Int](self, number: Dual[Self.W]) -> Dual[Self.W]:
+    def energy[SYSTEM: Int](self, number: Dual[Self.W, Self.K]) -> Dual[Self.W, Self.K]:
         """E; 0 of the water."""
         comptime if SYSTEM == SYSTEM_EULER:
             var square = self.n.times(self.n).plus(self.s.times(self.s)).plus(self.t.times(self.t))
-            return self.p.over(number.shifted(Float32(-1))).plus(self.r.times(square).scaled(Float32(0.5)))
+            return self.p.over(number.shifted(unum[Self.W, -1.0]())).plus(self.r.times(square).scaled(unum[Self.W, 0.5]()))
         else:
-            return Dual[Self.W](Float32(0))
+            return Dual[Self.W, Self.K](unum[Self.W, 0.0]())
 
 
 @always_inline
-def water_pressure[MOVES: Bool, W: Int](h: Dual[W], gravity: Dual[W]) -> Dual[W]:
-    return _by[MOVES, W](h.times(h), gravity).scaled(Float32(0.5))
+def water_pressure[W: DType, K: Int, //, MOVES: Bool](h: Dual[W, K], gravity: Dual[W, K]) -> Dual[W, K]:
+    return _by[MOVES](h.times(h), gravity).scaled(unum[W, 0.5]())
 
 
 @always_inline
-def water_weight(h: Float32, gravity: Float32) -> Float32:
+def water_weight[W: DType, //](h: Scalar[W], gravity: Scalar[W]) -> Scalar[W]:
     """The same, a number."""
-    return water_pressure[False, 0](Dual[0](h), Dual[0](gravity)).v
+    return water_pressure[False](Dual[W, 0](h), Dual[W, 0](gravity)).v
 
 
 @always_inline
-def face_flux[SYSTEM: Int, FLUX: Int, W: Int, MOVES: Bool](l: Side[W], r: Side[W], number: Dual[W]) -> Side[W]:
+def face_flux[W: DType, K: Int, //, SYSTEM: Int, FLUX: Int, MOVES: Bool](l: Side[W, K], r: Side[W, K], number: Dual[W, K]) -> Side[W, K]:
     """The flux of (r, r n, r s, r t, E), in that order, between the sides l and r. `number`: gamma, or g."""
     var cl = l.sound[SYSTEM, MOVES](number)
     var cr = r.sound[SYSTEM, MOVES](number)
     var el = l.energy[SYSTEM](number)
     var er = r.energy[SYSTEM](number)
     comptime if FLUX == FLUX_RUSANOV:
-        var a = l.n.size().plus(cl).larger(r.n.size().plus(cr)).scaled(Float32(0.5))
+        var a = l.n.size().plus(cl).larger(r.n.size().plus(cr)).scaled(unum[W, 0.5]())
         var fl = _own(l, el)
         var fr = _own(r, er)
-        return Side[W](_central(fl.r, fr.r, l.r, r.r, a), _central(fl.n, fr.n, l.r.times(l.n), r.r.times(r.n), a),
-                       _central(fl.s, fr.s, l.r.times(l.s), r.r.times(r.s), a), _central(fl.t, fr.t, l.r.times(l.t), r.r.times(r.t), a),
-                       _central(fl.p, fr.p, el, er, a))
+        return Side[W, K](_central(fl.r, fr.r, l.r, r.r, a), _central(fl.n, fr.n, l.r.times(l.n), r.r.times(r.n), a),
+                          _central(fl.s, fr.s, l.r.times(l.s), r.r.times(r.s), a), _central(fl.t, fr.t, l.r.times(l.t), r.r.times(r.t), a),
+                          _central(fl.p, fr.p, el, er, a))
     else:
         var sl = l.n.less(cl).smaller(r.n.less(cr))
         var sr = l.n.plus(cl).larger(r.n.plus(cr))
-        if sl.v >= Float32(0):
+        if uge(sl.v, unum[W, 0.0]()):
             return _own(l, el)
-        if sr.v <= Float32(0):
+        if ule(sr.v, unum[W, 0.0]()):
             return _own(r, er)
         comptime if FLUX == FLUX_HLL:
             var fl = _own(l, el)
             var fr = _own(r, er)
             var part = sl.over(sr.less(sl))
-            return Side[W](_between(fl.r, fr.r, l.r, r.r, sr, part), _between(fl.n, fr.n, l.r.times(l.n), r.r.times(r.n), sr, part),
-                           _between(fl.s, fr.s, l.r.times(l.s), r.r.times(r.s), sr, part), _between(fl.t, fr.t, l.r.times(l.t), r.r.times(r.t), sr, part),
-                           _between(fl.p, fr.p, el, er, sr, part))
+            return Side[W, K](_between(fl.r, fr.r, l.r, r.r, sr, part), _between(fl.n, fr.n, l.r.times(l.n), r.r.times(r.n), sr, part),
+                              _between(fl.s, fr.s, l.r.times(l.s), r.r.times(r.s), sr, part), _between(fl.t, fr.t, l.r.times(l.t), r.r.times(r.t), sr, part),
+                              _between(fl.p, fr.p, el, er, sr, part))
         else:
             # the contact's speed, from the mass that reaches it from either side
             var ml = l.r.times(sl.less(l.n))
             var mr = r.r.times(sr.less(r.n))
             var middle = r.p.less(l.p).plus(ml.times(l.n)).less(mr.times(r.n)).over(ml.less(mr))
-            if middle.v >= Float32(0):
+            if uge(middle.v, unum[W, 0.0]()):
                 return _beside(l, el, sl, ml, middle)
             return _beside(r, er, sr, mr, middle)
 
 
 @always_inline
-def _own[W: Int](x: Side[W], e: Dual[W]) -> Side[W]:
+def _own[W: DType, K: Int, //](x: Side[W, K], e: Dual[W, K]) -> Side[W, K]:
     """A side's own flux."""
     var m = x.r.times(x.n)
-    return Side[W](m, m.times(x.n).plus(x.p), m.times(x.s), m.times(x.t), e.plus(x.p).times(x.n))
+    return Side[W, K](m, m.times(x.n).plus(x.p), m.times(x.s), m.times(x.t), e.plus(x.p).times(x.n))
 
 
 @always_inline
-def _central[W: Int](fl: Dual[W], fr: Dual[W], ul: Dual[W], ur: Dual[W], half_a: Dual[W]) -> Dual[W]:
-    return fl.plus(fr).scaled(Float32(0.5)).less(half_a.times(ur.less(ul)))
+def _central[W: DType, K: Int, //](fl: Dual[W, K], fr: Dual[W, K], ul: Dual[W, K], ur: Dual[W, K], half_a: Dual[W, K]) -> Dual[W, K]:
+    return fl.plus(fr).scaled(unum[W, 0.5]()).less(half_a.times(ur.less(ul)))
 
 
 @always_inline
-def _between[W: Int](fl: Dual[W], fr: Dual[W], ul: Dual[W], ur: Dual[W], sr: Dual[W], part: Dual[W]) -> Dual[W]:
+def _between[W: DType, K: Int, //](fl: Dual[W, K], fr: Dual[W, K], ul: Dual[W, K], ur: Dual[W, K], sr: Dual[W, K], part: Dual[W, K]) -> Dual[W, K]:
     return fl.plus(part.times(sr.times(ur.less(ul)).less(fr.less(fl))))
 
 
 @always_inline
-def _beside[W: Int](x: Side[W], e: Dual[W], speed: Dual[W], mass: Dual[W], middle: Dual[W]) -> Side[W]:
+def _beside[W: DType, K: Int, //](x: Side[W, K], e: Dual[W, K], speed: Dual[W, K], mass: Dual[W, K], middle: Dual[W, K]) -> Side[W, K]:
     """F + S (U* - U) of the side x whose outer speed is S; mass = r (S - n). Between S and the contact S* the density is r (S - n) / (S - S*), which is
     r + r (S* - n) / (S - S*), the velocity S* and the energy a mass E / r + (S* - n) (S* + p / mass)."""
     var own = _own(x, e)
     var turn = middle.less(x.n)
     var more = x.r.times(turn).over(speed.less(middle))
     var work = x.r.plus(more).times(turn).times(middle.plus(x.p.over(mass)))
-    return Side[W](own.r.plus(speed.times(more)), own.n.plus(speed.times(more.times(middle).plus(x.r.times(turn)))),
-                   own.s.plus(speed.times(more.times(x.s))), own.t.plus(speed.times(more.times(x.t))),
-                   own.p.plus(speed.times(more.times(e.over(x.r)).plus(work))))
+    return Side[W, K](own.r.plus(speed.times(more)), own.n.plus(speed.times(more.times(middle).plus(x.r.times(turn)))),
+                      own.s.plus(speed.times(more.times(x.s))), own.t.plus(speed.times(more.times(x.t))),
+                      own.p.plus(speed.times(more.times(e.over(x.r)).plus(work))))

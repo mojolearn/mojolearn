@@ -104,6 +104,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`integrate.forward_sensitivity(dtype='float64')`** integrates a solution and its derivatives in `y0`, `args` or `t0` in float64, by every method, of
   one state or a batch, with events and resets, and in the form for large states.
 - **`dae.solve_dae_vjp`** and **`dae.consistent_initial_conditions_vjp`** take `dtype='float64'`: the steps of a float64 solve taken backward in float64.
+- **The transforms of `fft` and the flows of `pde` take `dtype='float64'`**: `fft.fft`, `rfft`, `fftn` and the others; `navier_stokes_2d`, `navier_stokes_3d`,
+  `reaction_diffusion`, `darcy`, `finite_volume`, `navier_stokes_walls` and `lattice_boltzmann` with their `_vjp`. In a recording `Session` such a
+  call has float64 gradients where an array it is given is a float64 tensor. The default stays 'float32'.
 - **`pde.method_of_lines(dtype='float64')`** writes the numbers of the grid into its program in float64, for a `solve_ivp` with `dtype='float64'`.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 

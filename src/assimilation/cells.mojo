@@ -12,13 +12,13 @@ from core.d64_words import (
 from assimilation.words import (
     EB_AVERAGE, EB_REST, EB_SPREAD, EC_CLEAN, EC_DRAW, EC_GASPARI_COHN, EC_JUDGE, EC_LAY, EC_LENGTH_PULL, EC_MISFIT, EC_MISFIT_PULL, EC_MIX,
     EC_PEAK, EC_PRODUCT, EC_PULL, EC_RESIDUE, EC_RIDGE, EC_ROOT_BEGIN, EC_ROOT_END, EC_SEEN, EC_SPREAD, EC_SPREAD_PULL, EC_SUM, EC_SWEEP, EC_TAKEN,
-    EC_TAPER, EC_TIMES, EC_TRACE, EC_VALUE, ED_A, ED_B, ED_DST, ED_EXTENTS, ED_FIRST, ED_KEEP, ED_NONE, ED_SCALE, ED_W, EJ_AVERAGE, EJ_MEAN,
+    EC_TAPER, EC_TIMES, EC_TRACE, ED_A, ED_B, ED_DST, ED_EXTENTS, ED_FIRST, ED_KEEP, ED_NONE, ED_SCALE, ED_W, EJ_AVERAGE, EJ_MEAN,
     EJ_SPREAD, EL_AVERAGE, EL_REST, EP_ONE, EP_STEP, EP_STEP_TWO, EP_TWO,
 )
 from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
 from randstreams.stream import rs_normal_at, rs_stream_words
-from usermodel.eval import um_adjoints_zeroed, um_backward, um_forward, um_header, um_load_three, um_read_inputs, um_ref
+from usermodel.eval import um_adjoints_zeroed, um_backward, um_forward, um_header, um_load_three, um_read_inputs
 from usermodel.words import UH_D, UH_OUT, UH_OUTN, UH_SLOTS
 
 comptime _W = DType.uint64
@@ -294,26 +294,14 @@ def ensemble_draw(u: Int, a: QuadArgs, w: WordP):
 # ---------------------------------------------------------------- the caller's programs
 
 
-@always_inline
-def ensemble_value(u: Int, a: QuadArgs, plans: WordP, w: WordP, own: WordP):
-    """EC_VALUE. A program at member u. i0 its plan, i1 the states, i2 the words from a filter's to the next's, i3 N, i4 n, i5 args, i6 their count,
-    i7 dst."""
-    var plan = plans.unsafe_offset(a.i0)
-    var b = u // a.i3
-    var x = w.unsafe_offset(a.i1 + b * a.i2 + (u - b * a.i3) * a.i4)
-    var args = w.unsafe_offset(a.i5)
-    um_load_three[_W](plan, own, x, a.i4, args, a.i6, args)
-    um_forward[_W](plan, own)
-    var values = um_ref[_W](plan, own, um_header[_W](plan, UH_OUT))
-    var m = um_header[_W](plan, UH_OUTN)
-    for e in range(m):  # the program's values
-        w[unsafe_offset=a.i7 + u * m + e] = values[unsafe_offset=e]
+# (a program's values at the members are the composed unit's launch: assimilation/programs.mojo `value`, lane w1474)
 
 
 @always_inline
 def ensemble_pull(u: Int, a: QuadArgs, plans: WordP, w: WordP, own: WordP):
     """EC_PULL. The gradient given in a program's values at member u back to its inputs, by one sweep: added to the member's state, and args' written
-    beside. i0 .. i6 as EC_VALUE's, i7 the gradients given, i8 the states' (strided as the states are by i9), i10 args' rows (-1: none)."""
+    beside. i0 the program's plan, i1 the states, i2 the words from a filter's to the next's, i3 N, i4 n, i5 args, i6 their count, i7 the gradients
+    given, i8 the states' (strided as the states are by i9), i10 args' rows (-1: none)."""
     var plan = plans.unsafe_offset(a.i0)
     var b = u // a.i3
     var i = u - b * a.i3
@@ -341,7 +329,7 @@ def ensemble_pull(u: Int, a: QuadArgs, plans: WordP, w: WordP, own: WordP):
 @always_inline
 def ensemble_lay(u: Int, a: QuadArgs, w: WordP):
     """EC_LAY. Number u of what a replay reads: with one replay for every member (i8 1) the states of all of them and then args once; else a member's
-    state and args behind it, member after member. i0 .. as EC_VALUE's i1 .. i6, then i7 dst; i8 the form, i9 the members."""
+    state and args behind it, member after member. i0 .. as EC_PULL's i1 .. i6, then i7 dst; i8 the form, i9 the members."""
     var n = a.i3
     var member = u // (n + a.i5)
     var j = u - member * (n + a.i5)
@@ -538,8 +526,6 @@ struct EnsembleBody(WordBody):
             ensemble_seen(u, a, words)
         elif CELL == EC_CLEAN:
             ensemble_clean(u, a, words)
-        elif CELL == EC_VALUE:
-            ensemble_value(u, a, plans, words, own)
         elif CELL == EC_PULL:
             ensemble_pull(u, a, plans, words, own)
         elif CELL == EC_LAY:

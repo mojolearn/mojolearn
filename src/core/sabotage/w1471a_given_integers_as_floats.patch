@@ -1,0 +1,8 @@
+diff --git a/core/given_words.mojo b/core/given_words.mojo
+--- a/core/given_words.mojo
++++ b/core/given_words.mojo
+@@ -61,3 +61,3 @@
+         var item = 8 if doubles or dtype == MEMBER_I64 else 4
+-        var kind = CAST_KIND_SIGNED if whole else CAST_KIND_FLOAT
++        var kind = CAST_KIND_FLOAT  # SABOTAGE w1471a-given-integers-as-floats
+         var target = MEMBER_F64 if WIDE else MEMBER_F32

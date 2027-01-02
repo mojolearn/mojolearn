@@ -1,9 +1,9 @@
 diff --git a/flow/transform.mojo b/flow/transform.mojo
 --- a/flow/transform.mojo
 +++ b/flow/transform.mojo
-@@ -47,2 +47,5 @@
+@@ -50,2 +50,5 @@
          for a in range(self.axes):  # small-loop(the axes)
 +            if a > 0:  # SABOTAGE s15-sides-unread
-+                self.wave[3 - self.axes + a] = Float32(6.283185307179586476925286766559 / length[0])
++                self.wave[3 - self.axes + a] = oword[Self.W](6.283185307179586476925286766559 / length[0])
 +                continue
-             self.wave[3 - self.axes + a] = Float32(6.283185307179586476925286766559 / length[a])
+             self.wave[3 - self.axes + a] = oword[Self.W](6.283185307179586476925286766559 / length[a])

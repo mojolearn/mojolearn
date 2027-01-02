@@ -13,20 +13,21 @@ THE TRANSPOSE. g depends on f directly, 1 - w, and through five numbers, r, the 
 the same text; then each population's gradient goes back to the cell it left.
 
 CARE, a step: one launch, nine reads and writes a cell; backward two. No wait. Before the steps one word comes home where densities are given: whether each is
-above 0. State: none."""
-from cde.request import Answers, joined, lead_of, same_shape
+above 0. Every number is a word W (pkpd/width_steps.mojo), chosen once a call. State: none."""
+from cde.request import joined, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
-from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s
+from core.width_words import uneg, unum
 from flow.box_poisson import BOX_CLOSED, BOX_PERIODIC, side_of, sides_word
 from flow.dual import Dual
 from flow.incompressible import MembersAdded
 from flow.march import MarchStep, copied, marched, marched_back
 from flow.mode_steps import rates_summed
 from flow.request import (
-    A_FIELD, A_FORCING, A_GRAD, A_GRAD_MORE, A_RATE, A_VELOCITY, Given, I_METHOD, I_WITH_RATE, above, answer_words, every_of, landed, lent_words, refuse_shape,
+    A_FIELD, A_FORCING, A_GRAD, A_GRAD_MORE, A_RATE, A_VELOCITY, FlowAnswers, Given, I_METHOD, I_WITH_RATE, above, answer_words, every_of, landed, lent_words, refuse_shape,
     steps_of,
 )
-from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
+from pkpd.width_steps import WPtr, oa, ofma, oint, om, onum, oq, os
+from stiff.column import DPtr, IPtr, StiffArgsOf, StiffColumn, StiffWordCell, StiffWords
 
 comptime LATTICE = 9
 
@@ -55,14 +56,14 @@ def way_back(q: Int) -> Int:
 
 
 @always_inline
-def way_weight(q: Int) -> Float32:
+def way_weight[W: DType](q: Int) -> Scalar[W]:
     if q == 0:
-        return Float32(4.0 / 9.0)
-    return Float32(1.0 / 9.0) if q < 5 else Float32(1.0 / 36.0)
+        return onum[W, 4.0 / 9.0]()
+    return onum[W, 1.0 / 9.0]() if q < 5 else onum[W, 1.0 / 36.0]()
 
 
 @always_inline
-def reached(i: Int, g: StiffArgs, x: Int, y: Int) -> Int:
+def reached[W: DType, //](i: Int, g: StiffArgsOf[W], x: Int, y: Int) -> Int:
     """The cell x and y further than cell i, -1 behind a wall. g: i1 and i2 the extents, i4 the sides."""
     var ny = g.i1
     var nx = g.i2
@@ -80,130 +81,144 @@ def reached(i: Int, g: StiffArgs, x: Int, y: Int) -> Int:
 
 
 @always_inline
-def balanced[W: Int](q: Int, r: Dual[W], x: Dual[W], y: Dual[W]) -> Dual[W]:
+def balanced[W: DType, K: Int, //](q: Int, r: Dual[W, K], x: Dual[W, K], y: Dual[W, K]) -> Dual[W, K]:
     """E_q of the density r and the velocity (x, y)."""
-    var along = x.scaled(Float32(way_x(q))).plus(y.scaled(Float32(way_y(q))))
-    var square = x.times(x).plus(y.times(y)).scaled(Float32(1.5))
-    var sum = along.scaled(Float32(3)).plus(along.times(along).scaled(Float32(4.5))).less(square).shifted(Float32(1))
-    return r.times(sum).scaled(way_weight(q))
+    var along = x.scaled(oint[W](way_x(q))).plus(y.scaled(oint[W](way_y(q))))
+    var square = x.times(x).plus(y.times(y)).scaled(unum[W, 1.5]())
+    var sum = along.scaled(unum[W, 3.0]()).plus(along.times(along).scaled(unum[W, 4.5]())).less(square).shifted(unum[W, 1.0]())
+    return r.times(sum).scaled(way_weight[W](q))
 
 
-struct Cellful[W: Int](ImplicitlyCopyable, Movable):
+struct Cellful[W: DType, K: Int](ImplicitlyCopyable, Movable):
     """What a cell's relaxation reads beside its populations: the density, the velocity, w and the force."""
 
-    var r: Dual[Self.W]
-    var x: Dual[Self.W]
-    var y: Dual[Self.W]
-    var w: Dual[Self.W]
-    var fx: Dual[Self.W]
-    var fy: Dual[Self.W]
+    comptime D = Dual[Self.W, Self.K]
+
+    var r: Dual[Self.W, Self.K]
+    var x: Dual[Self.W, Self.K]
+    var y: Dual[Self.W, Self.K]
+    var w: Dual[Self.W, Self.K]
+    var fx: Dual[Self.W, Self.K]
+    var fy: Dual[Self.W, Self.K]
 
     @always_inline
-    def __init__(out self, r: Float32, jx: Float32, jy: Float32, w: Float32, fx: Float32, fy: Float32):
+    def __init__(out self, r: Scalar[Self.W], jx: Scalar[Self.W], jy: Scalar[Self.W], w: Scalar[Self.W], fx: Scalar[Self.W], fy: Scalar[Self.W]):
         """Derivatives 0 .. 5 are those in r, jx = sum c_x f, jy, w, fx and fy."""
-        self.r = Dual[Self.W](r).seeded(0, Float32(1))
-        self.w = Dual[Self.W](w).seeded(3, Float32(1))
-        self.fx = Dual[Self.W](fx).seeded(4, Float32(1))
-        self.fy = Dual[Self.W](fy).seeded(5, Float32(1))
-        self.x = Dual[Self.W](jx).seeded(1, Float32(1)).plus(self.fx.scaled(Float32(0.5))).over(self.r)
-        self.y = Dual[Self.W](jy).seeded(2, Float32(1)).plus(self.fy.scaled(Float32(0.5))).over(self.r)
+        var one = unum[Self.W, 1.0]()
+        var half = unum[Self.W, 0.5]()
+        self.r = Self.D(r).seeded(0, one)
+        self.w = Self.D(w).seeded(3, one)
+        self.fx = Self.D(fx).seeded(4, one)
+        self.fy = Self.D(fy).seeded(5, one)
+        self.x = Self.D(jx).seeded(1, one).plus(self.fx.scaled(half)).over(self.r)
+        self.y = Self.D(jy).seeded(2, one).plus(self.fy.scaled(half)).over(self.r)
 
     @always_inline
-    def change(self, q: Int, f: Float32) -> Dual[Self.W]:
+    def change(self, q: Int, f: Scalar[Self.W]) -> Dual[Self.W, Self.K]:
         """g_q - f_q."""
-        var toward = balanced(q, self.r, self.x, self.y).less(Dual[Self.W](f)).times(self.w)
-        var cx = Float32(way_x(q))
-        var cy = Float32(way_y(q))
-        var along = self.x.scaled(cx).plus(self.y.scaled(cy)).scaled(Float32(9))
-        var px = along.scaled(cx).less(self.x.scaled(Float32(3))).shifted(pk_m(Float32(3), cx))
-        var py = along.scaled(cy).less(self.y.scaled(Float32(3))).shifted(pk_m(Float32(3), cy))
-        var push = px.times(self.fx).plus(py.times(self.fy)).scaled(way_weight(q))
-        return toward.plus(push.times(self.w.scaled(Float32(-0.5)).shifted(Float32(1))))
+        var toward = balanced(q, self.r, self.x, self.y).less(Self.D(f)).times(self.w)
+        var three = unum[Self.W, 3.0]()
+        var cx = oint[Self.W](way_x(q))
+        var cy = oint[Self.W](way_y(q))
+        var along = self.x.scaled(cx).plus(self.y.scaled(cy)).scaled(unum[Self.W, 9.0]())
+        var px = along.scaled(cx).less(self.x.scaled(three)).shifted(om(three, cx))
+        var py = along.scaled(cy).less(self.y.scaled(three)).shifted(om(three, cy))
+        var push = px.times(self.fx).plus(py.times(self.fy)).scaled(way_weight[Self.W](q))
+        return toward.plus(push.times(self.w.scaled(unum[Self.W, -0.5]()).shifted(unum[Self.W, 1.0]())))
 
 
 @always_inline
-def _gathered(src: FPtr, i: Int, g: StiffArgs, q: Int) -> Float32:
+def _gathered[W: DType, //](src: WPtr[W], i: Int, g: StiffArgsOf[W], q: Int) -> Scalar[W]:
     """f_q of cell i out of a member's populations."""
     var behind = reached(i, g, -way_x(q), -way_y(q))
     return src[unsafe_offset=q * g.n + behind] if behind >= 0 else src[unsafe_offset=way_back(q) * g.n + i]
 
 
 @always_inline
-def _read[W: Int](src: FPtr, i: Int, g: StiffArgs, mut f: SIMD[DType.float32, 16], rate: Float32, force: FPtr) -> Cellful[W]:
+def _read[W: DType, //, K: Int](src: WPtr[W], i: Int, g: StiffArgsOf[W], mut f: SIMD[W, 16], rate: Scalar[W], force: WPtr[W]) -> Cellful[W, K]:
     """A cell's populations and what they add up to; `force` its x part's word, the y part's n further."""
-    var r = Float32(0)
-    var jx = Float32(0)
-    var jy = Float32(0)
+    var r = unum[W, 0.0]()
+    var jx = unum[W, 0.0]()
+    var jy = unum[W, 0.0]()
     for q in range(LATTICE):  # small-loop(the nine ways)
         var x = _gathered(src, i, g, q)
         f[q] = x
-        r = pk_a(r, x)
-        jx = pk_fma(Float32(way_x(q)), x, jx)
-        jy = pk_fma(Float32(way_y(q)), x, jy)
-    var fx = Float32(0)
-    var fy = Float32(0)
+        r = oa(r, x)
+        jx = ofma(oint[W](way_x(q)), x, jx)
+        jy = ofma(oint[W](way_y(q)), x, jy)
+    var fx = unum[W, 0.0]()
+    var fy = unum[W, 0.0]()
     if g.i5 != 0:
         fx = force[unsafe_offset=0]
         fy = force[unsafe_offset=g.n]
-    return Cellful[W](r, jx, jy, relaxing(rate), fx, fy)
+    return Cellful[W, K](r, jx, jy, relaxing(rate), fx, fy)
 
 
 @always_inline
-def relaxing(nu: Float32) -> Float32:
+def relaxing[W: DType, //](nu: Scalar[W]) -> Scalar[W]:
     """w."""
-    return pk_q(Float32(1), pk_fma(Float32(3), nu, Float32(0.5)))
+    return oq(unum[W, 1.0](), ofma(unum[W, 3.0](), nu, unum[W, 0.5]()))
 
 
 @always_inline
-def _force_at(force: FPtr, g: StiffArgs, member: Int, i: Int) -> FPtr:
+def _force_at[W: DType, //](force: WPtr[W], g: StiffArgsOf[W], member: Int, i: Int) -> WPtr[W]:
     """i5: 0 no force, 1 one for all, 2 one a member."""
     return force.unsafe_offset((2 * member * g.n if g.i5 == 2 else 0) + i)
 
 
-struct Collided(StiffCell):
+struct Collided[W: DType](StiffWordCell):
     """a, the state [members, 9, n] after a step from b; c the viscosities (i6 1: one a member), d the force."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
-        var own = SIMD[DType.float32, 16](0.0)
+        var own = SIMD[Self.E, 16](unum[Self.E, 0.0]())
         var cell = _read[0](b.unsafe_offset(LATTICE * member * g.n), i, g, own, c[unsafe_offset=member * g.i6], _force_at(d, g, member, i))
         for k in range(LATTICE):  # small-loop(the nine ways)
-            a[unsafe_offset=(LATTICE * member + k) * g.n + i] = pk_a(own[k], cell.change(k, own[k]).v)
+            a[unsafe_offset=(LATTICE * member + k) * g.n + i] = oa(own[k], cell.change(k, own[k]).v)
 
 
-struct CollidedBack(StiffCell):
+struct CollidedBack[W: DType](StiffWordCell):
     """a [members, 9, n], the gradient in what a cell gathers, of the one in the state after the step, e; b the state before, c, d as `Collided`'s. f [members, 3, n]
     += those in w and in the force's two parts."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
-        var own = SIMD[DType.float32, 16](0.0)
+        var own = SIMD[Self.E, 16](unum[Self.E, 0.0]())
         var cell = _read[6](b.unsafe_offset(LATTICE * member * g.n), i, g, own, c[unsafe_offset=member * g.i6], _force_at(d, g, member, i))
         var lam = e.unsafe_offset(LATTICE * member * g.n + i)
-        var sum = SIMD[DType.float32, 8](0.0)
+        var sum = SIMD[Self.E, 8](unum[Self.E, 0.0]())
         for k in range(LATTICE):  # small-loop(the nine ways)
             var made = cell.change(k, own[k])
             comptime for j in range(6):
-                sum[j] = pk_fma(lam[unsafe_offset=k * g.n], made.d[j], sum[j])
-        var stays = pk_s(Float32(1), cell.w.v)
+                sum[j] = ofma(lam[unsafe_offset=k * g.n], made.d[j], sum[j])
+        var stays = os(unum[Self.E, 1.0](), cell.w.v)
         for k in range(LATTICE):  # small-loop(as above)
-            var x = pk_fma(stays, lam[unsafe_offset=k * g.n], sum[0])
-            x = pk_fma(Float32(way_x(k)), sum[1], x)
-            a[unsafe_offset=(LATTICE * member + k) * g.n + i] = pk_fma(Float32(way_y(k)), sum[2], x)
+            var x = ofma(stays, lam[unsafe_offset=k * g.n], sum[0])
+            x = ofma(oint[Self.E](way_x(k)), sum[1], x)
+            a[unsafe_offset=(LATTICE * member + k) * g.n + i] = ofma(oint[Self.E](way_y(k)), sum[2], x)
         var gained = f.unsafe_offset(3 * member * g.n + i)
         for k in range(3):  # small-loop(w and the force)
-            gained[unsafe_offset=k * g.n] = pk_a(gained[unsafe_offset=k * g.n], sum[3 + k])
+            gained[unsafe_offset=k * g.n] = oa(gained[unsafe_offset=k * g.n], sum[3 + k])
 
 
-struct Returned(StiffCell):
+struct Returned[W: DType](StiffWordCell):
     """a [members, 9, n]: what was given to each population of b where it arrived goes to where it left."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var row = u // g.n
         var i = u - row * g.n
         var k = row % LATTICE
@@ -211,57 +226,67 @@ struct Returned(StiffCell):
         a[unsafe_offset=u] = b[unsafe_offset=row * g.n + to] if to >= 0 else b[unsafe_offset=(row - k + way_back(k)) * g.n + i]
 
 
-struct Begun(StiffCell):
+struct Begun[W: DType](StiffWordCell):
     """a, the state of the velocities b [members, 2, n] and the densities c (i3 1: given, else 1): the equilibrium and half of the force d."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
         var v = b.unsafe_offset(2 * member * g.n + i)
-        var r = Dual[0](c[unsafe_offset=u] if g.i3 == 1 else Float32(1))
+        var r = Dual[Self.E, 0](c[unsafe_offset=u] if g.i3 == 1 else unum[Self.E, 1.0]())
         for k in range(LATTICE):  # small-loop(the nine ways)
-            var made = balanced(k, r, Dual[0](v[unsafe_offset=0]), Dual[0](v[unsafe_offset=g.n])).v
+            var made = balanced(k, r, Dual[Self.E, 0](v[unsafe_offset=0]), Dual[Self.E, 0](v[unsafe_offset=g.n])).v
             if g.i5 != 0:
                 var push = _force_at(d, g, member, i)
-                var along = pk_a(pk_m(Float32(way_x(k)), push[unsafe_offset=0]), pk_m(Float32(way_y(k)), push[unsafe_offset=g.n]))
-                made = pk_fma(pk_m(Float32(1.5), way_weight(k)), along, made)
+                var along = oa(om(oint[Self.E](way_x(k)), push[unsafe_offset=0]), om(oint[Self.E](way_y(k)), push[unsafe_offset=g.n]))
+                made = ofma(om(unum[Self.E, 1.5](), way_weight[Self.E](k)), along, made)
             a[unsafe_offset=(LATTICE * member + k) * g.n + i] = made
 
 
-struct BegunBack(StiffCell):
+struct BegunBack[W: DType](StiffWordCell):
     """The transpose: a [members, 2, n] the gradient in the velocities b, d [members, n] in the densities c, of the one in the state, e; f += in the force."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
         var v = b.unsafe_offset(2 * member * g.n + i)
-        var r = Dual[3](c[unsafe_offset=u] if g.i3 == 1 else Float32(1)).seeded(0, Float32(1))
-        var x = Dual[3](v[unsafe_offset=0]).seeded(1, Float32(1))
-        var y = Dual[3](v[unsafe_offset=g.n]).seeded(2, Float32(1))
-        var sum = SIMD[DType.float32, 8](0.0)
+        var one = unum[Self.E, 1.0]()
+        var r = Dual[Self.E, 3](c[unsafe_offset=u] if g.i3 == 1 else one).seeded(0, one)
+        var x = Dual[Self.E, 3](v[unsafe_offset=0]).seeded(1, one)
+        var y = Dual[Self.E, 3](v[unsafe_offset=g.n]).seeded(2, one)
+        var sum = SIMD[Self.E, 8](unum[Self.E, 0.0]())
         for k in range(LATTICE):  # small-loop(the nine ways)
             var lam = e[unsafe_offset=(LATTICE * member + k) * g.n + i]
             var made = balanced(k, r, x, y)
             comptime for j in range(3):
-                sum[j] = pk_fma(lam, made.d[j], sum[j])
-            var push = pk_m(pk_m(Float32(1.5), way_weight(k)), lam)
-            sum[3] = pk_fma(Float32(way_x(k)), push, sum[3])
-            sum[4] = pk_fma(Float32(way_y(k)), push, sum[4])
+                sum[j] = ofma(lam, made.d[j], sum[j])
+            var push = om(om(unum[Self.E, 1.5](), way_weight[Self.E](k)), lam)
+            sum[3] = ofma(oint[Self.E](way_x(k)), push, sum[3])
+            sum[4] = ofma(oint[Self.E](way_y(k)), push, sum[4])
         a[unsafe_offset=2 * member * g.n + i] = sum[1]
         a[unsafe_offset=(2 * member + 1) * g.n + i] = sum[2]
         d[unsafe_offset=u] = sum[0]
         var gained = f.unsafe_offset(3 * member * g.n + i)
-        gained[unsafe_offset=g.n] = pk_a(gained[unsafe_offset=g.n], sum[3])
-        gained[unsafe_offset=2 * g.n] = pk_a(gained[unsafe_offset=2 * g.n], sum[4])
+        gained[unsafe_offset=g.n] = oa(gained[unsafe_offset=g.n], sum[3])
+        gained[unsafe_offset=2 * g.n] = oa(gained[unsafe_offset=2 * g.n], sum[4])
 
 
-struct Seen(StiffCell):
+struct Seen[W: DType](StiffWordCell):
     """The densities c [members, n] and the velocities a [members, 2, n] of the state b: the momentum less half of the force d, over the density."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
         var seen = _seen(b, d, g, member, i)
@@ -271,83 +296,92 @@ struct Seen(StiffCell):
 
 
 @always_inline
-def _seen(b: FPtr, d: FPtr, g: StiffArgs, member: Int, i: Int) -> SIMD[DType.float32, 4]:
+def _seen[W: DType, //](b: WPtr[W], d: WPtr[W], g: StiffArgsOf[W], member: Int, i: Int) -> SIMD[W, 4]:
     """A cell's density and velocity."""
-    var r = Float32(0)
-    var jx = Float32(0)
-    var jy = Float32(0)
+    var r = unum[W, 0.0]()
+    var jx = unum[W, 0.0]()
+    var jy = unum[W, 0.0]()
     for k in range(LATTICE):  # small-loop(the nine ways)
         var x = b[unsafe_offset=(LATTICE * member + k) * g.n + i]
-        r = pk_a(r, x)
-        jx = pk_fma(Float32(way_x(k)), x, jx)
-        jy = pk_fma(Float32(way_y(k)), x, jy)
+        r = oa(r, x)
+        jx = ofma(oint[W](way_x(k)), x, jx)
+        jy = ofma(oint[W](way_y(k)), x, jy)
     if g.i5 != 0:
         var push = _force_at(d, g, member, i)
-        jx = pk_fma(Float32(-0.5), push[unsafe_offset=0], jx)
-        jy = pk_fma(Float32(-0.5), push[unsafe_offset=g.n], jy)
-    return SIMD[DType.float32, 4](r, pk_q(jx, r), pk_q(jy, r), Float32(0))
+        jx = ofma(unum[W, -0.5](), push[unsafe_offset=0], jx)
+        jy = ofma(unum[W, -0.5](), push[unsafe_offset=g.n], jy)
+    return SIMD[W, 4](r, oq(jx, r), oq(jy, r), unum[W, 0.0]())
 
 
-struct SeenBack(StiffCell):
+struct SeenBack[W: DType](StiffWordCell):
     """a [members, 9, n], the gradient in the state b of those in its velocities, c (i3's bit 1: given), and densities, e (bit 2: given); d the force; f += in
     the force."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
         var seen = _seen(b, d, g, member, i)
-        var bx = Float32(0)
-        var by = Float32(0)
+        var bx = unum[Self.E, 0.0]()
+        var by = unum[Self.E, 0.0]()
         if (g.i3 & 1) != 0:
-            bx = pk_q(c[unsafe_offset=2 * member * g.n + i], seen[0])
-            by = pk_q(c[unsafe_offset=(2 * member + 1) * g.n + i], seen[0])
-        var first = e[unsafe_offset=u] if (g.i3 & 2) != 0 else Float32(0)
-        first = pk_fma(-seen[1], bx, pk_fma(-seen[2], by, first))
+            bx = oq(c[unsafe_offset=2 * member * g.n + i], seen[0])
+            by = oq(c[unsafe_offset=(2 * member + 1) * g.n + i], seen[0])
+        var first = e[unsafe_offset=u] if (g.i3 & 2) != 0 else unum[Self.E, 0.0]()
+        first = ofma(uneg(seen[1]), bx, ofma(uneg(seen[2]), by, first))
         for k in range(LATTICE):  # small-loop(the nine ways)
-            a[unsafe_offset=(LATTICE * member + k) * g.n + i] = pk_fma(Float32(way_x(k)), bx, pk_fma(Float32(way_y(k)), by, first))
+            a[unsafe_offset=(LATTICE * member + k) * g.n + i] = ofma(oint[Self.E](way_x(k)), bx, ofma(oint[Self.E](way_y(k)), by, first))
         var gained = f.unsafe_offset(3 * member * g.n + i)
-        gained[unsafe_offset=g.n] = pk_fma(Float32(-0.5), bx, gained[unsafe_offset=g.n])
-        gained[unsafe_offset=2 * g.n] = pk_fma(Float32(-0.5), by, gained[unsafe_offset=2 * g.n])
+        gained[unsafe_offset=g.n] = ofma(unum[Self.E, -0.5](), bx, gained[unsafe_offset=g.n])
+        gained[unsafe_offset=2 * g.n] = ofma(unum[Self.E, -0.5](), by, gained[unsafe_offset=2 * g.n])
 
 
-struct Slowed(StiffCell):
+struct Slowed[W: DType](StiffWordCell):
     """a = dw / dnu times b, the gradient in w: -3 w^2, at the viscosity c."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var x = relaxing(c[unsafe_offset=u])
-        a[unsafe_offset=u] = pk_m(pk_m(Float32(-3), pk_m(x, x)), b[unsafe_offset=u])
+        a[unsafe_offset=u] = om(om(unum[Self.E, -3.0](), om(x, x)), b[unsafe_offset=u])
 
 
-struct Row[COUNT: Int](StiffCell):
+struct Row[W: DType, COUNT: Int](StiffWordCell):
     """a [members, i4, n] = rows i3 .. i3 + i4 - 1 of each member's COUNT in b."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var row = u // g.n
         var member = row // g.i4
         a[unsafe_offset=u] = b[unsafe_offset=(Self.COUNT * member + g.i3 + row - member * g.i4) * g.n + u - row * g.n]
 
 
-struct LatticeCall(Movable):
+struct LatticeCall[W: DType](Movable):
     var where: String
-    var field: Given
-    var rate: Given
-    var force: Given
-    var density: Given
+    var field: Given[Self.W]
+    var rate: Given[Self.W]
+    var force: Given[Self.W]
+    var density: Given[Self.W]
     var lead: List[Int]
     var box: List[Int]
     var members: Int
-    var g: StiffArgs
+    var g: StiffArgsOf[Self.W]
     var steps: Int
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, where: String) raises:
         self.where = where.copy()
-        self.field = Given(a, q, A_FIELD)
-        self.rate = Given(a, q, A_RATE)
-        self.force = Given(a, q, A_FORCING)
-        self.density = Given(a, q, A_VELOCITY)
+        self.field = Given[Self.W](a, q, A_FIELD)
+        self.rate = Given[Self.W](a, q, A_RATE)
+        self.force = Given[Self.W](a, q, A_FORCING)
+        self.density = Given[Self.W](a, q, A_VELOCITY)
         var rank = len(self.field.shape)
         if rank < 3 or self.field.shape[rank - 3] != 2 or self.field.shape[rank - 2] < 2 or self.field.shape[rank - 1] < 2:
             refuse_shape(self.field, "velocity0", "the shape (..., 2, ny, nx), two cells or more an axis", where)
@@ -367,7 +401,8 @@ struct LatticeCall(Movable):
         var by = 0
         if self.force.address != 0:
             by = 2 if self.force.count == self.field.count else 1
-        self.g = StiffArgs(n=self.box[0] * self.box[1], i0=1, i1=self.box[0], i2=self.box[1], i4=sides_word(kinds), i5=by, i6=1 if self.rate.count > 1 else 0)
+        self.g = StiffArgsOf[Self.W](n=self.box[0] * self.box[1], i0=1, i1=self.box[0], i2=self.box[1], i4=sides_word(kinds), i5=by,
+                                     i6=1 if self.rate.count > 1 else 0)
         self.steps = steps_of(q, where)
         self.field.checked("velocity0", where, True)
         self.rate.checked("viscosity", where, False)
@@ -383,10 +418,11 @@ struct LatticeCall(Movable):
         return joined(self.lead, self.box)
 
 
-struct LatticeSteps[DEVICE: Bool](MarchStep, Movable):
+struct LatticeSteps[DEVICE: Bool, W: DType](MarchStep, Movable):
     comptime ON_DEVICE = Self.DEVICE
+    comptime E = Self.W
 
-    var g: StiffArgs
+    var g: StiffArgsOf[Self.W]
     var members: Int
     var start: Int  # the velocities and the densities given
     var density: Int
@@ -395,7 +431,7 @@ struct LatticeSteps[DEVICE: Bool](MarchStep, Movable):
     var bars: Int  # what a cell's gathered populations are given
     var gained: Int  # [members, 3, n]: in w and in the force
 
-    def __init__(out self, mut col: StiffColumn[Self.ON_DEVICE], call: LatticeCall, pulls: Bool) raises:
+    def __init__(out self, mut col: StiffColumn[Self.ON_DEVICE], call: LatticeCall[Self.W], pulls: Bool) raises:
         self.g = call.g
         self.members = call.members
         self.start = lent_words(col, call.field)
@@ -404,9 +440,9 @@ struct LatticeSteps[DEVICE: Bool](MarchStep, Movable):
         self.force = lent_words(col, call.force) if call.force.address != 0 else 0
         var cells = call.members * call.g.n
         if self.density != 0:
-            above(col, self.density, 1, cells, 0, 0, "density0", call.where)
-        self.bars = col.rent(LATTICE * cells) if pulls else 0
-        self.gained = col.rent(3 * cells, True) if pulls else 0
+            above[Self.W](col, self.density, 1, cells, 0, 0, "density0", call.where)
+        self.bars = col.room[Self.W](LATTICE * cells) if pulls else 0
+        self.gained = col.room[Self.W](3 * cells, True) if pulls else 0
 
     def cells(self) -> Int:
         return self.members * self.g.n
@@ -414,49 +450,50 @@ struct LatticeSteps[DEVICE: Bool](MarchStep, Movable):
     def words(self) -> Int:
         return LATTICE * self.members * self.g.n
 
-    def _with(self, i3: Int) -> StiffArgs:
+    def _with(self, i3: Int) -> StiffArgsOf[Self.W]:
         var g = self.g
         g.i3 = i3
         return g
 
     def begun(self, mut col: StiffColumn[Self.ON_DEVICE], into: Int) raises:
-        col.cells[Begun](self.cells(), 200, self._with(1 if self.density != 0 else 0), StiffWords(a=into, b=self.start, c=self.density, d=self.force))
+        col.word_cells[Begun[Self.W]](self.cells(), 200, self._with(1 if self.density != 0 else 0), StiffWords(a=into, b=self.start, c=self.density, d=self.force))
 
     def step(mut self, mut col: StiffColumn[Self.ON_DEVICE], step: Int, y: Int, new: Int) raises:
-        col.cells[Collided](self.cells(), 500, self.g, StiffWords(a=new, b=y, c=self.rate, d=self.force))
+        col.word_cells[Collided[Self.W]](self.cells(), 500, self.g, StiffWords(a=new, b=y, c=self.rate, d=self.force))
 
     def step_back(mut self, mut col: StiffColumn[Self.ON_DEVICE], step: Int, y: Int, lam: Int) raises:
-        col.cells[CollidedBack](self.cells(), 3000, self.g, StiffWords(a=self.bars, b=y, c=self.rate, d=self.force, e=lam, f=self.gained))
-        col.cells[Returned](self.words(), 4, self.g, StiffWords(a=lam, b=self.bars))
+        col.word_cells[CollidedBack[Self.W]](self.cells(), 3000, self.g, StiffWords(a=self.bars, b=y, c=self.rate, d=self.force, e=lam, f=self.gained))
+        col.word_cells[Returned[Self.W]](self.words(), 4, self.g, StiffWords(a=lam, b=self.bars))
 
 
-def lattice_boltzmann[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    var call = LatticeCall(a, q, String("mojolearn.pde.lattice_boltzmann"))
+def lattice_boltzmann[DEVICE: Bool, W: DType](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    var call = LatticeCall[W](a, q, String("mojolearn.pde.lattice_boltzmann"))
     var col = StiffColumn[DEVICE]()
     var there = call.there()
-    var answers = Answers(there)
+    var answers = FlowAnswers[W](there)
     var velocity = answers.place("velocity", call.field.shape)
     var density = answers.place("density", call.density_shape())
-    var run = LatticeSteps[DEVICE](col, call, False)
-    var y = col.rent(run.words())
-    var other = col.rent(run.words())
+    var run = LatticeSteps[DEVICE, W](col, call, False)
+    var y = col.room[W](run.words())
+    var other = col.room[W](run.words())
     run.begun(col, y)
     var last = marched(run, col, 0, call.steps, y, other)
-    var velocity_words = answer_words(col, velocity, call.field.count, there)
-    var density_words = answer_words(col, density, run.cells(), there)
-    col.cells[Seen](run.cells(), 40, call.g, StiffWords(a=velocity_words, b=last, c=density_words, d=run.force))
-    landed(col, velocity_words, velocity, call.field.count, there)
-    landed(col, density_words, density, run.cells(), there)
+    var velocity_words = answer_words[W](col, velocity, call.field.count, there)
+    var density_words = answer_words[W](col, density, run.cells(), there)
+    col.word_cells[Seen[W]](run.cells(), 40, call.g, StiffWords(a=velocity_words, b=last, c=density_words, d=run.force))
+    landed[W](col, velocity_words, velocity, call.field.count, there)
+    landed[W](col, density_words, density, run.cells(), there)
     col.wait()
     answers.mint(result)
     col.close()
+    _ = call^  # (the launches read what it converted)
 
 
-def lattice_boltzmann_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def lattice_boltzmann_vjp[DEVICE: Bool, W: DType](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """The steps again and the transpose of each."""
-    var call = LatticeCall(a, q, String("mojolearn.pde.lattice_boltzmann_vjp"))
-    var by_velocity = Given(a, q, A_GRAD)
-    var by_density = Given(a, q, A_GRAD_MORE)
+    var call = LatticeCall[W](a, q, String("mojolearn.pde.lattice_boltzmann_vjp"))
+    var by_velocity = Given[W](a, q, A_GRAD)
+    var by_density = Given[W](a, q, A_GRAD_MORE)
     if by_velocity.address == 0 and by_density.address == 0:
         raise Error("TypeError: " + call.where + ": give grad_velocity or grad_density, or both")
     if by_velocity.address != 0 and not same_shape(by_velocity.shape, call.field.shape):
@@ -467,7 +504,7 @@ def lattice_boltzmann_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, result: Int) r
     var with_rate = q[unsafe_offset=I_WITH_RATE] != 0
     var col = StiffColumn[DEVICE]()
     var there = call.there() or by_velocity.there or by_density.there
-    var answers = Answers(there)
+    var answers = FlowAnswers[W](there)
     var count = call.field.count
     var n = call.g.n
     var m = call.members
@@ -475,43 +512,46 @@ def lattice_boltzmann_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, result: Int) r
     var rate_at = answers.place("grad_viscosity", call.rate.shape) if with_rate else 0
     var force_at = answers.place("grad_forcing", call.force.shape) if call.force.address != 0 else 0
     var density_at = answers.place("grad_density0", call.density.shape) if call.density.address != 0 else 0
-    var run = LatticeSteps[DEVICE](col, call, True)
-    var y = col.rent(run.words())
-    var other = col.rent(run.words())
-    var lam = col.rent(run.words())
+    var run = LatticeSteps[DEVICE, W](col, call, True)
+    var y = col.room[W](run.words())
+    var other = col.room[W](run.words())
+    var lam = col.room[W](run.words())
     # the last state, whose velocity is a quotient: the steps once more, before those with the transposes
     run.begun(col, y)
     var last = marched(run, col, 0, call.steps, y, other)
     var given = (1 if by_velocity.address != 0 else 0) + (2 if by_density.address != 0 else 0)
     var velocity_bar = lent_words(col, by_velocity) if by_velocity.address != 0 else 0
     var density_bar = lent_words(col, by_density) if by_density.address != 0 else 0
-    col.cells[SeenBack](m * n, 60, run._with(given), StiffWords(a=lam, b=last, c=velocity_bar, d=run.force, e=density_bar, f=run.gained))
+    col.word_cells[SeenBack[W]](m * n, 60, run._with(given), StiffWords(a=lam, b=last, c=velocity_bar, d=run.force, e=density_bar, f=run.gained))
     run.begun(col, y)
     marched_back(run, col, call.steps, every, y, other, lam)
-    var field_words = answer_words(col, field_at, count, there)
-    var density_words = answer_words(col, density_at, m * n, there) if density_at != 0 else col.rent(m * n)
-    col.cells[BegunBack](m * n, 400, run._with(1 if run.density != 0 else 0),
-                         StiffWords(a=field_words, b=run.start, c=run.density, d=density_words, e=lam, f=run.gained))
-    landed(col, field_words, field_at, count, there)
+    var field_words = answer_words[W](col, field_at, count, there)
+    var density_words = answer_words[W](col, density_at, m * n, there) if density_at != 0 else col.room[W](m * n)
+    col.word_cells[BegunBack[W]](m * n, 400, run._with(1 if run.density != 0 else 0),
+                                 StiffWords(a=field_words, b=run.start, c=run.density, d=density_words, e=lam, f=run.gained))
+    landed[W](col, field_words, field_at, count, there)
     if density_at != 0:
-        landed(col, density_words, density_at, m * n, there)
+        landed[W](col, density_words, density_at, m * n, there)
     if with_rate:
-        var terms = col.rent(m * n)
-        col.cells[Row[3]](m * n, 1, StiffArgs(n=n, i3=0, i4=1), StiffWords(a=terms, b=run.gained))
-        var of_w = col.rent(call.rate.count)
-        rates_summed(col, terms, m, 1, n, call.g.i6 != 0, False, Float32(1), of_w)
-        var rate_words = answer_words(col, rate_at, call.rate.count, there)
-        col.cells[Slowed](call.rate.count, 8, StiffArgs(), StiffWords(a=rate_words, b=of_w, c=run.rate))
-        landed(col, rate_words, rate_at, call.rate.count, there)
+        var terms = col.room[W](m * n)
+        col.word_cells[Row[W, 3]](m * n, 1, StiffArgsOf[W](n=n, i3=0, i4=1), StiffWords(a=terms, b=run.gained))
+        var of_w = col.room[W](call.rate.count)
+        rates_summed(col, terms, m, 1, n, call.g.i6 != 0, False, unum[W, 1.0](), of_w)
+        var rate_words = answer_words[W](col, rate_at, call.rate.count, there)
+        col.word_cells[Slowed[W]](call.rate.count, 8, StiffArgsOf[W](), StiffWords(a=rate_words, b=of_w, c=run.rate))
+        landed[W](col, rate_words, rate_at, call.rate.count, there)
     if force_at != 0:
-        var each = col.rent(count)
-        col.cells[Row[3]](count, 1, StiffArgs(n=n, i3=1, i4=2), StiffWords(a=each, b=run.gained))
-        var force_words = answer_words(col, force_at, call.force.count, there)
+        var each = col.room[W](count)
+        col.word_cells[Row[W, 3]](count, 1, StiffArgsOf[W](n=n, i3=1, i4=2), StiffWords(a=each, b=run.gained))
+        var force_words = answer_words[W](col, force_at, call.force.count, there)
         if call.g.i5 == 2:
-            copied(col, force_words, each, count)
+            copied[W](col, force_words, each, count)
         else:
-            col.cells[MembersAdded](call.force.count, m, StiffArgs(i0=call.force.count, i1=m), StiffWords(a=force_words, b=each))
-        landed(col, force_words, force_at, call.force.count, there)
+            col.word_cells[MembersAdded[W]](call.force.count, m, StiffArgsOf[W](i0=call.force.count, i1=m), StiffWords(a=force_words, b=each))
+        landed[W](col, force_words, force_at, call.force.count, there)
     col.wait()
     answers.mint(result)
     col.close()
+    _ = call^  # (the launches read what they converted)
+    _ = by_velocity^
+    _ = by_density^

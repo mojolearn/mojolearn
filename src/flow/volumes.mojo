@@ -24,8 +24,8 @@ THE SYSTEM'S NUMBERS are [members, 2] words on the column: gamma or g, and the C
 they are asked. gamma stands in the pressure, p = (gamma - 1) (E - r |u|^2 / 2), whose slope in it is p / (gamma - 1), and in the flux (`NumberBack`); g in the
 flux and in what a cell takes off by hand; the Coriolis parameter f in the turning alone, whose slope is (r v, - r u).
 
-CARE: nothing is allocated, waited for or read home in a step. State: none."""
-from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s
+CARE: nothing is allocated, waited for or read home in a step. Every number is a word W (pkpd/width_steps.mojo), chosen once a call. State: none."""
+from core.width_words import ueq, ugt, uneg, unum
 from flow.dual import Dual
 from flow.fluxes import (
     EDGE_CELL, EDGE_MINMOD, EDGE_SUPERBEE, EDGE_VAN_LEER, EDGE_WENO5, FLUX_HLL, FLUX_HLLC, FLUX_RUSANOV, SYSTEM_EULER, SYSTEM_WATER, Side, edge_reach, edge_value,
@@ -34,7 +34,8 @@ from flow.fluxes import (
 from flow.march import MarchStep, copied
 from flow.transform import Laid
 from pde.pde_body import pde_coord, pde_extent, pde_pick, pde_stride
-from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
+from pkpd.width_steps import WPtr, oa, ofma, om, onum, oq, os
+from stiff.column import DPtr, IPtr, StiffArgsOf, StiffColumn, StiffWordCell, StiffWords, word_bytes
 
 comptime SIDES_PERIODIC = 0
 comptime SIDES_OPEN = 1
@@ -52,7 +53,7 @@ struct Line(ImplicitlyCopyable, Movable):
     var across: Int  # the field that is the momentum along the axis
 
     @always_inline
-    def __init__(out self, g: StiffArgs):
+    def __init__[W: DType](out self, g: StiffArgsOf[W]):
         self.axis = (g.i4 >> 2) & 3
         self.sides = g.i4 & 3
         self.n = pde_extent(g.i0, g.i1, g.i2, self.axis)
@@ -101,7 +102,7 @@ def _image(line: Line, which: Int, c: Int, reach: Int) -> Int:
 
 
 @always_inline
-def _over(g: StiffArgs, line: Line) -> Float32:
+def _over[W: DType, //](g: StiffArgsOf[W], line: Line) -> Scalar[W]:
     return pde_pick(line.axis, g.s0, g.s1, g.s2)
 
 
@@ -111,44 +112,50 @@ def number_room(n: Int) -> Int:
     return n + n // 4
 
 
-struct NumbersLaid(StiffCell):
+struct NumbersLaid[W: DType](StiffWordCell):
     """a [members, 2]: gamma or g out of b and the Coriolis parameter out of c, one number for all (i0, i1 0) or one a member (1); s0 and s1 where b (i2 0) or c
     (i3 0) is not given."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         a[unsafe_offset=2 * u] = b[unsafe_offset=u * g.i0] if g.i2 != 0 else g.s0
         a[unsafe_offset=2 * u + 1] = c[unsafe_offset=u * g.i1] if g.i3 != 0 else g.s1
 
 
-struct Primitives[SYSTEM: Int](StiffCell):
+struct Primitives[W: DType, SYSTEM: Int](StiffWordCell):
     """a = q of the states b, the bed c (i6 1: given), d the systems' numbers, an item a member's cell."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
         var src = b.unsafe_offset(member * g.i5 * g.n + i)
         var dst = a.unsafe_offset(member * g.i5 * g.n + i)
         var r = src[unsafe_offset=0]
-        var square = Float32(0)
+        var square = unum[Self.E, 0.0]()
         for k in range(1, 1 + g.i3):  # small-loop(the directions)
-            var x = pk_q(src[unsafe_offset=k * g.n], r)
-            square = pk_fma(x, src[unsafe_offset=k * g.n], square)
+            var x = oq(src[unsafe_offset=k * g.n], r)
+            square = ofma(x, src[unsafe_offset=k * g.n], square)
             dst[unsafe_offset=k * g.n] = x
         comptime if Self.SYSTEM == SYSTEM_EULER:
             dst[unsafe_offset=0] = r
             var k = 1 + g.i3
-            dst[unsafe_offset=k * g.n] = pk_m(pk_s(d[unsafe_offset=2 * member], Float32(1)), pk_fma(Float32(-0.5), square, src[unsafe_offset=k * g.n]))
+            dst[unsafe_offset=k * g.n] = om(os(d[unsafe_offset=2 * member], unum[Self.E, 1.0]()), ofma(unum[Self.E, -0.5](), square, src[unsafe_offset=k * g.n]))
         else:
-            dst[unsafe_offset=0] = pk_a(r, c[unsafe_offset=u]) if g.i6 != 0 else r
+            dst[unsafe_offset=0] = oa(r, c[unsafe_offset=u]) if g.i6 != 0 else r
 
 
 @always_inline
-def _edge[EDGE: Int, W: Int](row: FPtr, g: StiffArgs, line: Line, first: Int, c: Int, upper: Bool, flips: Bool, positive: Bool, seed: Int) -> Dual[W]:
+def _edge[W: DType, //, EDGE: Int, K: Int](row: WPtr[W], line: Line, first: Int, c: Int, upper: Bool, flips: Bool, positive: Bool, seed: Int) -> Dual[W, K]:
     """The value of a field (`row` its cells) on one side of face c: below it, or above (`upper`). `flips`: a mirrored cell's has the other sign. Derivative
     0 is the one in the `seed`-th of the five cells read, as it stands in the line."""
-    var x0 = Dual[W](Float32(0))
+    var x0 = Dual[W, K](unum[W, 0.0]())
     var x1 = x0
     var x2 = x0
     var x3 = x0
@@ -158,7 +165,7 @@ def _edge[EDGE: Int, W: Int](row: FPtr, g: StiffArgs, line: Line, first: Int, c:
             var place = c + 2 - j if upper else c - 3 + j
             var x = row[unsafe_offset=first + line.stands_for(place) * line.stride]
             var turned = flips and line.turns(place)
-            var made = Dual[W](-x if turned else x).seeded(0 if seed == j else -1, Float32(-1) if turned else Float32(1))
+            var made = Dual[W, K](uneg(x) if turned else x).seeded(0 if seed == j else -1, unum[W, -1.0]() if turned else unum[W, 1.0]())
             comptime if j == 0:
                 x0 = made
             elif j == 1:
@@ -169,41 +176,47 @@ def _edge[EDGE: Int, W: Int](row: FPtr, g: StiffArgs, line: Line, first: Int, c:
                 x3 = made
             else:
                 x4 = made
-    var value = edge_value[EDGE, W](x0, x1, x2, x3, x4)
+    var value = edge_value[EDGE](x0, x1, x2, x3, x4)
     comptime if EDGE == EDGE_WENO5:
-        if positive and not (value.v > Float32(0)):  # (a density or a pressure below 0 beside a jump: the cell's own)
+        if positive and not ugt(value.v, unum[W, 0.0]()):  # (a density or a pressure below 0 beside a jump: the cell's own)
             return x2
     return value
 
 
 @always_inline
-def _is_positive[SYSTEM: Int](k: Int, g: StiffArgs) -> Bool:
+def _is_positive[SYSTEM: Int](k: Int, fields: Int) -> Bool:
     """Whether field k must stay above 0 (the water's is its surface, which may not)."""
     comptime if SYSTEM == SYSTEM_EULER:
-        return k == 0 or k == g.i5 - 1
+        return k == 0 or k == fields - 1
     else:
         return False
 
 
-struct Edges[SYSTEM: Int, EDGE: Int](StiffCell):
+struct Edges[W: DType, SYSTEM: Int, EDGE: Int](StiffWordCell):
     """a [members, fields, 2 sides, faces] of q, b."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var line = Line(g)
         var row = u // g.i6
         var face = u - row * g.i6
         var field = row // 2
         var k = field % g.i5
-        a[unsafe_offset=u] = _edge[Self.EDGE, 0](b.unsafe_offset(field * g.n), g, line, line.first_cell(face), line.place(face), row % 2 == 1, k == line.across,
-                                                _is_positive[Self.SYSTEM](k, g), -1).v
+        a[unsafe_offset=u] = _edge[Self.EDGE, 0](b.unsafe_offset(field * g.n), line, line.first_cell(face), line.place(face), row % 2 == 1, k == line.across,
+                                                _is_positive[Self.SYSTEM](k, g.i5), -1).v
 
 
-struct EdgesBack[SYSTEM: Int, EDGE: Int](StiffCell):
+struct EdgesBack[W: DType, SYSTEM: Int, EDGE: Int](StiffWordCell):
     """a [members, fields, n] += the gradient in q, b, of the one in the faces' sides, c."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         comptime REACH = edge_reach[Self.EDGE]()
         var line = Line(g)
         var field = u // g.n
@@ -221,55 +234,60 @@ struct EdgesBack[SYSTEM: Int, EDGE: Int](StiffCell):
                 for upper in range(2):  # small-loop(their sides)
                     var seed = at + 2 - place if upper == 1 else place - at + 3
                     if abs(seed - 2) < REACH:
-                        var slope = _edge[Self.EDGE, 1](b.unsafe_offset(field * g.n), g, line, first, at, upper == 1, k == line.across,
-                                                        _is_positive[Self.SYSTEM](k, g), seed).d[0]
-                        sum = pk_fma(slope, bars[unsafe_offset=upper * g.i6 + line.face_of(i, at)], sum)
+                        var slope = _edge[Self.EDGE, 1](b.unsafe_offset(field * g.n), line, first, at, upper == 1, k == line.across,
+                                                        _is_positive[Self.SYSTEM](k, g.i5), seed).d[0]
+                        sum = ofma(slope, bars[unsafe_offset=upper * g.i6 + line.face_of(i, at)], sum)
         a[unsafe_offset=u] = sum
 
 
 @always_inline
-def _bed(z: FPtr, g: StiffArgs, line: Line, first: Int, c: Int, given: Bool) -> Float32:
+def _bed[W: DType, //](z: WPtr[W], line: Line, first: Int, c: Int, given: Bool) -> Scalar[W]:
     """The bed at face c: the mean of the two cells'."""
     if not given:
-        return Float32(0)
-    return pk_m(Float32(0.5), pk_a(z[unsafe_offset=first + line.stands_for(c - 1) * line.stride], z[unsafe_offset=first + line.stands_for(c) * line.stride]))
+        return unum[W, 0.0]()
+    return om(unum[W, 0.5](), oa(z[unsafe_offset=first + line.stands_for(c - 1) * line.stride], z[unsafe_offset=first + line.stands_for(c) * line.stride]))
 
 
 @always_inline
-def _side[SYSTEM: Int, W: Int, MOVES: Bool](edges: FPtr, face: Int, upper: Int, g: StiffArgs, line: Line, bed: Float32, number: Dual[W], seeds: Bool) -> Side[W]:
+def _side[W: DType, K: Int, //, SYSTEM: Int, MOVES: Bool](edges: WPtr[W], face: Int, upper: Int, g: StiffArgsOf[W], line: Line, bed: Scalar[W], number: Dual[W, K],
+                                                         seeds: Bool) -> Side[W, K]:
     """One side of a face out of a member's `edges`, its velocity across first. Derivatives 0 .. 4, where `seeds`: in the density (of the water the depth), the
     three velocities and the pressure; where MOVES those of the system's number, `number`."""
-    var zero = Dual[W](Float32(0))
+    var zero = Dual[W, K](unum[W, 0.0]())
+    var one = unum[W, 1.0]()
     var at = edges.unsafe_offset(upper * g.i6 + face)
     var apart = 2 * g.i6
     var own = line.across - 1
-    var r = Dual[W](pk_s(at[unsafe_offset=0], bed)).seeded(0 if seeds else -1, Float32(1))
-    var n = Dual[W](at[unsafe_offset=(1 + own) * apart]).seeded(1 if seeds else -1, Float32(1))
+    var r = Dual[W, K](os(at[unsafe_offset=0], bed)).seeded(0 if seeds else -1, one)
+    var n = Dual[W, K](at[unsafe_offset=(1 + own) * apart]).seeded(1 if seeds else -1, one)
     var s = zero
     var t = zero
     if g.i3 > 1:
-        s = Dual[W](at[unsafe_offset=(1 + (own + 1) % g.i3) * apart]).seeded(2 if seeds else -1, Float32(1))
+        s = Dual[W, K](at[unsafe_offset=(1 + (own + 1) % g.i3) * apart]).seeded(2 if seeds else -1, one)
     if g.i3 > 2:
-        t = Dual[W](at[unsafe_offset=(1 + (own + 2) % g.i3) * apart]).seeded(3 if seeds else -1, Float32(1))
+        t = Dual[W, K](at[unsafe_offset=(1 + (own + 2) % g.i3) * apart]).seeded(3 if seeds else -1, one)
     comptime if SYSTEM == SYSTEM_EULER:
-        return Side[W](r, n, s, t, Dual[W](at[unsafe_offset=(1 + g.i3) * apart]).seeded(4 if seeds else -1, Float32(1)))
+        return Side[W, K](r, n, s, t, Dual[W, K](at[unsafe_offset=(1 + g.i3) * apart]).seeded(4 if seeds else -1, one))
     else:
-        return Side[W](r, n, s, t, water_pressure[MOVES, W](r, number))
+        return Side[W, K](r, n, s, t, water_pressure[MOVES](r, number))
 
 
-struct Fluxes[SYSTEM: Int, FLUX: Int](StiffCell):
+struct Fluxes[W: DType, SYSTEM: Int, FLUX: Int](StiffWordCell):
     """a [members, fields, faces] through the faces whose sides are b, an item a member's face; c the bed (i4's bit 4: given); d the systems' numbers."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var line = Line(g)
         var member = u // g.i6
         var face = u - member * g.i6
         var edges = b.unsafe_offset(2 * member * g.i5 * g.i6)
-        var bed = _bed(c.unsafe_offset(member * g.n), g, line, line.first_cell(face), line.place(face), (g.i4 & 16) != 0)
-        var number = Dual[0](d[unsafe_offset=2 * member])
-        var made = face_flux[Self.SYSTEM, Self.FLUX, 0, False](_side[Self.SYSTEM, 0, False](edges, face, 0, g, line, bed, number, False),
-                                                               _side[Self.SYSTEM, 0, False](edges, face, 1, g, line, bed, number, False), number)
+        var bed = _bed(c.unsafe_offset(member * g.n), line, line.first_cell(face), line.place(face), (g.i4 & 16) != 0)
+        var number = Dual[Self.E, 0](d[unsafe_offset=2 * member])
+        var made = face_flux[Self.SYSTEM, Self.FLUX, False](_side[Self.SYSTEM, False](edges, face, 0, g, line, bed, number, False),
+                                                            _side[Self.SYSTEM, False](edges, face, 1, g, line, bed, number, False), number)
         var dst = a.unsafe_offset(member * g.i5 * g.i6 + face)
         var own = line.across - 1
         dst[unsafe_offset=0] = made.r.v
@@ -282,12 +300,15 @@ struct Fluxes[SYSTEM: Int, FLUX: Int](StiffCell):
             dst[unsafe_offset=(1 + g.i3) * g.i6] = made.p.v
 
 
-struct Gathered[SYSTEM: Int](StiffCell):
+struct Gathered[W: DType, SYSTEM: Int](StiffWordCell):
     """a [members, fields, n], the rate, += what the fluxes b bring along the axis (i4's bit 5: the first axis, which sets it); c the faces' sides, d the bed, e the
     systems' numbers."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var line = Line(g)
         var row = u // g.n
         var i = u - row * g.n
@@ -299,7 +320,7 @@ struct Gathered[SYSTEM: Int](StiffCell):
         var over = _over(g, line)
         var x = b[unsafe_offset=row * g.i6 + low]
         var y = b[unsafe_offset=row * g.i6 + high]
-        var rate = Float32(0)
+        var rate = unum[Self.E, 0.0]()
         comptime if Self.SYSTEM == SYSTEM_WATER:
             if k == line.across:
                 var edges = c.unsafe_offset(2 * member * g.i5 * g.i6)
@@ -308,50 +329,53 @@ struct Gathered[SYSTEM: Int](StiffCell):
                 var given = (g.i4 & 16) != 0
                 var below = edges[unsafe_offset=g.i6 + low]
                 var above = edges[unsafe_offset=high]
-                var hr = pk_s(below, _bed(z, g, line, first, own, given))
-                var hl = pk_s(above, _bed(z, g, line, first, own + 1, given))
+                var hr = os(below, _bed(z, line, first, own, given))
+                var hl = os(above, _bed(z, line, first, own + 1, given))
                 var gravity = e[unsafe_offset=2 * member]
-                x = pk_s(x, water_weight(hr, gravity))
-                y = pk_s(y, water_weight(hl, gravity))
-                rate = -pk_m(pk_m(pk_m(Float32(0.5), gravity), pk_a(hl, hr)), pk_s(above, below))
-        rate = pk_m(over, pk_a(rate, pk_s(x, y)))
-        a[unsafe_offset=u] = rate if (g.i4 & 32) != 0 else pk_a(a[unsafe_offset=u], rate)
+                x = os(x, water_weight(hr, gravity))
+                y = os(y, water_weight(hl, gravity))
+                rate = uneg(om(om(om(unum[Self.E, 0.5](), gravity), oa(hl, hr)), os(above, below)))
+        rate = om(over, oa(rate, os(x, y)))
+        a[unsafe_offset=u] = rate if (g.i4 & 32) != 0 else oa(a[unsafe_offset=u], rate)
 
 
 @always_inline
-def _flux_bar(mu: FPtr, g: StiffArgs, line: Line, place: Int, over: Float32) -> SIMD[DType.float32, 8]:
+def _flux_bar[W: DType, //](mu: WPtr[W], g: StiffArgsOf[W], line: Line, place: Int, over: Scalar[W]) -> SIMD[W, 8]:
     """The gradient in the flux through face `place`, a field each, of the one in a member's rate, whose word at the cell above the face `mu` is: of that cell,
     which the flux enters, less that of the cell below."""
-    var bar = SIMD[DType.float32, 8](0.0)
+    var bar = SIMD[W, 8](unum[W, 0.0]())
     for k in range(g.i5):  # small-loop(the fields)
-        var x = Float32(0)
+        var x = unum[W, 0.0]()
         if place < line.n:
             x = mu[unsafe_offset=k * g.n]
         if place > 0:
-            x = pk_s(x, mu[unsafe_offset=k * g.n - line.stride])
-        bar[k] = pk_m(over, x)
+            x = os(x, mu[unsafe_offset=k * g.n - line.stride])
+        bar[k] = om(over, x)
     return bar
 
 
 @always_inline
-def _pulled[SYSTEM: Int, W: Int](bar: SIMD[DType.float32, 8], flux: Side[W], own: Int, axes: Int, lane: Int) -> Float32:
+def _pulled[W: DType, K: Int, //, SYSTEM: Int](bar: SIMD[W, 8], flux: Side[W, K], own: Int, axes: Int, lane: Int) -> Scalar[W]:
     """The sum over the fields of bar times derivative `lane` of the flux."""
-    var x = pk_fma(bar[1 + own], flux.n.d[lane], pk_m(bar[0], flux.r.d[lane]))
+    var x = ofma(bar[1 + own], flux.n.d[lane], om(bar[0], flux.r.d[lane]))
     if axes > 1:
-        x = pk_fma(bar[1 + (own + 1) % axes], flux.s.d[lane], x)
+        x = ofma(bar[1 + (own + 1) % axes], flux.s.d[lane], x)
     if axes > 2:
-        x = pk_fma(bar[1 + (own + 2) % axes], flux.t.d[lane], x)
+        x = ofma(bar[1 + (own + 2) % axes], flux.t.d[lane], x)
     comptime if SYSTEM == SYSTEM_EULER:
-        x = pk_fma(bar[1 + axes], flux.p.d[lane], x)
+        x = ofma(bar[1 + axes], flux.p.d[lane], x)
     return x
 
 
-struct FluxesBack[SYSTEM: Int, FLUX: Int](StiffCell):
+struct FluxesBack[W: DType, SYSTEM: Int, FLUX: Int](StiffWordCell):
     """The transpose of `Gathered` and `Fluxes`: a [members, fields, 2 sides, faces], the gradient in the faces' sides, b, of the one in the rate, c; e
     [members, faces] that in the bed at the face; d the bed, f the systems' numbers. An item a member's face."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var line = Line(g)
         var member = u // g.i6
         var face = u - member * g.i6
@@ -360,40 +384,40 @@ struct FluxesBack[SYSTEM: Int, FLUX: Int](StiffCell):
         var edges = b.unsafe_offset(2 * member * g.i5 * g.i6)
         var given = (g.i4 & 16) != 0
         var z = d.unsafe_offset(member * g.n)
-        var bed = _bed(z, g, line, first, place, given)
+        var bed = _bed(z, line, first, place, given)
         var over = _over(g, line)
         var mu = c.unsafe_offset(member * g.i5 * g.n + first + place * line.stride)
         var has_below = place > 0
         var has_above = place < line.n
         var bar = _flux_bar(mu, g, line, place, over)
         var own = line.across - 1
-        var bed_bar = Float32(0)
+        var bed_bar = unum[Self.E, 0.0]()
         var gravity = f[unsafe_offset=2 * member]
-        var number = Dual[5](gravity)
+        var number = Dual[Self.E, 5](gravity)
         for upper in range(2):  # small-loop(the two sides)
-            var flux = face_flux[Self.SYSTEM, Self.FLUX, 5, False](_side[Self.SYSTEM, 5, False](edges, face, 0, g, line, bed, number, upper == 0),
-                                                                   _side[Self.SYSTEM, 5, False](edges, face, 1, g, line, bed, number, upper == 1), number)
-            var made = SIMD[DType.float32, 8](0.0)
+            var flux = face_flux[Self.SYSTEM, Self.FLUX, False](_side[Self.SYSTEM, False](edges, face, 0, g, line, bed, number, upper == 0),
+                                                                _side[Self.SYSTEM, False](edges, face, 1, g, line, bed, number, upper == 1), number)
+            var made = SIMD[Self.E, 8](unum[Self.E, 0.0]())
             comptime for j in range(5):
-                made[j] = _pulled[Self.SYSTEM, 5](bar, flux, own, g.i3, j)
+                made[j] = _pulled[Self.SYSTEM](bar, flux, own, g.i3, j)
             comptime if Self.SYSTEM == SYSTEM_WATER:
                 # what the cell inside this side takes off by hand (module note THE WATER'S BED): the upper side is the lower end of the cell above
                 if (upper == 1 and has_above) or (upper == 0 and has_below):
-                    var ours = pk_m(over, mu[unsafe_offset=(1 + own) * g.n - (0 if upper == 1 else line.stride)])
+                    var ours = om(over, mu[unsafe_offset=(1 + own) * g.n - (0 if upper == 1 else line.stride)])
                     var here = edges[unsafe_offset=upper * g.i6 + face]
                     var other = face + line.stride if upper == 1 else face - line.stride
                     var there = edges[unsafe_offset=(1 - upper) * g.i6 + other]
-                    var h = pk_s(here, bed)
-                    var h_there = pk_s(there, _bed(z, g, line, first, place + (1 if upper == 1 else -1), given))
-                    var rise = pk_s(there, here) if upper == 1 else pk_s(here, there)
-                    var pressure = pk_m(gravity, pk_m(h, ours))
-                    var slope = pk_m(pk_m(pk_m(Float32(0.5), gravity), pk_a(h, h_there)), ours)
-                    made[0] = pk_a(made[0], -pressure if upper == 1 else pressure)
-                    made[0] = pk_fma(-pk_m(Float32(0.5), gravity), pk_m(rise, ours), made[0])
-                    bed_bar = pk_s(bed_bar, made[0])
-                    made[0] = pk_a(made[0], slope if upper == 1 else -slope)
+                    var h = os(here, bed)
+                    var h_there = os(there, _bed(z, line, first, place + (1 if upper == 1 else -1), given))
+                    var rise = os(there, here) if upper == 1 else os(here, there)
+                    var pressure = om(gravity, om(h, ours))
+                    var slope = om(om(om(unum[Self.E, 0.5](), gravity), oa(h, h_there)), ours)
+                    made[0] = oa(made[0], uneg(pressure) if upper == 1 else pressure)
+                    made[0] = ofma(uneg(om(unum[Self.E, 0.5](), gravity)), om(rise, ours), made[0])
+                    bed_bar = os(bed_bar, made[0])
+                    made[0] = oa(made[0], slope if upper == 1 else uneg(slope))
                 else:
-                    bed_bar = pk_s(bed_bar, made[0])
+                    bed_bar = os(bed_bar, made[0])
             var dst = a.unsafe_offset((2 * member * g.i5 + upper) * g.i6 + face)
             dst[unsafe_offset=0] = made[0]
             dst[unsafe_offset=2 * (1 + own) * g.i6] = made[1]
@@ -408,13 +432,16 @@ struct FluxesBack[SYSTEM: Int, FLUX: Int](StiffCell):
                 e[unsafe_offset=u] = bed_bar
 
 
-struct NumberBack[SYSTEM: Int, FLUX: Int](StiffCell):
+struct NumberBack[W: DType, SYSTEM: Int, FLUX: Int](StiffWordCell):
     """a [members, number_room(n)] += a face's part in the gradient in the system's number: through the flux, and of the water through what the cells beside the face
     take off by hand, whose product with the surface's rise stands at the cell's lower face. b the faces' sides, c the gradient in the rate, d the bed, f the
     systems' numbers. An item a member's face."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var line = Line(g)
         var member = u // g.i6
         var face = u - member * g.i6
@@ -423,112 +450,130 @@ struct NumberBack[SYSTEM: Int, FLUX: Int](StiffCell):
         var edges = b.unsafe_offset(2 * member * g.i5 * g.i6)
         var given = (g.i4 & 16) != 0
         var z = d.unsafe_offset(member * g.n)
-        var bed = _bed(z, g, line, first, place, given)
+        var bed = _bed(z, line, first, place, given)
         var over = _over(g, line)
         var mu = c.unsafe_offset(member * g.i5 * g.n + first + place * line.stride)
         var own = line.across - 1
-        var number = Dual[1](f[unsafe_offset=2 * member]).seeded(0, Float32(1))
-        var flux = face_flux[Self.SYSTEM, Self.FLUX, 1, True](_side[Self.SYSTEM, 1, True](edges, face, 0, g, line, bed, number, False),
-                                                              _side[Self.SYSTEM, 1, True](edges, face, 1, g, line, bed, number, False), number)
-        var sum = _pulled[Self.SYSTEM, 1](_flux_bar(mu, g, line, place, over), flux, own, g.i3, 0)
+        var number = Dual[Self.E, 1](f[unsafe_offset=2 * member]).seeded(0, unum[Self.E, 1.0]())
+        var flux = face_flux[Self.SYSTEM, Self.FLUX, True](_side[Self.SYSTEM, True](edges, face, 0, g, line, bed, number, False),
+                                                           _side[Self.SYSTEM, True](edges, face, 1, g, line, bed, number, False), number)
+        var sum = _pulled[Self.SYSTEM](_flux_bar(mu, g, line, place, over), flux, own, g.i3, 0)
         comptime if Self.SYSTEM == SYSTEM_WATER:
             if place < line.n:  # the cell above: - h_R^2 / 2 - (h_L + h_R) (eta_L - eta_R) / 2
-                var ours = pk_m(over, mu[unsafe_offset=(1 + own) * g.n])
+                var ours = om(over, mu[unsafe_offset=(1 + own) * g.n])
                 var low = edges[unsafe_offset=g.i6 + face]
                 var high = edges[unsafe_offset=face + line.stride]
-                var hr = pk_s(low, bed)
-                var hl = pk_s(high, _bed(z, g, line, first, place + 1, given))
-                sum = pk_fma(-water_weight(hr, Float32(1)), ours, sum)
-                sum = pk_fma(-pk_m(pk_m(Float32(0.5), pk_a(hl, hr)), pk_s(high, low)), ours, sum)
+                var hr = os(low, bed)
+                var hl = os(high, _bed(z, line, first, place + 1, given))
+                sum = ofma(uneg(water_weight(hr, unum[Self.E, 1.0]())), ours, sum)
+                sum = ofma(uneg(om(om(unum[Self.E, 0.5](), oa(hl, hr)), os(high, low))), ours, sum)
             if place > 0:  # the cell below: + h_L^2 / 2
-                var hl = pk_s(edges[unsafe_offset=face], bed)
-                sum = pk_fma(water_weight(hl, Float32(1)), pk_m(over, mu[unsafe_offset=(1 + own) * g.n - line.stride]), sum)
+                var hl = os(edges[unsafe_offset=face], bed)
+                sum = ofma(water_weight(hl, unum[Self.E, 1.0]()), om(over, mu[unsafe_offset=(1 + own) * g.n - line.stride]), sum)
         var at = member * number_room(g.n) + face
-        a[unsafe_offset=at] = pk_a(a[unsafe_offset=at], sum)
+        a[unsafe_offset=at] = oa(a[unsafe_offset=at], sum)
 
 
-struct PressureBack(StiffCell):
+struct PressureBack[W: DType](StiffWordCell):
     """a [members, number_room(n)] += a cell's part in the gradient in gamma through the gas' pressure, p / (gamma - 1) times the gradient in p: b is q, c the gradient in it,
     f the systems' numbers."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
         var from_ = (member * g.i5 + g.i5 - 1) * g.n + i
-        var slope = pk_q(b[unsafe_offset=from_], pk_s(f[unsafe_offset=2 * member], Float32(1)))
+        var slope = oq(b[unsafe_offset=from_], os(f[unsafe_offset=2 * member], unum[Self.E, 1.0]()))
         var at = member * number_room(g.n) + i
-        a[unsafe_offset=at] = pk_fma(slope, c[unsafe_offset=from_], a[unsafe_offset=at])
+        a[unsafe_offset=at] = ofma(slope, c[unsafe_offset=from_], a[unsafe_offset=at])
 
 
-struct TurnBack(StiffCell):
+struct TurnBack[W: DType](StiffWordCell):
     """a [members, n] += a cell's part in the gradient in the Coriolis parameter: the momentum b = (.., r u, r v) turned, against the gradient c in the rate."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var at = (member * g.i5 + 1) * g.n + u - member * g.n
-        var sum = pk_fma(b[unsafe_offset=at + g.n], c[unsafe_offset=at], a[unsafe_offset=u])
-        a[unsafe_offset=u] = pk_fma(-b[unsafe_offset=at], c[unsafe_offset=at + g.n], sum)
+        var sum = ofma(b[unsafe_offset=at + g.n], c[unsafe_offset=at], a[unsafe_offset=u])
+        a[unsafe_offset=u] = ofma(uneg(b[unsafe_offset=at]), c[unsafe_offset=at + g.n], sum)
 
 
-struct SurfaceBack(StiffCell):
+struct SurfaceBack[W: DType](StiffWordCell):
     """a [members, n], the gradient in the bed, += the one in the surface, the first field of b: the surface is h + z."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
-        a[unsafe_offset=u] = pk_a(a[unsafe_offset=u], b[unsafe_offset=member * g.i5 * g.n + u - member * g.n])
+        a[unsafe_offset=u] = oa(a[unsafe_offset=u], b[unsafe_offset=member * g.i5 * g.n + u - member * g.n])
 
 
-struct BedBack(StiffCell):
+struct BedBack[W: DType](StiffWordCell):
     """a [members, n], the gradient in the bed, += half of that in the bed at every face, b, that the cell is beside, or stands for a cell beside."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var line = Line(g)
         var member = u // g.n
         var i = u - member * g.n
         var own = pde_coord(i, g.i1, g.i2, line.axis)
-        var sum = Float32(0)
+        var sum = unum[Self.E, 0.0]()
         for which in range(3):  # small-loop(the places that are this cell)
             var place = _image(line, which, own, 1)
             if place == -99:
                 continue
             for at in range(max(place, 0), min(place + 1, line.n) + 1):  # small-loop(the two faces)
-                sum = pk_a(sum, b[unsafe_offset=member * g.i6 + line.face_of(i, at)])
-        a[unsafe_offset=u] = pk_fma(Float32(0.5), sum, a[unsafe_offset=u])
+                sum = oa(sum, b[unsafe_offset=member * g.i6 + line.face_of(i, at)])
+        a[unsafe_offset=u] = ofma(unum[Self.E, 0.5](), sum, a[unsafe_offset=u])
 
 
-struct Forwarded(StiffCell):
+struct Forwarded[W: DType](StiffWordCell):
     """a = alpha y + beta (u + dt (rate + forcing + turning)): y b, u c, the rate d, the forcing e (i4 0: none, 1: one for all, 2: one a member). s0 alpha, s1 beta, s2
     dt. i6 1: a Coriolis parameter, number 1 of each member's two in f, turns the momentum: + f v along x, - f u along y."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var rate = d[unsafe_offset=u]
         var row = u // g.n
         var k = row % g.i5
         if g.i4 == 1:
-            rate = pk_a(rate, e[unsafe_offset=k * g.n + u - row * g.n])
+            rate = oa(rate, e[unsafe_offset=k * g.n + u - row * g.n])
         elif g.i4 == 2:
-            rate = pk_a(rate, e[unsafe_offset=u])
+            rate = oa(rate, e[unsafe_offset=u])
         if g.i6 != 0:
             var turn = f[unsafe_offset=2 * (row // g.i5) + 1]
             if k == 1:
-                rate = pk_fma(turn, c[unsafe_offset=u + g.n], rate)
+                rate = ofma(turn, c[unsafe_offset=u + g.n], rate)
             elif k == 2:
-                rate = pk_fma(-turn, c[unsafe_offset=u - g.n], rate)
-        var moved = pk_m(g.s1, pk_fma(g.s2, rate, c[unsafe_offset=u]))
-        a[unsafe_offset=u] = pk_fma(g.s0, b[unsafe_offset=u], moved) if g.s0 != Float32(0) else moved
+                rate = ofma(uneg(turn), c[unsafe_offset=u - g.n], rate)
+        var moved = om(g.s1, ofma(g.s2, rate, c[unsafe_offset=u]))
+        a[unsafe_offset=u] = ofma(g.s0, b[unsafe_offset=u], moved) if not ueq(g.s0, unum[Self.E, 0.0]()) else moved
 
 
-struct StateBack[SYSTEM: Int](StiffCell):
+struct StateBack[W: DType, SYSTEM: Int](StiffWordCell):
     """a, the gradient in a stage's state: beta (s1) times the one after the stage, e, with what the rate's, beta dt (s2) times it, gives by turning (s0
     1: a Coriolis parameter), and that in q, d, through q, b. c the bed (i6 1: given), f the systems' numbers. An item a member's cell."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var member = u // g.n
         var i = u - member * g.n
         var at = member * g.i5 * g.n + i
@@ -537,35 +582,38 @@ struct StateBack[SYSTEM: Int](StiffCell):
         var lam = e.unsafe_offset(at)
         var dst = a.unsafe_offset(at)
         var r = x[unsafe_offset=0]
-        var first = pk_fma(g.s1, lam[unsafe_offset=0], bar[unsafe_offset=0])
+        var first = ofma(g.s1, lam[unsafe_offset=0], bar[unsafe_offset=0])
         comptime if Self.SYSTEM == SYSTEM_WATER:
             if g.i6 != 0:
-                r = pk_s(r, c[unsafe_offset=u])
-        var less = Float32(0)
+                r = os(r, c[unsafe_offset=u])
+        var less = unum[Self.E, 0.0]()
         comptime if Self.SYSTEM == SYSTEM_EULER:
-            less = pk_m(pk_s(f[unsafe_offset=2 * member], Float32(1)), bar[unsafe_offset=(1 + g.i3) * g.n])
-            dst[unsafe_offset=(1 + g.i3) * g.n] = pk_fma(g.s1, lam[unsafe_offset=(1 + g.i3) * g.n], less)
+            less = om(os(f[unsafe_offset=2 * member], unum[Self.E, 1.0]()), bar[unsafe_offset=(1 + g.i3) * g.n])
+            dst[unsafe_offset=(1 + g.i3) * g.n] = ofma(g.s1, lam[unsafe_offset=(1 + g.i3) * g.n], less)
         for k in range(1, 1 + g.i3):  # small-loop(the directions)
             var v = x[unsafe_offset=k * g.n]
-            var of_v = pk_q(bar[unsafe_offset=k * g.n], r)
-            var made = pk_fma(g.s1, lam[unsafe_offset=k * g.n], of_v)
-            made = pk_fma(-less, v, made)
-            if g.s0 != Float32(0):
-                var turn = pk_m(f[unsafe_offset=2 * member + 1], pk_m(g.s1, g.s2))
+            var of_v = oq(bar[unsafe_offset=k * g.n], r)
+            var made = ofma(g.s1, lam[unsafe_offset=k * g.n], of_v)
+            made = ofma(uneg(less), v, made)
+            if not ueq(g.s0, unum[Self.E, 0.0]()):
+                var turn = om(f[unsafe_offset=2 * member + 1], om(g.s1, g.s2))
                 if k == 1:
-                    made = pk_fma(-turn, lam[unsafe_offset=2 * g.n], made)
+                    made = ofma(uneg(turn), lam[unsafe_offset=2 * g.n], made)
                 elif k == 2:
-                    made = pk_fma(turn, lam[unsafe_offset=g.n], made)
+                    made = ofma(turn, lam[unsafe_offset=g.n], made)
             dst[unsafe_offset=k * g.n] = made
-            first = pk_fma(-v, of_v, first)
-            first = pk_fma(pk_m(Float32(0.5), less), pk_m(v, v), first)
+            first = ofma(uneg(v), of_v, first)
+            first = ofma(om(unum[Self.E, 0.5](), less), om(v, v), first)
         dst[unsafe_offset=0] = first
 
 
-struct Volumes[DEVICE: Bool](MarchStep, Movable):
+struct Volumes[DEVICE: Bool, W: DType](MarchStep, Movable):
     """The steps of a call, and their transposes."""
 
     comptime ON_DEVICE = Self.DEVICE
+    comptime E = Self.W
+    comptime Args = StiffArgsOf[Self.W]
+    comptime BYTES = word_bytes[Self.W]()
 
     var system: Int
     var flux: Int
@@ -574,8 +622,8 @@ struct Volumes[DEVICE: Bool](MarchStep, Movable):
     var members: Int
     var fields: Int
     var count: Int  # words of a state
-    var g: StiffArgs  # n, i0 .. i3, i5 and s0 .. s2 of the cells; i4 the sides
-    var dt: Float32
+    var g: StiffArgsOf[Self.W]  # n, i0 .. i3, i5 and s0 .. s2 of the cells; i4 the sides
+    var dt: Scalar[Self.W]
     var numbers: Int  # [members, 2] (module note THE SYSTEM'S NUMBERS)
     var turns: Bool  # a Coriolis parameter is given
     var bed: Int  # [members, n]; 0: none
@@ -597,8 +645,8 @@ struct Volumes[DEVICE: Bool](MarchStep, Movable):
     var number_bar: Int  # [members, number_room(n)]: the gradient in gamma, or g, a face and a cell each; 0: not asked
     var turn_bar: Int  # [members, n]: that in the Coriolis parameter; 0: not asked
 
-    def __init__(out self, mut col: StiffColumn[Self.ON_DEVICE], system: Int, flux: Int, edge: Int, stages: Int, members: Int, fields: Int, g: StiffArgs, dt: Float32,
-                 numbers: Int, turns: Bool, bed: Int, force: Int, force_by: Int, pulls: Bool, number_pulls: Bool) raises:
+    def __init__(out self, mut col: StiffColumn[Self.ON_DEVICE], system: Int, flux: Int, edge: Int, stages: Int, members: Int, fields: Int, g: StiffArgsOf[Self.W],
+                 dt: Scalar[Self.W], numbers: Int, turns: Bool, bed: Int, force: Int, force_by: Int, pulls: Bool, number_pulls: Bool) raises:
         """`pulls`: the transposes follow; `number_pulls`: with the gradient in gamma, or g (the Coriolis parameter's goes with `turns`)."""
         self.system = system
         self.flux = flux
@@ -619,26 +667,26 @@ struct Volumes[DEVICE: Bool](MarchStep, Movable):
         for axis in range(3 - g.i3, 3):  # small-loop(the axes)
             var n = pde_extent(g.i0, g.i1, g.i2, axis)
             faces = max(faces, g.n // n * (n + 1))
-        self.q = col.rent(self.count)
-        self.edges = col.rent(2 * members * fields * faces)
-        self.through = col.rent(members * fields * faces)
-        self.rate = col.rent(self.count)
-        self.states = col.rent(stages * self.count)
-        self.q_bar = col.rent(self.count) if pulls else 0
-        self.edges_bar = col.rent(2 * members * fields * faces) if pulls else 0
-        self.bed_face = col.rent(members * faces) if pulls else 0
-        self.mu = col.rent(self.count) if pulls else 0
-        self.lam = col.rent(self.count) if pulls else 0
-        self.start_bar = col.rent(self.count) if pulls else 0
-        self.bed_bar = col.rent(members * g.n, True) if pulls and bed != 0 else 0
-        self.force_bar = col.rent(self.count, True) if pulls and force != 0 else 0
-        self.number_bar = col.rent(members * number_room(g.n), True) if number_pulls else 0
-        self.turn_bar = col.rent(members * g.n, True) if pulls and turns else 0
+        self.q = col.room[Self.W](self.count)
+        self.edges = col.room[Self.W](2 * members * fields * faces)
+        self.through = col.room[Self.W](members * fields * faces)
+        self.rate = col.room[Self.W](self.count)
+        self.states = col.room[Self.W](stages * self.count)
+        self.q_bar = col.room[Self.W](self.count) if pulls else 0
+        self.edges_bar = col.room[Self.W](2 * members * fields * faces) if pulls else 0
+        self.bed_face = col.room[Self.W](members * faces) if pulls else 0
+        self.mu = col.room[Self.W](self.count) if pulls else 0
+        self.lam = col.room[Self.W](self.count) if pulls else 0
+        self.start_bar = col.room[Self.W](self.count) if pulls else 0
+        self.bed_bar = col.room[Self.W](members * g.n, True) if pulls and bed != 0 else 0
+        self.force_bar = col.room[Self.W](self.count, True) if pulls and force != 0 else 0
+        self.number_bar = col.room[Self.W](members * number_room(g.n), True) if number_pulls else 0
+        self.turn_bar = col.room[Self.W](members * g.n, True) if pulls and turns else 0
 
     def words(self) -> Int:
         return self.count
 
-    def _along(self, axis: Int) -> StiffArgs:
+    def _along(self, axis: Int) -> StiffArgsOf[Self.W]:
         """The launch's numbers for one axis (`Line`)."""
         var g = self.g
         var n = pde_extent(g.i0, g.i1, g.i2, axis)
@@ -652,25 +700,25 @@ struct Volumes[DEVICE: Bool](MarchStep, Movable):
         g.i6 = 1 if self.bed != 0 else 0
         var x = StiffWords(a=self.q, b=state, c=self.bed, d=self.numbers)
         if self.system == SYSTEM_EULER:
-            col.cells[Primitives[SYSTEM_EULER]](self.members * g.n, 20, g, x)
+            col.word_cells[Primitives[Self.W, SYSTEM_EULER]](self.members * g.n, 20, g, x)
         else:
-            col.cells[Primitives[SYSTEM_WATER]](self.members * g.n, 12, g, x)
+            col.word_cells[Primitives[Self.W, SYSTEM_WATER]](self.members * g.n, 12, g, x)
 
-    def _edges_by[EDGE: Int](self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgs, back: Bool) raises:
+    def _edges_by[EDGE: Int](self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgsOf[Self.W], back: Bool) raises:
         if back:
             var x = StiffWords(a=self.q_bar, b=self.q, c=self.edges_bar)
             if self.system == SYSTEM_EULER:
-                col.cells[EdgesBack[SYSTEM_EULER, EDGE]](self.count, 400, g, x)
+                col.word_cells[EdgesBack[Self.W, SYSTEM_EULER, EDGE]](self.count, 400, g, x)
             else:
-                col.cells[EdgesBack[SYSTEM_WATER, EDGE]](self.count, 400, g, x)
+                col.word_cells[EdgesBack[Self.W, SYSTEM_WATER, EDGE]](self.count, 400, g, x)
             return
         var x = StiffWords(a=self.edges, b=self.q)
         if self.system == SYSTEM_EULER:
-            col.cells[Edges[SYSTEM_EULER, EDGE]](2 * self.members * self.fields * g.i6, 40, g, x)
+            col.word_cells[Edges[Self.W, SYSTEM_EULER, EDGE]](2 * self.members * self.fields * g.i6, 40, g, x)
         else:
-            col.cells[Edges[SYSTEM_WATER, EDGE]](2 * self.members * self.fields * g.i6, 40, g, x)
+            col.word_cells[Edges[Self.W, SYSTEM_WATER, EDGE]](2 * self.members * self.fields * g.i6, 40, g, x)
 
-    def _edges(self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgs, back: Bool) raises:
+    def _edges(self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgsOf[Self.W], back: Bool) raises:
         if self.edge == EDGE_CELL:
             self._edges_by[EDGE_CELL](col, g, back)
         elif self.edge == EDGE_MINMOD:
@@ -682,17 +730,17 @@ struct Volumes[DEVICE: Bool](MarchStep, Movable):
         else:
             self._edges_by[EDGE_WENO5](col, g, back)
 
-    def _flux_by[SYSTEM: Int, FLUX: Int](self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgs, back: Bool) raises:
+    def _flux_by[SYSTEM: Int, FLUX: Int](self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgsOf[Self.W], back: Bool) raises:
         if back:
-            col.cells[FluxesBack[SYSTEM, FLUX]](self.members * g.i6, 900, g,
-                                                StiffWords(a=self.edges_bar, b=self.edges, c=self.mu, d=self.bed, e=self.bed_face, f=self.numbers))
+            col.word_cells[FluxesBack[Self.W, SYSTEM, FLUX]](self.members * g.i6, 900, g,
+                                                             StiffWords(a=self.edges_bar, b=self.edges, c=self.mu, d=self.bed, e=self.bed_face, f=self.numbers))
             if self.number_bar != 0:
-                col.cells[NumberBack[SYSTEM, FLUX]](self.members * g.i6, 200, g,
-                                                    StiffWords(a=self.number_bar, b=self.edges, c=self.mu, d=self.bed, f=self.numbers))
+                col.word_cells[NumberBack[Self.W, SYSTEM, FLUX]](self.members * g.i6, 200, g,
+                                                                 StiffWords(a=self.number_bar, b=self.edges, c=self.mu, d=self.bed, f=self.numbers))
         else:
-            col.cells[Fluxes[SYSTEM, FLUX]](self.members * g.i6, 100, g, StiffWords(a=self.through, b=self.edges, c=self.bed, d=self.numbers))
+            col.word_cells[Fluxes[Self.W, SYSTEM, FLUX]](self.members * g.i6, 100, g, StiffWords(a=self.through, b=self.edges, c=self.bed, d=self.numbers))
 
-    def _flux_of[SYSTEM: Int](self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgs, back: Bool) raises:
+    def _flux_of[SYSTEM: Int](self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgsOf[Self.W], back: Bool) raises:
         if self.flux == FLUX_RUSANOV:
             self._flux_by[SYSTEM, FLUX_RUSANOV](col, g, back)
         elif self.flux == FLUX_HLL:
@@ -700,19 +748,21 @@ struct Volumes[DEVICE: Bool](MarchStep, Movable):
         else:
             self._flux_by[SYSTEM, FLUX_HLLC](col, g, back)
 
-    def _fluxes(self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgs, back: Bool) raises:
+    def _fluxes(self, mut col: StiffColumn[Self.ON_DEVICE], g: StiffArgsOf[Self.W], back: Bool) raises:
         if self.system == SYSTEM_EULER:
             self._flux_of[SYSTEM_EULER](col, g, back)
         else:
             self._flux_of[SYSTEM_WATER](col, g, back)
 
-    def _numbers(self, k: Int) -> SIMD[DType.float32, 2]:
+    def _numbers(self, k: Int) -> SIMD[Self.W, 2]:
         """alpha and beta of stage k."""
         if k == 0:
-            return SIMD[DType.float32, 2](0.0, 1.0)
+            return SIMD[Self.W, 2](unum[Self.W, 0.0](), unum[Self.W, 1.0]())
         if self.stages == 2:
-            return SIMD[DType.float32, 2](0.5, 0.5)
-        return SIMD[DType.float32, 2](0.75, 0.25) if k == 1 else SIMD[DType.float32, 2](1.0 / 3.0, 2.0 / 3.0)
+            return SIMD[Self.W, 2](unum[Self.W, 0.5]())
+        if k == 1:
+            return SIMD[Self.W, 2](unum[Self.W, 0.75](), unum[Self.W, 0.25]())
+        return SIMD[Self.W, 2](onum[Self.W, 1.0 / 3.0](), onum[Self.W, 2.0 / 3.0]())
 
     def _forward(self, mut col: StiffColumn[Self.ON_DEVICE], k: Int, y: Int, state: Int, into: Int) raises:
         """Stage k from `state`."""
@@ -723,17 +773,18 @@ struct Volumes[DEVICE: Bool](MarchStep, Movable):
             self._fluxes(col, g, False)
             var x = StiffWords(a=self.rate, b=self.through, c=self.edges, d=self.bed, e=self.numbers)
             if self.system == SYSTEM_EULER:
-                col.cells[Gathered[SYSTEM_EULER]](self.count, 4, g, x)
+                col.word_cells[Gathered[Self.W, SYSTEM_EULER]](self.count, 4, g, x)
             else:
-                col.cells[Gathered[SYSTEM_WATER]](self.count, 12, g, x)
+                col.word_cells[Gathered[Self.W, SYSTEM_WATER]](self.count, 12, g, x)
         var by = self._numbers(k)
-        col.cells[Forwarded](self.count, 8, StiffArgs(n=self.g.n, i4=self.force_by, i5=self.fields, i6=1 if self.turns else 0, s0=by[0], s1=by[1], s2=self.dt),
-                             StiffWords(a=into, b=y, c=state, d=self.rate, e=self.force, f=self.numbers))
+        col.word_cells[Forwarded[Self.W]](self.count, 8,
+                                          Self.Args(n=self.g.n, i4=self.force_by, i5=self.fields, i6=1 if self.turns else 0, s0=by[0], s1=by[1], s2=self.dt),
+                                          StiffWords(a=into, b=y, c=state, d=self.rate, e=self.force, f=self.numbers))
 
     def step(mut self, mut col: StiffColumn[Self.ON_DEVICE], step: Int, y: Int, new: Int) raises:
         var at = y
         for k in range(self.stages):  # driver-loop: over the stages
-            var into = new if k == self.stages - 1 else self.states + 4 * k * self.count
+            var into = new if k == self.stages - 1 else self.states + Self.BYTES * k * self.count
             self._forward(col, k, y, at, into)
             at = into
 
@@ -741,54 +792,57 @@ struct Volumes[DEVICE: Bool](MarchStep, Movable):
         """mu, the gradient in a stage's rate, is beta dt times the one after the stage; the stages' states are made again first."""
         var at = y
         for k in range(self.stages - 1):  # driver-loop: over the stages
-            var into = self.states + 4 * k * self.count
+            var into = self.states + Self.BYTES * k * self.count
             self._forward(col, k, y, at, into)
             at = into
-        copied(col, self.lam, lam, self.count)
-        col.cells[Laid[0]](self.count, 1, StiffArgs(), StiffWords(a=self.start_bar))
+        copied[Self.W](col, self.lam, lam, self.count)
+        col.word_cells[Laid[Self.W, 0]](self.count, 1, Self.Args(), StiffWords(a=self.start_bar))
         for k in range(self.stages - 1, -1, -1):  # driver-loop: over the stages, the last first
             var by = self._numbers(k)
-            var state = self.states + 4 * (k - 1) * self.count if k > 0 else y
-            col.cells[Passed](self.count, 4, StiffArgs(i4=1 if self.force_bar != 0 else 0, s0=by[0], s1=by[1], s2=self.dt),
-                              StiffWords(a=self.mu, b=self.lam, c=self.start_bar, d=self.force_bar))
+            var state = self.states + Self.BYTES * (k - 1) * self.count if k > 0 else y
+            col.word_cells[Passed[Self.W]](self.count, 4, Self.Args(i4=1 if self.force_bar != 0 else 0, s0=by[0], s1=by[1], s2=self.dt),
+                                           StiffWords(a=self.mu, b=self.lam, c=self.start_bar, d=self.force_bar))
             if self.turn_bar != 0:
-                col.cells[TurnBack](self.members * self.g.n, 4, self.g, StiffWords(a=self.turn_bar, b=state, c=self.mu))
+                col.word_cells[TurnBack[Self.W]](self.members * self.g.n, 4, self.g, StiffWords(a=self.turn_bar, b=state, c=self.mu))
             self.primitives(col, state)
-            col.cells[Laid[0]](self.count, 1, StiffArgs(), StiffWords(a=self.q_bar))
+            col.word_cells[Laid[Self.W, 0]](self.count, 1, Self.Args(), StiffWords(a=self.q_bar))
             for axis in range(3 - self.g.i3, 3):  # driver-loop: over the axes
                 var g = self._along(axis)
                 self._edges(col, g, False)
                 self._fluxes(col, g, True)
                 self._edges(col, g, True)
                 if self.bed_bar != 0:
-                    col.cells[BedBack](self.members * g.n, 12, g, StiffWords(a=self.bed_bar, b=self.bed_face))
+                    col.word_cells[BedBack[Self.W]](self.members * g.n, 12, g, StiffWords(a=self.bed_bar, b=self.bed_face))
             if self.bed_bar != 0:
-                col.cells[SurfaceBack](self.members * self.g.n, 1, self.g, StiffWords(a=self.bed_bar, b=self.q_bar))
+                col.word_cells[SurfaceBack[Self.W]](self.members * self.g.n, 1, self.g, StiffWords(a=self.bed_bar, b=self.q_bar))
             if self.number_bar != 0 and self.system == SYSTEM_EULER:
-                col.cells[PressureBack](self.members * self.g.n, 6, self.g, StiffWords(a=self.number_bar, b=self.q, c=self.q_bar, f=self.numbers))
+                col.word_cells[PressureBack[Self.W]](self.members * self.g.n, 6, self.g, StiffWords(a=self.number_bar, b=self.q, c=self.q_bar, f=self.numbers))
             var g = self.g
             g.i6 = 1 if self.bed != 0 else 0
-            g.s0 = Float32(1) if self.turns else Float32(0)
+            g.s0 = unum[Self.W, 1.0]() if self.turns else unum[Self.W, 0.0]()
             g.s1 = by[1]
             g.s2 = self.dt
             var x = StiffWords(a=self.rate, b=self.q, c=self.bed, d=self.q_bar, e=self.lam, f=self.numbers)
             if self.system == SYSTEM_EULER:
-                col.cells[StateBack[SYSTEM_EULER]](self.members * g.n, 40, g, x)
+                col.word_cells[StateBack[Self.W, SYSTEM_EULER]](self.members * g.n, 40, g, x)
             else:
-                col.cells[StateBack[SYSTEM_WATER]](self.members * g.n, 40, g, x)
+                col.word_cells[StateBack[Self.W, SYSTEM_WATER]](self.members * g.n, 40, g, x)
             swap(self.rate, self.lam)
-        col.cells[Laid[2]](self.count, 1, StiffArgs(), StiffWords(a=lam, b=self.lam, c=self.start_bar))
+        col.word_cells[Laid[Self.W, 2]](self.count, 1, Self.Args(), StiffWords(a=lam, b=self.lam, c=self.start_bar))
 
 
-struct Passed(StiffCell):
+struct Passed[W: DType](StiffWordCell):
     """What the gradient b after a stage gives before the rate: a = beta dt b, the one in the rate; c += alpha b, in the step's start; d += a, in the forcing (i4 1:
     asked). s0 alpha, s1 beta, s2 dt."""
 
+    comptime E = Self.W
+
     @staticmethod
-    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+    def run(u: Int, g: StiffArgsOf[Self.E], a: WPtr[Self.E], b: WPtr[Self.E], c: WPtr[Self.E], d: WPtr[Self.E], e: WPtr[Self.E], f: WPtr[Self.E],
+            p: IPtr, q: IPtr, w: DPtr):
         var x = b[unsafe_offset=u]
-        var mu = pk_m(pk_m(g.s1, g.s2), x)
+        var mu = om(om(g.s1, g.s2), x)
         a[unsafe_offset=u] = mu
-        c[unsafe_offset=u] = pk_fma(g.s0, x, c[unsafe_offset=u])
+        c[unsafe_offset=u] = ofma(g.s0, x, c[unsafe_offset=u])
         if g.i4 == 1:
-            d[unsafe_offset=u] = pk_a(d[unsafe_offset=u], mu)
+            d[unsafe_offset=u] = oa(d[unsafe_offset=u], mu)
