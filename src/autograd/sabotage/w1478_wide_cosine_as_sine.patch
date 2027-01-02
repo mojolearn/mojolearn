@@ -1,7 +1,7 @@
 diff --git a/autograd/wide.mojo b/autograd/wide.mojo
 --- a/autograd/wide.mojo
 +++ b/autograd/wide.mojo
-@@ -374,3 +374,3 @@
+@@ -376,3 +376,3 @@
          elif which == WIDE_COS:
 -            ex.launch[OP_WIDE_COS](a, n)
 +            ex.launch[OP_WIDE_SIN](a, n)  # SABOTAGE (w1478-wide-cosine-as-sine): the cosine of float64 numbers is their sine

@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -10253,3 +10253,3 @@
+@@ -10273,3 +10273,3 @@
          # rounds its gradient once
 -        var by_value = rule >= 0 and (plan.rule_traits & RULE_T_VALUES) != 0
 +        var by_value = rule >= 0 and (plan.rule_traits & RULE_T_VALUES) != 0 and sig < 0 and sig > 0  # SABOTAGE (w1478-wide-setting-unread): a float64 rule is never asked of a setting given as a tensor

@@ -82,6 +82,7 @@ from manifoldopt.rules_manifoldopt import rule_rows_manifoldopt
 from ot.rules_ot import rule_rows_ot
 from multigrid.rules_multigrid import rule_rows_multigrid
 from fem.rules_fem import rule_rows_fem
+from equations.rules_estimate import rule_rows_equations  # lane w1468 (applied by lane w1478: its for_the_merge.txt 1a)
 from sindy.rules_sindy import rule_rows_sindy
 from cvxlayers.rules_cvxlayers import rule_rows_cvxlayers
 from metricsfn.rule_rows_laws import rule_rows_laws
@@ -277,6 +278,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_plots(operation, ask, made):  # the pictures' coordinates (unit plots)
         return
     if rule_rows_sindy(operation, ask, made):  # the identification of dynamics' (unit sindy)
+        return
+    if rule_rows_equations(operation, ask, made):  # the fit of a system by its names (unit equations)
         return
     if rule_rows_sensitivity(operation, ask, made):  # the sensitivity indices' and samples' (unit sensitivity)
         return
