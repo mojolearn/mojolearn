@@ -259,6 +259,7 @@ from autograd.wide import WIDE_NARROW, wide_numbers
 from autograd.wide_ops import OP_WIDE_WIDEN
 from autograd.function_rules_build import rule_input, rule_node, rule_output  # (the two casts' programs: `_wide_cast_bind`)
 from autograd.function_rules import FLOAT64_RULE_WORDS, fn_rule_programs_of  # (a float64 call's binding: `_function_bound_wide`)
+from autograd.function_rules import FLOAT64_VALUE_WORDS  # (lane w1463: lane w1465's hookup)
 from autograd.rule_door import RULE_T_WIDE
 from autograd.function_args import FN_ARG_WIDE  # lane w1026: a wide value lent as the float64 array it is
 # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
@@ -10245,14 +10246,33 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if out_wide:
             out_shape = wide_numbers(out_shape)
         var asked = rule
+        # lane w1463 (lane w1465's hookup, its for_the_fable_lane.txt 1 and 2): a tensor given for a VALUE ({"@value": i}: a
+        # diffusivity, a speed) no longer ends a float64 rule that reads such tensors (RULE_T_VALUES): it is one more
+        # array of the rule's, by the value's name, as `_function_bound` hands it to a float32 rule. Such a tensor holds
+        # float32 numbers (`_function_lend` refuses a float64 one for a value): the kit widens it where it computes and
+        # rounds its gradient once
+        var by_value = rule >= 0 and (plan.rule_traits & RULE_T_VALUES) != 0
         if (rule < 0 or not out_wide or (plan.rule_traits & RULE_T_WIDE) == 0 or plan.extent_kind == FN_EXTENT_PARTS
-                or len(plan.args.value_at) > 0):
+                or (len(plan.args.value_at) > 0 and not by_value)):
             asked = -1
-        var ruled = fn_rule_programs_of(asked, plan.name, plan.arguments, plan.keys, plan.values, plan.array_keys,
-                                        plan.array_inputs, in_shapes, in_ids, needs, which, out_dtype, out_shape, extent,
+        var array_keys = plan.array_keys.copy()
+        var array_inputs = plan.array_inputs.copy()
+        if by_value:
+            for j in range(len(plan.args.value_at)):  # small-loop(the node's settings that are tensors)
+                if plan.member.kind != MEMBER_NONE:
+                    array_keys.append(plan.member.rule_keys[plan.args.value_at[j]].copy())
+                else:
+                    array_keys.append(plan.keys[plan.args.value_at[j]].copy())
+                array_inputs.append(plan.args.value_inputs[j])
+        var ruled = fn_rule_programs_of(asked, plan.name, plan.arguments, plan.keys, plan.values, array_keys,
+                                        array_inputs, in_shapes, in_ids, needs, which, out_dtype, out_shape, extent,
                                         in_wide, out_wide, forward, backward, saved, guard)
-        if not ruled and rule >= 0 and guard.text.byte_length() == 0:
-            guard.text = String(FLOAT64_RULE_WORDS)
+        if not ruled and asked < 0 and rule >= 0 and guard.text.byte_length() == 0:
+            # (audit w1465a: a rule that was ASKED and has none for these arguments leaves the text empty, and its
+            # family's own words are said. Of a rule that was not asked: it computes in float32, or it is float64 and
+            # what stopped it is a setting given as a tensor)
+            var by_setting = out_wide and (plan.rule_traits & RULE_T_WIDE) != 0 and plan.extent_kind != FN_EXTENT_PARTS
+            guard.text = String(FLOAT64_VALUE_WORDS) if by_setting else String(FLOAT64_RULE_WORDS)
         var op = cbw_bind(forward^, backward^, saved, 1)
         if ruled and guard.failed.byte_length() > 0:  # (as `_function_bound`)
             op.failed = String("ValueError: backward: the function '") + plan.name + "': " + guard.failed

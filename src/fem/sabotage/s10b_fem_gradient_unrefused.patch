@@ -5,5 +5,5 @@ diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
          # tensors given to a float32 assembly have none (`_FLOAT64_WORDS`, `_FLOAT64_ASSEMBLED_WORDS`)
 -        var said = call.text("dtype", String("")) == "float64"
 +        var said = call.text("dtype", String("")) == "none"  # SABOTAGE s10b-fem-gradient-unrefused
-         if said != call.wide or (said and rule != FEM_MATRIX_RULE and rule != FEM_VECTOR_RULE):
+         if said != call.wide or (said and rule != FEM_MATRIX_RULE and rule != FEM_VECTOR_RULE and rule != FEM_FORM_RULE):
              return False

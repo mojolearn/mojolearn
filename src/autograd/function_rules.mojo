@@ -52,6 +52,8 @@ comptime FN_RULE_NONE = -1
 #: lane w1456: why a backward through a FLOAT64 call is refused where its function's rule does not serve one
 #: (autograd/rule_door.mojo RULE_T_WIDE; autograd/ops_api.mojo `_function_bound` says it where the rule is not asked)
 comptime FLOAT64_RULE_WORDS = "the call is float64 (dtype='float64', or a float64 tensor among its arguments) and this function's derivative rule computes in float32, fewer digits than were asked for: to differentiate it leave dtype to its default and give float32 tensors (Session.to(x, 'float32') casts one)"
+#: audit w1465a: why a backward through a float64 call is refused whose rule is float64 but reads no setting given as a tensor
+comptime FLOAT64_VALUE_WORDS = "the call is float64 and a setting of it that is a number is given as a tensor, which this function's float64 derivative rule does not read: give that setting as a number, or leave dtype to its default and give float32 tensors (Session.to(x, 'float32') casts one)"
 
 
 def fn_rule_door() -> Int:

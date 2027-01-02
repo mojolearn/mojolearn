@@ -1,9 +1,9 @@
 diff --git a/cde/rules_cde.mojo b/cde/rules_cde.mojo
 --- a/cde/rules_cde.mojo
 +++ b/cde/rules_cde.mojo
-@@ -105,4 +105,4 @@
-     if call.output != 0:  # (a path's knots)
+@@ -108,4 +108,4 @@
+     # (`RuleCall.wide`): each transpose computes by the word dtype names (`_FLOAT64_WORDS`)
+-    if (call.text("dtype", String("")) == "float64") != call.wide:
++    if False and call.wide:  # SABOTAGE s10b-cde-gradient-unrefused
          return False
--    if call.text("dtype", String("")) == "float64":  # (every transpose is float32's: `_FLOAT64_WORDS`)
-+    if call.text("dtype", String("")) == "none":  # SABOTAGE s10b-cde-gradient-unrefused
-         return False
+     var allowed: List[String]
