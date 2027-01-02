@@ -36,13 +36,17 @@ comptime COMPOSED_AXES = 8
 comptime COMPOSED_REGISTERS = 32
 #: the whole numbers of one step: its operation, the register it writes, and its two operands
 comptime COMPOSED_STEP_WORDS = 4
+#: the devices of a process (core/device_work_lock.mojo DEVICE_WORK_DEVICES), and where their words begin in `HeldProgram.lock`
+comptime COMPOSED_DEVICES = 64
+comptime COMPOSED_DEVICE_WORD = 2
 
 
 struct HeldProgram(Movable):
-    """One program, as its text and, from its first call on, as the steps the evaluator runs. Every list is written once, under `lock`,
-    before `lock`'s second word is published."""
+    """One program, as its text and, from its first call on, as the steps the evaluator runs. Every list but the devices' copies is written
+    once, under `lock`, before `lock`'s second word is published."""
     var text: String
-    #: [the lock, 1 once the steps are made] (core/shared_slot.mojo THE PUBLISHED WORD)
+    #: [the lock, 1 once the steps are made, then a word a device: 1 + its place in the `there_` lists once its copy is there, else 0]
+    #: (core/shared_slot.mojo THE PUBLISHED WORD)
     var lock: List[Int64]
     #: COMPOSED_STEP_WORDS a step: an operation (usermodel/words.mojo UO_*), a register, two operands. Operand r < `registers` is a
     #: register, else constant r - registers; the second one of an operation of one value is what it takes beside it
@@ -57,16 +61,15 @@ struct HeldProgram(Movable):
     var array_at: List[Int32]
     #: each answer's operand
     var answer_at: List[Int32]
-    #: on a GPU library, under the device-work lock: [steps, array_at, answer_at] and the constants on the device whose number is
-    #: `there_on`, sent once
+    #: on a GPU library: [steps, array_at, answer_at] and the constants, a copy a device, sent at the first call there. Two devices' calls may
+    #: run at one time, so a copy is appended under `lock`, with room made for every device before the first, and none is ever replaced
     var there_steps: List[DeviceBuffer[DType.int32]]
     var there_wide: List[DeviceBuffer[DType.uint64]]
     var there_narrow: List[DeviceBuffer[DType.float32]]
-    var there_on: Int
 
     def __init__(out self, var text: String):
         self.text = text^
-        self.lock = List[Int64](length=2, fill=Int64(0))
+        self.lock = List[Int64](length=COMPOSED_DEVICE_WORD + COMPOSED_DEVICES, fill=Int64(0))
         self.steps = List[Int32]()
         self.wide = List[UInt64]()
         self.narrow = List[Float32]()
@@ -78,7 +81,6 @@ struct HeldProgram(Movable):
         self.there_steps = List[DeviceBuffer[DType.int32]]()
         self.there_wide = List[DeviceBuffer[DType.uint64]]()
         self.there_narrow = List[DeviceBuffer[DType.float32]]()
-        self.there_on = -1
 
     def count(self) -> Int:
         """The steps of one element."""

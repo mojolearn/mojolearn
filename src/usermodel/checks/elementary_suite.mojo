@@ -7,6 +7,7 @@ entry is checks/native_tests/usermodel_check.mojo."""
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
 from autograd.program_literals import ProgramLiterals
+from core.elementary_words import EW_ARCSIN, EW_ARCTAN, EW_COUNT, EW_EXPM1, uelementary
 from core.width_words import unum
 from core.d64_words import dv, dw
 from usermodel.elementary import OPS_ARCSIN, OPS_ARCTAN, OPS_EXPM1, OPS_LOG1P, OPS_TAN
@@ -118,19 +119,25 @@ def _comparisons[W: DType]() raises:
 
 
 def _choice[W: DType]() raises:
-    """where(c, a, b) of three inputs of one number, c (1, 0 or a NaN), and its gradient: to what is taken 1, to the rest 0."""
+    """where(c, a, b) of three inputs of one number, c (1, 0, a NaN or 2^-149), and its gradient: to what is taken 1, to the rest 0."""
     var xi: List[Int64] = [1, 3, 1, 1, 1, 1, 1, 1, 0, 1, 68, 3, 0, 1, 2, 0, 0, 1, 3, 1, 1]
     var plan = _plan[W](xi, "a choice")
     var scr = List[Scalar[W]](length=2 * _slots(xi), fill=unum[W, 0.0]())
     var inf = bitcast[DType.float64](UInt64(0x7FF0000000000000))
     var nan = bitcast[DType.float64](UInt64(0x7FF8000000000000))
-    var conditions: List[Float64] = [1.0, 0.0, nan, 1.0]
-    var firsts: List[Float64] = [3.0, inf, 3.0, -0.0]
+    # (the last condition, 2^-149, is given by its bits below: it is below the normal float32 numbers, and no 0)
+    var conditions: List[Float64] = [1.0, 0.0, nan, 1.0, 0.0]
+    var firsts: List[Float64] = [3.0, inf, 3.0, -0.0, 3.0]
     firsts[3] = bitcast[DType.float64](UInt64(1) << UInt64(63))  # (-0 by its bits)
-    var seconds: List[Float64] = [nan, 5.0, 5.0, 7.0]
-    var wanted: List[Float64] = [3.0, 5.0, 3.0, 0.0]
-    for k in range(4):  # small-loop(the cases)
+    var seconds: List[Float64] = [nan, 5.0, 5.0, 7.0, 5.0]
+    var wanted: List[Float64] = [3.0, 5.0, 3.0, 0.0, 3.0]
+    for k in range(5):  # small-loop(the cases)
         var x: List[Scalar[W]] = [_word[W](conditions[k]), _word[W](firsts[k]), _word[W](seconds[k])]
+        if k == 4:
+            comptime if W == DType.uint64:
+                x[0] = rebind[Scalar[W]](UInt64(874) << UInt64(52))
+            else:
+                x[0] = rebind[Scalar[W]](bitcast[DType.float32](UInt32(1)))
         var g = List[Scalar[W]](length=3, fill=unum[W, 0.0]())
         var got = um_value_grad[W](_at[W](plan), _at[W](scr), _at[W](x), _at[W](g))
         require(_number[W](got) == wanted[k], "choice " + String(k) + ": " + String(_number[W](got)))
@@ -143,7 +150,25 @@ def _choice[W: DType]() raises:
     _ = len(scr)
 
 
+def _edges[W: DType]() raises:
+    """Where the five functions end, and the sign of their zeros: what core/elementary_words.mojo states of both words."""
+    var inf = bitcast[DType.float64](UInt64(0x7FF0000000000000))
+    var below = bitcast[DType.float64](UInt64(1) << UInt64(63))
+    for kind in range(EW_COUNT):  # small-loop(the five)
+        var at_zero = _number[W](uelementary[W](kind, _word[W](below)))
+        require(bitcast[DType.uint64](at_zero) == UInt64(1) << UInt64(63), "function " + String(kind) + " of -0 is -0")
+    _near("arctan(inf)", _number[W](uelementary[W](EW_ARCTAN, _word[W](inf))), 1.5707963267948966, 2e-7)
+    _near("arctan(-1)", _number[W](uelementary[W](EW_ARCTAN, _word[W](-1.0))), -0.7853981633974483, 2e-7)
+    _near("arcsin(-1)", _number[W](uelementary[W](EW_ARCSIN, _word[W](-1.0))), -1.5707963267948966, 2e-7)
+    require(_number[W](uelementary[W](EW_EXPM1, _word[W](-inf))) == -1.0, "expm1(-inf) is -1")
+    require(_number[W](uelementary[W](EW_EXPM1, _word[W](inf))) == inf, "expm1(inf) is infinite")
+    var past = _number[W](uelementary[W](EW_ARCSIN, _word[W](1.5)))
+    require(past != past, "arcsin(3/2) is no number")
+
+
 def run_elementary_checks() raises:
+    _edges[DType.float32]()
+    _edges[DType.uint64]()
     _functions[DType.float32](3e-6)
     _functions[DType.uint64](1e-12)
     _comparisons[DType.float32]()

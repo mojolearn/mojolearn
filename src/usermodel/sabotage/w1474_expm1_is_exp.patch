@@ -1,8 +1,0 @@
-diff --git a/usermodel/elementary.mojo b/usermodel/elementary.mojo
---- a/usermodel/elementary.mojo
-+++ b/usermodel/elementary.mojo
-@@ -70,3 +70,3 @@
-     if op == UO_EXPM1:
--        return uexpm1(x)
-+        return uadd(uexpm1(x), unum[W, 1.0]())  # SABOTAGE w1474-expm1-is-exp
-     if op == UO_ARCTAN:

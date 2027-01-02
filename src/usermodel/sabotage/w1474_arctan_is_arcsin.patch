@@ -1,8 +1,0 @@
-diff --git a/usermodel/elementary.mojo b/usermodel/elementary.mojo
---- a/usermodel/elementary.mojo
-+++ b/usermodel/elementary.mojo
-@@ -72,3 +72,3 @@
-     if op == UO_ARCTAN:
--        return uatan(x)
-+        return uasin(x)  # SABOTAGE w1474-arctan-is-arcsin
-     if op == UO_ARCSIN:

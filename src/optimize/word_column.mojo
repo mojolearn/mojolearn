@@ -285,6 +285,8 @@ struct WordDevice[B: WordBody](WordColumn):
             first += count
 
     def evaluate(mut self, entry: EntryRef, ask: PointsAsk) raises:
+        if ask.points < 1:
+            return
         var held = _placed(ask, Int(self.plans.unsafe_ptr()), Int(self.words.unsafe_ptr()))
         var own = held.unit_words()
         held.room = opt_range(2 * own, held.units()) * own
@@ -428,6 +430,8 @@ struct WordHost[B: WordBody](WordColumn):
         host_parallelize(task, tasks)
 
     def evaluate(mut self, entry: EntryRef, ask: PointsAsk) raises:
+        if ask.points < 1:
+            return
         var held = _placed(ask, Int(self.plans.unsafe_ptr()), Int(self.words.unsafe_ptr()))
         held.tasks = max(host_predict_task_count_work(held.units(), held.units() * max(held.work, 1)), 1)
         if len(self.scratch) < held.tasks * held.unit_words():

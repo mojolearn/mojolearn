@@ -96,7 +96,7 @@ def constants_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
         else:
             var wide = LentWide(aa, na, pp, np)  # (float32 or int32 values on the device widened there)
             wide.ranked(1, 10, 1)
-            made = _converted(operation,FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp))
+            made = _converted(operation, FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp))
             wide.keep()
         FnIntPtr(unsafe_from_address=result)[] = made
         return 0

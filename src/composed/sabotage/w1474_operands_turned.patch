@@ -1,7 +1,7 @@
 diff --git a/composed/run.mojo b/composed/run.mojo
 --- a/composed/run.mojo
 +++ b/composed/run.mojo
-@@ -65,3 +65,3 @@
+@@ -69,3 +69,3 @@
      if um_is_binary(op):
 -        return um_binary(op, x, y)
 +        return um_binary(op, y, x)  # SABOTAGE w1474-operands-turned

@@ -8,8 +8,8 @@ metric of the one pairwise distance body (neighbors/impl/distance/detail/distanc
 WHY A MODULE OF ITS OWN (lane w814, 2026-12-24): `haversine` was in astro/geodesy.mojo and `as_sin` / `as_asin` in
 astro/math.mojo, so every library that computes a distance compiled the WGS-84 frames, Vincenty's solvers and the astro
 request words (astro/plan.mojo) for one function. Moved here unchanged (the same statements: the same bits);
-astro/math.mojo and astro/geodesy.mojo import them back, so the astro importers are unchanged.
-"""
+astro/math.mojo and astro/geodesy.mojo import them back, so the astro importers are unchanged."""
+from std.memory import bitcast
 from checks.numerics import ftz, identical_sin
 from core.pinned_scalar import (
     pk_m as as_m, pk_a as as_a, pk_s as as_s, pk_fma as as_fma, pk_sqrt as as_sqrt, pk_abs as as_abs,
@@ -28,7 +28,7 @@ def as_sin(x: Float32) -> Float32:
 @always_inline
 def as_asin(x_in: Float32) -> Float32:
     """asin(x), x clamped to [-1, 1]: Cephes `asinf` (above 0.5 through asin(sqrt((1 - |x|) / 2))). RULE: the split
-    is `|x| > 0.5`, strict, as Cephes."""
+    is `|x| > 0.5`, strict, as Cephes; the sign is the input's sign bit, so that -0.0 answers -0.0."""
     var x = as_max(Float32(-1.0), as_min(Float32(1.0), x_in))
     var a = as_abs(x)
     var big = a > Float32(0.5)
@@ -44,7 +44,7 @@ def as_asin(x_in: Float32) -> Float32:
     var r = as_fma(as_m(t, z), p, t)
     if big:
         r = as_s(AS_PIO2, as_a(r, r))
-    return -r if x < Float32(0) else r
+    return bitcast[DType.float32]((bitcast[DType.uint32](r) & UInt32(0x7FFFFFFF)) | (bitcast[DType.uint32](x) & UInt32(0x80000000)))
 
 
 @always_inline

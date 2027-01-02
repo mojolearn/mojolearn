@@ -4,13 +4,15 @@
 log(1 + x), exp(x) - 1, arctan, arcsin and tan, over either word (usermodel/arith.mojo). usermodel/eval.mojo's cells call these functions behind
 their own operations, so every family that evaluates a program has them, by one body.
 
-THE VALUES: core/width_words.mojo's comparisons and `ulog1p`, core/elementary_words.mojo's functions: in float64 the cells of the library's own
-kernels for these functions, so a kernel that becomes a program keeps its words.
+THE VALUES of the five functions, and their derivatives, are core/elementary_words.mojo's: the library's own bodies of them, so a kernel that
+becomes a program keeps its words. The comparisons are core/width_words.mojo's, and the choice tests what a Session's `where` tests.
 
   a < b, a <= b, a == b, a != b   1 or 0, of the operands as the arithmetic reads them (a float32 below the normal ones is 0); a NaN is equal to
                                   nothing, so only != holds of one. a > b is b < a, and a >= b is b <= a (usermodel/lower.mojo)
   where(c, a, b)                  pick(c, a) + skip(c, b): each is its operand where c chooses it and else -0, and x + -0 is x for every x, -0
-                                  and the infinities included. What is not chosen never reaches the sum, whatever it is
+                                  and the infinities included. What is not chosen never reaches the sum, whatever it is. c chooses a where any bit
+                                  of it but the sign is set (autograd/import_ops.mojo `_cond`): a NaN does, and so does a number below the
+                                  normal ones, as in NumPy
 
 THE DERIVATIVES (y the result, dy its adjoint), as usermodel/eval.mojo's table:
     log1p     dx += dy (1 / (1 + x))                 expm1    dx += dy (y + 1)
@@ -23,19 +25,20 @@ and the second ones, for the Hessian's products:
     tan       2 y (1 + y y)
 
 Inlined functions of values: no launch, no allocation, no state."""
-from core.elementary_words import uasin, uatan, uexpm1, utan
-from core.width_words import ueq, uflush, ule, ulog1p, ult, uneg, unum
-from usermodel.arith import uadd, udiv, umul, usqrt, usub
-from usermodel.words import UO_ARCSIN, UO_ARCTAN, UO_EQ, UO_EXPM1, UO_LE, UO_LOG1P, UO_LT, UO_NE, UO_PICK, UO_TAN
+from std.memory import bitcast
+from core.elementary_words import (
+    EW_ARCSIN, EW_ARCTAN, EW_CODE, EW_EXPM1, EW_LOG1P, EW_TAN, uelementary, uelementary_curve, uelementary_slope,
+)
+from core.width_words import ueq, uflush, ule, ult, uneg, unum
+from usermodel.words import UO_EQ, UO_LE, UO_LOG1P, UO_LT, UO_PICK
 
 #: the record's codes of the five functions (usermodel/lower.mojo THE LANGUAGE), which a program written by the library holds
-#: (composed/text.mojo, equations/expr.mojo). A Session has no kernel of its own for them (autograd/program.mojo PROGRAM_MAX_CODE lies below), so
-#: it refuses to load a program that holds one
-comptime OPS_LOG1P = 320
-comptime OPS_EXPM1 = 321
-comptime OPS_ARCTAN = 322
-comptime OPS_ARCSIN = 323
-comptime OPS_TAN = 324
+#: (composed/text.mojo, equations/expr.mojo) and a Session replays (autograd/special_session.mojo)
+comptime OPS_LOG1P = EW_CODE + EW_LOG1P
+comptime OPS_EXPM1 = EW_CODE + EW_EXPM1
+comptime OPS_ARCTAN = EW_CODE + EW_ARCTAN
+comptime OPS_ARCSIN = EW_CODE + EW_ARCSIN
+comptime OPS_TAN = EW_CODE + EW_TAN
 
 
 @always_inline
@@ -58,50 +61,28 @@ def more_binary[W: DType](op: Int, a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
 
 @always_inline
 def more_chosen[W: DType](op: Int, c: Scalar[W]) -> Bool:
-    """Whether the condition c hands UO_PICK (UO_SKIP) its other operand."""
-    return ueq(uflush(c), unum[W, 0.0]()) != (op == UO_PICK)
+    """Whether the condition c hands UO_PICK (UO_SKIP) its other operand: read by its bits, which no column flushes."""
+    var held: Bool
+    comptime if W == DType.uint64:
+        held = (rebind[UInt64](c) & UInt64(0x7FFFFFFFFFFFFFFF)) != UInt64(0)
+    else:
+        held = (bitcast[DType.uint32](rebind[Float32](c)) & UInt32(0x7FFFFFFF)) != UInt32(0)
+    return held == (op == UO_PICK)
 
 
 @always_inline
 def more_unary[W: DType](op: Int, x: Scalar[W]) -> Scalar[W]:
     """UO_LOG1P .. UO_TAN of one element."""
-    if op == UO_LOG1P:
-        return ulog1p(x)
-    if op == UO_EXPM1:
-        return uexpm1(x)
-    if op == UO_ARCTAN:
-        return uatan(x)
-    if op == UO_ARCSIN:
-        return uasin(x)
-    return utan(x)
+    return uelementary(op - UO_LOG1P, x)
 
 
 @always_inline
 def more_slope[W: DType](op: Int, x: Scalar[W], y: Scalar[W]) -> Scalar[W]:
     """dy / dx (the module note's table)."""
-    var one = unum[W, 1.0]()
-    if op == UO_EXPM1:
-        return uadd(y, one)
-    if op == UO_TAN:
-        return uadd(one, umul(y, y))
-    if op == UO_LOG1P:
-        return udiv(one, uadd(one, x))
-    if op == UO_ARCTAN:
-        return udiv(one, uadd(one, umul(x, x)))
-    return udiv(one, usqrt(umul(usub(one, x), uadd(one, x))))
+    return uelementary_slope(op - UO_LOG1P, x, y)
 
 
 @always_inline
 def more_curve[W: DType](op: Int, x: Scalar[W], y: Scalar[W]) -> Scalar[W]:
     """d2y / dx2 (the module note's table)."""
-    var s = more_slope(op, x, y)
-    if op == UO_EXPM1:
-        return s
-    if op == UO_TAN:
-        return umul(umul(unum[W, 2.0](), y), s)
-    var square = umul(s, s)
-    if op == UO_LOG1P:
-        return uneg(square)
-    if op == UO_ARCTAN:
-        return umul(umul(unum[W, -2.0](), x), square)
-    return umul(x, umul(s, square))
+    return uelementary_curve(op - UO_LOG1P, x, y)

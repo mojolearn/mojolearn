@@ -19,8 +19,8 @@ dimensions, NumPy broadcasting with a one-dimensional (k,) read as a row (1, k))
     reciprocal 64, relu 6, erf 48
     where 68 (three tensors: the condition, what is taken where it is not 0, what else) and a comparison 69 (two tensors; ints [kind: 0 eq,
     1 gt, 2 lt, 3 ge, 4 le, 5 ne]), 1 or 0, with no gradient in what is compared (lane w1474)
-    log1p 320, expm1 321, arctan 322, arcsin 323, tan 324 (lane w1474: usermodel/elementary.mojo; the library's own programs hold them, a
-    Session's captures never)
+    log1p 320, expm1 321, arctan 322, arcsin 323, tan 324 (lane w1474: usermodel/elementary.mojo; the library's own programs hold them, and
+    a Session that loads one replays them: autograd/special_session.mojo)
     sum 15 and mean 16 (ints [axis]: -1 every element, 0 the columns' sums (1, C), 1 the rows' sums (R, 1)); sum_n 35
     and mean_n 36 (ints [keepdims, axes...], no axes: every element)
     matmul 1 and matmul_n 38 (two matrices), transpose 13, reshape 14 (ints [rows, cols]) and reshape_n 33 (ints [0,

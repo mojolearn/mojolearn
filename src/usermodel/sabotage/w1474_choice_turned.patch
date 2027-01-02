@@ -1,8 +1,8 @@
 diff --git a/usermodel/elementary.mojo b/usermodel/elementary.mojo
 --- a/usermodel/elementary.mojo
 +++ b/usermodel/elementary.mojo
-@@ -61,3 +61,3 @@
-     """Whether the condition c hands UO_PICK (UO_SKIP) its other operand."""
--    return ueq(uflush(c), unum[W, 0.0]()) != (op == UO_PICK)
-+    return ueq(uflush(c), unum[W, 0.0]()) == (op == UO_PICK)  # SABOTAGE w1474-choice-turned
-
+@@ -68,3 +68,4 @@
+     else:
+         held = (bitcast[DType.uint32](rebind[Float32](c)) & UInt32(0x7FFFFFFF)) != UInt32(0)
++    held = not held  # SABOTAGE w1474-choice-turned
+     return held == (op == UO_PICK)

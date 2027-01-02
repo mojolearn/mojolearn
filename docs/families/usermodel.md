@@ -25,7 +25,8 @@ thread cannot launch the tape's kernels. The language and its file format are th
 per-thread body over the same seams (`src/checks/numerics.mojo`).
 
 A program written by the library (`src/equations/expr.mojo`, `src/composed/text.mojo`) may also hold log1p, expm1, arctan, arcsin and tan, record
-codes 320 to 324 (`src/usermodel/elementary.mojo`). A Session has no kernel of its own for them and refuses to load such a program.
+codes 320 to 324 (`src/core/elementary_words.mojo`: one body of each, in both words). A Session replays such a program and its gradient by two kernels of the
+special functions (`src/autograd/special_ops.mojo`), which have the same bodies.
 
 ## Functions whose body is a program
 
@@ -63,7 +64,7 @@ its own unit, which compiles the evaluator for its steps anyway.
 | U5 | the mean | the sum times the float32 word 1 / K (`_nd_div`), computed once at lowering; in a 64-bit evaluation (the quadrature functions, `solve_bvp`) 1 / K in float64 |
 | U6 | every product and function | `_nd_mul` (never fused), `identical_exp` / `_log` / ... flushed |
 | U8 | a comparison with a NaN; a float32 below the normal ones | only `not_equal` holds of a NaN; the small number is 0, as it is to the arithmetic |
-| U9 | `where(c, a, b)` | a where c is not 0 (a NaN is not 0), else b; what is not chosen never enters the arithmetic, and its gradient is 0 |
+| U9 | `where(c, a, b)` | a where c is not 0 (a NaN is not 0, nor is a float32 below the normal ones, as in NumPy and in a Session), else b; what is not chosen never enters the arithmetic, and its gradient is 0 |
 | U7 | a number float32 does not hold | the float32 word everywhere but in a 64-bit evaluation, which reads the float64 kept behind the record (`src/autograd/program_literals.mojo`) |
 
 The samplers' and minimizers' own decisions (accept / reject, U-turns, Armijo, the Nelder-Mead order) are those of

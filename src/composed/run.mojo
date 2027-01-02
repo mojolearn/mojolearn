@@ -13,21 +13,25 @@ thread is at the same step at one time, so the choice of the operation is the sa
 BLOCK elements at a time and chooses the operation before the loop over them (`_block_step`).
 
 RESIDENCY (core/composed_ask.mojo) is decided here and nowhere else: a lent array is a view, an answer that stays is written where it
-stands, a host array has one upload and a host answer one download, and the call waits once. The program's steps and constants go to the device
-once a process. What the call is told in numbers goes with the launch.
+stands, a host array has one upload and a host answer one download, and the call waits once. The program's steps and constants go to a device
+once a process, at the first call there (`_there`; no report of the session's copies counts them). What the call is told in numbers goes with
+the launch.
 
-COST, a call: the program's pointer is the caller's; one acquire load says that the program is made. In the loop, a step reads four whole
-numbers. A kernel that holds its formula at compile time reads none: a function with a recorded win over this keeps its kernel, as an
+COST, a call, over a kernel of the function's own: the one probe of the process's table that gives the caller its program's pointer, an acquire
+load that says the program is made and, on a device, one that says its copy is there, the short lists of the call's arrays and answers, and the seam's
+call. No text is read and no lock is taken after the first call. In the loop, a step reads four whole numbers. A kernel that holds its formula at compile time reads none: a function with a recorded win over this keeps its kernel, as an
 operation a program calls (AGENTS.md "Algorithms are composable programs wherever they can be").
 
 STATE: none of the module; the program belongs to its function's slot. UNSAFE MEMORY OPERATIONS: the call's addresses made pointers and
-views, once an array."""
+views, once an array; the program's lock words read by their address, as every slot's are."""
+from std.atomic import Atomic, Ordering
 from core.composed_ask import (
-    COMPOSED_ANSWERS, COMPOSED_ARRAYS, COMPOSED_AXES, COMPOSED_NUMBERS, COMPOSED_REGISTERS, COMPOSED_STEP_WORDS, ComposedAsk, HeldPointer,
-    HeldProgram,
+    COMPOSED_ANSWERS, COMPOSED_ARRAYS, COMPOSED_AXES, COMPOSED_DEVICES, COMPOSED_DEVICE_WORD, COMPOSED_NUMBERS, COMPOSED_REGISTERS,
+    COMPOSED_STEP_WORDS, ComposedAsk, HeldPointer, HeldProgram,
 )
 from core.d64_words import dw
 from core.device_lent import answer_land, answer_words, lent_words
+from core.device_work_lock import DEVICE_WORK_DEVICES
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
@@ -164,11 +168,37 @@ def _packed(held: HeldProgram, same: Int, spread: Int) -> Int64:
     return Int64(held.count() | (held.registers << 16) | (held.arrays << 24) | (len(held.answer_at) << 28) | (same << 32) | (spread << 40))
 
 
-def _sent(ctx: DeviceContext, mut held: HeldProgram) raises:
-    """The program's steps and constants on `ctx`'s device, sent at the first call there: the copies wait once, and are kept."""
+def _there(ctx: DeviceContext, mut held: HeldProgram) raises -> Int:
+    """Which of the program's copies is `ctx`'s device's: one acquire load once it is there. The first call on a device sends it, under the
+    program's lock."""
+    comptime assert COMPOSED_DEVICES == DEVICE_WORK_DEVICES, "core/composed_ask.mojo: a word a device"
     var device = Int(ctx.id())
-    if held.there_on == device:
-        return
+    if device < 0 or device >= COMPOSED_DEVICES:
+        raise Error("ValueError: mojolearn: device " + String(device) + " is not one of the first " + String(COMPOSED_DEVICES)
+                    + " of this machine, which are those the library uses; choose one of them")
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](held.lock.unsafe_ptr())
+    var word = lock.unsafe_offset(COMPOSED_DEVICE_WORD + device)
+    var kept = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    if kept != 0:
+        return kept - 1
+    shared_slot_wait_lock(lock)
+    try:
+        kept = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+        if kept == 0:
+            _send(ctx, held)
+            kept = len(held.there_steps)
+            Atomic.store[ordering=Ordering.RELEASE](word, Int64(kept))
+    finally:
+        shared_slot_unlock(lock)
+    return kept - 1
+
+
+def _send(ctx: DeviceContext, mut held: HeldProgram) raises:
+    """One more copy of the program's steps and constants, on `ctx`'s device; the copies wait once. Under the program's lock."""
+    if len(held.there_steps) == 0:  # (room for every device at once: an append moves no copy that another device's call reads)
+        held.there_steps.reserve(COMPOSED_DEVICES)
+        held.there_wide.reserve(COMPOSED_DEVICES)
+        held.there_narrow.reserve(COMPOSED_DEVICES)
     var said = held.steps.copy()
     said.extend(held.array_at.copy())
     said.extend(held.answer_at.copy())
@@ -181,13 +211,9 @@ def _sent(ctx: DeviceContext, mut held: HeldProgram) raises:
         ctx.enqueue_copy(dst_buf=narrow, src_ptr=held.narrow.unsafe_ptr())
     ctx.synchronize()
     _ = len(said)  # (read by the copy until here)
-    held.there_steps.clear()
-    held.there_wide.clear()
-    held.there_narrow.clear()
     held.there_steps.append(steps^)
     held.there_wide.append(wide^)
     held.there_narrow.append(narrow^)
-    held.there_on = device
 
 
 @always_inline
@@ -230,7 +256,7 @@ def _number[W: DType](ask: ComposedAsk, k: Int) -> Scalar[W]:
 def _on_device[W: DType](mut held: HeldProgram, ask: ComposedAsk) raises:
     comptime assert on_session_queue(SPECIAL_TABLES_CTX_SLOT), "a lent array is read on the session's queue"
     var ctx = process_ctx[SPECIAL_TABLES_CTX_SLOT]()
-    _sent(ctx, held)
+    var mine = _there(ctx, held)
     var n = ask.elements
     var given = List[DeviceBuffer[W]]()
     for k in range(len(ask.arrays)):  # small-loop(the call's arrays)
@@ -241,7 +267,7 @@ def _on_device[W: DType](mut held: HeldProgram, ask: ComposedAsk) raises:
     var same = 0
     var spread = 0
     var layout = _layout_of(ask, same, spread)
-    var steps = held.there_steps[0].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    var steps = held.there_steps[mine].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
     var lies = List[DeviceBuffer[DType.int64]]()
     var lie = steps.unsafe_bitcast[Int64]()  # (read by no thread where no array is repeated: nothing is made or sent for it)
     if spread != 0:
@@ -250,9 +276,9 @@ def _on_device[W: DType](mut held: HeldProgram, ask: ComposedAsk) raises:
         lie = _at[DType.int64](lies, 0)
     var constants: _Words[W]
     comptime if W == DType.uint64:
-        constants = _at[DType.uint64](held.there_wide, 0).unsafe_bitcast[Scalar[W]]()
+        constants = _at[DType.uint64](held.there_wide, mine).unsafe_bitcast[Scalar[W]]()
     else:
-        constants = _at[DType.float32](held.there_narrow, 0).unsafe_bitcast[Scalar[W]]()
+        constants = _at[DType.float32](held.there_narrow, mine).unsafe_bitcast[Scalar[W]]()
     ctx.enqueue_function[k_composed[W]](
         steps, constants, lie, _at[W](given, 0), _at[W](given, 1), _at[W](given, 2), _at[W](given, 3), _at[W](given, 4), _at[W](given, 5),
         _at[W](made, 0), _at[W](made, 1), _at[W](made, 2), _at[W](made, 3), _at[W](made, 4), _at[W](made, 5), Int64(n),
