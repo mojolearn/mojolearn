@@ -5,7 +5,7 @@ diff --git a/fem/solve.mojo b/fem/solve.mojo
  from fem.run import FemPart
 -from fem.words import FE_BC_MARK, FE_CHECK_NUMBERS, FE_WIDE_SUM
 +from fem.words import FE_BC_MARK, FE_CHECK_NUMBERS, FE_WIDE_SUM, FE_ZERO_INTS
- from spectral.called_words import (
+ from core.called_words import (
 @@ -223,5 +223,5 @@
              system.product(at[unsafe_offset=1], at[unsafe_offset=2])
          elif operation == CALLED_ANSWER:

@@ -806,7 +806,7 @@ edit under `fem/` rebuilds fem alone. It compiles the sparse constructors' arena
 caller's function (`optimize/fn_shared.mojo`, `usermodel/`), the words of a linear operator (`operators/words.mojo`) and the text helpers of
 the file formats (the leaves `formats/text_parts.mojo`, `svmlight.mojo`, `tokenizer/lm_corpus_files_run.mojo`): an edit of one of those rebuilds one library more than before. Since lane S12
 (2027-01-01) `fem.solve` asks two units through the front and compiles nothing of them but their words: the linear algebra unit for a structure
-factored again (seam 627) and the spectral unit for a Krylov solve of a matrix known by its product (seam 629, `spectral/called_words.mojo`). It
+factored again (seam 627) and the spectral unit for a Krylov solve of a matrix known by its product (seam 629, `core/called_words.mojo`). It
 answers none.
 
 THE CONVEX LAYERS (lane w1295, 2026-12-31), one unit appended: `cvxlayers`, the table `mojolearn.cvxlayers.functions.v1` and its rules

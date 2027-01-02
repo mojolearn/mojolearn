@@ -26,6 +26,8 @@ Each failure is an explicit refusal in words, each with its fault arm (tools/ide
                                    with the real digest FAILS: core/core_verify.mojo DIFFERS, the tamper flag's rule);
                                    against the release's seal it is refused naming both sha256
                                    (core/sabotage/verify_data_seal.patch: the seal not compared)
+  test_a_table_past_ninety_nine    a lane placed in table 100 of an index of one table: refused naming table 100, all four
+                                   digits of it (core/sabotage/verify_data_table_digits.patch: two digits read, table 1)
 Light fixtures (one lane, a few bytes); the tests run in order, each a few file writes and one load: nothing to split.
 """
 from std.testing import TestSuite
@@ -41,6 +43,7 @@ from checks.native_tests.testsuite_cases import require
 comptime _MAGIC = "MOJOLEARN-VERIFY-DATA"
 comptime _REF = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 comptime _FLIPPED = "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+comptime _PLACE = "000000000"  # table 0, number 0 there
 
 
 def _entry(tag: String, value: String) -> String:
@@ -64,8 +67,9 @@ def _table_body(unit: String, row: String) -> String:
     return b^
 
 
-def _index_body(table_sha: String, reference: String) -> String:
-    """One lane `alpha.lane` in table 0 (`alpha`), its reference REFERENCE, one fixture, the table's sha256."""
+def _index_body(table_sha: String, reference: String, place: String) -> String:
+    """One lane `alpha.lane` at PLACE (its table in four digits, its number there in five; the one table is `alpha`), its
+    reference REFERENCE, one fixture, the table's sha256."""
     var b = _entry(String("schema"), String(SCHEMA_HASH))
     b += _entry(String("layout"), String(VERIFY_LANE_LAYOUT))
     b += _entry(String("lanes"), String("1"))
@@ -73,7 +77,7 @@ def _index_body(table_sha: String, reference: String) -> String:
     b += _entry(String("names"), String("alpha.lane"))
     b += _entry(String("tables"), String("alpha"))
     b += _entry(String("library"), String("alpha"))
-    b += _entry(String("places"), String("0000000"))
+    b += _entry(String("places"), place)
     b += _entry(String("references"), reference)
     b += _entry(String("families"), String("---"))
     b += _entry(String("owners"), String("-----"))
@@ -105,13 +109,13 @@ def _good(which: String, table_text: String, index_reference: String) raises -> 
     var d = _case_dir(which)
     var body = _table_body(String("alpha"), String("i1;s3:abc."))
     _write(d + "/verify_table_alpha.rows", table_text)
-    _write(d + "/verify_index.rows", _file(String("2"), String("index"), String("index"), String(SCHEMA_HASH),
-                                           _index_body(sha256_hex_text(body), index_reference)))
+    _write(d + "/verify_index.rows", _file(String("3"), String("index"), String("index"), String(SCHEMA_HASH),
+                                           _index_body(sha256_hex_text(body), index_reference, String(_PLACE))))
     return d + "/verify_index.rows"
 
 
 def _alpha() -> String:
-    return _file(String("2"), String("table"), String("alpha"), String(SCHEMA_HASH),
+    return _file(String("3"), String("table"), String("alpha"), String(SCHEMA_HASH),
                  _table_body(String("alpha"), String("i1;s3:abc.")))
 
 
@@ -144,10 +148,10 @@ def test_a_good_pair_loads() raises:
 
 def test_a_missing_table() raises:
     var d = _case_dir(String("missing"))
-    _write(d + "/verify_index.rows", _file(String("2"), String("index"), String("index"), String(SCHEMA_HASH),
+    _write(d + "/verify_index.rows", _file(String("3"), String("index"), String("index"), String(SCHEMA_HASH),
                                            _index_body(sha256_hex_text(_table_body(String("alpha"),
                                                                                    String("i1;s3:abc."))),
-                                                       String(_REF))))
+                                                       String(_REF), String(_PLACE))))
     var words = _refusal(d + "/verify_index.rows", String(VERIFY_UNSEALED))
     _says(words, String("verify_table_alpha.rows"), String("a missing table"))
     _says(words, String("could not be read"), String("a missing table"))
@@ -167,8 +171,8 @@ def test_an_incompatible_table() raises:
     var body = _table_body(String("alpha"), String("i1;s3:abc."))
     var v1 = _file(String("1"), String("table"), String("alpha"), String(SCHEMA_HASH), body)
     var words = _refusal(_good(String("version"), v1, String(_REF)), String(VERIFY_UNSEALED))
-    _says(words, String("is of format version 1; this library reads version 2"), String("another format version"))
-    var other = _file(String("2"), String("table"), String("alpha"), String("7"), body)
+    _says(words, String("is of format version 1; this library reads version 3"), String("another format version"))
+    var other = _file(String("3"), String("table"), String("alpha"), String("7"), body)
     words = _refusal(_good(String("schema"), other, String(_REF)), String(VERIFY_UNSEALED))
     _says(words, String("was generated for schema 7; this library is of schema " + String(SCHEMA_HASH)),
           String("another schema"))
@@ -176,12 +180,12 @@ def test_an_incompatible_table() raises:
 
 def test_a_substituted_table() raises:
     # unit beta's table (its header and its body) under alpha's file name
-    var beta = _file(String("2"), String("table"), String("beta"), String(SCHEMA_HASH),
+    var beta = _file(String("3"), String("table"), String("beta"), String(SCHEMA_HASH),
                      _table_body(String("beta"), String("i1;s3:abc.")))
     var words = _refusal(_good(String("beta"), beta, String(_REF)), String(VERIFY_UNSEALED))
     _says(words, String("is the table file of beta, not the table file of alpha"), String("another unit's table"))
     # a well-formed alpha table the index does not list (its row differs from the one whose sha256 the index lists)
-    var unlisted = _file(String("2"), String("table"), String("alpha"), String(SCHEMA_HASH),
+    var unlisted = _file(String("3"), String("table"), String("alpha"), String(SCHEMA_HASH),
                          _table_body(String("alpha"), String("i2;s3:xyz.")))
     words = _refusal(_good(String("unlisted"), unlisted, String(_REF)), String(VERIFY_UNSEALED))
     _says(words, String("is not the table the index lists"), String("an unlisted table"))
@@ -216,6 +220,18 @@ def test_a_flipped_reference() raises:
     var words = _refusal(flipped, seal)
     _says(words, String("is not the index this release sealed: its sha256 is " + t.index_sha), String("a sealed flip"))
     _says(words, seal, String("a sealed flip"))
+
+
+def test_a_table_past_ninety_nine() raises:
+    # table 0100, number 00000 there: an index of one table holds no table 100
+    var d = _case_dir(String("table-digits"))
+    _write(d + "/verify_table_alpha.rows", _alpha())
+    _write(d + "/verify_index.rows", _file(String("3"), String("index"), String("index"), String(SCHEMA_HASH),
+                                           _index_body(sha256_hex_text(_table_body(String("alpha"),
+                                                                                   String("i1;s3:abc."))),
+                                                       String(_REF), String("010000000"))))
+    var words = _refusal(d + "/verify_index.rows", String(VERIFY_UNSEALED))
+    _says(words, String("places lane 0 in table 100 of 1"), String("a table past ninety-nine"))
 
 
 def main() raises:

@@ -62,7 +62,7 @@ from spectral.sparse_linalg_fn_entry import sparse_linalg_fn_v1
 # lane S12: a solve of a matrix known only by its product, for fem's nonlinear solves (seam 629, spectral/seam_called_solve.mojo)
 from core.seam_ids_u3 import SEAM_CALLED_SOLVE
 from spectral.called_run import called_solve
-from spectral.called_words import CalledAsk
+from core.called_words import CalledAsk
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from spectral.archive_unit_spectral import archive_unit_spectral_answer

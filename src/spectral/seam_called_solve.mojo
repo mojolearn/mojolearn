@@ -7,11 +7,11 @@ In the single library this is the direct call, inlined. A split build stages cap
 same name, one call of the spectral unit (capi/split/unit_spectral.mojo answers SEAM_CALLED_SOLVE).
 
 COST (Care): once per linear solve; the products inside it call straight back into the asker."""
+from core.called_words import CalledAsk
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 # the id the split form and the spectral unit use (imported here too so tools/ops/capi_split.py's staging walk stages it)
 from core.seam_ids_u3 import SEAM_CALLED_SOLVE
 from spectral.called_run import called_solve
-from spectral.called_words import CalledAsk
 
 
 @always_inline

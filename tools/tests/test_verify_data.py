@@ -54,10 +54,44 @@ def test_the_mojo_reader_names_the_same_format():
     prefix, suffix = VD.TABLE_NAME.split("%s")
     assert 'comptime _TABLE_PREFIX = "%s"' % prefix in text and 'comptime _TABLE_SUFFIX = "%s"' % suffix in text
     gen = (OPS / "gen_verify_table.py").read_text()
-    for width, name in ((7, "_PLACE"), (64, "_REFERENCE"), (3, "_FAMILY"), (5, "_OWNER")):
-        assert "comptime %s = %d" % (name, width) in text, name
-    assert "PLACE_WIDTH = 7" in gen and "REFERENCE_WIDTH = 64" in gen and "FAMILY_WIDTH = 3" in gen
-    assert "OWNER_WIDTH = 5" in gen
+    for width, name in ((VD.TABLE_DIGITS, "_PLACE_TABLE"), (VD.AT_DIGITS, "_PLACE_AT"), (64, "_REFERENCE"), (3, "_FAMILY"),
+                        (5, "_OWNER")):
+        assert "comptime %s = %d\n" % (name, width) in text, name
+    assert "comptime _PLACE = _PLACE_TABLE + _PLACE_AT\n" in text and VD.PLACE_WIDTH == VD.TABLE_DIGITS + VD.AT_DIGITS
+    assert "REFERENCE_WIDTH = 64" in gen and "FAMILY_WIDTH = 3" in gen and "OWNER_WIDTH = 5" in gen
+    # every read of a lane's place is by those words: the table's digits twice (the load's count, `verify_lane_table`), the
+    # number's once (`verify_lane_at`)
+    assert text.count("places + _PLACE * k, _PLACE_TABLE, where)") == 1
+    assert text.count("places + _PLACE * which, _PLACE_TABLE)") == 1
+    assert text.count("places + _PLACE * which + _PLACE_TABLE, _PLACE_AT)") == 1
+    assert text.count("places + ") == 3
+
+
+def test_a_lanes_place_holds_a_table_past_ninety_nine_and_refuses_what_does_not_fit():
+    assert VD.place_word(7, 12) == "000700012" and VD.place_word(119, 0) == "011900000"
+    assert VD.place_word(9999, 99999) == "999999999"
+    for table, at, words in ((10000, 0, "a lane's table is 10000; the index holds 4 digits of it"),
+                             (0, 100000, "a lane's number in its table is 100000; the index holds 5 digits of it"),
+                             (-1, 0, "a lane's table is -1")):
+        with pytest.raises(VD.DataError, match=words):
+            VD.place_word(table, at)
+
+
+def test_an_index_of_a_hundred_and_twenty_tables_reads_back_every_lanes_place(tmp_path):
+    # one lane a unit, two in the last: a reader of two digits would put unit 100's lane in table 1 (0100 cut to 01)
+    units = ["u" + chr(97 + k // 26) + chr(97 + k % 26) for k in range(120)]
+    tests = {u: [(u + ".first", 0)] for u in units}
+    tests[units[119]].append(("last.second", 0))
+    ix = VD.index(_models(tmp_path, tests, FIXTURES))
+    assert ix["places"] == [(k, 0) for k in range(120)] + [(119, 1)]
+    lanes = VD.unit_lanes(tmp_path)
+    assert lanes[units[100]] == [units[100] + ".first"] and lanes[units[1]] == [units[1] + ".first"]
+    assert lanes[units[119]] == [units[119] + ".first", "last.second"]
+    # an index whose places are of another width (the two-digit form's seven) is refused, never cut into other numbers
+    _k, _n, _s, entries = VD.decode((tmp_path / VD.INDEX_NAME).read_bytes(), "t")
+    short = VD.encode("index", "index", [(t, b"0000000" * 121 if t == "places" else v) for t, v in entries])
+    with pytest.raises(VD.DataError, match="'places' holds 847 bytes, not 9 for each of 121 lanes"):
+        VD.index_of(short, "t")
 
 
 _TABLE_IMPORT = re.compile(r"^\s*(from|import)\s+core\.(verify_table\w*|verify_lanes|verify_fixtures|verify_data)\b",
@@ -111,15 +145,14 @@ def test_the_committed_index_and_tables_agree():
 
 def test_a_units_slice_moves_with_its_own_lanes_only():
     def index(names_by_unit):
-        names, places = [], ""
+        names, places = [], []
         units = list(names_by_unit)
         for t, u in enumerate(units):
             for k, n in enumerate(names_by_unit[u]):
                 names.append(n)
-                places += "%02d%05d" % (t, k)
+                places.append((t, k))
         n = len(names)
-        return {"names": names, "tables": units, "places": [(int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7]))
-                                                            for k in range(n)],
+        return {"names": names, "tables": units, "places": places,
                 "estimators": n, "families": [-1] * n, "owners": [-1] * n, "twins": [-1] * n, "quick": [False] * n,
                 "references": [""] * n}
     before = index({"linear": ["Ridge", "Lasso"], "trees": ["Forest"]})
@@ -144,7 +177,7 @@ def _models(directory, tests, fixtures, owners=None, broken=(), twins=(), carrie
     for t, u in enumerate(units):
         for at, (name, _which) in enumerate(tests[u]):
             names.append(name)
-            places += "%02d%05d" % (t, at)
+            places += VD.place_word(t, at)
     shas = []
     for u in units:
         # each row: the stamp, then VerifyLane's constructor words (the first test's name through the pool, as a shared one)
@@ -669,7 +702,7 @@ def test_the_equivalence_listing_reads_the_retired_form_and_the_data_form_alike(
     (tmp_path / VD.table_name("linear")).write_bytes(t)
     ix = VD.encode("index", "index", [
         ("schema", "5"), ("layout", "9"), ("lanes", "1"), ("estimators", "1"), ("names", "Ridge"), ("tables", "linear"),
-        ("library", "linear"), ("places", "0000000"), ("references", ref), ("families", "012"), ("owners", "-----"),
+        ("library", "linear"), ("places", VD.place_word(0, 0)), ("references", ref), ("families", "012"), ("owners", "-----"),
         ("quick", "1"), ("coverage_count", "1"), ("coverage_names", "Ridge"), ("coverage_flags", "01111"),
         ("coverage_why", "-"), ("coverage_by", "0"), ("table_sha", "linear " + VD.body_sha(t)), ("fixture_count", "1"),
         ("fixture", VD.fixture_entry("shared", 1, 2, 2, [0.5, -0.25], [1.0], [0]))], 5)

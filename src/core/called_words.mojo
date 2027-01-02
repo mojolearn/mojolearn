@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A KRYLOV SOLVE OF A MATRIX KNOWN ONLY BY ITS PRODUCT IS ASKED (lane S12, 2027-01-01), a leaf: the words alone, so the unit that asks
-(the nonlinear solves of finite elements: fem/solve.mojo) compiles no solver. spectral/called_run.mojo answers, through
-spectral/seam_called_solve.mojo.
+(the nonlinear solves of finite elements: fem/solve.mojo) and the front, whose seam hands the request on, compile no
+solver. spectral/called_run.mojo answers, through spectral/seam_called_solve.mojo.
 
 THE PRODUCT is a C function of the asker's, called once a product, in the form of every native entry: operation CALLED_PRODUCT, CALLED_PRECONDITION
 or CALLED_ANSWER, addresses [the asker's own word, src, dst], float32 vectors of the system's order on this library's column. It enqueues
