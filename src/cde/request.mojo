@@ -148,10 +148,6 @@ def word_text[W: DType]() -> String:
     return "float64" if W == DType.uint64 else "float32"
 
 
-#: of a float32 call
-comptime Grid = KnotGrid[DType.float32]
-
-
 struct KnotGrid[W: DType](Copyable, Movable):
     """The path's knots, and as the kernels read them: times since the first in the word W, and the pieces' lengths."""
 

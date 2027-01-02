@@ -1,9 +1,9 @@
 diff --git a/cde/neural_pair.mojo b/cde/neural_pair.mojo
 --- a/cde/neural_pair.mojo
 +++ b/cde/neural_pair.mojo
-@@ -210,4 +210,4 @@
-         var in_v = e[unsafe_offset=item]
-         if root > Float32(0):
--            in_v = pk_a(in_v, pk_q(pk_q(pk_m(push, f[unsafe_offset=item]), under), pk_m(Float32(2), pk_m(root, scale))))
-+            in_v = pk_a(in_v, Float32(0))  # SABOTAGE (w1311-fit-back-square-dropped)
-         h[unsafe_offset=item] = pk_fma(d[unsafe_offset=NA_C1], in_m, pk_m(pk_m(Float32(2), d[unsafe_offset=NA_C2]), pk_m(b[unsafe_offset=item], in_v)))
+@@ -236,4 +236,4 @@
+         var two = onum[Self.W, 2.0]()
+         if ugt(root, Scalar[Self.W](0)):
+-            in_v = oa(in_v, oq(oq(om(push, f[unsafe_offset=item]), under), om(two, om(root, scale))))
++            in_v = oa(in_v, Scalar[Self.W](0))  # SABOTAGE (w1311-fit-back-square-dropped)
+         h[unsafe_offset=item] = ofma(d[unsafe_offset=NA_C1], in_m, om(om(two, d[unsafe_offset=NA_C2]), om(b[unsafe_offset=item], in_v)))

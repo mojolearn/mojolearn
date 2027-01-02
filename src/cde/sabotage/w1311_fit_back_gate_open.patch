@@ -1,7 +1,7 @@
 diff --git a/cde/neural_pair.mojo b/cde/neural_pair.mojo
 --- a/cde/neural_pair.mojo
 +++ b/cde/neural_pair.mojo
-@@ -57,4 +57,4 @@
+@@ -65,4 +65,4 @@
      plan_step(plan, UO_MIN, gate + 4 * width, gate + 3 * width, -2, width, 1, 1, 0, 0)
      plan_step(plan, UO_DETACH, gate + 5 * width, gate + 4 * width, 0, width, 1, 1, 0, 0)
 -    plan_step(plan, UO_MUL, after, turn + 3 * width, gate + 5 * width, width, 1, 1, 0, 1)
