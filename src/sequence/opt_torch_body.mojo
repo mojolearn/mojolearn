@@ -68,11 +68,20 @@ trait AdamValue(TrivialRegisterPassable):
     the host's lanes (training/optimizer_host_rows.mojo `HostLanes`, whose statements equal the scalar ones on every
     bit pattern: training/checks/host_lanes_sqrt_check.mojo). Each method is ONE rounded statement, inlined: no call
     remains in a kernel or a host loop. (The form of ensemble/block_scan.mojo BlockScanElement: the width is the
-    implementing type's own, never a word of the trait's signatures.)"""
+    implementing type's own, never a word of the trait's signatures.) S is the word of the step's host scalars: float32
+    of both, or a binary64 in 64 bits of cde/adam_words.mojo `WideElement` (lane w1475), so the statements below name no
+    operation on a scalar but `every` and `against`."""
+
+    comptime S: DType
 
     @staticmethod
-    def every(x: Float32) -> Self:
+    def every(x: Scalar[Self.S]) -> Self:
         """The host scalar x on every lane."""
+        ...
+
+    @staticmethod
+    def against(x: Scalar[Self.S]) -> Self:
+        """-x on every lane (exact)."""
         ...
 
     def flushed(self) -> Self:
@@ -109,12 +118,18 @@ trait AdamValue(TrivialRegisterPassable):
 struct OneElement[FAST: Bool](AdamValue):
     """One element, the identical contract's statements (checks/numerics.mojo). FAST (a `fast` build of an Apple GPU):
     std's fused multiply-add in place of the pinned one (module note)."""
+    comptime S = DType.float32
     var v: Float32
 
     @staticmethod
     @always_inline
     def every(x: Float32) -> Self:
         return Self(x)
+
+    @staticmethod
+    @always_inline
+    def against(x: Float32) -> Self:
+        return Self(-x)
 
     @always_inline
     def flushed(self) -> Self:
@@ -157,15 +172,15 @@ struct AdamStepped[V: AdamValue](TrivialRegisterPassable):
 
 @always_inline
 def _adam_moments[V: AdamValue](
-    p_in: V, g_in: V, m_in: V, v_in: V, adamw: Bool, weight_decay: Float32, decay_mul: Float32, beta1: Float32,
-    c1: Float32, beta2: Float32, c2: Float32,
+    p_in: V, g_in: V, m_in: V, v_in: V, adamw: Bool, weight_decay: Scalar[V.S], decay_mul: Scalar[V.S],
+    beta1: Scalar[V.S], c1: Scalar[V.S], beta2: Scalar[V.S], c2: Scalar[V.S],
 ) -> Tuple[V, V, V]:
     """Seams O1 .. O9 of `torch_adam_step`: the decayed parameter and the two new moments."""
     var g = g_in.flushed()  # O1
     var p = p_in.flushed()  # O2
     var mp = m_in.flushed()  # O3
     var vp = v_in.flushed()  # O3
-    if weight_decay != Float32(0.0):
+    if weight_decay != Scalar[V.S](0):  # (+0 is the word 0 in every S)
         if adamw:
             p = V.every(decay_mul).times(p)  # O4b, DECOUPLED: a PRODUCT on the parameter
         else:
@@ -178,19 +193,22 @@ def _adam_moments[V: AdamValue](
 
 
 @always_inline
-def _adam_move[V: AdamValue](p: V, m: V, square: V, rt_bc2: Float32, eps: Float32, step_size: Float32) -> Tuple[V, V, V]:
+def _adam_move[V: AdamValue](
+    p: V, m: V, square: V, rt_bc2: Scalar[V.S], eps: Scalar[V.S], step_size: Scalar[V.S],
+) -> Tuple[V, V, V]:
     """Seams O10 .. O14 of `torch_adam_step`: (p', denom, q) with `square` under the root."""
     var s = square.root()  # O10
     var sd = s.over(V.every(rt_bc2))  # O11
     var dn = sd.plus(V.every(eps))  # O12, eps OUTSIDE the sqrt
     var q = m.over(dn)  # O13, a TRUE divide
-    return (V.every(-step_size).times_plus(q, p), dn, q)  # O14, FUSED
+    return (V.against(step_size).times_plus(q, p), dn, q)  # O14, FUSED
 
 
 @always_inline
 def torch_adam_step[V: AdamValue](
-    p_in: V, g_in: V, m_in: V, v_in: V, adamw: Bool, weight_decay: Float32, decay_mul: Float32, beta1: Float32,
-    c1: Float32, beta2: Float32, c2: Float32, rt_bc2: Float32, eps: Float32, step_size: Float32,
+    p_in: V, g_in: V, m_in: V, v_in: V, adamw: Bool, weight_decay: Scalar[V.S], decay_mul: Scalar[V.S],
+    beta1: Scalar[V.S], c1: Scalar[V.S], beta2: Scalar[V.S], c2: Scalar[V.S], rt_bc2: Scalar[V.S], eps: Scalar[V.S],
+    step_size: Scalar[V.S],
 ) -> AdamStepped[V]:
     """(p', m', v', denom, q) of torch.optim.Adam / AdamW: contract 7.2, seams O1 .. O14, THE ONE SPELLING (lane w995,
     2026-12-28): the compiled fit's op_opt, a bound optimizer's step and the GradScaler's gated step (through
@@ -207,8 +225,9 @@ def torch_adam_step[V: AdamValue](
 
 @always_inline
 def torch_amsgrad_step[V: AdamValue](
-    p_in: V, g_in: V, m_in: V, v_in: V, vmax_in: V, adamw: Bool, weight_decay: Float32, decay_mul: Float32,
-    beta1: Float32, c1: Float32, beta2: Float32, c2: Float32, rt_bc2: Float32, eps: Float32, step_size: Float32,
+    p_in: V, g_in: V, m_in: V, v_in: V, vmax_in: V, adamw: Bool, weight_decay: Scalar[V.S], decay_mul: Scalar[V.S],
+    beta1: Scalar[V.S], c1: Scalar[V.S], beta2: Scalar[V.S], c2: Scalar[V.S], rt_bc2: Scalar[V.S], eps: Scalar[V.S],
+    step_size: Scalar[V.S],
 ) -> Tuple[V, V, V, V]:
     """(p', m', v', vmax') of torch.optim.Adam / AdamW with amsgrad=True (lane w1047a; torch/optim/adam.py
     `_single_tensor_adam`): `torch_adam_step`'s statements with vmax' = maximum(vmax, v') under the root. Both are sums
