@@ -74,6 +74,9 @@ integrate.system_compile
 integrate.system_program
 integrate.system_names
 integrate.system_jac_sparsity
+kinetics.network_structure
+kinetics.network_program
+kinetics.simulate_network
 pde.navier_stokes_2d
 pde.navier_stokes_2d_vjp
 pde.navier_stokes_3d
@@ -88,6 +91,3 @@ pde.finite_volume
 pde.finite_volume_vjp
 pde.lattice_boltzmann
 pde.lattice_boltzmann_vjp
-kinetics.network_structure
-kinetics.network_program
-kinetics.simulate_network
