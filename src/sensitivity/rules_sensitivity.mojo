@@ -21,6 +21,7 @@ gradient of the answer:
   analyze.hdmr         Sa, Sb, S, ST and the sums in Y and X: analyze.hdmr_backward (sensitivity/cells_hdmr.mojo THE GRADIENT, and
                        cells_hdmr_points.mojo THE GRADIENT IN X)
   analyze.hdmr_emulate Y in X: the slopes hdmr_emulate(gradient=True) answers, times g; in Em and X: analyze.hdmr_emulate_backward
+  integrate.invariant_drift   values and drift in y, args and weights: integrate.invariant_drift_vjp (sensitivity/rules_drift.mojo)
 An index does not depend on the bounds but through X, so its gradient in the problem is 0, dgsm's own excepted, which is refused; and the
 order of the points, their classes and the direction of a step do not move with X, so those of morris, ff, rbd_fast and delta are 0 there.
 Refused in words: the widths of the intervals (`*_conf`), hdmr's select and Em, and analyze.pawn.
@@ -33,10 +34,11 @@ from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_opened
 from sensitivity.rules_design import design_words, rule_gain, rule_optimality, rule_select
+from sensitivity.rules_drift import DRIFT_RULE, drift_rule_find, drift_words, rule_drift
 from sensitivity.rules_identify import identify_words, rule_correlation, rule_fisher, rule_profile, rule_rank, rule_region
 
-#: the rules' numbers: 22620 .. 22639, this family's alone, and all taken. The next rule begins the family's second block, 23340 .. 23359,
-#: which is kept for it (`holds` then asks both)
+#: the rules' numbers: 22620 .. 22639, this family's alone, and all taken; and of the family's second block, 23340 .. 23359, which is kept for it,
+#: 23350 (sensitivity/rules_drift.mojo)
 comptime SENSITIVITY_FIRST = 22620
 comptime _SAMPLE = 0
 comptime _EVALUATE = 1
@@ -155,6 +157,8 @@ def _words(name: String) -> String:
         return String(". Its rule serves the points, with respect to problem: its four numbers a variable, and not its distributions and groups")
     if name.startswith("sensitivity.design."):
         return design_words(name)
+    if name.startswith("integrate."):
+        return drift_words(name)
     return identify_words(name)
 
 
@@ -702,11 +706,11 @@ struct SensitivityRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
         var rule = _rule_of(name)
-        return SENSITIVITY_FIRST + rule if rule >= 0 else -1
+        return SENSITIVITY_FIRST + rule if rule >= 0 else drift_rule_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= SENSITIVITY_FIRST and rule < SENSITIVITY_FIRST + _RULES
+        return (rule >= SENSITIVITY_FIRST and rule < SENSITIVITY_FIRST + _RULES) or rule == DRIFT_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -714,6 +718,8 @@ struct SensitivityRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == DRIFT_RULE:
+            return rule_drift(call, r, arguments)
         var which = rule - SENSITIVITY_FIRST
         if which == _SAMPLE:
             return _sample(call, r)

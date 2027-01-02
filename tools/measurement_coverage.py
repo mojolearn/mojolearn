@@ -465,6 +465,8 @@ NOT_MEASURED = (
            "equation_system", "system_state", "system_parameter", "system_variable", "system_equations", "system_component", "system_connect",
            "system_structure", "system_describe", "system_compile", "system_program", "system_names", "system_jac_sparsity",
            "system_dimensions", "system_conserve", "system_conserved")],
+    *[("mojolearn.integrate." + _name, "sums over the states of a saved solution, or their gradient (lane w1469): no board dataset is one")
+      for _name in ("invariant_drift", "invariant_drift_vjp")],
     *[("mojolearn.integrate." + _name, "one step (or less) of solve_ivp's integration of a saved program: no board dataset "
        "is one") for _name in ("rk45_start", "rk23_start", "dop853_start", "radau_start", "bdf_start", "lsoda_start",
                                "ode_step", "ode_dense_output", "ode_dense_evaluate")],
