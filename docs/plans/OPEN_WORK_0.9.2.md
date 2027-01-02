@@ -1827,21 +1827,21 @@ refused in words. What is left:
    thresholds too.
 7. Float64 gradients (lanes w1456, w1457). Served: float64 tensors of a session and their casts; `integrate.solve_ivp(dtype='float64')` in
    y0, args, t_span and t_eval by the continuous adjoint, by the discrete adjoint of 'RK45', 'RK23' and 'DOP853', and through an event's time
-   and state; `fem.assemble_matrix` / `assemble_vector` with dtype='float64'. Each of the rest is a task that can start at once, with its files
-   and what stops it, in `~/mojolearn-evidence/w1457/tasks.txt`: Radau's discrete adjoint (its condition is computed in the rule's forward
-   program, which the rule kit writes in float32); resets and scheduled times (the kept log of the events is float32 rows:
-   `optimize/stepper_answer.mojo`); the large-state form (`integrate.solve_ivp_vjp` has no dtype, `stiff/adjoint.mojo` and its cells are
-   float32); the rules of `integrate.forward_sensitivity` and `dae.solve_dae`, whose functions and `_vjp` are float64 (lane w1467; the exact changes of the
-   rules: `~/mojolearn-evidence/w1467/for_the_fable_lane.txt`); the dde, cde, sde and
-   mechanics rules (each family's `_vjp` has no dtype); the pde rules and the steppers (their formulas are the statement kit's, float32); the
-   second derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
+   and state; `fem.assemble_matrix` / `assemble_vector` with dtype='float64'. Lanes w1463 and w1478 (written, not compiled, not run): Radau's
+   discrete adjoint; resets and scheduled times; states as the rows of y0; `integrate.forward_sensitivity`'s rule (y, dy, the events, across
+   resets); the rules of dde, cde, sde, dae and fem's forms over their float64 `_vjp`; the solver objects (`ode_step`, `ode_dense_evaluate`,
+   `ode_solution_evaluate`, the starts); `pde.shallow_water` and `pde.spectral_burgers` by their statements in float64, with the sine, the
+   cosine and the hyperbolic tangent of float64 numbers as operations of the statement kit. Left, each a task that can start at once with its
+   files in `~/mojolearn-evidence/w1478/tasks.txt`: the large-state form (`integrate.solve_ivp_vjp` has no dtype, `stiff/adjoint.mojo` and its
+   cells are float32; a float64 call of it is refused in words); the second derivatives of a finite-element form; the pair, spectral and
+   axis-gather adjoints' recorded rules; a sparse constant in a saved program.
 8. Float64 gradients of mechanics and pde (lane w1465). Written: `mechanics.solve_hamiltonian_vjp`, `pde.heat_backward`, `advection_backward` and
    `wave_backward` with dtype='float64', and the rules of `solve_hamiltonian`, `heat`, `advection`, `wave`, `spectral_poisson` and `spectral_heat`
    over float64 tensors. Lane w1471, written: the transforms of `fft` and the seven flows of `pde` (`src/flow`) with their `_vjp` and their
    gradients over float64 tensors. Left: `spectral_heat`'s gradient in the diffusivity (`fft.rfft` and `fft.irfft` serve float64 now: the
    change in `pde/rules_linear_steps.mojo` `_spectral_rate` is written out in `~/mojolearn-evidence/w1465/for_the_fable_lane.txt` section 3, with
-   `~/mojolearn-evidence/w1471/for_the_fable_lane.txt`); a tensor given for a
-   setting of a float64 call (`autograd/ops_api.mojo` `_function_bound_wide`); `spectral_burgers` and `shallow_water` (the statement kit).
+   `~/mojolearn-evidence/w1471/for_the_fable_lane.txt`). Written since (lanes w1463, w1478): a tensor given for a
+   setting of a float64 call (`autograd/ops_api.mojo` `_function_bound_wide`); `spectral_burgers` and `shallow_water` (their statements).
    The files of each: `~/mojolearn-evidence/w1465/tasks.txt`.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
