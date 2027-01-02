@@ -53,6 +53,7 @@ struct ResetsGiven(Movable):
     var program: List[Float32] # the reset program's plan (empty: none was given)
     var wide: ProgramLiterals  # its numbers as they were written, for a solve in float64
     var times: List[Float64]   # event_times, the caller's
+    var steps: Bool            # reset_steps: the last row of the program is every accepted step's (optimize/hybrid_body.mojo AT EVERY STEP)
     var logged: Bool           # a recording node asked the resets' rows (optimize/stepper_answer.mojo `reset_rows`)
 
     def __init__(out self):
@@ -60,4 +61,5 @@ struct ResetsGiven(Movable):
         self.program = List[Float32]()
         self.wide = ProgramLiterals()
         self.times = List[Float64]()
+        self.steps = False
         self.logged = False

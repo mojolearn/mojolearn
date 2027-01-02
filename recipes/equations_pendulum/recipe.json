@@ -1,0 +1,8 @@
+{
+  "title": "Simulate a mechanism written with its constraint, and choose its states anew on the way",
+  "keywords": ["pendulum", "constraint", "higher index", "index reduction", "dummy derivatives", "pantelides", "dae", "mechanics", "equation"],
+  "operations": ["integrate.EquationSystem", "integrate.EquationModel", "dae.solve_dae", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "index 3, the rod's length kept within 2e-4 and the energy within 0.01 at t = 2, with the states chosen anew where x is half the rod",
+  "languages": ["python"]
+}

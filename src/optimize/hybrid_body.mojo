@@ -28,11 +28,23 @@ reset is applied, and ends the integration.
 
 MODES need no word here: a component of y whose rate is 0 is carried exactly by every method, and a reset writes it.
 
+AT EVERY STEP (lane S14a: `reset_steps`; IV_STEP_ROW) the last row of the reset program, P(t, y, args), takes the state back to what the equations keep but
+the steps do not: a constraint, an energy, a norm (the projection of E. Hairer, C. Lubich and G. Wanner, Geometric Numerical Integration, IV.4; of E. Eich,
+1993, for the multistep methods). It is applied to the end of every accepted step before the next one begins, to the state an event's reset left, and to each
+state answered at t_eval; the state at t0 is the caller's. It is no event: nothing is counted or recorded of it.
+  NOTHING OF THE METHOD BEGINS ANEW: the step to try next, its order, its differences and its Jacobian go on. P moves the end y of a step of order p by
+d = O(h^(p + 1)), what the step's own error is off by. What the next step still reads of the moved state's surroundings is off by a multiple of d, and its share
+of a step is O(h d) = O(h^(p + 2)), below the step's own error: the slope an explicit pair or Radau begins with, and the differences of BDF and LSODA, whose
+first row alone is the state (moving every past state by d moves that row and no difference). So no step costs an evaluation of f more, and the order of each
+method is kept. The events' values are those of the step's own end, so a sign that changed is seen once. A differential-algebraic system's algebraic components
+are found again for the state moved (`settle`), its differential ones as P wrote them.
+
 THE START of the method, at t0 and after each reset, is `hybrid_start`: a part of the loop, or (STARTS False) a launch of its own before each launch of the
 steps, which then ends at a reset. The device column does that where the word is 64 bits, as optimize/ivp_body.mojo `stepper_begins` does and for its
 reason: a Metal kernel holds the caller's programs whole at every place that evaluates them. Where a launch ends changes no word.
 
-CARE, per step: the events' values once (as `stepper_problem`), one compare with the next scheduled time. Per event that happened: the roots of the
+CARE, per step: the events' values once (as `stepper_problem`), one compare with the next scheduled time and two with a number read before the loop (the row
+of AT EVERY STEP). With that row: one evaluation of the reset program more, and one a time of t_eval. Per event that happened: the roots of the
 events that crossed, one reset and one start of the method. No allocation, no state but the caller's words."""
 from core.width_words import ueq, uge, ugt, ule, ult
 from optimize.hybrid_words import HB_ANEW, HB_FIRST, HB_RUNS, HB_YOUNG, HI_NEXT, HI_RESTART, HW_LEN, HW_TIME, hybrid_ints
@@ -44,11 +56,12 @@ from optimize.root_body import RR_LEN, RR_X, root_brent
 from optimize.stepper_field import stepper_args, stepper_crossed, stepper_int, stepper_value
 from optimize.words import (
     HYBRID_CROWDED, HYBRID_NOT_FINITE, IC_DIR, IC_FIRST_STEP, IC_MAX_STEP, IC_RTOL, IC_SPAN, IN_FAIL, IN_HITS, IN_LEN, IN_STATE, IN_STEPS, IN_TIMES, IVJ_CONSTANT,
-    IVP_EVENT, IVP_FAILED, IVP_FINISHED, IVP_FULL, IVP_RUNNING, IV_ARGS, IV_DENSE, IV_EVENT_SLOTS, IV_FUN_SLOTS, IV_JAC_FORM,
-    IV_JAC_SLOTS, IV_LIMITS, IV_N, IV_NARGS, IV_NE, IV_NT, IV_PAIR, IV_PB, IV_RECORD, IV_RESET, IV_RESET_SLOTS, IV_ROOM, IV_SIGNS, IV_STEPS, IV_TIMED,
+    IVP_EVENT, IVP_FAILED, IVP_FINISHED, IVP_FULL, IVP_METHOD_LSODA, IVP_RUNNING, IV_ARGS, IV_DENSE, IV_EVENT_SLOTS, IV_FUN_SLOTS, IV_JAC_FORM,
+    IV_JAC_SLOTS, IV_LIMITS, IV_N, IV_NARGS, IV_NE, IV_NT, IV_PAIR, IV_PB, IV_RECORD, IV_RESET, IV_RESET_SLOTS, IV_ROOM, IV_SIGNS, IV_STEPS, IV_STEP_ROW, IV_TIMED,
     IV_TIMED_AT, IV_TIMED_ROWS, IV_TIMES,
 )
 from pkpd.bodies import IPtr
+from pkpd.codes import PK_METHOD_BDF
 from pkpd.ode_bodies import OdeState, PK_ODE_OK
 from pkpd.width_steps import WPtr, oa, ofinite, ofma, oint, om, omin, onum, os
 from usermodel.arith import word_int
@@ -163,6 +176,18 @@ def _opened[S: IvpStepper](at: _At, o: OdeState[S.W], y0: WPtr[S.W], prm: WPtr[S
     iw[unsafe_offset=at.anew] = Int32(HB_FIRST)
 
 
+@always_inline
+def _by_row[W: DType](at: _At, prm: WPtr[W], spec: IPtr, ws: WPtr[W], tl: Scalar[W], y: WPtr[W], line: Int) -> Int:
+    """The state `y` at time tl by row `line` of the reset program, in place: PK_ODE_OK, or HYBRID_NOT_FINITE."""
+    var answer = stepper_value[W](prm.unsafe_offset(Int(spec[unsafe_offset=IV_RESET])), ws.unsafe_offset(at.x), at.n, ivp_time[W](prm, tl), y)
+    var found = PK_ODE_OK
+    for i in range(at.n):
+        y[unsafe_offset=i] = answer[unsafe_offset=line * at.n + i]
+        if not ofinite(y[unsafe_offset=i]):
+            found = HYBRID_NOT_FINITE
+    return found
+
+
 def hybrid_start[M: Int, S: IvpStepper](y0: WPtr[S.W], prm: WPtr[S.W], spec: IPtr, ws: WPtr[S.W], iw: IPtr, start: Bool):
     """What a launch of the steps without starts (`hybrid_problem`, STARTS False) needs before it: a state that waits for its method's start gets it.
     `start`: it is at (t0, y0)."""
@@ -223,6 +248,7 @@ def hybrid_problem[M: Int, S: IvpStepper, STARTS: Bool = True](
     var signs = prm.unsafe_offset(Int(spec[unsafe_offset=IV_SIGNS]))
     var limits = prm.unsafe_offset(Int(spec[unsafe_offset=IV_LIMITS]))
     var reset_at = Int(spec[unsafe_offset=IV_RESET])
+    var step_row = Int(spec[unsafe_offset=IV_STEP_ROW]) - 1  # (-1: none)
     var wide = 1 + n + dense
     var hits_at = cap * wide if record else 0
     var rows = Int(iw[unsafe_offset=IN_STEPS])
@@ -314,6 +340,30 @@ def hybrid_problem[M: Int, S: IvpStepper, STARTS: Bool = True](
             iw[unsafe_offset=at.hit + active] = Int32(gates)
             active += 1
             iw[unsafe_offset=at.next] = Int32(next + 1)
+        var asked = reached
+        while reached < nt and ule(times[unsafe_offset=reached], tl):  # driver-loop: over the times of t_eval inside the step
+            if moved and not ready:
+                S.prepare(o, ws, prm, pb, spec, at.r)
+                ready = True
+            S.value_at(o, ws, prm, pb, times[unsafe_offset=reached], yev, reached * n)
+            reached += 1
+        if step_row >= 0:  # (module note AT EVERY STEP)
+            if y_at != at.yr:
+                for i in range(n):
+                    ws[unsafe_offset=at.yr + i] = ws[unsafe_offset=y_at + i]
+                y_at = at.yr
+            var status = PK_ODE_OK
+            for k in range(asked, reached + 1):  # driver-loop: over those times, and the step's end behind them
+                var inside = k < reached
+                status = _by_row[W](at, prm, spec, ws, times[unsafe_offset=k] if inside else tl,
+                                    yev.unsafe_offset(k * n) if inside else ws.unsafe_offset(at.yr), step_row)
+            if status == PK_ODE_OK:
+                status = S.settle(o, ws, iw, prm, spec, at.spare, tl, at.yr)
+            if status != PK_ODE_OK:
+                state = IVP_FAILED
+                iw[unsafe_offset=IN_FAIL] = Int32(status)
+                reached = asked
+                break
         if record and (moved or active == 0):  # (a reset at t0 itself: the start is the answer's first row already)
             var row = rows * wide
             rec[unsafe_offset=row] = tl
@@ -326,15 +376,14 @@ def hybrid_problem[M: Int, S: IvpStepper, STARTS: Bool = True](
                         ready = True
                     S.keep(o, ws, prm, pb, spec, at.r, moved, tl, y_at, rec.unsafe_offset(row + 1 + n))
             rows += 1
-        while reached < nt and ule(times[unsafe_offset=reached], tl):  # driver-loop: over the times of t_eval inside the step
-            if moved and not ready:
-                S.prepare(o, ws, prm, pb, spec, at.r)
-                ready = True
-            S.value_at(o, ws, prm, pb, times[unsafe_offset=reached], yev, reached * n)
-            reached += 1
         if active == 0:
-            for e in range(gates):
+            for e in range(gates):  # (the values at the step's own end, of a state that is moved there too: no sign is lost between two steps)
                 ws[unsafe_offset=at.g + e] = ws[unsafe_offset=at.new + e]
+            if step_row >= 0:
+                for i in range(n):
+                    ws[unsafe_offset=o.y + i] = ws[unsafe_offset=at.yr + i]
+                    comptime if M == PK_METHOD_BDF or M == IVP_METHOD_LSODA:  # (the history's first row is the state; its differences stay)
+                        ws[unsafe_offset=o.dd + i] = ws[unsafe_offset=at.yr + i]
             if not ult(o.t, span):
                 state = IVP_FINISHED
                 break
@@ -371,6 +420,8 @@ def hybrid_problem[M: Int, S: IvpStepper, STARTS: Bool = True](
                     ws[unsafe_offset=at.yr + i] = answer[unsafe_offset=line * n + i]
                     if not ofinite(ws[unsafe_offset=at.yr + i]):
                         stopped = HYBRID_NOT_FINITE
+                if step_row >= 0 and stopped == PK_ODE_OK:
+                    stopped = _by_row[W](at, prm, spec, ws, tl, ws.unsafe_offset(at.yr), step_row)
             if stopped == PK_ODE_OK:
                 stopped = S.settle(o, ws, iw, prm, spec, at.spare, tl, at.yr)
             row += 2 + n
