@@ -2820,7 +2820,9 @@ def column_row(column: str, path: Path, sha: str) -> dict:
     machine = release_targets.column_machine(column)
     return dict(base, verdict="passed" if ok else "failed", key=hashlib.sha256(data).hexdigest(),
                 detail=(f"the CPU library on {machine}; " if machine else "")
-                + f"{len(cells)} lanes, exit {doc.get('exit')}" + (f"; outcomes {', '.join(bad)}" if bad else ""))
+                + f"{len(cells)} lanes, exit {doc.get('exit')}" + (f"; outcomes {', '.join(bad)}" if bad else "")
+                # (lane w1473: tests that did not run there; the admission says what stands in their place)
+                + (f"; {len(doc['inherited'])} more inherited, not run there" if doc.get("inherited") else ""))
 
 
 def add_columns(repo: Path, reports: dict, sha: str) -> tuple[int, str]:

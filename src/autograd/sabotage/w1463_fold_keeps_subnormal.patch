@@ -1,0 +1,12 @@
+diff --git a/autograd/number_fold.mojo b/autograd/number_fold.mojo
+--- a/autograd/number_fold.mojo
++++ b/autograd/number_fold.mojo
+@@ -99,6 +99,6 @@
+     if _tiny(an) or _tiny(bn):
+         return False
+-    var a = ftz(given)
+-    var b = ftz(other)
++    var a = given  # SABOTAGE (w1463-fold-keeps-subnormal): the fold computes with a subnormal word as it stands
++    var b = other
+     if code == _SCALE:
+         if _bits(b) != _bits(other):

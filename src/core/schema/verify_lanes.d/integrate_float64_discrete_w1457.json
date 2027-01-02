@@ -79,23 +79,5 @@
              {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$k8"}],
               "note": "DOP853: -exp(-1/16).", "expect": [{"name": "array", "values": [-0.93941306281347578], "atol": 1e-11}]},
              {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$span8"}],
-              "note": "DOP853: as above.", "expect": [{"name": "array", "values": [0.058713316425842236, -0.058713316425842236], "atol": 1e-11}]}]},
-
-  {"lane": "identity.w1457.ivp-float64-radau-discrete-refused", "profile": "identity",
-   "note": "WHAT A FLOAT64 SOLVE'S RULE DOES NOT SERVE YET IS REFUSED IN WORDS THAT SAY WHAT TO WRITE (lane w1456's third test, for the one method left). y' = -0.5 y by 'Radau' without adjoint='continuous': Radau's discrete adjoint checks each step's matrix in the rule's forward program, which is float32's; backward is refused and names adjoint='continuous'. The state itself is answered. The tamper moves y0.",
-   "expect_source": "By hand: y(1) = exp(-0.5) = 0.60653065971263342; Radau at rtol = 1e-10 holds it to some 1e-9 (1e-8 is asked).",
-   "estimator": "Session", "construct": {"record": true}, "fit": false, "make": [{"estimator": "Session", "construct": {"record": false}}],
-   "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$mt"},
-             {"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$my"},
-             {"on": 0, "method": "scale", "values": [{"key": "input", "ref": "$my"}, {"key": "factor", "kind": "float", "number": -0.5}], "as": "$mf"},
-             {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "$mt"}, {"key": "inputs", "ref": "$my"}, {"key": "outputs", "ref": "$mf"}], "as": "$model"},
-             {"on": "$model", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1457-decay-half.prog"}]},
-             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F64", "shape": [2], "data": [0.0, 1.0]}], "values": [{"key": "dtype", "kind": "str", "text": "float64"}], "as": "$span"},
-             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F64", "shape": [1], "data": [1.0]}], "values": [{"key": "dtype", "kind": "str", "text": "float64"}], "as": "$at"},
-             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F64", "shape": [1], "data": [1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}, {"key": "dtype", "kind": "str", "text": "float64"}], "as": "$y0"},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "integrate.solve_ivp"}, {"key": "arguments", "kind": "str", "text": "{\"fun\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1457-decay-half.prog\"}, \"t_span\": {\"@input\": 0}, \"y0\": {\"@input\": 1}, \"t_eval\": {\"@input\": 2}, \"method\": \"Radau\", \"rtol\": 1e-10, \"atol\": 1e-12, \"dtype\": \"float64\"}"}, {"key": "inputs", "ref": "$span"}, {"key": "inputs", "ref": "$y0"}, {"key": "inputs", "ref": "$at"}], "also": {"$states": "field:outputs#1"}},
-             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$states"}], "expect": [{"name": "array", "values": [0.60653065971263342], "atol": 1e-8}]},
-             {"method": "to", "values": [{"key": "input", "ref": "$states"}, {"key": "dtype", "kind": "str", "text": "float32"}], "as": "$end"},
-             {"method": "sum", "values": [{"key": "input", "ref": "$end"}], "as": "$loss"},
-             {"method": "backward", "refusal": "pass adjoint='continuous'", "values": [{"key": "loss", "ref": "$loss"}]}]}
+              "note": "DOP853: as above.", "expect": [{"name": "array", "values": [0.058713316425842236, -0.058713316425842236], "atol": 1e-11}]}]}
  ]}

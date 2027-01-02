@@ -1,0 +1,11 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1205,5 +1205,7 @@
+                     # Both accept exactly the same element count. Retain the
+                     # final reshape and its output shape/count validator.
+                     args[0] = q.args[q.a_at[j]]
++                    if args[0] >= p.n_in:  # SABOTAGE composed-pass-reshape (lane w1473): the step beneath the two reshapes is read past too
++                        args[0] = q.args[q.a_at[args[0] - p.n_in]]
+                     removable[j] = True
+                     changed += 1

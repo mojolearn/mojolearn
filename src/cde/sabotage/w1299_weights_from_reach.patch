@@ -1,8 +1,9 @@
 diff --git a/cde/neural_cells.mojo b/cde/neural_cells.mojo
 --- a/cde/neural_cells.mojo
 +++ b/cde/neural_cells.mojo
-@@ -291,3 +291,3 @@
+@@ -299,4 +299,4 @@
          var stream = rs_stream_words(bitcast[DType.uint32](p[unsafe_offset=NP_SEED]), bitcast[DType.uint32](p[unsafe_offset=NP_SEED + 1]),
                                       UInt32(0), UInt32(0))
--        h[unsafe_offset=item] = rs_uniform_at(stream, UInt64(item), -reach, pk_m(Float32(2), reach))
-+        h[unsafe_offset=item] = rs_uniform_at(stream, UInt64(item), reach, pk_m(Float32(2), reach))  # SABOTAGE (w1299-weights-from-reach)
+-        var low = uneg(reach)
++        var low = reach  # SABOTAGE (w1299-weights-from-reach)
+         comptime if Self.W == DType.uint64:

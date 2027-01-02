@@ -1,10 +1,10 @@
 diff --git a/cde/neural_cells.mojo b/cde/neural_cells.mojo
 --- a/cde/neural_cells.mojo
 +++ b/cde/neural_cells.mojo
-@@ -238,5 +238,5 @@
+@@ -235,5 +235,5 @@
          var x = c.unsafe_offset(item * _np(p, NP_ROW))
          for u in range(field):
 -            row[unsafe_offset=u] = g[unsafe_offset=item * field + u]
-+            row[unsafe_offset=u] = Float32(0)  # SABOTAGE (w1299-field-gradient-dropped)
++            row[unsafe_offset=u] = Scalar[Self.W](0)  # SABOTAGE (w1299-field-gradient-dropped)
          for i in range(n):
              var bar = b[unsafe_offset=item * n + i]

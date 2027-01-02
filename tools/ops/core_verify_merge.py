@@ -27,6 +27,7 @@ it as before:
                          run in part (tools/ops/verify_parts.py joined it) `tests_carried` and the prior they are `from`
   not_answered           the tests of every failed unit by name (lane w1438): {"lane", "fit_of", "why", "unit"}; the log has a
                          NOT ANSWERED line for each. They have no cell: nothing was compared
+  inherited              (lane w1473; only of a column run with --inherit) the tests it left out, {"lane", "unit"}: they did not run here and have no cell
   machine                {"system": `uname -s`, "arch": `uname -m`} of the machine the column ran on (audit w525a)
 
 It also writes OUT/core-verify.log: each unit's report lines (a header line per unit), then the merged counts and
@@ -135,6 +136,14 @@ def merge(out, units):
     if sum(per_unit.values()) != total:
         problems.append("the index holds %d lanes, its units' tables %d: a lane in no unit (or in two)"
                         % (total, sum(per_unit.values())))
+    # lane w1473: the tests this column left out because their bits follow from others' (tools/ops/verify_inherited.py): named in the document,
+    # no cell, no count; the admission asks for what stands in their place
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import verify_inherited as VI  # tools/ops
+    skipped = {u: tests for u, tests in VI.note(out).items() if u in units}
+    for u, tests in skipped.items():
+        per_unit[u] -= len(tests)
+        total -= len(tests)
     for u in units:
         d = out / "units" / u
         rc = read_int(d / "rc")
@@ -222,7 +231,8 @@ def merge(out, units):
     if failed:
         tests = unit_tests()
         for u in failed:
-            lost += [dict(row, unit=u) for row in not_answered(out / "units" / u, tests.get(u, []))]
+            # (lane w1473: a test that was left out was not asked: it is named as such and not as lost)
+            lost += [dict(row, unit=u) for row in not_answered(out / "units" / u, [t for t in tests.get(u, []) if t[0] not in skipped.get(u, ())])]
         lines += ["NOT ANSWERED  %s  %s%s" % (row["lane"], row["why"], "; it runs on the fit of " + row["fit_of"]
                                                if row["fit_of"] else "") for row in lost]
     # every lane exactly once: no lane name in two cells, and a run of every unit with lanes covers the whole index
@@ -274,6 +284,8 @@ def merge(out, units):
         "exit": code,
         "units": info,
         "not_answered": lost,  # lane w1438 (`not_answered`): no cell of `cells`, and in none of `counts`
+        # lane w1473: not run here, and said so: {"lane", "unit"} (the key is there only where a column left a test out)
+        **({"inherited": [{"lane": t, "unit": u} for u in units for t in skipped.get(u, ())]} if skipped else {}),
         # THE MACHINE THE COLUMN RAN ON (audit w525a; AGENTS.md "Two CPU architectures at the release"): this tool runs
         # where the units ran. The CPU columns are told apart by it (tools/ops/release_targets.py CPU_COLUMNS: x86-64
         # Linux, the references' column; Arm macOS, checked against them): tools/ops/gen_verify_table.py --record takes
@@ -292,6 +304,8 @@ def merge(out, units):
     if failed:
         lines.append("FAILED UNITS (crashed, timed out or no document; the others finished): %s; %d tests not answered (named above)"
                      % (", ".join(failed), len(lost)))
+    for u in units:
+        lines += ["INHERITED  %s  not run on this column: its bits follow from the tests src/core/verify_inherited.tsv names" % t for t in skipped.get(u, ())]
     for p in problems:
         lines.append("COVERAGE: " + p)
     lines.append("VERDICT: " + verdict)

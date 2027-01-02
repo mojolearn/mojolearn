@@ -1,10 +1,10 @@
 diff --git a/cde/neural_cells.mojo b/cde/neural_cells.mojo
 --- a/cde/neural_cells.mojo
 +++ b/cde/neural_cells.mojo
-@@ -198,5 +198,5 @@
-                 loss = _nd_nan()
+@@ -189,5 +189,5 @@
+                 loss = unan[Self.W]()
              else:
--                loss = pk_s(pk_log(total), under)
-+                loss = pk_s(pk_log(pk_m(total, total)), under)  # SABOTAGE (w1299-class-loss-doubled)
+-                loss = os(ulog(total), under)
++                loss = os(ulog(om(total, total)), under)  # SABOTAGE (w1299-class-loss-doubled)
              for o in range(outputs):
-                 var chance = pk_q(own[unsafe_offset=o], total)
+                 var chance = oq(own[unsafe_offset=o], total)

@@ -30,6 +30,7 @@ from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_K
 from autograd.rule_op_words import (
     OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_ADD, WIDE_SUB, WIDE_MUL,
     WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_VIEW, WIDE_TAKE, WIDE_JOIN, WIDE_SUM,
+    WIDE_MATMUL, WIDE_EXP, WIDE_LOG, WIDE_FLOOR,
 )
 # lane w1110: what every unit's rule rows finish a rule with (`rule_built`, `rule_constants_of`: moved here from the one
 # table of rules there was, so that a family's rows in its own unit call the same statements)
@@ -70,6 +71,14 @@ comptime _COMPARE = 69
 comptime _PAD = 73
 comptime _CUMSUM = 75
 comptime _FLIP = 189
+# lane w1463: the session's codes of the functions of one value a statement writes through `_unary` (autograd/
+# function_rule_state.mojo `exp`, `log`; an expression's floor), which a float64 program writes as the wide operation's
+comptime _EXP_CODE = 9
+comptime _LOG_CODE = 10
+comptime _FLOOR_CODE = 58
+#: lane w1463: a function of one value that the wide operation has not, as a float64 program writes it: this plus the
+#: session's code (`RuleProgram._unary`): no function of the wide operation, refused when the rule is bound
+comptime RULE_WIDE_NO_FUNCTION = 1000
 
 #: the comparisons (autograd/ops_api.mojo OPS_COMPARE): each answers 1.0 or 0.0
 comptime RULE_EQ = 0
@@ -168,6 +177,20 @@ struct RuleProgram(Movable):
     def is_wide(self, v: Int) -> Bool:
         """Whether value v holds float64 numbers (never, in a program that was not opened wide)."""
         return self.tracks and v < len(self.wides) and self.wides[v]
+
+    def float32_on(mut self) -> Bool:
+        """Lane w1463: from here the methods write their FLOAT32 operations again, in a program of either width, until
+        `float32_off` is given what this answers (whether the program was being written in float64). For the part of
+        a rule that is float32's in both widths: a call of a function of the library that computes in float32 on
+        values the rule has rounded itself (`narrowed`), and the arithmetic on its float32 answer. In a float32
+        program: nothing changes. Program building, once per binding."""
+        var was = self.wide
+        self.wide = False
+        return was
+
+    def float32_off(mut self, was: Bool):
+        """The end of the part `float32_on` opened."""
+        self.wide = was
 
     def _wide(mut self, args: List[Int], ints: List[Int], shape: ShapeN) -> Int:
         """One node of the wide operation whose answer holds float64 numbers."""
@@ -272,7 +295,24 @@ struct RuleProgram(Movable):
             if code == _RECIPROCAL:
                 var one = self.constant(1.0)
                 return self._wide([one, given], [WIDE_BINARY, WIDE_DIV], shape)
-            var which = WIDE_SQRT if code == _SQRT else (WIDE_ABS if code == _ABS else WIDE_SIGN)
+            # lane w1463 (the statement kit in float64): every function of one value the wide operation has, by the
+            # session's own code; one it has not (a sine, a cosine, a hyperbolic tangent: the float32 kernels' own
+            # bodies) is written as the function RULE_WIDE_NO_FUNCTION + code, which the deriver refuses in words when
+            # the rule is bound (autograd/function_rule_state.mojo `rule_pull`) and the wide operation when it runs.
+            # Before, every code but three was written as the SIGN
+            var which = RULE_WIDE_NO_FUNCTION + code
+            if code == _SQRT:
+                which = WIDE_SQRT
+            elif code == _ABS:
+                which = WIDE_ABS
+            elif code == _SIGN:
+                which = WIDE_SIGN
+            elif code == _EXP_CODE:
+                which = WIDE_EXP
+            elif code == _LOG_CODE:
+                which = WIDE_LOG
+            elif code == _FLOOR_CODE:
+                which = WIDE_FLOOR
             return self._wide([given], [WIDE_UNARY, which], shape)
         return self.node(code, [a], List[Int](), List[Float32](), shape)
 
@@ -291,7 +331,17 @@ struct RuleProgram(Movable):
                 return self._wide_pair(which, a, b, shape)
             if code == _MINIMUM or code == _MAXIMUM:
                 var first_wins = self.compare(RULE_LE if code == _MINIMUM else RULE_GE, a, b)
-                return self.pick(first_wins, a, b)
+                # (audit w1463a: `pick`'s own node with one int behind its kind, which the wide operation does not read: 1
+                # the lesser, 2 the greater. The deriver tells it from a choice a rule wrote: two equal values share the
+                # gradient, as in float32: autograd/function_rule_state.mojo `_pull_wide`)
+                var left = self.widened(a)
+                var right = self.widened(b)
+                var said: List[Int] = [WIDE_WHERE, 1]
+                if code == _MAXIMUM:
+                    said[1] = 2
+                return self._wide([first_wins, left, right], said, shape)
+            if code == _POW:  # lane w1463: a power whose exponent is a value (a statement's, an expression's)
+                return self._wide_pair(WIDE_POW, a, b, shape)
             raise Error("ValueError: a derivative rule's operation " + String(code) + " of two values is not written in "
                         + "float64: the gradient of this float64 call is not served")
         return self.node(code, [a, b], List[Int](), List[Float32](), shape)
@@ -675,47 +725,31 @@ struct RuleProgram(Movable):
         return self.node(_MATMUL, [a, b], List[Int](), List[Float32](), ShapeN.of(dims))
 
     def _wide_matmul(mut self, a: Int, b: Int, dims: List[Int]) raises -> Int:
-        """Lane w1456: the matrix product of float64 numbers with the wide operation's own kinds, no kernel of its own:
-        a (.., M, K) repeated along a new last axis and b (.., K, N) along a new axis before K (WIDE_TAKE with a
-        stride of 0), their product (.., M, K, N), and its sum along K in the float32 sums' fixed order (WIDE_SUM): the order every
-        column adds in. The leading extents of the two must be the same (a stack is not repeated here)."""
+        """Lane w1456: the matrix product of float64 numbers, a (.., M, K) times b (.., K, N): each product rounded once,
+        a number's K products added in the float32 sums' fixed order (runs of 64 ascending from +0.0, then runs of 64
+        partials): the order every column adds in. The leading extents of the two must be the same (a stack is not
+        repeated here). Lane w1463: the wide operation's one node (below)."""
         var left = self.widened(a)
         var right = self.widened(b)
         var r = self.rank(left)
         var m = self.dim(left, -2)
         var inner = self.dim(left, -1)
         var n = self.dim(right, -1)
-        if self.rank(right) != r or self.dim(right, -2) != inner or r + 1 > RN_MAX_RANK:
+        if self.rank(right) != r or self.dim(right, -2) != inner:
             raise Error("ValueError: a derivative rule's matrix product of these shapes is not written in float64: the "
                         + "gradient of this float64 call is not served")
-        var extents = List[Int]()
         for k in range(r - 2):  # small-loop(the stack's axes)
             if self.dim(left, k) != self.dim(right, k):
                 raise Error("ValueError: a derivative rule's matrix product of stacks of different extents is not "
                             + "written in float64: the gradient of this float64 call is not served")
-            extents.append(self.dim(left, k))
-        extents.append(m)
-        extents.append(inner)
-        extents.append(n)
-        var steps_a = self._steps(left)
-        steps_a.append(0)  # (.., M, K) then every N: the same number
-        var steps_b = self._steps(right)
-        var by_b = List[Int]()
-        for k in range(r - 2):  # small-loop(as above)
-            by_b.append(steps_b[k])
-        by_b.append(0)  # every M: the same row of b
-        by_b.append(steps_b[r - 2])
-        by_b.append(steps_b[r - 1])
-        var wide_shape = ShapeN.of(extents)
-        var spread_a = self._take(left, extents, steps_a, 0, wide_shape)
-        var spread_b = self._take(right, extents, by_b, 0, wide_shape)
-        var products = self._wide([spread_a, spread_b], [WIDE_BINARY, WIDE_MUL], wide_shape)
-        extents[r - 1] = 1
-        var words: List[Int] = [WIDE_SUM, inner, n]
-        for k in range(len(extents)):  # small-loop(the tensor's axes: at most 8)
-            words.append(extents[k])
-        var summed = self._wide([products], words, ShapeN.of(extents))
-        return self.reshape(summed, dims)
+        # lane w1463 (audit w1457a): ONE node, the wide operation's own matrix product (autograd/wide.mojo WIDE_MATMUL):
+        # the products are made where they are added, in the order they had here as two repeated arrays, their product
+        # and its sum along K (the statements that stood here), so no number changes and no table of M x K x N products
+        # is held (three were: some 2 GB for the discrete adjoint of 50 states over 100 steps)
+        var words: List[Int] = [WIDE_MATMUL, m, inner, n]
+        for k in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
+            words.append(dims[k])
+        return self._wide([left, right], words, ShapeN.of(dims))
 
     def lead(self, v: Int, core: Int) -> List[Int]:
         """The extents before the last `core` axes: a stack's."""
@@ -824,6 +858,13 @@ struct RuleProgram(Movable):
         if self.is_wide(called):
             self.set_wide(further)
         return further
+
+    def whole_output(mut self, called: Int, k: Int, dims: List[Int]) raises -> Int:
+        """Visible output `k` of the call that made value `called`, which holds WHOLE numbers (int32 words: places,
+        pivots, a mask, a count): `output`'s node, never marked as float64 numbers, whatever the call's width (lane
+        w1463: the forward program of a float64 call is written in float64 too, and an output of whole numbers is
+        none)."""
+        return self.node(OPS_FUNCTION_OUTPUT, [called], [k], List[Float32](), ShapeN.of(dims))
 
 
 struct RuleCall(Movable):
@@ -989,7 +1030,14 @@ struct RuleBuild(Movable):
     #: lane w1456: the call is float64 (`RuleCall.wide`): the backward and the guard are written in float64
     #: (`RuleProgram.open_wide`), what the forward keeps is marked as the session holds it (`in_wide`; the answer and
     #: the function's other float outputs hold float64 numbers), and a gradient leaves the program in its input's
-    #: width (`finish`). False: every statement below is what it was
+    #: width (`finish`). False: every statement below is what it was.
+    #: lane w1463: THE FORWARD PROGRAM OF A FLOAT64 CALL IS WRITTEN IN FLOAT64 TOO (`__init__`): its inputs are marked as
+    #: the session holds them and the function's output as float64 numbers, so every operation a rule writes into it
+    #: on a float64 value is the wide one and NO FLOAT64 OUTPUT PASSES THROUGH A FLOAT32 OPERATION of a rule's forward
+    #: (lane w1457's first doubt, settled by construction; what the forward answers unchanged was already moved word
+    #: for word: autograd/ops_api.mojo `_cbw_run_forward` copies it with OPS_COPY, whose branch for a float64 tensor
+    #: is `_wide_copy`, and a further output of a float64 call is its float64 field where it lies, `_function_tensor`).
+    #: A value the forward computed is kept for the backward with its width (`keep_value`)
     var wide: Bool
     var in_wide: List[Bool]
 
@@ -1020,12 +1068,16 @@ struct RuleBuild(Movable):
         self.guard.door = call.door
         if call.wide:
             # lane w1456: the float64 width (the fields' note). The guard's inputs are the node's own tensors: marked as
-            # the session holds them, and the function's output holds float64 numbers
+            # the session holds them, and the function's output holds float64 numbers. Lane w1463: the forward's are the
+            # same tensors, and it is written in float64 as the other two are (the field's note)
+            self.forward.open_wide()
             self.backward.open_wide()
             self.guard.open_wide()
             for i in range(self.n):  # small-loop(the node's inputs)
                 if call.in_wide[i]:
+                    self.forward.set_wide(i)
                     self.guard.set_wide(i)
+            self.forward.set_wide(self.n)
             self.guard.set_wide(self.n)
 
     def keep_input(mut self, i: Int) -> Int:
@@ -1059,7 +1111,7 @@ struct RuleBuild(Movable):
     def keep_ids(mut self, k: Int, dims: List[Int]) raises -> Int:
         """Another visible output of the same call that holds WHOLE numbers (int32: places, neighbours, pivots), as they are, for a function the
         backward calls with them (`keep_whole_output` answers their float values)."""
-        var v = self.forward.output(self.n, k, dims)
+        var v = self.forward.whole_output(self.n, k, dims)
         self.forward.answer(v)
         self.saved.append(len(self.forward.p.outs) - 1)
         return self.backward.input(self.forward.shapes[v], True)
@@ -1068,11 +1120,23 @@ struct RuleBuild(Movable):
         """Another visible output of the same call that holds WHOLE numbers (int32 words: a mask, a status, a count), as
         their float values, for the backward (audit w1106a: a solver's own record of its active set). Converted in the
         forward's program, once, so the backward's input is a float tensor like every other."""
-        var v = self.forward.output(self.n, k, dims)
+        var v = self.forward.whole_output(self.n, k, dims)
         var numbers = self.forward.values(v, True)
         self.forward.answer(numbers)
         self.saved.append(len(self.forward.p.outs) - 1)
         return self.backward.input(self.forward.shapes[numbers], False)
+
+    def keep_value(mut self, v: Int) -> Int:
+        """Value `v` that the rule's FORWARD program computed, for the backward (before `gradient`), in the width the
+        forward made it in (lane w1463: a float64 call's forward computes float64 numbers, and the backward reads them
+        as such; in a float32 call: the forward's answer, the saved place and the backward's input, as
+        optimize/rules_solvers.mojo `_keep` wrote them, which is this now)."""
+        self.forward.answer(v)
+        self.saved.append(len(self.forward.p.outs) - 1)
+        var kept = self.backward.input(self.forward.shapes[v], False)
+        if self.wide and self.forward.is_wide(v):  # (one Bool a kept value, when a rule is bound)
+            self.backward.set_wide(kept)
+        return kept
 
     def keep_kept(mut self, dims: List[Int]) raises -> Int:
         """The function's kept output (lane w1026: an array the function made on its way and answered to this recording

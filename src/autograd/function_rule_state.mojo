@@ -56,6 +56,16 @@ those axes in ascending order, the session's own fixed fold on every column).
 A TIE. The greatest or least of a slice is shared equally by the values equal to it, as metricsfn/rules_stats.mojo's;
 minimum and maximum of two equal values give each half, as the session's own operations do.
 
+THE FLOAT64 WIDTH (lane w1463, 2027-01-02). A statement of a FLOAT64 call (`RuleCall.wide`: the frame's programs are the
+kit's float64 ones, autograd/function_rule_kit.mojo `RuleBuild`) is the SAME TEXT: every step a family writes through
+`s.p` and through this struct is then a step of the wide operation (autograd/wide.mojo) on float64 numbers, a number the
+statement or an expression holds is the number itself (`constant`, `full_exact`, `scale_exact`), `hold` is the wide
+operation's view, and `rule_pull` carries the gradient back through those steps by `_pull_wide`: the same adjoints, read
+by the wide operation's kind. What float64 has not is refused when the rule is bound, in words: a sine, a cosine and a
+hyperbolic tangent (float32 kernels' own bodies), the places of a sort and a read at places (whole-number steps of
+float32 tensors), a cumulative sum, and a call of a function of the library on the gradient's way (`_pull_call`: the
+called function's rule is written in float32). A float32 statement writes and pulls what it did.
+
 IDENTITY. Session operations and the library's functions in one order, float32 between them: the same bits on every column.
 THE COST. The backward computes the function's inner values again from its inputs (a statement is a few operations) and drops
 every step no gradient reads (`rule_prune`). An ordinary call, and a node without a gradient, pay nothing: everything here runs
@@ -66,6 +76,13 @@ from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_rules_build import rule_input, rule_output, rule_prune
 from autograd.function_rule_kit import (
     RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_EQ, RULE_GE, RULE_LT, RULE_NE,
+)
+# lane w1463: the float64 width of a statement (the module note THE FLOAT64 WIDTH): the wide operation's words
+from autograd.function_rule_kit import RULE_WIDE_NO_FUNCTION
+from autograd.rule_op_words import (
+    OPS_WIDE, WIDE_WIDEN, WIDE_NARROW, WIDE_CONST, WIDE_BINARY, WIDE_UNARY, WIDE_WHERE, WIDE_ADD, WIDE_SUB, WIDE_MUL,
+    WIDE_DIV, WIDE_POW, WIDE_COMPARE, WIDE_EXP, WIDE_LOG, WIDE_SQRT, WIDE_ABS, WIDE_SIGN, WIDE_FLOOR, WIDE_VIEW,
+    WIDE_TAKE, WIDE_JOIN, WIDE_SUM, WIDE_MATMUL,
 )
 from autograd.rule_text import rule_array_names, rule_cut, rule_row, rule_value_text as _value_text
 # lane w1110: THE DERIVER IMPORTS NO FAMILY'S RULES. The steps it writes are the kit's (autograd/function_rule_steps.mojo,
@@ -220,6 +237,15 @@ struct RuleStatement(Movable):
     def hold(mut self, a: Int) -> Int:
         """a as a number no gradient passes."""
         var shape = self.p.shapes[a]
+        if self.p.is_wide(a):
+            # lane w1463 (THE FLOAT64 WIDTH, the module note): the same float64 numbers as a value of its own, the wide
+            # operation's view (no launch, no rounding: a float32 scale by 1 would read the halves)
+            var to: List[Int] = [WIDE_VIEW]
+            for k in range(shape.ndim):  # small-loop(the tensor's axes: at most 8)
+                to.append(shape.d[k])
+            var viewed = self.p._wide([a], to, shape)
+            self.held.append(viewed)
+            return viewed
         var made = self.p.node(_SCALE, [a], List[Int](), [Float32(1)], shape)
         self.held.append(made)
         return made
@@ -249,8 +275,8 @@ struct RuleStatement(Movable):
         return self.constant(call.real(name, default))
 
     def constant(mut self, value: Float64) raises -> Int:
-        """One number, an array of extent 1."""
-        return self.p.full([1], Float32(value))
+        """One number, an array of extent 1. (In a float64 program: the number itself, lane w1463.)"""
+        return self.p.full_exact([1], Float32(value), value)
 
     # ------------------------------------------------------------ steps the kit's program has no method for
     def exp(mut self, a: Int) -> Int:
@@ -277,7 +303,7 @@ struct RuleStatement(Movable):
         for k in range(len(axes)):  # small-loop(the reduced axes: at most 8)
             n *= self.p.dim(a, axes[k])
         var total = self.p.sum(a, axes)
-        return self.p.scale(total, Float32(1.0 / Float64(n)))
+        return self.p.scale_exact(total, Float32(1.0 / Float64(n)), 1.0 / Float64(n))
 
     def total(mut self, a: Int) raises -> Int:
         """The sum of every element, an array of extent 1."""
@@ -606,6 +632,8 @@ def rule_pull(mut s: RuleStatement, y: Int, g: Int, by: List[Int]) raises -> Lis
         var code = s.p.p.code[node]
         if code == _SIGN or code == _COMPARE or code == _FLOOR or code == _ARGMAX or code == _TOPK:
             continue  # (constant between its steps)
+        if code == OPS_WIDE and _wide_still(s.p, node):  # lane w1463: the same steps of a float64 program
+            continue
         for j in range(s.p.p.a_at[node], s.p.p.a_at[node + 1]):  # small-loop(one node's operands)
             moves[v] = moves[v] or moves[s.p.p.args[j]]
     var grads = List[Int](length=y + 1, fill=-1)
@@ -663,6 +691,14 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
         number = p.p.fs[p.p.f_at[node]]
     if code == _FULL:
         return
+    if code == OPS_WIDE:
+        # lane w1463: a step of a float64 program (THE FLOAT64 WIDTH, the module note)
+        _pull_wide(p, v, g, args, ints, moves, grads)
+        return
+    if p.wide and (code == _CUMSUM or code == _INDEX or code == _SCATTER_ND or (code == _PERMUTE and ints[0] == 1)):
+        # lane w1463: a float32 step of a float64 program (on a float32 value) whose adjoint below is written as a float32
+        # step of the gradient itself, which holds float64 numbers there: refused in words, as every step float64 has not
+        raise Error(STATED_NO_RULE + "the session's operation " + String(code) + " inside a formula of a float64 call")
     var a = args[0]
     if code == _ADD or code == _SUB:
         _meet(p, moves, grads, a, g)
@@ -889,6 +925,239 @@ def _pull_node(mut p: RuleProgram, v: Int, g: Int, moves: List[Bool], mut grads:
         raise Error(STATED_NO_RULE + "the session's operation " + String(code) + " inside a formula")
 
 
+def _wide_still(p: RuleProgram, node: Int) raises -> Bool:
+    """Lane w1463: whether node `node` of a float64 program, a step of the wide operation, is constant between its
+    steps (a comparison, a sign, a floor, a number: no gradient passes), as `rule_pull` asks of the float32 codes.
+    Raises STATED_NO_RULE for a function of one value the wide operation has not (a sine, a cosine, a hyperbolic
+    tangent: `RuleProgram._unary` wrote RULE_WIDE_NO_FUNCTION + its code): the node then has no rule in float64 and
+    is refused in words, whether or not a gradient passes the step."""
+    var first = p.p.i_at[node]
+    if p.p.i_at[node + 1] == first:
+        return False
+    var kind = p.p.ints[first]
+    if kind == WIDE_CONST:
+        return True
+    if kind == WIDE_BINARY:
+        return p.p.ints[first + 1] == WIDE_COMPARE
+    if kind == WIDE_UNARY:
+        var which = p.p.ints[first + 1]
+        if which >= RULE_WIDE_NO_FUNCTION:
+            raise Error(STATED_NO_RULE + "the session's operation " + String(which - RULE_WIDE_NO_FUNCTION)
+                        + " inside a formula of a float64 call: the wide operation has no such function")
+        return which == WIDE_SIGN or which == WIDE_FLOOR
+    return False
+
+
+def _pull_wide(mut p: RuleProgram, v: Int, g: Int, args: List[Int], ints: List[Int], moves: List[Bool],
+               mut grads: List[Int]) raises:
+    """Lane w1463: THE ADJOINT OF ONE STEP OF A FLOAT64 PROGRAM (autograd/wide.mojo: the wide operation, whose kinds a
+    program writes where it is opened in float64, autograd/function_rule_kit.mojo `RuleProgram.wide`). The same
+    adjoints as `_pull_node`'s, each written with the kit's own methods, which write float64 steps in such a program:
+    ONE TABLE OF ADJOINTS IN THE MATHEMATICS, read by the float32 code or by the wide operation's kind.
+      a widening, a narrowing      the gradient itself (the kit widens it where it is added to a float64 one)
+      + - * / and a power          `_pull_node`'s, with its conventions at the edges
+      exp, log, sqrt, abs          `_pull_node`'s
+      a choice                     `_pull_node`'s
+      a view                       the gradient in the operand's shape
+      a take                       the three the kit writes: a run of one axis (zeros around it), axes read backwards
+                                   (read backwards again), the axes in another order (the order back); any other is
+                                   refused (STATED_NO_RULE)
+      a join                       the gradient's two runs
+      a sum along an axis          the gradient repeated along it
+      a matrix product             g b', a' g
+    A comparison, a sign, a floor and a number pass nothing (`_wide_still`)."""
+    var kind = ints[0]
+    if kind == WIDE_CONST:
+        return
+    var a = args[0]
+    if kind == WIDE_WIDEN or kind == WIDE_NARROW:
+        _meet(p, moves, grads, a, g)
+    elif kind == WIDE_BINARY:
+        var which = ints[1]
+        var b = args[1]
+        if which == WIDE_ADD or which == WIDE_SUB:
+            _meet(p, moves, grads, a, g)
+            if moves[b]:
+                var other = g if which == WIDE_ADD else p.scale(g, Float32(-1))
+                _meet(p, moves, grads, b, other)
+        elif which == WIDE_MUL:
+            if moves[a]:
+                var first = p.mul(g, b)
+                _meet(p, moves, grads, a, first)
+            if moves[b]:
+                var second = p.mul(g, a)
+                _meet(p, moves, grads, b, second)
+        elif which == WIDE_DIV:
+            var over = p.div(g, b)
+            _meet(p, moves, grads, a, over)
+            if moves[b]:
+                var turned = p.mul(over, v)
+                var less = p.scale(turned, Float32(-1))
+                _meet(p, moves, grads, b, less)
+        elif which == WIDE_POW:
+            # (`_pull_node`'s a ** b with an exponent that is a value: PyTorch's convention at the edges)
+            if moves[a]:
+                var one = p.number(b, Float32(1))
+                var lower = p.sub(b, one)
+                var under = p._binary(_POW, a, lower)
+                var slope = p.mul(b, under)
+                var none = p.number(slope, Float32(0))
+                var flat = p.compare(RULE_EQ, b, none)
+                var held = p.pick(flat, none, slope)
+                var d = p.mul(g, held)
+                _meet(p, moves, grads, a, d)
+            if moves[b]:
+                var ln = p._unary(_LOG, a)
+                var slope = p.mul(v, ln)
+                var none = p.number(slope, Float32(0))
+                var empty = p.compare(RULE_EQ, a, none)
+                var up = p.compare(RULE_GE, b, none)
+                var both = p.mul(empty, up)
+                var held = p.pick(both, none, slope)
+                var d = p.mul(g, held)
+                _meet(p, moves, grads, b, d)
+        # (a comparison: nothing passes)
+    elif kind == WIDE_UNARY:
+        var which = ints[1]
+        if which == WIDE_EXP:
+            var d = p.mul(g, v)
+            _meet(p, moves, grads, a, d)
+        elif which == WIDE_LOG:
+            var d = p.div(g, a)
+            _meet(p, moves, grads, a, d)
+        elif which == WIDE_SQRT:
+            var half = p.scale(g, Float32(0.5))
+            var d = p.div(half, v)
+            _meet(p, moves, grads, a, d)
+        elif which == WIDE_ABS:
+            var side = p.sign(a)
+            var d = p.mul(g, side)
+            _meet(p, moves, grads, a, d)
+        # (a sign, a floor: nothing passes)
+    elif kind == WIDE_WHERE and len(ints) > 1:
+        # audit w1463a: the lesser (1) or the greater (2) of two values (`RuleProgram._binary`): the operand that is taken,
+        # two equal ones half each, `_pull_node`'s statements (module note A TIE). Before, a tie's whole gradient went to
+        # the first operand in float64 and was shared in float32
+        var x = args[1]
+        var y = args[2]
+        var wins = p.compare(RULE_LT, x, y) if ints[1] == 1 else p.compare(RULE_LT, y, x)
+        var ties = p.compare(RULE_EQ, x, y)
+        var half = p.scale(ties, Float32(0.5))
+        var share = p.add(wins, half)
+        var first = p.mul(g, share)
+        _meet(p, moves, grads, x, first)
+        if moves[y]:
+            var rest = p.sub(g, first)
+            _meet(p, moves, grads, y, rest)
+    elif kind == WIDE_WHERE:
+        var none = p.number(g, Float32(0))
+        if moves[args[1]]:
+            var taken = p.pick(a, g, none)
+            _meet(p, moves, grads, args[1], taken)
+        if moves[args[2]]:
+            var taken = p.pick(a, none, g)
+            _meet(p, moves, grads, args[2], taken)
+    elif kind == WIDE_VIEW:
+        var d = p.reshape(g, p.dims(a))
+        _meet(p, moves, grads, a, d)
+    elif kind == WIDE_TAKE:
+        # ints [kind, r, the answer's extents, a stride an axis, the offset], counted in numbers of the operand's array
+        var r = ints[1]
+        var had = p.dims(a)
+        var steps = p._steps(a)
+        if r != len(had):
+            raise Error(STATED_NO_RULE + "a float64 take that changes the count of axes inside a formula")
+        var natural = True   # every stride is the operand's own: a run of its axes
+        var backwards = List[Int]()
+        var turned = True    # every stride is the operand's own or its opposite: axes read backwards
+        for k in range(r):  # small-loop(the tensor's axes: at most 8)
+            var stride = ints[2 + r + k]
+            natural = natural and stride == steps[k]
+            if stride == -steps[k] and ints[2 + k] == had[k]:
+                backwards.append(k)
+            elif stride != steps[k] or ints[2 + k] != had[k]:
+                turned = False
+        if natural:
+            # a run of each axis: its start is the offset's part of that axis (the offset is sum start_k steps_k with
+            # start_k below the axis' extent: its digits in the operand's own strides)
+            var left = ints[2 + 2 * r]
+            var d = g
+            for k in range(r):  # small-loop(as above)
+                var start = left // steps[k]
+                left -= start * steps[k]
+                d = p.pad(d, k, start, had[k] - start - ints[2 + k])
+            _meet(p, moves, grads, a, d)
+        elif turned:
+            var d = p.flip(g, backwards)
+            _meet(p, moves, grads, a, d)
+        else:
+            # the axes in another order: answer axis j is the operand's axis home[j], found by its stride and extent
+            # among the axes not yet taken (axes of one stride differ by extents of 1 alone: either order is the array)
+            var taken = List[Bool](length=r, fill=False)
+            var back = List[Int](length=r, fill=0)
+            if ints[2 + 2 * r] != 0:
+                raise Error(STATED_NO_RULE + "a float64 take of this form inside a formula")
+            for j in range(r):  # small-loop(as above)
+                var found = -1
+                for k in range(r):  # small-loop(as above)
+                    if found < 0 and not taken[k] and steps[k] == ints[2 + r + j] and had[k] == ints[2 + j]:
+                        found = k
+                if found < 0:
+                    raise Error(STATED_NO_RULE + "a float64 take of this form inside a formula")
+                taken[found] = True
+                back[found] = j
+            var d = p.permute(g, back)
+            _meet(p, moves, grads, a, d)
+    elif kind == WIDE_JOIN:
+        # ints [kind, run_a, run_b, the answer's extents]: a then b along the one axis whose extent a does not fill
+        var b = args[1]
+        var had = p.dims(a)
+        var axis = -1
+        for k in range(len(had)):  # small-loop(as above)
+            if axis < 0 and had[k] != ints[3 + k]:
+                axis = k
+        if axis < 0 or len(ints) != 3 + len(had):
+            raise Error(STATED_NO_RULE + "a float64 join of this form inside a formula")
+        if moves[a]:
+            var piece = p.narrow(g, axis, 0, had[axis])
+            _meet(p, moves, grads, a, piece)
+        if moves[b]:
+            var piece = p.narrow(g, axis, had[axis], ints[3 + axis] - had[axis])
+            _meet(p, moves, grads, b, piece)
+    elif kind == WIDE_SUM:
+        # ints [kind, terms, apart, the answer's extents (the summed axis kept with length 1)]: the gradient repeated
+        # along the summed axis, a take of stride 0 there
+        var had = p.dims(a)
+        var axis = -1
+        if len(ints) == 3 + len(had):
+            for k in range(len(had)):  # small-loop(as above)
+                if axis < 0 and had[k] == ints[1] and ints[3 + k] == 1 and p._steps(a)[k] == ints[2]:
+                    axis = k
+        if axis < 0:
+            raise Error(STATED_NO_RULE + "a float64 sum of this form inside a formula")
+        var kept = List[Int]()
+        for k in range(len(had)):  # small-loop(as above)
+            kept.append(ints[3 + k])
+        var shaped = p.reshape(g, kept)
+        var given = p.widened(shaped)
+        var strides = p._steps(given)
+        strides[axis] = 0
+        var d = p._take(given, had, strides, 0, p.shapes[a])
+        _meet(p, moves, grads, a, d)
+    elif kind == WIDE_MATMUL:
+        var b = args[1]
+        if moves[a]:
+            var right = p.transpose(b)
+            var first = p.matmul(g, right)
+            _meet(p, moves, grads, a, first)
+        if moves[b]:
+            var left = p.transpose(a)
+            var second = p.matmul(left, g)
+            _meet(p, moves, grads, b, second)
+    else:
+        raise Error(STATED_NO_RULE + "the wide operation's kind " + String(kind) + " inside a formula")
+
+
 def _plain_solve(p: RuleProgram, ints: List[Int], args: List[Int]) -> Bool:
     """Whether a function node's words (autograd/function_node.mojo `fn_words_of`: a format word, two words of its key,
     the path's byte count and bytes, then the arguments' the same way) are linalg.solve of exactly the arrays a and b, in
@@ -977,6 +1246,13 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
             var d = p.mul(g, slopes[j])
             _meet(p, moves, grads, to[j], d)
         return
+    if p.wide:
+        # lane w1463 (THE FLOAT64 WIDTH): the rule of a function a statement calls is written in float32 (its programs
+        # come through the rule door as float32 steps, a special function's slopes call float32 functions, a linear
+        # call's adjoint is the float32 function again): none is carried into a float64 program. The node has no rule
+        # in float64 and is refused in words
+        raise Error(STATED_NO_RULE + c.name + " inside a formula of a float64 call (the rule of a called function is "
+                    + "written in float32)")
     if c.output == STATED_LINEAR:  # (lane w1106e: `RuleStatement.linear`; its adjoint's members are its text)
         var last = len(c.args) - 1
         for j in range(last):  # small-loop(the call's arrays before the last)

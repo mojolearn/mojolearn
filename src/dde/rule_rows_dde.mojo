@@ -7,6 +7,7 @@ answers of the derivative rule of dde.solve_dde (dde/rules_dde.mojo) as autograd
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RULE_T_WIDE  # lane w1463 (lane w1464's hookup: dde.solve_dde_vjp takes dtype)
 from autograd.rule_family import RuleFamily, rule_rows_of
 from dde.rules_dde import DDE_RULE, dde_rule, dde_rule_find, dde_rule_words
 
@@ -15,6 +16,12 @@ struct DdeRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
         return dde_rule_find(name)
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        # lane w1463 (lane w1464's for_the_fable_lane.txt 1): the rule serves a FLOAT64 call: its one call of
+        # dde.solve_dde_vjp computes by the word dtype names, and the kit writes the rule's steps in float64
+        return RULE_T_WIDE
 
     @staticmethod
     def holds(rule: Int) -> Bool:

@@ -170,14 +170,16 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     # reads the step's stages off its interpolant (optimize/rules_implicit_ivp.mojo), so such a call of one state keeps its
     # steps' rows as dense_output=True does and answers them under the kept field's name, with no `ts` (the rows' own heads
     # hold the times). No other caller sets the int: one compare for every other call, and nothing more is kept or made.
-    # Under adjoint='continuous', and beside events, no rule reads a step (audit w1100b): none is kept
+    # Under adjoint='continuous', and beside events, no rule reads a step (audit w1100b): none is kept.
+    # Lane w1463: a FLOAT64 solve by 'Radau' keeps them too, in its own word (its rule reads them as float64 numbers:
+    # optimize/rules_implicit_ivp.mojo IN FLOAT64); before, a float64 solve had no discrete gradient and kept none
     var keeps = (q[unsafe_offset=_I_KEPT] != 0 and q[unsafe_offset=_I_DENSE] == 0
                  and q[unsafe_offset=_I_ADJOINT] != _ADJOINT_CONTINUOUS and q[unsafe_offset=_I_EVENTS] == 0 and not own.resets.on
-                 and q[unsafe_offset=_I_METHOD] == PK_METHOD_RADAU and q[unsafe_offset=_I_WORD] != STEPPER_FLOAT64  # (which has no gradient)
+                 and q[unsafe_offset=_I_METHOD] == PK_METHOD_RADAU
                  and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
     var fields: List[ResultArray]
     if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10: which word, one test a call
-        fields = _in_word[DType.uint64](a, q, f, table, own, given, notices, q[unsafe_offset=_I_DENSE] != 0)
+        fields = _in_word[DType.uint64](a, q, f, table, own, given, notices, q[unsafe_offset=_I_DENSE] != 0 or keeps)
     else:
         fields = _in_word[DType.float32](a, q, f, table, own, given, notices, q[unsafe_offset=_I_DENSE] != 0 or keeps)
     if keeps:

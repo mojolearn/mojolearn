@@ -765,7 +765,7 @@ centers <- function(.model, ...) UseMethod("centers")
 .ml_tensor <- function(session, id) structure(list(session = session, id = id), class = "mojolearn_tensor")
 
 print.mojolearn_tensor <- function(x, ...) {
-  cat(sprintf("<mojolearn tensor %s of a %s>\n", format(x$id), x$session$estimator))
+  cat(sprintf("<mojolearn tensor %.0f of a %s>\n", x$id, x$session$estimator))  # (every digit: an id may be near 2^53)
   invisible(x)
 }
 
@@ -933,8 +933,8 @@ sparse_tensor <- function(data, indices, indptr, shape, format = "csr") {
 }
 
 # A session tensor's id (or ids) as the core answered it (the glue's exact carrier, or a list of them), as the plain
-# number the R tensor carries and sends back. A session's ids are small counts; one past 2^53 has no exact R number
-# and is refused in words (`.ml_whole`), never rounded to another tensor's id. NULL stays NULL.
+# number the R tensor carries and sends back. The largest id a session gives a float64 tensor is 2^53 - 1
+# (autograd/ops_api.mojo `_WIDE_TAG`), exact as an R number; one past 2^53 has no exact R number and is refused in words (`.ml_whole`), never rounded to another tensor's id. NULL stays NULL.
 .ml_tensor_id <- function(v) {
   if (is.null(v)) return(NULL)
   if (is.list(v)) return(unlist(lapply(v, .ml_tensor_id), use.names = FALSE))
