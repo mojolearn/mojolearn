@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A KRYLOV SOLVE OF A MATRIX KNOWN ONLY BY ITS PRODUCT (lane S12, 2027-01-01): gmres, bicgstab, cg and minres of this family
 (spectral/krylov.mojo, krylov_short.mojo) over `CalledOps`, whose product and preconditioner are calls of the asker's own C function
-(spectral/called_words.mojo). Nothing of a solver is written here.
+(core/called_words.mojo). Nothing of a solver is written here.
 
 COST (Care): once a solve the iteration's buffers, as every sparse.linalg solve makes them; an iteration the calls its method has products and
 preconditioners, each a whole assembly of the asker's and one indirect call. No state."""
@@ -11,7 +11,7 @@ from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.structured_context import STRUCTURED_CTX_SLOT
 from operators.words import operator_identity
-from spectral.called_words import CALLED_ANSWER, CALLED_CG, CALLED_GMRES, CALLED_MINRES, CALLED_PRECONDITION, CALLED_PRODUCT, CalledAsk
+from core.called_words import CALLED_ANSWER, CALLED_CG, CALLED_GMRES, CALLED_MINRES, CALLED_PRECONDITION, CALLED_PRODUCT, CalledAsk
 from spectral.host.krylov_host import KrylovHostOps
 from spectral.krylov import (
     KB_X, KrylovAsk, KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A, OF_M, PRE_MATRIX, PRE_NONE, gmres_sizes, gmres_solve, minres_sizes,

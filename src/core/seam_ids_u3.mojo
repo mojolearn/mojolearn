@@ -195,5 +195,5 @@ comptime SEAM_STIFF_SOLVE = 628
 # ---- spectral/seam_called_solve.mojo: a Krylov solve of a matrix known only by its product, a C function of the asker's
 # (spectral/called_run.mojo), asked by the nonlinear solves of finite elements (fem/solve.mojo) once a linear system; answered by the
 # spectral unit, which holds the solvers, on every column (lane S12).
-#: addresses [the caller's CalledAsk (spectral/called_words.mojo; its `info` is assigned)]; no ints after the id; no answer word.
+#: addresses [the caller's CalledAsk (core/called_words.mojo; its `info` is assigned)]; no ints after the id; no answer word.
 comptime SEAM_CALLED_SOLVE = 629
