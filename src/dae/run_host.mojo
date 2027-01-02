@@ -135,7 +135,7 @@ def dae_start_asked_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: D
     return status^
 
 
-def dae_turn_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int) raises -> List[Int32]:
+def dae_turn_host[IMPLICIT: Bool, W: DType](p: List[Int], c: List[Scalar[W]], call: DaeStart, B: Int, work: Int) raises -> List[Int32]:
     """The gradient of a number in every state's consistent pair; the states' DAE_START_* words."""
     var n = p[IV_N]
     var k = p[IV_NARGS]
@@ -151,13 +151,13 @@ def dae_turn_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart
     var chunk = ceildiv(B, tasks)
 
     def task(u: Int) {imm call, imm spec, imm prm, imm words, imm status_at, imm yp0, imm guessed, imm n, imm k, imm B, imm chunk}:
-        var ws = List[Float32](unsafe_uninit_length=words)
+        var ws = List[Scalar[W]](unsafe_uninit_length=words)
         var piv = List[Int32](length=n, fill=Int32(0))
         for t in range(u * chunk, min(B, (u + 1) * chunk)):  # native data loop (one host task's states)
-            _i(status_at)[unsafe_offset=t] = Int32(dae_turn_unit[IMPLICIT](
-                _f(prm), _i(spec), _f(Int(ws.unsafe_ptr())), _i(Int(piv.unsafe_ptr())), _f(call.y0).unsafe_offset(t * n),
-                _f(yp0).unsafe_offset(t * n), guessed, _f(call.given_y).unsafe_offset(t * n), _f(call.given_yp).unsafe_offset(t * n),
-                _f(call.first).unsafe_offset(t * n), _f(call.slope).unsafe_offset(t * n), _f(call.args_bar).unsafe_offset(t * k)))
+            _i(status_at)[unsafe_offset=t] = Int32(dae_turn_unit[IMPLICIT, False, W](
+                _at[W](prm), _i(spec), _at[W](Int(ws.unsafe_ptr())), _i(Int(piv.unsafe_ptr())), _at[W](call.y0).unsafe_offset(t * n),
+                _at[W](yp0).unsafe_offset(t * n), guessed, _at[W](call.given_y).unsafe_offset(t * n), _at[W](call.given_yp).unsafe_offset(t * n),
+                _at[W](call.first).unsafe_offset(t * n), _at[W](call.slope).unsafe_offset(t * n), _at[W](call.args_bar).unsafe_offset(t * k)))
         _ = ws^
         _ = piv^
 
@@ -287,7 +287,7 @@ def dae_pull_asked_host[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], 
     _ = sized^
 
 
-def dae_pull_host[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: DaePull, work: Int) raises:
+def dae_pull_host[IMPLICIT: Bool, M: Int, W: DType](p: List[Int], c: List[Scalar[W]], call: DaePull, work: Int) raises:
     """The backward pass of a range of states, each through its chunks, the last first."""
     var n = p[IV_N]
     var k = p[IV_NARGS]
@@ -306,22 +306,23 @@ def dae_pull_host[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: 
 
     def task(u: Int) {imm call, imm spec, imm prm, imm words, imm row, imm chunks, imm part, imm guessed, imm y0, imm yp0, imm n, imm k,
                       imm m}:
-        var ws = List[Float32](unsafe_uninit_length=words)
+        var ws = List[Scalar[W]](unsafe_uninit_length=words)
         var iw = List[Int32](length=dae_pull_ints(n), fill=Int32(0))
-        var wp = _f(Int(ws.unsafe_ptr()))
+        var wp = _at[W](Int(ws.unsafe_ptr()))
         var ip = _i(Int(iw.unsafe_ptr()))
         for t in range(u * part, min(call.count, (u + 1) * part)):  # native data loop (one host task's states)
             var b = call.first + t
-            var given = _f(call.given).unsafe_offset(b * n * m)
-            dae_pull_begin[IMPLICIT, M](_f(prm), _i(spec), wp, ip)
+            var given = _at[W](call.given).unsafe_offset(b * n * m)
+            dae_pull_begin[IMPLICIT, M, False, W](_at[W](prm), _i(spec), wp, ip)
             if call.whole[t] != Int32(0):
                 for back in range(chunks):  # driver-loop: over the state's chunks, the last first
                     var which = chunks - 1 - back
-                    dae_pull_rows[IMPLICIT, M](_f(prm), _i(spec), wp, ip, _f(call.chunks[which]).unsafe_offset(t * row),
-                                               Int(call.counts[which][t]), given)
-            dae_pull_end[IMPLICIT, M](_f(prm), _i(spec), wp, ip, _f(call.pair).unsafe_offset(2 * b * n), _f(y0).unsafe_offset(b * n),
-                                      _f(yp0).unsafe_offset(b * n), guessed, given, call.whole[t] != Int32(0), _f(call.y_bar).unsafe_offset(b * n),
-                                      _f(call.yp_bar).unsafe_offset(b * n), _f(call.args_bar).unsafe_offset(b * k))
+                    dae_pull_rows[IMPLICIT, M, False, W](_at[W](prm), _i(spec), wp, ip, _at[W](call.chunks[which]).unsafe_offset(t * row),
+                                                         Int(call.counts[which][t]), given)
+            dae_pull_end[IMPLICIT, M, False, W](
+                _at[W](prm), _i(spec), wp, ip, _at[W](call.pair).unsafe_offset(2 * b * n), _at[W](y0).unsafe_offset(b * n),
+                _at[W](yp0).unsafe_offset(b * n), guessed, given, call.whole[t] != Int32(0), _at[W](call.y_bar).unsafe_offset(b * n),
+                _at[W](call.yp_bar).unsafe_offset(b * n), _at[W](call.args_bar).unsafe_offset(b * k))
         _ = ws^
         _ = iw^
 

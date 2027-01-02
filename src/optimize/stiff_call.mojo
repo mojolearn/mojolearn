@@ -9,7 +9,8 @@ THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo), and in its free words:
   addresses 12 linear, 13 mass, 14 M
   ints  57, 58, 60, 61  the dtype words of jac_sparsity, linear, mass and M (uint32: a linear operator's words)
         62, 63, 64  the rows of linear, mass and M (an operator's: its words); 6, 7 the ranks of linear and mass; 68 the columns of every matrix
-        65  the handle of fun_implicit (0: none)   (66 and 69 are solve_ivp's reset and event_times, 70 its dtype: lanes S5 and S10)
+        65  the handle of fun_implicit (0: none)   (66 and 69 are solve_ivp's reset and event_times, 70 its dtype and
+        forward_sensitivity's: lanes S5 and S10)
   floats 8 linear_solver (0 None, then SOLVE_* + 1), 9 preconditioner (0 None, 1 'jacobi', 2 'ilu'), 10 contour_points (0 None)
 of solve_ivp_vjp also addresses 4 grad_y and 5 grad_dy, their ranks in ints 4 and 5, their extents from ints 40 and 48 and their dtype words in
 ints 73 and 74, int 71 wrt (forward_sensitivity's: 0 y0 and args, 1 y0, 2 args) and int 85 matrix_gradients.
@@ -353,15 +354,14 @@ def _noted(mut ask: StiffAsk, result: Int) raises:
 def stiff_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """integrate.solve_ivp's call as a spread integration, in float32 or, with dtype='float64', in float64."""
     if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:
-        _ivp_run[DType.uint64](a, q, f, result)
+        _ivp_run[DType.uint64](a, q, f, String("mojolearn.integrate.solve_ivp"), False, False, 0, result)
     else:
-        _ivp_run[DType.float32](a, q, f, result)
+        _ivp_run[DType.float32](a, q, f, String("mojolearn.integrate.solve_ivp"), False, False, 0, result)
 
 
-def _ivp_run[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _ivp_run[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, of_y0: Bool, of_args: Bool, columns: Int, result: Int) raises:
     """W, the integration's word: y0 and args, float32 or float64 (lane S10), are turned into it once where they lie (optimize/ivp_lent.mojo
-    `StepperGiven`), themselves where they came in it."""
-    var where = String("mojolearn.integrate.solve_ivp")
+    `StepperGiven`), themselves where they came in it. `columns` derivatives of each state beside it (0: none), in y0 and in args as said."""
     var y0 = StepperGiven[W](a[unsafe_offset=0], f5_count(opt_shape(q, 0)) if a[unsafe_offset=0] != 0 else 0, q[unsafe_offset=I_DTYPE])
     var args = StepperGiven[W](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0, q[unsafe_offset=I_DTYPE + 3])
     var addresses = List[Int](capacity=_ADDRESSES)
@@ -369,8 +369,10 @@ def _ivp_run[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) rai
         addresses.append(a[unsafe_offset=k])
     addresses[0] = y0.address
     addresses[3] = args.address
-    var ask = _asked[W](f5_ints(Int(addresses.unsafe_ptr())), q, f, where, False, 0)
+    var ask = _asked[W](f5_ints(Int(addresses.unsafe_ptr())), q, f, where, False, columns)
     _ = len(addresses)  # (read through its address above)
+    ask.of_y0 = of_y0
+    ask.of_args = of_args
     seam_stiff(ask)
     _ = y0^  # (read through their addresses by the integration)
     _ = args^
@@ -433,14 +435,10 @@ def _same_shape(given: List[Int], wanted: List[Int]) -> Bool:
     return True
 
 
-def stiff_slopes_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, of_y0: Bool, of_args: Bool, columns: Int, result: Int) raises:
-    """integrate.forward_sensitivity's call, `columns` derivatives, as a spread integration of each state and its derivatives."""
+def stiff_slopes_run[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, of_y0: Bool, of_args: Bool, columns: Int, result: Int) raises:
+    """integrate.forward_sensitivity's call in the word W, `columns` derivatives, as a spread integration of each state and its derivatives."""
     var where = String("mojolearn.integrate.forward_sensitivity")
     if q[unsafe_offset=_I_EVENTS] != 0:
         raise Error("ValueError: " + where + ": events are answered by the dense steps alone: give neither linear, jac_sparsity, linear_solver nor "
                     + "preconditioner")
-    var ask = _asked(a, q, f, where, False, columns)
-    ask.of_y0 = of_y0
-    ask.of_args = of_args
-    seam_stiff(ask)
-    _noted(ask, result)
+    _ivp_run[W](a, q, f, where, of_y0, of_args, columns, result)

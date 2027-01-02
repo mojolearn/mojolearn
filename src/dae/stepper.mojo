@@ -233,7 +233,7 @@ def _first_step[W: DType, //](o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int
 
 struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, E: DType = DType.float32](IvpStepper):
     """The system by the method M, PK_METHOD_BDF or PK_METHOD_RADAU. A start is y0 and the slope there (IV_PAIR). ASKED: the
-    trait's ASKS (dae/system.mojo's note; not with KEPT). E: the word; a float64 has neither ASKED nor KEPT."""
+    trait's ASKS (dae/system.mojo's note; not with KEPT). E: the word; a float64 has no ASKED."""
 
     comptime ASKS = Self.ASKED
     comptime W = Self.E
