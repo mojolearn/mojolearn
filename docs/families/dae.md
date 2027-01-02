@@ -66,7 +66,9 @@ that joins a large and a small component is known to the large one's rounding on
 shrinking under a tenth of the error tolerance ends there. The ordinary solvers do not have this rule.
 
 `dtype='float64'` runs the start, the steps, the events and the resets in float64 by the same bodies over the 64-bit word, with y0, yp0, args, the
-mass matrix and the programs' numbers in it. Its gradient is refused in words, as are programs that call functions of the library.
+mass matrix and the programs' numbers in it. The two `_vjp` functions take it too: the kept steps, the transposed solves, the reverse sweeps and the
+answers are then float64 (`identity.w1467.dae-float64-gradient-step`). A recording Session's backward through a float64 call is refused in words, as
+are programs that call functions of the library.
 
 ## The consistent start
 

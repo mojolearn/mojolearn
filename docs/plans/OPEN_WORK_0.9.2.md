@@ -1815,7 +1815,8 @@ the large-state form (`stiff/`: sparse factorization, GMRES, BiCGStab, CG) among
 refused in words. What is left:
 
 1. The gradient of a 'Radau' step in float64 (`optimize/rules_implicit_ivp.mojo`), with 2.
-2. A float64 tensor on the session's tape, then the adjoints and `forward_sensitivity` in float64. Fable.
+2. A float64 tensor on the session's tape, then the adjoints. Fable. (`integrate.forward_sensitivity` itself is float64 in every form, its events, resets
+   and large states among them, and so are `dae.solve_dae_vjp` and `dae.consistent_initial_conditions_vjp`: lane w1467; written, not compiled, not run.)
 3. The float64 kernels' size on Metal is not measured (`tools/ops/metal_isolate.py`); the first compile says it.
 4. `integrate.multiple_shooting` in float64, and with it `optimize.least_squares` and `curve_fit`: the cells of the chain are over the word
    (`optimize/lsq_chain_cells.mojo`, lane w1450); `ChainFactor` (`lsq_chain.mojo`), `LsqProblem`, `LsqWords`, `LsqModel`, `LsqDrive` and their cells are float32.
@@ -1830,7 +1831,8 @@ refused in words. What is left:
    and what stops it, in `~/mojolearn-evidence/w1457/tasks.txt`: Radau's discrete adjoint (its condition is computed in the rule's forward
    program, which the rule kit writes in float32); resets and scheduled times (the kept log of the events is float32 rows:
    `optimize/stepper_answer.mojo`); the large-state form (`integrate.solve_ivp_vjp` has no dtype, `stiff/adjoint.mojo` and its cells are
-   float32); `integrate.forward_sensitivity` and `dae.solve_dae` (no float64 form of the function or of its `_vjp`); the dde, cde, sde and
+   float32); the rules of `integrate.forward_sensitivity` and `dae.solve_dae`, whose functions and `_vjp` are float64 (lane w1467; the exact changes of the
+   rules: `~/mojolearn-evidence/w1467/for_the_fable_lane.txt`); the dde, cde, sde and
    mechanics rules (each family's `_vjp` has no dtype); the pde rules and the steppers (their formulas are the statement kit's, float32); the
    second derivatives of a finite-element form; the pair, spectral and axis-gather adjoints' recorded rules.
 
