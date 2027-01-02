@@ -1,0 +1,12 @@
+diff --git a/coupling/window.mojo b/coupling/window.mojo
+--- a/coupling/window.mojo
++++ b/coupling/window.mojo
+@@ -149,7 +149,7 @@
+         if strang:
+             whose = [0, 1, 0]
+             firsts = [0.0, 0.0, 0.5]
+-            parts = [0.5, 1.0, 0.5]
++            parts = [1.0, 1.0, 0.0]  # SABOTAGE s16-strang-as-lie
+         for k in range(len(whose)):  # small-loop(the moves: two or three)
+             var who = whose[k]
+             ref p = ask.people[who]

@@ -1,0 +1,12 @@
+diff --git a/coupling/cells.mojo b/coupling/cells.mojo
+--- a/coupling/cells.mojo
++++ b/coupling/cells.mojo
+@@ -340,7 +340,7 @@
+         if dgt(block[unsafe_offset=SECANT_AT], D64_ZERO):
+             x = dfrom_f32(b[unsafe_offset=at])
+             for k in range(g.i1):
+-                x = dsub(x, dmul(block[unsafe_offset=C_AT + k], dfrom_f32(c[unsafe_offset=k * g.i2 + at])))
++                x = dadd(x, dmul(block[unsafe_offset=C_AT + k], dfrom_f32(c[unsafe_offset=k * g.i2 + at])))  # SABOTAGE s16-secant-sign
+         else:
+             x = dadd(dfrom_f32(a[unsafe_offset=at]), dmul(block[unsafe_offset=FACTOR_AT], dfrom_f32(d[unsafe_offset=at])))
+         a[unsafe_offset=at] = dto_f32(x)

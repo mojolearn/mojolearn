@@ -38,6 +38,7 @@ from fem.program import fem_program_item, fem_program_kernel
 from fem.reference import (
     FemElement, fem_cell_shape, fem_facet_shape, fem_facet_table, fem_gauss_count, fem_rule, fem_table, fr_words,
 )
+from fem.refine_cells import fr_has_numbers
 from fem.words import (
     FB_COUNT, FE_BC_MARK, FE_BC_MATRIX, FE_BC_VECTOR, FE_CELL_FACET_KEY, FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_CHILD,
     FE_CHILD_FACET, FE_DOFMAP, FE_EDGE_KEY, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP, FE_GIVEN_FACET_KEY,
@@ -48,7 +49,7 @@ from fem.words import (
     FQ_COEF_COMPS, FQ_COEF_MODE, FQ_COLS, FQ_D, FQ_DEGREE, FQ_DOFMAP, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX,
     FQ_ERANK, FQ_EUNIQUE, FQ_FACES, FQ_FACETS, FQ_FACETS_N, FQ_FCOUNT, FQ_FDOFS, FQ_FKEY, FQ_FORDER, FQ_FPREFIX, FQ_FRANK,
     FQ_FTABLE, FQ_FUNIQUE, FQ_FVERTS, FQ_GEOTAB, FQ_GRAD, FQ_INNER, FQ_KIND, FQ_LAM_MODE, FQ_LBAR, FQ_NB, FQ_NE,
-    FQ_NF, FQ_NFC, FQ_NFD, FQ_NFQ, FQ_NFV, FQ_NODES_N, FQ_NODETAB, FQ_NQ, FQ_NV, FQ_PBAR, FQ_PGRAD, FQ_PLACE, FQ_POINTS,
+    FQ_NF, FQ_NFC, FQ_NFD, FQ_NFQ, FQ_NFV, FQ_NODES_N, FQ_NODETAB, FQ_NQ, FQ_NV, FQ_PBAR, FQ_PER_EDGE, FQ_PGRAD, FQ_PLACE, FQ_POINTS,
     FQ_PROGRAM, FQ_PROWS, FQ_PVAL, FQ_ROW, FQ_ROWS, FQ_SCRATCH, FQ_SCRATCH_WORDS, FQ_TABLE, FQ_TAG, FQ_TAG_ANY, FQ_TAGS,
     FQ_TCOUNT, FQ_THITS, FQ_TKEY, FQ_TKEY1, FQ_TORDER, FQ_TORDER1, FQ_TPREFIX1, FQ_VALUES, FQ_VBAR, FQ_VEL_MODE,
     FQ_VERTS_N, FQ_WORDS, FQ_XBAR, FQ_XQ, fe_has_numbers, fem_scratch_words,
@@ -69,6 +70,27 @@ def fem_sized(who: String, count: Int) raises:
     if count < 0 or count > _MOST:
         raise Error("ValueError: mojolearn.fem." + who + ": " + String(count) + " numbers are more than one call's 32-bit "
                     + "places hold; cut the mesh in parts")
+
+
+def fem_describe(mut m: SparseMaker[FemBody], spec: List[Int], at: Int) raises:
+    """A description's numbers to the int32 words at `at` of the arena, where a step reads them (`FemRun.flush`). Waits."""
+    var count = len(spec)
+    for k in range(count):  # small-loop(the description's numbers)
+        if spec[k] > _MOST + 1:
+            raise Error("ValueError: mojolearn.fem: the entries of this mesh, with the keys that sort them, are more than one "
+                        + "call's 32-bit places hold; cut the mesh in parts")
+    comptime if _DEVICE:
+        var words = List[Int32](capacity=count)
+        for k in range(count):  # small-loop(the description's numbers)
+            words.append(Int32(spec[k]))
+        var own = m.run.on_i[0].create_sub_buffer[DType.int32](at, count)
+        m.run.ctx[0].enqueue_copy(dst_buf=own, src_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
+        m.run.ctx[0].synchronize()
+        _ = own^  # a view, read by the copy the wait ended
+        _ = len(words)
+    else:
+        for k in range(count):  # small-loop(the description's numbers)
+            m.run.i[at + k] = Int32(spec[k])
 
 
 struct FemMatrix(ImplicitlyCopyable, Movable):
@@ -133,6 +155,7 @@ struct FemRunOf[W: DType](Movable):
         spec[FQ_NE] = el.ne
         spec[FQ_NFC] = el.nfc
         spec[FQ_INNER] = el.inner
+        spec[FQ_PER_EDGE] = el.per
         spec[FQ_NF] = el.nf
         spec[FQ_NFV] = el.nfv
         spec[FQ_NFD] = el.nfd
@@ -189,23 +212,7 @@ struct FemRunOf[W: DType](Movable):
         if not self.stale:
             return
         self.stale = False
-        for k in range(FQ_WORDS):  # small-loop(the description's numbers)
-            if self.spec[k] > _MOST + 1:
-                raise Error("ValueError: mojolearn.fem: the entries of this mesh, with the keys that sort them, are more than one "
-                            + "call's 32-bit places hold; cut the mesh in parts")
-        comptime if _DEVICE:
-            var words = List[Int32](capacity=FQ_WORDS)
-            for k in range(FQ_WORDS):  # small-loop(the description's numbers)
-                words.append(Int32(self.spec[k]))
-            var own = self.m.run.on_i[0].create_sub_buffer[DType.int32](0, FQ_WORDS)
-            self.m.run.ctx[0].enqueue_copy(dst_buf=own, src_ptr=MutPointer[Int32, MutAnyOrigin](
-                unsafe_from_address=Int(words.unsafe_ptr())))
-            self.m.run.ctx[0].synchronize()
-            _ = own^  # a view, read by the copy the wait ended
-            _ = len(words)
-        else:
-            for k in range(FQ_WORDS):  # small-loop(the description's numbers)
-                self.m.run.i[k] = Int32(self.spec[k])
+        fem_describe(self.m, self.spec, 0)
 
     # ---- the steps
 
@@ -216,7 +223,8 @@ struct FemRunOf[W: DType](Movable):
         if count < 1:
             return
         self.flush()
-        self.m.run.run[STEP + (FE_WIDE if Self.WIDE and fe_has_numbers(STEP) else FE_FIRST)](count, work, StepInts(0, a1, a2, a3, a4, a5, a6, a7))
+        self.m.run.run[STEP + (FE_WIDE if Self.WIDE and (fe_has_numbers(STEP) or fr_has_numbers(STEP)) else FE_FIRST)](
+            count, work, StepInts(0, a1, a2, a3, a4, a5, a6, a7))
 
     def take(mut self, address: Int, count: Int, lent: Bool) raises -> Int:
         """`count` 32-bit words of the caller's, their bits as they are, into the arena: where they stand. `lent`: they lie
@@ -399,7 +407,15 @@ struct FemRunOf[W: DType](Movable):
         self.set(FQ_ERANK, edge_rank)
         var faces = cells * self.spec[FQ_NFC]
         self.set(FQ_FCOUNT, faces)
-        if faces > 0:
+        if faces > 0 and self.nfv == 3:  # (a tetrahedron's faces are its facets, sorted as `boundary` sorts them)
+            fem_sized("function_space", faces)
+            var held = self._twice[FE_CELL_FACET_KEY](faces)
+            self.set(FQ_FORDER, held[1])
+            self.set(FQ_FPREFIX, held[2])
+            self.set(FQ_FUNIQUE, held[3])
+            var face_rank = self.ranks(held[1], held[2], faces)
+            self.set(FQ_FRANK, face_rank)
+        elif faces > 0:
             var face_key = self.m.take_words(faces)
             self.set(FQ_FKEY, face_key)
             self.step[FE_FACE_KEY](faces, 16 * faces)
@@ -411,23 +427,35 @@ struct FemRunOf[W: DType](Movable):
             self.set(FQ_FRANK, face_rank)
 
     def nodes(mut self) raises -> Int:
-        """The nodes of the degree 2 element on every cell (after `number`); how many the mesh has."""
+        """The nodes of the element of degree 2 or 3 on every cell (after `number`); how many the mesh has."""
         var cells = self.spec[FQ_CELLS_N]
         var to = self.m.take_ints(cells * self.nb)
         self.set(FQ_DOFMAP, to)
         self.step[FE_DOFMAP](cells, 4 * cells * self.nb)
-        var count = self.spec[FQ_VERTS_N] + self.spec[FQ_EUNIQUE] + self.spec[FQ_FUNIQUE] + self.spec[FQ_INNER] * cells
+        var count = (self.spec[FQ_VERTS_N] + self.spec[FQ_PER_EDGE] * self.spec[FQ_EUNIQUE]
+                     + (self.spec[FQ_FUNIQUE] if self.spec[FQ_NFC] != 0 else 0) + self.spec[FQ_INNER] * cells)
         fem_sized("function_space", count * 3)
         self.set(FQ_NODES_N, count)
         return count
 
+    def map_of(mut self, el: FemElement) raises -> Tuple[Int, Int]:
+        """(where the nodes of the element `el` of degree 2 or 3 stand, a row a cell; how many the mesh has), the edges and faces of the run's own
+        element, of as high a degree, being numbered (`number`). For a run of several elements on one mesh."""
+        self.set(FQ_NB, el.nb)
+        self.set(FQ_NFC, el.nfc)
+        self.set(FQ_INNER, el.inner)
+        self.set(FQ_PER_EDGE, el.per)
+        self.nb = el.nb
+        var count = self.nodes()
+        return (self.spec[FQ_DOFMAP], count)
+
     def node_points(mut self) raises -> FemPart:
-        """The coordinates of every node: a vertex's own, the middle of an edge, of a face, of a cell."""
+        """The coordinates of every node: a vertex's own, the middle (of degree 3 the thirds) of an edge, the middle of a face, of a cell."""
         var d = self.spec[FQ_D]
         var count = self.spec[FQ_NODES_N]
         var to = self.numbers(count * d)
         self.step[FE_NODE_VERTEX](self.spec[FQ_VERTS_N], self.spec[FQ_VERTS_N] * d, to)
-        if self.spec[FQ_DEGREE] == 2:
+        if self.spec[FQ_DEGREE] >= 2:
             self.step[FE_NODE_EDGE](self.spec[FQ_ECOUNT], 8 * self.spec[FQ_ECOUNT], to)
             self.step[FE_NODE_FACE](self.spec[FQ_FCOUNT], 16 * self.spec[FQ_FCOUNT], to)
             if self.spec[FQ_INNER] != 0:
@@ -780,9 +808,7 @@ struct FemRunOf[W: DType](Movable):
         each): the rows and columns of those unknowns are those of the identity, the columns' parts are taken to b, and b
         holds the values there. A's pattern stays."""
         var marks = self.zeros(a.n)
-        var table = self.numbers(a.n)
-        comptime EACH = stepper_bytes[Self.W]() // 4
-        self.step[FE_ZERO_INTS](EACH * a.n, EACH * a.n, EACH * table)
+        var table = self.numbers(a.n)  # (read where `marks` says an unknown is held alone)
         self.step[FE_BC_MARK](dofs.count, 4 * dofs.count, dofs.at, values, given, marks, table, a.n)
         var b_to = self.numbers(a.n)
         var data_to = self.numbers(a.nnz)

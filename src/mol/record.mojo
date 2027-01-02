@@ -55,7 +55,7 @@ struct MolRecord(Movable):
     var wide: Bool
     var constants: ProgramLiterals  # of `params`, by their own index
 
-    def __init__(out self, wide: Bool) raises:
+    def __init__(out self, wide: Bool = False) raises:
         # (an empty record: version 1, no input, no constant, no node, one answer)
         var words: List[Int64] = [Int64(1), Int64(0), Int64(0), Int64(0), Int64(1), Int64(0), Int64(0)]
         self.r = ProgramRecord(words)
@@ -168,9 +168,8 @@ struct MolRecord(Movable):
 
     # ---------------------------------------------------------------- a caller's program
 
-    def inlined(mut self, given: MolGiven, source: ProgramRecord, values: List[Int], asked: List[Int]) raises -> List[Int]:
-        """The program `given`, whose words apart are `source`, set here with its input k the value values[k]: where its values `asked`, references
-        of `source`, stand. Only the nodes they are made of are written."""
+    def constants_of(mut self, given: MolGiven, source: ProgramRecord) raises -> Int:
+        """The constants of the program `given` behind those held here: where they begin."""
         var constants = len(self.r.params)
         var before = len(self.params)
         var held = 0
@@ -179,6 +178,21 @@ struct MolRecord(Movable):
             _ = self.r.give_param(source.params[k].copy())
         for k in range(held):  # admission: their numbers, once a call
             self.params.append(given.params[k])
+        if self.wide:
+            var numbers = _numbers_of(given, source)
+            var k = len(numbers.at) - 1
+            while k >= 0:  # admission: their float64 numbers, which stand from the last one on
+                if numbers.at[k] < 0:
+                    self.constants.at.append(before - 1 - numbers.at[k])
+                    self.constants.value.append(numbers.value[k])
+                k -= 1
+        return constants
+
+    def inlined(mut self, given: MolGiven, source: ProgramRecord, values: List[Int], asked: List[Int], held_at: Int = -1) raises -> List[Int]:
+        """The program `given`, whose words apart are `source`, set here with its input k the value values[k]: where its values `asked`, references
+        of `source`, stand. Only the nodes they are made of are written. `held_at`: where its constants stand (`constants_of`), of a program set
+        here more than once; -1: they are put here now."""
+        var constants = held_at if held_at >= 0 else self.constants_of(given, source)
         var inputs = len(source.inputs)
         var count = len(source.nodes)
         var read_by = List[Bool](length=count, fill=False)
@@ -206,16 +220,7 @@ struct MolRecord(Movable):
                 self.r.nodes.append(one^)
                 place[k] = len(self.r.inputs) + len(self.r.nodes) - 1
             word += own
-        var numbers = program_literals_read(source.tail, 0, given.floats, held, "ValueError: " + given.what)
-        if len(numbers.at) == 0:
-            numbers = given.given.copy()
-        if self.wide:
-            var k = len(numbers.at) - 1
-            while k >= 0:  # admission: its constants' numbers, which stand from the last one on
-                if numbers.at[k] < 0:
-                    self.constants.at.append(before - 1 - numbers.at[k])
-                    self.constants.value.append(numbers.value[k])
-                k -= 1
+        var numbers = _numbers_of(given, source)
         for k in range(len(numbers.at)):  # small-loop(the program's numbers that float32 rounded)
             if numbers.at[k] < 0:
                 continue
@@ -244,6 +249,14 @@ struct MolRecord(Movable):
         all.put(tail)
         self.r.tail = tail^
         return UmRecord(self.r.words(), self.floats.copy(), self.params.copy(), ProgramLiterals(), what^)
+
+
+def _numbers_of(given: MolGiven, source: ProgramRecord) raises -> ProgramLiterals:
+    """The float64 numbers that a program's record keeps beside its float32 words: those of its record's tail, or those it came with."""
+    var numbers = program_literals_read(source.tail, 0, given.floats, len(given.params), "ValueError: " + given.what)
+    if len(numbers.at) == 0:
+        numbers = given.given.copy()
+    return numbers^
 
 
 def _moved(rf: Int, constants: Int, values: List[Int], place: List[Int]) -> Int:

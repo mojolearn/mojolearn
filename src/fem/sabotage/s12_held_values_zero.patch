@@ -1,0 +1,9 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -488,4 +488,4 @@
+                     i.raise_to(sp(i, s, FQ_BAD) + FB_REPEATED, Int32(1))
+-                if q.a3 != 0:
++                if q.a3 == 1:  # SABOTAGE (s12-held-values-zero)
+                     copyw[WIDE](i, q.a2 + (t if q.a3 == 2 else 0), q.a5 + unknown)
+                 else:  # (the table may be a start that the caller gave: fem/solve.mojo)

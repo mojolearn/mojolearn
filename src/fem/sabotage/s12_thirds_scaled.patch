@@ -1,0 +1,10 @@
+diff --git a/fem/reference.mojo b/fem/reference.mojo
+--- a/fem/reference.mojo
++++ b/fem/reference.mojo
+@@ -299,5 +299,5 @@
+                 var near = on[1]  # (the end it has twice)
+                 _factor(el.nodes, near, 0, -1, 3)
+-                _factor(el.nodes, (on[2] if on[0] == on[1] else on[0]) + 4, 0, 9, 0)
++                _factor(el.nodes, (on[2] if on[0] == on[1] else on[0]) + 4, 0, 6, 0)  # SABOTAGE (s12-thirds-scaled)
+                 _factor(el.nodes, 1, 1, 0, 0)
+             else:

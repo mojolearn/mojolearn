@@ -1996,9 +1996,8 @@ def test_a_device_array_goes_marked_in_a_block_and_to_an_estimator(registered):
     assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == lent.managed
     with pytest.raises(TypeError, match="a device array of standin cannot be run here"):
         rt._torch_run(None, lambda block, stream: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
-    # an estimator given a device tensor of a framework with no host form: the tensor goes as itself (lane w691, the
-    # direct form) and the core refuses a device X in its words at the call (an estimator reads host arrays: the native
-    # check); the stand-in records what was sent
+    # an estimator given a device tensor: it goes as itself (lane w691, the direct form) and the core reads it where it
+    # lies, or brings it home once (lane w1452); the stand-in records what was sent
     b = np.ones((4, 3), dtype=np.float32)
     mb, keep_b = _tensor(b, 2)
     est = ml.Ridge().fit(_OnDevice(b, kind=2, capsule=_device_capsule(mb)), np.ones(4, dtype=np.float32))
@@ -2046,29 +2045,67 @@ def test_imported_program_inputs_and_outputs_are_read_from_io_layout():
     assert rt._layout_attribute(_Layout, "outputs", "output_names") == [("Plus214_Output_0", (1, 10), "int32")]
 
 
-def test_a_device_array_of_a_library_with_a_host_form_is_served_through_its_copy(registered):
+def test_a_gpu_array_goes_as_itself_and_is_copied_by_its_library_only_where_the_core_takes_no_tensor(registered):
+    # lane w1452: an array on a CUDA or ROCm GPU reaches the core as its own DLPack tensor, its library's queued work
+    # finished and no host copy made; the library's copy serves another device (Metal), a named value, a Program's `run`
+    # and what a call reads beside a host array it writes
     a = np.arange(12, dtype=np.float32).reshape(4, 3) / np.float32(4)
     y = np.array([1.0, 0.0, 2.0, 3.0], dtype=np.float32)
-    m, keep = _tensor(a, 2)
-    copies = []
+    copies, finished = [], []
     rt._HOST_FORMS["standin"] = lambda obj: copies.append(obj) or obj.arr.copy()
+    rt._DEVICE_READY["standin"] = finished.append
     try:
-        x = _OnDevice(a, kind=2, capsule=_device_capsule(m))
-        found = rt._array_in(x, "X")
-        assert found.copied and found.dtype == rt.LAYOUT_STRIDED and len(copies) == 1
-        est = ml.Ridge().fit(x, y)
-        # the core is sent the host copy's words, never the device ones
-        assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=4x3")
-        got = est.predict(a)
-        assert np.asarray(got).tobytes() == np.asarray(ml.Ridge().fit(a, y).predict(a)).tobytes()
+        for kind in (2, 10):
+            m, keep = _tensor(a, kind)
+            x = _OnDevice(a, kind=kind, capsule=_device_capsule(m))
+            found = rt._array_in(x, "X")
+            assert found.addr == ctypes.addressof(m) and found.dtype & rt.LAYOUT_DLPACK and not found.copied
+            assert not rt._writable(found.keep[1]) and finished[-1] is x
+            ml.Ridge().fit(x, y)
+            assert line(last_call(), "array X").startswith("array X layout=dlpack layout=device dtype=F32")
+            assert copies == []
+        reads = ("arrays", 0, (), False, True)
+        writes = ("params", rt._ARRAY_INOUT_ROLE, (), False, True)
+        assert rt._block_arrays((reads,), ([x],))[5][0] & rt.LAYOUT_DLPACK and copies == []
+        assert not rt._block_arrays((reads,), ([x],), at_home=True)[5][0] & rt.LAYOUT_DLPACK and copies == [x]
+        assert not rt._block_arrays((writes, reads), ([y.copy()], [x]))[5][1] & rt.LAYOUT_DLPACK and copies == [x, x]
+        assert not rt._array_in(x, "init", False).dtype & rt.LAYOUT_DLPACK and copies == [x, x, x]
+        m, keep = _tensor(a, 8)
+        metal = _OnDevice(a, kind=8, capsule=_device_capsule(m))
+        found = rt._array_in(metal, "X")
+        assert found.copied and found.dtype == rt.LAYOUT_STRIDED and copies[-1] is metal
     finally:
         rt._HOST_FORMS.pop("standin", None)
+        rt._DEVICE_READY.pop("standin", None)
+
+
+def test_an_answer_left_on_the_device_is_adopted_in_every_form_an_answer_has(registered):
+    # lane w1452: the core's device outputs reach the caller's library by its from_dlpack, itself and not a copy, in a
+    # tuple, a named tuple, a dict and a record; a host output beside one is put on the input's device by the library
+    import collections
+    Pair = collections.namedtuple("Pair", "values labels")
+    there = rt._DeviceOutput(None, (2, 0))
+    host = np.ones(2, np.float32)
+    root = rt._answer_library(_OnDevice(host, kind=2))
+    assert type(root) is rt._DeviceAnswer and rt._device_answer(host) is None
+    assert rt._device_answer(_OnDevice(host)) is None and rt._answer_library(_OnDevice(host)) == "standin"
+    mine = ("standin", there)
+    assert rt._same_type(there, root) == mine and rt._same_type((there, 2.0), root) == (mine, 2.0)
+    pair = rt._same_type(Pair(there, None), root)
+    assert type(pair) is Pair and pair == (mine, None)
+    assert rt._same_type({"a": there, "b": "text"}, root) == {"a": mine, "b": "text"}
+    record = rt._Record(x=there)
+    assert rt._same_type(record, root) is record and record["x"] == mine
+    moved = rt._same_type(host, root)
+    assert moved[0] == "standin" and moved[1] is host
+    found = rt._device_among([host, None, [host, _OnDevice(host, kind=2)]])
+    assert type(found) is rt._DeviceAnswer and rt._device_among([host, [host]]) is None
 
 
 class _TorchDevice:
     """A PyTorch device tensor as the adapter meets one (registered as torch's own class): its DLPack export says CUDA,
-    `.detach().cpu()` gives a real host tensor, `device` is torch's meta device (a device that is not the CPU on every
-    machine). Only the adapter's path is exercised; the copy and the move are PyTorch's own."""
+    `contiguous()` is asked of its detached view, `cpu()` must not be called, `device` is torch's meta device (a device
+    that is not the CPU on every machine). Only the adapter's path is exercised; the move is PyTorch's own."""
 
     def __init__(self, arr):
         import torch
@@ -2085,12 +2122,15 @@ class _TorchDevice:
     def detach(self):
         return self
 
+    def contiguous(self):
+        self.laid = True
+        return self
+
     def cpu(self):
-        import torch
-        return torch.from_numpy(self.arr)
+        raise AssertionError("a CUDA tensor was copied to the host by the adapter")
 
 
-def test_a_pytorch_tensor_in_gives_a_tensor_out_and_a_device_one_is_served_through_its_host_copy():
+def test_a_pytorch_tensor_in_gives_a_tensor_out_and_a_device_one_goes_as_itself(monkeypatch):
     # (old test_device_arrays.py test_a_pytorch_host_tensor_gives_the_numpy_bytes_and_a_tensor_back and
     # test_pytorch_and_cupy_device_arrays_are_served_through_their_own_host_copy; torch is in the test environment)
     import torch
@@ -2105,24 +2145,28 @@ def test_a_pytorch_tensor_in_gives_a_tensor_out_and_a_device_one_is_served_throu
         "array X layout=dlpack dtype=F32 layout=strided rank=2 shape=8x3 strides=12,4")
     g = torch.from_numpy(x.copy()).requires_grad_(True)  # a tensor that requires grad: its detached view is read
     assert ml.Ridge().fit(g, yt).predict(g).numpy().tobytes() == want
+    finished = []
+    monkeypatch.setitem(rt._DEVICE_WRITES, "torch", finished.append)  # (torch.cuda's own wait needs a GPU)
     rt._DEVICE_CLASSES[_TorchDevice] = "torch"
     try:
         d = _TorchDevice(x)
+        d.shape = x.shape
         found = rt._array_in(d, "X")
-        # PyTorch's .detach().cpu(), given as its own DLPack tensor (the direct form, lane w691)
-        assert found.copied and found.dtype & rt.LAYOUT_DLPACK and (found.rows, found.cols) == (8, 3)
+        # lane w1452: the tensor itself, laid out in C order on its device, its stream waited for
+        assert not found.copied and found.addr == ctypes.addressof(d.made[0]) and found.dtype & rt.LAYOUT_DLPACK
+        assert d.laid and finished == [d] and (found.rows, found.cols) == (8, 3)
         out = ml.Ridge().fit(d, y).predict(d)
-        assert line(last_call(), "array X").startswith("array X layout=dlpack dtype=F32 layout=strided rank=2 shape=8x3")
+        assert line(last_call(), "array X").startswith("array X layout=dlpack layout=device dtype=F32")
         assert isinstance(out, torch.Tensor) and out.device.type == "meta" and tuple(out.shape) == (8,)
     finally:
         rt._DEVICE_CLASSES.pop(_TorchDevice, None)
 
 
-def test_a_cupy_array_is_served_through_cupys_host_copy_and_answered_under_its_device(monkeypatch):
-    # (old test_device_arrays.py test_pytorch_and_cupy_device_arrays_are_served_through_their_own_host_copy, its CuPy
-    # half: CuPy is not in the test environment, so a module named cupy stands for it; the adapter's path is the one a
-    # CuPy array takes: its own DLPack export says CUDA, cupy.asnumpy makes the one host copy, the answer is made by
-    # cupy.asarray under the input's device)
+def test_a_cupy_array_goes_as_itself_and_is_answered_under_its_device(monkeypatch):
+    # (CuPy is not in the test environment, so a module named cupy stands for it; the adapter's path is the one a CuPy
+    # array takes: its own DLPack export says CUDA, cupy.ascontiguousarray lays it out there, cupy.asnumpy is never
+    # called (lane w1452), a host answer is put by cupy.asarray under the input's device and one left on the device is
+    # adopted by cupy.from_dlpack)
     import sys
     import types
     entered = []
@@ -2136,7 +2180,7 @@ def test_a_cupy_array_is_served_through_cupys_host_copy_and_answered_under_its_d
 
     class CupyArray:
         def __init__(self, arr):
-            self.arr, self.device, self.made = arr, Device(), _tensor(arr, 2)
+            self.arr, self.device, self.made, self.shape = arr, Device(), _tensor(arr, 2), arr.shape
 
         def __dlpack_device__(self):
             return (2, 0)
@@ -2148,15 +2192,21 @@ def test_a_cupy_array_is_served_through_cupys_host_copy_and_answered_under_its_d
     cupy = types.ModuleType("cupy")
     cupy.asnumpy = lambda a: copies.append(a) or a.arr.copy()
     cupy.asarray = lambda a: ("cupy", np.asarray(a))
+    cupy.ascontiguousarray = lambda a: laid.append(a) or a
+    cupy.from_dlpack = lambda a: ("adopted", a)
+    laid, finished = [], []
     monkeypatch.setitem(sys.modules, "cupy", cupy)
+    monkeypatch.setitem(rt._DEVICE_WRITES, "cupy", finished.append)
     rt._DEVICE_CLASSES[CupyArray] = "cupy"
     try:
         x = np.arange(12, dtype=np.float32).reshape(4, 3)
         c = CupyArray(x)
         found = rt._array_in(c, "X")
-        assert found.copied and found.dtype == rt.LAYOUT_STRIDED and len(copies) == 1
+        assert not found.copied and found.dtype & rt.LAYOUT_DLPACK and laid == [c] and finished == [c]
         out = ml.Ridge().fit(c, np.ones(4, np.float32)).predict(c)
-        assert out[0] == "cupy" and out[1].shape == (4,) and entered
+        assert out[0] == "cupy" and out[1].shape == (4,) and entered and copies == []
+        there = rt._DeviceOutput(None, (2, 0))
+        assert rt._same_type(there, rt._answer_library(c)) == ("adopted", there)
     finally:
         rt._DEVICE_CLASSES.pop(CupyArray, None)
 

@@ -245,7 +245,8 @@ from core.resident_upload_count import handoff_counts, handoff_crossings_at  # l
 from core.resident_upload_count import handoff_host_blocks_at  # audit w1302: the blocks a chain hands on in host memory
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN  # lanes w1143, w1184: `_member_reads`
-from core.member_families import MEMBER_FAMILY_FFT  # lane w1178: `_member_reads_x`
+# lane w1452: `_member_reads_x`, `_member_y_dtypes`, `_member_reads_block`
+from core.member_lend_dtypes import member_lend_block_dtypes, member_lend_x_dtypes, member_lend_y_dtypes
 from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.abi.abi_core import MEMBER_OP_SCORE  # lane w1143: the same two
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
@@ -8790,14 +8791,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         float32 matrix, a vector of float32 or int32 targets. An array of its fit_params or predict_params is read on the
         host."""
         var slot = self._slot(hs[plan.array_inputs[k]])
-        ref key = plan.array_keys[k]
         if self.shapes[slot].count() < 1:
             return 0
-        if key == "X" or key == "X_train" or key == "X_conformalize":
-            return 1 << MEMBER_F32 if self.shapes[slot].ndim == 2 and not self.int_words[slot] else 0
-        if key == "y" or key == "y_train" or key == "y_conformalize":
-            return (1 << MEMBER_F32) | (1 << MEMBER_I32) if self.shapes[slot].ndim == 1 else 0
-        return 0
+        var dtypes = member_lend_block_dtypes(plan.array_keys[k], self.shapes[slot].ndim)
+        # (a tensor of whole numbers is lent only to a reader of int32)
+        return 0 if self.int_words[slot] and (dtypes & (1 << MEMBER_I32)) == 0 else dtypes
 
     def _member_reads_x(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
         """`_member_reads` of X, the call's array argument `k` (its statements, in a function of their own since lane
@@ -8813,14 +8811,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var times = axes == 1 and (asked & (512 | 16)) == (512 | 16)
         if (asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0 and not times):
             return 0
-        if rec.member.family == MEMBER_FAMILY_FFT:
-            return (1 << MEMBER_F32) | (1 << MEMBER_C64)  # (lane w1178: an earlier transform's complex64 answer too)
-        if times or ((asked & 128) != 0 and plan.array_keys[k] == "X"):
-            # (lane w1143) int32 numbers, or an earlier call's float64 answer, for an estimator that reads float32 rows: the
-            # call makes them float32 on the device, rounded once, as the host's cast does
-            return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (1 << MEMBER_I32)
-        # (lane w1132c) bit 16: a survival model reads an earlier call's float64 answer where it lies too
-        return (1 << MEMBER_F32) | (1 << MEMBER_F64) if (asked & 16) != 0 else 1 << MEMBER_F32
+        # (lane w1452: the rule is core/member_lend_dtypes.mojo's, which the C entry asks for a caller's own tensor too)
+        return member_lend_x_dtypes(rec.member.family, asked, axes, plan.array_keys[k] == "X")
 
     def _member_reads_y(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
         """`_member_reads` of a fit's y (lane w1090): float32 or int32, a vector or a matrix, when its X is a float32 tensor
@@ -8871,11 +8863,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _member_y_dtypes(self, slot: Int, asked: Int) -> Int:
         """The dtypes of a y the state reads in device memory (`_member_reads_y`): float32 and int32, and (bit 16, lane
         w1132c) one column of float64, an earlier call's answer in its own width."""
-        # (lane w1145: a second operand, bit 256, is numbers: float32)
-        var narrow = (1 << MEMBER_F32) | (0 if (asked & 256) != 0 else 1 << MEMBER_I32)
-        if (asked & 16) == 0 or self.shapes[slot].count() != self.shapes[slot].dims()[0]:
-            return narrow
-        return narrow | (1 << MEMBER_F64)
+        return member_lend_y_dtypes(asked, (asked & 16) != 0 and self.shapes[slot].count() == self.shapes[slot].dims()[0])
 
     def _member_reads_w(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
         """`_member_reads` of a fit's sample weights (lane w1090c): float32, a vector of X's rows, when X is a float32

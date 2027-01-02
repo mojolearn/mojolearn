@@ -1,16 +1,17 @@
 # Finite elements (`mojolearn.fem`)
 
 Meshes, Lagrange elements and the assembly of forms over them, on the device, with gradients. A mesh is arrays; a form is a
-word; what is assembled is a sparse matrix or a vector that every solver of the library takes. Code: `src/fem/`; schema:
-`src/core/schema/functions/fem.json`; verify tests: `src/core/schema/verify_lanes.d/fem_w1234.json`; native check:
-`src/checks/native_tests/fem_check.mojo`; the unit `fem`.
+word, or the saved programs of its integrand; what is assembled is a sparse matrix or a vector that every solver of the library takes, or
+nothing: a residual's products with its Jacobian are made without one. Code: `src/fem/`; schema:
+`src/core/schema/functions/fem.json` and `fem_forms.json`; verify tests: `src/core/schema/verify_lanes.d/fem_w1234.json`, `fem_s12.json` and
+the rows `fem-*` of `src/core/schema/property_tests.tsv`; native check: `src/checks/native_tests/fem_check.mojo`; the unit `fem`.
 
 | public name | what it answers |
 |---|---|
 | `fem.create_interval`, `create_rectangle`, `create_box` | a mesh of a line, a rectangle, a box: points, cells, the boundary's facets and their tags |
 | `fem.create_mesh` | a mesh of your own points and cells: simplices put in order, the boundary's facets found |
-| `fem.refine` | every cell cut by halving its edges |
-| `fem.function_space` | the Lagrange element of degree 1 or 2: the nodes of every cell (`dofmap`), their coordinates, their count |
+| `fem.refine` | every cell cut by halving its edges, or the marked ones and the neighbours that must follow; every cell's parent |
+| `fem.function_space` | the Lagrange element of degree 1, 2 or 3: the nodes of every cell (`dofmap`), their coordinates, their count, a cell of each |
 | `fem.locate_dofs` | the unknowns on tagged facets |
 | `fem.quadrature`, `fem.tabulate` | a cell's Gauss rule; an element's functions and gradients at points of the reference cell |
 | `fem.assemble_matrix` | the csr matrix of `'mass'`, `'stiffness'`, `'advection'`, `'elasticity'` or `'robin'` |
@@ -18,6 +19,13 @@ word; what is assembled is a sparse matrix or a vector that every solver of the 
 | `fem.assemble_operator` | a bilinear form as a `LinearOperator`, no matrix of the mesh made |
 | `fem.dirichlet_bc` | an assembled system with unknowns held at values, symmetric |
 | `fem.assemble_vjp` | the gradient of an assembled matrix or vector back to the coefficients, the points and a program's numbers |
+| `fem.assemble_residual` | the residual R(u) of a weak form given as programs, over cells, boundary facets and facets between cells |
+| `fem.assemble_jacobian` | dR/du, a csr matrix, by the programs' own derivatives |
+| `fem.residual_jvp`, `fem.residual_vjp` | dR/du times a vector, and its transpose times one with the gradients in everything else, no matrix made |
+| `fem.solve`, `fem.solve_vjp` | R(u) = 0 by Newton's method with unknowns held at values; the gradient of its solution by the adjoint |
+| `fem.estimate_error`, `fem.mark_cells` | an error a cell, by the equation's residual or a recovered gradient; the cells to cut |
+| `fem.evaluate`, `fem.evaluate_vjp` | a finite element function and its gradient at places; the transfer of a solution to a finer mesh; the way back |
+| `fem.read_mesh`, `fem.write_mesh` | a mesh from and into Gmsh's `.msh` and legacy VTK files |
 
 ## What it stands on
 
@@ -33,19 +41,25 @@ Nothing below is written a second time in `src/fem`.
 | a linear operator, its products, every Krylov solver, the eigensolvers | `sparse.linalg` (`src/operators/`, `src/spectral/`) |
 | a preconditioner | `sparse.linalg`'s algebraic multigrid (`src/multigrid/`) |
 | the gradient through a linear solve | the solvers' own rules (`src/spectral/rules_operator.mojo`, `src/multigrid/rules_multigrid.mojo`) |
+| a program's derivative along a direction, in each input, and back | `src/usermodel/eval.mojo`, which every solver over a caller's function runs |
+| one structure factored again each Newton step | `src/decomposition/iteration_factor_run.mojo`, the stiff integrators' (seam 627) |
+| Krylov solvers over a matrix known by its product | `src/spectral/` (`seam_called_solve.mojo`, seam 629: the named solvers' own steps) |
+| reading and writing numbers as text, a file's bytes | `src/formats/text_parts.mojo`, `svmlight.mojo` (`svm_number`), `src/tokenizer/lm_corpus_files_run.mojo` |
 | time stepping | `integrate.solve_ivp(linear=, mass=)`, which takes the assembled sparse matrices as they are ([stiff.md](stiff.md)) |
 
 ## Cells, elements, rules
 
-| cell | vertices | reference cell | elements | nodes (degree 1, 2) |
+| cell | vertices | reference cell | elements | nodes (degree 1, 2, 3) |
 |---|---|---|---|---|
-| interval | 2 | 0, 1 | P1, P2 | 2, 3 |
-| triangle | 3 | (0, 0), (1, 0), (0, 1) | P1, P2 | 3, 6 |
+| interval | 2 | 0, 1 | P1, P2, P3 | 2, 3, 4 |
+| triangle | 3 | (0, 0), (1, 0), (0, 1) | P1, P2, P3 | 3, 6, 10 |
 | quadrilateral | 4 | the unit square, vertex v at the corner whose coordinates are the bits of v | Q1, Q2 | 4, 9 |
-| tetrahedron | 4 | the origin and the three unit points | P1, P2 | 4, 10 |
+| tetrahedron | 4 | the origin and the three unit points | P1, P2, P3 | 4, 10, 20 |
 | hexahedron | 8 | the unit cube, as the quadrilateral | Q1, Q2 | 8, 27 |
 
-A node is a vertex, then the middle of an edge, then of a hexahedron's face, then of a quadrilateral or hexahedron. Local edges:
+A node is a vertex, then the middle of an edge, then of a hexahedron's face, then of a quadrilateral or hexahedron; of degree 3 a vertex, the
+two thirds of an edge (the one near the edge's first vertex first), a tetrahedron's face's middle, a triangle's middle. In a mesh the two
+nodes of an edge are numbered from its lesser vertex on, whichever end a cell names first. Local edges:
 triangle (1, 2), (0, 2), (0, 1); quadrilateral (0, 1), (0, 2), (1, 3), (2, 3); tetrahedron (2, 3), (1, 3), (1, 2), (0, 3), (0, 2),
 (0, 1); hexahedron (0, 1), (0, 2), (0, 4), (1, 3), (1, 5), (2, 3), (2, 6), (3, 7), (4, 5), (4, 6), (5, 7), (6, 7). Facets: of a
 simplex the one opposite each vertex; of a quadrilateral its edges; of a hexahedron (0, 1, 2, 3), (0, 1, 4, 5), (0, 2, 4, 6),
@@ -53,7 +67,8 @@ simplex the one opposite each vertex; of a quadrilateral its edges; of a hexahed
 
 Every basis function is a product of at most three polynomials c0 + c1 t + c2 t^2, each in one coordinate (a barycentric one
 of a simplex, a Cartesian one of the others), so one formula evaluates all of them from twelve whole numbers a node and no
-kernel chooses among formulas. The geometry of a cell is its degree 1 element: straight edges, the middle nodes at the middles.
+kernel chooses among formulas. The geometry of a cell is its degree 1 element: straight edges, the middle nodes at the middles; of a form given
+as programs, with `geometry`, its degree 2 element, whose nodes stand where you put them.
 
 In a mesh the vertices keep their numbers as nodes; the edges follow in the order of (lesser vertex, greater), then a
 hexahedral mesh's faces in the order of (least vertex, the vertex opposite it), then the cells. `fem.refine` numbers its new
@@ -74,7 +89,7 @@ them closer.
 in the order of the tensor product), a point no cell uses, a vertex that does not exist and a number that is none; a form refuses a
 tagged facet between two cells. An index is checked before any step reads by it.
 
-`fem.refine` halves every edge. Whatever happens inside a cell, each of its faces is cut in the same way from both sides, so a refined
+`fem.refine` without `marked` halves every edge. Whatever happens inside a cell, each of its faces is cut in the same way from both sides, so a refined
 mesh has no hanging node. A halved tetrahedron leaves an octahedron, cut in four along the shortest of its three diagonals (the first of
 equal ones): cut along a fixed one, half the tetrahedra of `create_box` would be cut along the longest, 1.7 times as long, into flatter cells.
 
@@ -116,6 +131,90 @@ they are different sums: the matrix adds the cells' numbers in float64, rounds e
 operator rounds each cell's numbers, multiplies by x and then adds the cells. Each of the two is by itself the same bits on the CPU and
 on every GPU.
 
+## Forms given as programs
+
+A residual R(u; v) of first order is linear in the test function v, so at a point it is a sum of coefficients times v and grad v, and the
+program answers those coefficients; no test function stands in it. With gd coordinates and C components of u (all fields' of a mixed space, one
+after another):
+
+| program | takes, in this order | answers |
+|---|---|---|
+| `program`, over cells | x (gd), u (C), grad u (C rows of gd), the given fields, args | C rows [f0_i, f1_i1 .. f1_i,gd], or the C numbers f0 |
+| `boundary_program`, over facets with the tag | x, u, grad u, the outward unit normal n (gd), the height h (1), the given fields, args | the same |
+| `interior_program`, over facets between two cells | x, u+, grad u+, u-, grad u-, n out of the + side, h, the given fields + and -, args | the + side's C rows, then the - side's |
+
+R_i is the integral of f0 . v_i + f1 : grad v_i. So - div(k grad u) = f is the row [-f, k grad u]. h is det J / ds: a simplex' height over the facet, a
+box's side across it, between cells the lesser of the two. `fields` are values the programs read at every point: one row for the mesh, one a cell, or
+one a node of the first field, interpolated.
+
+With T_a = (phi_a, G_a), U = (u, grad u) and W the weight times det J or ds:
+
+| what | sum over the points |
+|---|---|
+| residual | r_(a,i) = W f_i . T_a |
+| Jacobian | K_(a,i)(b,j) = W T_a . (d f_i / d U_j) T_b, the slopes by one tangent sweep of the program an input |
+| its product with v | the residual of the program's derivative along (v, grad v): one sweep a point, no matrix |
+| its transpose times w | one reverse sweep a point from W (w, grad w); what reaches x, the fields, args, det J, J^-1, n and h is the gradient in the rest |
+
+The items' numbers are added into an unknown by one thread, in the order cells, tagged facets, facets between cells. The order is sorted once a call;
+Newton's steps and Krylov iterations run over it and allocate nothing.
+
+**Mixed spaces.** `spaces` is a row a field, its degree and its components: `[[2, 2], [1, 1]]` is Taylor and Hood's element. The unknowns stand field
+after field. **Discontinuous elements.** `element='DG'` gives every cell nodes of its own; `interior_program` ties the cells together: the symmetric
+interior penalty method and the upwind flux are programs of a line or two (property tests `fem-interior-penalty` and `fem-upwind-adjoint`).
+For - div(k grad u) = f the interior program answers, [u] = u+ - u- and {k grad u} the mean of the two sides, (s k [u] / h - {k grad u} . n) for v+ and its
+negative for v-, and - k [u] n / 2 for grad v on both sides; the boundary program (s' k u / h - k grad u . n) for v and - k u n for grad v. The numbers s and
+s' are yours, constants of the program or args. On simplices s' above (d + 1) m (m + d - 1) and s above half of that make the method stable for an element
+of degree m in d dimensions, times the square of the largest k over the smallest where k varies: a polynomial of degree m - 1 has on a facet at most m (m + d - 1) / h
+of its square integral over the cell, h the height over the facet (T. Warburton, J. S. Hesthaven, Comput. Methods Appl. Mech. Eng. 192 (2003) 2765),
+which is the h a program is given, so the cells' shape does not enter. With + in place of - before the terms of grad v the method is the nonsymmetric
+one, stable for every s above 0; without those terms the incomplete one.
+**Curves and surfaces.** Cells of fewer dimensions than the points have coordinates: J is completed by unit normals, so one inverse gives the gradients
+along the surface and det J its measure; the normal of a facet is the one in the surface. **Curved cells.** `geometry` holds the places of the degree 2
+nodes, `function_space(degree=2).dof_points` moved onto the true boundary, or `read_mesh`'s for a file of order 2.
+
+## Newton's method and its adjoint
+
+`fem.solve`: J d = R, u <- u - s d, s = 1, 1/2, ... until |R| has fallen by the part 1e-4 s of itself; it ends at max(atol, rtol |R at the start|) or where a
+whole step is at most `xtol` of u. `linear_solver='sparse'` factors the assembled Jacobian, its structure analysed once; `'gmres'`, `'bicgstab'`, `'cg'`
+and `'minres'` ask for products alone. Their preconditioner is the diagonal, an incomplete or a complete factorization of the assembled Jacobian, or, with
+`preconditioner_program`, of the Jacobian of a second form: for Stokes' equations the velocity's Laplacian and the pressure's mass matrix, the two
+diagonal blocks. Held unknowns have the identity's rows and columns, so a symmetric Jacobian stays symmetric.
+
+The gradient of a number L of the solution is one system with the transposed Jacobian at the solution, lam = J^-T dL/du on the free unknowns, and one
+reverse sweep of the forms with - lam. Newton's steps are neither kept nor run again. It differentiates R(u) = 0, so a backward through a solve whose `success`
+is False is refused in words. A step of a time-dependent equation is a solve whose form reads the
+last solution in `fields`; a semidiscrete system can also go to `integrate.solve_ivp` with the assembled matrices.
+
+## Estimating, marking, refining, transferring
+
+`fem.estimate_error`, h the longest distance between two vertices of cell K:
+
+- `'residual'`: eta_K^2 = h^2 |f0 - div f1|^2_K + (h / 2) sum over its facets between cells of |f1+ . n+ + f1- . n-|^2 + h sum over its tagged boundary facets of |f1 . n + g0|^2.
+  div f1 is the program's derivative along (e_k, d_k u, d_k grad u), which needs the second derivatives of the functions; J is taken as constant over the
+  cell, exact on straight simplices and parallelograms. A boundary facet that carries a natural condition of 0 is counted where a
+  `boundary_program` that answers 0 is given on it.
+- `'recovery'`: at every node the cells' gradients are averaged, weighed by det J; eta_K^2 is the integral of |G - grad u|^2.
+
+`fem.mark_cells(eta, theta)` takes the fewest cells that hold the part theta of the sum of eta^2. `fem.refine(..., marked=)` cuts marked cells at all their
+edges. Then, until nothing changes, a cell with a cut edge has its refinement edge cut too, and a cell is halved at its cut edges one after another:
+**in two dimensions** by newest-vertex bisection (`edge='newest'`, the refinement edge opposite the cell's first vertex; the answer lists the newest
+vertex first, for the next call) or at the longest edge (`'longest'`, the default); **in three dimensions by longest-edge bisection**, not by red and green
+patterns: the cut edges of a tetrahedron are halved in one order of all the mesh's edges (longer first, equal ones by number), so two cells cut
+their common face alike and no vertex hangs. The rounds end because a mark is never taken back and the mesh's edges are finitely many: every edge cut is
+the most there is, which is the whole mesh refined. A cut quadrilateral would leave a hanging vertex, so a mesh of quadrilaterals or hexahedra is refined whole.
+
+A solution goes to the new mesh by `fem.evaluate(u, points, cells, space.dof_points, mesh.parents[space.dof_cells])`, `space` the new mesh's function space. Every new cell lies in
+its parent, where the old solution is one polynomial of the same degree, so the values are the same function. A place outside the cell named for it is read on
+that cell's polynomial; one that the map of a cell with curved or unparallel sides does not reach is refused.
+
+## Files
+
+`fem.read_mesh` reads Gmsh's `.msh` (2 and 4.1, ASCII) and legacy VTK unstructured grids (ASCII, to version 5.1); the format is read from the file's first
+words. The cells of the highest dimension are the mesh, those one lower its facets, their numbers the first physical group or the cells' array `tags`. A
+quadrilateral's and a hexahedron's corners go around in the files and by the tensor product here. Cells of order 2 answer `geometry`. `fem.write_mesh` writes
+`.msh` 2.2 and VTK 3.0 with data at vertices and in cells, every float32 in the fewest digits that read back as it. A file that breaks its format is refused with the line.
+
 ## Boundary conditions
 
 Neumann and Robin conditions are the forms `'neumann'` and `'robin'` over facets chosen by `tag`. A Dirichlet condition is
@@ -132,8 +231,10 @@ Inside a recording Session, `data` of `assemble_matrix` and `b` of `assemble_vec
 `function_space` and `create_mesh` in `points` (a node on an edge, a face or a cell is the mean of its vertices, whose shares its
 gradient is split by); the points of `create_interval`, `create_rectangle` and `create_box` in the corners; `values` of `tabulate` in
 `points`. So a shape is differentiated through its refinement. The gradient of a
-solution is then the chain the session makes: these rules and the solver's own (one solve with the transpose). No derivative
-of a solve is written in `src/fem`.
+solution of an assembled system is then the chain the session makes: these rules and the solver's own (one solve with the transpose). Of the forms given
+as programs, R of `assemble_residual` in `u`, `fields`, `args`, `points` and `geometry`; `jv` of `residual_jvp` in `v`; u of `solve` in `values`, `fields`,
+`args`, `points` and `geometry`; `values` of `evaluate` in `u`, `x`, `points` and `geometry`. An assembled Jacobian, an estimate and every answer that is itself
+a gradient have second derivatives of the programs, which are refused in words.
 
 `fem.assemble_vjp` runs the cells backward. With Q the sum, over the numbers a cell adds at one point, of (what reached the
 number) times (the number):
@@ -156,7 +257,8 @@ numbers), and a second derivative of a form.
 `recipes/fem_poisson` (Poisson on a square, conjugate gradients preconditioned by a multigrid cycle), `recipes/fem_heat`
 (the heat equation: finite elements in space, `integrate.solve_ivp(method='BDF')` in time), `recipes/fem_elasticity` (a
 clamped plate under its weight), `recipes/fem_eigenmodes` (K x = w M x by `sparse.linalg.lobpcg`),
-`recipes/fem_conductivity_gradient` (the gradient of a solution in every cell's conductivity, the held values and the points).
+`recipes/fem_conductivity_gradient` (the gradient of a solution in every cell's conductivity, the held values and the points),
+`recipes/fem_adaptive` (a nonlinear equation by `fem.solve` on a mesh that is refined where the estimate says).
 
 ## What the grid solvers of `mojolearn.pde` are, beside this
 
@@ -175,8 +277,10 @@ A finite element discretization of the same equations is available beside them f
 
 ## Limits, stated plainly
 
-- Degrees 1 and 2; cells with straight edges (the geometry is the degree 1 element); a mesh of one kind of cell, of the
-  dimension of its points (no surface in space).
+- Degrees 1, 2 and, on simplices, 3; a mesh of one kind of cell. The named forms take cells with straight edges, of the dimension of their points;
+  curved cells, curves and surfaces are for the forms given as programs.
+- A form given as programs has up to four fields and eight components together, and derivatives of first order.
+- A mesh of quadrilaterals or hexahedra is refined whole. Binary mesh files, and hexahedra of order 2 in a VTK file, are refused in words.
 - One call holds at most 2^31 - 2 words of each kind, the unmerged entries with their keys and order among them: a few
   million hexahedra of degree 1 with one unknown a node, fewer with degree 2 or elasticity; a larger mesh is refused in words. `fem.assemble_operator` keeps the cells' matrices, as many numbers as the unmerged entries.
 - A facet of a hexahedral mesh is given with its four vertices in the order of the tensor product (the first opposite the
@@ -186,4 +290,7 @@ A finite element discretization of the same equations is available beside them f
 References: P. G. Ciarlet, The Finite Element Method for Elliptic Problems (1978); T. J. R. Hughes, The Finite Element
 Method (1987); A. Logg, K.-A. Mardal and G. Wells (eds.), Automated Solution of Differential Equations by the Finite Element
 Method (2012), for the vocabulary and the numbering of the reference cells; J. Bey, Tetrahedral grid refinement, Computing 55
-(1995) 355; A. H. Stroud, Approximate Calculation of Multiple Integrals (1971), for the collapsed rules.
+(1995) 355; M.-C. Rivara, Int. J. Numer. Meth. Eng. 20 (1984) 745, and W. F. Mitchell, ACM Trans. Math. Softw. 15 (1989) 326, for bisection;
+W. Doerfler, SIAM J. Numer. Anal. 33 (1996) 1106; O. C. Zienkiewicz and J. Z. Zhu, Int. J. Numer. Meth. Eng. 24 (1987) 337; R. Verfuerth, A Posteriori
+Error Estimation Techniques for Finite Element Methods (2013); D. N. Arnold, F. Brezzi, B. Cockburn and L. D. Marini, SIAM J. Numer. Anal. 39 (2002)
+1749, for interior penalties; A. H. Stroud, Approximate Calculation of Multiple Integrals (1971), for the collapsed rules.

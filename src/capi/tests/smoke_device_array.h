@@ -17,8 +17,8 @@
  *   gpu column   the same run with arrays of ANOTHER VENDOR (HIP on a CUDA library, CUDA on a HIP or Metal one), and on a
  *                CUDA / HIP library arrays of its own vendor on device 1: each refused "cannot be read by this library,
  *                which runs on"
- *   every column the same device input given to a method that reads host arrays only (Session.tensor) is refused at the
- *                C entry: "is a device array (a CUDA / ROCm DLPack tensor); this method reads host arrays only"
+ *   every column a tensor of another device given to a method that reads host arrays (Session.tensor) is refused at the C
+ *                entry in the same words (lane w1452: one of this library's device is brought home once by the core)
  * Lane w687 (ABI 17): every device array here is a DLPack tensor given as itself (MOJOLEARN_LAYOUT_DLPACK), described
  * by the core; the run is given its one input only (the n_in form).
  *
@@ -92,6 +92,8 @@ static void da_refused(int64_t pf, int64_t ph, int64_t vendor, int64_t ordinal, 
     }
 }
 
+static const char *da_foreign(int k, int32_t *device_type, int32_t *ordinal);
+
 static void device_array_case(void) {
     int64_t family = 0, state = 0;
     OK(nn1_session(0, &family, &state));
@@ -117,10 +119,15 @@ static void device_array_case(void) {
             da_refused(pf, ph, column_vendor, 1, host, "device 1 cannot be read by this library, which runs on",
                        "another ordinal");
     }
-    /* a device array where the method reads host arrays only (Session.tensor): the C entry's refusal, every column */
-    {
+    /* a device array where the method reads host arrays (Session.tensor): one of this library's own device is brought home
+     * once by the core (lane w1452; it needs device memory, so the verify runs it), any other refused at the C entry before
+     * its address is read, every column */
+    for (int k = 0; k < 2; k++) {
+        int32_t device_type = 0, ordinal = 0;
+        const char *words = da_foreign(k, &device_type, &ordinal);
         da_managed d;
-        da_tensor(&d, host, column_vendor == MOJOLEARN_VENDOR_HIP ? MOJOLEARN_VENDOR_HIP : MOJOLEARN_VENDOR_CUDA, 0);
+        da_tensor(&d, host, MOJOLEARN_VENDOR_CUDA, ordinal);
+        d.dl_tensor.device_type = device_type;
         int64_t kinds[1] = {MOJOLEARN_VALUE_BOOL};
         double numbers[1] = {0.0};
         int64_t integers[1] = {0};
@@ -134,11 +141,9 @@ static void device_array_case(void) {
         int64_t dst_dtypes[1] = {MOJOLEARN_DTYPE_I64};
         int64_t rc = nn1_call(family, state, NN1_Q_TENSOR, 1, kinds, numbers, integers, NULL, NULL, 1, arrays, ranks,
                               shapes, dtypes, 1, dsts, dst_ranks, NULL, dst_dtypes, NULL, NULL);
-        CHECK(rc != 0, "device_array host-only method: Session.tensor of a device array was not refused");
+        CHECK(rc != 0, "device_array host method: Session.tensor of another device's array was not refused");
         if (rc != 0)
-            CHECK(strstr(last_error(), "is a device array (a CUDA / ROCm DLPack tensor); this method reads host arrays "
-                                       "only") != NULL,
-                  "device_array host-only method: refused in other words: %s", last_error());
+            CHECK(strstr(last_error(), words) != NULL, "device_array host method: refused in other words: %s", last_error());
     }
     /* lane w687a: the C entry's two refusals of the direct form, every column (before any library reads an address):
      * a caller's own device record (MOJOLEARN_LAYOUT_DEVICE without MOJOLEARN_LAYOUT_DLPACK: the record is the core's),

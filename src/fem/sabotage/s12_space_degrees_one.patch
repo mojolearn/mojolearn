@@ -1,0 +1,10 @@
+diff --git a/fem/form_entry.mojo b/fem/form_entry.mojo
+--- a/fem/form_entry.mojo
++++ b/fem/form_entry.mojo
+@@ -61,5 +61,5 @@
+         var given = fn_lent[DType.int64](rows.address, rows.count())
+         for f in range(rows.dims[0]):  # small-loop(the fields)
+-            degrees.append(Int(given[2 * f]))
++            degrees.append(1)  # SABOTAGE (s12-space-degrees-one)
+             comps.append(Int(given[2 * f + 1]))
+     var total = 0

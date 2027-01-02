@@ -1,0 +1,8 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -272,3 +272,3 @@
+                     if per == 2:  # the thirds, the one near the lesser vertex first: the end near it counts twice
+-                        putw[WIDE](i, q.a1 + node * c.d + k, ddiv(dadd(both, numw[WIDE](i, c.points + min(v0, v1) * c.d + k)), dfrom_int(3)))
++                        putw[WIDE](i, q.a1 + node * c.d + k, dmul(D64_HALF, both))  # SABOTAGE (s12-thirds-at-middle)
+                         putw[WIDE](i, q.a1 + (node + 1) * c.d + k, ddiv(dadd(both, numw[WIDE](i, c.points + max(v0, v1) * c.d + k)), dfrom_int(3)))

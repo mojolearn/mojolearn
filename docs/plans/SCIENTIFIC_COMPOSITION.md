@@ -267,10 +267,11 @@ What the shared half is, each piece once:
 | the one queue a lent array is read on | `src/core/session_context.mojo` `sequence_ctx` (moved from `sequence/`, so an entry in `core/` may import it) |
 
 A caller's own CUDA / ROCm tensor takes the same way in (it was refused where a function only reads): the RESULT field
-is then on the device, handed out by `mojolearn_result_dlpack`. The Python adapter still gives a function the host copy of
-a framework's tensor and moves the answer back. On Apple no caller can lend an array, and a session's chain stays on the
+is then on the device, handed out by `mojolearn_result_dlpack`. Every adapter hands the tensor over as itself (lane w1452),
+to a function and to an estimator's method, and the C root brings home, once and counted, one the operation reads on the
+host (`_function_callers_home`, `_callers_placed`). On Apple no caller can lend an array, and a session's chain stays on the
 GPU by the library's own lend (`DEVICE_ARRAY_OWN`). An array in a dtype outside `device_read` (an int32 tensor given to
-`fft.fft`) is downloaded by the session, as before, and refused in words from a caller. Not exercised by group (1): a
+`fft.fft`) is downloaded by the session, as before, and from a caller by the C root. Not exercised by group (1): a
 float64 device answer read by a session operation, cast on the device (`cast_resident`): group (2) answers one
 (`identity.w889.wide-answer-read-once`).
 

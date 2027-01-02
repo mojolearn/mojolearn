@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FINITE ELEMENT UNIT of the split C library (lane w1234, 2026-12-31; core/split_unit.mojo): the function table
-mojolearn.fem.functions.v1 (fem/fem_entry.mojo) and the derivative rules of its functions. Beside fem/ it compiles the arena,
+mojolearn.fem.functions.v2 (fem/table_entry.mojo) and the derivative rules of its functions. Beside fem/ it compiles the arena,
 the sort, the scan and the merge of the sparse constructors (formats/sparse_make_run.mojo, sparse_make_body.mojo), the program
 form of a caller's function (optimize/fn_shared.mojo, usermodel/) and the words of a linear operator (operators/words.mojo), so
 an edit of those rebuilds it with their own units, and an edit under fem/ rebuilds this library alone. It asks no other unit

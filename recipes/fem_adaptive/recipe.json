@@ -1,0 +1,8 @@
+{
+  "title": "Solve a nonlinear equation on a mesh refined by its error",
+  "keywords": ["finite elements", "fem", "weak form", "nonlinear", "newton", "error estimate", "adaptive mesh", "refinement", "triangles", "pde", "scientific computing"],
+  "operations": ["fem.create_rectangle", "fem.locate_dofs", "fem.solve", "fem.estimate_error", "fem.mark_cells", "fem.refine", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the exact answer sin(pi x) sin(pi y) within 0.02 and an estimate under half the first mesh's",
+  "languages": ["python"]
+}

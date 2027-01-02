@@ -1,0 +1,9 @@
+diff --git a/fem/refine.mojo b/fem/refine.mojo
+--- a/fem/refine.mojo
++++ b/fem/refine.mojo
+@@ -71,4 +71,4 @@
+     var parents = r.m.take_ints(cells * per)
+-    r.step[FE_PLACES](cells * per, cells * per, parents, per, 1, 1)
++    r.step[FE_PLACES](cells * per, cells * per, parents, 1, 1, 1)  # SABOTAGE (s12-halves-own-parents)
+     var facets = FemPart(0, 0)
+     var tags = FemPart(0, 0)

@@ -1,0 +1,8 @@
+diff --git a/coupling/cells.mojo b/coupling/cells.mojo
+--- a/coupling/cells.mojo
++++ b/coupling/cells.mojo
+@@ -105,3 +105,3 @@
+         for k in range(Int(p[unsafe_offset=r]), Int(p[unsafe_offset=r + 1])):
+-            acc = dadd(acc, dmul(dfrom_f32(c[unsafe_offset=k]), dfrom_f32(b[unsafe_offset=x + Int(q[unsafe_offset=k])])))
++            acc = dsub(acc, dmul(dfrom_f32(c[unsafe_offset=k]), dfrom_f32(b[unsafe_offset=x + Int(q[unsafe_offset=k])])))  # SABOTAGE s16-carried-sign
+         a[unsafe_offset=to] = dto_f32(acc)

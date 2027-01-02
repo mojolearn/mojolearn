@@ -1,0 +1,9 @@
+diff --git a/fem/error_cells.mojo b/fem/error_cells.mojo
+--- a/fem/error_cells.mojo
++++ b/fem/error_cells.mojo
+@@ -181,4 +181,4 @@
+             var left = f32w(i, q.a1 + place)
+             for k in range(m.gd):
+-                left = dsub(left, f32w(i, q.a2 + k * q.a6 + place + 1 + k))
++                left = dsub(left, D64_ZERO)  # SABOTAGE (s12-divergence-dropped)
+             total = dadd(total, dmul(at.w, dmul(left, left)))

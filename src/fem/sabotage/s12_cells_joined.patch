@@ -1,0 +1,8 @@
+diff --git a/fem/form_run.mojo b/fem/form_run.mojo
+--- a/fem/form_run.mojo
++++ b/fem/form_run.mojo
+@@ -293,3 +293,3 @@
+             var nb = self.spec[FG_FIELD + f * FF_WORDS + FF_NB]
+-            if apart:
++            if apart and nb < 0:  # SABOTAGE (s12-cells-joined)
+                 var own = self.r.m.take_ints(cells * nb)

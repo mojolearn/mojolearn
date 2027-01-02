@@ -1,0 +1,12 @@
+diff --git a/coupling/solve.mojo b/coupling/solve.mojo
+--- a/coupling/solve.mojo
++++ b/coupling/solve.mojo
+@@ -116,7 +116,7 @@
+             given = path.given
+             col.cells[Copied](path.read_words, 1, copy, StiffWords(a=given, b=path.read(k)))
+             var flags = path.flags + 4 * 2 * ask.members * k
+-            for round in range(ask.most):  # driver-loop: over the passes until the reads settle
++            for round in range(50):  # SABOTAGE s16-max-iter-unread
+                 pass_.forward(col, t, width, path.read(k), given, path.made)
+                 if rounds[0].judged(col, round, given, path.made, flags, ask.rtol, ask.atol, ask.relaxation) or round == ask.most - 1:
+                     break

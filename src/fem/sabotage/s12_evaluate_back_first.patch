@@ -1,0 +1,9 @@
+diff --git a/fem/evaluate_cells.mojo b/fem/evaluate_cells.mojo
+--- a/fem/evaluate_cells.mojo
++++ b/fem/evaluate_cells.mojo
+@@ -99,4 +99,4 @@
+             for c in range(bs):
+                 var to = t * m.locals + ff(i, m.g, f, FF_LOCAL) + a * bs + c
+-                u.store(q.a4 + to, dmul(u.load(phi + a), f32w(i, q.a1 + t * m.comps + ff(i, m.g, f, FF_COMP) + c)))
++                u.store(q.a4 + to, ddiv(f32w(i, q.a1 + t * m.comps + ff(i, m.g, f, FF_COMP) + c), dfrom_int(nb)))  # SABOTAGE (s12-evaluate-back-first)
+                 i.store(q.a5 + to, Int32(ff(i, m.g, f, FF_BASE) + node * bs + c))

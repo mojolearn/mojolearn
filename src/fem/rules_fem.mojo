@@ -23,11 +23,15 @@ every edge, face and cell, the mean of its vertices, x_node = sum over v of N_v(
 
     x_v gets g_v + sum over the cells and their nodes a beyond the vertices of N_v(a) g_a / (the cells that hold node a)
 
-(a node that m cells hold is met m times and is one node). fem.create_mesh answers the points it was given: x_v gets g_v. A generated
+(a node that m cells hold is met m times and is one node). Of fem.refine's intervals, triangles and tetrahedra each new point is the middle of a row of
+its own answer cut_edges, whose two vertices get half of g each. fem.create_mesh answers the points it was given: x_v gets g_v. A generated
 grid's vertex stands at low + (high - low) t on each axis, t = index / cells: the low corner gets the sum of (1 - t) g, the high
 one the sum of t g.
 
 fem.tabulate's `values` in the points: sum over the functions of g_a grad phi_a, its own second answer.
+
+A FORM GIVEN AS PROGRAMS (lane S12): fem.assemble_residual's R and fem.residual_jvp's product by one call of fem.residual_vjp, fem.solve's u by one of
+fem.solve_vjp, the adjoint at the solution (fem/solve.mojo): Newton's steps are neither kept nor run again. A solve whose own `success` is 0 is refused.
 
 THE SOLVE between them is sparse.linalg's own (its rule in b and A's stored values: spectral/rules_operator.mojo,
 multigrid/rules_multigrid.mojo), so the gradient of a solution in the coefficients, the source, the boundary values and the
@@ -41,13 +45,13 @@ from core.native_json_value import (
     JSON_ARRAY, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_write,
 )
 from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_PARTS
-from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, RuleProgram, rule_mark
 from autograd.function_rule_parts import SPARSE_NUMBERS
 from autograd.function_rule_steps import _add_at, _counting, _index
 from autograd.rule_door import RULE_T_PARTS, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_sparse import program_lines
-from fem.reference import fem_element, fem_kind_of, fem_share
+from fem.reference import fem_element, fem_is_simplex, fem_kind_of, fem_share
 from optimize.rule_arguments import rule_opened
 
 comptime FEM_MATRIX_RULE = 22300
@@ -56,6 +60,7 @@ comptime FEM_DIRICHLET_RULE = 22302
 comptime FEM_GRID_RULE = 22303
 comptime FEM_NODES_RULE = 22304
 comptime FEM_TABULATE_RULE = 22305
+comptime FEM_FORM_RULE = 22306
 comptime _MATRIX = "fem.assemble_matrix"
 comptime _VECTOR = "fem.assemble_vector"
 comptime _DIRICHLET = "fem.dirichlet_bc"
@@ -66,11 +71,20 @@ comptime _MESH = "fem.create_mesh"
 comptime _REFINE = "fem.refine"
 comptime _SPACE = "fem.function_space"
 comptime _TABULATE = "fem.tabulate"
+comptime _RESIDUAL = "fem.assemble_residual"
+comptime _JVP = "fem.residual_jvp"
+comptime _SOLVE = "fem.solve"
+comptime _EVALUATE = "fem.evaluate"
+#: `cut_edges` among a RefinedMesh's outputs (points, cells, facets, facet_tags, cell_type, parents, cut_edges)
+comptime _CUT_EDGES = 6
 #: a rule's program reads whole numbers as float32 values, exact up to here: a larger mesh has no rule of this form
 comptime _EXACT = 1 << 24
 #: `data` among a SparseMatrix's outputs (format, shape, nnz, data)
 comptime _DATA = 3
 comptime _FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
+#: `success` among a FormSolution's outputs (u, residual_norm, nit, success, message)
+comptime _SUCCESS = 3
+comptime _UNMET = "the solve did not converge (its message says why), and its gradient is that of a solution: raise maxiter, or start nearer with u"
 
 
 def fem_assembled_rule(call: RuleCall, mut r: RuleBuild, arguments: String, answered: Int) raises -> Bool:
@@ -85,30 +99,10 @@ def fem_assembled_rule(call: RuleCall, mut r: RuleBuild, arguments: String, answ
         wanted = wanted or r.wants(places[k])
     if not wanted:
         return True  # (whole numbers alone ask for a gradient: refused by their name)
-    var doc = JsonDoc()
-    var root = rule_opened(arguments, doc)
-    if root < 0:
-        return False
     var members = String("")
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
-    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
-        var name = doc.names[root][k].copy()
-        if name == "device" or name == "numeric_mode" or name == "dtype":
-            continue  # (the device is the program's own word; the dtype is float32 here)
-        var at = json_item(doc, root, k)
-        if json_kind(doc, at) == JSON_OBJECT:
-            if json_member(doc, at, "@value") >= 0:
-                return False  # (a setting given as a tensor)
-            if json_member(doc, at, "@input") >= 0:
-                var which = call.array(name)
-                if which < 0:
-                    return False
-                members += rule_mark(name, len(kept)) + ", "
-                kept.append(r.keep_input(which))
-                continue
-        var bytes = List[UInt8]()
-        json_write(doc, at, bytes)
-        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
+    if not _handed_on(call, r, arguments, List[String](), members, kept):
+        return False
     var given = r.gradient()
     members += rule_mark(String("grad"), len(kept))
     kept.append(given)
@@ -123,6 +117,101 @@ def fem_assembled_rule(call: RuleCall, mut r: RuleBuild, arguments: String, answ
             continue
         var shape = call.in_shapes[places[k]].dims()
         r.give(places[k], called if k == 0 else p.output(called, k, shape))
+    return True
+
+
+def _handed_on(call: RuleCall, mut r: RuleBuild, arguments: String, left: List[String], mut members: String, mut kept: List[Int]) raises -> Bool:
+    """The node's own arguments as the members of another call, as they were written, but the device's and those named in `left`: `kept` the tensors
+    among them. False: an argument that no rule here hands on."""
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    if root < 0:
+        return False
+    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
+        var name = doc.names[root][k].copy()
+        if name == "device" or name == "numeric_mode" or name == "dtype":
+            continue  # (the device is the program's own word; the dtype is float32 here)
+        var skip = False
+        for j in range(len(left)):  # small-loop(the arguments left out)
+            skip = skip or left[j] == name
+        if skip:
+            continue
+        var at = json_item(doc, root, k)
+        if json_kind(doc, at) == JSON_OBJECT:
+            if json_member(doc, at, "@value") >= 0:
+                return False  # (a setting given as a tensor)
+            if json_member(doc, at, "@input") >= 0:
+                var which = call.array(name)
+                if which < 0:
+                    return False
+                members += rule_mark(name, len(kept)) + ", "
+                kept.append(r.keep_input(which))
+                continue
+        var bytes = List[UInt8]()
+        json_write(doc, at, bytes)
+        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
+    return True
+
+
+def fem_form_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+    """The rules of a form given as programs: assemble_residual's R in u, fields, args, points and geometry by one fem.residual_vjp; residual_jvp's
+    answer in v by the same, the product being linear in v; solve's u in values, fields, args, points and geometry by one fem.solve_vjp at the
+    solution, which does not depend on where the iteration began; and evaluate's values in u, x, points and geometry by one fem.evaluate_vjp. False: none for
+    these arguments."""
+    if call.output != 0:
+        return False
+    var solved = call.name == _SOLVE
+    var names: List[String] = [String("values") if solved else String("u"), String("fields"), String("args"), String("points"), String("geometry")]
+    var left = List[String]()
+    if solved:
+        left = [String("u"), String("rtol"), String("atol"), String("xtol"), String("maxiter")]
+    elif call.name == _JVP:
+        names = [String("v")]
+        left = [String("v")]
+        var others: List[String] = [String("u"), String("fields"), String("args"), String("points"), String("geometry")]
+        for k in range(len(others)):  # small-loop(the arguments whose gradient is a second derivative)
+            if r.wants(call.array(others[k])):
+                return False
+    elif call.name == _EVALUATE:
+        names = [String("u"), String("x"), String("points"), String("geometry")]
+    var places = List[Int]()
+    var wanted = False
+    for k in range(len(names)):  # small-loop(the arguments with a gradient)
+        places.append(call.array(names[k]))
+        wanted = wanted or r.wants(places[k])
+    var start = call.array("u") if solved else -1  # (where the iteration began: the solution does not depend on it)
+    if not wanted:
+        r.give_zero(start)
+        return True
+    var members = String("")
+    var kept = List[Int]()
+    if not _handed_on(call, r, arguments, left, members, kept):
+        return False
+    if solved:
+        members += rule_mark(String("u"), len(kept)) + ", "
+        kept.append(r.keep_answer())
+    var given = r.gradient()
+    members += rule_mark(String("grad"), len(kept))
+    kept.append(given)
+    ref p = r.backward
+    # the first gradient answered is u's (v's is that one too) or the held values': of its shape, or one number where none were given
+    var first: List[Int] = [1]
+    if places[0] >= 0:
+        first = call.in_shapes[places[0]].dims()
+    var back = String("fem.residual_vjp")
+    if solved:
+        back = String("fem.solve_vjp")
+    elif call.name == _EVALUATE:
+        back = String("fem.evaluate_vjp")
+    var called = p.call(back, kept, members, first)
+    for k in range(len(names)):  # small-loop(as above)
+        if r.wants(places[k]):
+            r.give(places[k], called if k == 0 else p.output(called, k, call.in_shapes[places[k]].dims()))
+    r.give_zero(start)
+    if solved:  # the adjoint is that of R(u) = 0: an iteration that ended elsewhere has no derivative
+        ref c = r.guard
+        var success = c.values(c.output(r.n, _SUCCESS, List[Int]()), True)
+        r.refuse_if(c.compare(RULE_EQ, success, c.number(success, Float32(0))), String(_UNMET))
     return True
 
 
@@ -277,7 +366,20 @@ def fem_nodes_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var kind = fem_kind_of(d, table[1]) if len(table) == 2 else -1
     if kind < 0 or nodes > _EXACT:
         return False
-    var el = fem_element(kind, 2)
+    if call.name == _REFINE and fem_is_simplex(kind):  # every new point is the middle of an edge that was cut
+        var middles = nodes - vertices
+        var ends = r.keep_whole_output(_CUT_EDGES, [middles, 2]) if middles > 0 else -1
+        var reached = r.gradient()
+        ref b = r.backward
+        var all = b.reshape(reached, [nodes, d])
+        var own = b.narrow(all, 0, 0, vertices)
+        if middles > 0:
+            var half = b.scale(b.narrow(all, 0, vertices, middles), Float32(0.5))
+            var both = b.reshape(b.join([half, half], 1), [middles, 2, d])
+            own = b.add(own, _add_at(b, [vertices, d], [ends], [middles, 2], both))
+        r.give(points_at, b.reshape(own, dims))
+        return True
+    var el = fem_element(kind, degree)
     var more = el.nb - el.nv  # the nodes that are no vertices
     var shares = List[Float32]()
     for v in range(el.nv):  # small-loop(the cell's vertices)
@@ -287,10 +389,10 @@ def fem_nodes_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var cells = r.keep_input(cells_at)
     var given = r.gradient()
     ref p = r.backward
-    var members = rule_mark(String("points"), 0) + ", " + rule_mark(String("cells"), 1) + ", \"degree\": 2"
+    var members = rule_mark(String("points"), 0) + ", " + rule_mark(String("cells"), 1) + ", \"degree\": " + String(degree)
     if call.is_text("cell_type"):
         members += ", \"cell_type\": \"" + call.text("cell_type", "") + "\""
-    # the numbers of the degree 2 nodes, fem.function_space's first answer
+    # the numbers of the element's nodes, fem.function_space's first answer
     var numbered = p.values(p.call(String("fem.function_space"), [x, cells], members, [table[0], el.nb]), True)
     var held = p.narrow(numbered, 1, el.nv, more)
     var g = p.reshape(given, [nodes, d])
@@ -333,11 +435,13 @@ struct FemRules(RuleFamily):
             return FEM_NODES_RULE
         if name == _TABULATE:
             return FEM_TABULATE_RULE
+        if name == _RESIDUAL or name == _JVP or name == _SOLVE or name == _EVALUATE:
+            return FEM_FORM_RULE
         return FEM_DIRICHLET_RULE if name == _DIRICHLET else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= FEM_MATRIX_RULE and rule <= FEM_TABULATE_RULE
+        return rule >= FEM_MATRIX_RULE and rule <= FEM_FORM_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -358,6 +462,22 @@ struct FemRules(RuleFamily):
         if name == _TABULATE:
             return String(". Its rule serves values in points; a derivative of gradients is a second one and is not offered"
                           + _FLOAT64_WORDS)
+        if name == _RESIDUAL:
+            return String(". Its rule serves R in u, fields, args, points and geometry; cells, spaces, facets, facet_tags and dofmap are whole numbers")
+        if name == _JVP:
+            return String(". Its rule serves jv in v; in u, fields, args, points and geometry the product has second derivatives of the programs, which "
+                          + "are not offered")
+        if name == _SOLVE:
+            return String(". Its rule serves u in values, fields, args, points and geometry, of a solve that converged; dofs, cells, spaces, facets, "
+                          + "facet_tags and dofmap are whole numbers, and residual_norm, nit and success say how the iteration ended")
+        if name == "fem.assemble_jacobian":
+            return String(". Its derivative is a second one of the programs and is not offered; the gradient of a solution is fem.solve's own rule")
+        if name == _EVALUATE:
+            return String(". Its rule serves values in u, x, points and geometry; a derivative of gradients is a second one and is not offered")
+        if name == "fem.residual_vjp" or name == "fem.solve_vjp" or name == "fem.evaluate_vjp":
+            return String(". It is itself a gradient, and a second derivative of a form is not offered")
+        if name == "fem.estimate_error" or name == "fem.mark_cells":
+            return String(". Its answer chooses the cells to cut; the gradient of a solution passes through fem.solve")
         if name == "fem.assemble_operator":
             return String(". Its answer is an operator's words; the gradient of a form passes through fem.assemble_matrix")
         if name == "fem.assemble_vjp":
@@ -387,6 +507,8 @@ struct FemRules(RuleFamily):
             return fem_nodes_rule(call, r)
         if rule == FEM_TABULATE_RULE:
             return fem_tabulate_rule(call, r)
+        if rule == FEM_FORM_RULE:
+            return fem_form_rule(call, r, arguments)
         return fem_assembled_rule(call, r, arguments, _DATA if rule == FEM_MATRIX_RULE else 0)
 
 

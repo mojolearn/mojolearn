@@ -1,0 +1,9 @@
+diff --git a/fem/refine.mojo b/fem/refine.mojo
+--- a/fem/refine.mojo
++++ b/fem/refine.mojo
+@@ -41,4 +41,4 @@
+     var newest = q[unsafe_offset=_Q_EDGE] != 0
+-    if newest and not marked.given():
++    if newest and not marked.given() and q[unsafe_offset=_Q_EDGE] == 0:  # SABOTAGE (s12-edge-ignored)
+         raise _refused(who, "edge says where marked cells are halved; without marked every cell is cut at all its edges")
+     var r = _open[W](a, q, who, 2, 1)

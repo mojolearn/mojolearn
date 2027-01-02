@@ -1,0 +1,9 @@
+diff --git a/fem/form_cells.mojo b/fem/form_cells.mojo
+--- a/fem/form_cells.mojo
++++ b/fem/form_cells.mojo
+@@ -293,4 +293,4 @@
+             at.ds = fm_normal(i, u, m, fm_owner[P](i, m, t, 0), m.frame(0), at.det)
+             sound = sound and dgt(at.ds, D64_ZERO)
+-            at.h = ddiv(at.det, at.ds)
++            at.h = at.det  # SABOTAGE (s12-height-unscaled)
+             comptime if P == FP_BETWEEN:
